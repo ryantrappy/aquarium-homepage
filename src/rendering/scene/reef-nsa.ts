@@ -343,12 +343,11 @@ export function createNsaReviewReef(source: THREE.Object3D) {
 }
 
 const LAPTOP_RUBBLE_PLACEMENTS: readonly RubbleTalusPlacement[] = Object.freeze([
-  // Frame left island rock-to-sand edges cleanly while keeping the front cave clear
-  Object.freeze({ x: -3.75, z: -0.35, yaw: 0.42, scale: 2.25 }),
-  Object.freeze({ x: -1.35, z: -0.25, yaw: -0.58, scale: 2.05 }),
-  // Frame right island rock-to-sand edges cleanly while keeping the moray crevice clear
-  Object.freeze({ x: 1.95, z: -0.28, yaw: 0.65, scale: 2.05 }),
-  Object.freeze({ x: 4.25, z: -0.45, yaw: -0.48, scale: 2.20 }),
+  // Overlap the foundation feet and leave a gap in front of each cave.
+  Object.freeze({ x: -3.73, z: 0.14, yaw: 0.32, scale: 2.35 }),
+  Object.freeze({ x: -1.23, z: 0.10, yaw: -0.60, scale: 1.75 }),
+  Object.freeze({ x: 1.68, z: 0.07, yaw: 0.92, scale: 2.05 }),
+  Object.freeze({ x: 4.18, z: 0.13, yaw: -0.45, scale: 1.65 }),
   // Anchor background center arch piers into sand slope
   Object.freeze({ x: -1.80, z: -2.75, yaw: 0.25, scale: 2.10 }),
   Object.freeze({ x: 2.20, z: -2.75, yaw: -0.30, scale: 2.10 }),
@@ -390,9 +389,19 @@ export function createRubbleTalusGroundingAprons(source: THREE.Object3D, narrow:
     apron.name = `reef-nsa-rubble-talus-${i}`
     apron.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return
-      const materials = (Array.isArray(node.material) ? node.material : [node.material]).map((material) =>
-        material.clone(),
-      )
+      const materials = (Array.isArray(node.material) ? node.material : [node.material]).map(material => {
+        const graded = material.clone()
+        if (!narrow && !modular && graded instanceof THREE.MeshStandardMaterial) {
+          // Blend the supplied violet atlas into the weathered carbonate of the exposed feet.
+          graded.onBeforeCompile = shader => {
+            shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+float talusLuma = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+diffuseColor.rgb = mix(diffuseColor.rgb, talusLuma * vec3(1.08, 1.02, 0.94), 0.72);`)
+          }
+          graded.customProgramCacheKey = () => 'wide-reef-talus-color'
+        }
+        return graded
+      })
       node.material = Array.isArray(node.material) ? materials : materials[0]
       node.castShadow = true
       node.receiveShadow = true

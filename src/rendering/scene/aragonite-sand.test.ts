@@ -342,10 +342,15 @@ describe('photoreal aragonite sand bed (AQ-70.12)', () => {
         expect(vertex.z).toBeLessThanOrEqual(frontZ + 1e-5)
       }
 
+      const instanceBounds = new THREE.Box3()
       for (const mesh of [bed.rubbleInstances, bed.shellInstances, bed.corallineInstances]) {
+        mesh.geometry.computeBoundingBox()
+        mesh.updateWorldMatrix(true, false)
         for (let i = 0; i < mesh.count; i++) {
           mesh.getMatrixAt(i, matrix)
           matrix.decompose(instancePos, instanceRot, instanceScale)
+          instanceBounds.copy(mesh.geometry.boundingBox!).applyMatrix4(matrix).applyMatrix4(mesh.matrixWorld)
+          expect(instanceBounds.max.y).toBeLessThan(-2.25)
           expect(Math.abs(instancePos.x)).toBeLessThanOrEqual(halfWidth)
           expect(instancePos.z).toBeGreaterThanOrEqual(backZ)
           expect(instancePos.z).toBeLessThanOrEqual(frontZ)

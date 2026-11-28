@@ -342,3 +342,8 @@
 ### 2026-11-27 — AQ-59 reef rock finish
 *Root reviewed the retained entries. The default foundation shader refinement is actioned. Exported shape and broader art acceptance remain pending.*
 - The matched laptop crop isolates the square pattern to fine bump lighting. The wider relief, shallower normal perturbation and weathered color reduce the grid while retaining visible pores on both foundations.
+
+
+### 2026-11-27 — AQ-70.12 rock-foot rubble
+*Root reviewed the retained entries. Rock-foot talus placement and AQ-70.12 criterion 3 are actioned. Substrate art and budget acceptance remain pending.*
+- The matched wide comparison shows four existing talus copies at the sand line. Exact bounds, cave probes, scatter tests and a live moray head click establish clearance and service access.

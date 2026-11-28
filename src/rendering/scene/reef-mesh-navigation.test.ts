@@ -12,13 +12,13 @@ import {
   MESH_NAVIGATION_MOVEMENT_BUDGET,
   segmentIntersectsInflatedBox,
 } from './reef-mesh-navigation'
-import { DEFAULT_LEFT_ISLAND_MOUNTS, DEFAULT_RIGHT_ISLAND_MOUNTS, WIDE_ISLAND_ENCRUSTING_SITES, MODULAR_CORAL_ASSET_URLS, assembleCoralsOnRockSockets, measuredCoralShaderMargin, instantiateModularReefHabitat, LIVE_ROCK_ISLAND_URLS } from './reef-assembly'
+import { AQUARIUM_WATER_BOUNDS, DEFAULT_LEFT_ISLAND_MOUNTS, DEFAULT_RIGHT_ISLAND_MOUNTS, WIDE_ISLAND_ENCRUSTING_SITES, MODULAR_CORAL_ASSET_URLS, assembleCoralsOnRockSockets, measuredCoralShaderMargin, instantiateModularReefHabitat, LIVE_ROCK_ISLAND_URLS } from './reef-assembly'
 import { CENTER_ARCH_FACE_SITES, CENTER_ARCH_MOUNTS, CENTER_ARCH_URL, centerArchPerchHints, createCenterArch } from './reef-arch'
-import { RUBBLE_TALUS_URL } from './reef-nsa'
+import { RUBBLE_TALUS_URL, createRubbleTalusGroundingAprons } from './reef-nsa'
 import { reefPlacementsForViewport } from './reef-layout'
 import { createMorayCaveBacking, resolveSnowflakeMorayResidence, SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M } from './moray-residence'
 import { DEFAULT_CAMERA_ZOOM_STATE, overviewHalfWidthAtDepth } from './camera-zoom'
-import { createAragoniteSandBed, evaluateAragoniteSandElevation } from './aragonite-sand'
+import { createAragoniteSandBed, evaluateAragoniteSandElevation, evaluateAragoniteSandWorldY } from './aragonite-sand'
 import { querySweptBodyCapsule, querySweptRigidBodyCapsule } from '../../simulation/swept-body-capsule'
 import { createFishClipPlayer } from './fish-animation'
 import { MODEL_SWIM_AXIS_LENGTH, fishClearanceRadius, fishModelScale, fishRenderLength } from './fish-scale'
@@ -1209,4 +1209,39 @@ async function loadActualGlb(bytes: Uint8Array) {
     const center = new THREE.Vector3().copy(min).lerp(max, 0.5)
     expect(query(center, center, 0, budget)).toMatchObject({ status: 'blocked', reason: 'coral-envelope' })
   }, 20_000)
+
+  it('places the authored talus along the foundation feet below swimming water', async () => {
+    const { scene } = await loadActualGlb(readFileSync(new URL(RUBBLE_TALUS_URL)))
+    const rubble = createRubbleTalusGroundingAprons(scene, false)
+    const foundations = await Promise.all(reefPlacementsForViewport(false).map(async placement => {
+      const { scene: reef } = await loadActualGlb(readFileSync(new URL(LIVE_ROCK_ISLAND_URLS[placement.islandKind])))
+      assembleCoralsOnRockSockets(reef, new Map(), [], { foundationHeightScale: placement.foundationHeightScale })
+      reef.position.copy(placement.position)
+      reef.scale.setScalar(placement.uniformScale)
+      reef.rotation.y = placement.yaw
+      reef.updateMatrixWorld(true)
+      return reef
+    }))
+    const leftCaveStart = foundations[0]!.localToWorld(new THREE.Vector3(-.025, .04, -.36))
+    const leftCaveEnd = foundations[0]!.localToWorld(new THREE.Vector3(-.025, .04, .36))
+    const moray = resolveSnowflakeMorayResidence(reefPlacementsForViewport(false))!
+    const overviewEye = p(DEFAULT_CAMERA_ZOOM_STATE.targetX, DEFAULT_CAMERA_ZOOM_STATE.targetY,
+      DEFAULT_CAMERA_ZOOM_STATE.targetZ + DEFAULT_CAMERA_ZOOM_STATE.distance)
+    for (const [index, child] of rubble.children.entries()) {
+      const bounds = new THREE.Box3().setFromObject(child, true)
+      const sandY = evaluateAragoniteSandWorldY(child.position.x, child.position.z)
+      if (index < 4) {
+        const ray = new THREE.Raycaster(new THREE.Vector3(child.position.x, -2.65, 2), new THREE.Vector3(0, 0, -1))
+        const hit = ray.intersectObject(foundations[Math.floor(index / 2)]!, true)[0]
+        expect(hit?.point.z).toBeGreaterThan(bounds.min.z)
+        expect(hit?.point.z).toBeLessThan(bounds.max.z)
+      }
+      expect(bounds.max.y).toBeLessThan(AQUARIUM_WATER_BOUNDS.min.y)
+      expect(segmentIntersectsInflatedBox(leftCaveStart, leftCaveEnd, bounds, MESH_NAVIGATION_COLLISION_RADIUS_M)).toBe(false)
+      expect(segmentIntersectsInflatedBox(moray.headAxisStart, moray.headAxisEnd, bounds, SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M)).toBe(false)
+      expect(segmentIntersectsInflatedBox(overviewEye, moray.headPosition, bounds, .025)).toBe(false)
+      expect(bounds.min.y).toBeLessThan(sandY)
+      expect(bounds.max.y).toBeGreaterThan(sandY)
+    }
+  })
 })
