@@ -266,3 +266,7 @@
 ### 2026-11-21 — AQ-70.1 reference and donor audit
 *Root reviewed the retained reference work. The baseline rubric and hybrid recommendation are actioned. Exact fixture/glass coverage and donor disposition are pending.*
 - Corrected the London Aquarium image metadata, replaced the unavailable caustics page, and matched the clownfish donor link to its pinned manifest. The Mandarin donor remains unverified. The runtime sailfin still points to the study copy flagged in the asset notices while an original saved replacement exists.
+
+### 2026-11-27 — Sailfin source check
+*Root reviewed the retained backlog scope, asset persistence rules and sailfin preservation request as current. The sailfin source check is actioned. Existing fish and reef review remain pending.*
+- The current renderer points to the derivative introduced in `f238935`. Its 4,760 triangle indices match the downloaded Sketchfab file. Vertex positions, texture maps and animation differ. The standalone sailfin override is a separate asset.
