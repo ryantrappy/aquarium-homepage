@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@gemini'
 created_date: '2026-11-11 05:17'
-updated_date: '2026-11-28 05:05'
+updated_date: '2026-11-29 20:35'
 labels:
   - modeling
   - blender
@@ -62,6 +62,8 @@ Bring measured encrusting colonies into the default modular wide reef. Reuse the
 Use the existing footprint-tested face placement on the current legacy islands in the wide default. Keep socket companion scatter and transfer the authored face patch bounds to both mesh and fallback navigation. Review actual mounted paths and the settled 1440×900 scene.
 
 Fit a shallow encrusting zoanthid mat to the visible center-arch cap using the real exported surface sampler. Verify attachment, center passage clearance, and the laptop overview.
+
+Fill the exposed lower right foundation with varied existing colonies. Probe exact faces at the current raised scale, then compare a compact set of supported low-profile mats at the default 1440×900 view. Verify the assembled collider, existing moray head sightline, and center opening before accepting.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -76,4 +78,8 @@ Root modular face colony review 2026-11-21. Ten instanced zoanthid mats now popu
 Root 2026-11-21 wide default review: the current two islands each carry five footprint-tested instances of the saved zoanthid mat. The same instance transforms and shader margin reach the exact mesh query and foundation fallback. Actual-export fixtures verify counts, fallback containment, coral blocking, baseline cave/approach paths and the moray head. The settled 1440×900 capture has 29 inhabitants, zero pending/failed assets and no browser warnings/errors. All 1,073 tests, typecheck and production build passed. Evidence in docs/asset-evidence/aq101/wide-face-colonies-20261121/. Photographic and whole-body lane acceptance remain open.
 
 Root 2026-11-27: added one existing orange-green zoanthid mat on the supported front-right shoulder of the default center arch. Exact exports verify support, exact and fallback collision bounds, and the open center passage at the scene probe radius. The full laptop comparison resolved 12 inhabitants with no failures or browser warnings/errors. All 1,101 tests, typecheck, manifest verification and build passed. Full formation art and animated-body acceptance remain open.
+
+Root added three measured zoanthid placements to the default right face, including two teal cave shoulder colonies. The actual right island has eight supported face bounds and preserves the exposed moray head capsule, camera ray and backing. A 0.04 scene-unit offset capsule clears the center arch in the combined default reef. The straight centerline already met a coral envelope in the baseline. Both native 1440×900 phases resolved 12 inhabitants, and clicking the eel head opened its inspect card and service link. See docs/asset-evidence/aq101/right-cave-shoulders-20261128/. Full composition and animated fish-clearance acceptance remain open.
+
+Current right-face iteration passed 1,104 tests, typecheck, production build and the manifest verifier for 32 files.
 <!-- SECTION:NOTES:END -->

@@ -1921,7 +1921,15 @@ export const MODULAR_CORAL_VARIATION_LIBRARY: readonly CoralVariationSpec[] = Ob
   },
 ])
 
-export type EncrustingFaceSite = readonly [u: number, v: number, scale?: number]
+const PALETTE_ZOANTHID_TEAL: CoralPaletteOverride = {
+  ...PALETTE_ZOANTHID_ORANGE_GREEN,
+  baseColor: '#287280',
+  tipColor: '#64dccc',
+  creviceColor: '#193647',
+  fluorescenceStrength: 0.15,
+}
+
+export type EncrustingFaceSite = readonly [u: number, v: number, scale?: number, palette?: 'teal']
 
 // Wide legacy islands use different faces after the foundation rise.
 export const WIDE_ISLAND_ENCRUSTING_SITES: Readonly<Record<'left' | 'right', readonly EncrustingFaceSite[]>> = {
@@ -1930,6 +1938,8 @@ export const WIDE_ISLAND_ENCRUSTING_SITES: Readonly<Record<'left' | 'right', rea
   ],
   right: [
     [.70, .63, .40], [.34, .63, .40], [.64, .38, .32], [.48, .44, .32], [.76, .30, .32],
+    // Keep the two low colonies on the cave's shoulders, facing the front glass.
+    [.375, .22, .29, 'teal'], [.625, .22, .45, 'teal'], [.575, .57, .29],
   ],
 }
 
@@ -1945,7 +1955,7 @@ function sampleEncrustingFaces(
   rocks: THREE.Mesh[],
   occupied: readonly THREE.Vector3[],
   authoredSites?: readonly EncrustingFaceSite[],
-): { position: THREE.Vector3; orientation: THREE.Quaternion; scale: number }[] {
+): { position: THREE.Vector3; orientation: THREE.Quaternion; scale: number; palette?: EncrustingFaceSite[3] }[] {
   const bounds = new THREE.Box3()
   const fromWorld = rockRoot.matrixWorld.clone().invert()
   for (const rock of rocks) {
@@ -1974,8 +1984,8 @@ function sampleEncrustingFaces(
     [0.30, 0.54], [0.45, 0.59], [0.67, 0.62],
     [0.39, 0.65], [0.60, 0.72], [0.49, 0.74],
   ]
-  for (const [u, v, authoredScale] of authoredSites ?? legacySites) {
-    if (patches.length === 5) break
+  for (const [u, v, authoredScale, palette] of authoredSites ?? legacySites) {
+    if (!authoredSites && patches.length === 5) break
     const x = bounds.min.x + size.x * u
     const y = bounds.min.y + size.y * v
     const center = probe(x, y)
@@ -1995,6 +2005,7 @@ function sampleEncrustingFaces(
       orientation: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), center.normal)
         .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), u * 11)),
       scale: authoredScale ?? (0.33 + 0.08 * v),
+      palette,
     })
   }
   return patches
@@ -2065,22 +2076,27 @@ function buildInstancedCoralScatters(
   })
 
   const matAssetId = 'coral-zoanthid-mat'
-  const faceGroupId = options?.encrustingFaceSites ? 'encrusting-face' : matAssetId
-  const zoanthids = scatterGroups.get(faceGroupId) ?? []
-  if ((options?.encrustingFaceSites || zoanthids.length > 0) && coralTemplates.has(matAssetId) && foundationMeshes.length > 0) {
+  const faceGroupId = 'encrusting-face'
+  const tealFaceGroupId = 'encrusting-face-teal'
+  const existingMats = scatterGroups.get(matAssetId)
+  if ((options?.encrustingFaceSites || existingMats?.length) && coralTemplates.has(matAssetId) && foundationMeshes.length > 0) {
     const occupied = [...socketNodes.values()].map(socket => socket.position)
-    for (const patch of sampleEncrustingFaces(rockRoot, foundationMeshes, occupied, options?.encrustingFaceSites)) {
-      zoanthids.push({
+    for (const { palette, ...patch } of sampleEncrustingFaces(rockRoot, foundationMeshes, occupied, options?.encrustingFaceSites)) {
+      const groupId = options?.encrustingFaceSites
+        ? (palette === 'teal' ? tealFaceGroupId : faceGroupId)
+        : matAssetId
+      const placements = scatterGroups.get(groupId) ?? []
+      placements.push({
         ...patch, yawRad: 0, tiltXRad: 0, tiltZRad: 0,
-        palette: zoanthids[0]?.palette ?? PALETTE_ZOANTHID_ORANGE_GREEN,
-        rimTint: zoanthids[0]?.rimTint ?? 'cyan',
+        palette: palette === 'teal' ? PALETTE_ZOANTHID_TEAL : placements[0]?.palette ?? PALETTE_ZOANTHID_ORANGE_GREEN,
+        rimTint: placements[0]?.rimTint ?? 'cyan',
       })
+      scatterGroups.set(groupId, placements)
     }
-    if (zoanthids.length) scatterGroups.set(faceGroupId, zoanthids)
   }
 
   for (const [groupId, placements] of scatterGroups.entries()) {
-    const isAuthoredFace = groupId === 'encrusting-face'
+    const isAuthoredFace = groupId === faceGroupId || groupId === tealFaceGroupId
     const assetId = isAuthoredFace ? matAssetId : groupId
     const template = coralTemplates.get(assetId)
     if (!template || placements.length === 0) continue

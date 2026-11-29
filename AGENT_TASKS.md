@@ -17,7 +17,7 @@ Root verified prior Root-checkpoint facts against the current checkout. The late
 
 The merged default uses the earlier two islands and center arch following `92c72a2`. The modular layout and AQ-101 face-colony work remain available in the local development build at `/?reef=nsa` and on the modular review branch. The wide-default production check below applies to that review branch.
 
-The default wide reef now also mounts five encrusting zoanthid mats on each of its two islands. Individual instance bounds reach the exact query and are contained by the fallback foundation boxes. The current 1440×900 overview and exact-asset cave, host and moray checks pass at their documented clearance sizes. [Wide reef face review](docs/asset-evidence/aq101/wide-face-colonies-20261121/).
+The default wide reef now mounts five encrusting zoanthid mats on the left island and eight on the right. Individual instance bounds reach the exact query and are contained by the fallback foundation boxes. The current 1440×900 overview and exact-asset cave, host and moray checks pass at their documented clearance sizes. [Wide reef face review](docs/asset-evidence/aq101/wide-face-colonies-20261121/). The three newer right-face mats include two teal patches flanking the cave. An off-center capsule clears the opening against all assembled formations, and a laptop pointer click opens the eel inspect card. [Right cave review](docs/asset-evidence/aq101/right-cave-shoulders-20261128/).
 
 ## Caustic lighting — 2026-11-21
 

@@ -826,11 +826,11 @@ async function loadActualGlb(bytes: Uint8Array) {
     return certificate.activeEnvelope.capsule!.radiusM
   }
 
-  function boundedFaceColonies(reef: THREE.Object3D, assembled: ReturnType<typeof assembleCoralsOnRockSockets>, islandId: string) {
+  function boundedFaceColonies(reef: THREE.Object3D, assembled: ReturnType<typeof assembleCoralsOnRockSockets>, islandId: string, expected = 5) {
     const surfaceBatches = assembled.instancedMeshes.filter(batch => batch.userData.encrustingFace)
     expect(assembled.instancedMeshes.length).toBeGreaterThan(surfaceBatches.length)
     const colonies = createSurfaceCoralObstacles(surfaceBatches, islandId)
-    expect(colonies).toHaveLength(5)
+    expect(colonies).toHaveLength(expected)
     const fallback = createRockFallbackObstacles(reef, islandId, colonies)
     expect(fallback.status).toBe('ready')
     if (fallback.status !== 'ready') throw new Error(fallback.reason)
@@ -1025,7 +1025,8 @@ async function loadActualGlb(bytes: Uint8Array) {
     reef.position.set(placement.position.x, placement.position.y, placement.position.z)
     reef.rotation.y = placement.yaw
 
-    const surfaceCoralObstacles = boundedFaceColonies(reef, assembled, 'reef-right')
+    expect(assembled.instancedMeshes.find(batch => batch.name.startsWith('instanced_encrusting-face-teal_'))?.count).toBe(2)
+    const surfaceCoralObstacles = boundedFaceColonies(reef, assembled, 'reef-right', 8)
     const talus = await loadActualGlb(readFileSync(new URL(RUBBLE_TALUS_URL)))
     const backing = createMorayCaveBacking(talus.scene)
     backing.updateMatrixWorld(true)
@@ -1121,7 +1122,7 @@ async function loadActualGlb(bytes: Uint8Array) {
       reef.scale.setScalar(placement.uniformScale)
       reef.position.copy(placement.position)
       reef.rotation.y = placement.yaw
-      const patches = boundedFaceColonies(reef, mounted, id)
+      const patches = boundedFaceColonies(reef, mounted, id, kind === 'right' ? 8 : 5)
       const rock = createRockFallbackObstacles(reef, id, patches)
       if (rock.status !== 'ready') throw new Error(rock.reason)
       const { anchors, obstacles } = instantiateModularReefHabitat(kind, placement.uniformScale, placement.position,
@@ -1141,6 +1142,10 @@ async function loadActualGlb(bytes: Uint8Array) {
     if (collision.status !== 'ready') return
 
     const query = collision.meshNavigation.queryCapsule!
+    // In the full reef, the clear lane runs right of the arch centerline.
+    const laneStart = arch.localToWorld(new THREE.Vector3(.14, .125, -.22))
+    const laneEnd = arch.localToWorld(new THREE.Vector3(.14, .125, .22))
+    expect(query(laneStart, laneEnd, MESH_NAVIGATION_COLLISION_RADIUS_M, MESH_NAVIGATION_MOVEMENT_BUDGET).status).toBe('clear')
     const halfWidth = overviewHalfWidthAtDepth(1440 / 900, -1.35)
     const maxAbsXAtDepth = (z: number) => Math.min(halfWidth, overviewHalfWidthAtDepth(1440 / 900, z))
     const water = { min: p(-halfWidth, -2.25, -4.6), max: p(halfWidth, 2.8, 2.8) }

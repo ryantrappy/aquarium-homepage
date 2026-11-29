@@ -373,3 +373,9 @@
 
 ### 2026-11-28 — AQ-70.8 watchman goby dorsal fins
 *Root reviewed the retained entries. The local dorsal material and shape diagnosis are actioned. The broader fish material criteria remain pending. The right-reef review confirms exposed mid-to-lower rock and the sand review confirms the photo-derived map criterion remains open.*
+
+### 2026-11-28 — AQ-101 right cave shoulder colonies
+*Root reviewed the retained entries. Three supported right face mats and the combined reef opening query are actioned. Wider reference matching and full fish-body clearance remain pending.*
+
+### 2026-11-29 — resumed backlog review
+*Root reviewed the retained entries. Right cave shoulder placements and the combined-reef capsule remain actioned. The photo-derived sand comparison is pending.*
