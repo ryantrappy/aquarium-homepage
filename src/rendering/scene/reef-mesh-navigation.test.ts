@@ -827,7 +827,7 @@ async function loadActualGlb(bytes: Uint8Array) {
     return certificate.activeEnvelope.capsule!.radiusM
   }
 
-  function boundedFaceColonies(reef: THREE.Object3D, assembled: ReturnType<typeof assembleCoralsOnRockSockets>, islandId: string, expected = 5) {
+  function boundedFaceColonies(reef: THREE.Object3D, assembled: ReturnType<typeof assembleCoralsOnRockSockets>, islandId: string, expected: number) {
     const surfaceBatches = assembled.instancedMeshes.filter(batch => batch.userData.encrustingFace)
     expect(assembled.instancedMeshes.length).toBeGreaterThan(surfaceBatches.length)
     const colonies = createSurfaceCoralObstacles(surfaceBatches, islandId)
@@ -917,7 +917,8 @@ async function loadActualGlb(bytes: Uint8Array) {
     }
     const primaryApronBounds = new THREE.Box3().setFromObject(apron.root.children[0], true)
     expect(coralBounds.max.y).toBeLessThan(primaryApronBounds.max.y)
-    const surfaceCoralObstacles = boundedFaceColonies(reef, assembled, 'reef-left')
+    expect(assembled.instancedMeshes.find(batch => batch.name.startsWith('instanced_encrusting-face-teal_'))?.count).toBe(1)
+    const surfaceCoralObstacles = boundedFaceColonies(reef, assembled, 'reef-left', 6)
     const navigation = await createReefMeshNavigation([{
       reef, islandId: 'reef-left', mountedCorals: assembled.mountedCorals, surfaceCoralObstacles,
     }])
@@ -1145,7 +1146,7 @@ async function loadActualGlb(bytes: Uint8Array) {
       reef.scale.setScalar(placement.uniformScale)
       reef.position.copy(placement.position)
       reef.rotation.y = placement.yaw
-      const patches = boundedFaceColonies(reef, mounted, id, kind === 'right' ? 8 : 5)
+      const patches = boundedFaceColonies(reef, mounted, id, kind === 'right' ? 8 : 6)
       const rock = createRockFallbackObstacles(reef, id, patches)
       if (rock.status !== 'ready') throw new Error(rock.reason)
       const { anchors, obstacles } = instantiateModularReefHabitat(kind, placement.uniformScale, placement.position,

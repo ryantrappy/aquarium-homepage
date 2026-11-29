@@ -1935,6 +1935,8 @@ export type EncrustingFaceSite = readonly [u: number, v: number, scale?: number,
 export const WIDE_ISLAND_ENCRUSTING_SITES: Readonly<Record<'left' | 'right', readonly EncrustingFaceSite[]>> = {
   left: [
     [.55, .48, .40], [.46, .57, .40], [.32, .52, .32], [.28, .24, .32], [.76, .42, .32],
+    // Low patch on the supported apron, clear of the cave entrance.
+    [.75, .21, .48, 'teal'],
   ],
   right: [
     [.70, .63, .40], [.34, .63, .40], [.64, .38, .32], [.48, .44, .32], [.76, .30, .32],

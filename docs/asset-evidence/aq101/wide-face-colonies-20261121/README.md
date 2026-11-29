@@ -6,7 +6,7 @@ Status: Active
 Authority: Evidentiary
 Backlog: AQ-101
 Owner: @root
-Updated: 2026-11-27
+Updated: 2026-11-29
 Upstream: AGENTS.md, docs/requirements.md
 Downstream: src/rendering/scene/reef-assembly.ts, src/rendering/scene/aquarium.ts, src/rendering/scene/reef-mesh-navigation.test.ts
 -->
@@ -37,3 +37,11 @@ The actual-export navigation fixture seats one additional instanced colony, incl
 
 - [Arch shoulder comparison](arch-comparison.png)
 - [Current overview](arch-laptop.png)
+
+## Left apron and layout comparison — 2026-11-29
+
+Matched 1440×900 DPR 1 views at seed 2026 and time 1.25 showed the current default's denser coral layering and approximately 80% reef height. The modular preview has a lower, more open right side and layered rock shelves, closer to the reference silhouette. It also exposes much more rock between colonies. The default layout remains selected. [Default and modular overview](layout-comparison.jpg).
+
+A new teal zoanthid mat sits on the lower front of the default left island. It reuses the saved mat and passes the foundation's five-point support filter. A larger trial closer to the cave was rejected after its padded coral bound intersected the existing cave probe. The accepted arrangement has six left face colonies and preserves the existing exact cave, front-water, arch, host and moray fixtures at their tested clearance sizes.
+
+The before and after captures changed 2,530 pixels by more than two RGB levels, all within the new colony's screen area. The sampled watchman goby was unchanged at that threshold. A native click at (475, 780) opened its inspect card and exposed the configured link. The final preview had 12 inhabitants, zero failed assets and zero browser warnings or errors. [Matched apron crops](left-apron-comparison.jpg).

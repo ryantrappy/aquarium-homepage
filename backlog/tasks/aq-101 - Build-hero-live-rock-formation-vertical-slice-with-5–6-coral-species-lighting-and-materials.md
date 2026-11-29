@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@gemini'
 created_date: '2026-11-11 05:17'
-updated_date: '2026-11-29 20:35'
+updated_date: '2026-11-29 21:22'
 labels:
   - modeling
   - blender
@@ -64,6 +64,8 @@ Use the existing footprint-tested face placement on the current legacy islands i
 Fit a shallow encrusting zoanthid mat to the visible center-arch cap using the real exported surface sampler. Verify attachment, center passage clearance, and the laptop overview.
 
 Fill the exposed lower right foundation with varied existing colonies. Probe exact faces at the current raised scale, then compare a compact set of supported low-profile mats at the default 1440×900 view. Verify the assembled collider, existing moray head sightline, and center opening before accepting.
+
+Compare the current default and modular assemblies at the same laptop pose. Add a wider established growth grouping to an exposed lower face in the default reef if the exact exported rock supports the footprint. Keep the cave and arch openings clear and verify the result with a matched overview.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -82,4 +84,6 @@ Root 2026-11-27: added one existing orange-green zoanthid mat on the supported f
 Root added three measured zoanthid placements to the default right face, including two teal cave shoulder colonies. The actual right island has eight supported face bounds and preserves the exposed moray head capsule, camera ray and backing. A 0.04 scene-unit offset capsule clears the center arch in the combined default reef. The straight centerline already met a coral envelope in the baseline. Both native 1440×900 phases resolved 12 inhabitants, and clicking the eel head opened its inspect card and service link. See docs/asset-evidence/aq101/right-cave-shoulders-20261128/. Full composition and animated fish-clearance acceptance remain open.
 
 Current right-face iteration passed 1,104 tests, typecheck, production build and the manifest verifier for 32 files.
+
+Root 2026-11-29. Matched default and modular laptop views use seed 2026, time 1.25 and DPR 1. The modular layout has a lower right reef and open shelves, with more exposed rock. The current default remains selected. The default left gains one teal colony on the apron at a five-point verified face site. A larger cave-side proposal failed the exact probe and was removed. The final native frame shows 12 inhabitants with no failed assets or warnings, and a native click on the watchman goby exposes its configured link. Exact fixture coverage preserves both cave and arch routes at the verified sizes. 64 focused tests and all 1,119 tests passed, with typecheck and production build. Evidence is appended to the wide-face review. Existing open acceptance items remain.
 <!-- SECTION:NOTES:END -->

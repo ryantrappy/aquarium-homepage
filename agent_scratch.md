@@ -401,3 +401,6 @@
 
 ### 2026-11-29 — AQ-102 side-pane reflection falloff
 *Root reviewed the retained entries. The matched laptop comparison and projection checks are actioned. A recognizable right-pane coral reflection and final visual acceptance remain pending.*
+
+### 2026-11-29 — AQ-101 layout comparison and left apron
+*Root reviewed retained entries. The default and modular comparison, supported apron mat and native goby pick are actioned. Reference-level rock and coral coverage, final art and animated lane acceptance remain pending.*
