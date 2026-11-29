@@ -128,6 +128,7 @@ Directory of project documentation and verification evidence:
 | [Schooling fish fin lighting](asset-evidence/aq70-8/schooling-fin-light-20261127/README.md) | **Active** | Evidentiary | `AQ-70.8`, `AQ-70.10` | Matched laptop fin-lighting comparisons and localized luma samples. |
 | [Watchman goby eye](asset-evidence/aq70-8/goby-eye-20261128/README.md) | **Active** | Evidentiary | `AQ-70.8` | Matched laptop macros and eye reflection measurements. |
 | [Watchman goby dorsal fins](asset-evidence/aq70-8/goby-dorsal-20261128/README.md) | **Active** | Evidentiary | `AQ-70.8`, `AQ-70.10` | Matched laptop comparison of the dorsal material. |
+| [Chromis fin lighting](asset-evidence/aq70-8/chromis-membrane-20261129/README.md) | **Active** | Evidentiary | `AQ-70.8`, `AQ-107` | Matched laptop chromis comparison and current recipe provenance. |
 | [Watchman goby surface](asset-evidence/aq70-8/watchman-goby-20261127/README.md) | **Active** | Evidentiary | `AQ-70.8` | Matched laptop macros and roughness comparison for the current goby export. |
 | [Lower right reef](asset-evidence/aq70-13/lower-right-20261127/README.md) | **Active** | Evidentiary | AQ-70.13 | Matched laptop comparison, mat support and moray clearance. |
 | [Current glass review](asset-evidence/aq102/current-enclosure-20261127/README.md) | **Active** | Evidentiary | AQ-102 | Native containment, motion hold, link and side reflection comparison. |

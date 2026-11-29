@@ -147,7 +147,7 @@ The installed lyretail now uses a gentler dorsal curve from its packed Blender s
 
 ## Schooling fish fin lighting — 2026-11-27
 
-The chromis and lyretail membranes now use a broader, less glossy lighting response across the dorsal and tail edges. Two laptop poses and the tank overview show the revised materials. Both fish retain their GLBs, clips and maps. The subsequent lyretail dorsal edit is recorded above. Full roster material acceptance remains open. [Fin comparison](docs/asset-evidence/aq70-8/fin-membranes-20261128/).
+The chromis and lyretail membranes now use a broader, less glossy lighting response across the dorsal and tail edges. Two laptop poses and the tank overview show the revised materials. Both fish retain their GLBs, clips and maps. The subsequent lyretail dorsal edit is recorded above. Full roster material acceptance remains open. [Fin comparison](docs/asset-evidence/aq70-8/fin-membranes-20261128/). The later chromis-only directional membrane response softens the dorsal rim and retains the original ray pigment and skinned mesh. The current installed GLB matches the canonical no-write recipe output. [Chromis comparison](docs/asset-evidence/aq70-8/chromis-membrane-20261129/).
 
 ## AQ-106 cave backing and head click — 2026-11-27
 

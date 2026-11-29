@@ -132,6 +132,7 @@ describe('fish flex material (AQ-12 / AQ-49 / AQ-74)', () => {
 
   it.each([
     ['blue-green-chromis', 'blue-green-chromis_Mat', true],
+    ['blue-green-chromis', 'replacement-body', false],
     ['lyretail-anthias', 'lyretail-anthias_Mat', true],
     ['lyretail-anthias', 'replacement-body', false],
     ['blue-tang', 'blue-tang_Mat', false],
@@ -147,9 +148,12 @@ describe('fish flex material (AQ-12 / AQ-49 / AQ-74)', () => {
     const activeMaterial = mesh.material as THREE.MeshPhysicalMaterial
     activeMaterial.onBeforeCompile(shader as never, undefined as never)
 
-    expect(activeMaterial.customProgramCacheKey()).toBe(hasFinShading ? 'fish-flex-v1:fin-membrane' : 'fish-flex-v1')
+    const hasChromisLighting = hasFinShading && species === 'blue-green-chromis'
+    const cacheSuffix = hasChromisLighting ? ':chromis-fin-membrane' : hasFinShading ? ':fin-membrane' : ''
+    expect(activeMaterial.customProgramCacheKey()).toBe(`fish-flex-v1${cacheSuffix}`)
     expect(shader.vertexShader.includes('vFishFinRestPosition = position;')).toBe(hasFinShading)
-    expect(shader.fragmentShader.includes('outgoingLight = mix(outgoingLight, finDiffuse')).toBe(hasFinShading)
+    expect(shader.fragmentShader.includes('outgoingLight = mix(outgoingLight,')).toBe(hasFinShading)
+    expect(shader.fragmentShader.includes('dot(nonPerturbedNormal, directionalLights[0].direction)')).toBe(hasChromisLighting)
     expect(shader.fragmentShader.includes('material.clearcoat *= 1.0 - finMembrane')).toBe(hasFinShading)
     expect(shader.fragmentShader.includes('material.sheenColor *= 1.0 - finMembrane')).toBe(hasFinShading)
     expect(activeMaterial.transparent).toBe(false)

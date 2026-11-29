@@ -152,6 +152,18 @@ const finDiffuseLighting = (tint: string) => `
   #include <opaque_fragment>
 `
 
+// The chromis atlas already contains rays. Keep their pigment at the rim
+// and let the thin membrane soften toward the key on a backlit turn.
+const CHROMIS_FIN_LIGHTING = `
+  vec3 finIlluminance = vec3(0.36, 0.43, 0.52);
+#if NUM_DIR_LIGHTS > 0
+  float throughFin = smoothstep(-0.25, 0.72, -dot(nonPerturbedNormal, directionalLights[0].direction));
+  finIlluminance += 0.24 * throughFin * min(directionalLights[0].color, vec3(2.5));
+#endif
+  outgoingLight = mix(outgoingLight, diffuseColor.rgb * finIlluminance, finMembrane * 0.78);
+  #include <opaque_fragment>
+`
+
 export type FishMaterialPartRole = 'body' | 'fin' | 'eye'
 
 export type SpeciesOpticalProfile = Readonly<{
@@ -608,7 +620,8 @@ export function bindFishFlexToModel(
       let programKey = FLEX_PROGRAM_CACHE_KEY
       if (hasTangEyeAtlas) programKey += ':yellow-tang-cornea'
       if (hasGobyAtlas) programKey += ':watchman-atlas'
-      if (hasUnifiedFinMembranes) programKey += ':fin-membrane'
+      const hasChromisMembrane = hasUnifiedFinMembranes && speciesId === 'blue-green-chromis'
+      if (hasUnifiedFinMembranes) programKey += hasChromisMembrane ? ':chromis-fin-membrane' : ':fin-membrane'
       cloned.customProgramCacheKey = () => programKey
       cloned.onBeforeCompile = shader => {
         patchFishFlexShader(shader, uniforms)
@@ -627,7 +640,7 @@ export function bindFishFlexToModel(
           const diffuseTint = hasGobyAtlas ? 'vec3(0.73, 0.67, 0.55)' : 'vec3(0.50, 0.56, 0.64)'
           shader.fragmentShader = FIN_REST_POSITION + membraneWeight + shader.fragmentShader
             .replace('#include <lights_physical_fragment>', finSurfaceLighting(hasGobyAtlas ? WATCHMAN_GOBY_CORNEA : ''))
-            .replace('#include <opaque_fragment>', finDiffuseLighting(diffuseTint))
+            .replace('#include <opaque_fragment>', hasChromisMembrane ? CHROMIS_FIN_LIGHTING : finDiffuseLighting(diffuseTint))
         }
       }
       records.push({ mesh, originalMaterial, clonedMaterial: cloned })

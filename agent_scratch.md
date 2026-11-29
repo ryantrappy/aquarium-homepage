@@ -385,3 +385,6 @@
 
 ### 2026-11-29 — AQ-70.6 reef fixture
 *Root reviewed the retained entries. The front fill, independent look-dev controls and masked actinic response are actioned. The broader rubric and timing gates remain pending.*
+
+### 2026-11-29 — AQ-70.8 chromis fin rims
+*Root reviewed the retained entries. The current chromis recipe identity and directional fin response are actioned. Roster material and animated body clearance remain pending.*
