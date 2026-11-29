@@ -6,7 +6,7 @@ Status: Canonical / Active
 Authority: Binding Single Source of Documentation Truth
 Backlog: AQ-61, AQ-63, AQ-65, AQ-66, AQ-64, AQ-53, AQ-60, AQ-42, AQ-106
 Owner: @documentation
-Updated: 2026-11-27
+Updated: 2026-11-29
 Upstream: AGENTS.md, AGENT_TASKS.md, docs/requirements.md, docs/framework/DOCUMENTATION_FRAMEWORK.md
 Downstream: All repository documentation and active agent workflows
 -->
@@ -133,7 +133,7 @@ Directory of project documentation and verification evidence:
 | [Chromis fin lighting](asset-evidence/aq70-8/chromis-membrane-20261129/README.md) | **Active** | Evidentiary | `AQ-70.8`, `AQ-107` | Matched laptop chromis comparison and current recipe provenance. |
 | [Watchman goby surface](asset-evidence/aq70-8/watchman-goby-20261127/README.md) | **Active** | Evidentiary | `AQ-70.8` | Matched laptop macros and roughness comparison for the current goby export. |
 | [Lower right reef](asset-evidence/aq70-13/lower-right-20261127/README.md) | **Active** | Evidentiary | AQ-70.13 | Matched laptop comparison, mat support and moray clearance. |
-| [Current glass review](asset-evidence/aq102/current-enclosure-20261127/README.md) | **Active** | Evidentiary | AQ-102 | Native containment, motion hold, link and side reflection comparison. |
+| [Current glass review](asset-evidence/aq102/current-enclosure-20261127/README.md) | **Active** | Evidentiary | AQ-102 | Native containment, motion hold, link and isolated coral contributions to the side reflections. |
 | [Taller coral and glass preview](asset-evidence/aq70-13/taller-20261112/review.json) | **Active** | Evidentiary | `AQ-70.13`, `AQ-102` | User-requested larger upper colonies and clear enclosure/true side-reflection handoff at both viewports; full composition and glass art/cost gates remain open. |
 | [Shaft compositing review](asset-evidence/aq86/compositing-20261112/review.json) | **Active** | Evidentiary | `AQ-86` | Corrected alpha attenuation, tank-only raymarch and render-state recovery; rear seam and final art remain open. |
 | [Reduced-motion turn hold](asset-evidence/aq49/reduced-motion-20261112/review.json) | **Active** | Evidentiary | `AQ-49` | Controller regression and native two-size hold/resume proof; full turning art review remains open. |

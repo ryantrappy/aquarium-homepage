@@ -6,7 +6,7 @@ Status: Active
 Authority: Evidentiary
 Backlog: AQ-102
 Owner: @root
-Updated: 2026-11-27
+Updated: 2026-11-29
 Upstream: AGENTS.md, docs/requirements.md
 Downstream: src/rendering/scene/glass-enclosure.ts, src/rendering/scene/aquarium.ts
 -->
@@ -22,3 +22,13 @@ The reviewed source commit is 2d51406b1320e6c6b32cae103fdc8e3438fd1ca1. The encl
 - [Current overview](reef.png)
 - [Lower side reflection comparison](reflections.png)
 - [Native click on the moray](head-click.png)
+
+## Side-pane falloff and reflected coral — 2026-11-29
+
+The laptop reflection targets are now 384×256. The narrow layout retains 256×384. Both allocate 98,304 pixels per pane. The side shader blends in the mirrored scene around the water–air critical incidence cosine, with a small grazing contribution outside that band.
+
+The laptop A/B uses 1440×900 at DPR 1, seed 2026 and time 1.25. Reflected floor and rock remain visible at both lower edges. The strip from x=250 through x=1189 is pixel-identical. In the edge comparison, each row shows the previous image, the updated image and an amplified RGB difference. The preview had 12 inhabitants, zero failed assets and zero browser warnings or errors. [Matched side-pane comparison](side-pane-falloff.jpg).
+
+The coral isolation control temporarily hid the existing coral meshes inside the two reflected scene renders. The control changed 176 pixels by more than two RGB levels, all at x=0–20 and y=434–447 on the left. The right pane showed no measurable coral contribution in this view. The projected reflection test checks landmarks at visible pane coordinates on both sides. The right pane still needs identifiable coral from the actual scene. [Coral contribution and amplified difference](side-pane-coral-isolation.jpg).
+
+The 2026-11-29 comparison uses the reef scene from commit `112f1fc` with the updated glass shader and target size. The temporary coral control was removed before verification.

@@ -398,3 +398,6 @@
 
 ### 2026-11-29 — AQ-58 source-pinned left surface and one straight swim
 *Root reviewed the retained entries. The tighter continuous rotation bound, full-reef old-gap coverage and straight blenny clip-plus-flex fixture are actioned. Worst-case turn envelopes and live body-aware routing remain pending.*
+
+### 2026-11-29 — AQ-102 side-pane reflection falloff
+*Root reviewed the retained entries. The matched laptop comparison and projection checks are actioned. A recognizable right-pane coral reflection and final visual acceptance remain pending.*

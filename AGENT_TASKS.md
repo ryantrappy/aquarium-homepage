@@ -6,7 +6,7 @@ Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
 Backlog: AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
-Updated: 2026-11-27
+Updated: 2026-11-29
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
 Downstream: Current implementation and review work
 -->
@@ -112,6 +112,10 @@ Four Xenia companions use warmer rose, mauve and peach tissue grades. The matche
 ## Reef and rear-water lighting — 2026-11-27
 
 The existing environment map gives the reef faces stronger fill and the backdrop a brighter mid-water blue. Matched laptop samples show brighter left and right rock faces and a pixel-identical sand sample. [Lighting comparison](docs/asset-evidence/aq71/reef-fill-20261121/README.md#current-reef-lighting--2026-11-27).
+
+## AQ-102 side-pane reflections — 2026-11-29
+
+The laptop side mirrors now use a wider target at the same pixel count and blend on the water–air critical-angle band. Both show floor and rock. The controlled comparison isolates a small left coral reflection and no measurable right contribution. Projective landmark checks pass on both walls. Right coral visibility and final visual sign-off remain open. [Glass evidence](docs/asset-evidence/aq102/current-enclosure-20261127/README.md#side-pane-falloff-and-reflected-coral--2026-11-29).
 
 ## AQ-102 current glass review — 2026-11-27
 

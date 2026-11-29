@@ -139,6 +139,8 @@ export const SUN_DIRECTION: Readonly<{ x: number; y: number; z: number }> = Obje
 )
 /** Height of the water surface plane (AQ-14.2). */
 export const WATER_SURFACE_Y = 4.4
+export const WATER_TO_AIR_ETA = 1.3333333
+export const WATER_TO_AIR_CRITICAL_COSINE = Math.sqrt(1 - 1 / WATER_TO_AIR_ETA ** 2)
 
 export const DEFAULT_AQUARIUM_OPTICS_CONFIG: AquariumOpticsConfig = Object.freeze({
   backgroundHex: '#183654',
