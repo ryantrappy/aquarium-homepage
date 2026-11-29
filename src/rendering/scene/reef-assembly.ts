@@ -918,21 +918,21 @@ const EXTRA_COMPANION_CLUSTERS_LEFT: ReadonlyArray<{
   rigidPaletteOverride?: CoralPaletteOverride
   preserveSkeletonShape?: boolean
 }> = [
-  // Lush Montipora tier-shelf companion overlapping below the upper-left whorled plate
+  // Terrace below the left branches with the outer rim exposed to the front glass.
   {
-    parentSocket: 'socket_plate_ledge_01',
+    parentSocket: 'socket_sps_crest_01',
     coralAssetId: 'reef-montipora-tier-shelf',
-    localOffsetM: [0.042, -0.024, 0.028],
-    yawRad: 0.45,
-    tiltXRad: 0.04,
-    tiltZRad: 0.03,
-    scale: 0.56,
+    localOffsetM: [-0.097, -0.073, 0.042],
+    yawRad: 0.35,
+    tiltXRad: 0.19,
+    tiltZRad: 0.06,
+    scale: 1.38,
     paletteOverride: {
       surfaceMode: 'baked-pbr',
-      baseColor: '#a84e8e',
-      tipColor: '#ebd4f2',
-      creviceColor: '#3a163d',
-      regradeStrength: 0.36,
+      baseColor: '#c77869',
+      tipColor: '#f6d6b1',
+      creviceColor: '#482a37',
+      regradeStrength: 0.57,
       roughness: 1,
       fluorescenceStrength: 0.07,
     },

@@ -123,6 +123,7 @@ Directory of project documentation and verification evidence:
 | [Xenia tissue colors](asset-evidence/aq88/xenia-20261127/README.md) | **Active** | Evidentiary | AQ-88 | Matched laptop tissue colors and polyp detail. |
 | [Coral companions](asset-evidence/aq70-11/companion-colonies-20261127/README.md) | **Active** | Evidentiary | AQ-70.11, AQ-70.13 | Matched laptop composition, apron attachment and cave clearance. |
 | [Broader left Acropora crest](asset-evidence/aq70-11/broader-left-crest-20261129/README.md) | **Active** | Evidentiary | `AQ-70.11` | Matched laptop crest comparison and measured contact and clearance. |
+| [Upper-left Montipora terrace](asset-evidence/aq70-11/upper-montipora-20261129/README.md) | **Active** | Evidentiary | `AQ-70.11` | Matched plating-coral study and assembled rock support checks. |
 | [Left Lobophyllia apron](asset-evidence/aq70-11/left-apron-20261121/README.md) | **Active** | Evidentiary | `AQ-70.11` | Native laptop placement, sampled support and actual reef clearance checks. |
 | [Moray cave backing](asset-evidence/aq106/cave-backing-20261122/README.md) | **Active** | Evidentiary | `AQ-106` | Native laptop cave and inspection views plus exact-export sightline and head-clearance checks. |
 | [Yellow tang cornea](asset-evidence/aq70-8/yellow-tang-eye-20261127/README.md) | **Active** | Evidentiary | `AQ-70.8` | Matched native eye-material comparison and localized pixel differences. |

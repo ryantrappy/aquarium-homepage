@@ -892,6 +892,17 @@ async function loadActualGlb(bytes: Uint8Array) {
     const apexBounds = new THREE.Box3().setFromObject(apex.root.children[0], true)
     expect(shoulderBounds.min.x).toBeLessThan(apexBounds.min.x - .9)
     expect(shoulderBounds.max.y).toBeLessThan(apexBounds.max.y)
+    const plate = apex.root.getObjectByName('Reef_Montipora_Tier_Shelf')!
+    const plateBase = plate.getWorldPosition(new THREE.Vector3())
+    for (const [x, z] of [[0, 0], [-.03, 0], [.03, 0], [0, -.03], [0, .03]]) {
+      down.ray.origin.copy(plateBase).add(new THREE.Vector3(x, 3, z))
+      const holdfastSupport = down.intersectObject(rockMesh, false)[0]
+      expect(holdfastSupport?.point.y).toBeGreaterThan(plateBase.y + .03)
+    }
+    const plateBounds = new THREE.Box3().setFromObject(plate, true)
+    expect(plateBounds.max.x - plateBounds.min.x).toBeGreaterThan(1.6)
+    expect(plateBounds.max.y).toBeLessThan(shoulderBounds.max.y)
+
     const apron = assembled.mountedCorals.find(coral => coral.socketName === 'socket_brain_apron_02')!
     const fleshy = apron.root.getObjectByName('Reef_Brain_Fleshy_Lobophyllia')!
     const base = fleshy.getWorldPosition(new THREE.Vector3())
