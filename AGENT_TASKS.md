@@ -99,7 +99,7 @@ The current donor yellow tang keeps its texture and geometry. Its mapped iris no
 
 ## Watchman goby surface — 2026-11-27
 
-The goby uses its original maps and rig with a softer species-specific surface and clearer cheek and dorsal spots. The spot treatment uses the existing atlas pigment. The sampled tail remains pixel-identical at 1440×900. Fin silhouette fidelity and broader fish art acceptance remain open. [Goby comparison](docs/asset-evidence/aq70-8/watchman-goby-20261127/).
+The goby uses its original maps and rig with a softer species-specific surface and clearer cheek and dorsal spots. The spot treatment uses the existing atlas pigment. The sampled tail remains pixel-identical at 1440×900. Fin silhouette fidelity and broader fish art acceptance remain open. [Goby comparison](docs/asset-evidence/aq70-8/watchman-goby-20261127/). The eye now shows a darker pupil with a small retained glint. At both fixed laptop poses, changes above one RGB level were confined to the eye. [Eye comparison](docs/asset-evidence/aq70-8/goby-eye-20261128/).
 
 ## Center arch shoulder colony — 2026-11-27
 

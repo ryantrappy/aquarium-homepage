@@ -123,6 +123,7 @@ Directory of project documentation and verification evidence:
 | [Moray cave backing](asset-evidence/aq106/cave-backing-20261122/README.md) | **Active** | Evidentiary | `AQ-106` | Native laptop cave and inspection views plus exact-export sightline and head-clearance checks. |
 | [Yellow tang cornea](asset-evidence/aq70-8/yellow-tang-eye-20261127/README.md) | **Active** | Evidentiary | `AQ-70.8` | Matched native eye-material comparison and localized pixel differences. |
 | [Schooling fish fin lighting](asset-evidence/aq70-8/schooling-fin-light-20261127/README.md) | **Active** | Evidentiary | `AQ-70.8`, `AQ-70.10` | Matched laptop fin-lighting comparisons and localized luma samples. |
+| [Watchman goby eye](asset-evidence/aq70-8/goby-eye-20261128/README.md) | **Active** | Evidentiary | `AQ-70.8` | Matched laptop macros and eye reflection measurements. |
 | [Watchman goby surface](asset-evidence/aq70-8/watchman-goby-20261127/README.md) | **Active** | Evidentiary | `AQ-70.8` | Matched laptop macros and roughness comparison for the current goby export. |
 | [Lower right reef](asset-evidence/aq70-13/lower-right-20261127/README.md) | **Active** | Evidentiary | AQ-70.13 | Matched laptop comparison, mat support and moray clearance. |
 | [Current glass review](asset-evidence/aq102/current-enclosure-20261127/README.md) | **Active** | Evidentiary | AQ-102 | Native containment, motion hold, link and side reflection comparison. |

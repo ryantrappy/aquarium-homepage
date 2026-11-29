@@ -80,7 +80,7 @@ const YELLOW_TANG_CORNEA = `
 
 // The goby atlas already contains the spots. Restore their cool pigment
 // contrast under the blue reef light while leaving the yellow flank alone.
-const WATCHMAN_GOBY_SPOTS = `
+const WATCHMAN_GOBY_ATLAS = `
 #include <map_fragment>
 #ifdef USE_MAP
   vec3 gobyPigment = diffuseColor.rgb;
@@ -89,6 +89,23 @@ const WATCHMAN_GOBY_SPOTS = `
   float spottedField = smoothstep(0.24, 0.34, vMapUv.x) * (1.0 - smoothstep(0.54, 0.65, vMapUv.y));
   float gobySpot = smoothstep(0.075, 0.29, bluePigment) * smoothstep(0.08, 0.22, gobyPigment.g) * spottedField;
   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.53, 0.99, 1.38), gobySpot);
+  // The atlas places the dark pupil inside a narrow gold iris.
+  vec2 gobyEyeUV = (vMapUv - vec2(0.873, 0.247)) / vec2(0.019, 0.044);
+  float gobyEye = 1.0 - smoothstep(0.70, 1.0, length(gobyEyeUV));
+#endif
+`
+const WATCHMAN_GOBY_CORNEA = `
+#include <lights_physical_fragment>
+#ifdef USE_MAP
+  // A broad, weak base reflection leaves the mapped pupil visible.
+  material.roughness = mix(material.roughness, 0.52, gobyEye);
+  material.specularColor *= 1.0 - 0.78 * gobyEye;
+  material.specularColorBlended *= 1.0 - 0.78 * gobyEye;
+  material.specularF90 *= 1.0 - 0.70 * gobyEye;
+#ifdef USE_CLEARCOAT
+  material.clearcoat = mix(material.clearcoat, 0.22, gobyEye);
+  material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.22, gobyEye);
+#endif
 #endif
 `
 
@@ -577,11 +594,11 @@ export function bindFishFlexToModel(
         && mesh.name === 'Cube003_Material001_0' && material.name === 'Material.001' && material.map !== null
       const hasUnifiedFinMembranes = (speciesId === 'lyretail-anthias' || speciesId === 'blue-green-chromis')
         && material.name === `${speciesId}_Mat`
-      const hasGobySpotAtlas = speciesId === 'yellow-watchman-goby'
+      const hasGobyAtlas = speciesId === 'yellow-watchman-goby'
         && material.name === 'yellow-watchman-goby_Mat' && material.map !== null
       let programKey = FLEX_PROGRAM_CACHE_KEY
       if (hasTangEyeAtlas) programKey += ':yellow-tang-cornea'
-      if (hasGobySpotAtlas) programKey += ':watchman-spots'
+      if (hasGobyAtlas) programKey += ':watchman-atlas'
       if (hasUnifiedFinMembranes) programKey += ':fin-membrane'
       cloned.customProgramCacheKey = () => programKey
       cloned.onBeforeCompile = shader => {
@@ -589,8 +606,10 @@ export function bindFishFlexToModel(
         if (hasTangEyeAtlas) {
           shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', YELLOW_TANG_CORNEA)
         }
-        if (hasGobySpotAtlas) {
-          shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', WATCHMAN_GOBY_SPOTS)
+        if (hasGobyAtlas) {
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <map_fragment>', WATCHMAN_GOBY_ATLAS)
+            .replace('#include <lights_physical_fragment>', WATCHMAN_GOBY_CORNEA)
         }
         if (hasUnifiedFinMembranes) {
           shader.vertexShader = FIN_REST_POSITION + shader.vertexShader.replace(

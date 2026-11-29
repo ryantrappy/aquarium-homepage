@@ -367,3 +367,6 @@
 ### 2026-11-28 — AQ-70.10 lyretail dorsal contour
 *Root reviewed the retained entries. The lyretail dorsal edit and installed export are actioned. Broader roster acceptance remains pending.*
 - The packed Blender source and matching runtime export soften the dorsal crease. The topology, UVs, weights, textures and animation streams were checked against the prior model. Clip and combined envelope measurements agree with the previous lyretail radii.
+
+### 2026-11-28 — AQ-70.8 watchman goby eye
+*Root reviewed the retained entries. The targeted eye reflection is actioned. Goby contour and roster material acceptance remain pending. The downloaded sailfin derivative remains the selected runtime asset.*
