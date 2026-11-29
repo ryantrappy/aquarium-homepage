@@ -125,6 +125,10 @@ The exact current production water and glass modules passed the 1440×900 overvi
 
 The aragonite bed receives brighter caustic ridges with the existing pattern and shadow gate. The laptop comparison shows the brighter ridges over open foreground sand. Sampled rock, open water and shade beneath the right ledge are pixel-identical. [Sand comparison](docs/asset-evidence/aq70-6/shadowed-caustics-laptop/README.md#sand-ridge-brightness--2026-11-27).
 
+## Front reef fixture — 2026-11-29
+
+The 14,000 K white key stays at 2.1 and the front-biased blue fill reaches 1.38. Matched laptop frames show more visible detail on both rock faces and the orange coral. The development capture accepts bounded temperature, white share and total output. The exact controller test verifies light and coral mask response under the white-only override. [Fixture review](docs/asset-evidence/aq70-6/front-fixture-20261129/).
+
 ## Photo-derived sand — 2026-11-29
 
 The runtime loads the verified CC0 Ground052 material for the aragonite bed. Its three 512 px textures total 536,998 bytes. A matched laptop overview and contact close-up show more visible grain with existing caustics, substrate shape and scatter. Load failure preserves the procedural fallback. Portrait art and frame-time gates remain open. [Sand texture review](docs/asset-evidence/aq70-12/ground052-20261129/).

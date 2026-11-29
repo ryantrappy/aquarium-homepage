@@ -382,3 +382,6 @@
 
 ### 2026-11-29 — AQ-70.12 photogrammetry sand
 *Root reviewed the retained entries. The Ground052 source, derivative provenance, runtime installation and native laptop comparison are actioned. Portrait rubric and frame-time acceptance remain pending.*
+
+### 2026-11-29 — AQ-70.6 reef fixture
+*Root reviewed the retained entries. The front fill, independent look-dev controls and masked actinic response are actioned. The broader rubric and timing gates remain pending.*

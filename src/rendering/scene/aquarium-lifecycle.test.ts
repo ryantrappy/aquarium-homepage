@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import * as THREE from 'three'
+import { evaluateCausticIntensity } from './underwater-optics'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceConfig } from '../../lib/services'
 import { getFishById } from '../../lib/fish'
@@ -322,6 +323,20 @@ beforeEach(() => {
 afterEach(() => { controller?.dispose(); delete window.__AQUARIUM_LOOKDEV__; window.history.replaceState({}, '', '/'); host.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('actual aquarium controller inhabitant lifecycle without WebGL', () => {
+  it('applies look-dev white temperature, channel intensity and actinic mask scaling to the actual scene', async () => {
+    window.history.replaceState({}, '', '/?lookdev=1&whiteKelvin=20000&whiteShare=1&fixtureOutput=4')
+    await start()
+    const scene = state.renderer!.scene!
+    const light = scene.children.find(node => node instanceof THREE.DirectionalLight && node.castShadow) as THREE.DirectionalLight
+    expect(light.color.getHexString()).toBe('bddeff')
+    const keyShimmerAtStart = evaluateCausticIntensity({ x: 0, y: 0, z: 0 }, 1, 0)
+    expect(light.intensity).toBeCloseTo(4 * keyShimmerAtStart)
+    const fill = scene.children.find(node => node instanceof THREE.DirectionalLight && node.color.getHexString() === '5695f3') as THREE.DirectionalLight
+    expect(fill.intensity).toBe(0)
+    expect(state.reefAssemblyCalls.length).toBeGreaterThan(1)
+    for (const call of state.reefAssemblyCalls) expect(call.options).toMatchObject({ actinicLevel: 0 })
+  })
+
   it('anchors a measured caption to the posed mesh while retaining its separate44px native target', async () => {
     window.history.replaceState({}, '', '/?lookdev=1&seed=31')
     state.forceLabelExposure = true

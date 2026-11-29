@@ -18,6 +18,7 @@ import {
   DEFAULT_AQUARIUM_OPTICS_CONFIG,
   DEPTH_HAZE_END_Z,
   DEPTH_HAZE_START_Z,
+  KEY_LIGHT_POSITION,
   LIGHT_SHAFT_BAND_CENTERS,
   LIGHT_SHAFT_BAND_WIDTH_M,
   LIGHT_SHAFT_REACH_FADE_M,
@@ -31,6 +32,7 @@ import {
   evaluateBubblePosition,
   evaluateDepthTintedColor,
   evaluateFixtureIntensities,
+  evaluateFixtureWhiteColor,
   evaluateFluorescenceActinicFactor,
   evaluateSuspendedParticlePosition,
   lightShaftBandReach,
@@ -230,15 +232,14 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // 1) Balanced sky-to-indigo-crevice HemisphereLight so overhangs & caves retain deep actinic shadow contrast
   const hemiLight = new THREE.HemisphereLight('#3b78b8', '#080614', 0.22)
   scene.add(hemiLight)
-  // 2) Crisp 14,000K overhead reef daylight key light with soft shadow map.
-  // AQ-70.6 AC #2: the key/fill split is derived from the fixture
-  // white/blue balance and total output in the optics config, so tuning
-  // the fixture re-balances both lights (and the coral fluorescence) at
-  // once. At the default balance the resolved intensities are exactly the
-  // long-standing 2.1 / 0.95.
-  const fixture = evaluateFixtureIntensities(optics.fixtureWhiteBalance, optics.fixtureTotalIntensity)
-  const keyLight = new THREE.DirectionalLight('#eef6ff', fixture.keyLightIntensity)
-  keyLight.position.set(1.2, 6.8, 4.6)
+  // 2) White overhead LED key with soft shadow map.
+  const fixtureBalance = lookDevConfig?.fixtureWhiteBalance ?? optics.fixtureWhiteBalance
+  const fixtureKelvin = lookDevConfig?.fixtureWhiteKelvin ?? optics.fixtureWhiteKelvin
+  const fixtureOutput = lookDevConfig?.fixtureTotalIntensity ?? optics.fixtureTotalIntensity
+  const fixture = evaluateFixtureIntensities(fixtureBalance, fixtureOutput)
+  const fixtureActinicLevel = evaluateFluorescenceActinicFactor(fixtureBalance, fixtureOutput)
+  const keyLight = new THREE.DirectionalLight(evaluateFixtureWhiteColor(fixtureKelvin), fixture.keyLightIntensity)
+  keyLight.position.copy(KEY_LIGHT_POSITION)
   keyLight.castShadow = true
   keyLight.shadow.mapSize.set(1024, 1024)
   // VSM blur: radius in shadow-map texels and the number of blur samples.
@@ -256,9 +257,9 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   keyLight.shadow.bias = -0.0006
   keyLight.shadow.normalBias = 0.015
   scene.add(keyLight)
-  // 3) Royal-blue actinic fill light + soft top-back rim light
-  const fillLight = new THREE.DirectionalLight('#2e6be6', fixture.fillLightIntensity)
-  fillLight.position.set(-3.6, 4.2, 2.8)
+  // 3) Broad blue fill from the front lip and a soft top-back rim.
+  const fillLight = new THREE.DirectionalLight('#5695f3', fixture.fillLightIntensity)
+  fillLight.position.set(-1.9, 2.8, 4.6)
   scene.add(fillLight)
   const rimLight = new THREE.DirectionalLight('#4a8ce0', 0.28)
   rimLight.position.set(0, 4.2, -3.5)
@@ -969,9 +970,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center, index) => {
         retainSocketScatter: true,
         paused: paused || document.hidden,
         reducedMotion,
-        // AQ-70.6 AC #3: coral fluorescence scales with the fixture's
-        // actinic share.
-        actinicLevel: evaluateFluorescenceActinicFactor(optics.fixtureWhiteBalance),
+        actinicLevel: fixtureActinicLevel,
       })
       reefControllers.push(assembled)
       // Real caustics on live rock and coral (AQ-14.2 AC #2). Assembly clones
@@ -1043,7 +1042,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center, index) => {
       const controller = assembleCoralsOnRockSockets(reef, coralTemplates, mounts, {
         paused: paused || document.hidden,
         reducedMotion,
-        actinicLevel: evaluateFluorescenceActinicFactor(optics.fixtureWhiteBalance),
+        actinicLevel: fixtureActinicLevel,
         preserveAuthoredRock: true,
         includeScatter: Boolean(encrustingFaceSites),
         encrustingFaceSites,

@@ -118,6 +118,7 @@ Directory of project documentation and verification evidence:
 | [Wide reef face colonies](asset-evidence/aq101/wide-face-colonies-20261121/README.md) | **Active** | Evidentiary | `AQ-101` | Ten mounted mats on the default reef, native laptop comparison and actual export collision checks. |
 | [Right cave shoulder colonies](asset-evidence/aq101/right-cave-shoulders-20261128/README.md) | **Active** | Evidentiary | `AQ-101`, `AQ-70.13` | Supported right-face sites with laptop comparison, moray picking and a combined-reef opening query. |
 | [Ground052 sand review](asset-evidence/aq70-12/ground052-20261129/README.md) | **Active** | Evidentiary | `AQ-70.12` | Photogrammetry source, runtime delivery and matched laptop material comparison. |
+| [Front reef fixture](asset-evidence/aq70-6/front-fixture-20261129/README.md) | **Active** | Evidentiary | `AQ-70.6` | Matched laptop fixture comparison and independent look-dev channel control. |
 | [Left Acropora crest](asset-evidence/aq70-11/left-crest-20261121/README.md) | **Active** | Evidentiary | `AQ-70.11` | Broader corymbose companion below the antler, with native comparison and exact export seating and collision checks. |
 | [Xenia tissue colors](asset-evidence/aq88/xenia-20261127/README.md) | **Active** | Evidentiary | AQ-88 | Matched laptop tissue colors and polyp detail. |
 | [Coral companions](asset-evidence/aq70-11/companion-colonies-20261127/README.md) | **Active** | Evidentiary | AQ-70.11, AQ-70.13 | Matched laptop composition, apron attachment and cave clearance. |
