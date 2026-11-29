@@ -79,7 +79,7 @@ The user clarified that “complete the whole backlog” means complete only tas
 
 ## Upper-water light shafts — 2026-11-28
 
-The raymarch uses the exact glass volume and opaque depth to bound each shaft. The revised 1440×900 view shows stronger light near the surface and pixel-identical lower arch and sand samples. The adjacent fixed phases have small pixel changes in the sampled upper water. Broader temporal, haze and timing acceptance remain open under AQ-86. [Shaft comparison](docs/asset-evidence/aq86/bounded-shafts-20261128/).
+The raymarch uses the exact glass volume and opaque depth to bound each shaft. The revised 1440×900 view shows stronger light near the surface and pixel-identical lower arch and sand samples. The adjacent fixed phases have small pixel changes in the sampled upper water. Pause and reduced motion now hold the shared optical phase, with stable sampled shaft and sand lighting in the live preview. The test fixture verifies page hide and continuous resume. Broader temporal, haze and timing acceptance remain open under AQ-86. [Shaft comparison](docs/asset-evidence/aq86/bounded-shafts-20261128/).
 
 ## Rubble at the foundation feet — 2026-11-27
 

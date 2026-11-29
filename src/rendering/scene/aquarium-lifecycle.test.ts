@@ -936,7 +936,7 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(rootFor('tang')).toBe(root)
   })
 
-  it('drives the actual water-surface clock through active, paused, reduced-motion, and hidden states', async () => {
+  it('holds the surface, shaft and caustic phases on pause, reduced motion and page hide', async () => {
     let reducedMotion = false
     vi.stubGlobal('matchMedia', () => ({
       get matches() { return reducedMotion },
@@ -948,46 +948,70 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
 
     const surface = state.renderer!.scene!.getObjectByName('AquariumWaterSurface') as THREE.Mesh
     const surfaceMaterial = surface.material as THREE.ShaderMaterial
-    const surfaceTime = () => surfaceMaterial.uniforms.uTime.value as number
+    // Compile the runtime sand hook to read the same shared caustic uniform
+    // used by the rest of the scene.
+    const sand = state.renderer!.scene!.getObjectByName('AragoniteSandBed') as THREE.Mesh
+    const sandMaterial = sand.material as THREE.MeshStandardMaterial
+    const sandShader = {
+      uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader,
+    } as THREE.WebGLProgramParametersWithUniforms
+    sandMaterial.onBeforeCompile(sandShader, state.renderer as unknown as THREE.WebGLRenderer)
+    const shaft = state.renderer!.scene!.children.find(node => node instanceof THREE.Mesh
+      && node.material instanceof THREE.ShaderMaterial && node.material.uniforms.uShaftTime) as THREE.Mesh
+    const phase = () => {
+      const time = surfaceMaterial.uniforms.uTime.value as number
+      expect((shaft.material as THREE.ShaderMaterial).uniforms.uShaftTime.value).toBe(time)
+      expect(sandShader.uniforms.uCausticTime.value).toBe(time)
+      return time
+    }
     expect(surface).toBeInstanceOf(THREE.Mesh)
-    expect(surfaceTime()).toBe(0)
+    expect(phase()).toBe(0)
 
     state.renderer!.loop?.(0)
     state.renderer!.loop?.(100)
-    const activeTime = surfaceTime()
+    const activeTime = phase()
     expect(activeTime).toBeGreaterThan(0)
 
     // Hidden scenes stop drawing, so the last visible surface phase is held.
     documentHidden = true
     document.dispatchEvent(new Event('visibilitychange'))
     expect(state.renderer!.loop).toBeNull()
-    expect(surfaceTime()).toBe(activeTime)
+    expect(phase()).toBe(activeTime)
     documentHidden = false
     document.dispatchEvent(new Event('visibilitychange'))
     state.renderer!.loop?.(5000) // First frame resets the suspended clock.
-    expect(surfaceTime()).toBe(activeTime)
+    expect(phase()).toBe(activeTime)
     state.renderer!.loop?.(5050)
-    expect(surfaceTime()).toBeGreaterThan(activeTime)
-    expect(surfaceTime()).toBeLessThan(activeTime + 0.1)
+    expect(phase()).toBeGreaterThan(activeTime)
+    expect(phase()).toBeLessThan(activeTime + 0.1)
 
-    const beforePauseTime = surfaceTime()
+    const lighting = () => state.renderer!.scene!.children
+      .filter((node): node is THREE.DirectionalLight => node instanceof THREE.DirectionalLight)
+      .map(light => [light.intensity, ...light.position.toArray()])
+    const beforePauseTime = phase()
+    const beforePauseLighting = lighting()
+    expect(beforePauseLighting.length).toBeGreaterThan(0)
     controller.update(services, true)
-    expect(surfaceTime()).toBe(0)
+    expect(phase()).toBe(beforePauseTime)
+    expect(lighting()).toEqual(beforePauseLighting)
     controller.update(services, false)
     state.renderer!.loop?.(5100) // Resume without consuming the paused wall-clock gap.
-    expect(surfaceTime()).toBe(0)
+    expect(phase()).toBe(beforePauseTime)
     state.renderer!.loop?.(5150)
-    expect(surfaceTime()).toBeCloseTo(beforePauseTime + 0.05)
+    expect(phase()).toBeCloseTo(beforePauseTime + 0.05)
 
+    const beforeReducedMotion = phase()
+    const beforeReducedLighting = lighting()
     reducedMotion = true
     state.renderer!.loop?.(5200)
     state.renderer!.loop?.(5250)
-    expect(surfaceTime()).toBe(0)
+    expect(phase()).toBe(beforeReducedMotion)
+    expect(lighting()).toEqual(beforeReducedLighting)
     reducedMotion = false
     state.renderer!.loop?.(5250)
-    expect(surfaceTime()).toBe(0)
+    expect(phase()).toBe(beforeReducedMotion)
     state.renderer!.loop?.(5300)
-    expect(surfaceTime()).toBeCloseTo(beforePauseTime + 0.1)
+    expect(phase()).toBeCloseTo(beforePauseTime + 0.1)
   })
 
   it('holds the side reflection phase on pause and under reduced motion', async () => {

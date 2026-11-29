@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@root'
 created_date: '2026-11-08'
-updated_date: '2026-11-29 04:19'
+updated_date: '2026-11-29 04:22'
 labels:
   - optics
   - photorealism
@@ -59,6 +59,8 @@ Root rear-seam iteration: compare settled native two-size views, then replace ge
 Compare the fixed laptop pose before and after lengthening the raymarched surface-light falloff. Keep the existing depth clip, scattering budget and clear foreground. Accept the trial only if the upper water gains readable shaft detail and the lower water stays neutral.
 
 Clip the raymarch to the exact glass-enclosed water volume before midpoint sampling. Compare the upper-water shaft profile against the fixed current laptop baseline and retain the existing lower-water falloff and quality-tier budgets.
+
+Drive the water surface, fallback shafts, raymarched shafts and both caustic channels from the existing suspended scene clock. Verify that pause, reduced motion and page visibility hold a nonzero phase and resume without a time jump.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -77,4 +79,6 @@ Root final exact-source219e3da two-size review: native before/after PNGs and rea
 Root laptop review 2026-11-20. Extended the high-tier raymarched shaft falloff from the shared surface height and maintained a smooth floor cutoff. Midpoint samples eliminated the visible diagonal dither pattern exposed by the brighter trial. The ray bounds, occluder pre-pass, sample count and render-target size remain unchanged. Compared with docs/asset-evidence/aq87/anchor-depth-review/laptop.png at the same scene pose, the upper clear-water rectangle (520,115)-(815,290) gains mean RGB 2.85/4.01/6.28 encoded values, with blue peak change 17. The inspected lower arch and foreground sand rectangles are pixel-identical. Two adjacent 1/60 s phase comparisons in the upper rectangle have blue mean differences 0.414 and 0.419, with maxima 3. Current 1440×900 DPR 1 capture docs/asset-evidence/aq86/surface-shaft-depth-review/laptop.png shows 12 inhabitants with no failed assets or browser warnings or errors. Both captures include concurrent sand and glass styling. Checked AC3 for the depth-occluded shaft adjustment and clear foreground. Keep the full temporal/visibility, haze and frame-time criteria open.
 
 Root verified the glass-bounded high-tier shaft interval before sampling. It uses the actual wide/narrow enclosure and opaque scene depth. The final upper focus increases average blue by 7.58 display levels in a matched 1440×900 clear-water rectangle, with unchanged sampled lower arch and sand. Two adjacent 1/60 s comparisons in that rectangle have mean absolute blue difference below 0.77 and a maximum of 4. Browser loaded all assets with no warnings/errors. The fallback Gaussian now multiplies signed distance by itself. Evidence in docs/asset-evidence/aq86/bounded-shafts-20261128. Wider temporal, stop-state, haze and frame-time criteria remain open.
+
+Root verified the shared optical phase for the current scene. Both shaft paths, the water surface, the caustic texture and key/fill lighting now read the already-suspended scene clock. A lifecycle test verifies nonzero phase retention and gap-free resume through pause, reduced motion and page hide. Native laptop pause and reduced-motion pairs each match in sampled upper water and lit sand. Full frames differ in fish and reflections and are recorded as scoped lighting evidence. See docs/asset-evidence/aq86/bounded-shafts-20261128. Wider temporal, haze and timing criteria remain open.
 <!-- SECTION:NOTES:END -->

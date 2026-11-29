@@ -352,3 +352,8 @@
 ### 2026-11-28 — AQ-86 upper-water shafts
 *Root reviewed the retained entries. The glass-bounded integration and laptop shaft comparison are actioned. Stop-state, haze and wider timing acceptance remain pending.*
 - The upper water gains visible shaft light and the sampled lower arch and sand are pixel-identical. The adjacent fixed phases show small upper-water changes with no browser errors.
+
+
+### 2026-11-28 — AQ-86 stopped optical phase
+*Root reviewed the retained entries. The shared optical phase and current stop-state checks are actioned. Broader temporal, haze and timing acceptance remain pending.*
+- The surface, shaft and caustic phases remain at their current value during Pause, reduced motion and page hide in the lifecycle fixture. Live laptop pairs match in sampled upper water and lit sand. Full-frame differences in fish and surface reflections are documented.

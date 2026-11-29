@@ -386,7 +386,7 @@ diffuseColor.rgb = waterCol;
   // over the open arch reaches deepest), a value-noise breakup keeps the
   // beams from reading as solid columns, and a view-angle fade dims them
   // when the camera looks up the beam axis. Bands weaken with depth and
-  // freeze at the t=0 phase on pause / reduced-motion / hidden, exactly
+  // hold their phase on pause / reduced-motion / hidden, exactly
   // like the caustic and ripple channels. This plane is the
   // Balanced/Low tier fallback; on High the raymarched pass replaces it.
   const shaftUniforms = {
@@ -1634,14 +1634,11 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center, index) => {
     const sceneTime = lookDevConfig ? lookDevTimeSeconds : coralElapsedSec
     const environmentStopped = lookDevConfig ? false : habitatStopped
     const environmentReducedMotion = lookDevConfig ? false : reducedMotion
-    const effectiveEnvTime = lookDevConfig ? sceneTime : habitatStopped || reducedMotion ? 0 : sceneTime
-    // AQ-73: the aragonite bed owns its sand time; its caustic network
-    // freezes at its last phase on pause / reduced-motion / hidden.
     sandBed.update(sceneTime, environmentStopped, environmentReducedMotion)
-    // AQ-86: the shaft sway freezes at its t=0 phase with everything else.
-    shaftUniforms.uShaftTime.value = effectiveEnvTime
-    // AQ-96: the water surface time freezes at 0 with everything else.
-    waterSurfaceController.updateTime(effectiveEnvTime)
+    // The scene clock has already stopped above. Keep the surface and
+    // lighting on that phase so pausing does not flash back to time zero.
+    shaftUniforms.uShaftTime.value = sceneTime
+    waterSurfaceController.updateTime(sceneTime)
     // Shaft tier (AQ-98 / AQ-76): High runs the raymarched pass and
     // hides the plane; Balanced shows the upgraded plane; Low shows it
     // at half alpha. The tier is the adaptive controller's, with the
@@ -1650,10 +1647,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center, index) => {
     shaftPlane.visible = shaftMode !== 'raymarch'
     shaftUniforms.uShaftAlpha.value =
       shaftMode === 'reduced' ? optics.lightShaftMaxAlpha * 0.5 : optics.lightShaftMaxAlpha
-    causticLightController.update(sceneTime, environmentStopped, environmentReducedMotion)
-    // The caustic texture time freezes at 0 on pause / reduced-motion,
-    // exactly like the scalar shimmer above.
-    caustics.update(sceneTime, environmentStopped, environmentReducedMotion)
+    causticLightController.update(sceneTime)
+    caustics.update(sceneTime)
 
     // Update depth-graded water-column motes (AQ-43 AC #2 as amended):
     // foreground motes stay in the fish volume, background motes behind it.
@@ -1813,7 +1808,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center, index) => {
         }
       }
       if (shaftPass) {
-        shaftPass.update(sceneTime, camera, environmentStopped, environmentReducedMotion)
+        shaftPass.update(sceneTime, camera)
         try {
           shaftPass.renderDepth(scene, camera)
         } catch (error) {
