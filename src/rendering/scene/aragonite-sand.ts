@@ -9,22 +9,32 @@ export type RockFootprint = Readonly<{
   radiusZ: number
 }>
 
+const SAND_SCAN_URLS = [
+  new URL('../assets/substrate/ground052-color.jpg', import.meta.url).href,
+  new URL('../assets/substrate/ground052-normalgl.png', import.meta.url).href,
+  new URL('../assets/substrate/ground052-roughness.png', import.meta.url).href,
+] as const
+
+type SandSurfaceMaps = Readonly<{
+  albedoTexture: THREE.Texture
+  normalTexture: THREE.Texture
+  roughnessTexture: THREE.Texture
+}>
+
 export type AragoniteSandConfig = Readonly<{
   textureSize?: number
   narrow?: boolean
   contactFootprints?: readonly RockFootprint[]
 }>
 
-export type AragoniteSandBed = Readonly<{
+export type AragoniteSandBed = SandSurfaceMaps & Readonly<{
   group: THREE.Group
   sandMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
   frontEdgeMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
   rubbleInstances: THREE.InstancedMesh
   shellInstances: THREE.InstancedMesh
   corallineInstances: THREE.InstancedMesh
-  albedoTexture: THREE.DataTexture
-  normalTexture: THREE.DataTexture
-  roughnessTexture: THREE.DataTexture
+  loadSurfaceMaps(): Promise<void>
   update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean): void
   setLayout(narrow: boolean, layout?: Pick<AragoniteSandConfig, 'contactFootprints'>): void
   dispose(): void
@@ -525,7 +535,7 @@ export function createAragoniteSandBed(config: AragoniteSandConfig = {}): Aragon
   const resolveFootprints = () => customContacts ?? getRockFootprintsForViewport(narrow)
   let footprints = resolveFootprints()
   let contactSlots = Math.max(1, customContacts?.length ?? 2)
-  const { albedoTexture, normalTexture, roughnessTexture } = createAragoniteSandPbrTextures(
+  let surfaceMaps: SandSurfaceMaps = createAragoniteSandPbrTextures(
     config.textureSize ?? 512,
   )
 
@@ -546,10 +556,10 @@ export function createAragoniteSandBed(config: AragoniteSandConfig = {}): Aragon
   syncFootprintUniforms()
 
   const sandMaterial = new THREE.MeshStandardMaterial({
-    map: albedoTexture,
-    normalMap: normalTexture,
+    map: surfaceMaps.albedoTexture,
+    normalMap: surfaceMaps.normalTexture,
     normalScale: new THREE.Vector2(1.05, 1.05),
-    roughnessMap: roughnessTexture,
+    roughnessMap: surfaceMaps.roughnessTexture,
     roughness: 0.92,
     metalness: 0.0,
   })
@@ -569,7 +579,7 @@ export function createAragoniteSandBed(config: AragoniteSandConfig = {}): Aragon
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <clipping_planes_fragment>',
       `#include <clipping_planes_fragment>
-// Shared world-space sample coordinates for all three generated PBR maps.
+// Shared world-space sample coordinates for the sand PBR maps.
 vec2 uvPrimary = vSandWorldPos.xz * 1.35;
 mat2 rot37 = mat2(0.7986355, -0.6018150, 0.6018150, 0.7986355);
 vec2 uvSecondary = rot37 * (vSandWorldPos.xz * 0.52) + vec2(0.37, 0.71);
@@ -579,7 +589,7 @@ float sandMacroBlend = smoothstep(0.28, 0.72, macroSignal);`,
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#ifdef USE_MAP
-// Dual-scale rotated aperiodic UV sampling eliminates visible grid repetition at all viewports (AQ-70.12 AC #1)
+// Dual-scale rotated UV sampling breaks the repeat grid (AQ-70.12 AC #1)
 vec4 texelPrimary = texture2D(map, uvPrimary);
 vec4 texelSecondary = texture2D(map, uvSecondary);
 vec4 sampledDiffuseColor = mix(texelPrimary, texelSecondary, sandMacroBlend);
@@ -715,7 +725,7 @@ normal = perturbNormalArb(-vViewPosition, normal, dHdxy_fwd(), faceDirection);
 
   let frontEdgeGeometry = createFrontSandEdgeGeometry(narrow, footprints)
   const frontEdgeMaterial = new THREE.MeshStandardMaterial({
-    map: albedoTexture,
+    map: surfaceMaps.albedoTexture,
     roughness: 0.94,
     metalness: 0.0,
   })
@@ -797,6 +807,13 @@ diffuseColor.rgb = edgeColor;`,
   group.name = 'AragoniteSandGroup'
   group.add(sandMesh, frontEdgeMesh, rubbleInstances, shellInstances, corallineInstances)
 
+  let disposed = false
+  let surfaceRequest: Promise<void> | undefined
+
+  function disposeSurfaceMaps() {
+    Object.values(surfaceMaps).forEach(map => map.dispose())
+  }
+
   return {
     group,
     sandMesh,
@@ -804,9 +821,33 @@ diffuseColor.rgb = edgeColor;`,
     rubbleInstances,
     shellInstances,
     corallineInstances,
-    albedoTexture,
-    normalTexture,
-    roughnessTexture,
+    get albedoTexture() { return surfaceMaps.albedoTexture },
+    get normalTexture() { return surfaceMaps.normalTexture },
+    get roughnessTexture() { return surfaceMaps.roughnessTexture },
+    loadSurfaceMaps() {
+      if (disposed) return Promise.resolve()
+      return surfaceRequest ??= (async () => {
+        const loader = new THREE.TextureLoader()
+        const [albedo, normal, roughness] = await Promise.allSettled(SAND_SCAN_URLS.map(url => loader.loadAsync(url)))
+        if (disposed || albedo.status === 'rejected' || normal.status === 'rejected' || roughness.status === 'rejected') {
+          for (const result of [albedo, normal, roughness]) {
+            if (result.status === 'fulfilled') result.value.dispose()
+          }
+          return
+        }
+        for (const [index, texture] of [albedo.value, normal.value, roughness.value].entries()) {
+          texture.colorSpace = index === 0 ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace
+          texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+          texture.anisotropy = 4
+          texture.needsUpdate = true
+        }
+        sandMaterial.map = frontEdgeMaterial.map = albedo.value
+        sandMaterial.normalMap = normal.value
+        sandMaterial.roughnessMap = roughness.value
+        disposeSurfaceMaps()
+        surfaceMaps = { albedoTexture: albedo.value, normalTexture: normal.value, roughnessTexture: roughness.value }
+      })()
+    },
 // AQ-70.6: the sand no longer carries its own caustic clock or ridge
 // network. The shared cellular caustic chunk (caustics.ts) is applied to
 // the sand material in rebuildHabitat and drives the pattern from the one
@@ -842,6 +883,8 @@ diffuseColor.rgb = edgeColor;`,
       populateScatterInstances(rubbleInstances, shellInstances, corallineInstances, narrow, footprints, Boolean(customContacts))
     },
     dispose() {
+      if (disposed) return
+      disposed = true
       sandGeometry.dispose()
       sandMaterial.dispose()
       frontEdgeGeometry.dispose()
@@ -852,9 +895,7 @@ diffuseColor.rgb = edgeColor;`,
       shellMaterial.dispose()
       corallineGeometry.dispose()
       corallineMaterial.dispose()
-      albedoTexture.dispose()
-      normalTexture.dispose()
-      roughnessTexture.dispose()
+      disposeSurfaceMaps()
     },
   }
 }

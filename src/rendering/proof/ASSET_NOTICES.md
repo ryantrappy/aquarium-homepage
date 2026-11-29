@@ -274,3 +274,7 @@ rubric, variant, support and rendering-budget requirements remain open.
   - `overrides/ocellaris-clownfish.glb`: `12,580` triangles, `819,648` bytes (`0.782` MiB), SHA-256 `173d767ebdd241b6983c05b0e527af1176fe2f3c5cdccabfcb0af164ec791ef3`, clip `clownfish_subcarangiform_swim` (reconstructed from project-original `public/fish/ocellaris-clownfish.webp`)
   - `overrides/desjardins-sailfin-tang.glb`: `13,184` triangles, `940,252` bytes (`0.897` MiB), SHA-256 `5ffd16a9396767fc6a77263eaddd8e0316eb4e7a495761b232311a59bd09ca1e`, clip `zebrasoma_labriform_swim` (100% original procedural Zebrasoma desjardinii artwork synthesized in `build_fish_desjardins_sailfin_tang.py`, delivered as a license-clean replacement candidate for the `CC-BY-NC-4.0`-flagged `download_testing_copies/zebrasoma_desjardinii-copy.glb`)
 - Delivered alongside existing `candidate-real-{tang,clown}.glb`, `download_testing_copies/*`, `blue-green-chromis.glb`, `learned-shape-guide.json`, and active runtime `modelUrls` untouched; runtime promotion awaits Root visual review (`AQ-70.9` / `AQ-79`).
+
+## Sand substrate photogrammetry — AQ-70.12
+
+The sand bed uses color, OpenGL normal and roughness derivatives of Ground052 from ambientCG under CC0 1.0 Universal. The maps were reduced to 512 × 512 and graded for submerged sand. [Source files, license and hashes](../assets/substrate/README.md).

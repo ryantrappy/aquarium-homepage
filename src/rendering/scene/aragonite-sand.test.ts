@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   createAragoniteSandBed,
   createAragoniteSandPbrTextures,
@@ -41,6 +41,52 @@ function compileSandShader(bed: ReturnType<typeof createAragoniteSandBed>) {
 }
 
 describe('photoreal aragonite sand bed (AQ-70.12)', () => {
+  it('installs the scanned trio once and disposes the initial procedural maps', async () => {
+    const bed = createAragoniteSandBed({ textureSize: 64 })
+    const initial = vi.spyOn(bed.albedoTexture, 'dispose')
+    const scan = [new THREE.Texture<HTMLImageElement>(), new THREE.Texture<HTMLImageElement>(), new THREE.Texture<HTMLImageElement>()] as const
+    const load = vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync')
+      .mockResolvedValueOnce(scan[0]).mockResolvedValueOnce(scan[1]).mockResolvedValueOnce(scan[2])
+    try {
+      const request = bed.loadSurfaceMaps()
+      expect(bed.loadSurfaceMaps()).toBe(request)
+      await request
+      expect(load).toHaveBeenCalledTimes(3)
+      expect(bed.sandMesh.material.map).toBe(scan[0])
+      expect(bed.frontEdgeMesh.material.map).toBe(scan[0])
+      expect(bed.normalTexture).toBe(scan[1])
+      expect(bed.roughnessTexture).toBe(scan[2])
+      expect(scan.map(texture => texture.colorSpace)).toEqual([THREE.SRGBColorSpace, THREE.LinearSRGBColorSpace, THREE.LinearSRGBColorSpace])
+      expect(scan.every(texture => texture.wrapS === THREE.RepeatWrapping && texture.wrapT === THREE.RepeatWrapping)).toBe(true)
+      expect(initial).toHaveBeenCalledOnce()
+    } finally {
+      load.mockRestore()
+      bed.dispose()
+    }
+  })
+
+  it.each(['missing map', 'disposed bed'])('keeps procedural maps if the scan arrives with a %s', async failure => {
+    const bed = createAragoniteSandBed({ textureSize: 64 })
+    const fallback = bed.albedoTexture
+    const loaded = new THREE.Texture<HTMLImageElement>()
+    const release = vi.spyOn(loaded, 'dispose')
+    const third = failure === 'missing map'
+      ? Promise.reject(new Error('missing scan'))
+      : Promise.resolve(new THREE.Texture<HTMLImageElement>())
+    const load = vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync')
+      .mockResolvedValueOnce(loaded).mockResolvedValueOnce(new THREE.Texture<HTMLImageElement>()).mockReturnValueOnce(third)
+    try {
+      const request = bed.loadSurfaceMaps()
+      if (failure === 'disposed bed') bed.dispose()
+      await request
+      expect(bed.sandMesh.material.map).toBe(fallback)
+      expect(release).toHaveBeenCalledOnce()
+    } finally {
+      load.mockRestore()
+      bed.dispose()
+    }
+  })
+
   it('generates warm cream/ivory aragonite PBR textures with correct color spaces and unit normals (AC #1 & #4)', () => {
     const { albedoTexture, normalTexture, roughnessTexture } = createAragoniteSandPbrTextures(128)
 

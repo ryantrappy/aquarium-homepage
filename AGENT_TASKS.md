@@ -125,6 +125,10 @@ The exact current production water and glass modules passed the 1440×900 overvi
 
 The aragonite bed receives brighter caustic ridges with the existing pattern and shadow gate. The laptop comparison shows the brighter ridges over open foreground sand. Sampled rock, open water and shade beneath the right ledge are pixel-identical. [Sand comparison](docs/asset-evidence/aq70-6/shadowed-caustics-laptop/README.md#sand-ridge-brightness--2026-11-27).
 
+## Photo-derived sand — 2026-11-29
+
+The runtime loads the verified CC0 Ground052 material for the aragonite bed. Its three 512 px textures total 536,998 bytes. A matched laptop overview and contact close-up show more visible grain with existing caustics, substrate shape and scatter. Load failure preserves the procedural fallback. Portrait art and frame-time gates remain open. [Sand texture review](docs/asset-evidence/aq70-12/ground052-20261129/).
+
 ## Lower right reef — 2026-11-27
 
 The right foundation height factor is 2.9. A matched laptop capture shows more open water above the right crest and retains the tall left silhouette. The exact right-island fixture still seats five face mats and clears the moray head. The native service click passed. [Height comparison](docs/asset-evidence/aq70-13/lower-right-20261127/).

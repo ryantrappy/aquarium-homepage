@@ -379,3 +379,6 @@
 
 ### 2026-11-29 — resumed backlog review
 *Root reviewed the retained entries. Right cave shoulder placements and the combined-reef capsule remain actioned. The photo-derived sand comparison is pending.*
+
+### 2026-11-29 — AQ-70.12 photogrammetry sand
+*Root reviewed the retained entries. The Ground052 source, derivative provenance, runtime installation and native laptop comparison are actioned. Portrait rubric and frame-time acceptance remain pending.*

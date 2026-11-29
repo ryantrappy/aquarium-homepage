@@ -2279,8 +2279,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center, index) => {
     // no configured service never load at all.
     const configuredFishIds = [...new Set(services.map(service => service.fishId))]
     const phase0Ids = phase0SpeciesIds(configuredFishIds)
-    const [, ...restModels] = await Promise.all([
+    const [, , ...restModels] = await Promise.all([
       ensureReefLayout(reefLayoutForWidth(width)),
+      sandBed.loadSurfaceMaps(),
       ...coralIds.map(id => loadSceneAsset(MODULAR_CORAL_ASSET_URLS[id])),
       ...phase0Ids.map(id => loadFishModel(id)),
     ])
