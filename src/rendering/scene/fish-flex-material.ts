@@ -95,7 +95,6 @@ const WATCHMAN_GOBY_ATLAS = `
 #endif
 `
 const WATCHMAN_GOBY_CORNEA = `
-#include <lights_physical_fragment>
 #ifdef USE_MAP
   // A broad, weak base reflection leaves the mapped pupil visible.
   material.roughness = mix(material.roughness, 0.52, gobyEye);
@@ -109,7 +108,7 @@ const WATCHMAN_GOBY_CORNEA = `
 #endif
 `
 
-// The two normalized, unified meshes taper to thin membranes above and below
+// The normalized, unified meshes taper to thin membranes above and below
 // the trunk. Use rest coordinates so the light response moves with the fin.
 const FIN_REST_POSITION = 'varying vec3 vFishFinRestPosition;\n'
 const FIN_MEMBRANE_WEIGHT = `
@@ -122,8 +121,18 @@ float fishFinMembraneWeight() {
   return thin * max(outsideTrunk * behindHead, tailLobe);
 }
 `
-const FIN_SURFACE_LIGHTING = `
-#include <lights_physical_fragment>
+// Measured from the two dorsal lobes above the watchman goby's trunk.
+const GOBY_DORSAL_MEMBRANE_WEIGHT = `
+float fishFinMembraneWeight() {
+  float thin = 1.0 - smoothstep(0.009, 0.036, abs(vFishFinRestPosition.x));
+  float aboveTrunk = smoothstep(0.177, 0.254, vFishFinRestPosition.y);
+  float dorsalSpan = smoothstep(-0.54, -0.42, vFishFinRestPosition.z)
+    * (1.0 - smoothstep(0.44, 0.49, vFishFinRestPosition.z));
+  return thin * aboveTrunk * dorsalSpan;
+}
+`
+const finSurfaceLighting = (afterPhysicalMaterial: string) => `
+#include <lights_physical_fragment>${afterPhysicalMaterial}
   float finMembrane = fishFinMembraneWeight();
   material.roughness = mix(material.roughness, max(material.roughness, 0.62), finMembrane);
 #if defined( USE_CLEARCOAT )
@@ -136,9 +145,9 @@ const FIN_SURFACE_LIGHTING = `
   material.sheenColor *= 1.0 - finMembrane * 0.65;
 #endif
 `
-const FIN_DIFFUSE_LIGHTING = `
+const finDiffuseLighting = (tint: string) => `
   // Thin tissue retains the baked fin-ray pigment under transmitted light.
-  vec3 finDiffuse = diffuseColor.rgb * vec3(0.50, 0.56, 0.64);
+  vec3 finDiffuse = diffuseColor.rgb * ${tint};
   outgoingLight = mix(outgoingLight, finDiffuse, finMembrane * 0.85);
   #include <opaque_fragment>
 `
@@ -609,15 +618,16 @@ export function bindFishFlexToModel(
         if (hasGobyAtlas) {
           shader.fragmentShader = shader.fragmentShader
             .replace('#include <map_fragment>', WATCHMAN_GOBY_ATLAS)
-            .replace('#include <lights_physical_fragment>', WATCHMAN_GOBY_CORNEA)
         }
-        if (hasUnifiedFinMembranes) {
+        if (hasUnifiedFinMembranes || hasGobyAtlas) {
           shader.vertexShader = FIN_REST_POSITION + shader.vertexShader.replace(
             '#include <begin_vertex>', '#include <begin_vertex>\nvFishFinRestPosition = position;',
           )
-          shader.fragmentShader = FIN_REST_POSITION + FIN_MEMBRANE_WEIGHT + shader.fragmentShader
-            .replace('#include <lights_physical_fragment>', FIN_SURFACE_LIGHTING)
-            .replace('#include <opaque_fragment>', FIN_DIFFUSE_LIGHTING)
+          const membraneWeight = hasGobyAtlas ? GOBY_DORSAL_MEMBRANE_WEIGHT : FIN_MEMBRANE_WEIGHT
+          const diffuseTint = hasGobyAtlas ? 'vec3(0.73, 0.67, 0.55)' : 'vec3(0.50, 0.56, 0.64)'
+          shader.fragmentShader = FIN_REST_POSITION + membraneWeight + shader.fragmentShader
+            .replace('#include <lights_physical_fragment>', finSurfaceLighting(hasGobyAtlas ? WATCHMAN_GOBY_CORNEA : ''))
+            .replace('#include <opaque_fragment>', finDiffuseLighting(diffuseTint))
         }
       }
       records.push({ mesh, originalMaterial, clonedMaterial: cloned })

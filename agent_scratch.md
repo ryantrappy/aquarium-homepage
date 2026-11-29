@@ -370,3 +370,6 @@
 
 ### 2026-11-28 — AQ-70.8 watchman goby eye
 *Root reviewed the retained entries. The targeted eye reflection is actioned. Goby contour and roster material acceptance remain pending. The downloaded sailfin derivative remains the selected runtime asset.*
+
+### 2026-11-28 — AQ-70.8 watchman goby dorsal fins
+*Root reviewed the retained entries. The local dorsal material and shape diagnosis are actioned. The broader fish material criteria remain pending. The right-reef review confirms exposed mid-to-lower rock and the sand review confirms the photo-derived map criterion remains open.*
