@@ -147,9 +147,13 @@ describe('fish flex material (AQ-12 / AQ-49 / AQ-74)', () => {
     const activeMaterial = mesh.material as THREE.MeshPhysicalMaterial
     activeMaterial.onBeforeCompile(shader as never, undefined as never)
 
-    expect(activeMaterial.customProgramCacheKey()).toBe(hasFinShading ? 'fish-flex-v1:fin-diffuse' : 'fish-flex-v1')
+    expect(activeMaterial.customProgramCacheKey()).toBe(hasFinShading ? 'fish-flex-v1:fin-membrane' : 'fish-flex-v1')
     expect(shader.vertexShader.includes('vFishFinRestPosition = position;')).toBe(hasFinShading)
     expect(shader.fragmentShader.includes('outgoingLight = mix(outgoingLight, finDiffuse')).toBe(hasFinShading)
+    expect(shader.fragmentShader.includes('material.clearcoat *= 1.0 - finMembrane')).toBe(hasFinShading)
+    expect(shader.fragmentShader.includes('material.sheenColor *= 1.0 - finMembrane')).toBe(hasFinShading)
+    expect(activeMaterial.transparent).toBe(false)
+    expect(activeMaterial.depthWrite).toBe(true)
     expect(shader.fragmentShader).toContain('#include <opaque_fragment>')
     binding.dispose()
     material.dispose()

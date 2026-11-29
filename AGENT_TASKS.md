@@ -135,7 +135,7 @@ The two islands now mount the four supplied companion exports in 15 locations. T
 
 ## Schooling fish fin lighting — 2026-11-27
 
-The current lyretail and chromis materials now blend diffuse light across thin dorsal and anal membranes. The matched laptop views show a smaller brightness step at the dorsal band. Both fish retain their current GLBs, clips and maps. Lyretail's residual transition, fin anatomy and full roster acceptance remain open. [Fin comparison](docs/asset-evidence/aq70-8/schooling-fin-light-20261127/).
+The chromis and lyretail membranes now use a broader, less glossy lighting response across the dorsal and tail edges. Two laptop poses and the tank overview show the revised materials. Both fish retain their GLBs, clips and maps. Lyretail fin anatomy and full roster material acceptance remain open. [Fin comparison](docs/asset-evidence/aq70-8/fin-membranes-20261128/).
 
 ## AQ-106 cave backing and head click — 2026-11-27
 

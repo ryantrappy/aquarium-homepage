@@ -95,14 +95,34 @@ const WATCHMAN_GOBY_SPOTS = `
 // The two normalized, unified meshes taper to thin membranes above and below
 // the trunk. Use rest coordinates so the light response moves with the fin.
 const FIN_REST_POSITION = 'varying vec3 vFishFinRestPosition;\n'
-const FIN_DIFFUSE_LIGHTING = `
-  float membrane = 1.0 - smoothstep(0.013, 0.040, abs(vFishFinRestPosition.x));
-  float outsideTrunk = smoothstep(0.17, 0.285, abs(vFishFinRestPosition.y));
+const FIN_MEMBRANE_WEIGHT = `
+float fishFinMembraneWeight() {
+  float thin = 1.0 - smoothstep(0.013, 0.040, abs(vFishFinRestPosition.x));
+  float outsideTrunk = smoothstep(0.13, 0.255, abs(vFishFinRestPosition.y));
   float behindHead = 1.0 - smoothstep(0.52, 0.67, vFishFinRestPosition.z);
-  // Diffuse light scattered through thin tissue softens the abrupt change in
-  // reflected light as the two sides of a fin turn past the fixture.
+  float tailLobe = smoothstep(0.70, 0.92, -vFishFinRestPosition.z)
+    * smoothstep(0.06, 0.20, abs(vFishFinRestPosition.y));
+  return thin * max(outsideTrunk * behindHead, tailLobe);
+}
+`
+const FIN_SURFACE_LIGHTING = `
+#include <lights_physical_fragment>
+  float finMembrane = fishFinMembraneWeight();
+  material.roughness = mix(material.roughness, max(material.roughness, 0.62), finMembrane);
+#if defined( USE_CLEARCOAT )
+  material.clearcoat *= 1.0 - finMembrane * 0.86;
+#endif
+#if defined( USE_IRIDESCENCE )
+  material.iridescence *= 1.0 - finMembrane * 0.72;
+#endif
+#if defined( USE_SHEEN )
+  material.sheenColor *= 1.0 - finMembrane * 0.65;
+#endif
+`
+const FIN_DIFFUSE_LIGHTING = `
+  // Thin tissue retains the baked fin-ray pigment under transmitted light.
   vec3 finDiffuse = diffuseColor.rgb * vec3(0.50, 0.56, 0.64);
-  outgoingLight = mix(outgoingLight, finDiffuse, membrane * outsideTrunk * behindHead * 0.78);
+  outgoingLight = mix(outgoingLight, finDiffuse, finMembrane * 0.85);
   #include <opaque_fragment>
 `
 
@@ -562,7 +582,7 @@ export function bindFishFlexToModel(
       let programKey = FLEX_PROGRAM_CACHE_KEY
       if (hasTangEyeAtlas) programKey += ':yellow-tang-cornea'
       if (hasGobySpotAtlas) programKey += ':watchman-spots'
-      if (hasUnifiedFinMembranes) programKey += ':fin-diffuse'
+      if (hasUnifiedFinMembranes) programKey += ':fin-membrane'
       cloned.customProgramCacheKey = () => programKey
       cloned.onBeforeCompile = shader => {
         patchFishFlexShader(shader, uniforms)
@@ -576,9 +596,9 @@ export function bindFishFlexToModel(
           shader.vertexShader = FIN_REST_POSITION + shader.vertexShader.replace(
             '#include <begin_vertex>', '#include <begin_vertex>\nvFishFinRestPosition = position;',
           )
-          shader.fragmentShader = FIN_REST_POSITION + shader.fragmentShader.replace(
-            '#include <opaque_fragment>', FIN_DIFFUSE_LIGHTING,
-          )
+          shader.fragmentShader = FIN_REST_POSITION + FIN_MEMBRANE_WEIGHT + shader.fragmentShader
+            .replace('#include <lights_physical_fragment>', FIN_SURFACE_LIGHTING)
+            .replace('#include <opaque_fragment>', FIN_DIFFUSE_LIGHTING)
         }
       }
       records.push({ mesh, originalMaterial, clonedMaterial: cloned })

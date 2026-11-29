@@ -357,3 +357,8 @@
 ### 2026-11-28 — AQ-86 stopped optical phase
 *Root reviewed the retained entries. The shared optical phase and current stop-state checks are actioned. Broader temporal, haze and timing acceptance remain pending.*
 - The surface, shaft and caustic phases remain at their current value during Pause, reduced motion and page hide in the lifecycle fixture. Live laptop pairs match in sampled upper water and lit sand. Full-frame differences in fish and surface reflections are documented.
+
+
+### 2026-11-28 — AQ-70.8 chromis and lyretail membrane highlights
+*Root reviewed the retained entries. The localized membrane optics and laptop review are actioned. Fin geometry and full roster material acceptance remain pending.*
+- The material reduces hard reflections on the thin dorsal and tail regions. The matched eye samples remain pixel-identical, and the installed assets supply the same anatomy and swim clips.
