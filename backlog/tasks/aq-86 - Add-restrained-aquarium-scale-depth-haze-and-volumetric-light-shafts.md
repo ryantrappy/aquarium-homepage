@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@root'
 created_date: '2026-11-08'
-updated_date: '2026-11-21 01:51'
+updated_date: '2026-11-29 04:19'
 labels:
   - optics
   - photorealism
@@ -57,6 +57,8 @@ Root renderer correction: verify the existing shaft offscreen/additive blend pat
 Root rear-seam iteration: compare settled native two-size views, then replace generic lateral sand darkening with bounded rear-wall contact illumination falloff. Preserve warm foreground, sharp grain geometry, water clarity and current substrate work. Verify actual shader compilation/captures before acceptance; no blur, full-frame vignette, model or navigation changes.
 
 Compare the fixed laptop pose before and after lengthening the raymarched surface-light falloff. Keep the existing depth clip, scattering budget and clear foreground. Accept the trial only if the upper water gains readable shaft detail and the lower water stays neutral.
+
+Clip the raymarch to the exact glass-enclosed water volume before midpoint sampling. Compare the upper-water shaft profile against the fixed current laptop baseline and retain the existing lower-water falloff and quality-tier budgets.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -73,4 +75,6 @@ Root final exact-source219e3da two-size review: native before/after PNGs and rea
 2026-11-15 active-only verification: existing shaft materials/offscreen pass already implement premultiplied ONE/ONE additive compositing and restore renderer state; light-shafts.test.ts plus underwater-optics.test.ts pass 28/28, and the recently run aquarium-lifecycle suite passes 46/46 including full-height haze/shaft planes. AC4 rear-seam softening remains checked with saved 1440x900/402x874 evidence. Existing AQ86 capture sets are source-pinned to older commits (35581ed and 219e3da), so they are not current-source visual acceptance; no browser/GPU frame-time measurement was available. Keep AC1/2/3/5 and Root DoD open; no code or scene values changed.
 
 Root laptop review 2026-11-20. Extended the high-tier raymarched shaft falloff from the shared surface height and maintained a smooth floor cutoff. Midpoint samples eliminated the visible diagonal dither pattern exposed by the brighter trial. The ray bounds, occluder pre-pass, sample count and render-target size remain unchanged. Compared with docs/asset-evidence/aq87/anchor-depth-review/laptop.png at the same scene pose, the upper clear-water rectangle (520,115)-(815,290) gains mean RGB 2.85/4.01/6.28 encoded values, with blue peak change 17. The inspected lower arch and foreground sand rectangles are pixel-identical. Two adjacent 1/60 s phase comparisons in the upper rectangle have blue mean differences 0.414 and 0.419, with maxima 3. Current 1440×900 DPR 1 capture docs/asset-evidence/aq86/surface-shaft-depth-review/laptop.png shows 12 inhabitants with no failed assets or browser warnings or errors. Both captures include concurrent sand and glass styling. Checked AC3 for the depth-occluded shaft adjustment and clear foreground. Keep the full temporal/visibility, haze and frame-time criteria open.
+
+Root verified the glass-bounded high-tier shaft interval before sampling. It uses the actual wide/narrow enclosure and opaque scene depth. The final upper focus increases average blue by 7.58 display levels in a matched 1440×900 clear-water rectangle, with unchanged sampled lower arch and sand. Two adjacent 1/60 s comparisons in that rectangle have mean absolute blue difference below 0.77 and a maximum of 4. Browser loaded all assets with no warnings/errors. The fallback Gaussian now multiplies signed distance by itself. Evidence in docs/asset-evidence/aq86/bounded-shafts-20261128. Wider temporal, stop-state, haze and frame-time criteria remain open.
 <!-- SECTION:NOTES:END -->

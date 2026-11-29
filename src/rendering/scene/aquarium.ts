@@ -415,11 +415,12 @@ diffuseColor.rgb = waterCol;
         float depthEnvelope = pow(1.0 - 0.85 * depthFromTop, 1.55);
         float edgeFade = smoothstep(0.0, 0.06, vShaftUv.x) * smoothstep(1.0, 0.94, vShaftUv.x);
         float shaft = 0.0;
-${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
+${LIGHT_SHAFT_BAND_CENTERS.map((center, index) => {
   const reach = lightShaftBandReach(center)
-  return `        float sway${center === LIGHT_SHAFT_BAND_CENTERS[0] ? 0 : center === LIGHT_SHAFT_BAND_CENTERS[1] ? 1 : 2} = ${LIGHT_SHAFT_SWAY_AMPLITUDE_M.toFixed(2)} * surfaceWaveHeight(vec2(${center.toFixed(2)}, -1.8), uShaftTime);
-        float reachFade${center === LIGHT_SHAFT_BAND_CENTERS[0] ? 0 : center === LIGHT_SHAFT_BAND_CENTERS[1] ? 1 : 2} = clamp(1.0 - (depthFromTop - ${reach.toFixed(4)}) / ${LIGHT_SHAFT_REACH_FADE_M.toFixed(2)}, 0.0, 1.0);
-        shaft += exp(-pow((vShaftWorldPos.x - (${center.toFixed(2)} + (2.8 - vShaftWorldPos.y) * ${LIGHT_SHAFT_SLANT_PER_M.toFixed(2)} + sway${center === LIGHT_SHAFT_BAND_CENTERS[0] ? 0 : center === LIGHT_SHAFT_BAND_CENTERS[1] ? 1 : 2})) / ${LIGHT_SHAFT_BAND_WIDTH_M.toFixed(2)}, 2.0)) * reachFade${center === LIGHT_SHAFT_BAND_CENTERS[0] ? 0 : center === LIGHT_SHAFT_BAND_CENTERS[1] ? 1 : 2};`
+  return `        float sway${index} = ${LIGHT_SHAFT_SWAY_AMPLITUDE_M.toFixed(2)} * surfaceWaveHeight(vec2(${center.toFixed(2)}, -1.8), uShaftTime);
+        float reachFade${index} = clamp(1.0 - (depthFromTop - ${reach.toFixed(4)}) / ${LIGHT_SHAFT_REACH_FADE_M.toFixed(2)}, 0.0, 1.0);
+        float offset${index} = (vShaftWorldPos.x - (${center.toFixed(2)} + (2.8 - vShaftWorldPos.y) * ${LIGHT_SHAFT_SLANT_PER_M.toFixed(2)} + sway${index})) / ${LIGHT_SHAFT_BAND_WIDTH_M.toFixed(2)};
+        shaft += exp(-offset${index} * offset${index}) * reachFade${index};`
 }).join('\n')}
         // Internal fine curtain rays: vertical ray striations beneath surface ripples
         float fineCurtain = 0.55 + 0.45 * shaftValueNoise(vec2(vShaftWorldPos.x * 2.4 + uShaftTime * 0.04, vShaftWorldPos.y * 0.25));
@@ -1804,6 +1805,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           })
           const bufferSize = renderer.getDrawingBufferSize(new THREE.Vector2())
           shaftPass.setSize(bufferSize.x, bufferSize.y)
+          shaftPass.setWaterLayout(width < 600, optics.surfaceY)
         } catch (error) {
           console.warn('Raymarched shafts unavailable; falling back to the shaft plane', error)
           shaftPassFailed = true
@@ -1929,6 +1931,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (shaftPass) {
       const bufferSize = renderer.getDrawingBufferSize(new THREE.Vector2())
       shaftPass.setSize(bufferSize.x, bufferSize.y)
+      shaftPass.setWaterLayout(width < 600, optics.surfaceY)
     }
     const wantedLayout = reefLayoutForWidth(width)
     const layoutChanged = loaded && activeReefLayout !== wantedLayout && readyReefLayouts.has(wantedLayout)

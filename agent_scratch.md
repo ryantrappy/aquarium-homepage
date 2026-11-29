@@ -347,3 +347,8 @@
 ### 2026-11-27 — AQ-70.12 rock-foot rubble
 *Root reviewed the retained entries. Rock-foot talus placement and AQ-70.12 criterion 3 are actioned. Substrate art and budget acceptance remain pending.*
 - The matched wide comparison shows four existing talus copies at the sand line. Exact bounds, cave probes, scatter tests and a live moray head click establish clearance and service access.
+
+
+### 2026-11-28 — AQ-86 upper-water shafts
+*Root reviewed the retained entries. The glass-bounded integration and laptop shaft comparison are actioned. Stop-state, haze and wider timing acceptance remain pending.*
+- The upper water gains visible shaft light and the sampled lower arch and sand are pixel-identical. The adjacent fixed phases show small upper-water changes with no browser errors.

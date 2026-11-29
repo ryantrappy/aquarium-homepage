@@ -77,6 +77,10 @@ AQ-59 records a preliminary review of the procedural porous rock study. Direct i
 
 The user clarified that “complete the whole backlog” means complete only tasks already marked In Progress, and “do not start anything new” excludes To Do tasks and newly created tasks. The 18-task execution set at clarification is AQ-58, AQ-59, AQ-71, AQ-82, AQ-86, AQ-87, AQ-88, AQ-76, AQ-106, AQ-70.1, AQ-70.6, AQ-70.11, AQ-70.12, AQ-70.13, AQ-94, AQ-101, AQ-102, and AQ-103. Root review remains required; no acceptance criteria may be weakened to close a task. Preserve user/concurrent work, verify visually only at 1440×900, and do not deploy.
 
+## Upper-water light shafts — 2026-11-28
+
+The raymarch uses the exact glass volume and opaque depth to bound each shaft. The revised 1440×900 view shows stronger light near the surface and pixel-identical lower arch and sand samples. The adjacent fixed phases have small pixel changes in the sampled upper water. Broader temporal, haze and timing acceptance remain open under AQ-86. [Shaft comparison](docs/asset-evidence/aq86/bounded-shafts-20261128/).
+
 ## Rubble at the foundation feet — 2026-11-27
 
 Four existing talus copies now reach the visible sand line on the wide reef. Their texture grade matches the surrounding carbonate more closely. Exact geometry keeps the rubble below swim water and clear of both cave probes. Sand slope, scattered shells and a live moray service click verify AQ-70.12 criterion 3. The substrate-art and budget criteria remain open. [Rubble review](docs/asset-evidence/aq70-12/rock-foot-rubble-20261127/).

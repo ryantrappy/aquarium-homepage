@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { SURFACE_WAVE_GLSL } from './surface-waves'
 import { DEFAULT_AQUARIUM_OPTICS_CONFIG } from './underwater-optics'
+import { glassEnclosureLayout } from './glass-enclosure'
 
 /**
  * Screen-space raymarched light shafts (AQ-98 / AQ-86, High tier only).
@@ -240,9 +241,11 @@ export class RaymarchedShaftPass {
       uViewInv: { value: new THREE.Matrix4() },
       uCameraPos: { value: new THREE.Vector3() },
       uSunDir: { value: new THREE.Vector3(cfg.sunDirection.x, cfg.sunDirection.y, cfg.sunDirection.z) },
-      uSurfaceY: { value: cfg.surfaceY },
+      uWaterMin: { value: new THREE.Vector3() },
+      uWaterMax: { value: new THREE.Vector3() },
       uAlpha: { value: cfg.shaftRaymarchAlpha },
     }
+    this.setWaterLayout(false, cfg.surfaceY)
     const shaftMaterial = new THREE.ShaderMaterial({
       // The shader already writes radiance weighted by light. Store it
       // directly; alpha blending here would attenuate faint beams twice.
@@ -260,7 +263,8 @@ export class RaymarchedShaftPass {
         uniform mat4 uViewInv;
         uniform vec3 uCameraPos;
         uniform vec3 uSunDir;
-        uniform float uSurfaceY;
+        uniform vec3 uWaterMin;
+        uniform vec3 uWaterMax;
         uniform float uAlpha;
         varying vec2 vUv;
         ${SURFACE_WAVE_GLSL}
@@ -273,11 +277,16 @@ export class RaymarchedShaftPass {
           viewPos /= viewPos.w;
           vec3 worldPos = (uViewInv * viewPos).xyz;
           vec3 rayDir = normalize(worldPos - uCameraPos);
-          // The overview/zoom camera stays in front of z=2.8. March only
-          // water behind that front glass, never the air before the tank.
-          float rayZ = min(rayDir.z, -0.0001);
-          float entryT = max(0.0, (2.8 - uCameraPos.z) / rayZ);
-          float exitT = min(length(worldPos - uCameraPos), (-5.5 - uCameraPos.z) / rayZ);
+          // Clip the march interval first so every step samples water and
+          // an extra step cannot suddenly enter as the camera moves.
+          vec3 raySign = 2.0 * step(vec3(0.0), rayDir) - 1.0;
+          vec3 inverseDir = raySign / max(abs(rayDir), vec3(0.000001));
+          vec3 slabA = (uWaterMin - uCameraPos) * inverseDir;
+          vec3 slabB = (uWaterMax - uCameraPos) * inverseDir;
+          vec3 nearT = min(slabA, slabB);
+          vec3 farT = max(slabA, slabB);
+          float entryT = max(0.0, max(nearT.x, max(nearT.y, nearT.z)));
+          float exitT = min(length(worldPos - uCameraPos), min(farT.x, min(farT.y, farT.z)));
           if (exitT <= entryT) { gl_FragColor = vec4(0.0); return; }
           float rayLen = exitT - entryT;
           // View-angle fade: beams read from the side, not when looking
@@ -290,16 +299,17 @@ export class RaymarchedShaftPass {
             // Sample the middle of each step without imprinting screen-space noise.
             float t = entryT + (float(i) + 0.5) * stepLen;
             vec3 p = uCameraPos + rayDir * t;
-            if (p.y > uSurfaceY || p.y < -2.8) continue;
             // Surface footpoint the light passed through (gentle vertical sun-slant).
-            float dist = (uSurfaceY - p.y) / max(uSunDir.y, 0.2);
+            float depthFromSurface = max(uWaterMax.y - p.y, 0.0);
+            float dist = depthFromSurface / max(uSunDir.y, 0.2);
             vec2 surf = p.xz + uSunDir.xz * dist * 0.25;
             float focus = surfaceWaveFocus(surf, uTime);
             float beam = pow(shaftBeamPattern(surf, uTime), 2.4);
             float curtainStriation = 0.55 + 0.45 * shaftValueNoise(vec2(surf.x * 3.8 + uTime * 0.05, p.y * 0.35));
             float rippleGate = smoothstep(-0.15, 0.75, focus) * curtainStriation;
-            float depthFade = exp(-max(uSurfaceY - p.y, 0.0) * 0.46) * smoothstep(-1.2, 2.1, p.y);
-            accum += beam * (0.14 + 0.86 * rippleGate) * depthFade * stepLen * 1.05;
+            float depthFade = exp(-depthFromSurface * 0.46) * smoothstep(-1.2, 2.1, p.y);
+            float upperFocus = 1.0 + 1.25 * smoothstep(1.6, 3.8, p.y);
+            accum += beam * (0.14 + 0.86 * rippleGate) * depthFade * upperFocus * stepLen * 1.05;
           }
           float light = (1.0 - exp(-accum * uSoftClamp)) * axisFade * uAlpha * 0.58;
           gl_FragColor = vec4(vec3(0.24, 0.60, 0.94) * light, light);
@@ -325,6 +335,12 @@ export class RaymarchedShaftPass {
     const copyQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copyMaterial)
     copyQuad.frustumCulled = false
     this.copyScene.add(copyQuad)
+  }
+
+  setWaterLayout(narrow: boolean, surfaceY: number): void {
+    const { halfWidth, bottomY, backZ, frontZ } = glassEnclosureLayout(narrow, surfaceY)
+    this.uniforms.uWaterMin.value.set(-halfWidth, bottomY, backZ)
+    this.uniforms.uWaterMax.value.set(halfWidth, surfaceY, frontZ)
   }
 
   setSize(width: number, height: number): void {
