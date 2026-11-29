@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
@@ -21,7 +22,7 @@ import { DEFAULT_CAMERA_ZOOM_STATE, overviewHalfWidthAtDepth } from './camera-zo
 import { createAragoniteSandBed, evaluateAragoniteSandElevation, evaluateAragoniteSandWorldY } from './aragonite-sand'
 import { querySweptBodyCapsule, querySweptRigidBodyCapsule } from '../../simulation/swept-body-capsule'
 import { createFishClipPlayer } from './fish-animation'
-import { MODEL_SWIM_AXIS_LENGTH, fishClearanceRadius, fishModelScale, fishRenderLength } from './fish-scale'
+import { MODEL_SWIM_AXIS_LENGTH, fishClearanceRadius, fishModelScale } from './fish-scale'
 import { mountedAnemoneHosts } from './anemone-host'
 import { createSwimmingFish, stepSwimmingFish } from './motion'
 import { evaluateTieredVerticalDepthRange, findSafeFishHeading, findSafeFishSpawn, fishSpawnPreference, fishSpawnSlotsForServices } from './fish-spawn'
@@ -812,13 +813,13 @@ async function loadActualGlb(bytes: Uint8Array) {
     return radius
   }
 
-  function certifiedClipRadius(url: URL, speciesId: string, expectedSha256: string, clipName: string, halfAxis: number): number {
+  function certifiedClipRadius(url: URL, speciesId: string, expectedSha256: string, clipName: string, halfAxis: number, bindLength = MODEL_SWIM_AXIS_LENGTH[speciesId]): number {
     const certificate = analyzeFishClipEnvelope(readFileSync(url), {
       expectedSha256,
       clipName,
-      adultLengthM: fishRenderLength(speciesId),
+      adultLengthM: bindLength * fishModelScale(speciesId),
       // This fixture uses the runtime's world scale for both the body and reef.
-      sourceReference: { lengthAxis: '+Z', lengthM: MODEL_SWIM_AXIS_LENGTH[speciesId], authority: 'AQ-58 runtime scene scale fixture' },
+      sourceReference: { lengthAxis: '+Z', lengthM: bindLength, authority: 'AQ-58 runtime scene scale fixture' },
       composition: 'single-clip',
       capsuleHalfAxisM: halfAxis,
     })
@@ -1129,7 +1130,12 @@ async function loadActualGlb(bytes: Uint8Array) {
     const foundations = await Promise.all(reefPlacementsForViewport(false).map(async placement => {
       const kind = placement.islandKind
       const id = `reef-${kind}`
-      const { scene: reef } = await loadActualGlb(readFileSync(new URL(LIVE_ROCK_ISLAND_URLS[kind])))
+      const sourceBytes = readFileSync(new URL(LIVE_ROCK_ISLAND_URLS[kind]))
+      if (kind === 'left') {
+        expect(createHash('sha256').update(sourceBytes).digest('hex'))
+          .toBe('8d04c4fce1e6e1bf3c2e021968c205b4c9e4af9041a23d9304a7e291fcf6414f')
+      }
+      const { scene: reef } = await loadActualGlb(sourceBytes)
       const mounted = assembleCoralsOnRockSockets(reef, templates,
         kind === 'left' ? DEFAULT_LEFT_ISLAND_MOUNTS : DEFAULT_RIGHT_ISLAND_MOUNTS, {
           foundationHeightScale: placement.foundationHeightScale,
@@ -1163,6 +1169,31 @@ async function loadActualGlb(bytes: Uint8Array) {
     const laneStart = arch.localToWorld(new THREE.Vector3(.14, .125, -.22))
     const laneEnd = arch.localToWorld(new THREE.Vector3(.14, .125, .22))
     expect(query(laneStart, laneEnd, MESH_NAVIGATION_COLLISION_RADIUS_M, MESH_NAVIGATION_MOVEMENT_BUDGET).status).toBe('clear')
+    // The historic missed vertex belongs to a previous export. Pin its
+    // nearest current-geometry counterpart in the raised, assembled island.
+    const left = foundations.find(site => site.islandId === 'reef-left')!.reef
+    const leftRise = reefPlacementsForViewport(false).find(site => site.islandKind === 'left')!.foundationHeightScale
+    const formerGapVertex = left.localToWorld(new THREE.Vector3(
+      -.13455720245838165, .0426948219537735 * leftRise, .2448299378156662,
+    ))
+    expect(query(formerGapVertex, formerGapVertex, 0, MESH_NAVIGATION_MOVEMENT_BUDGET))
+      .toMatchObject({ status: 'blocked', reason: 'surface-contact' })
+
+    // A straight swim translates the known +Z axis without turning.
+    const report = JSON.parse(readFileSync(new URL(
+      '../../../docs/asset-evidence/aq58/runtime-fish-envelopes.json', import.meta.url), 'utf8'))
+    const blenny = report.measurements.find((body: { id: string }) => body.id === 'tailspot-blenny')
+    expect(blenny).toMatchObject({ status: 'bounded' })
+    const blennyUrl = new URL('../assets/splat-fish/tailspot-blenny.glb', import.meta.url)
+    expect(createHash('sha256').update(readFileSync(blennyUrl)).digest('hex')).toBe(blenny.sourceSha256)
+    expect(blenny.clipRadiusM).toBe(certifiedClipRadius(blennyUrl, blenny.id, blenny.sourceSha256, blenny.clip, blenny.capsuleHalfAxisM, blenny.bindLength))
+    const blennyStart = arch.localToWorld(new THREE.Vector3(.14, .17, -.22))
+    const blennyEnd = arch.localToWorld(new THREE.Vector3(.14, .17, .22))
+    blennyStart.z -= blenny.capsuleHalfAxisM
+    blennyEnd.z += blenny.capsuleHalfAxisM
+    const straightRadius = blenny.clipRadiusM + blenny.flexMarginM
+    expect(query(blennyStart, blennyEnd, straightRadius, MESH_NAVIGATION_MOVEMENT_BUDGET).status).toBe('clear')
+    expect(query(blennyStart, blennyEnd, blenny.combinedRadiusM, MESH_NAVIGATION_MOVEMENT_BUDGET).status).toBe('blocked')
     const halfWidth = overviewHalfWidthAtDepth(1440 / 900, -1.35)
     const maxAbsXAtDepth = (z: number) => Math.min(halfWidth, overviewHalfWidthAtDepth(1440 / 900, z))
     const water = { min: p(-halfWidth, -2.25, -4.6), max: p(halfWidth, 2.8, 2.8) }

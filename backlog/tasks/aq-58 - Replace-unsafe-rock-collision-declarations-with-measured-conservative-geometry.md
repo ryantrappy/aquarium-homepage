@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@root'
 created_date: '2026-11-05 03:13'
-updated_date: '2026-11-22 03:59'
+updated_date: '2026-11-29 21:09'
 labels:
   - modeling
   - validation
@@ -94,6 +94,8 @@ Correct swept-envelope subdivision to bound endpoint motion rather than fish len
 Add a shared-budget rigid-body arc sweep for known center translation and shortest-axis rotation. Verify an off-axis rock contact that linear endpoint interpolation misses, and keep unsupported or ambiguous rotations unavailable.
 
 Derive the post-skinning displacement bound from the existing flex producer and shader. Run the pinned analyzer on the mapped swimming assets with reviewed turning caps and the current clean clip reset, then combine those bounds at render scale. Record unsupported sources and whether the combined shapes fit the measured reef; keep live clearance unchanged until that evidence supports it.
+
+Tighten the continuous fish body envelope using the exact maximum relative rotation along shortest quaternion arcs and an angular bound for ordered overlay rotations. Bound roundoff conservatively and cover sign crossings, then regenerate source-pinned runtime certificates and rerun the exact reef routes. Keep routing decisions tied to their verified envelope scope.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -134,6 +136,10 @@ Root body-clearance review. Added a bounded continuous capsule sweep for linearl
 Root continuous-sweep review 2026-11-21. Linear subdivision now uses the longest endpoint travel rather than the body's length, with an exact single-capsule sweep for a translating sphere. The rigid API accounts for a translating center plus a fixed-length shortest orientation arc under the shared collision budget. Tests cover off-midpoint travel in both directions and contact on a turn arc missed by linear endpoint chords. The source-pinned left assembly still distinguishes the 0.04 probe from the blue tang clip envelope at the cave, and the tang's clip envelope clears a translating quarter-turn in the front lane. Clownfish and right moray checks also pass. Runtime overlay bounds and use of these queries in live navigation remain open.
 
 Root review 2026-11-21: verified the clean clip reset on all 16 mapped swimmers, and measured render-scale clip, turn and analytic flex envelopes for 15. The yellow tang needs multi-mesh support. The exact wide-left reef reports coral-envelope overlap for the blue tang front quarter-turn and clownfish host approach with the combined radii, so live routing retains its existing probes. Source hashes, radii and reproduction are in docs/asset-evidence/aq58/runtime-fish-envelopes.json and 3d-collision-review.md. All 1,073 tests, typecheck and production build pass. AC1 and AC3 remain open.
+
+Root tightened the analytic continuous quaternion bound and ordered turning cap. The regenerated report covers 15 exact mapped swimmers. The source-pinned assembled left foundation blocks the current counterpart of the historical under-covered vertex. A straight tailspot blenny capsule with continuous clip and flex radius 0.16383 clears the full-reef arch. The 0.39206 combined turn envelope overlaps there; the blue tang and clownfish full turning fixtures still overlap coral. Live routing, multi-mesh yellow tang and full acceptance remain open. See the 2026-11-29 section of docs/asset-evidence/aq58/3d-collision-review.md.
+
+The final 1,118 tests, typecheck and production build passed. Reproduced the committed source-pinned envelope report byte for byte and verified the near-orthogonal binary32 fallback in the unit suite.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

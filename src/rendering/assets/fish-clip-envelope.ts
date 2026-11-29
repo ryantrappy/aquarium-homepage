@@ -42,7 +42,7 @@ export type ClipSphereCertificate = {
   adultLengthM: number
   geometry: { vertices: number; triangles: number; joints: number; maxJointDepth: number }
   proof: {
-    method: 'joint-product-telescope-and-whole-slerp-chord-bounds'
+    method: 'joint-product-telescope-and-shortest-arc-dot-bounds'
     sourceRadiusM: number
     referenceDisplacementRadiusM: number
     allRotationRadiusM: number
@@ -97,6 +97,25 @@ const norm1 = (v: readonly number[]) => v.reduce((sum, x) => sum + Math.abs(x), 
 const distanceQ = (a: readonly number[], b: readonly number[]) => Math.min(
   Math.hypot(...a.map((v, i) => v - b[i])), Math.hypot(...a.map((v, i) => v + b[i])),
 )
+const quaternionDot = (a: readonly number[], b: readonly number[]) =>
+  a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+
+/** On a shortest S3 arc the signed projection on the reference is a sine
+ * curve. Its nonzero stationary values maximize the absolute projection,
+ * so the minimum is at an endpoint or an interior sign crossing. */
+function shortestArcRotationDifference(from: number[], to: number[], reference: number[]): number {
+  if (distanceQ(from, reference) === 0 && distanceQ(to, reference) === 0) return 0
+  const allowance = 1e-12
+  const arc = quaternionDot(from, to)
+  // With an ambiguous shortest-arc sign, both paths must be covered.
+  if (Math.abs(arc) <= 16 * FLOAT_U) return 2
+  const a = quaternionDot(from, reference)
+  const b = quaternionDot(to, reference) * Math.sign(arc)
+  if (a * b <= 0) return 2
+  const leastProjection = Math.max(0, Math.min(1, Math.abs(a), Math.abs(b)) - allowance)
+  return 2 * Math.sqrt(1 - leastProjection * leastProjection)
+}
+
 const vec = (v: readonly number[]) => new Vector3(v[0], v[1], v[2])
 const same = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => v === b[i])
 const compose = (t: number[], q: number[], s: number[]) => new Matrix4().compose(vec(t), new Quaternion(...q as [number, number, number, number]), vec(s))
@@ -268,12 +287,7 @@ export function analyzeFishClipEnvelope(bytes: Uint8Array, options: FishClipEnve
         check(interpolation === 'LINEAR' || (interpolation === 'STEP' && values.every(v => same(v, values[0]))), 'Only shortest LINEAR or constant STEP rotation is supported')
         const quats = values.map(unitQ)
         for (let k = 0; k + 1 < quats.length; k++) {
-          // For short S3 arcs alpha<=pi/2, alpha<=2*endpoint chord.
-          // Every point is within that arc length of either endpoint. Both
-          // signs of the reference quaternion represent the same rotation.
-          const travel = 2 * distanceQ(quats[k], quats[k + 1])
-          const endpoint = Math.min(distanceQ(quats[k], Q[id]), distanceQ(quats[k + 1], Q[id]))
-          deltas[id] = Math.max(deltas[id], Math.min(2, 2 * (endpoint + travel) + 1e-12))
+          deltas[id] = Math.max(deltas[id], shortestArcRotationDifference(quats[k], quats[k + 1], Q[id]))
         }
       }
     }
@@ -342,7 +356,7 @@ export function analyzeFishClipEnvelope(bytes: Uint8Array, options: FishClipEnve
           capsule: { halfAxisM: capsuleHalfAxisM, radiusM: Math.min(radiusM, capsuleReferenceRadius * uniformScale + paddingM) },
         }),
         geometry: { vertices: positions.length, triangles: indices.length / 3, joints: jointIds.length, maxJointDepth: maxDepth },
-        proof: { method: 'joint-product-telescope-and-whole-slerp-chord-bounds', sourceRadiusM: sourceRadius,
+        proof: { method: 'joint-product-telescope-and-shortest-arc-dot-bounds', sourceRadiusM: sourceRadius,
           referenceDisplacementRadiusM: referenceRadius, allRotationRadiusM: allRotationRadius,
           maxLocalRotationDifferenceNorm: Math.max(...localDeltas), coversTriangleInteriors: true, sampledPosesUsedAsProof: false, work },
         numerics: { weightEvaluation: 'nonnegative-l1-normalize-then-float32-store', sourceWeightSumRange: [rawWeightMin, rawWeightMax],
@@ -381,7 +395,7 @@ export function analyzeFishClipEnvelope(bytes: Uint8Array, options: FishClipEnve
         && contract.quaternionComposition === 'clip-times-ordered-local-rotations', 'Unsupported overlay reset/composition contract')
       check(hash(producerBytes) === contract.producerSha256 && hash(resetBytes) === contract.resetAdapterSha256, 'Overlay producer/reset source bytes differ from reviewed contract')
       check(Array.isArray(contract.joints) && contract.joints.length === jointIds.length, 'Overlay contract must cover every skin joint, including zero-cap joints')
-      const seen = new Set<number>(), names = new Set<string>(), addedDeltas = nodes.map(() => 0), rotationCounts = nodes.map(() => 0)
+      const seen = new Set<number>(), names = new Set<string>(), overlayAngles = nodes.map(() => 0), rotationCounts = nodes.map(() => 0)
       for (const entry of contract.joints) {
         spend()
         check(entry && Number.isSafeInteger(entry.nodeIndex) && jointIds.includes(entry.nodeIndex) && !seen.has(entry.nodeIndex)
@@ -392,13 +406,16 @@ export function analyzeFishClipEnvelope(bytes: Uint8Array, options: FishClipEnve
         for (const rotation of entry.rotations) {
           spend(); const axis = array(rotation?.axis, 3, 'overlay local axis', 1)
           check(Math.abs(norm(axis) - 1) <= 1e-9 && finite(rotation.maxAbsAngleRad) && rotation.maxAbsAngleRad >= 0 && rotation.maxAbsAngleRad <= Math.PI, 'Invalid overlay unit axis/angle cap')
-          // ||R(a)-I||=2sin(|a|/2)<=min(2,|a|). For an ordered
-          // product, telescope differences and use unit rotation norms.
-          addedDeltas[entry.nodeIndex] += Math.min(2, rotation.maxAbsAngleRad)
+          overlayAngles[entry.nodeIndex] += rotation.maxAbsAngleRad
           rotationCounts[entry.nodeIndex]++
         }
       }
-      const combined = deltas.map((clipDelta, id) => Math.min(2, clipDelta + addedDeltas[id] + 1e-12))
+      // Rotation angle is a metric on SO(3). Sum the clip and ordered
+      // overlay angle caps before converting back to an operator norm.
+      const combined = deltas.map((clipDelta, id) => {
+        const angle = 2 * Math.asin(clipDelta / 2) + overlayAngles[id] + 1e-12
+        return 2 * Math.sin(Math.min(Math.PI, angle) / 2)
+      })
       const maxAdditionalRotations = Math.max(...paths.map(path => path.reduce((sum, id) => sum + rotationCounts[id], 0)))
       const overlayBase = makeCertificate(combined, maxAdditionalRotations)
       const activeEnvelope: BoundedOverlaySphereCertificate = {

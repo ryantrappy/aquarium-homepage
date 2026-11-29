@@ -395,3 +395,6 @@
 
 ### 2026-11-29 — AQ-70.11 upper-left Montipora terrace
 *Root reviewed the retained entries. The seated, visible upper-left plate and existing cave, host and opening checks are actioned. Full coral art and animated-body clearance remain pending.*
+
+### 2026-11-29 — AQ-58 source-pinned left surface and one straight swim
+*Root reviewed the retained entries. The tighter continuous rotation bound, full-reef old-gap coverage and straight blenny clip-plus-flex fixture are actioned. Worst-case turn envelopes and live body-aware routing remain pending.*

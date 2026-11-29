@@ -133,6 +133,35 @@ describe('analytic clip-only fish sphere', () => {
     expect(middle).toBeGreaterThan(endpoints + .01)
     expect(certificate.radiusM).toBeGreaterThanOrEqual(middle)
   })
+  it('bounds a same-hemisphere shortest arc by the farther endpoint even with a flipped key sign', () => {
+    const input = fixture({ rotations: [
+      [quat([0, 1, 0], -.1), quat([0, 1, 0], .2).map(component => -component)],
+      [identity, identity],
+    ] })
+    const certificate = ready(input)
+    const difference = certificate.proof.maxLocalRotationDifferenceNorm
+    expect(difference).toBeCloseTo(2 * Math.sin(.1), 6)
+    for (let step = 0; step <= 100; step++) {
+      for (const p of input.at(step / 100)) expect(p.length()).toBeLessThanOrEqual(certificate.radiusM)
+    }
+  })
+
+  it('includes the full rotation difference when the shortest arc crosses the reference equator', () => {
+    const input = fixture({ rotations: [
+      [quat([1, 0, 0], -2), quat([1, 0, 0], 2)],
+      [identity, identity],
+    ] })
+    expect(ready(input).proof.maxLocalRotationDifferenceNorm).toBe(2)
+  })
+
+  it('covers either arc when the shortest-arc sign is uncertain at binary32 precision', () => {
+    const input = fixture({ rotations: [
+      [quat([1, 0, 0], -Math.PI / 2), quat([1, 0, 0], Math.PI / 2 - 5e-7)],
+      [identity, identity],
+    ] })
+    expect(ready(input).proof.maxLocalRotationDifferenceNorm).toBe(2)
+  })
+
   it('retains translated pivots, constant clip translations and nonuniform scale operator norms', () => {
     const input = fixture({ scales: [[1.4, .75, 1.2], [.8, 1.1, 1.3]], clipScales: [[1.4000001, .75, 1.2], [.8, 1.1, 1.3]], clipTranslations: [[.002, 0, .03], [0, 0, -.04]] })
     const certificate = ready(input)
