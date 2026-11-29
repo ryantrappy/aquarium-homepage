@@ -113,6 +113,10 @@ Four Xenia companions use warmer rose, mauve and peach tissue grades. The matche
 
 The existing environment map gives the reef faces stronger fill and the backdrop a brighter mid-water blue. Matched laptop samples show brighter left and right rock faces and a pixel-identical sand sample. [Lighting comparison](docs/asset-evidence/aq71/reef-fill-20261121/README.md#current-reef-lighting--2026-11-27).
 
+## AQ-70.1 reference research — 2026-11-29
+
+The reference set has 35 exact visuals, including direct starter-fish, coral, grain, glass and fixture references. The published source ledger distinguishes the eligible proof donors from the current testing derivatives. The pinned runtime clownfish copy derives from a different source than the CC BY 4.0 study model and carries an upstream NC restriction. The catalogue, measured rubric and hybrid recommendation complete the research task. [Reference set and donor ledger](docs/photorealism-reference.md).
+
 ## AQ-101 default and modular reef comparison — 2026-11-29
 
 The modular preview shows the lower right island and open layered shelves seen in the reference, with substantially sparser coral coverage than the current default. A supported teal mat fills part of the left default apron. Exact export checks retain the cave and arch routes at their tested sizes, and native watchman goby picking still works. The larger cave-side trial was rejected by the exact query. Full photographic and animated-lane acceptance remain open. [Layout and apron comparison](docs/asset-evidence/aq101/wide-face-colonies-20261121/README.md#left-apron-and-layout-comparison--2026-11-29).

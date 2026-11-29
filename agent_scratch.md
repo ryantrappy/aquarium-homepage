@@ -404,3 +404,6 @@
 
 ### 2026-11-29 — AQ-101 layout comparison and left apron
 *Root reviewed retained entries. The default and modular comparison, supported apron mat and native goby pick are actioned. Reference-level rock and coral coverage, final art and animated lane acceptance remain pending.*
+
+### 2026-11-29 — AQ-70.1 source and rubric review
+*Root reviewed retained entries. The concise reference research and donor disposition are actioned. The current clownfish testing copy's publisher rights are verified and its runtime disposition is pending. The user-directed sailfin mapping is current.*
