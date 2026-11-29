@@ -9,7 +9,7 @@
       "origin": "local",
       "dimensionsM": [
         0.286712,
-        0.799884,
+        0.804843,
         2
       ],
       "provenance": {
@@ -47,7 +47,7 @@
     ],
     "max": [
       0.143356,
-      0.400754,
+      0.405713,
       1
     ]
   },
@@ -55,7 +55,7 @@
     {
       "id": "lyretail_anthias_body",
       "role": "fish",
-      "vertexCount": 5077,
+      "vertexCount": 5082,
       "boundsM": {
         "min": [
           -0.143356,
@@ -64,7 +64,7 @@
         ],
         "max": [
           0.143356,
-          0.400754,
+          0.405713,
           1
         ]
       },
@@ -81,7 +81,7 @@
     "source": "FishBase Pseudanthias squamipinnis & project-original public/fish/lyretail-anthias.webp silhouette",
     "sourceUrl": "https://www.fishbase.se/summary/Pseudanthias-squamipinnis",
     "referenceHeightToLength": 0.4053,
-    "measuredHeightToLength": 0.399942,
-    "relativeDeviationPct": 1.32
+    "measuredHeightToLength": 0.402421,
+    "relativeDeviationPct": 0.71
   }
 }

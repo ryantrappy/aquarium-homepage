@@ -362,3 +362,8 @@
 ### 2026-11-28 — AQ-70.8 chromis and lyretail membrane highlights
 *Root reviewed the retained entries. The localized membrane optics and laptop review are actioned. Fin geometry and full roster material acceptance remain pending.*
 - The material reduces hard reflections on the thin dorsal and tail regions. The matched eye samples remain pixel-identical, and the installed assets supply the same anatomy and swim clips.
+
+
+### 2026-11-28 — AQ-70.10 lyretail dorsal contour
+*Root reviewed the retained entries. The lyretail dorsal edit and installed export are actioned. Broader roster acceptance remains pending.*
+- The packed Blender source and matching runtime export soften the dorsal crease. The topology, UVs, weights, textures and animation streams were checked against the prior model. Clip and combined envelope measurements agree with the previous lyretail radii.

@@ -133,9 +133,13 @@ The right foundation height factor is 2.9. A matched laptop capture shows more o
 
 The two islands now mount the four supplied companion exports in 15 locations. The installed models include their packed Blender sources, texture maps and overrides. One Xenia moved to the outside of the lower left apron. The settled laptop view retains about 80% reef height and an open center arch. The exact left and right fixtures retain cave and host checks, including the moray head. [Coral comparison](docs/asset-evidence/aq70-11/companion-colonies-20261127/).
 
+## Lyretail dorsal contour — 2026-11-28
+
+The installed lyretail now uses a gentler dorsal curve from its packed Blender source. The runtime export preserves mesh topology, packed textures and the swim animation. Its measured combined envelope is unchanged. The laptop close-up and tank view show the new contour. Full roster acceptance remains open. [Contour review](docs/asset-evidence/aq70-10/lyretail-dorsal-20261128/).
+
 ## Schooling fish fin lighting — 2026-11-27
 
-The chromis and lyretail membranes now use a broader, less glossy lighting response across the dorsal and tail edges. Two laptop poses and the tank overview show the revised materials. Both fish retain their GLBs, clips and maps. Lyretail fin anatomy and full roster material acceptance remain open. [Fin comparison](docs/asset-evidence/aq70-8/fin-membranes-20261128/).
+The chromis and lyretail membranes now use a broader, less glossy lighting response across the dorsal and tail edges. Two laptop poses and the tank overview show the revised materials. Both fish retain their GLBs, clips and maps. The subsequent lyretail dorsal edit is recorded above. Full roster material acceptance remains open. [Fin comparison](docs/asset-evidence/aq70-8/fin-membranes-20261128/).
 
 ## AQ-106 cave backing and head click — 2026-11-27
 
