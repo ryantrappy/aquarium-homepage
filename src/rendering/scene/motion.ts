@@ -1034,9 +1034,10 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
   }
   const request = getNavigationRequest(fish.behavior)
   const urgentTransition = fish.behavior.state === 'retreat' || fish.behavior.state === 'burst'
-  // The blenny uses the same ledge in idle and swim. Keep its route if the
-  // destination still belongs to the current reef after a layout change.
-  if (!urgentTransition && habitat.meshNavigation && fish.startleSeconds <= 0 && request?.anchor === 'rockPerch'
+  // Keep the approach to a perch or host through idle and swim while
+  // the same compatible destination still belongs to the current reef.
+  if (!urgentTransition && habitat.meshNavigation && fish.startleSeconds <= 0
+    && (request?.anchor === 'rockPerch' || request?.anchor === 'hostAnemone')
     && fish.navigationAnchor === request.anchor && fish.routeGeneration !== request.generation && hasActiveRoute
     && habitat.anchors.some(anchor => anchor.anchor === request.anchor
       && isSpeciesCompatibleWithAnchor(fish.speciesId, anchor)

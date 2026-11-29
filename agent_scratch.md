@@ -407,3 +407,6 @@
 
 ### 2026-11-29 — AQ-70.1 source and rubric review
 *Root reviewed retained entries. The concise reference research and donor disposition are actioned. The current clownfish testing copy's publisher rights are verified and its runtime disposition is pending. The user-directed sailfin mapping is current.*
+
+### 2026-11-29 — AQ-82 clownfish host route
+*Root reviewed retained entries. The host destination regression, exact approach fixture and native pick are actioned. Complete animated shape clearance and broader habitat interactions remain pending.*

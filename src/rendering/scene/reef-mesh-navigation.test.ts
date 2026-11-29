@@ -24,7 +24,8 @@ import { querySweptBodyCapsule, querySweptRigidBodyCapsule } from '../../simulat
 import { createFishClipPlayer } from './fish-animation'
 import { MODEL_SWIM_AXIS_LENGTH, fishClearanceRadius, fishModelScale } from './fish-scale'
 import { mountedAnemoneHosts } from './anemone-host'
-import { createSwimmingFish, stepSwimmingFish } from './motion'
+import { createSwimmingFish, distance, stepSwimmingFish } from './motion'
+import { SIMULATION_STEP_SECONDS } from './clock'
 import { evaluateTieredVerticalDepthRange, findSafeFishHeading, findSafeFishSpawn, fishSpawnPreference, fishSpawnSlotsForServices } from './fish-spawn'
 import type { SolidObstacleVolume } from '../../simulation/habitat-navigation'
 import { analyzeFishClipEnvelope } from '../assets/fish-clip-envelope'
@@ -1225,23 +1226,25 @@ async function loadActualGlb(bytes: Uint8Array) {
       ...foundations.flatMap(({ reef, perchHints }) => measureRockPerches(reef, perchHints, water, maxAbsXAtDepth, query)),
       ...perches,
     ]
-    const service = { id: 'blenny-review', fishId: 'tailspot-blenny' }
-    const clearance = fishClearanceRadius(service.fishId)
-    const slot = fishSpawnSlotsForServices([
+    const configuredPeers = [
       { id: 'archive', fishId: 'snowflake-moray-eel' },
       { id: 'google', fishId: 'blue-green-chromis' },
       { id: 'github', fishId: 'yellow-watchman-goby' },
       { id: 'wikipedia', fishId: 'lyretail-anthias' },
-      service,
-    ]).get(service.id)
-    const preference = fishSpawnPreference(service.id, service.fishId, water, clearance, slot, maxAbsXAtDepth)!
-    const range = evaluateTieredVerticalDepthRange(service.fishId, water, clearance)?.worldYRange
-    const spawn = findSafeFishSpawn(preference.position, water, obstacles, clearance, [], undefined, undefined, range, maxAbsXAtDepth)!
-    const initialYaw = findSafeFishHeading(spawn, preference.yaw, water, obstacles, clearance, maxAbsXAtDepth)
-    expect(initialYaw).toBeDefined()
-    expect(spawn.z).toBeGreaterThan(1)
-    const fish = createSwimmingFish(service.id, service.fishId, spawn, clearance, undefined,
-      { collisionRadiusM: MESH_NAVIGATION_COLLISION_RADIUS_M, initialYaw })
+    ]
+    function spawnServiceFish(service: { id: string; fishId: string }) {
+      const clearance = fishClearanceRadius(service.fishId)
+      const slot = fishSpawnSlotsForServices([...configuredPeers, service]).get(service.id)
+      const preference = fishSpawnPreference(service.id, service.fishId, water, clearance, slot, maxAbsXAtDepth)!
+      const range = evaluateTieredVerticalDepthRange(service.fishId, water, clearance)?.worldYRange
+      const spawn = findSafeFishSpawn(preference.position, water, obstacles, clearance, [], undefined, undefined, range, maxAbsXAtDepth)!
+      const initialYaw = findSafeFishHeading(spawn, preference.yaw, water, obstacles, clearance, maxAbsXAtDepth)
+      expect(initialYaw).toBeDefined()
+      expect(spawn.z).toBeGreaterThan(1)
+      return createSwimmingFish(service.id, service.fishId, spawn, clearance, undefined,
+        { collisionRadiusM: MESH_NAVIGATION_COLLISION_RADIUS_M, initialYaw })
+    }
+    const fish = spawnServiceFish({ id: 'blenny-review', fishId: 'tailspot-blenny' })
     const habitat = { bounds: water, maxAbsXAtDepth, obstacles, anchors, meshNavigation: collision.meshNavigation }
     const settledPose = () => anchors.some(({ position }) => Math.hypot(
       fish.position.x - position.x, fish.position.y - position.y - .02, fish.position.z - position.z) < .02)
@@ -1259,6 +1262,34 @@ async function loadActualGlb(bytes: Uint8Array) {
         expect(fish.yaw).toBeCloseTo(settledYaw)
       }
     }
+    const hosts = foundations.flatMap(({ mountedCorals, islandId }) => mountedAnemoneHosts(mountedCorals, islandId))
+    expect(hosts).toHaveLength(2)
+    const clownfish = spawnServiceFish({ id: 'host-clown', fishId: 'ocellaris-clownfish' })
+    const residentQuery = collision.meshNavigation.queryCapsuleForSpecies!['ocellaris-clownfish']
+    const homeHabitat = { ...habitat, anchors: [...anchors, ...hosts] }
+    expect(hosts.every(host => distance(clownfish.position, host.position) > 2)).toBe(true)
+    let firstHost: P | undefined
+    const statesOnApproach = new Set<string>()
+    const settledHeights: number[] = []
+    for (let frame = 0; frame < 40 / SIMULATION_STEP_SECONDS; frame++) {
+      const previous = { ...clownfish.position }
+      stepSwimmingFish(clownfish, homeHabitat, SIMULATION_STEP_SECONDS)
+      expect(residentQuery(previous, clownfish.position, MESH_NAVIGATION_COLLISION_RADIUS_M, MESH_NAVIGATION_MOVEMENT_BUDGET).status).toBe('clear')
+      if (clownfish.navigationAnchor === 'hostAnemone' && clownfish.waypoint < clownfish.route.length) {
+        const destination = clownfish.route.at(-1)!
+        firstHost ??= { ...destination }
+        statesOnApproach.add(clownfish.behavior.state)
+        expect(distance(destination, firstHost), `host switched at frame ${frame}`).toBeLessThan(1e-6)
+      }
+      if (frame >= 34 / SIMULATION_STEP_SECONDS) {
+        expect(firstHost).toBeDefined()
+        expect(distance(clownfish.position, firstHost!)).toBeLessThan(.35)
+        expect(clownfish.waypoint).toBeGreaterThanOrEqual(clownfish.route.length)
+        settledHeights.push(clownfish.position.y)
+      }
+    }
+    expect(statesOnApproach).toEqual(new Set(['swim', 'idle']))
+    expect(Math.max(...settledHeights) - Math.min(...settledHeights)).toBeGreaterThan(.015)
     const budget = { ...MESH_NAVIGATION_MOVEMENT_BUDGET }
     const center = new THREE.Vector3().copy(min).lerp(max, 0.5)
     expect(query(center, center, 0, budget)).toMatchObject({ status: 'blocked', reason: 'coral-envelope' })
