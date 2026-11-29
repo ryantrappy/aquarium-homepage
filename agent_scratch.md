@@ -388,3 +388,7 @@
 
 ### 2026-11-29 — AQ-70.8 chromis fin rims
 *Root reviewed the retained entries. The current chromis recipe identity and directional fin response are actioned. Roster material and animated body clearance remain pending.*
+
+### 2026-11-29 — AQ-70.11 left Acropora crest
+*Root reviewed the retained entries. The broader existing corymbose crown, measured contact and exact cave and host checks are actioned. Full coral art and animated-body acceptance remain pending.*
+- Checked the original checkout's 21 numbered Blender sources and 26 numbered overrides against the review branch. The 45 byte-identical copies need no promotion. The two lyretail files match the pre-dorsal-edit revision. All four unnumbered companion overrides match the installed export inputs. The compressed local Pocillopora source matches the installed mesh positions, topology, UVs, transforms, material slots and packed image hashes in a read-only Blender comparison.

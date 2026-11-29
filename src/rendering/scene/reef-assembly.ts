@@ -941,11 +941,11 @@ const EXTRA_COMPANION_CLUSTERS_LEFT: ReadonlyArray<{
   {
     parentSocket: 'socket_sps_crest_01',
     coralAssetId: 'reef-acropora-corymbose',
-    localOffsetM: [-0.085, -0.052, 0.031],
-    yawRad: 0.12,
-    tiltXRad: 0.06,
-    tiltZRad: 0.14,
-    scale: 0.89,
+    localOffsetM: [-0.095, -0.076, 0.032],
+    yawRad: -0.42,
+    tiltXRad: 0.10,
+    tiltZRad: 0.22,
+    scale: 1.12,
     paletteOverride: {
       surfaceMode: 'baked-pbr',
       baseColor: '#875e9d',

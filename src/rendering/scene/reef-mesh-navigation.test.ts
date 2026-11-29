@@ -882,9 +882,15 @@ async function loadActualGlb(bytes: Uint8Array) {
     const support = down.intersectObject(rockMesh, false)[0]
     expect(support.point.y - shoulderBase.y).toBeGreaterThan(.1)
     expect(support.point.y - shoulderBase.y).toBeLessThan(.35)
+    // Check the holdfast around the stem center on the sloping outer shoulder.
+    for (const [x, z] of [[-.05, 0], [.05, 0], [0, -.05], [0, .05]]) {
+      down.ray.origin.copy(shoulderBase).add(new THREE.Vector3(x, 3, z))
+      const edgeSupport = down.intersectObject(rockMesh, false)[0]
+      expect(edgeSupport?.point.y).toBeGreaterThan(shoulderBase.y + .05)
+    }
     const shoulderBounds = new THREE.Box3().setFromObject(shoulder, true)
     const apexBounds = new THREE.Box3().setFromObject(apex.root.children[0], true)
-    expect(shoulderBounds.min.x).toBeLessThan(apexBounds.min.x - .3)
+    expect(shoulderBounds.min.x).toBeLessThan(apexBounds.min.x - .9)
     expect(shoulderBounds.max.y).toBeLessThan(apexBounds.max.y)
     const apron = assembled.mountedCorals.find(coral => coral.socketName === 'socket_brain_apron_02')!
     const fleshy = apron.root.getObjectByName('Reef_Brain_Fleshy_Lobophyllia')!
