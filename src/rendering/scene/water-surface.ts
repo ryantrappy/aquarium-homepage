@@ -1,12 +1,12 @@
 import * as THREE from 'three'
 import { glassEnclosureLayout } from './glass-enclosure'
 import { SURFACE_WAVE_GLSL } from './surface-waves'
-import { SUN_DIRECTION } from './underwater-optics'
+import { SUN_DIRECTION, WATER_TO_AIR_CRITICAL_COSINE, WATER_TO_AIR_ETA } from './underwater-optics'
+
+export { WATER_TO_AIR_ETA } from './underwater-optics'
 
 const WATER_SURFACE_WIDTH_SEGMENTS = 96
 const WATER_SURFACE_DEPTH_SEGMENTS = 48
-export const WATER_TO_AIR_ETA = 1.3333333
-const WATER_TO_AIR_CRITICAL_COSINE = Math.sqrt(1 - 1 / WATER_TO_AIR_ETA ** 2)
 export const TIR_RADIANCE_PROXY_DEPTH = 0.9
 export const TIR_RADIANCE_PROXY_MAX_TRAVEL = 2.4
 export const TIR_CORAL_REAR_START_OFFSET = 3.8

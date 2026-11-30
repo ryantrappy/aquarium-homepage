@@ -128,6 +128,10 @@ export const MODULAR_CORAL_ASSET_URLS: Readonly<Record<string, string>> = Object
   'reef-montipora-sunset-shelf': new URL('../assets/corals/custom-colonies/reef-montipora-sunset-shelf.glb', import.meta.url).href,
   'reef-goniopora-flowerpot-lps': new URL('../assets/corals/custom-colonies/reef-goniopora-flowerpot-lps.glb', import.meta.url).href,
   'reef-favia-war-coral': new URL('../assets/corals/custom-colonies/reef-favia-war-coral.glb', import.meta.url).href,
+  'reef-seriatopora-pink-birdsnest': new URL('../assets/corals/custom-colonies/reef-seriatopora-pink-birdsnest.glb', import.meta.url).href,
+  'reef-pocillopora-cauliflower-bush': new URL('../assets/corals/custom-colonies/reef-pocillopora-cauliflower-bush.glb', import.meta.url).href,
+  'reef-sinularia-finger-leather': new URL('../assets/corals/custom-colonies/reef-sinularia-finger-leather.glb', import.meta.url).href,
+  'reef-xenia-pulsing-plume': new URL('../assets/corals/custom-colonies/reef-xenia-pulsing-plume.glb', import.meta.url).href,
   'coral-acropora-staghorn': new URL('../assets/corals/coral-acropora-staghorn.glb', import.meta.url).href,
   'coral-acropora-table': new URL('../assets/corals/coral-acropora-table.glb', import.meta.url).href,
   'coral-montipora-plate': new URL('../assets/corals/coral-montipora-plate.glb', import.meta.url).href,
@@ -914,21 +918,21 @@ const EXTRA_COMPANION_CLUSTERS_LEFT: ReadonlyArray<{
   rigidPaletteOverride?: CoralPaletteOverride
   preserveSkeletonShape?: boolean
 }> = [
-  // Lush Montipora tier-shelf companion overlapping below the upper-left whorled plate
+  // Terrace below the left branches with the outer rim exposed to the front glass.
   {
-    parentSocket: 'socket_plate_ledge_01',
+    parentSocket: 'socket_sps_crest_01',
     coralAssetId: 'reef-montipora-tier-shelf',
-    localOffsetM: [0.042, -0.024, 0.028],
-    yawRad: 0.45,
-    tiltXRad: 0.04,
-    tiltZRad: 0.03,
-    scale: 0.56,
+    localOffsetM: [-0.097, -0.073, 0.042],
+    yawRad: 0.35,
+    tiltXRad: 0.19,
+    tiltZRad: 0.06,
+    scale: 1.38,
     paletteOverride: {
       surfaceMode: 'baked-pbr',
-      baseColor: '#a84e8e',
-      tipColor: '#ebd4f2',
-      creviceColor: '#3a163d',
-      regradeStrength: 0.36,
+      baseColor: '#c77869',
+      tipColor: '#f6d6b1',
+      creviceColor: '#482a37',
+      regradeStrength: 0.57,
       roughness: 1,
       fluorescenceStrength: 0.07,
     },
@@ -937,11 +941,11 @@ const EXTRA_COMPANION_CLUSTERS_LEFT: ReadonlyArray<{
   {
     parentSocket: 'socket_sps_crest_01',
     coralAssetId: 'reef-acropora-corymbose',
-    localOffsetM: [-0.085, -0.052, 0.031],
-    yawRad: 0.12,
-    tiltXRad: 0.06,
-    tiltZRad: 0.14,
-    scale: 0.89,
+    localOffsetM: [-0.095, -0.076, 0.032],
+    yawRad: -0.42,
+    tiltXRad: 0.10,
+    tiltZRad: 0.22,
+    scale: 1.12,
     paletteOverride: {
       surfaceMode: 'baked-pbr',
       baseColor: '#875e9d',
@@ -988,6 +992,192 @@ const EXTRA_COMPANION_CLUSTERS_LEFT: ReadonlyArray<{
       regradeStrength: 0.65,
       roughness: 1,
       fluorescenceStrength: 0.10,
+    },
+  },
+  // Dense broad-coverage reef carpet: Seriatopora birdsnest, Pocillopora cauliflower,
+  // Sinularia finger-leather & Xenia pulsing plumes across bare left-island rock faces.
+  {
+    parentSocket: 'socket_sps_crest_01',
+    coralAssetId: 'reef-xenia-pulsing-plume',
+    localOffsetM: [-0.065, -0.055, 0.042],
+    yawRad: 0.25,
+    tiltXRad: 0.42,
+    tiltZRad: 0.14,
+    scale: 0.72,
+    paletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#c77d99',
+      tipColor: '#f0b6bc',
+      creviceColor: '#623344',
+      regradeStrength: 0.60,
+      roughness: 1,
+      fluorescenceStrength: 0.12,
+    },
+    rigidPaletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#5c3c4e',
+      tipColor: '#845c72',
+      creviceColor: '#281822',
+      regradeStrength: 0.20,
+      roughness: 1,
+      fluorescenceStrength: 0,
+    },
+    preserveSkeletonShape: true,
+  },
+  {
+    parentSocket: 'socket_lps_mid_01',
+    coralAssetId: 'reef-seriatopora-pink-birdsnest',
+    localOffsetM: [-0.055, -0.018, 0.022],
+    yawRad: 0.35,
+    tiltXRad: 0.55,
+    tiltZRad: 0.18,
+    scale: 0.66,
+    paletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#d4487e',
+      tipColor: '#ffd4ea',
+      creviceColor: '#4c142e',
+      regradeStrength: 0.30,
+      roughness: 1,
+      fluorescenceStrength: 0.10,
+    },
+  },
+  {
+    parentSocket: 'socket_lps_mid_02',
+    coralAssetId: 'reef-seriatopora-pink-birdsnest',
+    localOffsetM: [0.055, -0.045, 0.045],
+    yawRad: -0.40,
+    tiltXRad: 0.58,
+    tiltZRad: -0.16,
+    scale: 0.72,
+    paletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#7a52a8',
+      tipColor: '#e2d0ff',
+      creviceColor: '#2a1842',
+      regradeStrength: 0.42,
+      roughness: 1,
+      fluorescenceStrength: 0.10,
+    },
+  },
+  {
+    parentSocket: 'socket_plate_ledge_01',
+    coralAssetId: 'reef-pocillopora-cauliflower-bush',
+    localOffsetM: [-0.025, -0.042, 0.068],
+    yawRad: 0.42,
+    tiltXRad: 0.58,
+    tiltZRad: 0.14,
+    scale: 0.72,
+    paletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#228a46',
+      tipColor: '#a6f092',
+      creviceColor: '#0e341c',
+      regradeStrength: 0.32,
+      roughness: 1,
+      fluorescenceStrength: 0.09,
+    },
+  },
+  {
+    parentSocket: 'socket_brain_apron_01',
+    coralAssetId: 'reef-xenia-pulsing-plume',
+    localOffsetM: [-0.012, -0.073, -0.042],
+    yawRad: -0.22,
+    tiltXRad: 0.42,
+    tiltZRad: 0.16,
+    scale: 0.57,
+    paletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#ab7296',
+      tipColor: '#dca9c7',
+      creviceColor: '#59344e',
+      regradeStrength: 0.54,
+      roughness: 1,
+      fluorescenceStrength: 0.12,
+    },
+    rigidPaletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#4c3e60',
+      tipColor: '#726288',
+      creviceColor: '#221a30',
+      regradeStrength: 0.20,
+      roughness: 1,
+      fluorescenceStrength: 0,
+    },
+    preserveSkeletonShape: true,
+  },
+  {
+    parentSocket: 'socket_plate_ledge_02',
+    coralAssetId: 'reef-sinularia-finger-leather',
+    localOffsetM: [0.025, -0.055, 0.055],
+    yawRad: 0.55,
+    tiltXRad: 0.36,
+    tiltZRad: -0.12,
+    scale: 0.72,
+    paletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#b89272',
+      tipColor: '#f2dfc8',
+      creviceColor: '#4a3224',
+      regradeStrength: 0.46,
+      roughness: 1,
+      fluorescenceStrength: 0.06,
+    },
+    rigidPaletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#5c4638',
+      tipColor: '#846a58',
+      creviceColor: '#2a1e16',
+      regradeStrength: 0.20,
+      roughness: 1,
+      fluorescenceStrength: 0,
+    },
+    preserveSkeletonShape: true,
+  },
+  {
+    parentSocket: 'socket_plate_ledge_01',
+    coralAssetId: 'reef-sinularia-finger-leather',
+    localOffsetM: [0.025, -0.075, 0.055],
+    yawRad: -0.35,
+    tiltXRad: 0.42,
+    tiltZRad: 0.08,
+    scale: 0.76,
+    paletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#369650',
+      tipColor: '#bcf598',
+      creviceColor: '#163c20',
+      regradeStrength: 0.28,
+      roughness: 1,
+      fluorescenceStrength: 0.09,
+    },
+    rigidPaletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#2a4a32',
+      tipColor: '#4a7254',
+      creviceColor: '#122216',
+      regradeStrength: 0.20,
+      roughness: 1,
+      fluorescenceStrength: 0,
+    },
+    preserveSkeletonShape: true,
+  },
+  {
+    parentSocket: 'socket_plate_ledge_02',
+    coralAssetId: 'reef-pocillopora-cauliflower-bush',
+    localOffsetM: [-0.015, -0.055, 0.048],
+    yawRad: -0.45,
+    tiltXRad: 0.44,
+    tiltZRad: -0.14,
+    scale: 0.76,
+    paletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#2ea86a',
+      tipColor: '#a8f8c4',
+      creviceColor: '#12422a',
+      regradeStrength: 0.34,
+      roughness: 1,
+      fluorescenceStrength: 0.08,
     },
   },
 ]
@@ -1090,6 +1280,163 @@ const EXTRA_COMPANION_CLUSTERS_RIGHT: ReadonlyArray<{
       fluorescenceStrength: 0,
     },
     preserveSkeletonShape: true,
+  },
+  // Dense broad-coverage reef carpet across bare right-island faces (preserving moray cave corridor).
+  {
+    parentSocket: 'socket_sps_crest_06',
+    coralAssetId: 'reef-xenia-pulsing-plume',
+    localOffsetM: [-0.035, -0.065, 0.055],
+    yawRad: -0.30,
+    tiltXRad: 0.46,
+    tiltZRad: 0.12,
+    scale: 0.78,
+    paletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#c08869',
+      tipColor: '#edbd95',
+      creviceColor: '#654431',
+      regradeStrength: 0.65,
+      roughness: 1,
+      fluorescenceStrength: 0.12,
+    },
+    rigidPaletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#484c6c',
+      tipColor: '#6c7296',
+      creviceColor: '#1e2236',
+      regradeStrength: 0.20,
+      roughness: 1,
+      fluorescenceStrength: 0,
+    },
+    preserveSkeletonShape: true,
+  },
+  {
+    parentSocket: 'socket_lps_mid_04',
+    coralAssetId: 'reef-seriatopora-pink-birdsnest',
+    localOffsetM: [-0.032, -0.044, 0.052],
+    yawRad: 0.48,
+    tiltXRad: 0.58,
+    tiltZRad: 0.16,
+    scale: 0.82,
+    paletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#d8568e',
+      tipColor: '#ffd8ee',
+      creviceColor: '#4e1634',
+      regradeStrength: 0.30,
+      roughness: 1,
+      fluorescenceStrength: 0.10,
+    },
+  },
+  {
+    parentSocket: 'socket_lps_mid_06',
+    coralAssetId: 'reef-pocillopora-cauliflower-bush',
+    localOffsetM: [-0.045, -0.042, 0.022],
+    yawRad: -0.25,
+    tiltXRad: 0.58,
+    tiltZRad: 0.10,
+    scale: 0.62,
+    paletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#26924e',
+      tipColor: '#aef5a0',
+      creviceColor: '#103820',
+      regradeStrength: 0.32,
+      roughness: 1,
+      fluorescenceStrength: 0.09,
+    },
+  },
+  {
+    parentSocket: 'socket_plate_ledge_03',
+    coralAssetId: 'reef-seriatopora-pink-birdsnest',
+    localOffsetM: [-0.015, -0.055, 0.045],
+    yawRad: -0.52,
+    tiltXRad: 0.42,
+    tiltZRad: 0.16,
+    scale: 0.72,
+    paletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#c486d8',
+      tipColor: '#f8e6ff',
+      creviceColor: '#422252',
+      regradeStrength: 0.38,
+      roughness: 1,
+      fluorescenceStrength: 0.10,
+    },
+  },
+  {
+    parentSocket: 'socket_soft_mat_02',
+    coralAssetId: 'reef-xenia-pulsing-plume',
+    localOffsetM: [-0.045, 0.008, 0.012],
+    yawRad: 0.32,
+    tiltXRad: 0.58,
+    tiltZRad: 0.08,
+    scale: 0.68,
+    paletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#b37389',
+      tipColor: '#df9daf',
+      creviceColor: '#5f354c',
+      regradeStrength: 0.61,
+      roughness: 1,
+      fluorescenceStrength: 0.12,
+    },
+    rigidPaletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#48586a',
+      tipColor: '#6c8096',
+      creviceColor: '#1e2630',
+      regradeStrength: 0.20,
+      roughness: 1,
+      fluorescenceStrength: 0,
+    },
+    preserveSkeletonShape: true,
+  },
+  {
+    parentSocket: 'socket_sps_crest_04',
+    coralAssetId: 'reef-sinularia-finger-leather',
+    localOffsetM: [-0.035, -0.055, 0.048],
+    yawRad: -0.42,
+    tiltXRad: 0.42,
+    tiltZRad: 0.10,
+    scale: 0.74,
+    paletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#2ea04a',
+      tipColor: '#aaf28c',
+      creviceColor: '#123e1c',
+      regradeStrength: 0.28,
+      roughness: 1,
+      fluorescenceStrength: 0.09,
+    },
+    rigidPaletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#2a4a32',
+      tipColor: '#4a7254',
+      creviceColor: '#122216',
+      regradeStrength: 0.20,
+      roughness: 1,
+      fluorescenceStrength: 0,
+    },
+    preserveSkeletonShape: true,
+  },
+  {
+    parentSocket: 'socket_plate_ledge_04',
+    coralAssetId: 'reef-pocillopora-cauliflower-bush',
+    localOffsetM: [0.065, -0.062, 0.018],
+    yawRad: -0.48,
+    tiltXRad: 0.35,
+    tiltZRad: -0.18,
+    scale: 0.66,
+    paletteOverride: {
+      surfaceMode: 'baked-pbr',
+      baseColor: '#42a84e',
+      tipColor: '#c2f89e',
+      creviceColor: '#18421e',
+      regradeStrength: 0.34,
+      roughness: 1,
+      fluorescenceStrength: 0.08,
+    },
   },
 ]
 
@@ -1574,15 +1921,27 @@ export const MODULAR_CORAL_VARIATION_LIBRARY: readonly CoralVariationSpec[] = Ob
   },
 ])
 
-export type EncrustingFaceSite = readonly [u: number, v: number, scale?: number]
+const PALETTE_ZOANTHID_TEAL: CoralPaletteOverride = {
+  ...PALETTE_ZOANTHID_ORANGE_GREEN,
+  baseColor: '#287280',
+  tipColor: '#64dccc',
+  creviceColor: '#193647',
+  fluorescenceStrength: 0.15,
+}
+
+export type EncrustingFaceSite = readonly [u: number, v: number, scale?: number, palette?: 'teal']
 
 // Wide legacy islands use different faces after the foundation rise.
 export const WIDE_ISLAND_ENCRUSTING_SITES: Readonly<Record<'left' | 'right', readonly EncrustingFaceSite[]>> = {
   left: [
     [.55, .48, .40], [.46, .57, .40], [.32, .52, .32], [.28, .24, .32], [.76, .42, .32],
+    // Low patch on the supported apron, clear of the cave entrance.
+    [.75, .21, .48, 'teal'],
   ],
   right: [
     [.70, .63, .40], [.34, .63, .40], [.64, .38, .32], [.48, .44, .32], [.76, .30, .32],
+    // Keep the two low colonies on the cave's shoulders, facing the front glass.
+    [.375, .22, .29, 'teal'], [.625, .22, .45, 'teal'], [.575, .57, .29],
   ],
 }
 
@@ -1598,7 +1957,7 @@ function sampleEncrustingFaces(
   rocks: THREE.Mesh[],
   occupied: readonly THREE.Vector3[],
   authoredSites?: readonly EncrustingFaceSite[],
-): { position: THREE.Vector3; orientation: THREE.Quaternion; scale: number }[] {
+): { position: THREE.Vector3; orientation: THREE.Quaternion; scale: number; palette?: EncrustingFaceSite[3] }[] {
   const bounds = new THREE.Box3()
   const fromWorld = rockRoot.matrixWorld.clone().invert()
   for (const rock of rocks) {
@@ -1627,8 +1986,8 @@ function sampleEncrustingFaces(
     [0.30, 0.54], [0.45, 0.59], [0.67, 0.62],
     [0.39, 0.65], [0.60, 0.72], [0.49, 0.74],
   ]
-  for (const [u, v, authoredScale] of authoredSites ?? legacySites) {
-    if (patches.length === 5) break
+  for (const [u, v, authoredScale, palette] of authoredSites ?? legacySites) {
+    if (!authoredSites && patches.length === 5) break
     const x = bounds.min.x + size.x * u
     const y = bounds.min.y + size.y * v
     const center = probe(x, y)
@@ -1648,6 +2007,7 @@ function sampleEncrustingFaces(
       orientation: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), center.normal)
         .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), u * 11)),
       scale: authoredScale ?? (0.33 + 0.08 * v),
+      palette,
     })
   }
   return patches
@@ -1718,22 +2078,27 @@ function buildInstancedCoralScatters(
   })
 
   const matAssetId = 'coral-zoanthid-mat'
-  const faceGroupId = options?.encrustingFaceSites ? 'encrusting-face' : matAssetId
-  const zoanthids = scatterGroups.get(faceGroupId) ?? []
-  if ((options?.encrustingFaceSites || zoanthids.length > 0) && coralTemplates.has(matAssetId) && foundationMeshes.length > 0) {
+  const faceGroupId = 'encrusting-face'
+  const tealFaceGroupId = 'encrusting-face-teal'
+  const existingMats = scatterGroups.get(matAssetId)
+  if ((options?.encrustingFaceSites || existingMats?.length) && coralTemplates.has(matAssetId) && foundationMeshes.length > 0) {
     const occupied = [...socketNodes.values()].map(socket => socket.position)
-    for (const patch of sampleEncrustingFaces(rockRoot, foundationMeshes, occupied, options?.encrustingFaceSites)) {
-      zoanthids.push({
+    for (const { palette, ...patch } of sampleEncrustingFaces(rockRoot, foundationMeshes, occupied, options?.encrustingFaceSites)) {
+      const groupId = options?.encrustingFaceSites
+        ? (palette === 'teal' ? tealFaceGroupId : faceGroupId)
+        : matAssetId
+      const placements = scatterGroups.get(groupId) ?? []
+      placements.push({
         ...patch, yawRad: 0, tiltXRad: 0, tiltZRad: 0,
-        palette: zoanthids[0]?.palette ?? PALETTE_ZOANTHID_ORANGE_GREEN,
-        rimTint: zoanthids[0]?.rimTint ?? 'cyan',
+        palette: palette === 'teal' ? PALETTE_ZOANTHID_TEAL : placements[0]?.palette ?? PALETTE_ZOANTHID_ORANGE_GREEN,
+        rimTint: placements[0]?.rimTint ?? 'cyan',
       })
+      scatterGroups.set(groupId, placements)
     }
-    if (zoanthids.length) scatterGroups.set(faceGroupId, zoanthids)
   }
 
   for (const [groupId, placements] of scatterGroups.entries()) {
-    const isAuthoredFace = groupId === 'encrusting-face'
+    const isAuthoredFace = groupId === faceGroupId || groupId === tealFaceGroupId
     const assetId = isAuthoredFace ? matAssetId : groupId
     const template = coralTemplates.get(assetId)
     if (!template || placements.length === 0) continue

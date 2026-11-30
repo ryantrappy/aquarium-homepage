@@ -271,3 +271,142 @@
 *Root reviewed the retained entries. The sailfin replacement exploration is superseded by the user's instruction to retain the downloaded runtime model. The cave backing is actioned. The four other fish refinements remain pending.*
 - The default wide cave reuses a saved talus instance behind the partial eel. Laptop and inspection captures show rock behind the head. The exact-export test checks the former opening and head clearance. The isolated branch preserves concurrent user coral work.
 - The yellow tang's current material has no separate eye material. The chromis and lyretail use an opaque single skinned surface including their fin edges. The watchman goby has a full-body animated export that still needs visual diagnosis. Review the actual render before changing these assets.
+
+### 2026-11-27 — AQ-70.8 yellow tang eye review
+*Root reviewed the retained entries. The original sailfin selection, laptop review and model preservation policies are current. The moray backing and yellow tang eye shader are actioned. The chromis and lyretail edges, goby art and full model review remain pending.*
+- The existing yellow tang body atlas now receives a localized cornea reflection. Matched native laptop macros confirm that differences greater than one level stay within the eye sample. Work continued in a fresh checkout of the pushed branch because parts of the desktop workspace were unavailable on read.
+
+### 2026-11-27 — AQ-70.8 watchman goby surface
+*Root reviewed retained entries. Laptop-only review, the downloaded sailfin selection, and model preservation remain current. The goby surface adjustment is actioned. Goby detail plus chromis and lyretail outlines are pending.*
+- The actual three-fish browser review showed dark or abrupt fin contours on the two schooling species and glossy monochrome highlights on the goby. The goby highlight was reduced with the same texture and GLB. The marks and shape in the underlying goby export need a separate art pass.
+
+### 2026-11-27 — AQ-106 cave interaction closeout
+*Root reviewed the retained entries. The laptop-only review and model preservation instructions are current. The moray shelter and service click are actioned. Fish edge refinement remains pending.*
+- The exact eel export retains its hash and the head remains visible at 1440×900. A real pointer click on the exposed head opened the inspect card and triggered the configured native new-tab request.
+
+### 2026-11-27 — AQ-70.8 schooling fish fin lighting
+*Root reviewed the retained entries. Local laptop review and model persistence remain current policy. The chromis and lyretail fin shading improvement is actioned. Fin geometry and remaining goby detail are pending.*
+- The two unified materials use a continuous diffuse contribution across thin fin membranes. Matched laptop captures show a smaller dorsal brightness step on both species. The existing exports and animations supply the same silhouettes.
+
+### 2026-11-27 — AQ-70.11 new coral candidate intake
+*Root reviewed the retained entries. The four new custom coral packages and existing legacy placement wiring are confirmed. Native composition review and promotion remain pending.*
+- Pocillopora, Seriatopora, Sinularia and Xenia have matching saved sources, overrides and packaged exports. The isolated desktop snapshot passes 154 focused checks and the right-cave fixture with all runtime coral templates. Eight left and seven right companion placements use existing parent sockets.
+
+### 2026-11-27 — AQ-70.11 companion colony promotion
+*Root reviewed the retained entries. The four new coral packages and default placement review are actioned. Full archetype and reference composition acceptance remain pending.*
+- The fifteen companion colonies fill upper and side ledges with one Xenia seated lower on the left apron. The accepted frame keeps roughly 80% reef height, the center arch, and the native moray service click. Right apron trials that obstructed the moray were rejected.
+
+### 2026-11-27 — AQ-70.13 lower right reef
+*Root reviewed the retained entries. The right-height and cave checks are actioned. Broader material, composition and user acceptance remain pending.*
+- The current wide layout lowers the right crest and retains the higher left focal point. The accepted height passes the five-mat footprint and eel clearance checks. The deeper trials dropped a mat or missed the existing sand-clearance gate.
+
+### 2026-11-27 — AQ-70.6 aragonite caustics
+*Root reviewed the retained entries. The sand lighting change is actioned. Full fixture and hidden-page acceptance remain pending.*
+- The aragonite uses a higher local gain through the existing ridge texture and shadow gate. Matched 1440×900 captures increase contrast across a sample of foreground sand while retaining the sampled shaded ledge, rock and open-water pixels.
+
+### 2026-11-27 — AQ-70.8 watchman goby markings
+*Root reviewed the retained entries. The watchman pigment change is actioned. Goby fin anatomy, the remaining lyretail refinement and broader material acceptance remain pending.*
+- Current atlas colors supply the spot treatment. The matched laptop views make the goby cheek and dorsal markings clearer, with identical sampled tail pixels and the same saved GLB.
+
+### 2026-11-27 — AQ-103 water interface closeout
+*Root reviewed the retained entries. AQ-103 water interface evidence is current and actioned. Overall lighting and reference fidelity remain pending.*
+- The current 1440×900 reef and production-module diagnostics confirm the bounded meniscus, continuous waves and fixture transmission. New source hashes and browser captures supersede the older source pins for current acceptance.
+
+### 2026-11-27 — AQ-102 current enclosure review
+*Root reviewed the retained entries. Current laptop containment and the pointer and frozen-motion checks are actioned. Distinct reflected coral content remains pending.*
+- The native control isolates real side-wall reflection from the clear panes. The matched frames retain a pixel-identical center strip. Both stopped states are byte-identical, and a mouse click through the glass opens the moray service.
+
+### 2026-11-27 — AQ-71 reef and rear-water lighting
+*Root reviewed the retained entries. The current scene lighting iteration is actioned. The broader photographic comparison remains pending.*
+- The current environment map brightens the shaded rock faces and the mid-water gradient has a stronger blue. Matched laptop samples verify the change and retain identical foreground sand pixels.
+
+### 2026-11-27 — AQ-88 Xenia tissue palettes
+*Root reviewed the retained entries. The current four-colony palette adjustment is actioned. Full coral rubric and task acceptance remain pending.*
+- The companion Xenia uses rose, mauve and peach tissue grades. The matched laptop comparison shows clearer color separation paired with the authored polyp detail. Existing exports and mounts supply the geometry.
+
+### 2026-11-27 — AQ-101 center arch shoulder
+*Root reviewed the retained entries. The measured arch placement is actioned. Full photographic and animated-body acceptance remain pending.*
+- The existing zoanthid mat seats on the front-right shoulder. Both navigation paths include its bounds, and the exact probe still clears the central swim-through.
+
+
+### 2026-11-27 — AQ-82 tailspot blenny ledge
+*Root reviewed the retained entries. The measured arch shoulder and short-route fixture are actioned. Ordinary front-spawn arrival, portrait perch availability and full animated body clearance remain pending.*
+- The live wide preview loaded the configured blenny and its native service link. The assembled-reef test verifies supporting arch rock, a clear sightline, and a head-up hold after a short collision-checked approach. A longer simulation from front water fell short of the perch within the test window.
+
+
+### 2026-11-27 — AQ-82 ordinary blenny arrival
+*Root reviewed the retained entries. Ordinary wide front-spawn arrival and perched service picking are actioned. Portrait perch availability and full animated body clearance remain pending.*
+- The blenny carries its route across idle and swim, settles without circling, and uses the same lateral clearance at mesh activation and during navigation. The wide full-reef simulation and live laptop click passed.
+
+
+### 2026-11-27 — AQ-59 reef rock finish
+*Root reviewed the retained entries. The default foundation shader refinement is actioned. Exported shape and broader art acceptance remain pending.*
+- The matched laptop crop isolates the square pattern to fine bump lighting. The wider relief, shallower normal perturbation and weathered color reduce the grid while retaining visible pores on both foundations.
+
+
+### 2026-11-27 — AQ-70.12 rock-foot rubble
+*Root reviewed the retained entries. Rock-foot talus placement and AQ-70.12 criterion 3 are actioned. Substrate art and budget acceptance remain pending.*
+- The matched wide comparison shows four existing talus copies at the sand line. Exact bounds, cave probes, scatter tests and a live moray head click establish clearance and service access.
+
+
+### 2026-11-28 — AQ-86 upper-water shafts
+*Root reviewed the retained entries. The glass-bounded integration and laptop shaft comparison are actioned. Stop-state, haze and wider timing acceptance remain pending.*
+- The upper water gains visible shaft light and the sampled lower arch and sand are pixel-identical. The adjacent fixed phases show small upper-water changes with no browser errors.
+
+
+### 2026-11-28 — AQ-86 stopped optical phase
+*Root reviewed the retained entries. The shared optical phase and current stop-state checks are actioned. Broader temporal, haze and timing acceptance remain pending.*
+- The surface, shaft and caustic phases remain at their current value during Pause, reduced motion and page hide in the lifecycle fixture. Live laptop pairs match in sampled upper water and lit sand. Full-frame differences in fish and surface reflections are documented.
+
+
+### 2026-11-28 — AQ-70.8 chromis and lyretail membrane highlights
+*Root reviewed the retained entries. The localized membrane optics and laptop review are actioned. Fin geometry and full roster material acceptance remain pending.*
+- The material reduces hard reflections on the thin dorsal and tail regions. The matched eye samples remain pixel-identical, and the installed assets supply the same anatomy and swim clips.
+
+
+### 2026-11-28 — AQ-70.10 lyretail dorsal contour
+*Root reviewed the retained entries. The lyretail dorsal edit and installed export are actioned. Broader roster acceptance remains pending.*
+- The packed Blender source and matching runtime export soften the dorsal crease. The topology, UVs, weights, textures and animation streams were checked against the prior model. Clip and combined envelope measurements agree with the previous lyretail radii.
+
+### 2026-11-28 — AQ-70.8 watchman goby eye
+*Root reviewed the retained entries. The targeted eye reflection is actioned. Goby contour and roster material acceptance remain pending. The downloaded sailfin derivative remains the selected runtime asset.*
+
+### 2026-11-28 — AQ-70.8 watchman goby dorsal fins
+*Root reviewed the retained entries. The local dorsal material and shape diagnosis are actioned. The broader fish material criteria remain pending. The right-reef review confirms exposed mid-to-lower rock and the sand review confirms the photo-derived map criterion remains open.*
+
+### 2026-11-28 — AQ-101 right cave shoulder colonies
+*Root reviewed the retained entries. Three supported right face mats and the combined reef opening query are actioned. Wider reference matching and full fish-body clearance remain pending.*
+
+### 2026-11-29 — resumed backlog review
+*Root reviewed the retained entries. Right cave shoulder placements and the combined-reef capsule remain actioned. The photo-derived sand comparison is pending.*
+
+### 2026-11-29 — AQ-70.12 photogrammetry sand
+*Root reviewed the retained entries. The Ground052 source, derivative provenance, runtime installation and native laptop comparison are actioned. Portrait rubric and frame-time acceptance remain pending.*
+
+### 2026-11-29 — AQ-70.6 reef fixture
+*Root reviewed the retained entries. The front fill, independent look-dev controls and masked actinic response are actioned. The broader rubric and timing gates remain pending.*
+
+### 2026-11-29 — AQ-70.8 chromis fin rims
+*Root reviewed the retained entries. The current chromis recipe identity and directional fin response are actioned. Roster material and animated body clearance remain pending.*
+
+### 2026-11-29 — AQ-70.11 left Acropora crest
+*Root reviewed the retained entries. The broader existing corymbose crown, measured contact and exact cave and host checks are actioned. Full coral art and animated-body acceptance remain pending.*
+- Checked the original checkout's 21 numbered Blender sources and 26 numbered overrides against the review branch. The 45 byte-identical copies need no promotion. The two lyretail files match the pre-dorsal-edit revision. All four unnumbered companion overrides match the installed export inputs. The compressed local Pocillopora source matches the installed mesh positions, topology, UVs, transforms, material slots and packed image hashes in a read-only Blender comparison.
+
+### 2026-11-29 — AQ-70.11 upper-left Montipora terrace
+*Root reviewed the retained entries. The seated, visible upper-left plate and existing cave, host and opening checks are actioned. Full coral art and animated-body clearance remain pending.*
+
+### 2026-11-29 — AQ-58 source-pinned left surface and one straight swim
+*Root reviewed the retained entries. The tighter continuous rotation bound, full-reef old-gap coverage and straight blenny clip-plus-flex fixture are actioned. Worst-case turn envelopes and live body-aware routing remain pending.*
+
+### 2026-11-29 — AQ-102 side-pane reflection falloff
+*Root reviewed the retained entries. The matched laptop comparison and projection checks are actioned. A recognizable right-pane coral reflection and final visual acceptance remain pending.*
+
+### 2026-11-29 — AQ-101 layout comparison and left apron
+*Root reviewed retained entries. The default and modular comparison, supported apron mat and native goby pick are actioned. Reference-level rock and coral coverage, final art and animated lane acceptance remain pending.*
+
+### 2026-11-29 — AQ-70.1 source and rubric review
+*Root reviewed retained entries. The concise reference research and donor disposition are actioned. The current clownfish testing copy's publisher rights are verified and its runtime disposition is pending. The user-directed sailfin mapping is current.*
+
+### 2026-11-29 — AQ-82 clownfish host route
+*Root reviewed retained entries. The host destination regression, exact approach fixture and native pick are actioned. Complete animated shape clearance and broader habitat interactions remain pending.*

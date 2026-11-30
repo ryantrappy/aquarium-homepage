@@ -572,12 +572,12 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Pseudanthias squamipinnis (Lyretail Anthias)",
-      "sha256": "5fe72b48864db8c66ac9a155c0f3fe17ecbff20e3a6fd45d5cf555a1d0cd082b",
-      "bytes": 840420,
+      "sha256": "9f0401a7b9547b206aabb8fc7a13f833112eba3ad9944fd2d7d7cd20fa4a3579",
+      "bytes": 840680,
       "triangles": 9739,
       "dimensionsM": [
         0.286712,
-        0.799884,
+        0.804843,
         2
       ],
       "boundsM": {
@@ -588,7 +588,7 @@
         ],
         "max": [
           0.143356,
-          0.400754,
+          0.405713,
           1
         ]
       },
@@ -609,7 +609,7 @@
         {
           "id": "lyretail_anthias_body",
           "role": "fish",
-          "vertexCount": 5077
+          "vertexCount": 5082
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",

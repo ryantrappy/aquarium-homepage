@@ -18,6 +18,7 @@ import {
   DEFAULT_AQUARIUM_OPTICS_CONFIG,
   DEPTH_HAZE_END_Z,
   DEPTH_HAZE_START_Z,
+  KEY_LIGHT_POSITION,
   LIGHT_SHAFT_BAND_CENTERS,
   LIGHT_SHAFT_BAND_WIDTH_M,
   LIGHT_SHAFT_REACH_FADE_M,
@@ -31,6 +32,7 @@ import {
   evaluateBubblePosition,
   evaluateDepthTintedColor,
   evaluateFixtureIntensities,
+  evaluateFixtureWhiteColor,
   evaluateFluorescenceActinicFactor,
   evaluateSuspendedParticlePosition,
   lightShaftBandReach,
@@ -40,7 +42,7 @@ import { RaymarchedShaftPass, SHAFT_BEAM_GLSL } from './light-shafts'
 import { createAragoniteSandBed, evaluateAragoniteSandTilt, evaluateAragoniteSandWorldY, getRockFootprintsForViewport, INVERTEBRATE_MAX_SAND_Z } from './aragonite-sand'
 import { reefPlacementsForViewport } from './reef-layout'
 import { createMorayCaveBacking, hasReadyRightIslandCollider, resolveAvailableSnowflakeMorayResidence, resolveNsaMorayResidence, SNOWFLAKE_MORAY_CAVE_COLLISION_RADIUS_M, SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M, type MorayResidence } from './moray-residence'
-import { CENTER_ARCH_URL, CENTER_ARCH_MOUNTS, createCenterArch, disposeCenterArchMaterials } from './reef-arch'
+import { CENTER_ARCH_URL, CENTER_ARCH_MOUNTS, CENTER_ARCH_FACE_SITES, centerArchPerchHints, createCenterArch, disposeCenterArchMaterials } from './reef-arch'
 import { NSA_ENCRUSTING_FACE_SITES, NSA_KIT_URL, NSA_SUBSTRATE_CONTACTS, RUBBLE_TALUS_URL, createNsaReviewReef, createRubbleTalusGroundingAprons, disposeRubbleTalusMaterials } from './reef-nsa'
 import { createNsaHabitatAnchors } from './reef-nsa-habitat'
 import { createGlassEnclosure, glassEnclosureLayout } from './glass-enclosure'
@@ -48,8 +50,8 @@ import { createWaterSurface } from './water-surface'
 import { WaterRadianceProbeManager } from './water-radiance-probe'
 import { estimateCaptionRect, resolveLabelDeconflicts, type LabelRect } from './fish-label-layout'
 import { ENVIRONMENT_MAP_INTENSITY, applyEnvironmentMapIntensity, createAquariumEnvironmentMap } from './environment-map'
-import { meshQueryForSpecies, createSwimmingFish, seedForId, startleFish, stepSwimmingSchool, type SwimmingFish, type WaterHabitat } from './motion'
-import { createReefMeshNavigation, createRockFallbackObstacles, createMountedCoralFallbackObstacles, createSurfaceCoralObstacles, MESH_NAVIGATION_COLLISION_RADIUS_M, type ReefMeshIslandInput } from './reef-mesh-navigation'
+import { meshQueryForSpecies, isWithinFishMeshWater, createSwimmingFish, seedForId, startleFish, stepSwimmingSchool, type SwimmingFish, type WaterHabitat } from './motion'
+import { createReefMeshNavigation, createRockFallbackObstacles, createMountedCoralFallbackObstacles, createSurfaceCoralObstacles, measureRockPerches, MESH_NAVIGATION_COLLISION_RADIUS_M, type ReefMeshIslandInput } from './reef-mesh-navigation'
 import { applyFishTurningRigOverlay, bindFishTurningRig, evaluateSpriteTurnScaleX, type FishTurningRig } from './fish-turning'
 import { SPRITE_PLANE_WIDTH, fishBodyRadiusM, fishClearanceRadius, fishModelScale, fishRenderLength, fishSpriteScale } from './fish-scale'
 import { canRunFishSceneLoop, evaluateTieredVerticalDepthRange, findSafeFishHeading, findSafeFishSpawn, fishSceneStatus, fishSpawnPreference, fishSpawnSlotsForServices, isSafeFishPosition } from './fish-spawn'
@@ -230,15 +232,14 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // 1) Balanced sky-to-indigo-crevice HemisphereLight so overhangs & caves retain deep actinic shadow contrast
   const hemiLight = new THREE.HemisphereLight('#3b78b8', '#080614', 0.22)
   scene.add(hemiLight)
-  // 2) Crisp 14,000K overhead reef daylight key light with soft shadow map.
-  // AQ-70.6 AC #2: the key/fill split is derived from the fixture
-  // white/blue balance and total output in the optics config, so tuning
-  // the fixture re-balances both lights (and the coral fluorescence) at
-  // once. At the default balance the resolved intensities are exactly the
-  // long-standing 2.1 / 0.95.
-  const fixture = evaluateFixtureIntensities(optics.fixtureWhiteBalance, optics.fixtureTotalIntensity)
-  const keyLight = new THREE.DirectionalLight('#eef6ff', fixture.keyLightIntensity)
-  keyLight.position.set(1.2, 6.8, 4.6)
+  // 2) White overhead LED key with soft shadow map.
+  const fixtureBalance = lookDevConfig?.fixtureWhiteBalance ?? optics.fixtureWhiteBalance
+  const fixtureKelvin = lookDevConfig?.fixtureWhiteKelvin ?? optics.fixtureWhiteKelvin
+  const fixtureOutput = lookDevConfig?.fixtureTotalIntensity ?? optics.fixtureTotalIntensity
+  const fixture = evaluateFixtureIntensities(fixtureBalance, fixtureOutput)
+  const fixtureActinicLevel = evaluateFluorescenceActinicFactor(fixtureBalance, fixtureOutput)
+  const keyLight = new THREE.DirectionalLight(evaluateFixtureWhiteColor(fixtureKelvin), fixture.keyLightIntensity)
+  keyLight.position.copy(KEY_LIGHT_POSITION)
   keyLight.castShadow = true
   keyLight.shadow.mapSize.set(1024, 1024)
   // VSM blur: radius in shadow-map texels and the number of blur samples.
@@ -256,9 +257,9 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   keyLight.shadow.bias = -0.0006
   keyLight.shadow.normalBias = 0.015
   scene.add(keyLight)
-  // 3) Royal-blue actinic fill light + soft top-back rim light
-  const fillLight = new THREE.DirectionalLight('#2e6be6', fixture.fillLightIntensity)
-  fillLight.position.set(-3.6, 4.2, 2.8)
+  // 3) Broad blue fill from the front lip and a soft top-back rim.
+  const fillLight = new THREE.DirectionalLight('#5695f3', fixture.fillLightIntensity)
+  fillLight.position.set(-1.9, 2.8, 4.6)
   scene.add(fillLight)
   const rimLight = new THREE.DirectionalLight('#4a8ce0', 0.28)
   rimLight.position.set(0, 4.2, -3.5)
@@ -287,12 +288,11 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   const sandBed = createAragoniteSandBed()
   applyEnvironmentMapIntensity(sandBed.group, ENVIRONMENT_MAP_INTENSITY.sand, environmentMap?.texture)
   const sand = sandBed.sandMesh
-  // Surface-driven lighting (AQ-96 / AQ-70.6): the sand threshold is
-  // re-tuned from the 0.22 visual-check workaround back toward the 0.35
-  // default (now `causticSandThreshold: 0.30` in the optics config) now
-  // that the wave-field focus term does the work of making the dapple
-  // strong — same +0.35 cap, same texture, no brighter peak.
-  applyCaustics(sand.material as THREE.MeshStandardMaterial, caustics, { threshold: optics.causticSandThreshold })
+  // Reinforce the lit ridges on pale aragonite with the same projection and shadow gate.
+  applyCaustics(sand.material as THREE.MeshStandardMaterial, caustics, {
+    threshold: optics.causticSandThreshold,
+    maxAdd: optics.causticSandMaxAdd,
+  })
   scene.add(sandBed.group)
 
   // Layered Reef-Tank Backdrop (AQ-14.6 & AQ-39): eliminates the flat paint-bucket wall & sharp horizon line
@@ -319,7 +319,7 @@ float hNorm = clamp((vRearWorldPos.y + 2.8) / 5.6, 0.0, 1.0);
 // Deep abyssal navy at base -> rich reef sapphire mid-water -> deep royal cobalt below top LEDs
 // Calibrated in linear space so directional lights do not wash the backdrop pale.
 vec3 cBottom = vec3(0.002, 0.008, 0.026);
-vec3 cMid = vec3(0.006, 0.024, 0.072);
+vec3 cMid = vec3(0.008, 0.047, 0.109);
 vec3 cTop = vec3(0.015, 0.056, 0.145);
 vec3 waterCol = mix(cBottom, cMid, smoothstep(0.0, 0.56, hNorm));
 waterCol = mix(waterCol, cTop, smoothstep(0.50, 1.0, hNorm));
@@ -387,7 +387,7 @@ diffuseColor.rgb = waterCol;
   // over the open arch reaches deepest), a value-noise breakup keeps the
   // beams from reading as solid columns, and a view-angle fade dims them
   // when the camera looks up the beam axis. Bands weaken with depth and
-  // freeze at the t=0 phase on pause / reduced-motion / hidden, exactly
+  // hold their phase on pause / reduced-motion / hidden, exactly
   // like the caustic and ripple channels. This plane is the
   // Balanced/Low tier fallback; on High the raymarched pass replaces it.
   const shaftUniforms = {
@@ -416,11 +416,12 @@ diffuseColor.rgb = waterCol;
         float depthEnvelope = pow(1.0 - 0.85 * depthFromTop, 1.55);
         float edgeFade = smoothstep(0.0, 0.06, vShaftUv.x) * smoothstep(1.0, 0.94, vShaftUv.x);
         float shaft = 0.0;
-${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
+${LIGHT_SHAFT_BAND_CENTERS.map((center, index) => {
   const reach = lightShaftBandReach(center)
-  return `        float sway${center === LIGHT_SHAFT_BAND_CENTERS[0] ? 0 : center === LIGHT_SHAFT_BAND_CENTERS[1] ? 1 : 2} = ${LIGHT_SHAFT_SWAY_AMPLITUDE_M.toFixed(2)} * surfaceWaveHeight(vec2(${center.toFixed(2)}, -1.8), uShaftTime);
-        float reachFade${center === LIGHT_SHAFT_BAND_CENTERS[0] ? 0 : center === LIGHT_SHAFT_BAND_CENTERS[1] ? 1 : 2} = clamp(1.0 - (depthFromTop - ${reach.toFixed(4)}) / ${LIGHT_SHAFT_REACH_FADE_M.toFixed(2)}, 0.0, 1.0);
-        shaft += exp(-pow((vShaftWorldPos.x - (${center.toFixed(2)} + (2.8 - vShaftWorldPos.y) * ${LIGHT_SHAFT_SLANT_PER_M.toFixed(2)} + sway${center === LIGHT_SHAFT_BAND_CENTERS[0] ? 0 : center === LIGHT_SHAFT_BAND_CENTERS[1] ? 1 : 2})) / ${LIGHT_SHAFT_BAND_WIDTH_M.toFixed(2)}, 2.0)) * reachFade${center === LIGHT_SHAFT_BAND_CENTERS[0] ? 0 : center === LIGHT_SHAFT_BAND_CENTERS[1] ? 1 : 2};`
+  return `        float sway${index} = ${LIGHT_SHAFT_SWAY_AMPLITUDE_M.toFixed(2)} * surfaceWaveHeight(vec2(${center.toFixed(2)}, -1.8), uShaftTime);
+        float reachFade${index} = clamp(1.0 - (depthFromTop - ${reach.toFixed(4)}) / ${LIGHT_SHAFT_REACH_FADE_M.toFixed(2)}, 0.0, 1.0);
+        float offset${index} = (vShaftWorldPos.x - (${center.toFixed(2)} + (2.8 - vShaftWorldPos.y) * ${LIGHT_SHAFT_SLANT_PER_M.toFixed(2)} + sway${index})) / ${LIGHT_SHAFT_BAND_WIDTH_M.toFixed(2)};
+        shaft += exp(-offset${index} * offset${index}) * reachFade${index};`
 }).join('\n')}
         // Internal fine curtain rays: vertical ray striations beneath surface ripples
         float fineCurtain = 0.55 + 0.45 * shaftValueNoise(vec2(vShaftWorldPos.x * 2.4 + uShaftTime * 0.04, vShaftWorldPos.y * 0.25));
@@ -878,17 +879,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     }
     if (habitat.meshNavigation?.queryCapsule) {
       const r = MESH_NAVIGATION_COLLISION_RADIUS_M
-      const { min, max } = habitat.bounds
       const p = item.motion.position
-      if (isInvertebrateSpecies(item.service.fishId) && p.z > INVERTEBRATE_MAX_SAND_Z) return false
-      if (!isSafeFishPosition(p, r, habitat.bounds, [], habitat.maxAbsXAtDepth)) return false
-      if (
-        p.x < min.x + r || p.x > max.x - r ||
-        p.y < min.y + r || p.y > max.y - r ||
-        p.z < min.z + r || p.z > max.z - r
-      ) {
-        return false
-      }
+      if (!isWithinFishMeshWater(item.motion, habitat, p)) return false
       return (
         meshQueryForSpecies(habitat.meshNavigation, item.service.fishId)!(p, p, r, {
           ...habitat.meshNavigation.movementBudget,
@@ -968,6 +960,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     })
     bubbleGeometry.setDrawRange(0, bubbleEmitters.length * bubblesPerStream)
     const meshIslands: ReefMeshIslandInput[] = []
+    const rockPerchHints = new Map<THREE.Object3D, WaterHabitat['anchors']>()
     for (const [i, placement] of placements.entries()) {
       const { islandKind, rockScene, mounts, position, uniformScale, foundationHeightScale, yaw } = placement
       const reef = rockScene.clone(true)
@@ -977,9 +970,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         retainSocketScatter: true,
         paused: paused || document.hidden,
         reducedMotion,
-        // AQ-70.6 AC #3: coral fluorescence scales with the fixture's
-        // actinic share.
-        actinicLevel: evaluateFluorescenceActinicFactor(optics.fixtureWhiteBalance),
+        actinicLevel: fixtureActinicLevel,
       })
       reefControllers.push(assembled)
       // Real caustics on live rock and coral (AQ-14.2 AC #2). Assembly clones
@@ -1032,7 +1023,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       // Keep the calcified coral bases; historical hand-authored rock bands
       // are replaced by bounds of the same current meshes used for rendering.
       habitat.obstacles.push(...fallback.obstacles, ...result.obstacles.filter(obstacle => obstacle.id.startsWith(`reef-${i}-coral-base-`)))
-      habitat.anchors.push(...result.anchors.filter(anchor => anchor.anchor !== 'hostAnemone'), ...hostAnchors)
+      // The historical ledges only seed the measured perch search.
+      rockPerchHints.set(reef, result.anchors.filter(anchor => anchor.anchor === 'rockPerch'))
+      habitat.anchors.push(...result.anchors.filter(anchor => anchor.anchor !== 'hostAnemone' && anchor.anchor !== 'rockPerch'), ...hostAnchors)
       reef.traverse(object => { if (object instanceof THREE.Mesh) hitMeshes.push(object) })
       meshIslands.push({ reef, islandId: `reef-${i}`, mountedCorals: assembled.mountedCorals, surfaceCoralObstacles })
     }
@@ -1043,11 +1036,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     })
     for (const { reef, islandId, mounts } of authoredReefs) {
       authoredReefPlacements.push(reef)
-      const encrustingFaceSites = kit ? NSA_ENCRUSTING_FACE_SITES[islandId] : undefined
+      const encrustingFaceSites = kit
+        ? NSA_ENCRUSTING_FACE_SITES[islandId]
+        : islandId === 'reef-center-arch' ? CENTER_ARCH_FACE_SITES : undefined
       const controller = assembleCoralsOnRockSockets(reef, coralTemplates, mounts, {
         paused: paused || document.hidden,
         reducedMotion,
-        actinicLevel: evaluateFluorescenceActinicFactor(optics.fixtureWhiteBalance),
+        actinicLevel: fixtureActinicLevel,
         preserveAuthoredRock: true,
         includeScatter: Boolean(encrustingFaceSites),
         encrustingFaceSites,
@@ -1084,6 +1079,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         return
       }
       habitat.obstacles.push(...fallback.obstacles, ...coralFallback.obstacles)
+      if (islandId === 'reef-center-arch') rockPerchHints.set(reef, centerArchPerchHints(reef))
       meshIslands.push({ reef, islandId, mountedCorals: controller.mountedCorals, surfaceCoralObstacles })
     }
     const rubbleSource = kit ? kit.scene.getObjectByName('reef-nsa-rubble-talus') : rubbleTalusBase?.scene
@@ -1109,11 +1105,16 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     createReefMeshNavigation(meshIslands).then(result => {
       if (disposed || generation !== meshNavigationGeneration) return
       if (result.status === 'ready') {
+        const query = result.meshNavigation.queryCapsule
+        if (query) {
+          const { bounds, maxAbsXAtDepth } = habitat
+          const anchors = kit
+            ? createNsaHabitatAnchors(meshIslands, bounds, maxAbsXAtDepth, query)
+            : Array.from(rockPerchHints).flatMap(([reef, hints]) => measureRockPerches(reef, hints, bounds, maxAbsXAtDepth, query))
+          habitat.anchors.push(...anchors)
+        }
         habitat.meshNavigation = result.meshNavigation
         readyMeshIslandIds = new Set(result.diagnostics.islands.map(island => island.islandId))
-        if (kit && result.meshNavigation.queryCapsule) {
-          habitat.anchors.push(...createNsaHabitatAnchors(meshIslands, habitat.bounds, habitat.maxAbsXAtDepth, result.meshNavigation.queryCapsule))
-        }
         // Relocate any fish or schoolmate that drifted into a coral envelope
         // during the brief AABB window before the async mesh collider resolved.
         const meshCheck = (candidate: SwimmingFish['position']) =>
@@ -1632,14 +1633,11 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const sceneTime = lookDevConfig ? lookDevTimeSeconds : coralElapsedSec
     const environmentStopped = lookDevConfig ? false : habitatStopped
     const environmentReducedMotion = lookDevConfig ? false : reducedMotion
-    const effectiveEnvTime = lookDevConfig ? sceneTime : habitatStopped || reducedMotion ? 0 : sceneTime
-    // AQ-73: the aragonite bed owns its sand time; its caustic network
-    // freezes at its last phase on pause / reduced-motion / hidden.
     sandBed.update(sceneTime, environmentStopped, environmentReducedMotion)
-    // AQ-86: the shaft sway freezes at its t=0 phase with everything else.
-    shaftUniforms.uShaftTime.value = effectiveEnvTime
-    // AQ-96: the water surface time freezes at 0 with everything else.
-    waterSurfaceController.updateTime(effectiveEnvTime)
+    // The scene clock has already stopped above. Keep the surface and
+    // lighting on that phase so pausing does not flash back to time zero.
+    shaftUniforms.uShaftTime.value = sceneTime
+    waterSurfaceController.updateTime(sceneTime)
     // Shaft tier (AQ-98 / AQ-76): High runs the raymarched pass and
     // hides the plane; Balanced shows the upgraded plane; Low shows it
     // at half alpha. The tier is the adaptive controller's, with the
@@ -1648,10 +1646,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     shaftPlane.visible = shaftMode !== 'raymarch'
     shaftUniforms.uShaftAlpha.value =
       shaftMode === 'reduced' ? optics.lightShaftMaxAlpha * 0.5 : optics.lightShaftMaxAlpha
-    causticLightController.update(sceneTime, environmentStopped, environmentReducedMotion)
-    // The caustic texture time freezes at 0 on pause / reduced-motion,
-    // exactly like the scalar shimmer above.
-    caustics.update(sceneTime, environmentStopped, environmentReducedMotion)
+    causticLightController.update(sceneTime)
+    caustics.update(sceneTime)
 
     // Update depth-graded water-column motes (AQ-43 AC #2 as amended):
     // foreground motes stay in the fish volume, background motes behind it.
@@ -1803,6 +1799,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           })
           const bufferSize = renderer.getDrawingBufferSize(new THREE.Vector2())
           shaftPass.setSize(bufferSize.x, bufferSize.y)
+          shaftPass.setWaterLayout(width < 600, optics.surfaceY)
         } catch (error) {
           console.warn('Raymarched shafts unavailable; falling back to the shaft plane', error)
           shaftPassFailed = true
@@ -1810,7 +1807,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         }
       }
       if (shaftPass) {
-        shaftPass.update(sceneTime, camera, environmentStopped, environmentReducedMotion)
+        shaftPass.update(sceneTime, camera)
         try {
           shaftPass.renderDepth(scene, camera)
         } catch (error) {
@@ -1928,6 +1925,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (shaftPass) {
       const bufferSize = renderer.getDrawingBufferSize(new THREE.Vector2())
       shaftPass.setSize(bufferSize.x, bufferSize.y)
+      shaftPass.setWaterLayout(width < 600, optics.surfaceY)
     }
     const wantedLayout = reefLayoutForWidth(width)
     const layoutChanged = loaded && activeReefLayout !== wantedLayout && readyReefLayouts.has(wantedLayout)
@@ -2280,8 +2278,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     // no configured service never load at all.
     const configuredFishIds = [...new Set(services.map(service => service.fishId))]
     const phase0Ids = phase0SpeciesIds(configuredFishIds)
-    const [, ...restModels] = await Promise.all([
+    const [, , ...restModels] = await Promise.all([
       ensureReefLayout(reefLayoutForWidth(width)),
+      sandBed.loadSurfaceMaps(),
       ...coralIds.map(id => loadSceneAsset(MODULAR_CORAL_ASSET_URLS[id])),
       ...phase0Ids.map(id => loadFishModel(id)),
     ])

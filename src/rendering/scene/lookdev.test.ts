@@ -26,6 +26,15 @@ describe('look-dev capture helpers', () => {
     expect(resolveLookDevConfig(query, true)).toEqual(config)
   })
 
+  it('parses bounded fixture overrides for deterministic lighting comparisons', () => {
+    expect(resolveLookDevConfig('?lookdev=1&whiteKelvin=17000&whiteShare=0.5&fixtureOutput=4', true)).toMatchObject({
+      fixtureWhiteKelvin: 17000, fixtureWhiteBalance: 0.5, fixtureTotalIntensity: 4,
+    })
+    expect(resolveLookDevConfig('?lookdev=1&whiteKelvin=20000&whiteShare=0&fixtureOutput=0', true)).toMatchObject({
+      fixtureWhiteKelvin: 20000, fixtureWhiteBalance: 0, fixtureTotalIntensity: 0,
+    })
+  })
+
   it('declares full-scene plus all three close-up presets', () => {
     expect(LOOKDEV_PRESETS).toEqual(['full-scene', 'fish-macro', 'coral-macro', 'rock-sand-contact'])
   })
@@ -63,6 +72,10 @@ describe('look-dev capture helpers', () => {
     '?lookdev=1&preset=underwater',
     '?lookdev=1&labels=maybe',
     '?lookdev=1&subject=not/a/service',
+    '?lookdev=1&whiteKelvin=13999',
+    '?lookdev=1&whiteShare=',
+    '?lookdev=1&whiteShare=1.01',
+    '?lookdev=1&fixtureOutput=Infinity',
   ])('rejects malformed opted-in configuration %s', search => {
     expect(resolveLookDevConfig(search, true)).toBeUndefined()
   })

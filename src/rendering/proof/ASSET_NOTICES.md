@@ -6,7 +6,7 @@ Status: Active
 Authority: Evidentiary
 Backlog: AQ-12, AQ-40, AQ-70.10, AQ-70.11, AQ-70.12, AQ-94
 Owner: @root
-Updated: 2026-11-13
+Updated: 2026-11-29
 Upstream: docs/requirements.md, src/rendering/proof/asset-manifest.json
 Downstream: Rendering study assets and candidate attribution
 -->
@@ -44,6 +44,19 @@ not accepted final biological artwork.
   is not the byte-reproducing baseline recipe.
 - Limits: baked shading, absent exported tangents, coarse fin attachments and
   angular translucent inner triangles; no independent mouth/eye/gill animation.
+
+### Separate runtime testing copy
+
+The current aquarium maps ocellaris clownfish to `download_testing_copies/clownfish-copy.glb`.
+Its embedded attribution identifies `download_testing/clownfish.glb` with
+SHA-256 prefix `54c99b0dc39a`. The downloaded source matches that prefix
+and identifies ernielo18 and CC BY-NC 4.0. The source and runtime copy have
+SHA-256 `54c99b0dc39a72baecbd7d58afcb33582f1549edc599094a0d71df146355b110`
+and `be6e9cbd2b5b6a76d5204f3a140ae7538a0115e6a067dcbabd0dfd1a273db7ac`.
+The study model above is a distinct CC BY 4.0 donor. The runtime testing copy
+falls outside the project's standard asset whitelist.
+[ernielo18 listing](https://sketchfab.com/3d-models/clownfish-fd393e0b695842629bc8e861d6499c09) ·
+[Publisher metadata](https://api.sketchfab.com/v3/models/fd393e0b695842629bc8e861d6499c09).
 
 ## Oxidane - Yellow Tang
 
@@ -217,6 +230,12 @@ rubric, variant, support and rendering-budget requirements remain open.
     - `reef-montipora-sunset-shelf.glb`: `14,236` triangles, `1,462,592` bytes (`plating-sps`, `socket_plate_ledge_03`)
     - `reef-goniopora-flowerpot-lps.glb`: `20,536` triangles, `1,660,916` bytes (`tentaculate-lps`, `socket_lps_mid_06`)
     - `reef-favia-war-coral.glb`: `20,480` triangles, `1,500,424` bytes (`mounded-lps`, `socket_brain_apron_03`)
+  - **`AQ-70.11` Broad-coverage filler & carpet coral batch (`reef-seriatopora-pink-birdsnest`, `reef-pocillopora-cauliflower-bush`, `reef-sinularia-finger-leather`, `reef-xenia-pulsing-plume`)**:
+    - Original **$0** procedural 3D geometry and packed `512×512` / `256×256` PBR texture maps authored from scratch in Blender 5.2.3 LTS (`build_reef_seriatopora_pink_birdsnest.py`, `build_reef_pocillopora_cauliflower_bush.py`, `build_reef_sinularia_finger_leather.py`, `build_reef_xenia_pulsing_plume.py`; packed sources under `src/rendering/assets/splat-fish/blend/` and overrides under `src/rendering/assets/splat-fish/overrides/`).
+    - `reef-seriatopora-pink-birdsnest.glb`: `7,428` triangles, `683,772` bytes (`coral-rigid`)
+    - `reef-pocillopora-cauliflower-bush.glb`: `6,720` triangles, `526,136` bytes (`coral-rigid`)
+    - `reef-sinularia-finger-leather.glb`: `9,536` triangles, `822,888` bytes (`coral-soft` + `coral-rigid`)
+    - `reef-xenia-pulsing-plume.glb`: `14,304` triangles, `1,094,672` bytes (`coral-soft` + `coral-rigid`)
   - Canonical `corals/` assets remain preserved; look-dev captures, physical scale/rubric evaluation, and Root approval remain pending.
 
 ## Clean-up-crew reef invertebrates (Trochus snail, scarlet hermit crab, emerald crab, cleaner shrimp) — `AQ-109` (Phase 1)
@@ -268,3 +287,7 @@ rubric, variant, support and rendering-budget requirements remain open.
   - `overrides/ocellaris-clownfish.glb`: `12,580` triangles, `819,648` bytes (`0.782` MiB), SHA-256 `173d767ebdd241b6983c05b0e527af1176fe2f3c5cdccabfcb0af164ec791ef3`, clip `clownfish_subcarangiform_swim` (reconstructed from project-original `public/fish/ocellaris-clownfish.webp`)
   - `overrides/desjardins-sailfin-tang.glb`: `13,184` triangles, `940,252` bytes (`0.897` MiB), SHA-256 `5ffd16a9396767fc6a77263eaddd8e0316eb4e7a495761b232311a59bd09ca1e`, clip `zebrasoma_labriform_swim` (100% original procedural Zebrasoma desjardinii artwork synthesized in `build_fish_desjardins_sailfin_tang.py`, delivered as a license-clean replacement candidate for the `CC-BY-NC-4.0`-flagged `download_testing_copies/zebrasoma_desjardinii-copy.glb`)
 - Delivered alongside existing `candidate-real-{tang,clown}.glb`, `download_testing_copies/*`, `blue-green-chromis.glb`, `learned-shape-guide.json`, and active runtime `modelUrls` untouched; runtime promotion awaits Root visual review (`AQ-70.9` / `AQ-79`).
+
+## Sand substrate photogrammetry — AQ-70.12
+
+The sand bed uses color, OpenGL normal and roughness derivatives of Ground052 from ambientCG under CC0 1.0 Universal. The maps were reduced to 512 × 512 and graded for submerged sand. [Source files, license and hashes](../assets/substrate/README.md).

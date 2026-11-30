@@ -23,6 +23,7 @@ import {
   evaluateDepthTintedColor,
   evaluateDepthTransmittance,
   evaluateFixtureIntensities,
+  evaluateFixtureWhiteColor,
   evaluateFluorescenceActinicFactor,
   evaluateLightShaftIntensity,
   evaluateSurfaceRippleOffset,
@@ -268,7 +269,7 @@ describe('aquarium-scale underwater optics, restrained caustics, and suspended p
     expect(defaults.keyLightIntensity).toBeCloseTo(DEFAULT_AQUARIUM_OPTICS_CONFIG.keyLightIntensity, 6)
     expect(defaults.fillLightIntensity).toBeCloseTo(DEFAULT_AQUARIUM_OPTICS_CONFIG.fillLightIntensity, 6)
     expect(defaults.keyLightIntensity).toBeCloseTo(2.1, 6)
-    expect(defaults.fillLightIntensity).toBeCloseTo(0.95, 6)
+    expect(defaults.fillLightIntensity).toBeCloseTo(1.38, 6)
     // All white / all actinic endpoints split the same total.
     expect(evaluateFixtureIntensities(1, 3)).toEqual({ keyLightIntensity: 3, fillLightIntensity: 0 })
     expect(evaluateFixtureIntensities(0, 3)).toEqual({ keyLightIntensity: 0, fillLightIntensity: 3 })
@@ -280,7 +281,17 @@ describe('aquarium-scale underwater optics, restrained caustics, and suspended p
     expect(clamped.fillLightIntensity).toBe(0)
     const fallback = evaluateFixtureIntensities(Number.NaN, Number.NaN)
     expect(fallback.keyLightIntensity).toBeCloseTo(2.1, 6)
-    expect(fallback.fillLightIntensity).toBeCloseTo(0.95, 6)
+    expect(fallback.fillLightIntensity).toBeCloseTo(1.38, 6)
+  })
+
+  it('maps the supported white LED temperatures to bounded linear color swatches', () => {
+    expect(evaluateFixtureWhiteColor(14_000).getHexString()).toBe('eef6ff')
+    expect(evaluateFixtureWhiteColor(20_000).getHexString()).toBe('bddeff')
+    expect(evaluateFixtureWhiteColor(17_000).r).toBeCloseTo(
+      (evaluateFixtureWhiteColor(14_000).r + evaluateFixtureWhiteColor(20_000).r) / 2,
+    )
+    expect(evaluateFixtureWhiteColor(Number.NaN).getHexString()).toBe('eef6ff')
+    expect(evaluateFixtureWhiteColor(50_000).getHexString()).toBe('bddeff')
   })
 
   it('scales coral fluorescence with the fixture actinic share: 1 at the default balance, 0 all-white, capped at 2 (AQ-70.6 AC #3)', () => {
@@ -288,11 +299,13 @@ describe('aquarium-scale underwater optics, restrained caustics, and suspended p
     expect(evaluateFluorescenceActinicFactor(1)).toBe(0)
     expect(evaluateFluorescenceActinicFactor(0)).toBe(2)
     // A lower white balance raises the blue share: at balance 0.5 the
-    // actinic share is 0.5 vs the default ~0.31, so the factor is ~1.6.
+    // actinic share is 0.5 vs the default ~0.40, so the factor is ~1.26.
     const moreActinic = evaluateFluorescenceActinicFactor(0.5)
     expect(moreActinic).toBeGreaterThan(1)
     expect(moreActinic).toBeLessThan(2)
     expect(evaluateFluorescenceActinicFactor(Number.NaN)).toBeCloseTo(1, 6)
+    expect(evaluateFluorescenceActinicFactor(0.5, 0)).toBe(0)
+    expect(evaluateFluorescenceActinicFactor(0.5, 1.38)).toBeCloseTo(0.5)
   })
 
   it('projects soft volumetric shafts that weaken with depth and freeze on pause (AQ-86 AC #2)', () => {
@@ -348,6 +361,7 @@ describe('aquarium-scale underwater optics, restrained caustics, and suspended p
     expect(cfg.sunDirection.y).toBeGreaterThan(0.8)
     expect(cfg.surfaceFocusGain).toBe(0.6)
     expect(cfg.causticSandThreshold).toBe(0.3)
+    expect(cfg.causticSandMaxAdd).toBe(0.60)
     expect(cfg.causticMaxAdd).toBe(0.35)
     expect(cfg.shaftRaymarchSteps).toBe(14)
     expect(cfg.shaftRaymarchAlpha).toBe(0.28)

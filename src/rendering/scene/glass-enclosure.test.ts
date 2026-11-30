@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { describe, expect, it, vi } from 'vitest'
 import { createGlassEnclosure, glassEnclosureLayout } from './glass-enclosure'
+import { WATER_TO_AIR_CRITICAL_COSINE } from './underwater-optics'
 
 function namedMeshes(group: THREE.Group, name: string): THREE.Mesh[] {
   return group.children.filter((child): child is THREE.Mesh => child instanceof THREE.Mesh && child.name === name)
@@ -83,9 +84,10 @@ describe('physical glass enclosure', () => {
       expect(geometry.parameters.width).toBeCloseTo(depth)
       expect(geometry.parameters.height).toBeCloseTo(height)
       expect(Math.abs(wall.position.x)).toBeCloseTo(halfWidth)
-      expect(wall.getRenderTarget().width).toBe(256)
-      expect(wall.getRenderTarget().height).toBe(384)
-      expect(wall.getRenderTarget().samples).toBe(0)
+      const target = wall.getRenderTarget()
+      expect([target.width, target.height]).toEqual(narrow ? [256, 384] : [384, 256])
+      expect(target.width * target.height).toBe(98_304)
+      expect(target.samples).toBe(0)
     }
     for (const pane of [...namedMeshes(group, 'FrontClearGlass'), ...namedMeshes(group, 'BackClearGlass')]) {
       const geometry = pane.geometry as THREE.PlaneGeometry
@@ -151,6 +153,55 @@ describe('physical glass enclosure', () => {
     expect(renders).toHaveLength(2)
     expect(renders.every(render => render.scene === scene)).toBe(true)
     expect(enclosure.group.visible).toBe(true)
+    enclosure.dispose()
+  })
+
+  it('projects tank landmarks to the visible surface of each side pane', () => {
+    const enclosure = createGlassEnclosure({ surfaceY: 4.4 })
+    enclosure.setLayout(false)
+    const scene = new THREE.Scene()
+    scene.add(enclosure.group)
+    scene.updateMatrixWorld(true)
+    const camera = new THREE.PerspectiveCamera(42, 1440 / 900, 0.1, 50)
+    camera.position.set(0, 0.15, 9)
+    camera.lookAt(0, 0.15, 0)
+    camera.updateMatrixWorld(true)
+    const { renderer, renders } = fakeRenderer()
+    enclosure.update(1, 'high')
+
+    for (const wall of reflectionWalls(enclosure.group)) {
+      drawReflection(wall, renderer, scene, camera)
+      const sign = Math.sign(wall.position.x)
+      const reflectedCamera = renders.at(-1)!.camera
+      expect(reflectedCamera.position.x).toBeCloseTo(2 * wall.position.x)
+      const textureMatrix = (wall.material as THREE.ShaderMaterial).uniforms.textureMatrix.value
+      const plane = (wall.geometry as THREE.PlaneGeometry).parameters
+      const landmarks = [
+        new THREE.Vector3(sign * 5.45, -0.75, -4.7),
+        new THREE.Vector3(sign * 5.55, -2.65, -4.9),
+      ]
+      for (const landmark of landmarks) {
+        const virtualLandmark = landmark.clone()
+        virtualLandmark.x = 2 * wall.position.x - landmark.x
+        const fraction = (wall.position.x - camera.position.x) / (virtualLandmark.x - camera.position.x)
+        const panePoint = camera.position.clone().lerp(virtualLandmark, fraction)
+        const screenPoint = panePoint.clone().project(camera)
+        expect(Math.abs(screenPoint.x)).toBeLessThan(1)
+        expect(Math.abs(screenPoint.y)).toBeLessThan(1)
+
+        const localPoint = wall.worldToLocal(panePoint)
+        expect(Math.abs(localPoint.x)).toBeLessThan(plane.width / 2)
+        expect(Math.abs(localPoint.y)).toBeLessThan(plane.height / 2)
+        const sample = new THREE.Vector4(localPoint.x, localPoint.y, localPoint.z, 1).applyMatrix4(textureMatrix)
+        const expected = landmark.clone().project(reflectedCamera)
+        expect(expected.z).toBeGreaterThan(-1)
+        expect(expected.z).toBeLessThan(1)
+        expect(sample.x / sample.w).toBeCloseTo(0.5 + 0.5 * expected.x, 6)
+        expect(sample.y / sample.w).toBeCloseTo(0.5 + 0.5 * expected.y, 6)
+      }
+    }
+
+    expect(renders).toHaveLength(2)
     enclosure.dispose()
   })
 
@@ -350,8 +401,10 @@ describe('physical glass enclosure', () => {
 
     for (const wall of reflectionWalls(enclosure.group)) {
       const material = wall.material as THREE.ShaderMaterial
-      expect(material.fragmentShader).toContain('float grazing = 1.0 - abs(dot(viewDir, normalize(vPaneNormal)))')
-      expect(material.fragmentShader).toContain('float alpha = (0.14 + 0.24 * pow(grazing, 2.2)) * edge')
+      expect(material.fragmentShader).toContain('float incidence = abs(dot(viewDir, normalize(vPaneNormal)))')
+      expect(material.fragmentShader).toContain(`float criticalCosine = ${WATER_TO_AIR_CRITICAL_COSINE.toFixed(7)}`)
+      expect(material.fragmentShader).toContain('1.0 - smoothstep(criticalCosine - 0.06, criticalCosine + 0.06, incidence)')
+      expect(material.fragmentShader).toContain('0.24 * internalReflection) * edge')
     }
 
     enclosure.dispose()

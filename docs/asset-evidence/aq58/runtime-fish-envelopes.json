@@ -7,14 +7,14 @@
     "reef route clearance"
   ],
   "sourceSha256": {
-    "scene/aquarium.ts": "ee2c11f1112ef0c5a493064e11d082c6666acca03c874974a3c89266a226fb49",
+    "scene/aquarium.ts": "935b7b0aed27fff4e16df967e484908e54bb4a276d1f7ec13ef169818dbe1a55",
     "scene/fish-animation.ts": "252acbe4caf8213db98af0c0db98b367dce8acc5643d71e41a50c2f84b2f82b4",
     "scene/fish-turning.ts": "f57405b36dceacfcaf2bf73529a851ab97599bd534d49500273dba0f62dd3be1",
     "scene/fish-scale.ts": "12c28a42e81a8681f66fccd747e94e4ccc7f2139a566cb56640bdb5cc54e5a8f",
     "scene/fish-body-flex.ts": "d42ffbf621c7f256d0e66343bf77af5903b839045402b75c3679200c283bb35e",
-    "scene/fish-flex-material.ts": "1771e4546945622a29e700ae1187b563b91b0b60228a972cb76c41f5a461c627",
+    "scene/fish-flex-material.ts": "7ef166c35c666da131dcc65e4f8c319fe3bff7aa0dcba2273fd43ec13d8db906",
     "scene/species-locomotion-extensions.ts": "51b28b944938c7587773df8f342cff5fd695cfde03875c36bc9c455bb34c08bb",
-    "assets/fish-clip-envelope.ts": "924e5a53fb900402a65ede0e902b7de71b7f00f5bbddbf45f1b350be81a51e41"
+    "assets/fish-clip-envelope.ts": "603d6c393cc568062ae08247b352994c112973d1b696c56894c302dd2fefd16a"
   },
   "resetProbeSha256": "5da6c060e0718c8102a7cfbc223792fc2eb2e5d5a1b326b663c455283e938551",
   "measurements": [
@@ -27,11 +27,11 @@
       "bindLength": 2,
       "scale": 0.24,
       "capsuleHalfAxisM": 0.16,
-      "clipRadiusM": 0.20581466035339466,
-      "turnRadiusM": 0.4741334287835622,
+      "clipRadiusM": 0.1878476660065191,
+      "turnRadiusM": 0.4711458994893834,
       "flexMarginM": 0.045257277719279586,
       "contractSha256": "dc31024b3280bb6eadb6268c59b3a1e83b613af1c569290f4706ce1e1b517b4d",
-      "combinedRadiusM": 0.5193907065028418
+      "combinedRadiusM": 0.516403177208663
     },
     {
       "id": "yellow-tang",
@@ -50,11 +50,11 @@
       "bindLength": 1.9854230284690857,
       "scale": 0.9670483317660771,
       "capsuleHalfAxisM": 0.64,
-      "clipRadiusM": 0.6947010653841683,
-      "turnRadiusM": 1.5475797381444636,
+      "clipRadiusM": 0.6929543395696951,
+      "turnRadiusM": 1.5344788552948965,
       "flexMarginM": 0.12350614001906596,
       "contractSha256": "b290f71a434655d9d263e8a0fa64b796fd9ad81c6dbd9c4782e95fb9fbece873",
-      "combinedRadiusM": 1.6710858781635296
+      "combinedRadiusM": 1.6579849953139625
     },
     {
       "id": "blue-tang",
@@ -65,11 +65,11 @@
       "bindLength": 2,
       "scale": 0.72,
       "capsuleHalfAxisM": 0.5,
-      "clipRadiusM": 0.4993686376551144,
-      "turnRadiusM": 1.3482633487127662,
+      "clipRadiusM": 0.4982443592573068,
+      "turnRadiusM": 1.3400952601900349,
       "flexMarginM": 0.09262960368607866,
       "contractSha256": "949aff2d9a262d65621589a3cc1d9e3c1759dec6c18f01c4d7a871eabb2c6cc6",
-      "combinedRadiusM": 1.440892952398845
+      "combinedRadiusM": 1.4327248638761136
     },
     {
       "id": "royal-gramma",
@@ -80,11 +80,11 @@
       "bindLength": 1.9999998211860657,
       "scale": 0.22,
       "capsuleHalfAxisM": 0.14666666666666667,
-      "clipRadiusM": 0.17058898338746437,
-      "turnRadiusM": 0.46008330131777647,
+      "clipRadiusM": 0.16933000267435644,
+      "turnRadiusM": 0.45711953965067764,
       "flexMarginM": 0.04148583420021667,
       "contractSha256": "38081ab5f31f23df51600dc472f1d82c136c92275aa378da741d156f5255b137",
-      "combinedRadiusM": 0.5015691355179931
+      "combinedRadiusM": 0.4986053738508943
     },
     {
       "id": "banggai-cardinalfish",
@@ -95,11 +95,11 @@
       "bindLength": 1.9999996423721313,
       "scale": 0.22,
       "capsuleHalfAxisM": 0.14666666666666667,
-      "clipRadiusM": 0.18639437638219256,
-      "turnRadiusM": 0.478515713973263,
+      "clipRadiusM": 0.18588413943855805,
+      "turnRadiusM": 0.47603064590022154,
       "flexMarginM": 0.008631727544026932,
       "contractSha256": "6833ad30a0a7de587312ccbddab2c34033fd82e356c9a8da72f1e64053a1af69",
-      "combinedRadiusM": 0.4871474415172899
+      "combinedRadiusM": 0.48466237344424845
     },
     {
       "id": "mandarin-dragonet",
@@ -110,11 +110,11 @@
       "bindLength": 1.9999998211860657,
       "scale": 0.2,
       "capsuleHalfAxisM": 0.13333333333333333,
-      "clipRadiusM": 0.13712345693779923,
-      "turnRadiusM": 0.39077340268780264,
+      "clipRadiusM": 0.13620281265449907,
+      "turnRadiusM": 0.38852015444196353,
       "flexMarginM": 0.025730443167874095,
       "contractSha256": "e8a533aee5df0401bac0dd3f28c5db3961c63f5f06e8b2c2149a2cef8715ccee",
-      "combinedRadiusM": 0.41650384585567674
+      "combinedRadiusM": 0.4142505976098376
     },
     {
       "id": "blue-green-chromis",
@@ -125,11 +125,11 @@
       "bindLength": 2,
       "scale": 0.24,
       "capsuleHalfAxisM": 0.16,
-      "clipRadiusM": 0.17946902172381882,
-      "turnRadiusM": 0.49443770843135953,
+      "clipRadiusM": 0.17815435477702105,
+      "turnRadiusM": 0.4913510600292238,
       "flexMarginM": 0.045257277719279586,
       "contractSha256": "6be43dbef8e55816b8f3b3206ef7360c3d48a3c6a729b049d9c0db5f3fb059ed",
-      "combinedRadiusM": 0.5396949861506392
+      "combinedRadiusM": 0.5366083377485034
     },
     {
       "id": "firefish",
@@ -140,11 +140,11 @@
       "bindLength": 1.9999998211860657,
       "scale": 0.22,
       "capsuleHalfAxisM": 0.14666666666666667,
-      "clipRadiusM": 0.1617871560241264,
-      "turnRadiusM": 0.44554449007736263,
+      "clipRadiusM": 0.16066102549460945,
+      "turnRadiusM": 0.4428388941769947,
       "flexMarginM": 0.04148583420021667,
       "contractSha256": "a0b25df0160100b970c6be45e90edf1c2285300f12de46615e3f5e0c724e1953",
-      "combinedRadiusM": 0.4870303242775793
+      "combinedRadiusM": 0.48432472837721136
     },
     {
       "id": "yellow-watchman-goby",
@@ -155,11 +155,11 @@
       "bindLength": 1.9999998211860657,
       "scale": 0.24,
       "capsuleHalfAxisM": 0.16,
-      "clipRadiusM": 0.1547381239216121,
-      "turnRadiusM": 0.45520018215350316,
+      "clipRadiusM": 0.15369231109955972,
+      "turnRadiusM": 0.45266468443955665,
       "flexMarginM": 0.03087653180144891,
       "contractSha256": "c1748fdeffa7f5be051387720473018d916be4ed28d47e4ccdd4b0860826f9de",
-      "combinedRadiusM": 0.48607671395495206
+      "combinedRadiusM": 0.48354121624100554
     },
     {
       "id": "tailspot-blenny",
@@ -170,11 +170,11 @@
       "bindLength": 1.9999998211860657,
       "scale": 0.18,
       "capsuleHalfAxisM": 0.12,
-      "clipRadiusM": 0.13092272893790532,
-      "turnRadiusM": 0.36047386667785347,
+      "clipRadiusM": 0.12989068612521643,
+      "turnRadiusM": 0.35812096061316484,
       "flexMarginM": 0.03394295525472273,
       "contractSha256": "ba486862638db6ab73bf286c6de37f6bbb763a18ab4b5a86370421255ff9c860",
-      "combinedRadiusM": 0.3944168219325762
+      "combinedRadiusM": 0.3920639158678876
     },
     {
       "id": "six-line-wrasse",
@@ -185,11 +185,11 @@
       "bindLength": 1.9999998211860657,
       "scale": 0.24,
       "capsuleHalfAxisM": 0.16,
-      "clipRadiusM": 0.15424372747319387,
-      "turnRadiusM": 0.45679507698143773,
+      "clipRadiusM": 0.15318324088714455,
+      "turnRadiusM": 0.4542511148156648,
       "flexMarginM": 0.03087653180144891,
       "contractSha256": "1b5bf815a292c389eeb49454f261cc3e22b37b50a770d1734c39d17eb82b034c",
-      "combinedRadiusM": 0.4876716087828866
+      "combinedRadiusM": 0.4851276466171137
     },
     {
       "id": "mccoskers-flasher-wrasse",
@@ -200,26 +200,26 @@
       "bindLength": 1.9999998211860657,
       "scale": 0.22,
       "capsuleHalfAxisM": 0.14666666666666667,
-      "clipRadiusM": 0.19414013575134667,
-      "turnRadiusM": 0.5005492007537137,
+      "clipRadiusM": 0.19281205163316273,
+      "turnRadiusM": 0.49733353322542906,
       "flexMarginM": 0.0283034874846615,
       "contractSha256": "0b5ede78513e3534d19fe1165885ed1372119f3eb30a0518801702629ba6d59f",
-      "combinedRadiusM": 0.5288526882383752
+      "combinedRadiusM": 0.5256370207100906
     },
     {
       "id": "lyretail-anthias",
       "path": "src/rendering/assets/splat-fish/lyretail-anthias.glb",
-      "sourceSha256": "5fe72b48864db8c66ac9a155c0f3fe17ecbff20e3a6fd45d5cf555a1d0cd082b",
+      "sourceSha256": "9f0401a7b9547b206aabb8fc7a13f833112eba3ad9944fd2d7d7cd20fa4a3579",
       "clip": "lyretail_anthias_school_swim",
       "status": "bounded",
       "bindLength": 1.9999998211860657,
       "scale": 0.2,
       "capsuleHalfAxisM": 0.13333333333333333,
-      "clipRadiusM": 0.15813314983845056,
-      "turnRadiusM": 0.42638375592357036,
+      "clipRadiusM": 0.15698794471670055,
+      "turnRadiusM": 0.4236721545993119,
       "flexMarginM": 0.03771439472746971,
-      "contractSha256": "7da1d8b080201d617c46fe568c9baee4cdb42ceff175c3136f9fcde5d21e932b",
-      "combinedRadiusM": 0.4640981506510401
+      "contractSha256": "853b3a527b80e7a9670a03eaaec85590e8e4da2a660e90c3b42583ae77947636",
+      "combinedRadiusM": 0.4613865493267816
     },
     {
       "id": "flame-angelfish",
@@ -230,11 +230,11 @@
       "bindLength": 1.9999996423721313,
       "scale": 0.3,
       "capsuleHalfAxisM": 0.19999999999999998,
-      "clipRadiusM": 0.22491221062358227,
-      "turnRadiusM": 0.5865170542007975,
+      "clipRadiusM": 0.2241316623994987,
+      "turnRadiusM": 0.5833326896917732,
       "flexMarginM": 0.04338728996815495,
       "contractSha256": "074a5297035fdbf57aabe088ad25c649be153cdcefb40501cafa7b5689da5666",
-      "combinedRadiusM": 0.6299043441689525
+      "combinedRadiusM": 0.6267199796599282
     },
     {
       "id": "copperband-butterflyfish",
@@ -245,11 +245,11 @@
       "bindLength": 1.9999996423721313,
       "scale": 0.52,
       "capsuleHalfAxisM": 0.3466666666666667,
-      "clipRadiusM": 0.41714587246727264,
-      "turnRadiusM": 1.0596452808997683,
+      "clipRadiusM": 0.41586325192230866,
+      "turnRadiusM": 1.0544069337752882,
       "flexMarginM": 0.07520463594480191,
       "contractSha256": "4cceaba79ad2d118aa10e292bb07415305939175cb9e1c441380a5fa625b775d",
-      "combinedRadiusM": 1.1348499168445703
+      "combinedRadiusM": 1.1296115697200901
     }
   ]
 }

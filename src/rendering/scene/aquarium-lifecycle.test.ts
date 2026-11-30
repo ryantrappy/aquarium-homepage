@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import * as THREE from 'three'
+import { evaluateCausticIntensity } from './underwater-optics'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceConfig } from '../../lib/services'
 import { getFishById } from '../../lib/fish'
@@ -10,9 +11,9 @@ import type { FishClipPlayer } from './fish-animation'
 import { refreshFishLink } from './fish-inhabitants'
 import { createAquarium, type AquariumController, type SceneStatus } from './aquarium'
 import { ENVIRONMENT_MAP_INTENSITY } from './environment-map'
-import { CENTER_ARCH_MOUNTS } from './reef-arch'
+import { CENTER_ARCH_FACE_SITES, CENTER_ARCH_MOUNTS } from './reef-arch'
 import { NSA_ROCK_URLS } from './reef-nsa'
-import { stepSwimmingSchool } from './motion'
+import { isWithinFishMeshWater, stepSwimmingSchool } from './motion'
 import { projectFishBodyBounds } from './fish-link-projection'
 import * as labelLayout from './fish-label-layout'
 import * as glassEnclosure from './glass-enclosure'
@@ -309,7 +310,11 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { constructor(callback: () => void) { state.resizeCallback = callback } observe() {} disconnect() {} })
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => documentHidden)
   vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((_url, _loaded, _progress, error) => {
-    const texture = new THREE.Texture(document.createElement('img')); vi.spyOn(texture, 'dispose'); state.textures.push({ texture, load: () => _loaded?.(texture), error }); return texture
+    const texture = new THREE.Texture(document.createElement('img'))
+    vi.spyOn(texture, 'dispose')
+    if (_url.includes('ground052-')) queueMicrotask(() => _loaded?.(texture))
+    else state.textures.push({ texture, load: () => _loaded?.(texture), error })
+    return texture
   })
   vi.spyOn(console, 'warn').mockImplementation(() => {}); vi.spyOn(console, 'error').mockImplementation(() => {})
   host = document.createElement('div'); Object.defineProperties(host, { clientWidth: { configurable: true, value: 1440 }, clientHeight: { configurable: true, value: 900 } })
@@ -318,6 +323,20 @@ beforeEach(() => {
 afterEach(() => { controller?.dispose(); delete window.__AQUARIUM_LOOKDEV__; window.history.replaceState({}, '', '/'); host.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('actual aquarium controller inhabitant lifecycle without WebGL', () => {
+  it('applies look-dev white temperature, channel intensity and actinic mask scaling to the actual scene', async () => {
+    window.history.replaceState({}, '', '/?lookdev=1&whiteKelvin=20000&whiteShare=1&fixtureOutput=4')
+    await start()
+    const scene = state.renderer!.scene!
+    const light = scene.children.find(node => node instanceof THREE.DirectionalLight && node.castShadow) as THREE.DirectionalLight
+    expect(light.color.getHexString()).toBe('bddeff')
+    const keyShimmerAtStart = evaluateCausticIntensity({ x: 0, y: 0, z: 0 }, 1, 0)
+    expect(light.intensity).toBeCloseTo(4 * keyShimmerAtStart)
+    const fill = scene.children.find(node => node instanceof THREE.DirectionalLight && node.color.getHexString() === '5695f3') as THREE.DirectionalLight
+    expect(fill.intensity).toBe(0)
+    expect(state.reefAssemblyCalls.length).toBeGreaterThan(1)
+    for (const call of state.reefAssemblyCalls) expect(call.options).toMatchObject({ actinicLevel: 0 })
+  })
+
   it('anchors a measured caption to the posed mesh while retaining its separate44px native target', async () => {
     window.history.replaceState({}, '', '/?lookdev=1&seed=31')
     state.forceLabelExposure = true
@@ -442,7 +461,11 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(state.reefNavigationIslandIds.at(-1)).toContain('reef-center-arch')
     const archAssembly = state.reefAssemblyCalls.find(call => call.reefName === 'reef-center-arch')!
     expect(archAssembly.mounts).toEqual(CENTER_ARCH_MOUNTS)
-    expect(archAssembly.options).toMatchObject({ preserveAuthoredRock: true, includeScatter: false })
+    expect(archAssembly.options).toMatchObject({
+      preserveAuthoredRock: true,
+      includeScatter: true,
+      encrustingFaceSites: CENTER_ARCH_FACE_SITES,
+    })
     expect(state.coralFallbackCalls).toContainEqual({
       islandId: 'reef-center-arch',
       sockets: [CENTER_ARCH_MOUNTS[0]!.socketName],
@@ -932,7 +955,7 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(rootFor('tang')).toBe(root)
   })
 
-  it('drives the actual water-surface clock through active, paused, reduced-motion, and hidden states', async () => {
+  it('holds the surface, shaft and caustic phases on pause, reduced motion and page hide', async () => {
     let reducedMotion = false
     vi.stubGlobal('matchMedia', () => ({
       get matches() { return reducedMotion },
@@ -944,46 +967,70 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
 
     const surface = state.renderer!.scene!.getObjectByName('AquariumWaterSurface') as THREE.Mesh
     const surfaceMaterial = surface.material as THREE.ShaderMaterial
-    const surfaceTime = () => surfaceMaterial.uniforms.uTime.value as number
+    // Compile the runtime sand hook to read the same shared caustic uniform
+    // used by the rest of the scene.
+    const sand = state.renderer!.scene!.getObjectByName('AragoniteSandBed') as THREE.Mesh
+    const sandMaterial = sand.material as THREE.MeshStandardMaterial
+    const sandShader = {
+      uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader,
+    } as THREE.WebGLProgramParametersWithUniforms
+    sandMaterial.onBeforeCompile(sandShader, state.renderer as unknown as THREE.WebGLRenderer)
+    const shaft = state.renderer!.scene!.children.find(node => node instanceof THREE.Mesh
+      && node.material instanceof THREE.ShaderMaterial && node.material.uniforms.uShaftTime) as THREE.Mesh
+    const phase = () => {
+      const time = surfaceMaterial.uniforms.uTime.value as number
+      expect((shaft.material as THREE.ShaderMaterial).uniforms.uShaftTime.value).toBe(time)
+      expect(sandShader.uniforms.uCausticTime.value).toBe(time)
+      return time
+    }
     expect(surface).toBeInstanceOf(THREE.Mesh)
-    expect(surfaceTime()).toBe(0)
+    expect(phase()).toBe(0)
 
     state.renderer!.loop?.(0)
     state.renderer!.loop?.(100)
-    const activeTime = surfaceTime()
+    const activeTime = phase()
     expect(activeTime).toBeGreaterThan(0)
 
     // Hidden scenes stop drawing, so the last visible surface phase is held.
     documentHidden = true
     document.dispatchEvent(new Event('visibilitychange'))
     expect(state.renderer!.loop).toBeNull()
-    expect(surfaceTime()).toBe(activeTime)
+    expect(phase()).toBe(activeTime)
     documentHidden = false
     document.dispatchEvent(new Event('visibilitychange'))
     state.renderer!.loop?.(5000) // First frame resets the suspended clock.
-    expect(surfaceTime()).toBe(activeTime)
+    expect(phase()).toBe(activeTime)
     state.renderer!.loop?.(5050)
-    expect(surfaceTime()).toBeGreaterThan(activeTime)
-    expect(surfaceTime()).toBeLessThan(activeTime + 0.1)
+    expect(phase()).toBeGreaterThan(activeTime)
+    expect(phase()).toBeLessThan(activeTime + 0.1)
 
-    const beforePauseTime = surfaceTime()
+    const lighting = () => state.renderer!.scene!.children
+      .filter((node): node is THREE.DirectionalLight => node instanceof THREE.DirectionalLight)
+      .map(light => [light.intensity, ...light.position.toArray()])
+    const beforePauseTime = phase()
+    const beforePauseLighting = lighting()
+    expect(beforePauseLighting.length).toBeGreaterThan(0)
     controller.update(services, true)
-    expect(surfaceTime()).toBe(0)
+    expect(phase()).toBe(beforePauseTime)
+    expect(lighting()).toEqual(beforePauseLighting)
     controller.update(services, false)
     state.renderer!.loop?.(5100) // Resume without consuming the paused wall-clock gap.
-    expect(surfaceTime()).toBe(0)
+    expect(phase()).toBe(beforePauseTime)
     state.renderer!.loop?.(5150)
-    expect(surfaceTime()).toBeCloseTo(beforePauseTime + 0.05)
+    expect(phase()).toBeCloseTo(beforePauseTime + 0.05)
 
+    const beforeReducedMotion = phase()
+    const beforeReducedLighting = lighting()
     reducedMotion = true
     state.renderer!.loop?.(5200)
     state.renderer!.loop?.(5250)
-    expect(surfaceTime()).toBe(0)
+    expect(phase()).toBe(beforeReducedMotion)
+    expect(lighting()).toEqual(beforeReducedLighting)
     reducedMotion = false
     state.renderer!.loop?.(5250)
-    expect(surfaceTime()).toBe(0)
+    expect(phase()).toBe(beforeReducedMotion)
     state.renderer!.loop?.(5300)
-    expect(surfaceTime()).toBeCloseTo(beforePauseTime + 0.1)
+    expect(phase()).toBeCloseTo(beforePauseTime + 0.1)
   })
 
   it('holds the side reflection phase on pause and under reduced motion', async () => {
@@ -1112,6 +1159,24 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect((await readyPromise).ready).toBe(true)
     expect(bridge.state().pendingAssetCount).toBe(0)
     expect(bridge.state().unresolvedFishIds).toEqual([])
+  })
+
+  it('keeps the blenny inside its lateral clearance when mesh routing activates', async () => {
+    state.deferMeshNavigation = true
+    const blenny = service('blenny-near-glass', 'tailspot-blenny')
+    await start([blenny])
+    advance()
+    const motion = state.created.find(fish => fish.id === blenny.id)!
+    const habitat = vi.mocked(stepSwimmingSchool).mock.lastCall![1]
+    const edgePose = { x: -4.20, y: -.69, z: 1.24 }
+    motion.position = edgePose
+    expect(isWithinFishMeshWater(motion, habitat, edgePose)).toBe(false)
+
+    state.meshNavigationResult = readyMeshNavigation(state.reefNavigationIslandIds.at(-1)!)
+    state.pendingMeshNavigationReleases.shift()!()
+    await vi.waitFor(() => expect(isWithinFishMeshWater(motion, habitat, motion.position)).toBe(true))
+    expect(state.created.filter(fish => fish.id === blenny.id)).toEqual([motion])
+    expect(overlay.querySelector<HTMLAnchorElement>(`a[data-service-id="${blenny.id}"]`)?.href).toBe(`${blenny.url}/`)
   })
 
   it('waits for current mesh navigation before resolving readiness and freezes the post-relocation pose', async () => {

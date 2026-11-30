@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
@@ -7,20 +8,26 @@ import {
   createRockFallbackObstacles,
   createSurfaceCoralObstacles,
   createReefMeshNavigation,
+  measureRockPerches,
   MESH_NAVIGATION_COLLISION_RADIUS_M,
   MESH_NAVIGATION_MOVEMENT_BUDGET,
   segmentIntersectsInflatedBox,
 } from './reef-mesh-navigation'
-import { DEFAULT_LEFT_ISLAND_MOUNTS, DEFAULT_RIGHT_ISLAND_MOUNTS, WIDE_ISLAND_ENCRUSTING_SITES, MODULAR_CORAL_ASSET_URLS, assembleCoralsOnRockSockets, measuredCoralShaderMargin, instantiateModularReefHabitat, LIVE_ROCK_ISLAND_URLS } from './reef-assembly'
-import { RUBBLE_TALUS_URL } from './reef-nsa'
+import { AQUARIUM_WATER_BOUNDS, DEFAULT_LEFT_ISLAND_MOUNTS, DEFAULT_RIGHT_ISLAND_MOUNTS, WIDE_ISLAND_ENCRUSTING_SITES, MODULAR_CORAL_ASSET_URLS, assembleCoralsOnRockSockets, measuredCoralShaderMargin, instantiateModularReefHabitat, LIVE_ROCK_ISLAND_URLS } from './reef-assembly'
+import { CENTER_ARCH_FACE_SITES, CENTER_ARCH_MOUNTS, CENTER_ARCH_URL, centerArchPerchHints, createCenterArch } from './reef-arch'
+import { RUBBLE_TALUS_URL, createRubbleTalusGroundingAprons } from './reef-nsa'
 import { reefPlacementsForViewport } from './reef-layout'
 import { createMorayCaveBacking, resolveSnowflakeMorayResidence, SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M } from './moray-residence'
-import { DEFAULT_CAMERA_ZOOM_STATE } from './camera-zoom'
-import { createAragoniteSandBed, evaluateAragoniteSandElevation } from './aragonite-sand'
+import { DEFAULT_CAMERA_ZOOM_STATE, overviewHalfWidthAtDepth } from './camera-zoom'
+import { createAragoniteSandBed, evaluateAragoniteSandElevation, evaluateAragoniteSandWorldY } from './aragonite-sand'
 import { querySweptBodyCapsule, querySweptRigidBodyCapsule } from '../../simulation/swept-body-capsule'
 import { createFishClipPlayer } from './fish-animation'
-import { MODEL_SWIM_AXIS_LENGTH, fishModelScale, fishRenderLength } from './fish-scale'
+import { MODEL_SWIM_AXIS_LENGTH, fishClearanceRadius, fishModelScale } from './fish-scale'
 import { mountedAnemoneHosts } from './anemone-host'
+import { createSwimmingFish, distance, stepSwimmingFish } from './motion'
+import { SIMULATION_STEP_SECONDS } from './clock'
+import { evaluateTieredVerticalDepthRange, findSafeFishHeading, findSafeFishSpawn, fishSpawnPreference, fishSpawnSlotsForServices } from './fish-spawn'
+import type { SolidObstacleVolume } from '../../simulation/habitat-navigation'
 import { analyzeFishClipEnvelope } from '../assets/fish-clip-envelope'
 
 type P = { x: number; y: number; z: number }
@@ -807,13 +814,13 @@ async function loadActualGlb(bytes: Uint8Array) {
     return radius
   }
 
-  function certifiedClipRadius(url: URL, speciesId: string, expectedSha256: string, clipName: string, halfAxis: number): number {
+  function certifiedClipRadius(url: URL, speciesId: string, expectedSha256: string, clipName: string, halfAxis: number, bindLength = MODEL_SWIM_AXIS_LENGTH[speciesId]): number {
     const certificate = analyzeFishClipEnvelope(readFileSync(url), {
       expectedSha256,
       clipName,
-      adultLengthM: fishRenderLength(speciesId),
+      adultLengthM: bindLength * fishModelScale(speciesId),
       // This fixture uses the runtime's world scale for both the body and reef.
-      sourceReference: { lengthAxis: '+Z', lengthM: MODEL_SWIM_AXIS_LENGTH[speciesId], authority: 'AQ-58 runtime scene scale fixture' },
+      sourceReference: { lengthAxis: '+Z', lengthM: bindLength, authority: 'AQ-58 runtime scene scale fixture' },
       composition: 'single-clip',
       capsuleHalfAxisM: halfAxis,
     })
@@ -821,11 +828,11 @@ async function loadActualGlb(bytes: Uint8Array) {
     return certificate.activeEnvelope.capsule!.radiusM
   }
 
-  function boundedFaceColonies(reef: THREE.Object3D, assembled: ReturnType<typeof assembleCoralsOnRockSockets>, islandId: string) {
+  function boundedFaceColonies(reef: THREE.Object3D, assembled: ReturnType<typeof assembleCoralsOnRockSockets>, islandId: string, expected: number) {
     const surfaceBatches = assembled.instancedMeshes.filter(batch => batch.userData.encrustingFace)
     expect(assembled.instancedMeshes.length).toBeGreaterThan(surfaceBatches.length)
     const colonies = createSurfaceCoralObstacles(surfaceBatches, islandId)
-    expect(colonies).toHaveLength(5)
+    expect(colonies).toHaveLength(expected)
     const fallback = createRockFallbackObstacles(reef, islandId, colonies)
     expect(fallback.status).toBe('ready')
     if (fallback.status !== 'ready') throw new Error(fallback.reason)
@@ -857,6 +864,19 @@ async function loadActualGlb(bytes: Uint8Array) {
     reef.rotation.y = placement.yaw
     reef.updateMatrixWorld(true)
     const rockMesh = reef.children.find(node => node instanceof THREE.Mesh)!
+    const xenia = assembled.mountedCorals.find(coral => coral.socketName === 'socket_brain_apron_01')!
+      .root.getObjectByName('Reef_Xenia_Pulsing_Plume')!
+    const xeniaBase = xenia.getWorldPosition(new THREE.Vector3())
+    const xeniaFrontRay = new THREE.Raycaster(
+      xeniaBase.clone().add(new THREE.Vector3(0, 0, 1)),
+      new THREE.Vector3(0, 0, -1),
+      0,
+      1,
+    )
+    const xeniaSupport = xeniaFrontRay.intersectObject(rockMesh, false)[0]
+    expect(xeniaSupport).toBeDefined()
+    expect(1 - xeniaSupport.distance).toBeGreaterThan(.05)
+    expect(1 - xeniaSupport.distance).toBeLessThan(.23)
     const apex = assembled.mountedCorals.find(coral => coral.socketName === 'socket_sps_crest_01')!
     const shoulder = apex.root.getObjectByName('Reef_Acropora_Corymbose')!
     const shoulderBase = shoulder.getWorldPosition(new THREE.Vector3())
@@ -864,10 +884,27 @@ async function loadActualGlb(bytes: Uint8Array) {
     const support = down.intersectObject(rockMesh, false)[0]
     expect(support.point.y - shoulderBase.y).toBeGreaterThan(.1)
     expect(support.point.y - shoulderBase.y).toBeLessThan(.35)
+    // Check the holdfast around the stem center on the sloping outer shoulder.
+    for (const [x, z] of [[-.05, 0], [.05, 0], [0, -.05], [0, .05]]) {
+      down.ray.origin.copy(shoulderBase).add(new THREE.Vector3(x, 3, z))
+      const edgeSupport = down.intersectObject(rockMesh, false)[0]
+      expect(edgeSupport?.point.y).toBeGreaterThan(shoulderBase.y + .05)
+    }
     const shoulderBounds = new THREE.Box3().setFromObject(shoulder, true)
     const apexBounds = new THREE.Box3().setFromObject(apex.root.children[0], true)
-    expect(shoulderBounds.min.x).toBeLessThan(apexBounds.min.x - .3)
+    expect(shoulderBounds.min.x).toBeLessThan(apexBounds.min.x - .9)
     expect(shoulderBounds.max.y).toBeLessThan(apexBounds.max.y)
+    const plate = apex.root.getObjectByName('Reef_Montipora_Tier_Shelf')!
+    const plateBase = plate.getWorldPosition(new THREE.Vector3())
+    for (const [x, z] of [[0, 0], [-.03, 0], [.03, 0], [0, -.03], [0, .03]]) {
+      down.ray.origin.copy(plateBase).add(new THREE.Vector3(x, 3, z))
+      const holdfastSupport = down.intersectObject(rockMesh, false)[0]
+      expect(holdfastSupport?.point.y).toBeGreaterThan(plateBase.y + .03)
+    }
+    const plateBounds = new THREE.Box3().setFromObject(plate, true)
+    expect(plateBounds.max.x - plateBounds.min.x).toBeGreaterThan(1.6)
+    expect(plateBounds.max.y).toBeLessThan(shoulderBounds.max.y)
+
     const apron = assembled.mountedCorals.find(coral => coral.socketName === 'socket_brain_apron_02')!
     const fleshy = apron.root.getObjectByName('Reef_Brain_Fleshy_Lobophyllia')!
     const base = fleshy.getWorldPosition(new THREE.Vector3())
@@ -881,7 +918,8 @@ async function loadActualGlb(bytes: Uint8Array) {
     }
     const primaryApronBounds = new THREE.Box3().setFromObject(apron.root.children[0], true)
     expect(coralBounds.max.y).toBeLessThan(primaryApronBounds.max.y)
-    const surfaceCoralObstacles = boundedFaceColonies(reef, assembled, 'reef-left')
+    expect(assembled.instancedMeshes.find(batch => batch.name.startsWith('instanced_encrusting-face-teal_'))?.count).toBe(1)
+    const surfaceCoralObstacles = boundedFaceColonies(reef, assembled, 'reef-left', 6)
     const navigation = await createReefMeshNavigation([{
       reef, islandId: 'reef-left', mountedCorals: assembled.mountedCorals, surfaceCoralObstacles,
     }])
@@ -990,15 +1028,9 @@ async function loadActualGlb(bytes: Uint8Array) {
     const placement = reefPlacementsForViewport(false).find(item => item.islandKind === 'right')!
     const rockGltf = await loadActualGlb(readFileSync(new URL(LIVE_ROCK_ISLAND_URLS.right)))
     const coralTemplates = new Map<string, THREE.Object3D>()
-    for (const mount of DEFAULT_RIGHT_ISLAND_MOUNTS) {
-      if (coralTemplates.has(mount.coralAssetId)) continue
-      const coralUrl = MODULAR_CORAL_ASSET_URLS[mount.coralAssetId]
-      if (!coralUrl) throw new Error(`No runtime coral URL registered for ${mount.coralAssetId}.`)
-      coralTemplates.set(mount.coralAssetId, (await loadActualGlb(readFileSync(new URL(coralUrl)))).scene)
+    for (const [id, url] of Object.entries(MODULAR_CORAL_ASSET_URLS)) {
+      coralTemplates.set(id, (await loadActualGlb(readFileSync(new URL(url)))).scene)
     }
-
-    const matUrl = MODULAR_CORAL_ASSET_URLS['coral-zoanthid-mat']
-    coralTemplates.set('coral-zoanthid-mat', (await loadActualGlb(readFileSync(new URL(matUrl)))).scene)
 
     const reef = rockGltf.scene.clone(true)
     const assembled = assembleCoralsOnRockSockets(reef, coralTemplates, DEFAULT_RIGHT_ISLAND_MOUNTS, {
@@ -1013,7 +1045,8 @@ async function loadActualGlb(bytes: Uint8Array) {
     reef.position.set(placement.position.x, placement.position.y, placement.position.z)
     reef.rotation.y = placement.yaw
 
-    const surfaceCoralObstacles = boundedFaceColonies(reef, assembled, 'reef-right')
+    expect(assembled.instancedMeshes.find(batch => batch.name.startsWith('instanced_encrusting-face-teal_'))?.count).toBe(2)
+    const surfaceCoralObstacles = boundedFaceColonies(reef, assembled, 'reef-right', 8)
     const talus = await loadActualGlb(readFileSync(new URL(RUBBLE_TALUS_URL)))
     const backing = createMorayCaveBacking(talus.scene)
     backing.updateMatrixWorld(true)
@@ -1064,4 +1097,236 @@ async function loadActualGlb(bytes: Uint8Array) {
       sand.dispose()
     }
   }, 120_000)
+
+  it('checks planted mats, the arch opening, and rock perches in the raised reef', async () => {
+    const { scene } = await loadActualGlb(readFileSync(new URL(CENTER_ARCH_URL)))
+    const arch = createCenterArch(scene)
+    const templates = new Map<string, THREE.Object3D>()
+    for (const [id, url] of Object.entries(MODULAR_CORAL_ASSET_URLS)) {
+      templates.set(id, (await loadActualGlb(readFileSync(new URL(url)))).scene)
+    }
+    const islandId = 'reef-center-arch'
+    const assembly = assembleCoralsOnRockSockets(arch, templates, CENTER_ARCH_MOUNTS, {
+      preserveAuthoredRock: true,
+      encrustingFaceSites: CENTER_ARCH_FACE_SITES,
+    })
+    const surfaceCoralObstacles = createSurfaceCoralObstacles(assembly.instancedMeshes, islandId)
+    expect(surfaceCoralObstacles).toHaveLength(1)
+    const fallback = createRockFallbackObstacles(arch, islandId, surfaceCoralObstacles)
+    expect(fallback.status).toBe('ready')
+    if (fallback.status !== 'ready') throw new Error(fallback.reason)
+    const { min, max } = surfaceCoralObstacles[0].bounds
+    const rockBounds = fallback.obstacles[0].bounds
+    const envelope = new THREE.Box3(new THREE.Vector3().copy(rockBounds.min), new THREE.Vector3().copy(rockBounds.max))
+    expect(envelope.containsPoint(new THREE.Vector3().copy(min))).toBe(true)
+    expect(envelope.containsPoint(new THREE.Vector3().copy(max))).toBe(true)
+    const archIsland = { reef: arch, islandId, mountedCorals: assembly.mountedCorals, surfaceCoralObstacles }
+    const archCollision = await createReefMeshNavigation([archIsland])
+    expect(archCollision.status).toBe('ready')
+    if (archCollision.status !== 'ready') throw new Error(archCollision.reason)
+    const start = arch.localToWorld(new THREE.Vector3(0, 0.1, -0.18))
+    const end = arch.localToWorld(new THREE.Vector3(0, 0.1, 0.18))
+    expect(archCollision.meshNavigation.queryCapsule!(start, end,
+      MESH_NAVIGATION_COLLISION_RADIUS_M, MESH_NAVIGATION_MOVEMENT_BUDGET).status).toBe('clear')
+
+    const foundations = await Promise.all(reefPlacementsForViewport(false).map(async placement => {
+      const kind = placement.islandKind
+      const id = `reef-${kind}`
+      const sourceBytes = readFileSync(new URL(LIVE_ROCK_ISLAND_URLS[kind]))
+      if (kind === 'left') {
+        expect(createHash('sha256').update(sourceBytes).digest('hex'))
+          .toBe('8d04c4fce1e6e1bf3c2e021968c205b4c9e4af9041a23d9304a7e291fcf6414f')
+      }
+      const { scene: reef } = await loadActualGlb(sourceBytes)
+      const mounted = assembleCoralsOnRockSockets(reef, templates,
+        kind === 'left' ? DEFAULT_LEFT_ISLAND_MOUNTS : DEFAULT_RIGHT_ISLAND_MOUNTS, {
+          foundationHeightScale: placement.foundationHeightScale,
+          encrustingFaceSites: WIDE_ISLAND_ENCRUSTING_SITES[kind],
+          retainSocketScatter: true,
+        })
+      reef.scale.setScalar(placement.uniformScale)
+      reef.position.copy(placement.position)
+      reef.rotation.y = placement.yaw
+      const patches = boundedFaceColonies(reef, mounted, id, kind === 'right' ? 8 : 6)
+      const rock = createRockFallbackObstacles(reef, id, patches)
+      if (rock.status !== 'ready') throw new Error(rock.reason)
+      const { anchors, obstacles } = instantiateModularReefHabitat(kind, placement.uniformScale, placement.position,
+        id, placement.yaw)
+      return {
+        reef, islandId: id, mountedCorals: mounted.mountedCorals, surfaceCoralObstacles: patches,
+        perchHints: anchors.filter(anchor => anchor.anchor === 'rockPerch'),
+        fallbackObstacles: [...rock.obstacles, ...obstacles.filter(obstacle => obstacle.id.startsWith(`${id}-coral-base-`))],
+      }
+    }))
+    const talus = await loadActualGlb(readFileSync(new URL(RUBBLE_TALUS_URL)))
+    const backing = createMorayCaveBacking(talus.scene)
+    const collision = await createReefMeshNavigation([
+      ...foundations, archIsland, { reef: backing, islandId: 'moray-cave-backing', mountedCorals: [] },
+    ])
+    expect(collision.status).toBe('ready')
+    if (collision.status !== 'ready') return
+
+    const query = collision.meshNavigation.queryCapsule!
+    // In the full reef, the clear lane runs right of the arch centerline.
+    const laneStart = arch.localToWorld(new THREE.Vector3(.14, .125, -.22))
+    const laneEnd = arch.localToWorld(new THREE.Vector3(.14, .125, .22))
+    expect(query(laneStart, laneEnd, MESH_NAVIGATION_COLLISION_RADIUS_M, MESH_NAVIGATION_MOVEMENT_BUDGET).status).toBe('clear')
+    // The historic missed vertex belongs to a previous export. Pin its
+    // nearest current-geometry counterpart in the raised, assembled island.
+    const left = foundations.find(site => site.islandId === 'reef-left')!.reef
+    const leftRise = reefPlacementsForViewport(false).find(site => site.islandKind === 'left')!.foundationHeightScale
+    const formerGapVertex = left.localToWorld(new THREE.Vector3(
+      -.13455720245838165, .0426948219537735 * leftRise, .2448299378156662,
+    ))
+    expect(query(formerGapVertex, formerGapVertex, 0, MESH_NAVIGATION_MOVEMENT_BUDGET))
+      .toMatchObject({ status: 'blocked', reason: 'surface-contact' })
+
+    // A straight swim translates the known +Z axis without turning.
+    const report = JSON.parse(readFileSync(new URL(
+      '../../../docs/asset-evidence/aq58/runtime-fish-envelopes.json', import.meta.url), 'utf8'))
+    const blenny = report.measurements.find((body: { id: string }) => body.id === 'tailspot-blenny')
+    expect(blenny).toMatchObject({ status: 'bounded' })
+    const blennyUrl = new URL('../assets/splat-fish/tailspot-blenny.glb', import.meta.url)
+    expect(createHash('sha256').update(readFileSync(blennyUrl)).digest('hex')).toBe(blenny.sourceSha256)
+    expect(blenny.clipRadiusM).toBe(certifiedClipRadius(blennyUrl, blenny.id, blenny.sourceSha256, blenny.clip, blenny.capsuleHalfAxisM, blenny.bindLength))
+    const blennyStart = arch.localToWorld(new THREE.Vector3(.14, .17, -.22))
+    const blennyEnd = arch.localToWorld(new THREE.Vector3(.14, .17, .22))
+    blennyStart.z -= blenny.capsuleHalfAxisM
+    blennyEnd.z += blenny.capsuleHalfAxisM
+    const straightRadius = blenny.clipRadiusM + blenny.flexMarginM
+    expect(query(blennyStart, blennyEnd, straightRadius, MESH_NAVIGATION_MOVEMENT_BUDGET).status).toBe('clear')
+    expect(query(blennyStart, blennyEnd, blenny.combinedRadiusM, MESH_NAVIGATION_MOVEMENT_BUDGET).status).toBe('blocked')
+    const halfWidth = overviewHalfWidthAtDepth(1440 / 900, -1.35)
+    const maxAbsXAtDepth = (z: number) => Math.min(halfWidth, overviewHalfWidthAtDepth(1440 / 900, z))
+    const water = { min: p(-halfWidth, -2.25, -4.6), max: p(halfWidth, 2.8, 2.8) }
+    const hints = centerArchPerchHints(arch)
+    const perches = measureRockPerches(arch, hints, water, maxAbsXAtDepth, query)
+    const mainPerch = perches.find(perch => perch.id === 'reef-center-arch-center-shoulder-rockPerch')
+    expect(mainPerch).toBeDefined()
+    const camera = new THREE.Vector3(0, .15, 9)
+    for (const { position, compatibleSpecies } of perches) {
+      expect(compatibleSpecies).toEqual(['tailspot-blenny'])
+      const center = new THREE.Vector3().copy(position)
+      const down = new THREE.Raycaster(center.clone(), new THREE.Vector3(0, -1, 0), 0, .10)
+      expect(down.intersectObject(arch, true)[0]?.distance).toBeCloseTo(.09)
+      const sight = new THREE.Raycaster(camera, center.clone().sub(camera).normalize(), 0, camera.distanceTo(center) - .025)
+      expect(sight.intersectObjects([arch, ...foundations.map(island => island.reef)], true)).toHaveLength(0)
+      expect(query(position, position, MESH_NAVIGATION_COLLISION_RADIUS_M, MESH_NAVIGATION_MOVEMENT_BUDGET).status).toBe('clear')
+    }
+    expect(measureRockPerches(arch, hints, water, () => 0, query)).toEqual([])
+    const backingBounds = createRockFallbackObstacles(backing, 'moray-cave-backing')
+    const archCoralBounds = createMountedCoralFallbackObstacles(assembly.mountedCorals, islandId)
+    if (backingBounds.status !== 'ready') throw new Error(backingBounds.reason)
+    if (archCoralBounds.status !== 'ready') throw new Error(archCoralBounds.reason)
+    const obstacles: SolidObstacleVolume[] = [
+      ...foundations.flatMap(island => island.fallbackObstacles),
+      ...fallback.obstacles, ...archCoralBounds.obstacles, ...backingBounds.obstacles,
+    ]
+    const anchors = [
+      ...foundations.flatMap(({ reef, perchHints }) => measureRockPerches(reef, perchHints, water, maxAbsXAtDepth, query)),
+      ...perches,
+    ]
+    const configuredPeers = [
+      { id: 'archive', fishId: 'snowflake-moray-eel' },
+      { id: 'google', fishId: 'blue-green-chromis' },
+      { id: 'github', fishId: 'yellow-watchman-goby' },
+      { id: 'wikipedia', fishId: 'lyretail-anthias' },
+    ]
+    function spawnServiceFish(service: { id: string; fishId: string }) {
+      const clearance = fishClearanceRadius(service.fishId)
+      const slot = fishSpawnSlotsForServices([...configuredPeers, service]).get(service.id)
+      const preference = fishSpawnPreference(service.id, service.fishId, water, clearance, slot, maxAbsXAtDepth)!
+      const range = evaluateTieredVerticalDepthRange(service.fishId, water, clearance)?.worldYRange
+      const spawn = findSafeFishSpawn(preference.position, water, obstacles, clearance, [], undefined, undefined, range, maxAbsXAtDepth)!
+      const initialYaw = findSafeFishHeading(spawn, preference.yaw, water, obstacles, clearance, maxAbsXAtDepth)
+      expect(initialYaw).toBeDefined()
+      expect(spawn.z).toBeGreaterThan(1)
+      return createSwimmingFish(service.id, service.fishId, spawn, clearance, undefined,
+        { collisionRadiusM: MESH_NAVIGATION_COLLISION_RADIUS_M, initialYaw })
+    }
+    const fish = spawnServiceFish({ id: 'blenny-review', fishId: 'tailspot-blenny' })
+    const habitat = { bounds: water, maxAbsXAtDepth, obstacles, anchors, meshNavigation: collision.meshNavigation }
+    const settledPose = () => anchors.some(({ position }) => Math.hypot(
+      fish.position.x - position.x, fish.position.y - position.y - .02, fish.position.z - position.z) < .02)
+      && fish.pitch > .08 && fish.behavior.navigationOutcome === 'arrived' && fish.waypoint >= fish.route.length
+    const simFrames = 40 * 30
+    const stableFrames = 6 * 30
+    let settledYaw: number | undefined
+    for (let n = 0; n < simFrames; n++) {
+      const previous = { ...fish.position }
+      stepSwimmingFish(fish, habitat, 1 / 30)
+      expect(query(previous, fish.position, MESH_NAVIGATION_COLLISION_RADIUS_M, MESH_NAVIGATION_MOVEMENT_BUDGET).status).toBe('clear')
+      if (n >= simFrames - stableFrames) {
+        expect(settledPose(), `perch pose at frame ${n}`).toBe(true)
+        settledYaw ??= fish.yaw
+        expect(fish.yaw).toBeCloseTo(settledYaw)
+      }
+    }
+    const hosts = foundations.flatMap(({ mountedCorals, islandId }) => mountedAnemoneHosts(mountedCorals, islandId))
+    expect(hosts).toHaveLength(2)
+    const clownfish = spawnServiceFish({ id: 'host-clown', fishId: 'ocellaris-clownfish' })
+    const residentQuery = collision.meshNavigation.queryCapsuleForSpecies!['ocellaris-clownfish']
+    const homeHabitat = { ...habitat, anchors: [...anchors, ...hosts] }
+    expect(hosts.every(host => distance(clownfish.position, host.position) > 2)).toBe(true)
+    let firstHost: P | undefined
+    const statesOnApproach = new Set<string>()
+    const settledHeights: number[] = []
+    for (let frame = 0; frame < 40 / SIMULATION_STEP_SECONDS; frame++) {
+      const previous = { ...clownfish.position }
+      stepSwimmingFish(clownfish, homeHabitat, SIMULATION_STEP_SECONDS)
+      expect(residentQuery(previous, clownfish.position, MESH_NAVIGATION_COLLISION_RADIUS_M, MESH_NAVIGATION_MOVEMENT_BUDGET).status).toBe('clear')
+      if (clownfish.navigationAnchor === 'hostAnemone' && clownfish.waypoint < clownfish.route.length) {
+        const destination = clownfish.route.at(-1)!
+        firstHost ??= { ...destination }
+        statesOnApproach.add(clownfish.behavior.state)
+        expect(distance(destination, firstHost), `host switched at frame ${frame}`).toBeLessThan(1e-6)
+      }
+      if (frame >= 34 / SIMULATION_STEP_SECONDS) {
+        expect(firstHost).toBeDefined()
+        expect(distance(clownfish.position, firstHost!)).toBeLessThan(.35)
+        expect(clownfish.waypoint).toBeGreaterThanOrEqual(clownfish.route.length)
+        settledHeights.push(clownfish.position.y)
+      }
+    }
+    expect(statesOnApproach).toEqual(new Set(['swim', 'idle']))
+    expect(Math.max(...settledHeights) - Math.min(...settledHeights)).toBeGreaterThan(.015)
+    const budget = { ...MESH_NAVIGATION_MOVEMENT_BUDGET }
+    const center = new THREE.Vector3().copy(min).lerp(max, 0.5)
+    expect(query(center, center, 0, budget)).toMatchObject({ status: 'blocked', reason: 'coral-envelope' })
+  }, 20_000)
+
+  it('places the authored talus along the foundation feet below swimming water', async () => {
+    const { scene } = await loadActualGlb(readFileSync(new URL(RUBBLE_TALUS_URL)))
+    const rubble = createRubbleTalusGroundingAprons(scene, false)
+    const foundations = await Promise.all(reefPlacementsForViewport(false).map(async placement => {
+      const { scene: reef } = await loadActualGlb(readFileSync(new URL(LIVE_ROCK_ISLAND_URLS[placement.islandKind])))
+      assembleCoralsOnRockSockets(reef, new Map(), [], { foundationHeightScale: placement.foundationHeightScale })
+      reef.position.copy(placement.position)
+      reef.scale.setScalar(placement.uniformScale)
+      reef.rotation.y = placement.yaw
+      reef.updateMatrixWorld(true)
+      return reef
+    }))
+    const leftCaveStart = foundations[0]!.localToWorld(new THREE.Vector3(-.025, .04, -.36))
+    const leftCaveEnd = foundations[0]!.localToWorld(new THREE.Vector3(-.025, .04, .36))
+    const moray = resolveSnowflakeMorayResidence(reefPlacementsForViewport(false))!
+    const overviewEye = p(DEFAULT_CAMERA_ZOOM_STATE.targetX, DEFAULT_CAMERA_ZOOM_STATE.targetY,
+      DEFAULT_CAMERA_ZOOM_STATE.targetZ + DEFAULT_CAMERA_ZOOM_STATE.distance)
+    for (const [index, child] of rubble.children.entries()) {
+      const bounds = new THREE.Box3().setFromObject(child, true)
+      const sandY = evaluateAragoniteSandWorldY(child.position.x, child.position.z)
+      if (index < 4) {
+        const ray = new THREE.Raycaster(new THREE.Vector3(child.position.x, -2.65, 2), new THREE.Vector3(0, 0, -1))
+        const hit = ray.intersectObject(foundations[Math.floor(index / 2)]!, true)[0]
+        expect(hit?.point.z).toBeGreaterThan(bounds.min.z)
+        expect(hit?.point.z).toBeLessThan(bounds.max.z)
+      }
+      expect(bounds.max.y).toBeLessThan(AQUARIUM_WATER_BOUNDS.min.y)
+      expect(segmentIntersectsInflatedBox(leftCaveStart, leftCaveEnd, bounds, MESH_NAVIGATION_COLLISION_RADIUS_M)).toBe(false)
+      expect(segmentIntersectsInflatedBox(moray.headAxisStart, moray.headAxisEnd, bounds, SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M)).toBe(false)
+      expect(segmentIntersectsInflatedBox(overviewEye, moray.headPosition, bounds, .025)).toBe(false)
+      expect(bounds.min.y).toBeLessThan(sandY)
+      expect(bounds.max.y).toBeGreaterThan(sandY)
+    }
+  })
 })

@@ -51,6 +51,27 @@ describe('shaft render pass compositing and recovery', () => {
     originalTarget.dispose()
   })
 
+  it('clips the integration interval to the visible glass volume before taking samples', () => {
+    const { renderer, originalTarget, draws } = passFixture()
+    const pass = new RaymarchedShaftPass(renderer as unknown as THREE.WebGLRenderer)
+    pass.renderShafts()
+    const march = (draws[0].scene.children[0] as THREE.Mesh).material as THREE.ShaderMaterial
+    const min = march.uniforms.uWaterMin.value as THREE.Vector3
+    const max = march.uniforms.uWaterMax.value as THREE.Vector3
+    expect(min.toArray()).toEqual([-6, -2.8, -5.48])
+    expect(max.toArray()).toEqual([6, 4.4, 2.84])
+    pass.setWaterLayout(true, 3.75)
+    expect(min.toArray()).toEqual([-2.3, -2.8, -5.48])
+    expect(max.toArray()).toEqual([2.3, 3.75, 2.84])
+    const shader = march.fragmentShader
+    expect(shader).toContain('max(nearT.x, max(nearT.y, nearT.z))')
+    expect(shader).toContain('min(length(worldPos - uCameraPos), min(farT.x, min(farT.y, farT.z)))')
+    expect(shader.indexOf('if (exitT <= entryT)')).toBeLessThan(shader.indexOf('float stepLen = rayLen'))
+    expect(shader).not.toContain('if (p.y >')
+    pass.dispose()
+    originalTarget.dispose()
+  })
+
   it('restores scene visibility, override material and render target when depth rendering fails', () => {
     const { renderer, originalTarget } = passFixture()
     const visible = new THREE.Object3D(), alreadyHidden = new THREE.Object3D()

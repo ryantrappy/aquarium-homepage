@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@root'
 created_date: '2026-11-08T20:07:00Z'
-updated_date: '2026-11-15 15:54'
+updated_date: '2026-11-29 21:35'
 labels:
   - behavior
   - navigation
@@ -24,6 +24,7 @@ references:
 documentation:
   - docs/fish-behavior-design.md
   - docs/habitat-navigation-core-contract.md
+  - docs/asset-evidence/aq82/clownfish-host-20261129/README.md
 priority: '2'
 type: enhancement
 ordinal: 89000
@@ -61,6 +62,12 @@ Separate rigid calcified collision cores (live rock and stony coral bases/stalks
 Root current-source alignment: existing typed coral interactions are implemented, but habitat generation still uses canonical socket coordinates even though runtime mounts now use different reef-full-model exports. Derive a copied island-local socket-position map from actual assembled rock nodes, pass it explicitly to habitat derivation, and use it for coral-base bounds and socket anchors. Preserve canonical defaults for historical/offline callers; an explicit runtime map must not fall back to stale coordinates for missing entries. Keep species compatibility, conservative clearance, placement and navigation contracts. Validate nested/transformed socket extraction, updated runtime nodes, missing/duplicate/nonfinite handling, actual GLB-backed differences and focused controller/reef tests. Full animated clearance/permeability art gates stay open.
 
 Refined current-source approach: copy origins from AssembledCoralBinding.root.position after actual mount offsets, rather than independently reconstructing socket node transforms. Mounted roots are direct children of the reef and are the renderer truth, so nested socket transforms or future authored changes cannot make habitat disagree with the placement actually used. New optional mounted-origins input is explicit and fail-closed for missing/duplicate/nonfinite mounted entries, with no stale canonical fallback; historical callers that omit it retain canonical defaults. Preserve front stand-off/lifts/species profiles and use offsets exactly once. Validate mount-origin maps are copied, transformed parent does not double-apply, and actual runtime GLB socket differences flow through to anchors/rigid-base origins. Nested export anatomy itself is not newly certified by this alignment.
+
+Trace the legacy rock-perch targets against the current rendered foundations and coral envelopes. Publish a measured approach only where a real supporting ledge and a collision-checked path are available.
+
+Replay a normal service-bound clownfish on the current default reef. Measure approach and settled residence, sample the live crown and safe corridor, and check body picking at the settled position. If the fish is held away from the crown, compare a targeted route or hold correction against the exact mounted geometry.
+
+The live default replay switches between two reachable host destinations on behavior-generation changes. Extend existing valid-route retention to host approaches when the compatible mounted destination still exists, then verify a complete normal-spawn approach in the exact reef and a native settled click.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -73,4 +80,10 @@ Luna bounded implementation/Root integration: snapshotMountedCoralOrigins copies
 Root final exact-source6be5dcc handoff: all755tests/66files,75focusedtests/4files, typecheck14scripts and productionbuild pass. Native1440x900/402x874DPR1 ready snapshots/PNGs under docs/asset-evidence/aq82/current-origins-20261113/ retain11inhabitants and8phone native targets>=44px, allwithinviewport; recovered phone browser log has zero captured warnings/errors. Laptop capture preceded browser-session disconnect; recovered phone capture uses sameexact6be5dcc source. Input socket delta audit is explicitly not sampled runtime anchor poses. Main map alignment/offset/transform/failure behavior reviewed, but fullAC2includes measuredislandfeatures andAC3/4/5requirevisiblepermeability/nesting/animatedclearance, which remainopen. Existing front stand-off/lifts/clamps retained. No model/Blender edits or asset promotion by Root.
 
 2026-11-15 active-only verification: confirmed existing Root/Luna mounted-origin implementation is present and wired from actual AssembledCoralBinding.root.position into instantiateModularReefHabitat; explicit runtime origin maps reject missing/duplicate/nonfinite entries and do not fall back to canonical reports. Focused reef-assembly, reef-mesh-navigation, habitat-anchor-interactions, motion, and aquarium-lifecycle suites pass 158/158, covering runtime GLB offset propagation, base bounds, typed anchors, compatibility, motion, safe positions and both requested viewport fixtures. Existing Root evidence is source-pinned to 6be5dcc; it still leaves full coral permeability/nesting, measured island features, animated clearance, visual acceptance and AC5 service-link/picking gates open. No implementation or model changes made; keep Root review and all open criteria pending.
+
+Root verified handoff: the default layout treats the old rockPerch coordinates as search hints. The runtime publishes a tailspot-blenny perch only after raycasts find a supporting rock footprint and the assembled rock/coral capsule query clears an approach. The saved center arch provides a camera-visible shoulder in the 1440×900 layout. The live preview loaded the configured blenny and link without browser warnings. The full reef fixture verifies a head-up hold from local approach water with clear swept probe movement. A separate long run from the front-water spawn did not hold at the arch within its test window. The portrait layout, full animated body contact, general coral interactions and remaining acceptance criteria stay open.
+
+Root verified the wide default blenny from the normal spawn. The fish retains its current ledge route across idle/swim, uses its authored dart-speed limit during travel, and ends the approach within 0.10 m only when final motion clears. The existing fish is relocated on mesh activation if its planner-side lateral margin fails. Current full-reef integration verifies every segment with the 0.04 m runtime probe and a stable head-up hold. At 1440×900 the live blenny held the arch shoulder and a body click opened its inspect card and example service. Evidence in docs/asset-evidence/aq82/blenny-perch-20261127. Portrait perches, animated-body clearance and the broader coral interactions remain open.
+
+Root 2026-11-29 reproduced a normal-spawn clownfish changing between the two mounted hosts at idle/swim transitions. It now retains its compatible route while the destination remains valid. The regression failed at frame 131 before the change and passed a complete 40-second exact-reef run afterward. Every segment clears the runtime 0.04-unit probe. The native 1440×900 fish settles at the left tentacle crown and remains within 0.262 units of its host in 55 sampled frames. Clicking the body opened its inspect card and example service link. All 156 focused checks and 1,119 total checks, typecheck and build passed. Broader interaction, full animated clearance, and portrait acceptance stay open.
 <!-- SECTION:NOTES:END -->
