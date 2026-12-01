@@ -12,7 +12,7 @@ import * as THREE from 'three'
  *
  * Current display and fixture values live in aquarium.ts and
  * `DEFAULT_AQUARIUM_OPTICS_CONFIG` (`underwater-optics.ts`): ACES exposure
- * 0.80, hemisphere intensity 0.22, key 2.1, fill 0.95, and rim 0.28.
+ * 0.85, hemisphere intensity 0.50, key 2.1, fill 0.95, and rim 0.28.
  * Key/fill are resolved from the optics config, which also feeds the
  * caustic-light controller. Two-viewport exposure review remains a separate
  * visual acceptance gate.
@@ -41,8 +41,8 @@ export const AQUARIUM_ENVIRONMENT_PANEL_COLORS = {
 export const ENVIRONMENT_MAP_INTENSITY = {
   fish: 0.55,
   // Lift shadowed branches and vertical rock faces with indirect light.
-  reef: 0.70,
-  sand: 0.2,
+  reef: 0.88,
+  sand: 0.36,
   waterSurface: 0.9,
   // Preserve the graded blue rear water after explicit binding makes this role effective.
   backdrop: 0.65,
@@ -131,9 +131,9 @@ export function buildAquariumEnvironmentScene(): THREE.Scene {
   addPanel('aquarium-environment-fill-panel', AQUARIUM_ENVIRONMENT_PANEL_COLORS.fill, 5, 3.5, 2, [-3, 6, 2], Math.PI / 2)
   addPanel('aquarium-environment-rim-panel', AQUARIUM_ENVIRONMENT_PANEL_COLORS.rim, 3, 5, 1.2, [0, 5, -4], Math.PI / 2)
 
-  // Dim warm-ivory disc below as sand bounce.
+  // Warm-ivory disc below acting as sunlit aragonite sand bounce for overhangs and lower corals.
   const sandMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })
-  sandMaterial.color.set(AQUARIUM_ENVIRONMENT_PANEL_COLORS.sandBounce).multiplyScalar(0.35)
+  sandMaterial.color.set(AQUARIUM_ENVIRONMENT_PANEL_COLORS.sandBounce).multiplyScalar(1.05)
   const sandDisc = new THREE.Mesh(new THREE.CircleGeometry(8, 32), sandMaterial)
   sandDisc.name = 'aquarium-environment-sand-bounce'
   sandDisc.position.set(0, -5, 0)

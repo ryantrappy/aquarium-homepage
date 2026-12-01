@@ -94,6 +94,8 @@ describe('aquarium PMREM environment map (AQ-71)', () => {
     const sandBounce = meshes.find(mesh => mesh.name === 'aquarium-environment-sand-bounce')
     expect(sandBounce).toBeDefined()
     expect(sandBounce!.position.y).toBeLessThan(0)
+    const sandBounceMat = sandBounce!.material as THREE.MeshBasicMaterial
+    expect(Math.max(sandBounceMat.color.r, sandBounceMat.color.g, sandBounceMat.color.b)).toBeGreaterThanOrEqual(0.7)
   })
 
   it('binds the shared borrowed PMREM and sets its intensity on standard materials only', () => {

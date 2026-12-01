@@ -166,7 +166,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   renderer.setPixelRatio(lookDevConfig ? 1 : Math.min(devicePixelRatio, 1.5))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 0.80
+  renderer.toneMappingExposure = 0.85
   renderer.shadowMap.enabled = true
   // AQ-70.4 AC #3: Variance Shadow Maps for soft reef-fixture penumbras.
   // A reef LED fixture is a wide multi-emitter source, not a single sun:
@@ -227,8 +227,8 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   if (environmentMap) scene.environment = environmentMap.texture
 
   // 3-tier reef LED lighting rig (AQ-14.2 & AQ-39):
-  // 1) Balanced sky-to-indigo-crevice HemisphereLight so overhangs & caves retain deep actinic shadow contrast
-  const hemiLight = new THREE.HemisphereLight('#3b78b8', '#080614', 0.22)
+  // 1) Balanced sunlit reef-water sky fill & aragonite sand-bounce ground fill so overhangs & caves retain blue-slate/warm-bounce contrast instead of dead black
+  const hemiLight = new THREE.HemisphereLight('#62b0ec', '#5e6f84', 0.50)
   scene.add(hemiLight)
   // 2) Crisp 14,000K overhead reef daylight key light with soft shadow map.
   // AQ-70.6 AC #2: the key/fill split is derived from the fixture
