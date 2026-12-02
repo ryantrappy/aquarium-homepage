@@ -6,13 +6,12 @@ assignee:
   - '@render-integration'
   - '@focus_review'
 created_date: '2026-11-04T14:25:00Z'
-updated_date: '2026-11-04 18:52'
+updated_date: '2026-12-02 05:12'
 labels: []
 dependencies:
   - AQ-40
 references:
   - AQ-6
-  - AQ-34
 documentation:
   - src/rendering/scene/aquarium.ts
 priority: high

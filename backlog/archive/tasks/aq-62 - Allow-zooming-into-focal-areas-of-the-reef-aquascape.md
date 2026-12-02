@@ -4,8 +4,8 @@ title: Allow zooming into focal areas of the reef aquascape
 status: To Do
 assignee:
   - '@Luna'
-created_date: 2026-11-05 18:00
-updated_date: '2026-11-08T20:08:00Z'
+created_date: '2026-11-05 18:00'
+updated_date: '2026-12-02 05:12'
 labels:
   - ui
   - rendering
@@ -46,3 +46,13 @@ The current aquarium scene uses a fixed front-on perspective of the full tank vo
 - [ ] #1 Root agent reviews the completed work before the task is marked Done.
 - [ ] #2 Implementation follows project policy: default to Luna with high reasoning effort for routine work; root may choose a stronger model for demanding tasks.
 <!-- DOD:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: @root
+created: 2026-12-02 05:12
+---
+2026-12-01 backlog disposition: The user dropped direct focal zoom into coral and reef structures. The completed fish-inspection camera in AQ-100 remains the supported zoom feature.
+---
+<!-- COMMENTS:END -->

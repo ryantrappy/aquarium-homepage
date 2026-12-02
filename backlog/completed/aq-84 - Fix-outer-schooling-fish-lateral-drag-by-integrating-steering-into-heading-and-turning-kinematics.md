@@ -7,10 +7,9 @@ status: Done
 assignee:
   - '@root'
 created_date: '2026-11-08 20:43'
-updated_date: '2026-11-12 06:07'
+updated_date: '2026-12-02 05:12'
 labels: []
-dependencies:
-  - AQ-41
+dependencies: []
 references:
   - src/rendering/scene/motion.ts
   - src/rendering/scene/schooling-navigation.ts

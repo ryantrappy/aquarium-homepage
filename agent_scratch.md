@@ -284,3 +284,7 @@
 ### 2026-12-01 — Coral modeling plan review
 
 Root reviewed the retained entries. Local asset preservation, Blender persistence and laptop review are current policy. Saved art, lighting and cleanup milestones are actioned as recorded. Earlier branch and work-order instructions are superseded. The AQ-70.11 plan is actioned. Blender revisions and outstanding visual, geometry and performance gates are pending. Start with the left flowing torch using the [modeling plan](docs/coral-blender-modeling-plan.md).
+
+### 2026-12-01 — Backlog consolidation review
+
+*Root reviewed the retained entries. Local delivery, asset preservation and laptop-only review remain current policy. The modeling plan and user cleanup decisions are actioned. The torch revision and consolidated acceptance checks remain pending on their successor tasks.*

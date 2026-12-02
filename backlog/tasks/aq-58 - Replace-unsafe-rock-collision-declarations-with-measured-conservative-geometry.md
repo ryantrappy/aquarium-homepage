@@ -5,14 +5,13 @@ status: In Progress
 assignee:
   - '@root'
 created_date: '2026-11-05 03:13'
-updated_date: '2026-11-22 03:59'
+updated_date: '2026-12-02 05:12'
 labels:
   - modeling
   - validation
 dependencies: []
 references:
   - /tmp/aq-asset-review-20261104/independent-asset-report.json
-  - AQ-14.3
   - src/rendering/modeling/package_modular_corals.mjs
   - docs/asset-evidence/aq57/independent-asset-report.json
   - src/simulation/mesh-collision.ts
@@ -36,6 +35,7 @@ Independent exact-export audit of left rock SHA 2f90be064f3f5b15291dffd25a3ea00e
 - [ ] #1 Collision representation conservatively covers exact exported solid rock including sloped cave walls and exposes a measured safe passage with fish-radius clearance; tests include the known under-covered vertex.
 - [x] #2 Evidence pins source hash and documents method/resolution and both coverage and pass-through checks; metadata is absent/unavailable until validation passes.
 - [ ] #3 Root reviews collision and actual-mesh routing/occlusion evidence before modular scene promotion, with original visual geometry preserved unless a coordinated functional change is required.
+- [ ] #4 Pin runtime collision data to the actual assembled reef exports and verify natural animated routes through the cave and in front of and behind the rock and coral. In the live scene, solid geometry suppresses occluded fish labels and click targets while visible fish retain their correct native service links.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -134,6 +134,8 @@ Root body-clearance review. Added a bounded continuous capsule sweep for linearl
 Root continuous-sweep review 2026-11-21. Linear subdivision now uses the longest endpoint travel rather than the body's length, with an exact single-capsule sweep for a translating sphere. The rigid API accounts for a translating center plus a fixed-length shortest orientation arc under the shared collision budget. Tests cover off-midpoint travel in both directions and contact on a turn arc missed by linear endpoint chords. The source-pinned left assembly still distinguishes the 0.04 probe from the blue tang clip envelope at the cave, and the tang's clip envelope clears a translating quarter-turn in the front lane. Clownfish and right moray checks also pass. Runtime overlay bounds and use of these queries in live navigation remain open.
 
 Root review 2026-11-21: verified the clean clip reset on all 16 mapped swimmers, and measured render-scale clip, turn and analytic flex envelopes for 15. The yellow tang needs multi-mesh support. The exact wide-left reef reports coral-envelope overlap for the blue tang front quarter-turn and clownfish host approach with the combined radii, so live routing retains its existing probes. Source hashes, radii and reproduction are in docs/asset-evidence/aq58/runtime-fish-envelopes.json and 3d-collision-review.md. All 1,073 tests, typecheck and production build pass. AC1 and AC3 remain open.
+
+2026-12-01 consolidation: owns the exact-geometry clearance and occlusion work from AQ-14.3, AQ-14.4 and AQ-34. Keep the known under-coverage fixture and whole-body navigation review.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -5,20 +5,18 @@ status: In Progress
 assignee:
   - '@root'
 created_date: '2026-11-08'
-updated_date: '2026-11-21 01:51'
+updated_date: '2026-12-02 05:12'
 labels:
   - optics
   - photorealism
   - rendering
 dependencies:
   - AQ-39
-  - AQ-14.6
   - AQ-70.6
 references:
   - src/rendering/scene/underwater-optics.ts
   - src/rendering/scene/aquarium.ts
   - AQ-39
-  - AQ-14.6
   - AQ-70.6
   - docs/asset-evidence/aq86/compositing-20261112/review.json
 documentation:
@@ -73,4 +71,6 @@ Root final exact-source219e3da two-size review: native before/after PNGs and rea
 2026-11-15 active-only verification: existing shaft materials/offscreen pass already implement premultiplied ONE/ONE additive compositing and restore renderer state; light-shafts.test.ts plus underwater-optics.test.ts pass 28/28, and the recently run aquarium-lifecycle suite passes 46/46 including full-height haze/shaft planes. AC4 rear-seam softening remains checked with saved 1440x900/402x874 evidence. Existing AQ86 capture sets are source-pinned to older commits (35581ed and 219e3da), so they are not current-source visual acceptance; no browser/GPU frame-time measurement was available. Keep AC1/2/3/5 and Root DoD open; no code or scene values changed.
 
 Root laptop review 2026-11-20. Extended the high-tier raymarched shaft falloff from the shared surface height and maintained a smooth floor cutoff. Midpoint samples eliminated the visible diagonal dither pattern exposed by the brighter trial. The ray bounds, occluder pre-pass, sample count and render-target size remain unchanged. Compared with docs/asset-evidence/aq87/anchor-depth-review/laptop.png at the same scene pose, the upper clear-water rectangle (520,115)-(815,290) gains mean RGB 2.85/4.01/6.28 encoded values, with blue peak change 17. The inspected lower arch and foreground sand rectangles are pixel-identical. Two adjacent 1/60 s phase comparisons in the upper rectangle have blue mean differences 0.414 and 0.419, with maxima 3. Current 1440×900 DPR 1 capture docs/asset-evidence/aq86/surface-shaft-depth-review/laptop.png shows 12 inhabitants with no failed assets or browser warnings or errors. Both captures include concurrent sand and glass styling. Checked AC3 for the depth-occluded shaft adjustment and clear foreground. Keep the full temporal/visibility, haze and frame-time criteria open.
+
+2026-12-01 consolidation: apply AC 3’s backdrop composition coordination to AQ-70.13, the successor to AQ-14.6. The existing scene supplies the baseline for haze and shaft review.
 <!-- SECTION:NOTES:END -->

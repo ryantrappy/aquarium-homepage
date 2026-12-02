@@ -5,12 +5,11 @@ status: In Progress
 assignee:
   - '@gemini'
 created_date: '2026-11-05 03:13'
-updated_date: '2026-11-21 01:35'
+updated_date: '2026-12-02 05:12'
 labels:
   - modeling
 dependencies: []
 references:
-  - AQ-14.3
   - src/rendering/modeling/build_live_rock_islands.py
   - design/reef-control-v2-preview.png
   - /tmp/aq-asset-review-20261104/left-exact-front.png
@@ -34,7 +33,8 @@ Root inspected exact packaged left front/oblique snapshots (SHA 2f90be064f3f5b15
 <!-- AC:BEGIN -->
 - [ ] #1 Hash-matched neutral front/oblique/sand-contact renders show irregular natural rock massing and porous carbonate/coralline detail without repeated flat sheet silhouettes, wavy texture stretching or wallpaper projection.
 - [ ] #2 Updated geometry keeps a measured real cave, grounded base and independently passing available mounts; source/export hashes and actual dimensions remain consistent.
-- [ ] #3 Root accepts exact-export renders against the sharp front-on reef-tank reference before AQ14.3 or runtime assembly is approved.
+- [ ] #3 Root accepts the exact foundation exports against the sharp front-on reef reference before promotion into the AQ-70.13 aquascape.
+- [ ] #4 Foundation assets are separate from their coral colonies, export in canonical meters with glTF Y-up and applied root scale, and record source rights, reproduction steps, hashes, dimensions, topology, budget and validator results. Named SPS crest, plate ledge, LPS mid, anemone crevice and brain apron sockets record transforms and measured footprint support. Porous rock and coralline material data export with explicit contact AO semantics.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -92,6 +92,8 @@ The study generator ends after rendering Cycles and saving the native file. It d
 Corrected study figures from direct GLB inspection: 92,160 indices produce 30,720 triangles; 15,902 POSITION vertices. The sidecar count of 15,360 is polygons, not triangles. The study GLB SHA-256 is 1967aee06bd40aa6f5d4d409568fe062641af19c62442a41d916abedfcc4afc8. Generator Cycles material uses render-time displacement, while GLB uses baked base color, normal and roughness maps with no glTF displacement extension. Its independently exported relief is uncalibrated.
 
 Root asset audit 2026-11-20. The rock study environment named felsen_labyrinth_1k.hdr is 512×256 Radiance RGBE, SHA-256 9cd39f9fcaef7b03bcaf3fc5794da378260f45217680fd04c14006ae8d549dc8. The study generator synthesizes sky, ground and sun pixels locally and packs the result into its Blender World. No runtime caller was found. The name does not establish an external photo source. Retain the generated HDR as study evidence and keep the aquarium’s existing generated PMREM. The study rock still needs mounting, contact and cave-clearance evidence before promotion.
+
+2026-12-01 consolidation: owns remaining foundation authoring, material and socket validation from AQ-14.3. AQ-58 covers collision and AQ-70.13 covers assembly and live composition.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

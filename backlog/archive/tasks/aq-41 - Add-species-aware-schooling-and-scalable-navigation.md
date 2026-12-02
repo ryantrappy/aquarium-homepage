@@ -5,11 +5,10 @@ status: To Do
 assignee:
   - '@Luna'
 created_date: '2026-11-03 12:33'
-updated_date: '2026-11-12 14:08'
+updated_date: '2026-12-02 05:12'
 labels: []
 dependencies:
   - AQ-12
-  - AQ-34
   - AQ-35
 references:
   - docs/gemini_planning.md
@@ -73,5 +72,11 @@ author: @root
 created: 2026-11-12 05:37
 ---
 Root review 2026-11-11: Returned to To Do. AC2 lacks current rendered benchmarks at both target viewports. Existing CPU steering benchmarks for 12/13/30 fish and a 5ms helper threshold do not establish viewport-specific rendering limits/fallback. Focused motion/link suites pass 107 tests.
+---
+
+author: @root
+created: 2026-12-02 05:12
+---
+2026-12-01 backlog disposition: Retired on user direction. The separate schooling review and benchmarking are no longer required. Current runtime performance work remains in AQ-76.
 ---
 <!-- COMMENTS:END -->

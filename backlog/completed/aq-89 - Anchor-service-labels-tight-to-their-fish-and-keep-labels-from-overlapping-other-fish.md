@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@root'
 created_date: '2026-11-08'
-updated_date: '2026-11-14 20:19'
+updated_date: '2026-12-02 05:12'
 labels:
   - accessibility
   - photorealism
@@ -15,7 +15,6 @@ labels:
 dependencies:
   - AQ-13
   - AQ-70.14
-  - AQ-34
 references:
   - src/rendering/scene/aquarium.ts
   - src/rendering/scene/fish-link-projection.ts

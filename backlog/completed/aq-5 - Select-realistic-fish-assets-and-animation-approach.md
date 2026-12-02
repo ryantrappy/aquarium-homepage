@@ -5,19 +5,18 @@ status: Done
 assignee:
   - '@fish-renderer'
 created_date: '2026-11-03T04:12:00Z'
-updated_date: '2026-11-04T02:41:00Z'
+updated_date: '2026-12-02 05:12'
 labels: []
 dependencies: []
 references:
-  - https://www.fisheries.noaa.gov/species/banggai-cardinalfish/resources
+  - 'https://www.fisheries.noaa.gov/species/banggai-cardinalfish/resources'
   - >-
     https://www.montereybayaquarium.org/animals-the-ocean/animals-a-to-z/clownfish
-  - AQ-34
   - AQ-37
   - AQ-38
-  - https://playcanvas.com/
-  - https://threejs.org/
-  - https://www.babylonjs.com/
+  - 'https://playcanvas.com/'
+  - 'https://threejs.org/'
+  - 'https://www.babylonjs.com/'
 documentation:
   - docs/requirements.md
   - docs/design-principles.md

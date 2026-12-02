@@ -7,10 +7,9 @@ status: Done
 assignee:
   - '@Codex'
 created_date: '2026-11-08 21:33'
-updated_date: '2026-11-12 06:01'
+updated_date: '2026-12-02 05:12'
 labels: []
-dependencies:
-  - AQ-41
+dependencies: []
 references:
   - src/rendering/scene/schooling-navigation.ts
   - src/rendering/scene/motion.ts

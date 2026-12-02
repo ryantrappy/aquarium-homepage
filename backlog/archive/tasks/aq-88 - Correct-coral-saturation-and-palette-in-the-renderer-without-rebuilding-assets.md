@@ -5,18 +5,16 @@ status: In Progress
 assignee:
   - '@Luna'
 created_date: '2026-11-08'
-updated_date: '2026-11-15 16:06'
+updated_date: '2026-12-02 05:12'
 labels:
   - modeling
   - photorealism
   - rendering
 dependencies:
-  - AQ-42
   - AQ-70.1
 references:
   - src/rendering/scene/coral-material.ts
   - src/rendering/scene/reef-assembly.ts
-  - AQ-42
   - AQ-70.11
 documentation:
   - docs/rendering.md
@@ -60,3 +58,13 @@ Root reviewed Luna saturation-reference fix: runtime GLSL remains unchanged; CPU
 
 2026-11-15 review: verified AC #2/#3 only. `npm test -- src/rendering/scene/coral-material.test.ts src/rendering/assets/contract.test.ts src/rendering/assets/manifest-checker.test.ts --maxWorkers=1` passes 28/28; current working tree has no coral asset, socket, or manifest changes. Coral material assertions cover the AQ-88 saturation/pale-tip/highlight grade and confirm fluorescence remains mask-driven with no blanket emissive term. AC #1 and #4 remain open pending 1440x900/402x874 Root look-dev and frame-time evidence; no visual acceptance is claimed.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: @root
+created: 2026-12-02 05:12
+---
+2026-12-01 backlog disposition: Consolidated on user direction. AQ-70.11 owns the remaining renderer palette, art and frame-time review in the integrated coral pipeline.
+---
+<!-- COMMENTS:END -->

@@ -5,7 +5,7 @@ status: To Do
 assignee:
   - '@Luna'
 created_date: '2026-11-08'
-updated_date: '2026-11-14 15:07'
+updated_date: '2026-12-02 05:12'
 labels:
   - modeling
   - photorealism
@@ -59,3 +59,13 @@ Root2026-11-12 read-only candidate audit (Luna, reviewed against current URL/sca
 
 Root2026-11-14 read-only subagent audit atcbf6567: six candidate GLB and generator hashes match manifests;15contract/manifest checks pass, proving packaging only. Current runtime URLs do not select these candidates. Candidate long-axis lengths .075-.153m differ from current ~2scene-unit model assumptions, so a direct URL swap would shrink fish roughly13-27times. No per-species visual/animation comparison or Root promotion approval exists; cleanup/picking/two-size acceptance remains open. Current blue-tang generated manifest also lacks explicit override source/hash lineage. No assets/Blender/runtime changes by audit. Preserve current models; require bounded comparison, measured scale and explicit per-species Root decisions before promotion. Listed art/scale/collision dependencies remain open; no AC accepted from metadata.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: @root
+created: 2026-12-02 05:12
+---
+2026-12-01 backlog disposition: Retired on user direction. The six-candidate comparison and promotion pass is dropped. The current fish art, provenance and promotion requirements remain on AQ-70.9, AQ-70.10 and AQ-78.
+---
+<!-- COMMENTS:END -->

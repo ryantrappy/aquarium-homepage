@@ -4,12 +4,11 @@ title: Evaluate and implement aquarium-scale underwater optics
 status: To Do
 assignee:
   - '@Luna'
-created_date: 2026-11-03 12:33
-updated_date: '2026-11-13T06:06:00Z'
+created_date: '2026-11-03 12:33'
+updated_date: '2026-12-02 05:12'
 labels: []
 dependencies:
   - AQ-5
-  - AQ-34
 references:
   - docs/gemini_planning.md
   - docs/reef_aquarium_all_code.md
@@ -17,9 +16,9 @@ references:
   - src/rendering/scene/aquarium.ts
   - src/rendering/scene/underwater-optics.ts
   - src/rendering/scene/coral-material.ts
-  - https://pubmed.ncbi.nlm.nih.gov/18264420/
-  - https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0002680
-  - https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0128697
+  - 'https://pubmed.ncbi.nlm.nih.gov/18264420/'
+  - 'https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0002680'
+  - 'https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0128697'
   - >-
     https://research.engr.oregonstate.edu/parrish/index-refraction-seawater-and-freshwater-function-wavelength-and-temperature
   - AQ-103
@@ -91,6 +90,8 @@ Per `docs/open-source-asset-and-motion-research.md` §6.2:
 2026-11-08 audit: PR #7 merged DEFAULT_AQUARIUM_OPTICS_CONFIG and evaluateDepthTintedColor in src/rendering/scene/underwater-optics.ts (9 passing tests in underwater-optics.test.ts) and wired Beer-Lambert depth-tinted water column (#082d50), fog (18..36), and LED intensities into src/rendering/scene/aquarium.ts. Moved to In Progress (ready-for-review / gemini approved) awaiting Root 2-viewport visual sign-off (AC #3).
 
 2026-11-12 AQ-80 conflict resolved GO with restrained enclosure cues; heavy front-pane reflections remain prohibited. Searched docs and Backlog references for a canonical standalone tracker item #13 file and found none; no such tracker record was edited or inferred. The decision is recorded here and in AQ-80; AQ-102 carries implementation.
+
+2026-12-01 consolidation: verify optics against the existing live 3D habitat. Scene composition and future routing acceptance are governed by AQ-70.13 and AQ-58.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

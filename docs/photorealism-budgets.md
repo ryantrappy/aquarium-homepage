@@ -6,7 +6,7 @@ Status: Active
 Authority: Active Specification
 Backlog: AQ-70.3, AQ-76, AQ-106
 Owner: @Luna
-Updated: 2026-11-15
+Updated: 2026-12-01
 Upstream: docs/requirements.md, docs/asset-contract.md, docs/rendering.md
 Downstream: src/rendering/assets/budgets.ts, src/rendering/assets/budgets.test.ts
 -->
@@ -224,7 +224,7 @@ PNG — KTX2 count is 0.
 three 2048 px maps — 67,108,863 B (~64 MiB) of GPU texture memory for one
 fish, a third of the whole scene's texture memory. It is not in any
 manifest, so the automated check does not cover it; it is recorded here
-so the AQ-79 / AQ-70.9 replacement is judged against it. The proof tang
+so starter-fish replacements in AQ-70.9 can be judged against it. The proof tang
 (1,316,848 B, 1× 1024 px map, 5.33 MiB GPU) is already inside the
 hero-fish caps.
 

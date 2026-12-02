@@ -26,7 +26,9 @@ For AQ-70.11, start with the left flowing torch on `socket_lps_mid_01`. Capture 
 
 Root reviewed the 66 tasks that were open at the start of the cleanup. The hybrid-lighting research (AQ-70.7) met its research criteria. A temporary Blender 5.2.3 GLB loaded with two UV sets and intact socket metadata in Three.js. The [research report](docs/baked-lighting-spike.md) recommends a pilot. The board cleanup moved that task and 70 previously Done tasks to `backlog/completed/`.
 
-The active board has 41 To Do and 24 In Progress tasks. Pending user decisions include whether to consolidate the older reef foundation, assembly and backdrop tickets with the newer composition and habitat work, and whether to retire the original ambiance-fish design now that Settings supports explicit display-only fish. Read the open tasks before retiring any criteria. The November 15 execution limit below applied to that earlier implementation request.
+The user accepted the shipped display-only fish implementation. AQ-93 is completed after 74 focused tests passed. Direct reef zoom, the six-candidate promotion review, the splat bake experiment, and the separate blue tang and schooling tickets are retired. Fish inspection zoom remains available under AQ-100.
+
+The board now has 30 To Do and 21 In Progress tasks. AQ-59 owns the remaining foundation and socket checks, AQ-70.13 owns the scene composition and focal rock, and AQ-58 and AQ-82 own clearance, occlusion and mounted habitat anchors. Coral motion, palette and performance review moved to AQ-70.11. Sand appearance and the matched performance comparison moved to AQ-70.12. The superseded tickets remain in `backlog/archive/tasks/`. The November 15 execution limit below applied to that earlier implementation request.
 
 ## Current composition after PR 60 — 2026-11-21
 

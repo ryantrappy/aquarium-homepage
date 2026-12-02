@@ -5,7 +5,7 @@ status: To Do
 assignee:
   - '@render-integration'
 created_date: '2026-11-03T04:15:00Z'
-updated_date: '2026-11-12 05:37'
+updated_date: '2026-12-02 05:12'
 labels: []
 dependencies:
   - AQ-5
@@ -13,7 +13,6 @@ references:
   - 'https://www.fisheries.noaa.gov/species/banggai-cardinalfish/resources'
   - >-
     https://www.montereybayaquarium.org/animals-the-ocean/animals-a-to-z/clownfish
-  - AQ-34
   - AQ-35
   - AQ-36
   - docs/asset-evidence/aq12/splat-candidate-provenance.json

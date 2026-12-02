@@ -4,9 +4,9 @@
 Category: Specification / Contract
 Status: Canonical / Active
 Authority: Binding Technical Contract
-Backlog: AQ-40, AQ-14.3, AQ-42, AQ-14.4
+Backlog: AQ-40, AQ-58, AQ-59, AQ-70.11, AQ-70.13
 Owner: @asset_validation
-Updated: 2026-11-05
+Updated: 2026-12-01
 Upstream: docs/requirements.md, docs/modular-coral-and-live-rock-spec.md
 Downstream: src/rendering/assets/contract.ts, src/rendering/modeling/*.py, src/rendering/modeling/package_modular_corals.mjs
 -->
@@ -19,13 +19,13 @@ Downstream: src/rendering/assets/contract.ts, src/rendering/modeling/*.py, src/r
 > - **Backlog Reference**: `AQ-40`
 > - **Summary**: Canonical coordinate system (+Y up, meters, applied unit roots), `COLOR_0` raw linear vertex flexibility masks, and glTF extras inspection metadata contract (`reef-asset-v1`).
 
-AQ-40 defines the inspection/export contract below. It is separate from visual acceptance and does not promote the rejected fused reef scan or its cleanup variants. The existing main renderer keeps its legacy coordinates until AQ-14.4 assembles the modular tank.
+AQ-40 defines the inspection/export contract below. It is separate from visual acceptance and does not promote the rejected fused reef scan or its cleanup variants. AQ-70.13 tracks the assembled tank coordinates.
 
 ## Coordinates and scale
 
 New modular assets use **meters**, local asset origins and applied root transforms: translation `[0,0,0]`, quaternion `[0,0,0,1]`, scale `[1,1,1]`. Author in Blender Z-up; the glTF exporter converts once to **+Y-up**: Blender `(x,y,z)` becomes glTF `(x,z,-y)`. Authoring floor/ledge normal tests use Blender Z; runtime tests use Y. A socket's authoring +Z becomes exported local +Y. Do not add a second runtime axis conversion or bake the island's scene placement into its geometry.
 
-The chosen tank is a **design** size of 1.8 m wide × 0.75 m high × 0.6 m deep, not a measurement of the current scene. AQ-14.4 will migrate world bounds, camera, sand, fish sizes, clearance and navigation together. Approximately 0.15 m per legacy unit is only a migration aid; it is not the new asset unit or proof that current fish/tank dimensions are calibrated. Avoid nonuniform scaling. Author rock geometry at its intended dimensions; coral assembly may use an explicitly recorded uniform size variation.
+The chosen tank is a **design** size of 1.8 m wide × 0.75 m high × 0.6 m deep, not a measurement of the current scene. AQ-70.13 tracks world bounds, camera, sand and fish scale together with AQ-58 collision and AQ-82 habitat anchors. Approximately 0.15 m per legacy unit is only a migration aid; it is not the new asset unit or proof that current fish/tank dimensions are calibrated. Avoid nonuniform scaling. Author rock geometry at its intended dimensions; coral assembly may use an explicitly recorded uniform size variation.
 
 ## Metadata and inspection data
 
@@ -100,6 +100,6 @@ The later assembly must verify the real attachment surface and coral basal conta
 
 `collisionParts` contains unique `id`, actual `sourceMesh`, `boundsM`, and `evidence:{method:"closed-mesh-proxies-v1",geometrySha256,report}`. Author conservative parts around real closed pillars and shelves, preserving the open void; verify proxies against the actual mesh and record clearance routes in the report. An asset may declare no proxies while unreviewed, but cannot then be promoted as navigation-ready.
 
-The first core budget remains **32 AABBs for the complete assembled habitat**, not 32 per island plus 32 more per coral. The validator caps each inspection record; assembly must enforce the combined count. It does not prove that boxes conservatively cover a mesh or preserve a cave. Current `deriveReefHabitat()` fills height columns down to sand, so simply rerunning it cannot produce cave routes. AQ-34/AQ-14.4 must consume verified parts, regenerate hash-pinned assembled habitat data offline, and test fish clearance, approach/exit, reef occlusion and native targets before integration. Keep fish inflated clearance separate from the authored solid geometry.
+The first core budget remains **32 AABBs for the complete assembled habitat**, not 32 per island plus 32 more per coral. The validator caps each inspection record; assembly must enforce the combined count. It does not prove that boxes conservatively cover a mesh or preserve a cave. Current `deriveReefHabitat()` fills height columns down to sand, so simply rerunning it cannot produce cave routes. AQ-58 verifies collision against the exact hash-pinned reef geometry for AQ-70.13 and tests clearance, approach and exit paths, reef occlusion, and native targets before promotion. Keep fish inflated clearance separate from the authored solid geometry.
 
 Pipeline/bake proof, asset visual approval and scene integration remain separate gates. Root reviews the actual assets at 1440×900 and 402×874 before promotion; this contract alone completes none of the realism or roster goals.

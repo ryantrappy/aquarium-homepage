@@ -6,14 +6,13 @@ assignee:
   - '@gemini'
   - '@asset-validation'
 created_date: '2026-11-04 19:04'
-updated_date: '2026-11-05 04:22'
+updated_date: '2026-12-02 05:12'
 labels:
   - modeling
 dependencies:
   - AQ-40
   - AQ-50
 references:
-  - AQ-14.3
   - src/rendering/modeling/build_live_rock_islands.py
   - docs/asset-evidence/aq57/README.md
 documentation:

@@ -4,7 +4,7 @@
 Category: Governance / Hub
 Status: Canonical / Active
 Authority: Binding Single Source of Documentation Truth
-Backlog: AQ-61, AQ-63, AQ-65, AQ-66, AQ-64, AQ-53, AQ-60, AQ-42, AQ-106
+Backlog: AQ-61, AQ-63, AQ-65, AQ-66, AQ-64, AQ-53, AQ-60, AQ-70.11, AQ-106
 Owner: @documentation
 Updated: 2026-12-01
 Upstream: AGENTS.md, AGENT_TASKS.md, docs/requirements.md, docs/framework/DOCUMENTATION_FRAMEWORK.md
@@ -70,7 +70,7 @@ Directory of project documentation and verification evidence:
 |---|---|---|---|---|
 | [`asset-contract.md`](asset-contract.md) | **Canonical** | Binding | `AQ-40` | Canonical coordinate convention (+Y up, +Z forward, fish head -X), meter scale, `COLOR_0` raw linear masks. |
 | [Performance and delivery budgets](photorealism-budgets.md) | **Active** | Binding | `AQ-70.3`, `AQ-76`, `AQ-106` | Frame/asset/scene caps, a hash-scoped supplied-moray PNG exception, and distinct quality-recovery policy; historical totals are dated measurements. |
-| [`modular-coral-and-live-rock-spec.md`](modular-coral-and-live-rock-spec.md) | **Canonical** | Binding | `AQ-14.3`, `AQ-42` | Technical specification for 8 modular coral archetypes and 2 live-rock foundations (left cave, right shelf). |
+| [`modular-coral-and-live-rock-spec.md`](modular-coral-and-live-rock-spec.md) | **Canonical** | Binding | `AQ-59`, `AQ-70.11`, `AQ-70.13` | Technical specification for 8 modular coral archetypes and 2 live-rock foundations (left cave, right shelf). |
 | [`behavior-runtime-contract.md`](behavior-runtime-contract.md) | **Canonical** | Binding | `AQ-44` | Engine-independent behavior state machine (swim, hover, dart, feed, rest, school, avoid, burst). |
 | [`habitat-navigation-core-contract.md`](habitat-navigation-core-contract.md) | **Canonical** | Binding | `AQ-45` | Navigation contracts: spatial zones (open water, crevice, cave, substrate), waypoint steering, boundary clamps. |
 | [`fish-scale-reference.md`](fish-scale-reference.md) | **Canonical** | Binding | `AQ-60`, `AQ-106` | Biological references and render targets for 16 standard reef fish plus the AQ-106 partial moray service species (parsed by `fish-scale.test.ts`). |
@@ -134,7 +134,7 @@ Directory of project documentation and verification evidence:
 | [AQ-70.11 antler coral and taller crest](asset-evidence/aq70-11/antler-20261113/README.md) | **Active** | Evidentiary | AQ-70.11, AQ-70.13 | Saved original branching colony, authored PBR integration and native vertical-fill review; broader archetypes, scale, clearance and art remain open. |
 | [AQ-94 supported arch growth](asset-evidence/aq94/arch-growth-20261113/README.md) | **Active** | Evidentiary | AQ-94 | Four measured native sockets, reused coral growth, authored-rock preservation and conservative coral bounds; final reef art/library open. |
 | [AQ-94 central arch review](asset-evidence/aq94/central-arch-20261113/README.md) | **Active** | Evidentiary | AQ-94 | Saved packed custom arch, isolated reef sync, actual geometry passage tests and native two-size composition; full modular library/art open. |
-| [AQ-42 displaced bounds review](asset-evidence/aq42/displacement-bounds-review.json) | **Active** | Evidentiary | AQ-42 | Continuous shader extrema, actual eight-asset audit and camera/shadow frustum regressions; final art/scene acceptance remains open. |
+| [AQ-42 displaced bounds review](asset-evidence/aq42/displacement-bounds-review.json) | **Active** | Evidentiary | AQ-42 | Continuous shader extrema, actual eight-asset audit and camera/shadow frustum regressions; remaining art and scene acceptance is tracked in AQ-70.11. |
 | [AQ-53 raw-mask runtime proof](asset-evidence/aq53/review.json) | **Complete** | Evidentiary | AQ-53 | Exact eight-coral raw masks, indexed pinned bases and shared surface/depth runtime curve; actual GPU motion and pause checks. |
 | [AQ-60 natural initial spread](asset-evidence/aq60/spawn-review.json) | **Active** | Evidentiary | AQ-60 | Root native starting composition, safe headings/movement and survivor-state checks; broader scale task remains open. |
 | [AQ-64 state preservation proof](asset-evidence/aq64/review.json) | **Complete** | Evidentiary | AQ-64 | Actual controller identity/resource tests and native edit/add/remove/reorder continuity at both target sizes. |

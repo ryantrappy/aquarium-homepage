@@ -5,13 +5,12 @@ status: Done
 assignee:
   - '@Luna'
 created_date: '2026-11-08'
-updated_date: '2026-11-13 00:25'
+updated_date: '2026-12-02 05:12'
 labels:
   - optics
   - rendering
 dependencies:
   - AQ-39
-  - AQ-14.6
 references:
   - src/rendering/scene/underwater-optics.ts
   - src/rendering/scene/aquarium.ts

@@ -5,17 +5,15 @@ status: Done
 assignee:
   - '@Luna'
 created_date: '2026-11-03T12:38:00Z'
-updated_date: '2026-11-13 00:14'
+updated_date: '2026-12-02 05:12'
 labels: []
 dependencies:
   - AQ-12
-  - AQ-34
   - AQ-35
 references:
   - docs/fish-behavior-design.md
   - AQ-12
   - AQ-13
-  - AQ-34
   - AQ-35
 documentation:
   - docs/fish-behavior-design.md

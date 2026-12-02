@@ -7,7 +7,7 @@ status: To Do
 assignee:
   - '@Luna'
 created_date: '2026-11-03 04:37'
-updated_date: '2026-11-12 05:50'
+updated_date: '2026-12-02 05:12'
 labels:
   - reef-fish
   - animation
@@ -15,7 +15,6 @@ dependencies:
   - AQ-12
 references:
   - 'https://aquarium.org/animals/blue-green-chromis/'
-  - AQ-41
   - 'https://www.youtube.com/watch?v=5PkiUZdKrSY&t=5s'
   - 'https://www.youtube.com/watch?v=Ig9cTBsg2CI&t=0s'
 documentation:

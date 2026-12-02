@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@Luna'
 created_date: '2026-11-11 04:55'
-updated_date: '2026-11-12 01:54'
+updated_date: '2026-12-02 05:12'
 labels:
   - corals
   - shaders
@@ -18,7 +18,6 @@ references:
   - src/rendering/scene/coral-material.ts
   - src/rendering/scene/reef-assembly.ts
   - AQ-70.11
-  - AQ-42
   - AQ-53
 documentation:
   - docs/modular-coral-and-live-rock-spec.md

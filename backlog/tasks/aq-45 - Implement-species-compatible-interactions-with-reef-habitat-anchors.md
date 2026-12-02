@@ -5,12 +5,12 @@ status: To Do
 assignee:
   - '@Luna'
 created_date: '2026-11-03T12:38:00Z'
-updated_date: '2026-11-12 05:50'
+updated_date: '2026-12-02 05:12'
 labels: []
 dependencies:
-  - AQ-34
   - AQ-35
   - AQ-44
+  - AQ-58
 references:
   - docs/fish-behavior-design.md
   - docs/reef-fish-roster.md
@@ -132,6 +132,8 @@ Phase 0 must not start before step 1. No implementation is started by this note.
 - Implemented src/rendering/scene/habitat-anchor-interactions.ts and src/rendering/scene/habitat-anchor-interactions.test.ts covering profile-compatible anchor filtering (never substituting branchingCoralShelter/Acropora for hostAnemone), ocellaris-clownfish soft-home anemone station-keeping, firefish burrow hover/head-first bolt vs. yellow-watchman-goby benthic lookout/backward retreat, tailspot-blenny rock perching, and substrate grazing/foraging with collision-checked target resolution and pause/reduced-motion gating.
 
 2026-11-08 audit: Profile-compatible anchor filtering and interaction pose offsets (src/rendering/scene/habitat-anchor-interactions.ts, habitat-anchor-interactions.test.ts) are implemented and tested (ACs #1-#4). Moved to In Progress; permeable coral collision zones and socket-derived anchor wiring in aquarium.ts/motion.ts continue in AQ-82.
+
+2026-12-01 consolidation: use the existing typed anchor interface from AQ-34 and exact collision review in AQ-58. AQ-82 consumes this task’s completed interaction behavior for mounted reef anchors.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

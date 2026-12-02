@@ -7,7 +7,7 @@ status: To Do
 assignee:
   - '@Luna'
 created_date: '2026-11-03 04:37'
-updated_date: '2026-11-12 05:43'
+updated_date: '2026-12-02 05:12'
 labels:
   - reef-fish
   - animation
@@ -73,5 +73,11 @@ author: @root
 created: 2026-11-12 05:43
 ---
 User clarification 2026-11-11 supersedes the corresponding earlier criterion: {3: None}. Root follow-up: Real-species video comparison is removed at user direction. Remaining checked criteria retain prior implementation evidence; final Root visual review still needs completion.
+---
+
+author: @root
+created: 2026-12-02 05:12
+---
+2026-12-01 backlog disposition: Retired on user direction. The separate species sign-off is no longer required. Shared fish animation and starter-fish art remain in AQ-12 and AQ-70.9.
 ---
 <!-- COMMENTS:END -->

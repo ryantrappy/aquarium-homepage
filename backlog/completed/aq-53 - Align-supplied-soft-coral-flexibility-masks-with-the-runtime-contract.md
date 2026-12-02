@@ -6,13 +6,12 @@ assignee:
   - '@gemini'
   - '@asset-validation'
 created_date: '2026-11-04 19:05'
-updated_date: '2026-11-05 23:47'
+updated_date: '2026-12-02 05:12'
 labels:
   - modeling
 dependencies:
   - AQ-40
 references:
-  - AQ-42
   - src/rendering/modeling/build_euphyllia_torch.py
   - src/rendering/modeling/build_euphyllia_hammer.py
   - src/rendering/modeling/build_bubble_tip_anemone.py

@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@gemini'
 created_date: '2026-11-11 05:17'
-updated_date: '2026-11-22 04:08'
+updated_date: '2026-12-02 05:12'
 labels:
   - modeling
   - blender
@@ -72,3 +72,13 @@ Root modular face colony review 2026-11-21. Ten instanced zoanthid mats now popu
 
 Root 2026-11-21 wide default review: the current two islands each carry five footprint-tested instances of the saved zoanthid mat. The same instance transforms and shader margin reach the exact mesh query and foundation fallback. Actual-export fixtures verify counts, fallback containment, coral blocking, baseline cave/approach paths and the moray head. The settled 1440×900 capture has 29 inhabitants, zero pending/failed assets and no browser warnings/errors. All 1,073 tests, typecheck and production build passed. Evidence in docs/asset-evidence/aq101/wide-face-colonies-20261121/. Photographic and whole-body lane acceptance remain open.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: @root
+created: 2026-12-02 05:12
+---
+2026-12-01 backlog disposition: Consolidated on user direction. AQ-70.13 owns the focal rock review within the full aquascape and keeps its fish swimming and label sightlines in scope.
+---
+<!-- COMMENTS:END -->

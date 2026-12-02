@@ -29,7 +29,7 @@ the static reef (rock + coral skeletons) will not reach it without baked
 lighting — specifically soft multi-emitter shadows (W-4), micro-cavity
 ambient occlusion (R-3, C-2), and color bleeding (C-1, R-1). This spike
 evaluates whether the hybrid is feasible in Three.js, what it costs, and
-how to build it without breaking zoom (AQ-62), picking, or collision
+how to build it while preserving fish inspection and zoom (AQ-100), picking, and collision
 (AQ-58).
 
 **Scope of "static".** The two live-rock island foundations and the
@@ -43,9 +43,9 @@ real-time.
 
 **Not recommended and not pursued here:** the pure pre-rendered reef plate
 (a 2D image of the reef behind real-time fish). It would fail the rubric's
-composition and zoom criteria (AQ-62 focal zoom into a flat plate reads as
-a poster) and it throws away the socket/habitat system (AQ-82) that the
-fish navigate against. The hybrid below keeps the reef fully 3D.
+composition criteria, lose reef parallax during fish inspection (AQ-100),
+and remove the socket and habitat geometry (AQ-82) that fish navigate against.
+The hybrid below keeps the reef fully 3D.
 
 ## 2. Feasibility, fidelity, performance
 
@@ -59,7 +59,7 @@ fish navigate against. The hybrid below keeps the reef fully 3D.
 | Rigid skeleton vs. soft polyp crown split (`AQ-70.11`) | Directly compatible | The 23 custom coral colonies (`src/rendering/assets/corals/custom-colonies/`) and `reef-assembly.ts` (`preserveSkeletonShape`, `rigidPaletteOverride`) already separate calcified stony bases (`COLOR_0.r == 0`, static bake candidates) from swaying tentacle/polyp crowns (`COLOR_0.r > 0`, real-time shader-displaced). |
 | Lightmap texture in three.js | Supported | `MeshStandardMaterial.lightMap` + `lightMapIntensity`; route the texture to the second UV set (`lightMap.channel = 1`, binding `uv1` in Three.js r187). |
 | KTX2 delivery | Already the repo rule | AQ-70.3 budgets require KTX2 for non-grandfathered runtime textures; a lightmap ships as KTX2 UASTC (or BC7 transcode) and is accounted for in `src/rendering/assets/budgets.ts`. |
-| Socket / contract preservation | Preserved | Baking adds `TEXCOORD_1` and lightmap textures without altering vertex positions (`POSITION`) or child socket empties (`reefSocket`), so `AQ-42`/`AQ-52`/`AQ-53` contracts, socket-report freshness tests, and `AQ-58` BVH collision meshes remain 100% invariant. |
+| Socket / contract preservation | Preserved | Baking adds `TEXCOORD_1` and lightmap textures without altering vertex positions (`POSITION`) or child socket empties (`reefSocket`), so `AQ-70.11`/`AQ-52`/`AQ-53` contracts, socket-report freshness tests, and `AQ-58` BVH collision meshes remain 100% invariant. |
 
 ### Fidelity — what baking actually buys
 
@@ -169,7 +169,7 @@ baked rock with a hard edge. Three mitigations, in order:
 
 ### Zoom, picking, collision — no impact
 
-- **Zoom (AQ-62):** lightmaps are resolution-independent at the
+- **Fish inspection zoom (AQ-100):** lightmaps are resolution-independent at the
   magnifications involved (1024² over a ~2 m island ≈ 2 mm/texel); focal
   zoom does not reveal the bake. Picking is raycast/alpha-based on
   geometry, not on lighting — unaffected.

@@ -5,13 +5,13 @@ status: In Progress
 assignee:
   - '@root'
 created_date: '2026-11-08'
-updated_date: '2026-11-21 01:47'
+updated_date: '2026-12-02 05:12'
 labels:
   - behavior
   - photorealism
   - rendering
 dependencies:
-  - AQ-34
+  - AQ-58
   - AQ-60
   - AQ-12
 references:
@@ -19,7 +19,6 @@ references:
   - src/lib/fish-behavior.ts
   - src/rendering/scene/aquarium.ts
   - src/rendering/scene/motion.ts
-  - AQ-34
   - AQ-60
   - AQ-12
 documentation:
@@ -74,6 +73,8 @@ Root exact-source review at 8b2d7cc: docs/asset-evidence/aq87/distribution-20261
 Additional validation for this iteration: `npm run typecheck` passed, syntax-checking 17 scripts; `npm run build` passed with the existing >500 kB aquarium chunk advisory. `git diff --check` passed. The implementation is handed off for Root review; keep the task In Progress because AC #1 is not complete across all species/routes and AC #3 visual/clearance/label evidence is still open.
 
 Root review 2026-11-20. The current laptop exports placed some generic shelters at normalized depth 0.022 and some forage patches as low as 0.911. Both mesh and fallback planners now select in-band anchors for ordinary anchoring behavior or resume free-water planning when none qualify. Held pose targets use the same band. The firefish band extends to 0.98 to include the authored sand burrow at 0.976. The clownfish cruise band extends to 0.54 to reach below midpoint. Both built-in anemone hosts are in band at 0.344 and 0.348. A host remains usable when a custom layout places it beyond the cruise band. The moray keeps its separate fixed residence. All three new regressions fail before the change and pass after it. Current actual GLB assembly confirms every mobile profile reaches below midpoint and has an in-band alternative for each anchor type the reef emits for it. Seven focused suites passed 181 tests, including live asset host/collision and all-species free-water motion, plus typecheck and 17 script checks. The 1440×900 DPR 1 working-tree capture at docs/asset-evidence/aq87/anchor-depth-review/laptop.png staged 12 inhabitants with zero band misses among those with a band, zero asset failures, and no console warnings or errors. The capture includes concurrent sand and enclosure styling. AC1 checked for shipped depth bands and route destinations. Animated-body clearance, labels and hit-target verification remain open under AC3.
+
+2026-12-01 consolidation: use AQ-58 for the remaining depth, solid-geometry clearance and picking review previously tied to AQ-34.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

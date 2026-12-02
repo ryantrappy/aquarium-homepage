@@ -5,11 +5,10 @@ status: To Do
 assignee:
   - '@Luna'
 created_date: '2026-11-03T04:46:00Z'
-updated_date: '2026-11-12 05:50'
+updated_date: '2026-12-02 05:12'
 labels: []
 dependencies:
   - AQ-5
-  - AQ-14.4
 documentation:
   - docs/requirements.md
   - docs/design-principles.md
@@ -152,5 +151,11 @@ author: root
 created: 2026-11-05 04:39
 ---
 Latest user collision feedback is being handled in active prerequisite AQ58 as a focused investigation and implementation iteration, avoiding an additional open task. Existing AQ34 explicitly requires true3D obstacle-aware paths but its legacy height columns overfill caves/overhangs. Final integration must consume the reviewed volumetric collision result and demonstrate depth gaps, behind/in-front routes, real cave clearance and actual mesh occlusion. A full-depth box baseline alone cannot satisfy this.
+---
+
+author: @root
+created: 2026-12-02 05:12
+---
+2026-12-01 backlog disposition: Consolidated on user direction. AQ-70.13 owns the live reef composition and baseline controls, AQ-58 owns routing and occlusion, and AQ-82 owns the typed anchor integration and live behavior demonstration.
 ---
 <!-- COMMENTS:END -->

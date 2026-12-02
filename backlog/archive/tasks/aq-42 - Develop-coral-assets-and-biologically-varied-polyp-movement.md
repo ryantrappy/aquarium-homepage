@@ -7,10 +7,9 @@ assignee:
   - '@root'
   - '@Luna'
 created_date: '2026-11-03 12:34'
-updated_date: '2026-11-21 18:49'
+updated_date: '2026-12-02 05:12'
 labels: []
 dependencies:
-  - AQ-14.3
   - AQ-40
   - AQ-53
 references:
@@ -286,5 +285,11 @@ No blocking finding within the supported current assembly contract. Static tuck 
 created: 2026-11-06 04:49
 ---
 Read-only per-current-asset bound audit reproduced at /tmp/aq42-root-reviewed-bounds/. Script: audit-coral-bounds.mjs (SHA-256 e26d05f6f4d6a5e9aeb9521bd116472440d4195efcaa980ae6c9a5c1c463933d); deterministic JSON report: coral-bounds-audit.json (SHA-256 3434b1e70286890d328faf7fa8932b203ce8ab9e782c233ddb04729625231675). Run: node /tmp/aq42-root-reviewed-bounds/audit-coral-bounds.mjs. It verifies pinned reef-assembly.ts 0c2187458fb7ff22159f5d0ce221eb9983d7186288633999b12bcdebca36538a, coral-material.ts 93db5d62466824927872926ed53ea59a4ef5306bb8457ed8c04fbc80e2e21953, manifest 6cab6a72c3dedaee2824155ae452793de90ed7fda4e596f7ccdc767ade983af4, and each of the eight current GLB SHA-256 values against the manifest. It decoded all 11 scene primitives / 111,135 POSITION and normalized COLOR_0 vertices. At default A=0.014m, per-primitive local sphere radius additions are 22.897–58.166mm (per-asset maxima: torch 40.271mm; table 37.638mm; staghorn 33.592mm; montipora 36.136mm; brain 58.166mm; anemone 25.495mm; hammer 36.933mm; zoanthid 52.423mm). Method is analytic per-vertex absolute component envelope for static skirt tuck plus maximum sine/cosine sway, then adds scale-aware 1e-5 numeric pad; no temporal sampling is used. The GLB sweep covers current local asset coordinates; expansion is added to the original bound and Three transforms it through the mesh mount. Scope remains fixed role, immutable POSITION/COLOR_0, assembly-managed motion scale, and reported default amplitude; this evidence does not establish visible clipping in a target camera, GPU conformance, arbitrary direct uniform mutation, art/scene acceptance, or viewport performance. No acceptance criteria/status changed.
+---
+
+author: @root
+created: 2026-12-02 05:12
+---
+2026-12-01 backlog disposition: Consolidated on user direction. AQ-70.11 owns remaining believable appearance, polyp motion, occlusion and responsive performance review. AQ-42.1 remains completed history.
 ---
 <!-- COMMENTS:END -->

@@ -5,23 +5,22 @@ status: Done
 assignee:
   - '@fish-renderer'
 created_date: '2026-11-03T04:49:00Z'
-updated_date: '2026-11-04T02:41:00Z'
+updated_date: '2026-12-02 05:12'
 labels: []
 dependencies: []
 references:
-  - https://www.babylonjs.com/
+  - 'https://www.babylonjs.com/'
   - >-
     https://doc.babylonjs.com/features/featuresDeepDive/animation/animationRetargeting
   - >-
     https://doc.babylonjs.com/features/featuresDeepDive/postProcesses/IBLShadowsRenderingPipeline/
-  - https://doc.babylonjs.com/features/featuresDeepDive/importers/glTF
-  - https://doc.babylonjs.com/lite/typedoc/functions/createNavMesh
+  - 'https://doc.babylonjs.com/features/featuresDeepDive/importers/glTF'
+  - 'https://doc.babylonjs.com/lite/typedoc/functions/createNavMesh'
   - AQ-5
-  - AQ-34
   - AQ-35
   - AQ-37
-  - https://playcanvas.com/
-  - https://threejs.org/
+  - 'https://playcanvas.com/'
+  - 'https://threejs.org/'
 documentation:
   - docs/requirements.md
   - docs/design-principles.md

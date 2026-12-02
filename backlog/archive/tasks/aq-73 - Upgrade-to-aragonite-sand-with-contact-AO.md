@@ -4,14 +4,13 @@ title: Upgrade to aragonite sand with contact AO and grain detail
 status: To Do
 assignee:
   - '@Luna'
-created_date: 2026-11-08 00:30
-updated_date: '2026-11-08T20:08:00Z'
+created_date: '2026-11-08 00:30'
+updated_date: '2026-12-02 05:12'
 labels:
   - photorealism
   - rendering
 dependencies:
   - AQ-59
-  - AQ-14.3
   - AQ-70.12
 references:
   - src/rendering/scene/aquarium.ts
@@ -43,3 +42,13 @@ Current main-scene sand in src/rendering/scene/aquarium.ts (~L113-165) is a 256x
 - [x] #1 Root agent reviews the completed work before the task is marked Done.
 - [x] #2 Implementation follows project policy: default to Luna with high reasoning effort for routine work; root may choose a stronger model for demanding tasks.
 <!-- DOD:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: @root
+created: 2026-12-02 05:12
+---
+2026-12-01 backlog disposition: Consolidated on user direction. AQ-70.12 owns aragonite grain and contact acceptance and the missing matched performance comparison.
+---
+<!-- COMMENTS:END -->

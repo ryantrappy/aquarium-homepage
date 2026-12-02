@@ -5,11 +5,10 @@ status: To Do
 assignee:
   - '@Luna'
 created_date: '2026-11-03 12:34'
-updated_date: '2026-11-12 05:37'
+updated_date: '2026-12-02 05:12'
 labels:
   - good-for-parallel-work
 dependencies:
-  - AQ-34
   - AQ-14.2
 references:
   - docs/gemini_planning.md
@@ -89,6 +88,8 @@ Per `docs/open-source-asset-and-motion-research.md` §6.4 and our front-on tank 
 - Fix (`src/rendering/scene/underwater-optics.ts`, `src/rendering/scene/aquarium.ts`): new `createParticleSprite(kind)` generates a 64×64 RGBA `DataTexture` at startup (no asset, no network, no budget cost) — `mote` is a soft disc (full alpha centre, smooth falloff to a transparent rim), `bubble` is a thin bright ring (transparent centre, peak alpha at ~0.7 radius) so bubbles read as rising rings distinct from motes. All three `PointsMaterial`s (16 foreground motes, 32 background motes, 32 bubbles) get `map` + `alphaTest: 0.01`. Counts, sizes, opacities, blending, pause/reduced-motion behaviour unchanged.
 - Tests: `underwater-optics.test.ts` asserts the disc/ring alpha profiles, 64×64 RGBA format and byte-identical determinism; `aquarium-lifecycle.test.ts` asserts all three live `Points` systems carry `DataTexture` maps with `alphaTest > 0` and unchanged counts/sizes/opacities. The wiring test was verified to fail on pre-fix code ("expected null to be an instance of DataTexture").
 - Verification (main tip 517c363): `npm run typecheck` pass, `npm run build` pass, `npm test` 632/632 (60 files; +3 new tests vs the 629 at the PR #40 base). Live visual check at 1440×900 / 402×874 still owed — stills cannot settle whether the streams now read, so a Ryan/Root live look is needed before AC #3 can close.
+
+2026-12-01 consolidation: use the existing live 3D scene for the pending particle review. General reef acceptance is governed by AQ-70.13.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
