@@ -1,0 +1,118 @@
+{
+  "full-scene": {
+    "ready": true,
+    "pendingAssetCount": 0,
+    "failedAssets": [],
+    "unresolvedFishIds": [],
+    "commit": null,
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "devicePixelRatio": 1
+    },
+    "preset": "full-scene",
+    "seed": 24301,
+    "timeSeconds": 7,
+    "labelsVisible": false,
+    "inhabitants": 29,
+    "renderer": {
+      "render": {
+        "calls": 641,
+        "triangles": 10407596,
+        "points": 80,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 95,
+        "textures": 238
+      }
+    },
+    "timing": {
+      "rafInterval": {
+        "sampleCount": 37,
+        "p50Ms": 149.89999999999964,
+        "p95Ms": 150.0199999999997
+      },
+      "cpuRenderCall": {
+        "sampleCount": 71,
+        "p50Ms": 2.899999976158142,
+        "p95Ms": 3.199999988079071
+      },
+      "frozenPoseRenderCall": {
+        "sampleCount": 32,
+        "p50Ms": 2.899999976158142,
+        "p95Ms": 3.2899999827146527
+      },
+      "windowFrames": 120
+    },
+    "assets": {
+      "assetResourceCount": 99,
+      "encodedAssetBytes": 85725402,
+      "transferBytes": 85755102,
+      "encodedBytesUnavailableCount": 0,
+      "transferBytesUnavailableCount": 0,
+      "encodedZeroByteCount": 0,
+      "transferZeroByteCount": 0
+    },
+    "whorl": "ad62914a184c5c38e45899f8501e09b9a9bf7131e98fe95faa72f568efba2527",
+    "tier": "3308eb757861e7ab352f50b7313577824bf922e92ff57c4c94e813c0bca7709b"
+  },
+  "coral-macro": {
+    "ready": true,
+    "pendingAssetCount": 0,
+    "failedAssets": [],
+    "unresolvedFishIds": [],
+    "commit": null,
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "devicePixelRatio": 1
+    },
+    "preset": "coral-macro",
+    "seed": 24301,
+    "timeSeconds": 7,
+    "labelsVisible": false,
+    "inhabitants": 29,
+    "renderer": {
+      "render": {
+        "calls": 467,
+        "triangles": 8248453,
+        "points": 80,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 95,
+        "textures": 238
+      }
+    },
+    "timing": {
+      "rafInterval": {
+        "sampleCount": 48,
+        "p50Ms": 33.39999999999782,
+        "p95Ms": 50.099999999998545
+      },
+      "cpuRenderCall": {
+        "sampleCount": 82,
+        "p50Ms": 2,
+        "p95Ms": 2.399999976158142
+      },
+      "frozenPoseRenderCall": {
+        "sampleCount": 32,
+        "p50Ms": 1.7000000178813934,
+        "p95Ms": 2.3449999958276746
+      },
+      "windowFrames": 120
+    },
+    "assets": {
+      "assetResourceCount": 101,
+      "encodedAssetBytes": 89089118,
+      "transferBytes": 89119418,
+      "encodedBytesUnavailableCount": 0,
+      "transferBytesUnavailableCount": 0,
+      "encodedZeroByteCount": 0,
+      "transferZeroByteCount": 0
+    },
+    "whorl": "ad62914a184c5c38e45899f8501e09b9a9bf7131e98fe95faa72f568efba2527",
+    "tier": "3308eb757861e7ab352f50b7313577824bf922e92ff57c4c94e813c0bca7709b"
+  }
+}

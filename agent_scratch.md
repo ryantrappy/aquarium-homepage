@@ -292,3 +292,7 @@ Root reviewed the retained entries. Local asset preservation, Blender persistenc
 ### 2026-12-02 — First coral revisions
 
 Root reviewed the retained handoff entries. Local delivery, laptop-only review and packed Blender persistence are current policy. The torch and two Acropora revisions are actioned. Historical work orders are superseded by the current coral request. Remaining colony families, broader art, clearance and frame-time gates are pending. Resume at the left Montipora shelf in the [modeling plan](docs/coral-blender-modeling-plan.md).
+
+### 2026-12-02 — Montipora shelf review
+
+Root reviewed the retained entries. Local delivery, packed Blender persistence and laptop review are current policy. Both Montipora revisions are actioned. Earlier shelf work orders are superseded. Foreground tissue, mount visibility and the wider performance gate are pending. Resume with the orange Acan in [row 4](docs/coral-blender-modeling-plan.md).

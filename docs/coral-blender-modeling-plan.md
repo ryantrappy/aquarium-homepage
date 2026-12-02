@@ -18,7 +18,7 @@ Downstream: src/rendering/modeling, src/rendering/assets/corals/custom-colonies,
 
 ## Modeling checkpoint, December 2
 
-The left torch, left antler Acropora and right table Acropora have completed their first Blender revision. Start the next session with the whorled Montipora on the ledge below the left crest (row 3). The table coral is still partly obscured in the overview. Revisit its visibility when reviewing placements. [Model comparisons and laptop captures](asset-evidence/aq70-11/torch-and-crests-20261202/README.md)
+The left torch, left antler Acropora, right table Acropora and both Montipora shelves have completed their first Blender revision. Resume at row 4 with the orange foreground Acan. Its individual mouths and radial tissue folds should read from the front. The left shelf and right table still have neighboring branches across their silhouettes. Review the mounts together during the composition pass. [Torch and crest comparisons](asset-evidence/aq70-11/torch-and-crests-20261202/README.md) · [Montipora comparisons](asset-evidence/aq70-11/montipora-shelves-20261202/README.md)
 
 ## Start with the left torch
 

@@ -347,18 +347,18 @@
       "path": "src/rendering/assets/corals/custom-colonies/reef-montipora-tier-shelf.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-montipora-tier-shelf-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-montipora-tier-shelf.blend",
-      "nativeSha256": "20a9e3aead3b733d203bdc7dfdc4f0577782916df48c4994ac9f944acfdd3937",
+      "nativeSha256": "3ab21e17095e979942022e30b071f01bb48e5e13bf8f7c44ce33a17ff0378b7d",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-montipora-tier-shelf.glb",
-      "overrideSha256": "899a0f439ee474b9ac85864dc4f3b4c6293865b58576ac98696cc1b59fb29fb5",
+      "overrideSha256": "79373f0ac1548d77657a1a9be09dc4bb78464cf0a9b5d7fb553be1f11af7b96d",
       "generatorPath": "src/rendering/modeling/build_reef_montipora_tier_shelf.py",
-      "generatorSha256": "71350b23247966e0ba493266681b0ea29ca1ed61d9762733d239da23f76ac9d7",
-      "sha256": "fcd4f910d16c7d31e7816bce6c7ff14a92e5e9a9846f4c3b50f0796e30459615",
-      "bytes": 1607356,
-      "triangles": 21324,
+      "generatorSha256": "1050a89a60a9d3335de9150a5e89bc4e4245517942532d3e1b93c87f8db630f3",
+      "sha256": "3308eb757861e7ab352f50b7313577824bf922e92ff57c4c94e813c0bca7709b",
+      "bytes": 1647600,
+      "triangles": 21325,
       "dimensionsM": [
-        0.20516597479581833,
-        0.06377899683138821,
-        0.15616708993911743
+        0.20504657179117203,
+        0.059351934942242224,
+        0.17295151948928833
       ]
     },
     {
@@ -387,18 +387,18 @@
       "path": "src/rendering/assets/corals/custom-colonies/reef-montipora-whorled-plate.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-montipora-whorled-plate-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-montipora-whorled-plate.blend",
-      "nativeSha256": "892b2a5b392781f31ae957e59b8b90a5e78d69cec01e8f46aad516497b031de3",
+      "nativeSha256": "8d3e8c19de979bb2a3ee729c5c49918b8707ed00ceb3676363b1c2e58b0ce6c1",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-montipora-whorled-plate.glb",
-      "overrideSha256": "7478ba5d073124a596d8f51bbe83ad472eb7157e8bb087ca11bdb0d7056d3d04",
+      "overrideSha256": "fd16419137b6d569aefd290f49ddaf9991471ca6980620a08019fb4fc25d3ca5",
       "generatorPath": "src/rendering/modeling/build_reef_montipora_whorled_plate.py",
-      "generatorSha256": "7e05a450aa5b583762f6a2137c4b8457ec138e37e8d54055d6e1a37bf3c63dcf",
-      "sha256": "b245fcef9caba632de973400b74f8ed8d6603118a3bde0f0f5d48a5035fe0951",
-      "bytes": 1744376,
+      "generatorSha256": "a09da8feb7992f0638700ef98f44ac0863aaf60b88ba60e0c1eb8a694f6dac08",
+      "sha256": "ad62914a184c5c38e45899f8501e09b9a9bf7131e98fe95faa72f568efba2527",
+      "bytes": 1716116,
       "triangles": 21950,
       "dimensionsM": [
-        0.19497571885585785,
-        0.09881867322837934,
-        0.18845786154270172
+        0.19512775540351868,
+        0.0671421036022366,
+        0.1715388372540474
       ]
     },
     {

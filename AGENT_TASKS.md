@@ -20,7 +20,7 @@ Downstream: Current implementation and review work
 
 ## Coral modeling restart — 2026-12-02
 
-AQ-70.11 has reviewed first revisions of the left flowing torch, the left antler Acropora and the right table Acropora in the default aquarium. The next Blender session starts with the whorled Montipora at the left island’s `socket_plate_ledge_01`. The [modeling plan](docs/coral-blender-modeling-plan.md) and [before/after evidence](docs/asset-evidence/aq70-11/torch-and-crests-20261202/README.md) identify what to preserve. Whole-reef art and frame-time acceptance remain open.
+AQ-70.11 has reviewed five revised Blender colonies on their default mounts. The left torch and two Acropora crests were followed by the whorled and tiered Montipora shelves. Resume with the orange foreground Acan in row 4. The shelf profiles now separate in the macro view, though branches still cross the left shelf in the overview. Whole-reef art, placement and frame-time review remain open. [Modeling plan](docs/coral-blender-modeling-plan.md) · [Torch and crests](docs/asset-evidence/aq70-11/torch-and-crests-20261202/README.md) · [Montipora shelves](docs/asset-evidence/aq70-11/montipora-shelves-20261202/README.md)
 
 ## Backlog cleanup — 2026-12-01
 

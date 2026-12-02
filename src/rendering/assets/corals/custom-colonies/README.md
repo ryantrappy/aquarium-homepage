@@ -140,10 +140,10 @@ node scripts/sync-blender-override.mjs --coral reef-euphyllia-anchor-hammer --le
 ## Whorled Montipora plate (`reef-montipora-whorled-plate`)
 
 `reef-montipora-whorled-plate` is an original three-tier scrolling *Montipora
-capricornis*-like plate colony with undulating ruffled lobes, 820 high-source
-verrucose corallites, and pale growing margins. It mounts at `socket_plate_ledge_01`
-on the left island (`21,950` triangles, `1,744,376` bytes), baked from a
-326,700-triangle high-poly source into three 512px PBR maps (`tissue`, `normal`,
+capricornis*-like plate colony with off-center terracotta whorls, narrow growing
+margins and 820 high-source verrucose corallites. It mounts at `socket_plate_ledge_01`
+on the left island (`21,950` triangles, `1,716,116` bytes), baked from a
+477,028-triangle high-poly source into three 512px PBR maps (`tissue`, `normal`,
 `roughness`) plus `contact-ao` PNG sampled into raw mask `A` (floored 0.18).
 Raw `R=0` (rigid), `G` marks growing margins and polyp rims, and `B` stores
 continuous whorl phase.
@@ -203,9 +203,9 @@ node scripts/sync-blender-override.mjs --coral reef-acropora-tabular-plate --lea
 - **Archetype / Socket**: `plating-sps` Variant #2 (`socket_plate_ledge_04` on Right Island)
 - **Builder script**: `src/rendering/modeling/build_reef_montipora_tier_shelf.py`
 - **Source `.blend`**: `src/rendering/assets/splat-fish/blend/reef-montipora-tier-shelf.blend`
-- **Synced package**: `reef-montipora-tier-shelf.glb` (`21,324` triangles, `1,607,356` bytes, `dimensionsM: [0.2052, 0.0638, 0.1562]`)
+- **Synced package**: `reef-montipora-tier-shelf.glb` (`21,325` triangles, `1,647,600` bytes, `dimensionsM: [0.2050, 0.0594, 0.1730]`)
 - **Primitives**: `reef_montipora_tier_shelf` (`coral-rigid`)
-- **Morphology**: Four staggered plum-magenta cantilevered bracket shelves with scalloped ivory growth rims and pale carbonate undersides.
+- **Morphology**: Four offset dusty-plum fans with shallow flutes, narrow growth margins, pale undersides and a short shared attachment.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --threads 4 --python src/rendering/modeling/build_reef_montipora_tier_shelf.py

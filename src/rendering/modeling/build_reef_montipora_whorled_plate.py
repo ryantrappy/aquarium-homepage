@@ -68,7 +68,7 @@ def add_whorl_tier(
     bot_grid = []
 
     for i in range(ang_steps + 1):
-        u = i / ang_steps
+        u = .5 - .5 * math.cos(math.pi * i / ang_steps)
         theta = theta_start + u * theta_span
         spiral_scale = 1.0 + spiral_pitch * u
         ruffle = (
@@ -76,7 +76,11 @@ def add_whorl_tier(
             + 0.45 * lobe_amp * math.cos((lobe_freq + 3.0) * theta - lobe_phase * 0.7)
             + 0.20 * lobe_amp * math.sin((lobe_freq * 2.0 + 1.0) * theta)
         )
-        r_max = (r_outer_base * spiral_scale) * (1.0 + ruffle)
+        # Round the ends into short, curled wings at the attachment. One
+        # broad lobe projects farther from the rock than its opposite edge.
+        wing = .17 + .83 * math.sin(math.pi * u) ** .51
+        lobe = 1 + .17 * math.cos(theta + .95) + .06 * math.sin(2 * theta - .8)
+        r_max = r_inner + (r_outer_base * spiral_scale - r_inner) * wing * lobe * (1 + .68 * ruffle)
         t_row = []
         b_row = []
         for j in range(rad_steps + 1):
@@ -84,14 +88,16 @@ def add_whorl_tier(
             # Non-linear spacing concentrates vertices toward the ruffled outer margin.
             vr = 1.0 - (1.0 - v) ** 1.15
             r = r_inner + vr * (r_max - r_inner)
-            cup_curve = (vr ** 1.25) * z_lift
-            wave_z = 0.0045 * (vr ** 1.4) * math.sin(lobe_freq * theta + lobe_phase + 0.6)
-            concentric = 0.0008 * math.sin(vr * math.pi * 6.0) * (1.0 - 0.5 * vr)
-            z_mid = z_root + cup_curve + wave_z + concentric + 0.008 * u * vr
-            half_thick = 0.0024 * (1.0 - 0.48 * vr) + 0.0006 * (1.0 - vr)
+            cup_curve = z_lift * wing * (.56 * vr + .44 * vr ** 3.2)
+            fold = math.sin(lobe_freq * theta + lobe_phase + .64 * vr)
+            curl = .0055 * max(0, math.cos(theta - lobe_phase)) ** 6
+            wave_z = .0038 * vr ** 1.6 * fold + curl * vr ** 4
+            concentric = .00052 * math.sin(vr * math.pi * 7 + .75 * fold) * vr
+            z_mid = z_root + cup_curve + wing * (wave_z + concentric + .008 * u * vr)
+            half_thick = .0030 * (1 - vr) ** 1.3 + .00090 + .00019 * (1 + fold) * vr
 
-            x = r * math.cos(theta)
-            y = r * math.sin(theta)
+            x = r * math.cos(theta) * 1.13 - .010 * vr
+            y = r * math.sin(theta) * .86
             t_pos = Vector((x, y, z_mid + half_thick))
             b_pos = Vector((x, y, z_mid - half_thick))
 
@@ -128,36 +134,36 @@ def add_whorl_tier(
 
 # Three overlapping spiraling Montipora capricornis whorl tiers around a central trunk.
 add_whorl_tier(
-    theta_start=-0.35,
-    theta_span=math.radians(248),
+    theta_start=-1.42,
+    theta_span=math.radians(298),
     r_inner=0.012,
-    r_outer_base=0.072,
-    z_root=0.016,
-    z_lift=0.032,
+    r_outer_base=0.082,
+    z_root=0.008,
+    z_lift=0.017,
     lobe_freq=5.0,
     lobe_phase=0.4,
     lobe_amp=0.14,
     spiral_pitch=0.28,
 )
 add_whorl_tier(
-    theta_start=math.radians(115),
+    theta_start=math.radians(143),
     theta_span=math.radians(235),
     r_inner=0.010,
-    r_outer_base=0.056,
-    z_root=0.034,
-    z_lift=0.028,
+    r_outer_base=0.068,
+    z_root=0.019,
+    z_lift=0.020,
     lobe_freq=6.0,
     lobe_phase=1.9,
     lobe_amp=0.13,
     spiral_pitch=0.25,
 )
 add_whorl_tier(
-    theta_start=math.radians(230),
+    theta_start=math.radians(210),
     theta_span=math.radians(205),
     r_inner=0.008,
     r_outer_base=0.039,
-    z_root=0.052,
-    z_lift=0.024,
+    z_root=0.034,
+    z_lift=0.019,
     lobe_freq=4.0,
     lobe_phase=3.1,
     lobe_amp=0.12,
@@ -165,7 +171,10 @@ add_whorl_tier(
 )
 
 mesh = bpy.data.meshes.new("Montipora_Whorls_Construction")
-mesh.from_pydata(verts, [], faces)
+# Rows run around the colony before they run outward. Reverse the
+# resulting shell winding so the plate and its basal support enclose solids
+# with the same orientation during the voxel union.
+mesh.from_pydata(verts, [], [tuple(reversed(face)) for face in faces])
 mesh.update()
 body = bpy.data.objects.new("Montipora_High_Source", mesh)
 bpy.context.collection.objects.link(body)
@@ -173,11 +182,11 @@ bpy.context.view_layer.objects.active = body
 body.select_set(True)
 
 # Add central calcified trunk & basal holdfast seated cleanly at z=0.
-bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=0.022, radius2=0.014, depth=0.056, location=(0, 0, 0.028))
+bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=0.022, radius2=0.014, depth=0.039, location=(0, 0, 0.0195))
 stem_obj = bpy.context.active_object
 bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=10, radius=0.026, location=(0, 0, 0.003))
 foot = bpy.context.active_object
-foot.scale.z = 0.24
+foot.scale.z = 0.17
 bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 
 bpy.ops.object.select_all(action="DESELECT")
@@ -189,7 +198,7 @@ bpy.ops.object.join()
 
 remesh = body.modifiers.new("Organic_Whorl_Union", "REMESH")
 remesh.mode = "VOXEL"
-remesh.voxel_size = 0.00085
+remesh.voxel_size = 0.00062
 remesh.use_smooth_shade = True
 bpy.ops.object.modifier_apply(modifier=remesh.name)
 
@@ -326,7 +335,7 @@ rim_attr = low.data.attributes.get("__polyp_rim")
 for loop in low.data.loops:
     p = low.data.vertices[loop.vertex_index].co
     d_rim = min((p - rp).length for rp in scaled_rim_points)
-    t = max(0.0, min(1.0, (0.014 - d_rim) / 0.011))
+    t = max(0.0, min(1.0, (.0064 - d_rim) / .0049))
     rim_growth = t * t * (3.0 - 2.0 * t)
     polyp_val = rim_attr.data[loop.vertex_index].value if rim_attr else 0.0
     growth = max(rim_growth, polyp_val)
@@ -352,8 +361,8 @@ noise.inputs["Detail"].default_value = 4.0
 links.new(geom.outputs["Position"], noise.inputs["Vector"])
 
 ramp = nodes.new("ShaderNodeValToRGB")
-ramp.color_ramp.elements[0].color = (0.20, 0.055, 0.042, 1.0)
-ramp.color_ramp.elements[1].color = (0.44, 0.145, 0.098, 1.0)
+ramp.color_ramp.elements[0].color = (.16, .038, .021, 1.0)
+ramp.color_ramp.elements[1].color = (.47, .14, .065, 1.0)
 links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
 
 # Blend underside toward paler calcified carbonate skeleton where normal.z < 0.
@@ -366,7 +375,22 @@ top_vs_under = nodes.new("ShaderNodeMix")
 top_vs_under.data_type = "RGBA"
 top_vs_under.inputs["A"].default_value = (0.31, 0.26, 0.22, 1.0)
 links.new(underside_map.outputs["Result"], top_vs_under.inputs["Factor"])
-links.new(ramp.outputs["Color"], top_vs_under.inputs["B"])
+# Bake scattered polyp centers into the upper tissue. Their low contrast
+# survives the overview while the baked normals carry relief at macro scale.
+pores = nodes.new("ShaderNodeTexVoronoi")
+pores.inputs["Scale"].default_value = 410
+links.new(geom.outputs["Position"], pores.inputs["Vector"])
+pore_tone = nodes.new("ShaderNodeValToRGB")
+pore_tone.color_ramp.elements[0].position = .15
+pore_tone.color_ramp.elements[0].color = (.38, .33, .32, 1)
+pore_tone.color_ramp.elements[1].position = .45
+links.new(pores.outputs["Distance"], pore_tone.inputs["Fac"])
+mottling = nodes.new("ShaderNodeMixRGB")
+mottling.blend_type = "MULTIPLY"
+mottling.inputs[0].default_value = .67
+links.new(ramp.outputs["Color"], mottling.inputs[1])
+links.new(pore_tone.outputs["Color"], mottling.inputs[2])
+links.new(mottling.outputs[0], top_vs_under.inputs["B"])
 
 vc = nodes.new("ShaderNodeVertexColor")
 vc.layer_name = "COLOR_0"
@@ -375,7 +399,7 @@ links.new(vc.outputs["Color"], sep.inputs["Color"])
 
 tissue = nodes.new("ShaderNodeMix")
 tissue.data_type = "RGBA"
-tissue.inputs["B"].default_value = (0.78, 0.68, 0.66, 1.0)
+tissue.inputs["B"].default_value = (.72, .48, .38, 1.0)
 links.new(sep.outputs["Green"], tissue.inputs["Factor"])
 links.new(top_vs_under.outputs["Result"], tissue.inputs["A"])
 links.new(tissue.outputs["Result"], bsdf.inputs["Base Color"])
