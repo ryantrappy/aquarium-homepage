@@ -6,8 +6,8 @@ Status: Active
 Authority: Evidentiary
 Backlog: AQ-106
 Owner: @root
-Updated: 2026-11-17
-Upstream: AGENTS.md, docs/requirements.md, backlog/tasks/aq-106 - Add-a-Moray-Eel.md
+Updated: 2026-12-01
+Upstream: AGENTS.md, docs/requirements.md, backlog/completed/aq-106 - Add-a-Moray-Eel.md
 Downstream: src/rendering/scene/moray-residence.ts, src/rendering/scene/aquarium.ts, src/rendering/assets/fish/manifest.json
 -->
 

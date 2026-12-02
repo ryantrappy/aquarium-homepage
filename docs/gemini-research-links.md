@@ -6,7 +6,7 @@ Status: Active
 Authority: Informational Reference
 Backlog: AQ-5
 Owner: @gemini
-Updated: 2026-11-05
+Updated: 2026-12-01
 Upstream: docs/open-source-asset-and-motion-research.md
 Downstream: None
 -->
@@ -108,8 +108,8 @@ Treat Gemini's implementation code, formulas, performance numbers, and engine re
 
 ## Backlog use
 
-- [AQ-5](../backlog/tasks/aq-5%20-%20Select-realistic-fish-assets-and-animation-approach.md) owns the central renderer, asset, and animation-pipeline decision. Candidate assets should be checked individually for anatomy, full swimming clips, import behavior, license, and fit with the 15-species target.
-- [AQ-14](../backlog/tasks/aq-14%20-%20Redesign-the-homepage-as-an-immersive-realistic-fish-tank.md) and [AQ-14.2](../backlog/tasks/aq-14.2%20-%20Add-restrained-reef-habitat-motion-and-lighting.md) can use the tank links for visual research while preserving the crisp, contained front-on aquarium direction.
-- [AQ-35](../backlog/tasks/aq-35%20-%20Define-typed-behavior-profiles-for-all-15-reef-fish-species.md) should use observed fish behavior to inform species profiles, while distinguishing direct observation from design inference and unsupported exact durations or distances.
-- [AQ-37](../backlog/tasks/aq-37%20-%20Investigate-Mesh2Motion-fish-rigs-and-animation-transfer.md) may use identified model listings as candidates only after per-asset source and license checks.
-- [AQ-38](../backlog/tasks/aq-38%20-%20Evaluate-Babylon.js-for-photorealistic-reef-and-animated-fish-rendering.md) and AQ-5 should use the same controlled models and comparable animation inputs when comparing rendering engines.
+- [AQ-5](../backlog/completed/aq-5%20-%20Select-realistic-fish-assets-and-animation-approach.md) owns the central renderer, asset, and animation-pipeline decision. Candidate assets should be checked individually for anatomy, full swimming clips, import behavior, license, and fit with the 15-species target.
+- [AQ-14](../backlog/archive/tasks/aq-14%20-%20Redesign-the-homepage-as-an-immersive-realistic-fish-tank.md) and [AQ-14.2](../backlog/completed/aq-14.2%20-%20Add-restrained-reef-habitat-motion-and-lighting.md) can use the tank links for visual research while preserving the crisp, contained front-on aquarium direction.
+- [AQ-35](../backlog/completed/aq-35%20-%20Define-typed-behavior-profiles-for-all-15-reef-fish-species.md) should use observed fish behavior to inform species profiles, while distinguishing direct observation from design inference and unsupported exact durations or distances.
+- [AQ-37](../backlog/completed/aq-37%20-%20Investigate-Mesh2Motion-fish-rigs-and-animation-transfer.md) may use identified model listings as candidates only after per-asset source and license checks.
+- [AQ-38](../backlog/completed/aq-38%20-%20Evaluate-Babylon.js-for-photorealistic-reef-and-animated-fish-rendering.md) and AQ-5 should use the same controlled models and comparable animation inputs when comparing rendering engines.

@@ -4,14 +4,25 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
-Updated: 2026-11-20
+Updated: 2026-12-01
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
 Downstream: Current implementation and review work
 -->
 
-Root verified prior Root-checkpoint facts against the current checkout. The latest user request (2026-11-15) limits this execution to the 18 tasks that were already In Progress at request start; do not start To Do tasks or create new tasks. This request-specific boundary supersedes the older fixed-showcase execution scope below without changing the historical release record or Backlog acceptance criteria.
+> [!NOTE]
+> **Agent Context & Authority**
+> - **Category**: Governance / Checkpoint
+> - **Status**: Active
+> - **Authority**: Binding checkpoint. Backlog controls task acceptance.
+> - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Backlog cleanup — 2026-12-01
+
+Root reviewed the 66 tasks that were open at the start of the cleanup. The hybrid-lighting research (AQ-70.7) met its research criteria. A temporary Blender 5.2.3 GLB loaded with two UV sets and intact socket metadata in Three.js. The [research report](docs/baked-lighting-spike.md) recommends a pilot. The board cleanup moved that task and 70 previously Done tasks to `backlog/completed/`.
+
+The active board has 41 To Do and 24 In Progress tasks. Pending user decisions include whether to consolidate the older reef foundation, assembly and backdrop tickets with the newer composition and habitat work, and whether to retire the original ambiance-fish design now that Settings supports explicit display-only fish. Read the open tasks before retiring any criteria. The November 15 execution limit below applied to that earlier implementation request.
 
 ## Current composition after PR 60 — 2026-11-21
 

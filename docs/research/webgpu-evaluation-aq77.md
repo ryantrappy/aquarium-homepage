@@ -231,4 +231,4 @@ no production renderer migration is performed as part of this investigation).
   gaps on Firefox Linux/Intel Macs/Android and desktop Safari (partial).
 - AQ-38 AC7 (verified in `backlog/tasks/aq-38 - … .md`): "no production renderer
   migration is performed as part of this investigation."
-- AQ-77 ACs: `backlog/tasks/aq-77 - Evaluate-WebGPU-TSL-renderer-with-volumetric-water-and-true-refraction.md`.
+- AQ-77 ACs: `backlog/completed/aq-77 - Evaluate-WebGPU-TSL-renderer-with-volumetric-water-and-true-refraction.md`.
