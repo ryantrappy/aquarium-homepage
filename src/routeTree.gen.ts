@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TestCoralRouteImport } from './routes/test-coral'
-import { Route as TestCoral2RouteImport } from './routes/test-coral 2'
 import { Route as ApiConfigRouteImport } from './routes/api/config'
 import { Route as ApiTelemetryCpuTemperatureRouteImport } from './routes/api/telemetry/cpu-temperature'
 import { Route as ApiTelemetryNetworkTrafficRouteImport } from './routes/api/telemetry/network-traffic'
@@ -24,11 +23,6 @@ const IndexRoute = IndexRouteImport.update({
 const TestCoralRoute = TestCoralRouteImport.update({
   id: '/test-coral',
   path: '/test-coral',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TestCoral2Route = TestCoral2RouteImport.update({
-  id: '/test-coral 2',
-  path: '/test-coral 2',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiConfigRoute = ApiConfigRouteImport.update({
@@ -52,7 +46,6 @@ const ApiTelemetryNetworkTrafficRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/test-coral': typeof TestCoralRoute
-  '/test-coral 2': typeof TestCoral2Route
   '/api/config': typeof ApiConfigRoute
   '/api/telemetry/cpu-temperature': typeof ApiTelemetryCpuTemperatureRoute
   '/api/telemetry/network-traffic': typeof ApiTelemetryNetworkTrafficRoute
@@ -60,7 +53,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/test-coral': typeof TestCoralRoute
-  '/test-coral 2': typeof TestCoral2Route
   '/api/config': typeof ApiConfigRoute
   '/api/telemetry/cpu-temperature': typeof ApiTelemetryCpuTemperatureRoute
   '/api/telemetry/network-traffic': typeof ApiTelemetryNetworkTrafficRoute
@@ -69,7 +61,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/test-coral': typeof TestCoralRoute
-  '/test-coral 2': typeof TestCoral2Route
   '/api/config': typeof ApiConfigRoute
   '/api/telemetry/cpu-temperature': typeof ApiTelemetryCpuTemperatureRoute
   '/api/telemetry/network-traffic': typeof ApiTelemetryNetworkTrafficRoute
@@ -79,7 +70,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/test-coral'
-    | '/test-coral 2'
     | '/api/config'
     | '/api/telemetry/cpu-temperature'
     | '/api/telemetry/network-traffic'
@@ -87,7 +77,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/test-coral'
-    | '/test-coral 2'
     | '/api/config'
     | '/api/telemetry/cpu-temperature'
     | '/api/telemetry/network-traffic'
@@ -95,7 +84,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/test-coral'
-    | '/test-coral 2'
     | '/api/config'
     | '/api/telemetry/cpu-temperature'
     | '/api/telemetry/network-traffic'
@@ -104,7 +92,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   TestCoralRoute: typeof TestCoralRoute
-  TestCoral2Route: typeof TestCoral2Route
   ApiConfigRoute: typeof ApiConfigRoute
   ApiTelemetryCpuTemperatureRoute: typeof ApiTelemetryCpuTemperatureRoute
   ApiTelemetryNetworkTrafficRoute: typeof ApiTelemetryNetworkTrafficRoute
@@ -124,13 +111,6 @@ declare module '@tanstack/react-router' {
       path: '/test-coral'
       fullPath: '/test-coral'
       preLoaderRoute: typeof TestCoralRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/test-coral 2': {
-      id: '/test-coral 2'
-      path: '/test-coral 2'
-      fullPath: '/test-coral 2'
-      preLoaderRoute: typeof TestCoral2RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/config': {
@@ -160,7 +140,6 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   TestCoralRoute: TestCoralRoute,
-  TestCoral2Route: TestCoral2Route,
   ApiConfigRoute: ApiConfigRoute,
   ApiTelemetryCpuTemperatureRoute: ApiTelemetryCpuTemperatureRoute,
   ApiTelemetryNetworkTrafficRoute: ApiTelemetryNetworkTrafficRoute,
