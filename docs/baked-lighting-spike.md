@@ -6,9 +6,9 @@ Status: Active
 Authority: Informational
 Backlog: AQ-70.7
 Owner: @gemini
-Updated: 2026-11-21
+Updated: 2026-12-01
 Upstream: docs/photorealism-rubric.md, docs/photorealism-reference.md, docs/rendering.md, docs/photorealism-budgets.md
-Downstream: backlog/tasks/aq-70.7 - Spike-baked-path-traced-lighting-or-a-pre-rendered-reef-plate-for-the-static-aquascape.md
+Downstream: backlog/completed/aq-70.7 - Spike-baked-path-traced-lighting-or-a-pre-rendered-reef-plate-for-the-static-aquascape.md
 -->
 
 > [!NOTE]
