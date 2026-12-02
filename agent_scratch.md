@@ -280,3 +280,7 @@
 ### 2026-12-01 — Backlog cleanup review
 
 *Root reviewed the retained entries. Local delivery, asset preservation, Blender persistence, and laptop-only visual review are current policy. Prior branch, process and release execution details are superseded as current instructions and retained as history. The documented completed milestones, saved asset batches, sailfin source check, and Piece 1 lighting pass are actioned. Remaining art, promotion, performance, collision, optics, and Root visual gates are pending where their Backlog tasks remain open.*
+
+### 2026-12-01 — Coral modeling plan review
+
+Root reviewed the retained entries. Local asset preservation, Blender persistence and laptop review are current policy. Saved art, lighting and cleanup milestones are actioned as recorded. Earlier branch and work-order instructions are superseded. The AQ-70.11 plan is actioned. Blender revisions and outstanding visual, geometry and performance gates are pending. Start with the left flowing torch using the [modeling plan](docs/coral-blender-modeling-plan.md).

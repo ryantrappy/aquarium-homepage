@@ -18,6 +18,10 @@ Downstream: Current implementation and review work
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
 
+## Coral modeling restart — 2026-12-01
+
+For AQ-70.11, start with the left flowing torch on `socket_lps_mid_01`. Capture the current laptop view, then compare the packed source and a clay revision against the lower-left colony in the goal image. The [Blender modeling plan](docs/coral-blender-modeling-plan.md) identifies the source files, later colonies and export/review steps. This checkpoint records planning only.
+
 ## Backlog cleanup — 2026-12-01
 
 Root reviewed the 66 tasks that were open at the start of the cleanup. The hybrid-lighting research (AQ-70.7) met its research criteria. A temporary Blender 5.2.3 GLB loaded with two UV sets and intact socket metadata in Three.js. The [research report](docs/baked-lighting-spike.md) recommends a pilot. The board cleanup moved that task and 70 previously Done tasks to `backlog/completed/`.
