@@ -288,3 +288,7 @@ Root reviewed the retained entries. Local asset preservation, Blender persistenc
 ### 2026-12-01 — Backlog consolidation review
 
 *Root reviewed the retained entries. Local delivery, asset preservation and laptop-only review remain current policy. The modeling plan and user cleanup decisions are actioned. The torch revision and consolidated acceptance checks remain pending on their successor tasks.*
+
+### 2026-12-02 — First coral revisions
+
+Root reviewed the retained handoff entries. Local delivery, laptop-only review and packed Blender persistence are current policy. The torch and two Acropora revisions are actioned. Historical work orders are superseded by the current coral request. Remaining colony families, broader art, clearance and frame-time gates are pending. Resume at the left Montipora shelf in the [modeling plan](docs/coral-blender-modeling-plan.md).

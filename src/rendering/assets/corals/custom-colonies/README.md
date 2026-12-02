@@ -6,7 +6,7 @@ Status: Active
 Authority: Evidentiary
 Backlog: AQ-70.11
 Owner: @root
-Updated: 2026-11-13
+Updated: 2026-12-02
 Upstream: docs/asset-contract.md, docs/modular-coral-and-live-rock-spec.md
 Downstream: manifest.json, src/rendering/scene/reef-assembly.ts
 -->
@@ -21,9 +21,10 @@ coral models and fixed ten-entry manifest remain unchanged. The separate registr
 pins the native Blender source, generator, raw export and installed GLB hashes.
 Its inspection validates actual POSITION/COLOR_0 buffers, bounds and rigid role.
 
-The native file retains the245319-triangle high source with1235small corallite
-cups, plus the28099-triangle runtime mesh with32growth tips and124small cup
-silhouettes. Three512px runtime images (tissue, normal, roughness) are packed.
+The current native file retains a 354,981-triangle high-resolution source with
+1,549 modeled radial cups. The 26,572-triangle export has 62 growth tips and
+155 radial cup silhouettes. The native source packs three 512 px tissue, normal
+and roughness maps.
 Contact AO is baked separately, sampled into raw mask A with a0.18floor, and its
 PNG is retained beside the source. Raw R=0 is rigid, G marks growth tips/polyp
 rims, B is the nearest-tip phase, and A is contact AO. Masks never become display
@@ -81,13 +82,12 @@ open. Root's bounded pre-promotion art gate is recorded in
 
 ## Flowing torch tissue and skeleton
 
-`reef-euphyllia-flowing-torch` is an original five-head colony with165curved,
-rounded-tip tentacles and rigid fluted calyces. It replaces the main left torch
-at `socket_lps_mid_01`; supplied canonical torch geometry remains preserved.
-Packed native, raw export, generator, six PNG maps and installed package use the
-same reserved persistence paths. The installed GLB is1,462,704bytes/27,870triangles.
-Native source contains six packed images: three512px tissue maps and three256px
-skeleton maps. Chosen0.177m height is comparison framing, not specimen calibration.
+`reef-euphyllia-flowing-torch` mounts at the left island’s `socket_lps_mid_01`.
+Its five heads carry 38, 41, 30, 26 and 19 tentacles. The low outer tentacles
+drape across neighboring calyces. Eight tissue color strips give each head
+a mix of olive and amber shafts with pale growing ends. Six packed images supply
+three 512 px tissue maps and three 256 px skeleton maps. The installed export
+is 1,446,588 bytes, 28,376 triangles and 0.166 m high at authoring scale.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --threads 4 --python src/rendering/modeling/build_reef_euphyllia_flowing_torch.py
@@ -189,9 +189,9 @@ node scripts/sync-blender-override.mjs --coral reef-zoanthid-colonial-mat --lear
 - **Archetype / Socket**: `branching-sps` (`socket_sps_crest_04` on Right Island)
 - **Builder script**: `src/rendering/modeling/build_reef_acropora_tabular_plate.py`
 - **Source `.blend`**: `src/rendering/assets/splat-fish/blend/reef-acropora-tabular-plate.blend`
-- **Synced package**: `reef-acropora-tabular-plate.glb` (`24,821` triangles, `2,382,948` bytes, `dimensionsM: [0.1989, 0.1327, 0.1478]`)
+- **Synced package**: `reef-acropora-tabular-plate.glb` (`25,223` triangles, `2,444,660` bytes, `dimensionsM: [0.2025, 0.1135, 0.1478]`)
 - **Primitives**: `reef_acropora_tabular_plate` (`coral-rigid`)
-- **Morphology**: Horizontal *Acropora hyacinthus* anastomosing tabular coral lattice with stout central pedicel and pale upturned axial corallite tips.
+- **Morphology**: A lobed horizontal lattice rests on a short branching base. The asymmetric crown has 130 upturned tips, with the tallest clusters on the leading side.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --threads 4 --python src/rendering/modeling/build_reef_acropora_tabular_plate.py

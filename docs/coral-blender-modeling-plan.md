@@ -6,7 +6,7 @@ Status: Active
 Authority: Operational
 Backlog: AQ-70.11
 Owner: @root
-Updated: 2026-12-01
+Updated: 2026-12-02
 Upstream: docs/more-realistic-reef-guide.png, docs/photorealism-rubric.md, docs/asset-contract.md
 Downstream: src/rendering/modeling, src/rendering/assets/corals/custom-colonies, src/rendering/scene/reef-assembly.ts
 -->
@@ -15,6 +15,10 @@ Downstream: src/rendering/modeling, src/rendering/assets/corals/custom-colonies,
 > **Agent Context & Authority**
 >
 > Active Blender work plan for AQ-70.11. The user-managed Gemini modeler owns one colony at a time. Root reviews the exported result in the aquarium. Backlog controls acceptance.
+
+## Modeling checkpoint, December 2
+
+The left torch, left antler Acropora and right table Acropora have completed their first Blender revision. Start the next session with the whorled Montipora on the ledge below the left crest (row 3). The table coral is still partly obscured in the overview. Revisit its visibility when reviewing placements. [Model comparisons and laptop captures](asset-evidence/aq70-11/torch-and-crests-20261202/README.md)
 
 ## Start with the left torch
 

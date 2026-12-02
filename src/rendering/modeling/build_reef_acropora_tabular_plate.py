@@ -84,7 +84,7 @@ def tube(a, b, c, r0, r1, tip=True, sides=10):
 
 
 # Stout central-offset calcified pedicel rising into a gently domed horizontal table fan.
-stem = (Vector((0.0, -0.006, 0.002)), Vector((0.004, -0.004, 0.032)), Vector((0.0, 0.0, 0.068)))
+stem = (Vector((0.0, -0.006, 0.002)), Vector((0.006, -0.004, 0.022)), Vector((0.0, 0.0, 0.048)))
 tube(*stem, 0.014, 0.011, tip=False, sides=12)
 
 arm_count = 13
@@ -94,19 +94,31 @@ for ai in range(arm_count):
     # Elliptical horizontal spread (~1.38:1 aspect) fitting canonical coral-acropora-table envelope.
     rx = 0.082 + rng.uniform(-0.008, 0.010)
     ry = 0.056 + rng.uniform(-0.006, 0.008)
-    dx = math.cos(ang) * rx
-    dy = math.sin(ang) * ry
-    a = Vector((math.cos(ang) * 0.008, math.sin(ang) * 0.008, 0.062 + rng.uniform(-0.003, 0.004)))
-    b = Vector((dx * 0.52, dy * 0.52, 0.078 + rng.uniform(-0.004, 0.005)))
-    c = Vector((dx, dy, 0.088 + rng.uniform(-0.005, 0.008)))
+    # One leading lobe grows beyond its neighbors. Shorten the opposite margin
+    # so the outline has a sheltered notch when viewed through the front glass.
+    lobe = 1 + .18 * math.cos(ang - .48) + .09 * math.sin(3 * ang)
+    dx = math.cos(ang) * rx * lobe
+    dy = math.sin(ang) * ry * lobe
+    a = Vector((math.cos(ang) * 0.008, math.sin(ang) * 0.008, 0.042 + rng.uniform(-0.003, 0.004)))
+    b = Vector((dx * 0.52, dy * 0.52, 0.058 + rng.uniform(-0.004, 0.005)))
+    c = Vector((dx, dy, 0.062 + .010 * math.cos(ang - .62) + rng.uniform(-.004, .006)))
     tube(a, b, c, 0.0062, 0.0030, tip=False, sides=10)
     arm_curves.append((a, b, c, ang))
+
+# Three older limbs merge into the base underneath the overhang. Their sloping
+# junctions carry the wider side of the colony down toward the rock.
+for arm_index, fraction in ((0, .55), (4, .40), (9, .49)):
+    a, b, c, ang = arm_curves[arm_index]
+    end = bezier(a, b, c, fraction)
+    base = bezier(*stem, .26)
+    elbow = Vector((end.x * .38, end.y * .38, end.z * .78))
+    tube(base, elbow, end, .009, .0045, tip=False)
 
 # Anastomosing cross-bridges linking adjacent radial arms into a fused tabular lattice.
 for ai in range(arm_count):
     a0, b0, c0, _ = arm_curves[ai]
     a1, b1, c1, _ = arm_curves[(ai + 1) % arm_count]
-    for bridge_t in (0.42, 0.72):
+    for bridge_t in ((.40,) if ai % 4 == 1 else (.42, .72)):
         p0 = bezier(a0, b0, c0, bridge_t + rng.uniform(-0.04, 0.04))
         p1 = bezier(a1, b1, c1, bridge_t + rng.uniform(-0.04, 0.04))
         mid = (p0 + p1) * 0.5 + Vector((0.0, 0.0, rng.uniform(-0.002, 0.003)))
@@ -115,7 +127,8 @@ for ai in range(arm_count):
 # ~95 short stubby upturned axial branchlets carpeting the upper tabular plateau and rim.
 branchlet_sites = []
 for ai, (a, b, c, ang) in enumerate(arm_curves):
-    for frac in (0.24, 0.40, 0.56, 0.72, 0.87, 0.98):
+    sites = (.29, .50, .77, .98) if ai % 3 == 1 else (.24, .41, .58, .73, .87, .98)
+    for frac in sites:
         p = bezier(a, b, c, min(1.0, frac + rng.uniform(-0.025, 0.025)))
         branchlet_sites.append((p, ang, frac))
     # Fork off-axis lateral branchlets between major arms.
@@ -130,14 +143,21 @@ for ai, (a, b, c, ang) in enumerate(arm_curves):
 for ci in range(7):
     ca = ci * 2.399963
     cr = 0.006 + 0.004 * (ci / 6.0)
-    branchlet_sites.append((Vector((math.cos(ca) * cr, math.sin(ca) * cr, 0.072)), ca, 0.15))
+    branchlet_sites.append((Vector((math.cos(ca) * cr, math.sin(ca) * cr, 0.052)), ca, 0.15))
 
 for base_p, ang, frac in branchlet_sites:
-    h = rng.uniform(0.017, 0.032) * (1.12 - 0.18 * frac)
-    out_tilt = 0.005 + 0.007 * frac
+    h = rng.uniform(.020, .037) * (1.06 + .28 * math.cos(ang - .50) - .18 * frac)
+    out_tilt = .003 + .013 * frac ** 2
     top = base_p + Vector((math.cos(ang) * out_tilt, math.sin(ang) * out_tilt * 0.8, h))
     mid = base_p + Vector((math.cos(ang) * out_tilt * 0.35, math.sin(ang) * out_tilt * 0.25, h * 0.55))
-    tube(base_p - Vector((0, 0, 0.002)), mid, top, rng.uniform(0.0027, 0.0033), rng.uniform(0.0013, 0.0017), tip=True, sides=8)
+    tube(base_p - Vector((0, 0, 0.002)), mid, top, rng.uniform(.0036, .0048), rng.uniform(.0018, .0024), tip=True, sides=8)
+
+    if h > .029 and frac > .36:
+        fork = bezier(base_p, mid, top, rng.uniform(.38, .62))
+        side = Vector((-math.sin(ang), math.cos(ang), 0)) * rng.choice((-1, 1))
+        elbow = fork + side * .006
+        bud = elbow + Vector((.003 * math.cos(ang), .003 * math.sin(ang), h * .43))
+        tube(fork, elbow, bud, .0027, .0017, tip=True, sides=8)
 
 mesh = bpy.data.meshes.new("Acropora_Tabular_Construction")
 mesh.from_pydata(verts, [], faces)

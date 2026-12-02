@@ -27,18 +27,18 @@
       "path": "src/rendering/assets/corals/custom-colonies/reef-acropora-antler.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-acropora-antler-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-acropora-antler.blend",
-      "nativeSha256": "984a6b2e5f5960c57b3b85c0fb576572fbeadf62773e0185aead803b750e459b",
+      "nativeSha256": "8eae42ea2b70842e2a4613b1c6549cbe3a65b7231fc0d901659a2959818dcb17",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-acropora-antler.glb",
-      "overrideSha256": "fa8549a41253c7d2d26fc5ec49396de2d837021c3346364b7655ea733c54ea76",
+      "overrideSha256": "664ef194a95ea25607b5b0fb68de33c53d0bd24cec15ac6b3c0b75431c4a75fd",
       "generatorPath": "src/rendering/modeling/build_reef_acropora_antler.py",
-      "generatorSha256": "fe248796bb4e81273ac00a6f2e494555d8b816cb3cbf02aa57148c77017e8502",
-      "sha256": "8a0ed7c40e012d48eabef55e37833cc5616c06ff50914cf2d963ea2e22443844",
-      "bytes": 2069268,
-      "triangles": 28099,
+      "generatorSha256": "2691cfa42747e9b70c105af662345e5787f9650657b273e2c9771c82e4f9cb2b",
+      "sha256": "0f71011eb315fbc2085f4fc49761df1ed3b72b81ddfbf1de492c5ba1369d7a6b",
+      "bytes": 2136940,
+      "triangles": 26572,
       "dimensionsM": [
-        0.1919904500246048,
-        0.2180592904187506,
-        0.11839304119348526
+        0.21706248819828033,
+        0.21803016459671198,
+        0.11756064370274544
       ]
     },
     {
@@ -87,18 +87,18 @@
       "path": "src/rendering/assets/corals/custom-colonies/reef-acropora-tabular-plate.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-acropora-tabular-plate-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-acropora-tabular-plate.blend",
-      "nativeSha256": "bef1a3c1cf8e26468146ad12bc040bc1c603a442a269d605c6102286a7ab8cb6",
+      "nativeSha256": "7280ad8822b2fc0b8632ae38e1c3bc77aeb518704ce5f4a95347c77a10de729c",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-acropora-tabular-plate.glb",
-      "overrideSha256": "4bbe2eb7d7dfb048503d89eced35a7c81baa0194cbc764c2e618a43a133f7638",
+      "overrideSha256": "bae9f5d24fcaf4ce5a54b8a965360bcb2e2453397d716a7b0020d103fec7db0c",
       "generatorPath": "src/rendering/modeling/build_reef_acropora_tabular_plate.py",
-      "generatorSha256": "830d87a65c3965df0c59940ca201e72e5a2deeb04d6b09cedc9e6323b346c944",
-      "sha256": "e8bd44f1c39479aa197a3d86a32404f0947026b29e9e8970487b6eddbe2edf6e",
-      "bytes": 2382948,
-      "triangles": 24821,
+      "generatorSha256": "e95fc94501c8a5d717158cacf75bdf710178af1b654dcae9f570122590b090fe",
+      "sha256": "8a00ccf7ed6358bdae69dbced04158e0396285e999cdb367878931470c927bbb",
+      "bytes": 2444660,
+      "triangles": 25223,
       "dimensionsM": [
-        0.19889168441295624,
-        0.13272069376762374,
-        0.14784590154886246
+        0.20254455506801605,
+        0.11351474047114607,
+        0.1477714106440544
       ]
     },
     {
@@ -247,18 +247,18 @@
       "path": "src/rendering/assets/corals/custom-colonies/reef-euphyllia-flowing-torch.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-euphyllia-flowing-torch-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-euphyllia-flowing-torch.blend",
-      "nativeSha256": "b708f830b1d5983470f9262f950de468fadf9de5fdd346af5267db22185d486d",
+      "nativeSha256": "6903e4f30c600d39532ba77d6c021fda1df0b1b2dec0f8b2adb40a49e3051a7b",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-euphyllia-flowing-torch.glb",
-      "overrideSha256": "b75e75c27217eca5b9c55def325e1ffcc2c5f78f53cb8a2f6bb7160991e9f025",
+      "overrideSha256": "8272ab0a1ed9cf1b00465db10740857f793ea3ecf5e328af8dc75622097cdcd2",
       "generatorPath": "src/rendering/modeling/build_reef_euphyllia_flowing_torch.py",
-      "generatorSha256": "9b7e73fbc698c69c02fc08b8fecb1a87f211d2b34a486e06e48bfa90a58b293d",
-      "sha256": "26df54fed418b5b645d2b89840b429642bae7763dc9e2d40bd0002e541f62504",
-      "bytes": 1462704,
-      "triangles": 27870,
+      "generatorSha256": "faa73407e54a56d96e6b592b1d2ef3f0e6561188b0ab241613f7523ef705a3b1",
+      "sha256": "0c71c7fa56b9632172b2b0f7243e01f587e5781917419995f0af6f3fc68967dd",
+      "bytes": 1446588,
+      "triangles": 28376,
       "dimensionsM": [
-        0.22957362234592438,
-        0.1770000010728836,
-        0.2094828113913536
+        0.2868184819817543,
+        0.16556455194950104,
+        0.23303739726543427
       ]
     },
     {

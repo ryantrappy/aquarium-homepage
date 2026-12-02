@@ -33,7 +33,8 @@ def tube(a,b,c,r0,r1,tip=True):
         seed=Vector((0,0,1)) if abs(tangent.z)<.9 else Vector((1,0,0))
         n=seed.cross(tangent).normalized();v=tangent.cross(n).normalized()
         radius=r0*(1-t)+r1*t
-        if tip and t>.98: radius=max(.00035,radius*math.cos((t-.98)/.02*math.pi*.45))
+        if tip and t > .92:
+            radius *= 1 + .12 * math.sin(math.pi * (t - .92) / .08)
         for j in range(sides):
             angle=j*2*math.pi/sides
             # Mild irregularity, rather than identical straight circular rods.
@@ -44,11 +45,26 @@ def tube(a,b,c,r0,r1,tip=True):
             k=(j+1)%sides
             faces.append((start+i*sides+j,start+i*sides+k,start+(i+1)*sides+k,start+(i+1)*sides+j))
     faces.append(tuple(start+j for j in reversed(range(sides))))
-    faces.append(tuple(start+steps*sides+j for j in range(sides)))
-    if tip: tips.append(c.copy())
+    rim = start + steps * sides
+    if tip:
+        # An open axial corallite at the growth tip. Model the lip and recess
+        # before union so the grazing light can pick up the aperture in clay.
+        inner = len(verts)
+        for inset, fraction in ((0, .57), (r1 * 1.25, .43)):
+            for j in range(sides):
+                direction = Vector(verts[rim + j]) - c
+                verts.append(tuple(c + direction * fraction - tangent * inset))
+        for j in range(sides):
+            k = (j + 1) % sides
+            faces.append((rim+j, rim+k, inner+k, inner+j))
+            faces.append((inner+j, inner+k, inner+sides+k, inner+sides+j))
+        faces.append(tuple(inner+sides+j for j in range(sides)))
+        tips.append(c.copy())
+    else:
+        faces.append(tuple(rim+j for j in range(sides)))
 
 stem=(Vector((0,0,.002)),Vector((-.005,.003,.050)),Vector((.003,-.002,.108)))
-tube(*stem,.008,.005,False)
+tube(*stem,.012,.008,False)
 # Unequal hierarchical limbs leave real negative space between visible forks.
 branches=[
     (.43,(-.030,-.015,.095),(-.080,-.028,.174)),
@@ -62,20 +78,38 @@ branches=[
 ]
 for index,(start_t,mid,end) in enumerate(branches):
     a=bezier(*stem,start_t);b=Vector(mid);c=Vector(end)
-    r0=.0057+rng.uniform(-.0006,.0006);r1=.0026+rng.uniform(-.0002,.0002)
+    # The lower load-bearing limb stays broad, then turns toward the fixture.
+    b.x *= 1.22
+    c.x *= 1.11
+    r0 = rng.uniform(.0087, .0117)
+    r1 = rng.uniform(.0028, .0038)
     tube(a,b,c,r0,r1)
-    for fork_i,t in enumerate((.32+rng.uniform(-.06,.05),.64+rng.uniform(-.05,.06))):
+    nodes = (.31, .54, .77) if index in (0, 2, 5) else (.35, .68)
+    for fork_i, node in enumerate(nodes):
+        t = node + rng.uniform(-.035, .035)
         p=bezier(a,b,c,t);tangent=(2*(1-t)*(b-a)+2*t*(c-b)).normalized()
         side=Vector((math.cos(index*1.73+fork_i*2.5),math.sin(index*1.73+fork_i*2.5),.18))
         direction=(tangent*.40+side*.79+Vector((0,0,.20))).normalized()
-        length=(.069 if fork_i==0 else .046)*rng.uniform(.88,1.12)
-        q=p+direction*length*.53
+        length=(.059, .043, .026)[fork_i] * rng.uniform(.79, 1.16)
+        q=p+direction*length*.53-Vector((0, 0, .005))
         e=p+(direction+Vector((0,0,.13))).normalized()*length
-        tube(p,q,e,r0*.62,.0021)
+        tube(p,q,e,r0*(.61-.09*fork_i),.0028-.00025*fork_i)
         if fork_i==0:
             base=bezier(p,q,e,.54)
             lateral=(direction*.45-side*.50+Vector((0,0,.55))).normalized()
-            tube(base,base+lateral*.018,base+lateral*.038,.0027,.0017)
+            tube(base,base+lateral*.018,base+lateral*.033,.0038,.0022)
+    # Outer growth on an antler is knobbly even between the large forks.
+    # Place young branchlets along the lit ends, leaving the lower crotches open.
+    bud_count = (3, 4, 5, 4, 3, 2, 4, 2)[index]
+    for bud in range(bud_count):
+        t = .54 + .41 * (bud + rng.uniform(.15, .85)) / bud_count
+        origin = bezier(a, b, c, t)
+        angle = index * 1.74 + bud * 2.40
+        outward = Vector((math.cos(angle), math.sin(angle), .48))
+        length = rng.uniform(.013, .030)
+        elbow = origin + outward * length * .62
+        end = elbow + (outward * .30 + Vector((0, 0, .78))) * length * .55
+        tube(origin, elbow, end, rng.uniform(.0036, .0049), rng.uniform(.0017, .0025))
 mesh=bpy.data.meshes.new('Antler_Branch_Construction');mesh.from_pydata(verts,[],faces);mesh.update()
 body=bpy.data.objects.new('Antler_High_Source',mesh);bpy.context.collection.objects.link(body)
 bpy.context.view_layer.objects.active=body;body.select_set(True)
@@ -103,7 +137,7 @@ for p in body.data.polygons:p.use_smooth=True
 low=body.copy();low.data=body.data.copy();low.name='Reef_Acropora_Antler';bpy.context.collection.objects.link(low)
 body.select_set(False);low.select_set(True);bpy.context.view_layer.objects.active=low
 low.data.calc_loop_triangles();before=len(low.data.loop_triangles)
-decimate=low.modifiers.new('Runtime_LOD','DECIMATE');decimate.ratio=min(1,25000/before)
+decimate=low.modifiers.new('Runtime_LOD','DECIMATE');decimate.ratio=min(1,22700/before)
 bpy.ops.object.modifier_apply(modifier=decimate.name)
 low.data.validate(verbose=True);low.data.update()
 # Bake the dense cups; retain every tenth cup as small silhouette geometry.
@@ -119,14 +153,15 @@ for branch_index,(a,b,c,r0,r1) in enumerate(branch_records):
         angle=k*2.39996+branch_index*1.173
         radial=(math.cos(angle)*n+math.sin(angle)*v).normalized()
         axis=(radial*.91+tangent*.41).normalized()
-        origin=center+radial*((r0*(1-t)+r1*t)*.84)
+        origin=center+radial*((r0*(1-t)+r1*t)*.99)
+        cup_size = 1.35 + .26 * math.sin(branch_index * 1.7 + k * 2.3)
         origin=Vector((origin.x*scale,origin.y*scale,(origin.z-z0)*scale))
         cn=axis.cross(Vector((0,0,1)) if abs(axis.z)<.9 else Vector((1,0,0))).normalized()
         cb=axis.cross(cn).normalized();start=len(cv)
         for height,radius in ((0,.00062),(.00060,.00083),(.00105,.00074),(.00105,.00039),(.00063,.00023)):
             for j in range(7):
                 phi=j*2*math.pi/7
-                cv.append(tuple(origin+axis*height+(math.cos(phi)*cn+math.sin(phi)*cb)*radius))
+                cv.append(tuple(origin+cup_size*(axis*height+(math.cos(phi)*cn+math.sin(phi)*cb)*radius)))
         for ring in range(4):
             for j in range(7):
                 nxt=(j+1)%7
@@ -137,8 +172,8 @@ for branch_index,(a,b,c,r0,r1) in enumerate(branch_records):
             for height,radius,rim in ((0,.00062,0),(.00105,.00074,1),(.00105,.00039,.7)):
                 for j in range(5):
                     phi=j*2*math.pi/5
-                    lv.append(tuple(origin+axis*height+(math.cos(phi)*cn+math.sin(phi)*cb)*radius));lr.append(rim)
-            floor_index=len(lv);lv.append(tuple(origin+axis*.00063));lr.append(.3)
+                    lv.append(tuple(origin+cup_size*(axis*height+(math.cos(phi)*cn+math.sin(phi)*cb)*radius)));lr.append(rim)
+            floor_index=len(lv);lv.append(tuple(origin+axis*.00063*cup_size));lr.append(.3)
             for ring in range(2):
                 for j in range(5):
                     nxt=(j+1)%5
@@ -176,9 +211,9 @@ output=nodes.new('ShaderNodeOutputMaterial');bsdf=nodes.new('ShaderNodeBsdfPrinc
 bsdf.inputs['Roughness'].default_value=.80
 coord=nodes.new('ShaderNodeNewGeometry')
 noise=nodes.new('ShaderNodeTexNoise');noise.inputs['Scale'].default_value=380;noise.inputs['Detail'].default_value=3;links.new(coord.outputs['Position'],noise.inputs['Vector'])
-ramp=nodes.new('ShaderNodeValToRGB');ramp.color_ramp.elements[0].color=(.085,.035,.055,1);ramp.color_ramp.elements[1].color=(.26,.145,.18,1);links.new(noise.outputs['Fac'],ramp.inputs['Fac'])
+ramp=nodes.new('ShaderNodeValToRGB');ramp.color_ramp.elements[0].color=(.098,.044,.071,1);ramp.color_ramp.elements[1].color=(.38,.20,.35,1);links.new(noise.outputs['Fac'],ramp.inputs['Fac'])
 vc=nodes.new('ShaderNodeVertexColor');vc.layer_name='COLOR_0';sep=nodes.new('ShaderNodeSeparateColor');links.new(vc.outputs['Color'],sep.inputs['Color'])
-tissue=nodes.new('ShaderNodeMixRGB');tissue.inputs[2].default_value=(.50,.39,.42,1);links.new(sep.outputs['Green'],tissue.inputs[0]);links.new(ramp.outputs['Color'],tissue.inputs[1]);links.new(tissue.outputs[0],bsdf.inputs['Base Color'])
+tissue=nodes.new('ShaderNodeMixRGB');tissue.inputs[2].default_value=(.66,.53,.68,1);links.new(sep.outputs['Green'],tissue.inputs[0]);links.new(ramp.outputs['Color'],tissue.inputs[1]);links.new(tissue.outputs[0],bsdf.inputs['Base Color'])
 rough=nodes.new('ShaderNodeMath');rough.operation='MULTIPLY_ADD';rough.inputs[1].default_value=.18;rough.inputs[2].default_value=.66;links.new(noise.outputs['Fac'],rough.inputs[0])
 low.data.materials.clear();low.data.materials.append(mat)
 # High source needs no material color for NORMAL baking.
@@ -216,7 +251,7 @@ ntex=nodes.new('ShaderNodeTexImage');ntex.image=normal_image;nm=nodes.new('Shade
 mat.use_backface_culling=True
 if low.data.validate(verbose=True): raise RuntimeError('Runtime mesh changed after bake; rebuild before persisting')
 body.hide_set(True);low.select_set(True);bpy.context.view_layer.objects.active=low
-low['authoring_notes']='Original custom thin irregular joined antler graph. Height0.218m is a chosen comparison scale. R0 rigid; G tip distance and corallite rims; B nearest tip phase; A sampled baked AO floored0.18. Native high mesh retained; no imported visuals. No taxonomy or animated clearance claim.'
+low['authoring_notes']='Original load-bearing antler limbs with recessed axial cups, unequal forks and raised radial corallites. Height0.218m is a chosen comparison scale. R0 rigid; G tip distance and corallite rims; B nearest tip phase; A sampled baked AO floored0.18. Native high mesh retained; no imported visuals. No taxonomy or animated clearance claim.'
 low.data.calc_loop_triangles();triangles=len(low.data.loop_triangles)
 blend=OUT/'blend'/f'{ID}.blend';blend.parent.mkdir(parents=True,exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=str(blend),compress=False)

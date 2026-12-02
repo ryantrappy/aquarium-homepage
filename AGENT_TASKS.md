@@ -6,7 +6,7 @@ Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
 Backlog: AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
-Updated: 2026-12-01
+Updated: 2026-12-02
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
 Downstream: Current implementation and review work
 -->
@@ -18,9 +18,9 @@ Downstream: Current implementation and review work
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
 
-## Coral modeling restart — 2026-12-01
+## Coral modeling restart — 2026-12-02
 
-For AQ-70.11, start with the left flowing torch on `socket_lps_mid_01`. Capture the current laptop view, then compare the packed source and a clay revision against the lower-left colony in the goal image. The [Blender modeling plan](docs/coral-blender-modeling-plan.md) identifies the source files, later colonies and export/review steps. This checkpoint records planning only.
+AQ-70.11 has reviewed first revisions of the left flowing torch, the left antler Acropora and the right table Acropora in the default aquarium. The next Blender session starts with the whorled Montipora at the left island’s `socket_plate_ledge_01`. The [modeling plan](docs/coral-blender-modeling-plan.md) and [before/after evidence](docs/asset-evidence/aq70-11/torch-and-crests-20261202/README.md) identify what to preserve. Whole-reef art and frame-time acceptance remain open.
 
 ## Backlog cleanup — 2026-12-01
 
