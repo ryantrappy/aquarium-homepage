@@ -1200,6 +1200,34 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(renderer.shadowMap.type).toBe(THREE.VSMShadowMap)
     expect(renderer.shadowMap.type).not.toBe(THREE.PCFSoftShadowMap)
   })
+  it('reduces render cost after sustained slow animation frames', async () => {
+    vi.stubGlobal('devicePixelRatio', 2)
+    await start()
+    const renderer = state.renderer!
+    const tick = renderer.loop!
+    tick(0)
+    tick(30)
+    const keyLight = renderer.scene!.children.find(object => object instanceof THREE.DirectionalLight && object.castShadow)!
+    const shaftPlane = renderer.scene!.children.find((object): object is THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> =>
+      object instanceof THREE.Mesh && object.material instanceof THREE.ShaderMaterial && 'uShaftAlpha' in object.material.uniforms)!
+    const highShaftAlpha = shaftPlane.material.uniforms.uShaftAlpha.value
+    expect(highShaftAlpha).toBeGreaterThan(0)
+    expect(renderer.pixelRatio).toBe(1.5)
+    expect(keyLight.castShadow).toBe(true)
+
+    for (let frame = 2; frame <= 80; frame++) tick(frame * 30)
+    expect(renderer.pixelRatio).toBe(1.5)
+    for (let frame = 81; frame <= 160; frame++) tick(frame * 30)
+    expect(renderer.pixelRatio).toBe(1)
+    expect(keyLight.castShadow).toBe(true)
+    expect(shaftPlane.visible).toBe(true)
+    expect(shaftPlane.material.uniforms.uShaftAlpha.value).toBe(highShaftAlpha)
+
+    for (let frame = 161; frame <= 360; frame++) tick(frame * 30)
+    expect(renderer.pixelRatio).toBe(1)
+    expect(keyLight.castShadow).toBe(false)
+    expect(shaftPlane.material.uniforms.uShaftAlpha.value).toBe(highShaftAlpha * 0.5)
+  })
   it('renders motes and bubbles as soft round sprites, not hard squares (AQ-43 visual-check fix)', async () => {
     await start()
     const points: THREE.Points[] = []

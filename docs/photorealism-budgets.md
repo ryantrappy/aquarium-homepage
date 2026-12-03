@@ -6,7 +6,7 @@ Status: Active
 Authority: Active Specification
 Backlog: AQ-70.3, AQ-76, AQ-106
 Owner: @Sol
-Updated: 2026-12-01
+Updated: 2026-12-03
 Upstream: docs/requirements.md, docs/asset-contract.md, docs/rendering.md
 Downstream: src/rendering/assets/budgets.ts, src/rendering/assets/budgets.test.ts
 -->
@@ -78,8 +78,8 @@ the separate one-asset class. The file's SHA-256 is
 configured species block first paint (yellow-tang, banggai-cardinalfish,
 royal-gramma in service order). The 24 MiB fish and 40 MiB scene caps were
 sized against the 15-species c38674f baseline; the standard roster has since
-grown to 16, and AQ-106 adds one separate supplied resident. The current
-measured run remains under the caps with the supplied-moray scenario below;
+grown to 16, and AQ-106 adds one separate supplied resident. The November
+supplied-moray fixture below fits those caps;
 arbitrary custom service ordering can change phase-0 bytes. The 512 MiB GPU
 cap still has substantial headroom over the 196.0 MiB baseline measurement.
 
@@ -228,30 +228,17 @@ so starter-fish replacements in AQ-70.9 can be judged against it. The proof tang
 (1,316,848 B, 1× 1024 px map, 5.33 MiB GPU) is already inside the
 hero-fish caps.
 
-**Frame-time baseline: partially recorded, capture still pending.** The
-only current-scene frame observation on record is the 60-rAF-sample
-main-page measurement in `docs/rendering.md`: median **33.3 ms**, p95
-**35.0 ms** — a desktop-host frame interval, not a GPU timing, not a
-full-roster measurement, and not a phone measurement. It is recorded here
-as the starting point with those caveats, not as a passing grade: it is
-above the 16.7 ms target, which is consistent with the adaptive tier
-being the mechanism that keeps the scene usable rather than the scene
-natively holding 60 fps. Proper per-viewport p50/p95 (plus
-`renderer.info` draw calls / triangles and downloaded asset bytes) must
-come from the look-dev capture statistics (AQ-70.2 AC #3) — and that
-capture pipeline is not available yet: the pure-helper `lookdev.ts` the
-AQ-70.2 notes describe is **not in the tree** at this commit, the main
-integration is pending the AQ-70.12 handoff and Root approval, no baseline
-capture set exists, and browser capture is Root-owned. Until AQ-70.2
-lands, the frame-time rows below stay explicitly pending; the FPS counter
-(AQ-83, merged PR #26) is the interim sampler — its smoothed FPS / frame
-time is the same interval stream the adaptive controller consumes — but a
-HUD readout is not a capture sidecar and is not recorded here as one.
+### Full-scene look-dev measurements
 
-| Viewport | Frame p50 | Frame p95 | Draw calls | Triangles | Asset bytes |
-| --- | --- | --- | --- | --- | --- |
-| 1440×900 | pending AQ-70.2 capture | pending | pending | 361,079 (static total) | 35,287,324 B GLB + 630,998 B sprites |
-| 402×874 | pending AQ-70.2 capture | pending | pending | 361,079 (static total) | same assets |
+The December 3 laptop run used a fresh Chrome profile on Apple M4, DPR 1, the default 29 inhabitants, seed 2026 and scene time 1.25 s. The bridge reported all assets ready. The table shows presentation intervals and aggregate draw work across rendering passes. Look-dev fixes quality at High and freezes the pose. Normal adaptive performance requires its own measurement.
+
+| Source revision | CSS viewport | rAF samples | rAF p50 / p95 | Draw calls | Triangles drawn | Encoded asset bytes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `fc2d42f` | 1440×900 | 103 | 33.4 / 50.0 ms | 656 | 11,044,916 | 55,044,583 |
+| `0e958a0` (historical) | 1440×900 | 45 | 51.2 / 100.1 ms | 237 | 4,276,410 | 23,501,388 |
+| `0e958a0` (historical) | 402×874 | 43 | 64.7 / 84.7 ms | 177 | 2,495,850 | 23,501,388 |
+
+The December laptop load requested 34 GLBs totaling 53,660,028 encoded bytes (51.17 MiB), **11.17 MiB over the 40 MiB scene GLB budget**. The remaining encoded bytes came from other assets. Median CPU render-call time was 3.0 ms. The 33.4 ms median presentation interval exceeded the 16.7 ms target in this fixed-quality run. The phone figures describe the earlier scene. [December laptop statistics and GLB requests](asset-evidence/aq70-3/laptop-20261203.json) · [Earlier laptop capture](asset-evidence/aq70-2/baseline-before/laptop-full-scene-run1.json) · [Earlier phone capture](asset-evidence/aq70-2/baseline-before/phone-full-scene-run1.json)
 
 ## 6. How the automated check works
 
@@ -263,15 +250,14 @@ HUD readout is not a capture sidecar and is not recorded here as one.
    non-grandfathered assets and pass for grandfathered ones; KTX2 assets
    pass; invalid measurements fail closed.
 2. **Enforces the live manifests**: it reads the three strict contract manifests and the separately recorded AQ-106 runtime-supplied asset,
-   parses each GLB (triangle counts from index accessors, texture
-   dimensions from PNG IHDR / JPEG SOF / KTX2 headers), and fails when
+   counts indexed and non-indexed triangle lists, strips and fans. It reads embedded image dimensions and checks that KTX2 images have a Basis texture reference and a supported ETC1S or UASTC descriptor. The suite fails when
    any asset or any class total exceeds its budget, or when a
    non-grandfathered asset lacks KTX2 delivery outside the exact hash-scoped
    exception. It also fails on stale
    grandfather entries, so the frozen list cannot silently rot.
-3. **Enforces the scene totals**: Phase 0 fish bytes, total fish GLB
+3. **Enforces the historical scene fixture totals**: Phase 0 fish bytes, total fish GLB
    bytes, total scene GLB bytes and runtime GPU texture memory (including
-   the two unmanifested proof fish) against §2.
+   the two unmanifested proof fish) against §2. The fixture omits assets now requested by the default scene. The December laptop measurement above tracks the resulting coverage gap.
 4. **Guards the frame-time mechanism**: it asserts the adaptive-quality
    controller's step-down/step-up thresholds equal `FRAME_TIME_BUDGET`
    (§3), so a threshold change in either place fails the suite.

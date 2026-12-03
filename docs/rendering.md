@@ -4,9 +4,9 @@
 Category: Architecture / Rendering
 Status: Active
 Authority: Active Architectural Specification
-Backlog: AQ-5, AQ-38, AQ-12, AQ-34, AQ-13, AQ-70.2, AQ-76, AQ-89, AQ-103
+Backlog: AQ-5, AQ-38, AQ-12, AQ-34, AQ-13, AQ-70.2, AQ-70.3, AQ-76, AQ-89, AQ-103
 Owner: @root
-Updated: 2026-11-14
+Updated: 2026-12-03
 Upstream: docs/requirements.md, docs/design-principles.md
 Downstream: src/rendering/scene/aquarium.ts, src/rendering/scene/water-surface.ts, src/rendering/scene/water-surface.test.ts, src/components/AquariumScene.tsx, src/rendering/proof/*
 -->
@@ -170,22 +170,7 @@ Measured on `gemini_control` at the AQ-76 implementation (base tip `85e7623`, PR
 
 ## Asset delivery budgets (AQ-70.3)
 
-Performance and asset-delivery budgets for photoreal assets live in
-[photorealism-budgets.md](photorealism-budgets.md) with the machine-readable
-form in `src/rendering/assets/budgets.ts` and enforcement in
-`src/rendering/assets/budgets.test.ts` (part of `npm test`). Caps per asset
-class (file bytes, triangles, texture size/count, GPU memory), download
-totals (Phase 0 3.5 MiB, total fish 24 MiB, total scene GLB 40 MiB,
-runtime GPU texture memory 256 MiB) and frame-time targets (p50 ≤ 16.7 ms,
-sustained p95 ≤ 22 ms) are measured from the checked-in files at commit
-`c38674f`. New photoreal assets must ship KTX2 textures; the 29 manifest
-assets that predate the budget are grandfathered by id. One recorded
-tension: full 15-hero-fish promotion at 1024 px textures does not fit the
-256 MiB GPU cap and requires KTX2 delivery or 512 px maps. Frame-time
-p50/p95 at both viewports are still pending the AQ-70.2 look-dev capture
-baseline; the budgets doc records the asset-side baseline and the one
-existing 60-sample main-page observation (median 33.3 ms, p95 35.0 ms,
-desktop host) with its caveats.
+The scene budgets allow 3.5 MiB of first-paint fish GLBs, 24 MiB of fish GLBs in total, 40 MiB of scene GLBs and 512 MiB of estimated GPU texture memory. Frame targets are 16.7 ms median and 22 ms sustained p95. The manifest tests enforce per-class limits and the documented KTX2 delivery rules for the assets they cover. The December 3 laptop capture measured 51.17 MiB of GLBs for the default scene. The budget specification records the measured requests, timing, coverage gaps and historical phone baseline. [Photorealism budgets and measurements](photorealism-budgets.md)
 
 ## Modular coral variation, optics, volumetric god rays, spline navigation, vertical depth zonation, and fish focus dolly (AQ-95, AQ-96, AQ-97, AQ-98, AQ-99, AQ-100)
 

@@ -18,6 +18,10 @@ Downstream: Current implementation and review work
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
 
+## Asset delivery and adaptive quality — 2026-12-03
+
+AQ-70.3 now verifies triangle topology and Basis delivery metadata for the strict manifest assets, plus the renderer’s response to sustained slow frames. A fresh 1440×900 run loaded 51.17 MiB of GLBs for the default 29 inhabitants against the 40 MiB budget. Resume with coverage for the custom asset manifests and delivery size. [Measurements and historical phone baseline](docs/photorealism-budgets.md#full-scene-look-dev-measurements)
+
 ## Codex delegation — 2026-12-03
 
 Use `gpt-6.2-sol` with medium reasoning for Codex subagents. Backlog assigns new tasks to `@Sol` by default. Root reviews completed work. AQ-112 records the migration.

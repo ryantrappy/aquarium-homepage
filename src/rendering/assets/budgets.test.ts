@@ -222,19 +222,46 @@ function jpegDimensions(chunk: Buffer): { widthPx: number; heightPx: number } | 
   return null
 }
 
+const BASIS_EXTENSION = 'KHR_texture_basisu'
+const KTX2_IDENTIFIER = Buffer.from([0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a])
+
 function ktx2Dimensions(chunk: Buffer): { widthPx: number; heightPx: number } | null {
-  // KTX2 header: 12-byte identifier, vkFormat @12, typeSize @16,
-  // pixelWidth @20, pixelHeight @24 (all little-endian u32).
-  if (chunk.length < 28) return null
+  // KTX2 uses an 80-byte header. Basis data has vkFormat = VK_FORMAT_UNDEFINED.
+  if (chunk.length < 80 || !chunk.subarray(0, 12).equals(KTX2_IDENTIFIER) || chunk.readUInt32LE(12) !== 0) return null
+  const supercompression = chunk.readUInt32LE(44)
+  const descriptorOffset = chunk.readUInt32LE(48)
+  const descriptorLength = chunk.readUInt32LE(52)
+  if (descriptorOffset < 80 || descriptorLength < 28 || descriptorOffset + descriptorLength > chunk.length) return null
+  // Color model follows the descriptor's total size and 8-byte block header.
+  const colorModel = chunk[descriptorOffset + 12]
+  const isEtc1s = colorModel === 163 && supercompression === 1 // ETC1S + BasisLZ
+  const isUastc = colorModel === 166 && (supercompression === 0 || supercompression === 2) // UASTC, optionally Zstd
+  if (!isEtc1s && !isUastc) return null
   return { widthPx: chunk.readUInt32LE(20), heightPx: chunk.readUInt32LE(24) }
 }
 
 function glbTextures(doc: any, binary: Buffer): BudgetTexture[] {
   const bufferViews: any[] = doc.bufferViews ?? []
-  return (doc.images ?? []).map((image: any) => {
-    const view = bufferViews[image.bufferView] ?? {}
-    const chunk = binary.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + (view.byteLength ?? 0))
+  const basisSources = new Set<number>()
+  for (const texture of doc.textures ?? []) {
+    const basis = texture.extensions?.[BASIS_EXTENSION]
+    if (!basis) continue
+    expect(doc.extensionsUsed ?? []).toContain(BASIS_EXTENSION)
+    if (texture.source === undefined) expect(doc.extensionsRequired ?? []).toContain(BASIS_EXTENSION)
+    expect(doc.images?.[basis.source]?.mimeType, 'Basis texture source must be a KTX2 image').toBe('image/ktx2')
+    basisSources.add(basis.source)
+  }
+  return (doc.images ?? []).map((image: any, index: number) => {
+    const view = bufferViews[image.bufferView]
+    const offset = view?.byteOffset ?? 0
+    const length = view?.byteLength
+    const label = `image ${image.name ?? image.bufferView}`
+    expect(view?.buffer, `${label} must reference an embedded GLB buffer view`).toBe(0)
+    expect(Number.isSafeInteger(offset) && offset >= 0 && Number.isSafeInteger(length) && length > 0 && offset + length <= binary.length,
+      `${label} buffer view must fit in the GLB binary chunk`).toBe(true)
+    const chunk = binary.subarray(offset, offset + length)
     const mimeType: string = image.mimeType ?? ''
+    if (mimeType === 'image/ktx2') expect(basisSources.has(index), `${label} must use KHR_texture_basisu`).toBe(true)
     const dims =
       mimeType === 'image/png'
         ? pngDimensions(chunk)
@@ -243,8 +270,8 @@ function glbTextures(doc: any, binary: Buffer): BudgetTexture[] {
           : mimeType === 'image/ktx2'
             ? ktx2Dimensions(chunk)
             : null
-    expect(dims, `image ${image.name ?? image.bufferView} (${mimeType}) must have parseable dimensions`).not.toBeNull()
-    return { mimeType, widthPx: dims!.widthPx, heightPx: dims!.heightPx, bytes: view.byteLength ?? 0 }
+    expect(dims, `${label} (${mimeType}) must have parseable dimensions`).not.toBeNull()
+    return { mimeType, widthPx: dims!.widthPx, heightPx: dims!.heightPx, bytes: length }
   })
 }
 
@@ -252,12 +279,90 @@ function glbTriangles(doc: any): number {
   let triangles = 0
   for (const mesh of doc.meshes ?? []) {
     for (const primitive of mesh.primitives ?? []) {
-      const accessor = doc.accessors?.[primitive.indices]
-      if (accessor) triangles += Math.floor(accessor.count / 3)
+      const mode = primitive.mode ?? 4
+      if (mode !== 4 && mode !== 5 && mode !== 6) continue // Points and lines do not contribute triangles.
+      const accessorIndex = primitive.indices ?? primitive.attributes?.POSITION
+      const count = doc.accessors?.[accessorIndex]?.count
+      expect(Number.isSafeInteger(count) && count >= 3 && (mode !== 4 || count % 3 === 0),
+        'triangle primitive requires a valid accessor count').toBe(true)
+      triangles += mode === 4 ? count / 3 : count - 2
     }
   }
   return triangles
 }
+
+describe('GLB budget measurements', () => {
+  it('counts indexed, non-indexed, strip and fan triangles while excluding lines', () => {
+    const doc = {
+      accessors: [{ count: 90_000 }, { count: 6 }, { count: 5 }],
+      meshes: [{ primitives: [
+        { attributes: { POSITION: 0 } },
+        { attributes: { POSITION: 0 }, indices: 1 },
+        { attributes: { POSITION: 2 }, mode: 5 },
+        { attributes: { POSITION: 0 }, indices: 1, mode: 6 },
+        { attributes: { POSITION: 1 }, indices: 1, mode: 1 },
+      ] }],
+    }
+    expect(glbTriangles(doc)).toBe(30_009)
+  })
+
+  it('rejects missing triangle accessor counts rather than undercounting', () => {
+    expect(() => glbTriangles({ meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }] }))
+      .toThrow('triangle primitive requires a valid accessor count')
+  })
+
+  const doc = {
+    extensionsUsed: [BASIS_EXTENSION],
+    extensionsRequired: [BASIS_EXTENSION],
+    textures: [{ extensions: { [BASIS_EXTENSION]: { source: 0 } } }],
+    images: [{ mimeType: 'image/ktx2', bufferView: 0 }],
+    bufferViews: [{ buffer: 0, byteLength: 148 }],
+  }
+
+  function uastcContainer() {
+    const bytes = Buffer.alloc(148)
+    bytes.set(KTX2_IDENTIFIER)
+    bytes.writeUInt32LE(1, 16) // type size
+    bytes.writeUInt32LE(4, 20)
+    bytes.writeUInt32LE(4, 24)
+    bytes.writeUInt32LE(1, 36) // face count
+    bytes.writeUInt32LE(1, 40) // level count
+    bytes.writeUInt32LE(104, 48) // data format descriptor offset
+    bytes.writeUInt32LE(28, 52) // data format descriptor byte length
+    bytes.writeBigUInt64LE(132n, 80) // level data offset
+    bytes.writeBigUInt64LE(16n, 88) // level byte length
+    bytes.writeBigUInt64LE(16n, 96) // uncompressed level byte length
+    bytes.writeUInt32LE(28, 104) // data format descriptor total size
+    bytes[116] = 166 // UASTC color model
+    return bytes
+  }
+
+  it('measures an embedded Basis texture referenced by the glTF extension', () => {
+    const uastc = uastcContainer()
+    const etc1s = uastcContainer()
+    etc1s.writeUInt32LE(1, 44) // BasisLZ supercompression
+    etc1s[116] = 163 // ETC1S color model
+    const expected = [{ mimeType: 'image/ktx2', widthPx: 4, heightPx: 4, bytes: 148 }]
+    expect(glbTextures(doc, uastc)).toEqual(expected)
+    expect(glbTextures(doc, etc1s)).toEqual(expected)
+  })
+
+  it('rejects a MIME-only KTX2 claim and a KTX2 image without a Basis reference', () => {
+    const fakeContainer = uastcContainer()
+    fakeContainer[0] = 0
+    expect(() => glbTextures(doc, fakeContainer)).toThrow('must have parseable dimensions')
+    expect(() => glbTextures({ ...doc, textures: [{ source: 0 }] }, uastcContainer())).toThrow('must use KHR_texture_basisu')
+  })
+
+  it('rejects KTX2 containers that claim an uncompressed color format', () => {
+    const rawRgbaContainer = uastcContainer()
+    rawRgbaContainer.writeUInt32LE(37, 12) // VK_FORMAT_R8G8B8A8_UNORM
+    expect(() => glbTextures(doc, rawRgbaContainer)).toThrow('must have parseable dimensions')
+    const rawColorModel = uastcContainer()
+    rawColorModel[116] = 1 // RGBSDA
+    expect(() => glbTextures(doc, rawColorModel)).toThrow('must have parseable dimensions')
+  })
+})
 
 function sha256Hex(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
@@ -377,7 +482,7 @@ describe('live manifest budgets (AQ-70.3 AC #2)', () => {
     expect(moray.textures.map((texture) => texture.mimeType)).toEqual(['image/png', 'image/png', 'image/png'])
   })
 
-  it('the loaded scene fits the download and GPU totals', () => {
+  it('the contract-manifest and proof scenario fits the download and GPU totals', () => {
     const assets = loadLiveAssets()
     const gpuOf = (list: LiveAsset[]) =>
       list.reduce((sum, a) => sum + a.textures.reduce((t, texture) => t + estimateGpuTextureBytes(texture), 0), 0)
@@ -393,8 +498,8 @@ describe('live manifest budgets (AQ-70.3 AC #2)', () => {
     const suppliedFishGpu = gpuOf(suppliedFish)
     const reefGpu = gpuOf(assets.filter((a) => a.assetClass === 'coral' || a.assetClass === 'rock'))
 
-    // The two licensed proof fish are not in any manifest; they load at
-    // runtime, so their bytes and GPU cost count toward the scene totals.
+    // Preserve the two licensed proof fish in this reference scenario.
+    // The current production asset inventory differs from this scenario.
     const proofFiles = ['candidate-real-clown.glb', 'candidate-real-tang.glb']
     let proofBytes = 0
     let proofGpu = 0

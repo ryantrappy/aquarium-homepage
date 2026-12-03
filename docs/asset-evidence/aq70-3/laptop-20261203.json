@@ -1,0 +1,193 @@
+{
+  "ready": true,
+  "pendingAssetCount": 0,
+  "failedAssets": [],
+  "unresolvedFishIds": [],
+  "commit": "fc2d42ffa93b413c23984d293a350b2961a0da9c",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "devicePixelRatio": 1
+  },
+  "preset": "full-scene",
+  "seed": 2026,
+  "timeSeconds": 1.25,
+  "labelsVisible": false,
+  "renderer": {
+    "render": {
+      "calls": 656,
+      "triangles": 11044916,
+      "points": 80,
+      "lines": 0
+    },
+    "memory": {
+      "geometries": 98,
+      "textures": 246
+    }
+  },
+  "timing": {
+    "rafInterval": {
+      "sampleCount": 103,
+      "p50Ms": 33.400000000001455,
+      "p95Ms": 50
+    },
+    "cpuRenderCall": {
+      "sampleCount": 105,
+      "p50Ms": 3,
+      "p95Ms": 3.87999997138977
+    },
+    "frozenPoseRenderCall": null,
+    "windowFrames": 120
+  },
+  "assets": {
+    "assetResourceCount": 57,
+    "encodedAssetBytes": 55044583,
+    "transferBytes": 55061683,
+    "encodedBytesUnavailableCount": 0,
+    "transferBytesUnavailableCount": 0,
+    "encodedZeroByteCount": 0,
+    "transferZeroByteCount": 0
+  },
+  "inhabitantCount": 29,
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "glRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "glbResources": [
+    {
+      "path": "/src/rendering/assets/corals/reef-full-model-right.glb",
+      "encodedBytes": 770536
+    },
+    {
+      "path": "/src/rendering/assets/corals/reef-full-model-left.glb",
+      "encodedBytes": 770644
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-rocks/reef-center-arch.glb",
+      "encodedBytes": 1333640
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-rocks/reef-nsa-rubble-talus.glb",
+      "encodedBytes": 1420888
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-euphyllia-flowing-torch.glb",
+      "encodedBytes": 1446588
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-euphyllia-anchor-hammer.glb",
+      "encodedBytes": 1518216
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-montipora-whorled-plate.glb",
+      "encodedBytes": 1716116
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-brain-meandroid-diploria.glb",
+      "encodedBytes": 2354480
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-zoanthid-colonial-mat.glb",
+      "encodedBytes": 1848600
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-montipora-tier-shelf.glb",
+      "encodedBytes": 1647600
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-brain-fleshy-lobophyllia.glb",
+      "encodedBytes": 1781396
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-acropora-tabular-plate.glb",
+      "encodedBytes": 2444660
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-zoanthid-palythoa-cluster.glb",
+      "encodedBytes": 1751636
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-acropora-corymbose.glb",
+      "encodedBytes": 2284116
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-acropora-antler.glb",
+      "encodedBytes": 2136940
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-anemone-rose-bta.glb",
+      "encodedBytes": 1671892
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-anemone-sunburst-bta.glb",
+      "encodedBytes": 1738864
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-euphyllia-gold-torch.glb",
+      "encodedBytes": 1610836
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-euphyllia-branching-frogspawn.glb",
+      "encodedBytes": 1672372
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-acropora-staghorn-thicket.glb",
+      "encodedBytes": 1841052
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-ricordea-florida.glb",
+      "encodedBytes": 1462608
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-acanthastrea-lordhowensis.glb",
+      "encodedBytes": 1557736
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-stylophora-magenta-club.glb",
+      "encodedBytes": 1764308
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-acropora-violet-millepora.glb",
+      "encodedBytes": 2272348
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-montipora-undata-cap.glb",
+      "encodedBytes": 1555064
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-montipora-sunset-shelf.glb",
+      "encodedBytes": 1462592
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-goniopora-flowerpot-lps.glb",
+      "encodedBytes": 1849368
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-favia-war-coral.glb",
+      "encodedBytes": 1500424
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-seriatopora-pink-birdsnest.glb",
+      "encodedBytes": 1134712
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-pocillopora-cauliflower-bush.glb",
+      "encodedBytes": 526136
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-sinularia-finger-leather.glb",
+      "encodedBytes": 822888
+    },
+    {
+      "path": "/src/rendering/assets/corals/coral-acropora-staghorn.glb",
+      "encodedBytes": 1582656
+    },
+    {
+      "path": "/src/rendering/assets/corals/coral-montipora-plate.glb",
+      "encodedBytes": 666680
+    },
+    {
+      "path": "/src/rendering/assets/corals/coral-euphyllia-hammer.glb",
+      "encodedBytes": 1741436
+    }
+  ],
+  "encodedGlbBytes": 53660028
+}
