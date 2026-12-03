@@ -344,11 +344,11 @@ export function createNsaReviewReef(source: THREE.Object3D) {
 
 const LAPTOP_RUBBLE_PLACEMENTS: readonly RubbleTalusPlacement[] = Object.freeze([
   // Frame left island rock-to-sand edges cleanly while keeping the front cave clear
-  Object.freeze({ x: -3.75, z: -0.35, yaw: 0.42, scale: 2.25 }),
-  Object.freeze({ x: -1.35, z: -0.25, yaw: -0.58, scale: 2.05 }),
+  Object.freeze({ x: -4.10, z: -0.02, yaw: 0.42, scale: 2.80 }),
+  Object.freeze({ x: -1.38, z: -0.07, yaw: -0.58, scale: 2.45 }),
   // Frame right island rock-to-sand edges cleanly while keeping the moray crevice clear
-  Object.freeze({ x: 1.95, z: -0.28, yaw: 0.65, scale: 2.05 }),
-  Object.freeze({ x: 4.25, z: -0.45, yaw: -0.48, scale: 2.20 }),
+  Object.freeze({ x: 1.90, z: -0.19, yaw: 0.65, scale: 2.50 }),
+  Object.freeze({ x: 4.31, z: -0.15, yaw: -0.48, scale: 2.75 }),
   // Anchor background center arch piers into sand slope
   Object.freeze({ x: -1.80, z: -2.75, yaw: 0.25, scale: 2.10 }),
   Object.freeze({ x: 2.20, z: -2.75, yaw: -0.30, scale: 2.10 }),

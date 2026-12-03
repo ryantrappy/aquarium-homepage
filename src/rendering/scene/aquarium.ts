@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { applyLiveRockMaterial } from './coral-material'
 import { mountedAnemoneHosts } from './anemone-host'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
@@ -525,6 +526,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let particleBuffersDirty = true
 
   const abort = new AbortController(), loader = new GLTFLoader(), modelBases = new Map<string, GLTF>(), coralTemplates = new Map<string, THREE.Object3D>(), reefs: THREE.Object3D[] = []
+  let rockDetailMap: THREE.Texture | undefined
   let rockIslandLeftBase: GLTF | undefined, rockIslandRightBase: GLTF | undefined
   let centerArchBase: GLTF | undefined
   let nsaKitBase: GLTF | undefined
@@ -973,6 +975,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const reef = rockScene.clone(true)
       const assembled = assembleCoralsOnRockSockets(reef, coralTemplates, mounts, {
         foundationHeightScale,
+        rockDetailMap,
         encrustingFaceSites: width >= 600 ? WIDE_ISLAND_ENCRUSTING_SITES[islandKind] : undefined,
         retainSocketScatter: true,
         paused: paused || document.hidden,
@@ -1091,6 +1094,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         if (!(node instanceof THREE.Mesh)) return
         for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
           if (material instanceof THREE.MeshStandardMaterial) {
+            if (!kit) applyLiveRockMaterial(material, rockDetailMap)
             applyCaustics(material, caustics)
           }
         }
@@ -2244,6 +2248,23 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     sceneAssetLoads.set(url, request)
     return request
   }
+  async function loadRockDetail() {
+    if (rockDetailMap) return
+    const url = new URL('../assets/corals/textures/coral-ground-detail.jpg', import.meta.url).href
+    beginLookDevAsset(url)
+    try {
+      const texture = await new THREE.TextureLoader().loadAsync(url)
+      if (disposed || failed) texture.dispose()
+      else {
+        texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+        rockDetailMap = texture
+      }
+      finishLookDevAsset(url)
+    } catch {
+      // The procedural rock is also the fallback for a failed detail map.
+      finishLookDevAsset(url, true)
+    }
+  }
   function ensureReefLayout(layout: ReefLayout): Promise<void> {
     const started = reefLayoutLoads.get(layout)
     if (started) return started
@@ -2255,6 +2276,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           loadSceneAsset(LIVE_ROCK_ISLAND_URLS.right),
           loadSceneAsset(CENTER_ARCH_URL),
           loadSceneAsset(RUBBLE_TALUS_URL),
+          loadRockDetail(),
         ])
       }
       readyReefLayouts.add(layout)
@@ -2305,6 +2327,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   void initialize().catch(error => {
     console.error('Aquarium assets could not load', error)
     failed = true
+    rockDetailMap?.dispose()
+    rockDetailMap = undefined
     failLookDevCapture(`Aquarium asset initialization failed: ${String(error)}`)
     loadedAssets.forEach(model => disposeTree(model.scene, environmentMap?.texture)); loadedAssets.clear()
     if (!disposed) { renderer.setAnimationLoop(null); status('failed') }
@@ -2367,6 +2391,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     dispose() {
       if (disposed) return; disposed = true; abort.abort(); observer.disconnect(); renderer.setAnimationLoop(null); lazyQueue = []
       rejectLookDevWaiters(new Error('Aquarium was disposed before look-dev capture readiness.'))
+      rockDetailMap?.dispose()
       glassEnclosure.dispose()
       authoredReefPlacements.splice(0).forEach(disposeCenterArchMaterials)
       if (rubbleTalusPlacement) { disposeRubbleTalusMaterials(rubbleTalusPlacement); rubbleTalusPlacement = undefined }

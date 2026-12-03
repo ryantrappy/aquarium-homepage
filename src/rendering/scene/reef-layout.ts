@@ -9,10 +9,11 @@ export type ReefPlacement = Readonly<{
 }>
 
 // AQ-70.13: one placement source for the visible reef, navigation and
-// substrate contact. Uniform scaling preserves the supplied model shapes.
+// substrate contact. Height scaling affects the rock and socket positions.
+// Mounted colonies retain their own proportions.
 const LAPTOP_REEF: readonly ReefPlacement[] = Object.freeze([
-  { islandKind: 'left', position: { x: -2.5, y: -2.7, z: -1.35 }, uniformScale: 6.0, foundationHeightScale: 2.0, yaw: 0.08 },
-  { islandKind: 'right', position: { x: 3.1, y: -2.7, z: -1.2 }, uniformScale: 5.0, foundationHeightScale: 3.1, yaw: -0.1 },
+  { islandKind: 'left', position: { x: -2.5, y: -2.7, z: -1.35 }, uniformScale: 6.0, foundationHeightScale: 1.76, yaw: 0.08 },
+  { islandKind: 'right', position: { x: 3.1, y: -2.7, z: -1.2 }, uniformScale: 5.0, foundationHeightScale: 2.12, yaw: -0.1 },
 ])
 const PHONE_REEF: readonly ReefPlacement[] = Object.freeze([
   { islandKind: 'left', position: { x: -0.15, y: -2.7, z: -1.35 }, uniformScale: 4.6, foundationHeightScale: 2.8, yaw: 0.06 },

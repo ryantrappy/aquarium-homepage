@@ -327,8 +327,12 @@ describe('coral-raw-masks-v1 material and shader adapter (AQ-53 / AQ-42)', () =>
       map: new THREE.Texture(),
       normalMap: new THREE.Texture(),
     })
-    applyLiveRockMaterial(rockMat)
-    expect(rockMat.map).toBeNull()
+    const detail = new THREE.Texture()
+    const bakedOcclusion = new THREE.Texture()
+    rockMat.aoMap = bakedOcclusion
+    applyLiveRockMaterial(rockMat, detail)
+    expect(rockMat.map).toBe(detail)
+    expect(rockMat.aoMap).toBe(bakedOcclusion)
     expect(rockMat.normalMap).toBeNull()
     expect(rockMat.userData.liveRockShader).toBe('live-rock-3d-aragonite-v2')
 

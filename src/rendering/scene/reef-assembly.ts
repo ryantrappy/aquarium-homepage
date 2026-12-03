@@ -1947,10 +1947,10 @@ export type EncrustingFaceSite = readonly [u: number, v: number, scale?: number,
 // Wide legacy islands use different faces after the foundation rise.
 export const WIDE_ISLAND_ENCRUSTING_SITES: Readonly<Record<'left' | 'right', readonly EncrustingFaceSite[]>> = {
   left: [
-    [.55, .48, .40], [.46, .57, .77, 'reef-ricordea-florida'], [.32, .52, .32], [.28, .24, .61, 'reef-ricordea-florida'], [.76, .42, .32],
+    [.55, .48, .40], [.32, .52, .32], [.28, .24, .61, 'reef-ricordea-florida'], [.76, .42, .32], [.65, .25, .77, 'reef-ricordea-florida'],
   ],
   right: [
-    [.70, .63, .77, 'reef-ricordea-florida'], [.34, .63, .40], [.64, .38, .61, 'reef-ricordea-florida'], [.48, .44, .32], [.76, .30, .32],
+    [.34, .63, .40], [.64, .38, .61, 'reef-ricordea-florida'], [.48, .44, .32], [.76, .30, .32], [.62, .64, .77, 'reef-ricordea-florida'],
   ],
 }
 
@@ -2192,6 +2192,7 @@ export function assembleCoralsOnRockSockets(
     reducedMotion?: boolean
     actinicLevel?: number
     preserveAuthoredRock?: boolean
+    rockDetailMap?: THREE.Texture
     foundationHeightScale?: number
     includeScatter?: boolean
   } & EncrustingOptions,
@@ -2213,7 +2214,7 @@ export function assembleCoralsOnRockSockets(
       if (preserveAuthoredRock) return
       const rockMats = (Array.isArray(node.material) ? node.material : [node.material]).map(mat => {
         const stdMat = mat instanceof THREE.MeshStandardMaterial ? mat.clone() : new THREE.MeshStandardMaterial()
-        return applyLiveRockMaterial(stdMat)
+        return applyLiveRockMaterial(stdMat, options?.rockDetailMap)
       })
       node.material = Array.isArray(node.material) ? rockMats : rockMats[0]
     }

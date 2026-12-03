@@ -300,3 +300,7 @@ Root reviewed the retained entries. Local delivery, packed Blender persistence a
 ### 2026-12-02 — Foreground and soft coral review
 
 Root reviewed the retained entries. Local delivery, asset preservation, packed Blender persistence and laptop review remain current policy. Historical batch instructions are superseded. The twelve foreground and soft colony models, their mounts and matched laptop review are actioned. Whole-reef composition, frame-time acceptance and the independent Pocillopora source mismatch remain pending. [Model comparison](docs/asset-evidence/aq70-11/foreground-and-soft-corals-20261202/README.md).
+
+### 2026-12-02 — Live-rock base review
+
+Root reviewed the retained entries. Local delivery, laptop review and asset preservation are current policy. The foundation proportions, surface detail, four rubble placements and two affected mushroom mounts are actioned. Earlier work orders are superseded. Whole-reef art acceptance and fish appearance remain pending. [Comparison](docs/asset-evidence/aq70-13/live-rock-base-20261202/README.md).

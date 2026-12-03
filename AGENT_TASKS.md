@@ -18,6 +18,10 @@ Downstream: Current implementation and review work
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
 
+## Rock base review — 2026-12-02
+
+AQ-70.13 now has a lower right island and darker recesses in both foundations with photographic surface detail. Root reviewed the default tank with 29 inhabitants and verified both affected mushroom mounts, clownfish access and the moray’s clearance. Further visual review can use the matched laptop frames to distinguish exposed rock shape from fish scale and material highlights. [Before and after](docs/asset-evidence/aq70-13/live-rock-base-20261202/README.md)
+
 ## Coral modeling restart — 2026-12-02
 
 Seventeen colonies have now been revised or created and reviewed on the default reef. The latest twelve include the foreground Acan and brains, colonial polyps, hammer, two anemones, birdsnest, Xenia and a new Ricordea. The remaining visual gap in the wide view is the expanse of bright rock beneath the ledges. Resume with colony-to-rock transitions and whole-reef composition on AQ-70.13, then review frame time on AQ-70.11. [Modeling plan](docs/coral-blender-modeling-plan.md) · [Latest comparison](docs/asset-evidence/aq70-11/foreground-and-soft-corals-20261202/README.md)
