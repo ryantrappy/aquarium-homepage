@@ -93,8 +93,8 @@ def add_stalk(a, b, c, r0, r1, steps, sides, phase):
     materials.append(0)
 
 
-def add_polyp_pompom(origin, axis, phase):
-    # Build 8 feathery flared tentacles per Xenia polyp head
+def add_polyp_pompom(origin, axis, phase, opening):
+    # Eight pinnate arms curve toward one another on the contracted heads.
     seed = Vector((0.0, 0.0, 1.0)) if abs(axis.z) < 0.9 else Vector((1.0, 0.0, 0.0))
     n = seed.cross(axis).normalized()
     v = axis.cross(n).normalized()
@@ -102,10 +102,10 @@ def add_polyp_pompom(origin, axis, phase):
         ang = tent_i * 2.0 * math.pi / 8.0 + rng.uniform(-0.08, 0.08)
         radial = (math.cos(ang) * n + math.sin(ang) * v).normalized()
         side_vec = (-math.sin(ang) * n + math.cos(ang) * v).normalized()
-        t_len = rng.uniform(0.022, 0.032)
+        t_len = rng.uniform(0.025, 0.038)
         p0 = origin + radial * 0.002
         p1 = origin + radial * (t_len * 0.58) + axis * (t_len * 0.65)
-        p2 = origin + radial * (t_len * 1.08) + axis * (t_len * 0.42)
+        p2 = origin + radial * (t_len * opening) + axis * (t_len * (1.12 - 0.72 * opening))
         steps = 3
         sides = 4
         start = len(verts)
@@ -113,7 +113,7 @@ def add_polyp_pompom(origin, axis, phase):
             t = i / steps
             pos_c = bezier(p0, p1, p2, t)
             # Flattened feathery pinnule silhouette
-            w_rad = 0.0036 * (0.45 + 0.75 * math.sin(t * math.pi))
+            w_rad = 0.00145 * (0.45 + 0.75 * math.sin(t * math.pi))
             w_thick = 0.0014 * (1.0 - 0.5 * t)
             flex = 0.78 + 0.22 * t
             tip_glow = 0.55 + 0.45 * t
@@ -133,6 +133,27 @@ def add_polyp_pompom(origin, axis, phase):
         faces.append(tuple(start + steps * sides + j for j in range(sides)))
         face_uvs.append(tuple((1.0, j / sides) for j in range(sides)))
         materials.append(0)
+
+        # Each pinna is a tapered leaflet with a raised midrib. Its two
+        # faces meet on the spine and the narrow tips curl with the polyp.
+        for pair in range(5):
+            t = 0.19 + pair * 0.143
+            stem = bezier(p0, p1, p2, t)
+            tangent = ((1 - t) * (p1 - p0) + t * (p2 - p1)).normalized()
+            wing = t_len * (0.09 + 0.11 * math.sin(math.pi * t))
+            mask = (0.78 + 0.22 * t, 0.47 + 0.49 * t, phase, 0.83 + 0.15 * t)
+            for sign in (-1, 1):
+                end = stem + side_vec * (sign * wing) + tangent * (0.76 * wing)
+                end += axis * (0.35 * wing)
+                root = stem - tangent * 0.00125
+                blade = [root, stem + tangent * 0.0012, end, (root + end) / 2 + axis * 0.00068]
+                indices = [add_vertex(pt, mask) for pt in blade]
+                for corners in ((0, 1, 3), (1, 2, 3), (2, 0, 3), (0, 2, 1)):
+                    face = tuple(indices[i] for i in corners)
+                    faces.append(face if sign > 0 else tuple(reversed(face)))
+                    face_uvs.append(tuple((0.54 + 0.39 * t + (0.016 if i == 2 else 0),
+                                           (i + 1) / 6) for i in corners[::sign]))
+                    materials.append(0)
 
 
 # 1. Rigid encrusting stolon mat (material 1)
@@ -174,7 +195,7 @@ for j in range(ang_n):
     materials.append(1)
 
 # 2. Dense cascading Xenia stalks & pom-poms (~0.32 m wide, ~0.20 m tall)
-num_polyps = 48
+num_polyps = 37
 for idx in range(num_polyps):
     ring_t = (idx + 0.5) / num_polyps
     ang = idx * 2.399963 + rng.uniform(-0.10, 0.10)
@@ -183,13 +204,14 @@ for idx in range(num_polyps):
     phase = 0.08 + 0.84 * ((idx * 0.6180339) % 1.0)
     r_base = 0.095 * math.sqrt(ring_t)
     a = Vector((radial.x * r_base, radial.y * r_base, 0.010))
-    reach = rng.uniform(0.032, 0.068) * (0.45 + 0.75 * ring_t)
-    height = rng.uniform(0.090, 0.165) * (1.08 - 0.26 * ring_t)
+    reach = rng.uniform(0.023, 0.049) * (0.45 + 0.75 * ring_t)
+    height = rng.uniform(0.054, 0.107) * (1.08 - 0.40 * ring_t) * (1 + 0.12 * radial.x)
     b = a + radial * (reach * 0.55) + lateral * rng.uniform(-0.012, 0.012) + Vector((0.0, 0.0, height * 0.62))
-    c = a + radial * reach + lateral * rng.uniform(-0.014, 0.014) + Vector((0.0, 0.0, height))
-    add_stalk(a, b, c, 0.0085, 0.0045, steps=6, sides=6, phase=phase)
+    c = a + Vector((0.009, -0.008, 0)) + radial * reach + lateral * rng.uniform(-0.014, 0.014) + Vector((0.0, 0.0, height))
+    add_stalk(a, b, c, 0.0058, 0.0026, steps=6, sides=6, phase=phase)
     head_axis = (c - b).normalized()
-    add_polyp_pompom(c, head_axis, phase)
+    opening = 0.55 + 0.57 * (0.5 + 0.5 * math.sin(ang * 2 + idx * 0.38))
+    add_polyp_pompom(c, head_axis, phase, opening)
 
 mesh = bpy.data.meshes.new("Reef_Xenia_Pulsing_Plume")
 mesh.from_pydata(verts, [], faces)
@@ -237,13 +259,13 @@ def tissue_albedo(u, v):
     if u < 0.46:
         t = u / 0.46
         stalk_base = (0.68, 0.44, 0.56)
-        stalk_top = (0.86, 0.66, 0.78)
+        stalk_top = (0.65, 0.47, 0.55)
         return tuple(stalk_base[i] * (1.0 - t) + stalk_top[i] * t for i in range(3))
     vt = (u - 0.46) / 0.54
     pinnule = 0.5 + 0.5 * math.sin(24.0 * math.pi * vt) * math.cos(8.0 * math.pi * v)
     feather = smooth(0.35, 0.85, pinnule)
-    crown_col = (0.88, 0.62, 0.78)
-    tip_col = (0.98, 0.88, 0.95)
+    crown_col = (0.75, 0.52, 0.62)
+    tip_col = (0.86, 0.73, 0.79)
     base_mix = tuple(crown_col[i] * (1.0 - vt) + tip_col[i] * vt for i in range(3))
     return tuple(base_mix[i] * (0.86 + 0.14 * feather) for i in range(3))
 

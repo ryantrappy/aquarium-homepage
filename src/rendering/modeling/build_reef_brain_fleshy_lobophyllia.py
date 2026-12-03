@@ -72,42 +72,34 @@ px = x0 * rad_x * skirt_tuck
 py = y0 * rad_y * skirt_tuck
 pz = z_mapped
 
-rng = np.random.default_rng(20261126)
-dirs_raw = rng.normal(size=(24, 3))
-dirs = dirs_raw / np.linalg.norm(dirs_raw, axis=1, keepdims=True)
-phases = rng.uniform(0.0, 2.0 * np.pi, size=(24,))
-
+# Short sinuous oral valleys partition the dome into fleshy lobes. Use
+# spherical arc length so the folds continue down the front of the colony.
+rho = np.arccos(np.clip(z0, -1.0, 1.0)) * 2.0 / np.pi
+u = rho * np.cos(theta)
+v = rho * np.sin(theta)
+sites = [(-0.29, -0.24, 0.80), (0.19, -0.55, -0.26), (0.40, -0.01, 1.18),
+         (-0.52, 0.22, 0.42), (-0.04, 0.26, -0.53), (0.48, 0.56, 0.73),
+         (-0.48, -0.72, 0.13), (0.74, -0.58, -0.81), (-0.22, 0.79, 0.36)]
+distances = []
+rib_phases = []
+for cx, cy, angle in sites:
+    dx, dy = u - cx, v - cy
+    along = dx * np.cos(angle) + dy * np.sin(angle)
+    across = -dx * np.sin(angle) + dy * np.cos(angle)
+    across -= 0.045 * np.sin(10 * along) + 0.12 * along
+    distances.append(np.hypot(np.maximum(np.abs(along) - 0.105, 0), across))
+    rib_phases.append(np.arctan2(across, along * 0.67) * (11 + len(distances) % 4) + 4 * along + 0.58 * np.sin(26 * across))
+ranked = np.sort(distances, axis=0)
+radius = ranked[0]
+seam = np.exp(-((ranked[1] - radius) / 0.057) ** 2)
+ribs = np.take_along_axis(np.array(rib_phases), np.argmin(distances, axis=0)[None, :], axis=0)[0]
+val_t = np.exp(-(radius / 0.074) ** 2)
+lobe_t = np.exp(-((radius - 0.155) / 0.119) ** 2) * (1 - 0.62 * seam)
+skirt_fade = np.clip((pz - 0.005) / 0.022, 0.0, 1.0)
+skirt_fade *= skirt_fade * (3 - 2 * skirt_fade)
+disp = skirt_fade * (0.009 * lobe_t - 0.006 * val_t - 0.002 * seam
+                     + 0.0014 * lobe_t * np.cos(ribs))
 p_stack = np.stack([px, py, pz], axis=1)
-warp_x = 0.0055 * np.sin(px * 52.0 + py * 38.0 + 0.7)
-warp_y = 0.0055 * np.cos(py * 49.0 - pz * 42.0 + 1.4)
-warp_z = 0.0045 * np.sin(pz * 50.0 + px * 44.0 + 2.3)
-p_warped = p_stack + np.stack([warp_x, warp_y, warp_z], axis=1)
-
-# Broad inflated Lobophyllia lobes (~24 mm characteristic wavelength).
-k_labyrinth = 265.0
-proj = p_warped @ dirs.T * k_labyrinth + phases[None, :]
-field = np.sum(np.cos(proj), axis=1) / np.sqrt(24.0 * 0.5)
-
-skirt_fade = np.clip((pz - 0.005) / 0.013, 0.0, 1.0)
-skirt_fade = skirt_fade * skirt_fade * (3.0 - 2.0 * skirt_fade)
-
-val_t = np.clip(-field / 1.10, 0.0, 1.0)
-val_t = val_t * val_t * (3.0 - 2.0 * val_t)
-# Inflated broad rounded fleshy cushion lobes without narrow double-crest groove.
-lobe_t = np.clip(field / 1.05, 0.0, 1.0)
-lobe_t = np.sqrt(lobe_t) * (0.6 + 0.4 * lobe_t)
-
-# Bold transverse fleshy septal ridges along lobe walls (~3.2 mm spacing).
-septa_dirs_raw = rng.normal(size=(16, 3))
-septa_dirs = septa_dirs_raw / np.linalg.norm(septa_dirs_raw, axis=1, keepdims=True)
-septa_phases = rng.uniform(0.0, 2.0 * np.pi, size=(16,))
-septa_proj = p_stack @ septa_dirs.T * 1950.0 + septa_phases[None, :]
-septa_field = np.sum(np.cos(septa_proj), axis=1) / np.sqrt(16.0 * 0.5)
-slope_weight = np.exp(-((field + 0.08) / 0.75) ** 2)
-septa_disp = 0.00085 * np.tanh(septa_field * 1.5) * slope_weight
-
-disp = skirt_fade * (-0.0080 * val_t + 0.0045 * lobe_t + septa_disp)
-
 center_offset = np.stack([px, py, pz - 0.007], axis=1)
 center_norms = np.maximum(1e-6, np.linalg.norm(center_offset, axis=1, keepdims=True))
 out_dir = center_offset / center_norms
@@ -123,11 +115,8 @@ max_z_raw = float(np.max(final_pos[:, 2]))
 if max_z_raw > 0.078:
     final_pos[:, 2] *= 0.078 / max_z_raw
 
-valley_mask = skirt_fade * np.clip((-field - 0.02) / 0.85, 0.0, 1.0)
-valley_mask = valley_mask * valley_mask * (3.0 - 2.0 * valley_mask)
-valley_mask = np.clip(valley_mask, 0.0, 1.0)
-valley_mask[np.argmin(field)] = 1.0
-valley_mask[np.argmax(field)] = 0.0
+valley_mask = np.clip(skirt_fade * (0.75 * val_t + 0.25 * lobe_t * (0.5 + 0.5 * np.cos(ribs))), 0, 1)
+valley_mask /= np.max(valley_mask)
 
 body.data.vertices.foreach_set("co", final_pos.ravel().tolist())
 body.data.update()
@@ -187,7 +176,7 @@ for loop in low.data.loops:
     phase = 0.05 + 0.90 * ((math.atan2(p[1], p[0]) / (2.0 * math.pi) + 0.5 + 0.41 * (p[2] / max_z)) % 1.0)
     attr.data[loop.index].color = (0.0, g_val, phase, 1.0)
 
-# Deep cobalt-slate outer fleshy lobes with bright turquoise-cyan valley centers (no emissive!).
+# Olive outer lobes with pale green oral valleys (no emissive!).
 mat = bpy.data.materials.new("Lobophyllia_Fleshy_Tissue")
 mat.use_nodes = True
 nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -204,13 +193,13 @@ noise.inputs["Detail"].default_value = 5.0
 links.new(geom.outputs["Position"], noise.inputs["Vector"])
 
 lobe_ramp = nodes.new("ShaderNodeValToRGB")
-lobe_ramp.color_ramp.elements[0].color = (0.04, 0.07, 0.16, 1.0)
-lobe_ramp.color_ramp.elements[1].color = (0.12, 0.18, 0.36, 1.0)
+lobe_ramp.color_ramp.elements[0].color = (0.037, 0.071, 0.045, 1.0)
+lobe_ramp.color_ramp.elements[1].color = (0.17, 0.28, 0.12, 1.0)
 links.new(noise.outputs["Fac"], lobe_ramp.inputs["Fac"])
 
 valley_ramp = nodes.new("ShaderNodeValToRGB")
-valley_ramp.color_ramp.elements[0].color = (0.05, 0.34, 0.42, 1.0)
-valley_ramp.color_ramp.elements[1].color = (0.14, 0.58, 0.68, 1.0)
+valley_ramp.color_ramp.elements[0].color = (0.15, 0.40, 0.30, 1.0)
+valley_ramp.color_ramp.elements[1].color = (0.48, 0.60, 0.32, 1.0)
 links.new(noise.outputs["Fac"], valley_ramp.inputs["Fac"])
 
 vc = nodes.new("ShaderNodeVertexColor")

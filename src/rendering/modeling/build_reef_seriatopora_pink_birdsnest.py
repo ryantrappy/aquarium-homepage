@@ -62,7 +62,7 @@ def add_vertex(p, tip_glow, phase, ao):
     return len(verts) - 1
 
 
-def add_branch(a, b, c, r0, r1, steps, sides, phase, tip_start=0.25):
+def add_branch(a, b, c, r0, r1, steps, sides, phase, tip_start=0.58):
     start = len(verts)
     for i in range(steps + 1):
         t = i / steps
@@ -75,7 +75,7 @@ def add_branch(a, b, c, r0, r1, steps, sides, phase, tip_start=0.25):
         if t > 0.90:
             radius = max(0.0005, radius * math.cos((t - 0.90) / 0.10 * math.pi * 0.46))
         tip_base = smooth(tip_start, 0.96, t)
-        ao = min(1.0, 0.25 + 0.78 * smooth(0.0, 0.17, p.z))
+        ao = min(1.0, 0.25 + 0.78 * smooth(0.0, 0.12, p.z))
         for j in range(sides):
             ang = j * 2.0 * math.pi / sides
             tip_glow = 0.0 if t == 0.0 else (1.0 if t >= 0.98 else tip_base * (0.92 + 0.08 * (0.5 + 0.5 * math.sin(ang + phase * 6.28318))))
@@ -108,7 +108,7 @@ for k in range(1, rad_n + 1):
     br, tr = [], []
     for j in range(ang_n):
         ang = j * 2.0 * math.pi / ang_n
-        max_r = 0.088 * (1.0 + 0.09 * math.sin(3.0 * ang + 0.5) + 0.05 * math.cos(5.0 * ang - 0.7))
+        max_r = 0.055 * (1.0 + 0.16 * math.sin(3.0 * ang + 0.5) + 0.05 * math.cos(5.0 * ang - 0.7))
         r = rn * max_r
         x, y = r * math.cos(ang), r * math.sin(ang)
         z_top = max(0.002, 0.022 * ((1.0 - rn * rn) ** 0.7))
@@ -132,43 +132,53 @@ for j in range(ang_n):
     face_uvs.append(((0.04, j / ang_n), (0.02, j / ang_n), (0.02, k / ang_n), (0.04, k / ang_n)))
 
 # 2. Dense interwoven Seriatopora dichotomous branches (~0.30 m wide, ~0.21 m tall)
-num_limbs = 18
+num_limbs = 21
 for limb_i in range(num_limbs):
     ring_t = (limb_i + 0.5) / num_limbs
     ang = limb_i * 2.399963 + rng.uniform(-0.12, 0.12)
     radial = Vector((math.cos(ang), math.sin(ang), 0.0))
     lateral = Vector((-math.sin(ang), math.cos(ang), 0.0))
     phase = 0.08 + 0.84 * ((limb_i * 0.6180339) % 1.0)
-    r_base = rng.uniform(0.012, 0.062)
+    r_base = rng.uniform(0.009, 0.045)
     a = Vector((radial.x * r_base, radial.y * r_base, 0.008))
-    reach = rng.uniform(0.075, 0.138) * (0.65 + 0.35 * ring_t)
-    height = rng.uniform(0.115, 0.195) * (1.10 - 0.30 * ring_t)
+    reach = rng.uniform(0.063, 0.126) * (0.65 + 0.35 * ring_t)
+    height = rng.uniform(0.085, 0.155) * (1.10 - 0.30 * ring_t)
     dir_mid = (radial * (reach * 0.55) + lateral * rng.uniform(-0.018, 0.018) + Vector((0.0, 0.0, height * 0.56)))
     dir_end = (radial * reach + lateral * rng.uniform(-0.022, 0.022) + Vector((0.0, 0.0, height)))
     b = Vector((a.x, a.y, 0.0)) + dir_mid
     c = Vector((a.x, a.y, 0.0)) + dir_end
-    add_branch(a, b, c, 0.0052, 0.0022, steps=6, sides=6, phase=phase, tip_start=0.45)
+    add_branch(a, b, c, 0.0072, 0.0024, steps=7, sides=8, phase=phase, tip_start=0.45)
 
-    # 3 primary forks per limb, each with 2 secondary needle forks -> 18 * (1 + 3 + 6) = 180 branches
+    # Three staggered forks carry paired secondary branchlets.
     for f_i, t_fork in enumerate((0.26, 0.52, 0.76)):
         p = bezier(a, b, c, t_fork)
         tang = (2.0 * (1.0 - t_fork) * (b - a) + 2.0 * t_fork * (c - b)).normalized()
         side = 1.0 if (f_i + limb_i) % 2 == 0 else -1.0
         f_dir = (tang * 0.62 + lateral * (side * rng.uniform(0.45, 0.75)) + radial * rng.uniform(0.05, 0.35) + Vector((0.0, 0.0, 0.32))).normalized()
-        f_len = rng.uniform(0.048, 0.078)
+        f_len = rng.uniform(0.037, 0.064)
         fb = p + f_dir * (f_len * 0.5) + lateral * (side * 0.004)
         fc = p + f_dir * f_len + Vector((0.0, 0.0, 0.005))
-        add_branch(p, fb, fc, 0.0034, 0.0014, steps=4, sides=5, phase=(phase + 0.17 * f_i) % 1.0, tip_start=0.25)
+        add_branch(p, fb, fc, 0.0046, 0.0017, steps=5, sides=7, phase=(phase + 0.17 * f_i) % 1.0, tip_start=0.58)
 
         for s_i, t_sub in enumerate((0.38, 0.70)):
             sp = bezier(p, fb, fc, t_sub)
             stang = (2.0 * (1.0 - t_sub) * (fb - p) + 2.0 * t_sub * (fc - fb)).normalized()
             s_side = -side if s_i == 0 else side
             s_dir = (stang * 0.55 + lateral * (s_side * rng.uniform(0.50, 0.80)) + Vector((0.0, 0.0, rng.uniform(0.25, 0.55)))).normalized()
-            s_len = rng.uniform(0.026, 0.044)
+            s_len = rng.uniform(0.018, 0.038)
             sb = sp + s_dir * (s_len * 0.5)
             sc = sp + s_dir * s_len
-            add_branch(sp, sb, sc, 0.0022, 0.0009, steps=3, sides=4, phase=(phase + 0.31 * (f_i + s_i)) % 1.0, tip_start=0.15)
+            add_branch(sp, sb, sc, 0.0029, 0.00125, steps=4, sides=6, phase=(phase + 0.31 * (f_i + s_i)) % 1.0, tip_start=0.57)
+
+            # Unequal terminal forks give adjacent branches open windows.
+            # Small buds turn out of the limb plane toward the light.
+            if (limb_i + s_i + f_i) % 4 != 0:
+                start = bezier(sp, sb, sc, 0.60)
+                curl = (s_dir * 0.55 + radial * 0.26 - lateral * s_side * 0.64
+                        + Vector((0, 0, 0.34))).normalized()
+                end = start + curl * rng.uniform(0.010, 0.024)
+                add_branch(start, (start + end) / 2 - radial * 0.0017, end,
+                           0.0019, 0.0008, 3, 5, phase, 0.65)
 
 mesh = bpy.data.meshes.new("Reef_Seriatopora_Pink_Birdsnest")
 mesh.from_pydata(verts, [], faces)
@@ -212,12 +222,12 @@ def make_image(name, size, fn, noncolor):
 
 def birdsnest_albedo(u, v):
     # u=0 is branch base (deep rose), u=1 is growing tip (pale lavender-cream)
-    tip = smooth(0.45, 0.96, u)
+    tip = smooth(0.68, 0.97, u)
     corallite = 0.5 + 0.5 * math.sin(36.0 * math.pi * u) * math.cos(10.0 * math.pi * v)
     polyp_dot = smooth(0.58, 0.88, corallite)
-    core = (0.72, 0.28, 0.46)
-    flesh = (0.86, 0.44, 0.62)
-    tip_col = (0.96, 0.78, 0.88)
+    core = (0.46, 0.27, 0.32)
+    flesh = (0.77, 0.52, 0.53)
+    tip_col = (0.90, 0.74, 0.76)
     base_mix = tuple(core[i] * (1.0 - polyp_dot * 0.45) + flesh[i] * (polyp_dot * 0.45) for i in range(3))
     return tuple(base_mix[i] * (1.0 - tip) + tip_col[i] * tip for i in range(3))
 

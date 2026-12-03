@@ -996,6 +996,10 @@ async function loadActualGlb(bytes: Uint8Array) {
       coralTemplates.set(mount.coralAssetId, (await loadActualGlb(readFileSync(new URL(coralUrl)))).scene)
     }
 
+    const mushroomId = 'reef-ricordea-florida'
+    const mushroom = await loadActualGlb(readFileSync(new URL(MODULAR_CORAL_ASSET_URLS[mushroomId])))
+    coralTemplates.set(mushroomId, mushroom.scene)
+
     const matUrl = MODULAR_CORAL_ASSET_URLS['coral-zoanthid-mat']
     coralTemplates.set('coral-zoanthid-mat', (await loadActualGlb(readFileSync(new URL(matUrl)))).scene)
 
@@ -1011,6 +1015,10 @@ async function loadActualGlb(bytes: Uint8Array) {
     reef.scale.setScalar(placement.uniformScale)
     reef.position.set(placement.position.x, placement.position.y, placement.position.z)
     reef.rotation.y = placement.yaw
+
+    const apron = assembled.mountedCorals.find(coral => coral.socketName === 'socket_brain_apron_04')!
+    const ricordea = apron.root.getObjectByName('Reef_Ricordea_Florida')
+    expect(ricordea).toBeDefined()
 
     const surfaceCoralObstacles = boundedFaceColonies(reef, assembled, 'reef-right')
     const navigation = await createReefMeshNavigation([{

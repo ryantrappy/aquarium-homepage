@@ -296,3 +296,7 @@ Root reviewed the retained handoff entries. Local delivery, laptop-only review a
 ### 2026-12-02 — Montipora shelf review
 
 Root reviewed the retained entries. Local delivery, packed Blender persistence and laptop review are current policy. Both Montipora revisions are actioned. Earlier shelf work orders are superseded. Foreground tissue, mount visibility and the wider performance gate are pending. Resume with the orange Acan in [row 4](docs/coral-blender-modeling-plan.md).
+
+### 2026-12-02 — Foreground and soft coral review
+
+Root reviewed the retained entries. Local delivery, asset preservation, packed Blender persistence and laptop review remain current policy. Historical batch instructions are superseded. The twelve foreground and soft colony models, their mounts and matched laptop review are actioned. Whole-reef composition, frame-time acceptance and the independent Pocillopora source mismatch remain pending. [Model comparison](docs/asset-evidence/aq70-11/foreground-and-soft-corals-20261202/README.md).

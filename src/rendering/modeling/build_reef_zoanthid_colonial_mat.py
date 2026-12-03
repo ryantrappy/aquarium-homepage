@@ -68,61 +68,6 @@ def cubic(a, b, c, d, t):
     return (1.0 - t) ** 3 * a + 3.0 * (1.0 - t) ** 2 * t * b + 3.0 * (1.0 - t) * t * t * c + t ** 3 * d
 
 
-def mat_height(x, y):
-    r = math.hypot(x, y)
-    ang = math.atan2(y, x)
-    max_r = 0.078 * (1.0 + 0.08 * math.sin(3.0 * ang + 0.4) + 0.05 * math.cos(5.0 * ang - 0.8))
-    rn = min(1.0, r / max(1e-5, max_r))
-    dome = 0.022 * ((1.0 - rn * rn) ** 0.72) if rn < 1.0 else 0.0
-    lump = 0.0035 * math.sin(x * 46.0 + 0.5) * math.cos(y * 42.0 - 0.3) * (1.0 - 0.5 * rn)
-    return max(0.0, dome + lump)
-
-
-# 1. Rigid encrusting stoloniferous coenenchyme mat (material 1)
-ang_n, rad_n = 34, 10
-top_rings = []
-bot_rings = []
-center_top = vertex(Vector((0.0, 0.0, mat_height(0.0, 0.0) + 0.002)), (0.0, 0.0, 0.5, 0.72))
-center_bot = vertex(Vector((0.0, 0.0, 0.0)), (0.0, 0.0, 0.5, 0.36))
-
-for k in range(1, rad_n + 1):
-    rn = k / rad_n
-    t_ring = []
-    b_ring = []
-    for j in range(ang_n):
-        ang = j * 2.0 * math.pi / ang_n
-        max_r = 0.078 * (1.0 + 0.08 * math.sin(3.0 * ang + 0.4) + 0.05 * math.cos(5.0 * ang - 0.8))
-        r = rn * max_r
-        x, y = r * math.cos(ang), r * math.sin(ang)
-        z_top = mat_height(x, y) + 0.002 * (1.0 - rn * rn)
-        z_bot = 0.0 if rn > 0.85 else 0.001
-        if k == rad_n:
-            z_top = 0.0012
-            z_bot = 0.0
-        t_ring.append(vertex(Vector((x, y, z_top)), (0.0, 0.0, 0.5, 0.40 + 0.44 * (1.0 - rn))))
-        b_ring.append(vertex(Vector((x, y, z_bot)), (0.0, 0.0, 0.5, 0.36)))
-    top_rings.append(t_ring)
-    bot_rings.append(b_ring)
-
-for j in range(ang_n):
-    nxt = (j + 1) % ang_n
-    u0, u1 = j / ang_n, (j + 1) / ang_n
-    face((center_top, top_rings[0][j], top_rings[0][nxt]), [(0.5, 0.5), (u0, 0.1), (u1, 0.1)], 1)
-    face((center_bot, bot_rings[0][nxt], bot_rings[0][j]), [(0.5, 0.5), (u1, 0.1), (u0, 0.1)], 1)
-
-for k in range(rad_n - 1):
-    v0, v1 = (k + 1) / rad_n, (k + 2) / rad_n
-    for j in range(ang_n):
-        nxt = (j + 1) % ang_n
-        u0, u1 = j / ang_n, (j + 1) / ang_n
-        face((top_rings[k][j], top_rings[k + 1][j], top_rings[k + 1][nxt], top_rings[k][nxt]), [(u0, v0), (u0, v1), (u1, v1), (u1, v0)], 1)
-        face((bot_rings[k][j], bot_rings[k][nxt], bot_rings[k + 1][nxt], bot_rings[k + 1][j]), [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], 1)
-
-for j in range(ang_n):
-    nxt = (j + 1) % ang_n
-    u0, u1 = j / ang_n, (j + 1) / ang_n
-    face((top_rings[-1][j], bot_rings[-1][j], bot_rings[-1][nxt], top_rings[-1][nxt]), [(u0, 1.0), (u0, 0.95), (u1, 0.95), (u1, 1.0)], 1)
-
 # 2. Place 26 non-overlapping size-varied polyps across the domed mat.
 polyp_specs = []
 # Seed central large adults and smaller peripheral juvenile buds.
@@ -162,18 +107,93 @@ while len(polyp_specs) < 26:
     cx, cy = r * math.cos(ang), r * math.sin(ang)
     polyp_specs.append((cx, cy, 0.0064))
 
+
+def mat_radius(angle):
+    # Follow the outermost stalk on each ray. A small collar of coenenchyme
+    # runs around it and recedes into the gaps between groups.
+    along_x, along_y = math.cos(angle), math.sin(angle)
+    extent = 0.033
+    for cx, cy, radius in polyp_specs:
+        along = cx * along_x + cy * along_y
+        across = cy * along_x - cx * along_y
+        reach = (radius * 1.30 + 0.004) ** 2 - across ** 2
+        if reach > 0:
+            extent = max(extent, along + math.sqrt(reach))
+    return extent
+
+
+def mat_height(x, y):
+    r = math.hypot(x, y)
+    ang = math.atan2(y, x)
+    max_r = mat_radius(ang)
+    rn = min(1.0, r / max(1e-5, max_r))
+    dome = 0.013 * ((1.0 - rn * rn) ** 0.72) if rn < 1.0 else 0.0
+    lump = 0.0035 * math.sin(x * 46.0 + 0.5) * math.cos(y * 42.0 - 0.3) * (1.0 - 0.5 * rn)
+    return max(0.0, dome + lump)
+
+
+# 1. Rigid encrusting stoloniferous coenenchyme mat (material 1)
+ang_n, rad_n = 34, 10
+top_rings = []
+bot_rings = []
+center_top = vertex(Vector((0.0, 0.0, mat_height(0.0, 0.0) + 0.002)), (0.0, 0.0, 0.5, 0.72))
+center_bot = vertex(Vector((0.0, 0.0, 0.0)), (0.0, 0.0, 0.5, 0.36))
+
+for k in range(1, rad_n + 1):
+    rn = k / rad_n
+    t_ring = []
+    b_ring = []
+    for j in range(ang_n):
+        ang = j * 2.0 * math.pi / ang_n
+        max_r = mat_radius(ang)
+        r = rn * max_r
+        x, y = r * math.cos(ang), r * math.sin(ang)
+        z_top = mat_height(x, y) + 0.002 * (1.0 - rn * rn)
+        z_bot = 0.0 if rn > 0.85 else 0.001
+        if k == rad_n:
+            z_top = 0.0012
+            z_bot = 0.0
+        t_ring.append(vertex(Vector((x, y, z_top)), (0.0, 0.0, 0.5, 0.40 + 0.44 * (1.0 - rn))))
+        b_ring.append(vertex(Vector((x, y, z_bot)), (0.0, 0.0, 0.5, 0.36)))
+    top_rings.append(t_ring)
+    bot_rings.append(b_ring)
+
+for j in range(ang_n):
+    nxt = (j + 1) % ang_n
+    u0, u1 = j / ang_n, (j + 1) / ang_n
+    face((center_top, top_rings[0][j], top_rings[0][nxt]), [(0.5, 0.5), (u0, 0.1), (u1, 0.1)], 1)
+    face((center_bot, bot_rings[0][nxt], bot_rings[0][j]), [(0.5, 0.5), (u1, 0.1), (u0, 0.1)], 1)
+
+for k in range(rad_n - 1):
+    v0, v1 = (k + 1) / rad_n, (k + 2) / rad_n
+    for j in range(ang_n):
+        nxt = (j + 1) % ang_n
+        u0, u1 = j / ang_n, (j + 1) / ang_n
+        face((top_rings[k][j], top_rings[k + 1][j], top_rings[k + 1][nxt], top_rings[k][nxt]), [(u0, v0), (u0, v1), (u1, v1), (u1, v0)], 1)
+        face((bot_rings[k][j], bot_rings[k][nxt], bot_rings[k + 1][nxt], bot_rings[k + 1][j]), [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], 1)
+
+for j in range(ang_n):
+    nxt = (j + 1) % ang_n
+    u0, u1 = j / ang_n, (j + 1) / ang_n
+    face((top_rings[-1][j], bot_rings[-1][j], bot_rings[-1][nxt], top_rings[-1][nxt]), [(u0, 1.0), (u0, 0.95), (u1, 0.95), (u1, 1.0)], 1)
+
 for pi, (cx, cy, disc_r) in enumerate(polyp_specs[:26]):
     base_z = mat_height(cx, cy) - 0.001
     # Outward surface tilt so outer polyps face naturally away from colony center.
     radial_xy = Vector((cx, cy, 0.0))
     tilt_dir = radial_xy.normalized() if radial_xy.length > 1e-4 else Vector((1.0, 0.0, 0.0))
-    tilt_amount = min(0.42, radial_xy.length / 0.075 * 0.38)
-    axis = (Vector((0.0, 0.0, 1.0)) + tilt_dir * tilt_amount).normalized()
+    # Colonies on the outward face turn toward open water. A few
+    # sheltered polyps are contracted, with their tentacles folded inward.
+    opening = 0.47 if pi % 7 == 2 else 0.80 if pi % 5 == 1 else 1.0
+    tilt_amount = 0.18 + 0.52 * radial_xy.length / 0.075
+    axis = (Vector((0.10 * math.sin(pi), -0.36, 1.0)) + tilt_dir * tilt_amount).normalized()
     ref = Vector((1.0, 0.0, 0.0)) if abs(axis.x) < 0.85 else Vector((0.0, 1.0, 0.0))
     u_vec = ref.cross(axis).normalized()
     v_vec = axis.cross(u_vec).normalized()
 
     col_height = disc_r * rng.uniform(0.95, 1.35) + 0.004
+    col_height *= (0.34 + 0.45 * opening)
+    disc_r *= 0.94 + 0.30 * opening
     phase = 0.04 + 0.92 * ((pi * 0.371 + rng.uniform(0.0, 0.15)) % 1.0)
 
     # A. Rigid lower polyp stalk / column collar (material 1, R=0)
@@ -213,7 +233,10 @@ for pi, (cx, cy, disc_r) in enumerate(polyp_specs[:26]):
         ring = []
         for j in range(disc_sides):
             a = j * 2.0 * math.pi / disc_sides
-            p = disc_top + (math.cos(a) * u_vec + math.sin(a) * v_vec) * (disc_r * rf) + axis * (zoff * (disc_r / 0.011))
+            margin = 1 + 0.043 * rf * math.sin(3 * a + phase * 5)
+            cup = disc_r * (1 - opening) * rf ** 2
+            p = disc_top + (math.cos(a) * u_vec + math.sin(a) * v_vec) * (disc_r * rf * margin)
+            p += axis * (zoff * (disc_r / 0.012) + cup)
             ring.append(vertex(p, (flex_r, g_f, phase, ao_v)))
         d_rings.append((ring, v_uv))
 
@@ -237,11 +260,15 @@ for pi, (cx, cy, disc_r) in enumerate(polyp_specs[:26]):
         ang = ti * 2.0 * math.pi / disc_sides + rng.uniform(-0.04, 0.04)
         rad_dir = (math.cos(ang) * u_vec + math.sin(ang) * v_vec).normalized()
         lat_dir = axis.cross(rad_dir).normalized()
-        p0 = disc_top + rad_dir * (disc_r * 0.96) + axis * (0.0013 * (disc_r / 0.011))
-        t_len = disc_r * rng.uniform(0.56, 0.76)
-        p3 = p0 + rad_dir * t_len + axis * (disc_r * rng.uniform(0.18, 0.36)) + lat_dir * (disc_r * rng.uniform(-0.08, 0.08))
-        p1 = p0 + rad_dir * (t_len * 0.42) - axis * (disc_r * 0.04)
-        p2 = p0 + rad_dir * (t_len * 0.84) + axis * (disc_r * 0.10)
+        margin = 1 + 0.043 * math.sin(3 * ang + phase * 5)
+        cup = disc_r * (1 - opening)
+        p0 = disc_top + rad_dir * (disc_r * 0.98 * margin) + axis * (disc_r * 0.12 + cup)
+        t_len = disc_r * rng.uniform(0.25, 0.53)
+        turn = 2.6 * opening - 1.72
+        p3 = p0 + rad_dir * (t_len * turn) + axis * (t_len * (1.45 - opening))
+        p3 += lat_dir * (t_len * 0.23 * math.sin(ang + pi))
+        p1 = p0 + rad_dir * (t_len * 0.38) + axis * (t_len * 0.16)
+        p2 = p3 - axis * (t_len * 0.35)
         t_pts = [cubic(p0, p1, p2, p3, t) for t in ts]
         base_tr = disc_r * rng.uniform(0.105, 0.128)
         t_phase = max(0.02, min(0.98, phase + rng.uniform(-0.03, 0.03)))
@@ -324,16 +351,16 @@ def tissue_albedo(u, v):
         mouth = 1.0 - smooth(0.08, 0.22, vr)
         ring = smooth(0.42, 0.58, vr) * (1.0 - smooth(0.75, 0.92, vr))
         speckle = smooth(0.25, 0.85, rays)
-        base_col = (0.14, 0.06, 0.08)
+        base_col = (0.34, 0.14, 0.062)
         sunburst_col = (0.86, 0.34, 0.12)
-        mouth_col = (0.95, 0.46, 0.16)
-        col = [base_col[i] * (1.0 - ring * speckle) + sunburst_col[i] * (ring * speckle) for i in range(3)]
+        mouth_col = (0.42, 0.72, 0.20)
+        col = [base_col[i] * (1.0 - ring * (0.52 + 0.48 * speckle)) + sunburst_col[i] * (ring * (0.52 + 0.48 * speckle)) for i in range(3)]
         return tuple(col[i] * (1.0 - mouth) + mouth_col[i] * mouth for i in range(3))
     vt = (v - 0.45) / 0.55
     band = smooth(0.30, 0.88, vt)
     streak = 0.85 + 0.15 * math.sin(2.0 * math.pi * u * 5.0)
     stalk_col = (0.48 * streak, 0.16 * streak, 0.10 * streak)
-    tip_col = (0.34, 0.84, 0.30)
+    tip_col = (0.48, 0.55, 0.20)
     return tuple(stalk_col[i] * (1.0 - band) + tip_col[i] * band for i in range(3))
 
 

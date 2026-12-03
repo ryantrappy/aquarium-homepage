@@ -18,7 +18,7 @@ Downstream: src/rendering/modeling, src/rendering/assets/corals/custom-colonies,
 
 ## Modeling checkpoint, December 2
 
-The left torch, left antler Acropora, right table Acropora and both Montipora shelves have completed their first Blender revision. Resume at row 4 with the orange foreground Acan. Its individual mouths and radial tissue folds should read from the front. The left shelf and right table still have neighboring branches across their silhouettes. Review the mounts together during the composition pass. [Torch and crest comparisons](asset-evidence/aq70-11/torch-and-crests-20261202/README.md) · [Montipora comparisons](asset-evidence/aq70-11/montipora-shelves-20261202/README.md)
+The December Blender passes cover the torch, two Acropora crests, two Montipora shelves, and twelve foreground, branching and soft forms. The new Ricordea occupies five mounts. At the default camera distance, the broad illuminated rock faces and exposed lower edges of several colonies are the main remaining differences from the reference. Review seating, adjacent rock profiles and shadows at that scale before adding finer tissue detail. Whole-reef performance remains open. [Latest twelve colonies](asset-evidence/aq70-11/foreground-and-soft-corals-20261202/README.md) · [Torch and crests](asset-evidence/aq70-11/torch-and-crests-20261202/README.md) · [Montipora shelves](asset-evidence/aq70-11/montipora-shelves-20261202/README.md)
 
 ## Start with the left torch
 

@@ -92,6 +92,7 @@ Directory of project documentation and verification evidence:
 | Document | Status | Authority | Backlog | Scope / Purpose |
 |---|---|---|---|---|
 | [Torch and Acropora Blender revisions](asset-evidence/aq70-11/torch-and-crests-20261202/README.md) | **Active** | Evidentiary | `AQ-70.11` | Three installed colonies, neutral comparisons and matched laptop captures. |
+| [Foreground and soft coral revisions](asset-evidence/aq70-11/foreground-and-soft-corals-20261202/README.md) | **Active** | Evidentiary | `AQ-70.11` | Twelve installed colonies with matched studio and aquarium views. |
 | [Montipora shelf revisions](asset-evidence/aq70-11/montipora-shelves-20261202/README.md) | **Active** | Evidentiary | `AQ-70.11` | Two installed colonies in matched studio and aquarium views. |
 | [AQ-108 public-defaults Root review](asset-evidence/aq108/root-review-20261114/README.md) | **Complete** | Evidentiary | `AQ-108` | Public defaults/reset, HTTPS input lifecycle, saved-config preservation,35focused tests/typecheck/build and laptop-only browser evidence. |
 | [AQ-15 real CPU thermometer Root source review](asset-evidence/aq15/root-review-20261114/README.md) | **Active** | Evidentiary | `AQ-15` | Current source reader discovers seven live coretemp sensors through the app container's sysfs; the currently running API still reports unavailable, so Root visual review remains open. |

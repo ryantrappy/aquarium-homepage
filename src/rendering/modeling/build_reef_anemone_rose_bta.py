@@ -287,7 +287,10 @@ for r_idx, (count, r0_min, r0_max, l_min, l_max, elev_rng, out_gain, br_rng, b_p
         bias_x = 0.012 if radial_xy[0] > 0.0 else 0.006
         bias_front = -0.012 if radial_xy[1] < 0.0 else -0.005
 
-        length = rng.uniform(l_min, l_max)
+        # A sheltered quadrant contracts toward the oral disc. The exposed
+        # rim sweeps downstream in one direction, rising and curling at its tips.
+        exposure = 0.5 + 0.5 * math.cos(ang - 0.65)
+        length = rng.uniform(l_min, l_max) * (0.72 + 0.29 * exposure)
         elev = math.radians(rng.uniform(*elev_rng))
         sway = rng.uniform(-0.022, 0.022)
         dir_horiz = (radial_vec * math.cos(elev) + Vector((0.0, -math.sin(-tilt_y) * 0.35, 0.0))).normalized()
@@ -296,6 +299,9 @@ for r_idx, (count, r0_min, r0_max, l_min, l_max, elev_rng, out_gain, br_rng, b_p
         p1 = p0 + radial_vec * (length * 0.22 * out_gain) + side_vec * (sway * 0.45) + Vector((0.0, 0.0, length * (0.42 if r_idx <= 2 else 0.28)))
         p2 = p3 - radial_vec * (length * 0.16) - side_vec * (sway * 0.35) + Vector((0.0, -0.004, rng.uniform(0.012, 0.030)))
 
+        flow = Vector((0.018, -0.008, 0)) * (0.40 + 0.60 * exposure)
+        p2 += flow * 0.67
+        p3 += flow + Vector((0, 0, 0.006 * math.cos(2 * ang + 0.4)))
         pts = []
         for t in ts:
             pt = cubic(p0, p1, p2, p3, t)
@@ -303,11 +309,11 @@ for r_idx, (count, r0_min, r0_max, l_min, l_max, elev_rng, out_gain, br_rng, b_p
             pt += side_vec * (0.0032 * math.sin(t * math.pi * 1.6 + tentacle_idx * 1.1) * smooth(0.10, 0.85, t))
             pts.append(pt)
 
-        has_bubble = rng.random() < b_prob
-        bubble_gain = rng.uniform(0.95, 1.55) if has_bubble else 0.0
+        has_bubble = rng.random() < b_prob * (0.47 + 0.30 * (1 - exposure))
+        bubble_gain = rng.uniform(0.60, 1.18) if has_bubble else 0.0
         phase = rng.uniform(0.05, 0.95)
         stiff = rng.uniform(0.84, 0.98)
-        base_r = rng.uniform(*br_rng)
+        base_r = rng.uniform(*br_rng) * (0.65 + 0.14 * (1 - exposure))
         bubble_tentacle(pts, ts, base_r, has_bubble, bubble_gain, phase, stiff, material=0, sides=sides)
 
 # Gentle calibration to exact glTF +Y-up target bounds for Left Island clownfish host safety:
@@ -373,9 +379,9 @@ def tissue_albedo(u, v):
 
     # Creamy-coral oral disc striations -> deep ruby-rose hydrostat shaft -> translucent glowing rose-pink bubble -> pale ruby acrosphere
     c_disc = (0.48 + 0.24 * stria, 0.20 + 0.14 * stria, 0.22 + 0.14 * stria)
-    c_shaft = (0.58 + 0.16 * vein, 0.08 + 0.06 * speckle, 0.18 + 0.09 * speckle)
-    c_bubble = (0.90 + 0.08 * speckle, 0.22 + 0.16 * vein, 0.42 + 0.16 * speckle)
-    c_tip = (0.96, 0.46 + 0.16 * speckle, 0.64)
+    c_shaft = (0.50 + 0.10 * vein, 0.22 + 0.09 * speckle, 0.25 + 0.08 * speckle)
+    c_bubble = (0.77 + 0.08 * speckle, 0.37 + 0.14 * vein, 0.41 + 0.12 * speckle)
+    c_tip = (0.92, 0.65 + 0.10 * speckle, 0.64)
 
     t1 = smooth(0.06, 0.26, v)
     t2 = smooth(0.62, 0.82, v)

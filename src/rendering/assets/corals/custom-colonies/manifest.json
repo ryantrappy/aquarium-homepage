@@ -7,18 +7,18 @@
       "path": "src/rendering/assets/corals/custom-colonies/reef-acanthastrea-lordhowensis.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-acanthastrea-lordhowensis-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-acanthastrea-lordhowensis.blend",
-      "nativeSha256": "a93b56f59baf33bc86ad6e6a38c01fc8b58acea19cdefb76525d55dfe8becdef",
+      "nativeSha256": "ef54c9584bc12a3eb437efda6571157f8a95ba261e4a9a1a95efd9ed3e658a0c",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-acanthastrea-lordhowensis.glb",
-      "overrideSha256": "4da007750c00170432e3bdb67b66c715ca130a60c6196aa8ec11973c349e4c86",
+      "overrideSha256": "553321d423da1b50e6be47a527acefb9c702522318f4a1935d606738921b8ac6",
       "generatorPath": "src/rendering/modeling/build_reef_acanthastrea_lordhowensis.py",
-      "generatorSha256": "46b3f0266fd537b40a0ae3f35deeb37490e0368fc445c31d3827e637efa521ee",
-      "sha256": "8c6441490b2b0d48244b201da42b94d75e02a51cc6c22b79267084da04b851cd",
-      "bytes": 1503816,
+      "generatorSha256": "6048a17c6762591f114eb97380797420298c9ebc4dbbc87351af839dead2ddab",
+      "sha256": "b050af69f17ca52a21da937763fa3c9188c5b700ada7adb7951a64cf397e89d6",
+      "bytes": 1557736,
       "triangles": 20480,
       "dimensionsM": [
-        0.19670168310403824,
-        0.06885217176750302,
-        0.1789558008313179
+        0.21231446415185928,
+        0.07562682032585144,
+        0.1922103837132454
       ]
     },
     {
@@ -127,18 +127,18 @@
       "path": "src/rendering/assets/corals/custom-colonies/reef-anemone-rose-bta.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-anemone-rose-bta-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-anemone-rose-bta.blend",
-      "nativeSha256": "d2ff4a6346773abd00c4187475fdec63c4db3ffbbb6d3f36a3b050c6f1c5002a",
+      "nativeSha256": "01108cd249b337ce300207a8dd524a24ad79b73a8d879ebd6255b524e5c75702",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-anemone-rose-bta.glb",
-      "overrideSha256": "bb4a0bc276eeab76cda9ccf71f895ce285e97f2acb8f3181174891a7701b029d",
+      "overrideSha256": "ca1c92d630ed8346a2c7bce790c9845de0374bacf59013c650ae1eeebfbf66ae",
       "generatorPath": "src/rendering/modeling/build_reef_anemone_rose_bta.py",
-      "generatorSha256": "9c278e1d18e13d20d79f111539b38351c6f2742e090ef80b390d48aede65e80f",
-      "sha256": "feadb2ad98f7d4bb7d8694fb2e021ea45574fb66a766760ec364ea05e4b1ab13",
-      "bytes": 1679172,
+      "generatorSha256": "f94eaf9712adf8554b3a86fd330736a644e10e97c09a82f2b614ecfafbedf4a2",
+      "sha256": "49f2259132200ab95b0367f6b8cd924aae0c72062d958eab70d7d2a0ca8b10b9",
+      "bytes": 1671892,
       "triangles": 26192,
       "dimensionsM": [
-        0.2893517017364502,
-        0.15650993026793003,
-        0.2770743817090988
+        0.2865902781486511,
+        0.1475630570203066,
+        0.2725091725587845
       ]
     },
     {
@@ -147,18 +147,18 @@
       "path": "src/rendering/assets/corals/custom-colonies/reef-anemone-sunburst-bta.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-anemone-sunburst-bta-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-anemone-sunburst-bta.blend",
-      "nativeSha256": "00108b3907426b36d46b9c589a75ef58040853bdfe4892879f6934a59ad81441",
+      "nativeSha256": "d05f989f10f85353187865a7ea7d7f89823c455a5eb15c42a87c0db681bb7940",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-anemone-sunburst-bta.glb",
-      "overrideSha256": "ab07e27241586288f560377002f523c72d7d72675b75e81dd87d84a92001d390",
+      "overrideSha256": "7d01a4f355d9771ff0c46d6a02e8f3bed1a818bf4ecf26caba050f4e812ed029",
       "generatorPath": "src/rendering/modeling/build_reef_anemone_sunburst_bta.py",
-      "generatorSha256": "a0ec0324f8637f722414bae32f0cda8f9cfff7110c5212243fa58e93c52822d6",
-      "sha256": "5adf4bc5e02ee529fd6b7578f683b1051d8892b0f99b8cf5934e6c1a7683938b",
-      "bytes": 1742476,
+      "generatorSha256": "c53fee7db98f2b95247e33119344c83b9afc27c801482d5f45bd42735710aeb6",
+      "sha256": "786fa62d7706f13994f00e792488d636b30457cf77372a29e355277b8000f6c5",
+      "bytes": 1738864,
       "triangles": 27120,
       "dimensionsM": [
-        0.2356734350323677,
-        0.1344121340662241,
-        0.2397284358739853
+        0.20726032555103302,
+        0.12504835613071918,
+        0.22933189570903778
       ]
     },
     {
@@ -167,18 +167,18 @@
       "path": "src/rendering/assets/corals/custom-colonies/reef-brain-fleshy-lobophyllia.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-brain-fleshy-lobophyllia-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-brain-fleshy-lobophyllia.blend",
-      "nativeSha256": "52e842ef55547228295138e4d787038dfdec4edd08f3802666ec9cf82b2fc159",
+      "nativeSha256": "276b093c96f72f0b7b1e425d0560ee8503474741809ab09073eb503cfa874883",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-brain-fleshy-lobophyllia.glb",
-      "overrideSha256": "ea18eb0dad9e9128958c849aace5655af7a78bbed9fd4b6b4890aefc4c8ec5f3",
+      "overrideSha256": "d88b2a8d2906037fce18f5d072702985a2ad1e12a4d182a5cb14aecdf9b9bb6c",
       "generatorPath": "src/rendering/modeling/build_reef_brain_fleshy_lobophyllia.py",
-      "generatorSha256": "12b5f1b89310120f6b9ad95ea432c1f3ffee79755fd9ea33733c2983ca5bcf9b",
-      "sha256": "d25fee552a2ff93fbfa3142014471c53068abfbcfade0e553e019d319adfb1dd",
-      "bytes": 2218308,
+      "generatorSha256": "f69baa5560757d0eaaa627f7d0648d536a10a4cf937ed2b42a429c61b4ff89f8",
+      "sha256": "2c0cdb26167147e6bb1f8456af33281d11a7a6f7fc4dcaef68e8a4e3c83ad305",
+      "bytes": 1781396,
       "triangles": 24000,
       "dimensionsM": [
-        0.19965334981679916,
-        0.07802503010407236,
-        0.16694114357233047
+        0.19271060824394226,
+        0.07797713876698253,
+        0.17188942432403564
       ]
     },
     {
@@ -187,18 +187,18 @@
       "path": "src/rendering/assets/corals/custom-colonies/reef-brain-meandroid-diploria.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-brain-meandroid-diploria-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-brain-meandroid-diploria.blend",
-      "nativeSha256": "f17cd60cc529088806e79b73120f9fe7301978d29be459d76bbe7f28c5a06ca6",
+      "nativeSha256": "aedc374ea005705f750160ceb0aea1e4bff6f5576c9e86dd34398436cc5aa712",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-brain-meandroid-diploria.glb",
-      "overrideSha256": "f1f10cc2c67720a0bb560ea5420fa6fa8aa469d08b91c3e34f62520d62a4c149",
+      "overrideSha256": "c51c50897377901559588590f78b8ec6567a24efca956c92cd96ee7be7fb85aa",
       "generatorPath": "src/rendering/modeling/build_reef_brain_meandroid_diploria.py",
-      "generatorSha256": "3aef308a572733be648a553a4faae9137169c6bd174e7a420418208e7f6d168e",
-      "sha256": "fbc0315c5dbd3b40a36226481fa4ce0d931271ea5e9acac857603701bce58b04",
-      "bytes": 2273252,
+      "generatorSha256": "96d63466afa794c7e47edcbf0e08e2dbada4e4b9ec5650b5aa29557cd855037c",
+      "sha256": "f72980feb106c52d09355f17e382d3cb3187e8b4330fb228c7cfa9ed2e34ec20",
+      "bytes": 2354480,
       "triangles": 24000,
       "dimensionsM": [
-        0.1562490612268448,
-        0.09963577977759996,
-        0.14947489649057388
+        0.1554836928844452,
+        0.10098829348589788,
+        0.14355065673589706
       ]
     },
     {
@@ -207,18 +207,18 @@
       "path": "src/rendering/assets/corals/custom-colonies/reef-euphyllia-anchor-hammer.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-euphyllia-anchor-hammer-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-euphyllia-anchor-hammer.blend",
-      "nativeSha256": "4f8a040deabe4270ca32e60f935abbbdb2fce3871c609741db58bfd548625d91",
+      "nativeSha256": "f585c0516d295b7f841f87c176a6973ae89113d45cc5ed7fcb218755c06c1ca1",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-euphyllia-anchor-hammer.glb",
-      "overrideSha256": "e554a187fd396e6a0efa4bf74d151eb7da18184703e8ba9aa13d720296a706b0",
+      "overrideSha256": "ba7ca202c5f5bbc2f4b1a2841ca02ea44aefd562485714ef398196ef6588ac2d",
       "generatorPath": "src/rendering/modeling/build_reef_euphyllia_anchor_hammer.py",
-      "generatorSha256": "c33351221a5725582267f75f627f01084a96a4be0449ed7792e2507a595d4c0f",
-      "sha256": "b7bfa60f46d7976b9ed4516d7efafb509aec91927221dc016622b46f7194fe83",
-      "bytes": 1507832,
-      "triangles": 28116,
+      "generatorSha256": "4216423019e475ddb684116ba8121f28926e61f6fc1ad2c1476e03572cec571d",
+      "sha256": "905c3d90cb143b4313de0407531b6de20b7eed687eeceb9f058486259cf092fa",
+      "bytes": 1518216,
+      "triangles": 25796,
       "dimensionsM": [
-        0.1709303855895996,
-        0.14800000190734863,
-        0.14225411042571068
+        0.1899999976158142,
+        0.12011543661355972,
+        0.167587012052536
       ]
     },
     {
@@ -307,18 +307,18 @@
       "path": "src/rendering/assets/corals/custom-colonies/reef-goniopora-flowerpot-lps.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-goniopora-flowerpot-lps-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-goniopora-flowerpot-lps.blend",
-      "nativeSha256": "7b6cdcc823d1bd53b78c3f162a416d2f3c9bb92939b1b622036ce137628613f5",
+      "nativeSha256": "976d905463d9e5de898466deda8c12bb7422632e462ccbb5c4757ed9acb9b095",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-goniopora-flowerpot-lps.glb",
-      "overrideSha256": "ebd27fdb5676f253c17a7ab5253d036c0c111e2c966635aea00b18003a93345f",
+      "overrideSha256": "f73cce8dca89e03b80e8d7696c7a4f95519dd5ef18c04b7470836fd6f8822fea",
       "generatorPath": "src/rendering/modeling/build_reef_goniopora_flowerpot_lps.py",
-      "generatorSha256": "680f2adad30f305ad6be3479fdeb635ba11e85b004f27ec40f8bd402d311f0d6",
-      "sha256": "1f966ed924136cc6d6dfba22d01ac87d69660f50f4cfa8c9ce33de8256fc521c",
-      "bytes": 1660916,
-      "triangles": 20536,
+      "generatorSha256": "49c33ec7bc5729c8f62b89b17c151f74825d2936dce90d61ff7d4c971f3ec4c2",
+      "sha256": "7fd3debd66e23282f527a23e8f65fce2f4d975069483d3c4f4b93c4cf1e96f0e",
+      "bytes": 1849368,
+      "triangles": 27728,
       "dimensionsM": [
-        0.16598662734031677,
-        0.08179963380098343,
-        0.1520322561264038
+        0.1597742736339569,
+        0.0773661658167839,
+        0.15600000321865082
       ]
     },
     {
@@ -422,23 +422,43 @@
       ]
     },
     {
+      "id": "reef-ricordea-florida",
+      "kind": "coral",
+      "path": "src/rendering/assets/corals/custom-colonies/reef-ricordea-florida.glb",
+      "inspection": "src/rendering/assets/corals/custom-colonies/reef-ricordea-florida-inspection.json",
+      "nativePath": "src/rendering/assets/splat-fish/blend/reef-ricordea-florida.blend",
+      "nativeSha256": "6b5c248800dcd8731484f72d21015b702af521b228904e2f08b56c98f89b3572",
+      "overridePath": "src/rendering/assets/splat-fish/overrides/reef-ricordea-florida.glb",
+      "overrideSha256": "f603118b8352229266f1a86b8683d59b033ee3ebfe9e8e1158b78d9df1991423",
+      "generatorPath": "src/rendering/modeling/build_reef_ricordea_florida.py",
+      "generatorSha256": "6f82b7f653c5e2ed8bee7abf39cfe8eb55d1506d847b95dffc159aace3a55429",
+      "sha256": "b1962aaa38be748d41f131b82fae43d393f4a935c5877944ba73cc0d33b101d9",
+      "bytes": 1462608,
+      "triangles": 28416,
+      "dimensionsM": [
+        0.13789820671081543,
+        0.022931847721338272,
+        0.12893406301736832
+      ]
+    },
+    {
       "id": "reef-seriatopora-pink-birdsnest",
       "kind": "coral",
       "path": "src/rendering/assets/corals/custom-colonies/reef-seriatopora-pink-birdsnest.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-seriatopora-pink-birdsnest-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-seriatopora-pink-birdsnest.blend",
-      "nativeSha256": "e7b9764d3432703b3fb9c37c864ce248111afbafda98e433e407b0cefe4df14d",
+      "nativeSha256": "cd287c63717517d3a099c9b8fdb31350188505b0cfe65cf4927a44b77246256b",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-seriatopora-pink-birdsnest.glb",
-      "overrideSha256": "eeb8e79102a7dc07d5ccd440b3ae8d4c4909e61cd35e1bd32e263d50206ce730",
+      "overrideSha256": "a447e4a49d72efea27a0b3ef25a7fa3ce72d77cb981b93a0e04efae8c53eef40",
       "generatorPath": "src/rendering/modeling/build_reef_seriatopora_pink_birdsnest.py",
-      "generatorSha256": "16b3459d906ef8ffb3cf688b241b0aaf13384b4e1baed6b5600a020f9e17f34b",
-      "sha256": "9a8544f893ac4ec7fbdfb0220b51313a9df4cb509771948e9d8228ad3e0bb45c",
-      "bytes": 683772,
-      "triangles": 7428,
+      "generatorSha256": "183e86665d98bc597edcf748312b940629f43ef423026d4fd1afea1f4b09fa6f",
+      "sha256": "f71062c689a9fa69313e8ba8bc8d1ca4f3c1285788c7a6a66b9028913ca104ee",
+      "bytes": 1134712,
+      "triangles": 18600,
       "dimensionsM": [
-        0.3202208876609802,
-        0.20680919289588928,
-        0.2964986711740494
+        0.2767658606171608,
+        0.17019730806350708,
+        0.27092187106609344
       ]
     },
     {
@@ -487,18 +507,18 @@
       "path": "src/rendering/assets/corals/custom-colonies/reef-xenia-pulsing-plume.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-xenia-pulsing-plume-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-xenia-pulsing-plume.blend",
-      "nativeSha256": "90557d76fd6e145fc297e03eb65393ab1e244e1eb06853efe3d9b5cf7b7a306c",
+      "nativeSha256": "58c4539cf7786d7ced7961dabf8cd6cbc471a3e224f2f59c4aece57daba30e67",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-xenia-pulsing-plume.glb",
-      "overrideSha256": "6d364398004f8e7267eedd620eed1074f01f7d19bd9fb9f3701e56c69283bedc",
+      "overrideSha256": "16923d0442e41c0446610265b220d4d27b8933689437c483f00a58232600d106",
       "generatorPath": "src/rendering/modeling/build_reef_xenia_pulsing_plume.py",
-      "generatorSha256": "492752143620e48ee251e6b1def871a719e8bbb9af92320b7fa0143c6a39e6e7",
-      "sha256": "5b668ae68be2463a410d8a3850cb5997fc156f5decf7a9ff1f1ffd1c92d189c5",
-      "bytes": 1094672,
-      "triangles": 14304,
+      "generatorSha256": "d50342fa155053cfc0252e272806e453a55ba13eaa59987b38f69cd6418551b9",
+      "sha256": "5fdb423583d874492d42d162a22cfd939075cf3f6f3e5dc6911bbeaf3a2c785e",
+      "bytes": 2175276,
+      "triangles": 23020,
       "dimensionsM": [
-        0.361650675535202,
-        0.2017502784729004,
-        0.3392268866300583
+        0.31897351145744324,
+        0.1541796177625656,
+        0.32005833089351654
       ]
     },
     {
@@ -507,18 +527,18 @@
       "path": "src/rendering/assets/corals/custom-colonies/reef-zoanthid-colonial-mat.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-zoanthid-colonial-mat-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-zoanthid-colonial-mat.blend",
-      "nativeSha256": "e44736a26f72e259c50269f5653cb84dfc184ef698bcb6d7b551feb535c73690",
+      "nativeSha256": "724a33e98c6540054cd4f09b6dfcd003ee963a72a3a13c278ff6531a5e49a6e2",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-zoanthid-colonial-mat.glb",
-      "overrideSha256": "0bab691e54f3bc8add536146a4b0b0789b8770ea0b1215d286ca1d0ec396a226",
+      "overrideSha256": "2019abcddc5c5da450b701c48eb82098918fac9062aad26d5bbfb26127025036",
       "generatorPath": "src/rendering/modeling/build_reef_zoanthid_colonial_mat.py",
-      "generatorSha256": "198dbd630687f965af510cd5deccff7408ccf9a2ed53e4597ed209c0680ac4cc",
-      "sha256": "0466e66f817a97ba49d090c50900c7aa5ee1063d791a7dc48cad40430c6b840a",
-      "bytes": 1851136,
+      "generatorSha256": "29c2e701be7b849041293f4b0bcc7a0f902f5fd626c030e84007dd181642b947",
+      "sha256": "7d44bd35b1e3c24096f43fa42f8a88159cd2b90d6654173b07e299dd3ec7696b",
+      "bytes": 1848600,
       "triangles": 28452,
       "dimensionsM": [
-        0.16650984436273575,
-        0.04515176638960838,
-        0.1631818190217018
+        0.1655149906873703,
+        0.0414079874753952,
+        0.15433397889137268
       ]
     },
     {
@@ -527,18 +547,18 @@
       "path": "src/rendering/assets/corals/custom-colonies/reef-zoanthid-palythoa-cluster.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-zoanthid-palythoa-cluster-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-zoanthid-palythoa-cluster.blend",
-      "nativeSha256": "e8506928345b4c1923544682d6a5fdb405b6789c4b2815aa06edc01c7efcf8d5",
+      "nativeSha256": "54d635ad341b7e5ef8e9f64c33708a743ad3bf771f64ebb29d3a380cc6b63e8e",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-zoanthid-palythoa-cluster.glb",
-      "overrideSha256": "8f1312672c3880131d938054e45ea967abad5a0d0f84c4011be8c192f0732c69",
+      "overrideSha256": "9c56508bbaa86663fd8f95114a8943982aeffde3997210284c241da83d2e9ab5",
       "generatorPath": "src/rendering/modeling/build_reef_zoanthid_palythoa_cluster.py",
-      "generatorSha256": "cad0e7e3f724c590ef3c770c52836f0d2257c3ce28fb4f36403cc06a02074f99",
-      "sha256": "6ab73c0fc5fa1bbfb75b25a91d825e7185621508f8c52303e9021d552ae8da04",
-      "bytes": 1751772,
+      "generatorSha256": "f0b72ba248ee09f28d016e48f8d84811469a7c859eb56dfc856fca9de0431283",
+      "sha256": "2128a23f96f4ab34e16dc8435e566633625c61bf6de7251783dcef90e3615d29",
+      "bytes": 1751636,
       "triangles": 27812,
       "dimensionsM": [
-        0.18534687161445618,
-        0.046984922140836716,
-        0.15885020792484283
+        0.17260712385177612,
+        0.04785279929637909,
+        0.1537092700600624
       ]
     }
   ]

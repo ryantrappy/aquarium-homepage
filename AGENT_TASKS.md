@@ -20,7 +20,7 @@ Downstream: Current implementation and review work
 
 ## Coral modeling restart — 2026-12-02
 
-AQ-70.11 has reviewed five revised Blender colonies on their default mounts. The left torch and two Acropora crests were followed by the whorled and tiered Montipora shelves. Resume with the orange foreground Acan in row 4. The shelf profiles now separate in the macro view, though branches still cross the left shelf in the overview. Whole-reef art, placement and frame-time review remain open. [Modeling plan](docs/coral-blender-modeling-plan.md) · [Torch and crests](docs/asset-evidence/aq70-11/torch-and-crests-20261202/README.md) · [Montipora shelves](docs/asset-evidence/aq70-11/montipora-shelves-20261202/README.md)
+Seventeen colonies have now been revised or created and reviewed on the default reef. The latest twelve include the foreground Acan and brains, colonial polyps, hammer, two anemones, birdsnest, Xenia and a new Ricordea. The remaining visual gap in the wide view is the expanse of bright rock beneath the ledges. Resume with colony-to-rock transitions and whole-reef composition on AQ-70.13, then review frame time on AQ-70.11. [Modeling plan](docs/coral-blender-modeling-plan.md) · [Latest comparison](docs/asset-evidence/aq70-11/foreground-and-soft-corals-20261202/README.md)
 
 ## Backlog cleanup — 2026-12-01
 

@@ -121,6 +121,7 @@ export const MODULAR_CORAL_ASSET_URLS: Readonly<Record<string, string>> = Object
   'reef-euphyllia-gold-torch': new URL('../assets/corals/custom-colonies/reef-euphyllia-gold-torch.glb', import.meta.url).href,
   'reef-euphyllia-branching-frogspawn': new URL('../assets/corals/custom-colonies/reef-euphyllia-branching-frogspawn.glb', import.meta.url).href,
   'reef-acropora-staghorn-thicket': new URL('../assets/corals/custom-colonies/reef-acropora-staghorn-thicket.glb', import.meta.url).href,
+  'reef-ricordea-florida': new URL('../assets/corals/custom-colonies/reef-ricordea-florida.glb', import.meta.url).href,
   'reef-acanthastrea-lordhowensis': new URL('../assets/corals/custom-colonies/reef-acanthastrea-lordhowensis.glb', import.meta.url).href,
   'reef-acropora-violet-millepora': new URL('../assets/corals/custom-colonies/reef-acropora-violet-millepora.glb', import.meta.url).href,
   'reef-stylophora-magenta-club': new URL('../assets/corals/custom-colonies/reef-stylophora-magenta-club.glb', import.meta.url).href,
@@ -394,6 +395,15 @@ const PALETTE_GSP_GREEN_CARPET: CoralPaletteOverride = {
   subsurfaceStrength: 0.42,
   fluorescenceStrength: 0.24,
 }
+const PALETTE_RICORDEA: CoralPaletteOverride = {
+  surfaceMode: 'baked-pbr',
+  baseColor: '#596f9a',
+  tipColor: '#82bfb2',
+  creviceColor: '#32344a',
+  regradeStrength: 0.16,
+  roughness: 1,
+  fluorescenceStrength: 0.08,
+}
 const PALETTE_ANEMONE_COLUMN_TERRACOTTA: CoralPaletteOverride = {
   baseColor: '#d8481c',
   tipColor: '#f7ead8',
@@ -404,31 +414,31 @@ const PALETTE_ANEMONE_COLUMN_TERRACOTTA: CoralPaletteOverride = {
   fluorescenceStrength: 0.14,
 }
 const PALETTE_ANEMONE_COLUMN_SIENNA: CoralPaletteOverride = {
-  baseColor: '#cc461e',
-  tipColor: '#f5e8d2',
-  creviceColor: '#52160c',
-  regradeStrength: 0.25,
-  roughness: 0.52,
-  subsurfaceStrength: 0.44,
-  fluorescenceStrength: 0.14,
+  surfaceMode: 'baked-pbr',
+  baseColor: '#815348',
+  tipColor: '#b18c78',
+  creviceColor: '#382722',
+  regradeStrength: 0.18,
+  roughness: 1,
+  fluorescenceStrength: 0,
 }
 const PALETTE_GOLDEN_PEACH_ANEMONE: CoralPaletteOverride = {
-  baseColor: '#f07c4e',
-  tipColor: '#ff98c4',
-  creviceColor: '#f8eed8',
-  regradeStrength: 0.74,
-  roughness: 0.30,
-  subsurfaceStrength: 0.56,
-  fluorescenceStrength: 0.22,
+  surfaceMode: 'baked-pbr',
+  baseColor: '#d79779',
+  tipColor: '#f2d7bc',
+  creviceColor: '#624036',
+  regradeStrength: 0.23,
+  roughness: 1,
+  fluorescenceStrength: 0.07,
 }
 const PALETTE_ROSE_MAUVE_ANEMONE: CoralPaletteOverride = {
-  baseColor: '#e85298',
-  tipColor: '#ff3888',
-  creviceColor: '#f5e8d0',
-  regradeStrength: 0.22,
-  roughness: 0.30,
-  subsurfaceStrength: 0.56,
-  fluorescenceStrength: 0.24,
+  surfaceMode: 'baked-pbr',
+  baseColor: '#ab6e72',
+  tipColor: '#edb5ac',
+  creviceColor: '#543840',
+  regradeStrength: 0.21,
+  roughness: 1,
+  fluorescenceStrength: 0.08,
 }
 
 /**
@@ -563,7 +573,7 @@ export const DEFAULT_LEFT_ISLAND_MOUNTS: readonly ModularCoralMountEntry[] = [
     scale: 1.04,
     tiltXRad: 0.15,
     tiltZRad: -0.05,
-    offsetM: [0.0, -0.041, -0.012],
+    offsetM: [0, -0.062, -0.020],
     paletteOverride: {
       surfaceMode: 'baked-pbr',
       baseColor: '#c97834',
@@ -601,15 +611,15 @@ export const DEFAULT_LEFT_ISLAND_MOUNTS: readonly ModularCoralMountEntry[] = [
   },
   {
     socketName: 'socket_anemone_crevice_01',
-    coralAssetId: 'coral-anemone-bta',
+    coralAssetId: 'reef-anemone-rose-bta',
     archetype: 'host-anemone',
     yawRad: 0.10,
     scale: 0.98,
     tiltXRad: 0.15,
     tiltZRad: -0.04,
-    offsetM: [0.0, -0.008, 0.0],
+    offsetM: [0, -0.025, 0.004],
     paletteOverride: PALETTE_ROSE_MAUVE_ANEMONE,
-    columnPaletteOverride: PALETTE_ANEMONE_COLUMN_TERRACOTTA,
+    columnPaletteOverride: { ...PALETTE_ANEMONE_COLUMN_TERRACOTTA, surfaceMode: 'baked-pbr', roughness: 1, fluorescenceStrength: 0 },
   },
   // 4. Foreground Apron: Emerald Brain Coral, Fiery Orange-Red Acanthastrea & Colonial Zoanthids
   {
@@ -618,9 +628,9 @@ export const DEFAULT_LEFT_ISLAND_MOUNTS: readonly ModularCoralMountEntry[] = [
     archetype: 'mounded-lps',
     yawRad: 0.30,
     scale: 1.08,
-    tiltXRad: 0.10,
+    tiltXRad: 0.40,
     tiltZRad: 0.04,
-    offsetM: [0.0, -0.008, 0.0],
+    offsetM: [0, -0.018, -0.012],
     paletteOverride: { surfaceMode: 'baked-pbr', baseColor: '#587854', tipColor: '#7cf0a8', creviceColor: '#26241e', regradeStrength: 0.36, roughness: 1, fluorescenceStrength: 0.12 },
     scatterPaletteOverride: PALETTE_EUPHYLLIA_TEAL_HAMMER,
   },
@@ -792,13 +802,13 @@ export const DEFAULT_RIGHT_ISLAND_MOUNTS: readonly ModularCoralMountEntry[] = [
   },
   {
     socketName: 'socket_lps_mid_05',
-    coralAssetId: 'coral-anemone-bta',
+    coralAssetId: 'reef-anemone-sunburst-bta',
     archetype: 'tentaculate-lps',
     yawRad: -0.40,
     scale: 1.12,
-    tiltXRad: 0.18,
+    tiltXRad: 0.27,
     tiltZRad: -0.06,
-    offsetM: [0.0, -0.008, 0.0],
+    offsetM: [0, -0.026, -0.008],
     paletteOverride: PALETTE_GOLDEN_PEACH_ANEMONE,
     columnPaletteOverride: PALETTE_ANEMONE_COLUMN_SIENNA,
   },
@@ -859,9 +869,9 @@ export const DEFAULT_RIGHT_ISLAND_MOUNTS: readonly ModularCoralMountEntry[] = [
     archetype: 'mounded-lps',
     yawRad: 0.50,
     scale: 1.12,
-    tiltXRad: 0.10,
+    tiltXRad: 0.35,
     tiltZRad: -0.04,
-    offsetM: [0.0, -0.008, 0.0],
+    offsetM: [0, -0.019, -0.010],
     paletteOverride: {
       surfaceMode: 'baked-pbr',
       baseColor: '#3558a8',
@@ -1045,11 +1055,11 @@ const EXTRA_COMPANION_CLUSTERS_LEFT: ReadonlyArray<{
   {
     parentSocket: 'socket_lps_mid_02',
     coralAssetId: 'reef-seriatopora-pink-birdsnest',
-    localOffsetM: [0.055, -0.045, 0.045],
+    localOffsetM: [0.031, -0.057, 0.014],
     yawRad: -0.40,
     tiltXRad: 0.58,
     tiltZRad: -0.16,
-    scale: 0.72,
+    scale: 0.56,
     paletteOverride: {
       surfaceMode: 'baked-pbr',
       baseColor: '#7a52a8',
@@ -1251,6 +1261,17 @@ const EXTRA_COMPANION_CLUSTERS_RIGHT: ReadonlyArray<{
       roughness: 1,
       fluorescenceStrength: 0.11,
     },
+  },
+  // Indigo mushroom discs spread from the shaded lower lip of the apron.
+  {
+    parentSocket: 'socket_brain_apron_04',
+    coralAssetId: 'reef-ricordea-florida',
+    localOffsetM: [-0.072, -0.018, 0.067],
+    yawRad: -0.28,
+    tiltXRad: 0.48,
+    tiltZRad: 0.11,
+    scale: 0.93,
+    paletteOverride: PALETTE_RICORDEA,
   },
   // Colonial zoanthid mat creeping along the lower-left Favia apron
   {
@@ -1921,15 +1942,15 @@ export const MODULAR_CORAL_VARIATION_LIBRARY: readonly CoralVariationSpec[] = Ob
   },
 ])
 
-export type EncrustingFaceSite = readonly [u: number, v: number, scale?: number]
+export type EncrustingFaceSite = readonly [u: number, v: number, scale?: number, colony?: 'reef-ricordea-florida']
 
 // Wide legacy islands use different faces after the foundation rise.
 export const WIDE_ISLAND_ENCRUSTING_SITES: Readonly<Record<'left' | 'right', readonly EncrustingFaceSite[]>> = {
   left: [
-    [.55, .48, .40], [.46, .57, .40], [.32, .52, .32], [.28, .24, .32], [.76, .42, .32],
+    [.55, .48, .40], [.46, .57, .77, 'reef-ricordea-florida'], [.32, .52, .32], [.28, .24, .61, 'reef-ricordea-florida'], [.76, .42, .32],
   ],
   right: [
-    [.70, .63, .40], [.34, .63, .40], [.64, .38, .32], [.48, .44, .32], [.76, .30, .32],
+    [.70, .63, .77, 'reef-ricordea-florida'], [.34, .63, .40], [.64, .38, .61, 'reef-ricordea-florida'], [.48, .44, .32], [.76, .30, .32],
   ],
 }
 
@@ -1945,7 +1966,7 @@ function sampleEncrustingFaces(
   rocks: THREE.Mesh[],
   occupied: readonly THREE.Vector3[],
   authoredSites?: readonly EncrustingFaceSite[],
-): { position: THREE.Vector3; orientation: THREE.Quaternion; scale: number }[] {
+): { position: THREE.Vector3; orientation: THREE.Quaternion; scale: number; colony?: EncrustingFaceSite[3] }[] {
   const bounds = new THREE.Box3()
   const fromWorld = rockRoot.matrixWorld.clone().invert()
   for (const rock of rocks) {
@@ -1974,7 +1995,7 @@ function sampleEncrustingFaces(
     [0.30, 0.54], [0.45, 0.59], [0.67, 0.62],
     [0.39, 0.65], [0.60, 0.72], [0.49, 0.74],
   ]
-  for (const [u, v, authoredScale] of authoredSites ?? legacySites) {
+  for (const [u, v, authoredScale, colony] of authoredSites ?? legacySites) {
     if (patches.length === 5) break
     const x = bounds.min.x + size.x * u
     const y = bounds.min.y + size.y * v
@@ -1983,7 +2004,8 @@ function sampleEncrustingFaces(
       || patches.some(patch => patch.position.distanceTo(center.point) < 0.12)) continue
     // Sample around the authored placement using the exported mat footprint.
     // The automatic scatter keeps its earlier sampling radius.
-    const supportRadius = authoredScale === undefined ? .021 : .158 * authoredScale
+    const footprintRadius = colony === 'reef-ricordea-florida' ? .082 : .158
+    const supportRadius = authoredScale === undefined ? .021 : footprintRadius * authoredScale
     const supported = [[-supportRadius, 0], [supportRadius, 0], [0, -supportRadius], [0, supportRadius]].every(([dx, dy]) => {
       const edge = probe(x + dx, y + dy)
       return edge && center.normal.dot(edge.normal) > 0.62
@@ -1995,6 +2017,7 @@ function sampleEncrustingFaces(
       orientation: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), center.normal)
         .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), u * 11)),
       scale: authoredScale ?? (0.33 + 0.08 * v),
+      colony,
     })
   }
   return patches
@@ -2065,23 +2088,27 @@ function buildInstancedCoralScatters(
   })
 
   const matAssetId = 'coral-zoanthid-mat'
-  const faceGroupId = options?.encrustingFaceSites ? 'encrusting-face' : matAssetId
-  const zoanthids = scatterGroups.get(faceGroupId) ?? []
-  if ((options?.encrustingFaceSites || zoanthids.length > 0) && coralTemplates.has(matAssetId) && foundationMeshes.length > 0) {
+  const faceGroups = new Map<string, string>()
+  if ((options?.encrustingFaceSites || scatterGroups.has(matAssetId)) && foundationMeshes.length > 0) {
     const occupied = [...socketNodes.values()].map(socket => socket.position)
     for (const patch of sampleEncrustingFaces(rockRoot, foundationMeshes, occupied, options?.encrustingFaceSites)) {
-      zoanthids.push({
+      const assetId = patch.colony ?? matAssetId
+      if (!coralTemplates.has(assetId)) continue
+      const groupId = options?.encrustingFaceSites ? `encrusting-face_${assetId}` : assetId
+      if (options?.encrustingFaceSites) faceGroups.set(groupId, assetId)
+      const group = scatterGroups.get(groupId) ?? []
+      group.push({
         ...patch, yawRad: 0, tiltXRad: 0, tiltZRad: 0,
-        palette: zoanthids[0]?.palette ?? PALETTE_ZOANTHID_ORANGE_GREEN,
-        rimTint: zoanthids[0]?.rimTint ?? 'cyan',
+        palette: group[0]?.palette ?? (patch.colony ? PALETTE_RICORDEA : PALETTE_ZOANTHID_ORANGE_GREEN),
+        rimTint: group[0]?.rimTint ?? 'cyan',
       })
+      scatterGroups.set(groupId, group)
     }
-    if (zoanthids.length) scatterGroups.set(faceGroupId, zoanthids)
   }
 
   for (const [groupId, placements] of scatterGroups.entries()) {
-    const isAuthoredFace = groupId === 'encrusting-face'
-    const assetId = isAuthoredFace ? matAssetId : groupId
+    const isAuthoredFace = faceGroups.has(groupId)
+    const assetId = faceGroups.get(groupId) ?? groupId
     const template = coralTemplates.get(assetId)
     if (!template || placements.length === 0) continue
     template.traverse(child => {

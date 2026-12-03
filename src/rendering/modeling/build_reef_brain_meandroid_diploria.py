@@ -71,14 +71,8 @@ pos_mask = z0 >= 0.0
 z_mapped = np.where(pos_mask, base_height * (np.maximum(0.0, z0) ** 0.86) + 0.008, 0.008 * np.maximum(0.0, 1.0 + z0))
 skirt_tuck = np.where(pos_mask, 1.0, 0.84 + 0.16 * np.maximum(0.0, 1.0 + z0))
 px = x0 * rad_scale_xy * skirt_tuck
-py = y0 * rad_scale_xy * skirt_tuck
+py = y0 * rad_scale_xy * 0.94 * skirt_tuck
 pz = z_mapped
-
-# Generate 28 isotropic 3D unit wavevectors for uniform-width meandering brain labyrinth.
-rng = np.random.default_rng(20261122)
-dirs_raw = rng.normal(size=(28, 3))
-dirs = dirs_raw / np.linalg.norm(dirs_raw, axis=1, keepdims=True)
-phases = rng.uniform(0.0, 2.0 * np.pi, size=(28,))
 
 # Domain warp slightly to enhance natural irregular biological twisting without pinching.
 p_stack = np.stack([px, py, pz], axis=1)
@@ -87,9 +81,18 @@ warp_y = 0.0045 * np.cos(py * 72.0 - pz * 58.0 + 1.1) + 0.0025 * np.sin(px * 88.
 warp_z = 0.0040 * np.sin(pz * 68.0 + px * 60.0 + 2.0)
 p_warped = p_stack + np.stack([warp_x, warp_y, warp_z], axis=1)
 
-k_labyrinth = 415.0  # ~15 mm characteristic wavelength (~7.5 mm valley-to-ridge)
-proj = p_warped @ dirs.T * k_labyrinth + phases[None, :]
-field = np.sum(np.cos(proj), axis=1) / np.sqrt(28.0 * 0.5)
+# A continuous warped phase field gives adjoining channels a common
+# direction as they fold around the dome. A secondary field breaks symmetry.
+wx, wy, wz = p_warped.T
+phase = (wx * 370 + wy * 98 + wz * 142
+         + 5.2 * np.sin(wy * 108 + wz * 52 + 0.75 * np.sin(wx * 77))
+         + 2.4 * np.sin(wz * 114 - wx * 42 + wy * 54))
+# Paired phase defects let a channel end or divide locally, as on the
+# side of a brain coral where adjacent valleys merge.
+for cx, cy, handedness in [(-0.035, -0.034, 1), (0.024, -0.025, -1),
+                            (0.015, 0.038, 1), (0.051, 0.012, -1)]:
+    phase += handedness * np.arctan2(wy - cy, wx - cx)
+field = np.sin(phase) + 0.21 * np.sin(2 * phase + wy * 87)
 
 # Smoothly attenuate labyrinth at the grounded base skirt (pz < 0.016 m).
 skirt_fade = np.clip((pz - 0.006) / 0.014, 0.0, 1.0)
@@ -105,16 +108,11 @@ ridge_t = np.clip(field / 1.15, 0.0, 1.0)
 ridge_t = ridge_t * ridge_t * (3.0 - 2.0 * ridge_t)
 ambulacral_groove = 0.00085 * np.exp(-((field - 0.95) / 0.32) ** 2)
 
-# High-frequency isotropic septal teeth field (~1.9 mm spacing) strongest along valley slopes.
-septa_dirs_raw = rng.normal(size=(18, 3))
-septa_dirs = septa_dirs_raw / np.linalg.norm(septa_dirs_raw, axis=1, keepdims=True)
-septa_phases = rng.uniform(0.0, 2.0 * np.pi, size=(18,))
-septa_proj = p_stack @ septa_dirs.T * 2900.0 + septa_phases[None, :]
-septa_field = np.sum(np.cos(septa_proj), axis=1) / np.sqrt(18.0 * 0.5)
-slope_weight = np.exp(-((field + 0.05) / 0.65) ** 2)
-septa_disp = 0.00055 * np.tanh(septa_field * 1.4) * slope_weight
+# Cross-ribs follow the changing course of each ridge.
+slope_weight = np.exp(-((field + 0.05) / 0.68) ** 2)
+septa_disp = 0.00074 * np.cos(wy * 1810 + wz * 1130 + 1.3 * np.sin(phase)) * slope_weight
 
-disp = skirt_fade * (-0.0068 * val_t + 0.0024 * ridge_t - ambulacral_groove + septa_disp)
+disp = skirt_fade * (-0.0056 * val_t + 0.0039 * ridge_t - ambulacral_groove + septa_disp)
 
 # Compute outward unit direction from dome center (0, 0, 0.008) for displacement.
 center_offset = np.stack([px, py, pz - 0.008], axis=1)

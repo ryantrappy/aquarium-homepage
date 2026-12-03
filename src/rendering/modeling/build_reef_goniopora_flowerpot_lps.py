@@ -1,6 +1,6 @@
 """Original Flowerpot Coral (Goniopora stokesi) dual-primitive colony (AQ-70.11).
 Porous calcareous corallite-dimpled skeleton dome (rigid, R=0) topped with 58 swaying
-elongated fleshy polyp stalks crowned by scalloped 12-petal rose-coral daisy rosettes
+elongated fleshy polyp stalks crowned by scalloped 24-finger rose-coral daisy rosettes
 with bright mint-aqua oral centers (soft crown, R=0 pinned bases to flex=0.96).
 Packed native + static two-material GLB; raw soft/rigid COLOR_0 masks.
 Safe for both live Blender MCP execution and background CLI Blender.
@@ -177,22 +177,22 @@ for bf in bm_dome.faces:
 bm_dome.free()
 
 
-# 3. Watertight swaying polyp stalks + 12-petal scalloped daisy rosette heads (material=0, coral-soft)
+# 3. Watertight swaying polyp stalks + 24-finger scalloped daisy rosette heads (material=0, coral-soft)
 def add_goniopora_polyp(base_p, out_n, length_m, base_r, flower_r, phase, stiff):
-    """Build one complete Goniopora polyp: 10-ring swaying stalk + watertight 12-petal flower."""
+    """Build one complete Goniopora polyp: six-ring swaying stalk + watertight 24-finger flower."""
     # Gentle ocean current sway drifting subtly +X and -Y_bl (toward front viewer)
-    current_dir = Vector((0.18 + rng.uniform(-0.14, 0.18), -0.16 + rng.uniform(-0.14, 0.14), 0.24))
+    current_dir = Vector((0.57 + rng.uniform(-0.18, 0.18), -0.16 + rng.uniform(-0.14, 0.14), 0.24))
     dir_p = (out_n * 0.85 + Vector((0.0, 0.0, 0.25))).normalized()
     p0 = base_p - out_n * 0.0032
     p3 = base_p + dir_p * length_m + current_dir * (length_m * 0.26)
     p1 = p0 + dir_p * (length_m * 0.36) + Vector((rng.uniform(-0.002, 0.002), rng.uniform(-0.002, 0.002), 0.002))
     p2 = p0 + dir_p * (length_m * 0.74) + current_dir * (length_m * 0.14)
 
-    ts = [0.0, 0.09, 0.19, 0.30, 0.42, 0.54, 0.66, 0.78, 0.89, 0.99]
+    ts = [0.0, 0.20, 0.45, 0.70, 0.87, 0.99]
     pts = [cubic(p0, p1, p2, p3, t) for t in ts]
     frames = build_bishop_frames(pts)
 
-    sides = 7
+    sides = 6
     stalk_rings = []
     for k, (p, t) in enumerate(zip(pts, ts)):
         n, b, _ = frames[k]
@@ -225,55 +225,66 @@ def add_goniopora_polyp(base_p, out_n, length_m, base_r, flower_r, phase, stiff)
         face((s_bot, stalk_rings[0][nxt], stalk_rings[0][j]), [(j / sides, 0.01), ((j + 1) / sides, 0.02), (j / sides, 0.02)], 0)
         face((stalk_rings[-1][j], stalk_rings[-1][nxt], s_top), [(j / sides, 0.60), ((j + 1) / sides, 0.60), ((j + 0.5) / sides, 0.63)], 0)
 
-    # Daisy rosette head (24-gon radial star cup: 12 plump petals alternating with 12 deep calyx notches!)
+    # A shallow mouth disk carries 24 fleshy peripheral fingers. Adjacent
+    # fingers share their base seam, so light can pass between their tips.
     hn, hb, htan = frames[-1]
-    hc = pts[-1] + htan * 0.0010
-    head_r_flex = min(0.985, (0.98 ** 1.48) * stiff)
-    tip_r_flex = min(0.992, stiff)
-    spin_off = rng.uniform(0.0, math.pi / 6.0)
-    cup_sides = 24
+    center = pts[-1]
+    tip_mask = (stiff, 0.83, phase, 0.95)
+    base_mask = (stiff * 0.94, 0.51, phase, 0.78)
+    # Use a single continuous tissue atlas around the mouth. Adjacent
+    # tentacle faces then share UVs, normals and exported vertices.
+    def head_face(indices):
+        coords = []
+        for index in indices:
+            local = Vector(verts[index]) - center
+            x, y = local.dot(hn) / flower_r, local.dot(hb) / flower_r
+            u = 0.5 + math.atan2(y, x) / math.tau
+            v = 0.98 - 0.31 * min(1, math.hypot(x, y))
+            coords.append((u, v))
+        if max(u for u, v in coords) - min(u for u, v in coords) > 0.5:
+            coords = [(u + int(u < 0.5), v) for u, v in coords]
+        face(indices, coords, 0)
 
-    def head_ring(r_scale, notch_ratio, z_off, r_flex_val, g_val, v_coord, ao_val):
-        ring = []
-        for j in range(cup_sides):
-            phi = j * 2.0 * math.pi / cup_sides + spin_off
-            is_petal = (j % 2 == 0)
-            rad_eff = flower_r * r_scale * (1.0 if is_petal else notch_ratio)
-            cup_lift = (0.0016 if is_petal else 0.0005) * (r_scale ** 1.4)
-            pos = hc + (math.cos(phi) * hn + math.sin(phi) * hb) * rad_eff + htan * (z_off + cup_lift)
-            ring.append(vertex(pos, (r_flex_val, g_val, phase, ao_val)))
-        return ring
-
-    ring_oral = head_ring(0.25, 0.94, 0.0020, head_r_flex, 0.95, 0.94, 0.96)
-    ring_mid = head_ring(0.68, 0.78, 0.0015, head_r_flex, 0.80, 0.78, 0.94)
-    ring_top_tip = head_ring(1.00, 0.48, 0.0009, tip_r_flex, 0.92, 0.65, 1.00)
-    ring_bot_mid = head_ring(0.60, 0.72, -0.0008, head_r_flex, 0.66, 0.56, 0.78)
-
-    oral_pole = vertex(hc + htan * 0.0032, (head_r_flex, 1.0, phase, 0.98))
-    under_pole = vertex(hc - htan * 0.0018, (min(0.95, head_r_flex * 0.96), 0.54, phase, 0.72))
-
-    # Connect poles & closed petal cup rings: top center -> oral -> mid -> scalloped outer rim -> underside -> under pole
-    for j in range(cup_sides):
-        nxt = (j + 1) % cup_sides
-        u0, u1 = j / cup_sides, (j + 1) / cup_sides
-        # Top center oral disk (neon mint-aqua!)
-        face((oral_pole, ring_oral[j], ring_oral[nxt]), [(0.5 * (u0 + u1), 0.995), (u0, 0.92), (u1, 0.92)], 0)
-        # Inner petal base
-        face((ring_oral[j], ring_mid[j], ring_mid[nxt], ring_oral[nxt]), [(u0, 0.90), (u0, 0.76), (u1, 0.76), (u1, 0.90)], 0)
-        # Outer scalloped daisy petal upper face
-        face((ring_mid[j], ring_top_tip[j], ring_top_tip[nxt], ring_mid[nxt]), [(u0, 0.76), (u0, 0.65), (u1, 0.65), (u1, 0.76)], 0)
-        # Petal underside calyx return
-        face((ring_top_tip[j], ring_bot_mid[j], ring_bot_mid[nxt], ring_top_tip[nxt]), [(u0, 0.64), (u0, 0.52), (u1, 0.52), (u1, 0.64)], 0)
-        # Close flower cup cleanly at underside stem junction
-        face((ring_bot_mid[j], under_pole, ring_bot_mid[nxt]), [(u0, 0.52), (0.5 * (u0 + u1), 0.44), (u1, 0.52)], 0)
+    mouth = vertex(center + htan * 0.0007, (stiff, 1.0, phase, 0.92))
+    underside = vertex(center - htan * 0.0012, base_mask)
+    count = 24
+    spin = rng.uniform(0, math.tau)
+    def radial(angle):
+        return hn * math.cos(angle) + hb * math.sin(angle)
+    valleys = [vertex(center + radial(spin + j * math.tau / count) * flower_r * 0.43, base_mask)
+               for j in range(count)]
+    for j in range(count):
+        angle = spin + (j + 0.5) * math.tau / count
+        ray = radial(angle)
+        side = radial(angle + math.pi / 2)
+        root = center + ray * (flower_r * 0.43)
+        upper = vertex(root + htan * (flower_r * 0.10), tip_mask)
+        lower = vertex(root - htan * (flower_r * 0.085), base_mask)
+        left, right = valleys[j], valleys[(j + 1) % count]
+        head_face((mouth, left, upper))
+        head_face((mouth, upper, right))
+        head_face((underside, lower, left))
+        head_face((underside, right, lower))
+        reach = flower_r * (0.85 + 0.12 * math.sin(3 * angle + phase) + rng.uniform(-0.07, 0.08))
+        bend = flower_r * (0.13 + 0.18 * math.sin(angle + spin))
+        mid = center + ray * (reach * 0.85) + htan * bend
+        width = flower_r * 0.066
+        ring = [vertex(mid - side * width, tip_mask), vertex(mid + htan * width, tip_mask),
+                vertex(mid + side * width, tip_mask), vertex(mid - htan * width, tip_mask)]
+        tip = vertex(center + ray * reach + htan * (bend + width) + side * width, tip_mask)
+        base_ring = [left, upper, right, lower]
+        for k in range(4):
+            n = (k + 1) % 4
+            head_face((base_ring[n], base_ring[k], ring[k], ring[n]))
+            head_face((ring[n], ring[k], tip))
 
 
 for idx_p, (base_p, out_n, u_site) in enumerate(polyp_anchors):
     # Crown center stalks slightly taller than perimeter stalks to create a lush dome silhouette
     apex_boost = 1.0 + 0.24 * max(0.0, u_site.z)
-    len_m = rng.uniform(0.026, 0.036) * apex_boost
+    len_m = rng.uniform(0.021, 0.034) * apex_boost * (1 + 0.22 * u_site.x)
     rad_stalk = rng.uniform(0.0021, 0.0026)
-    rad_flower = rng.uniform(0.0098, 0.0120)
+    rad_flower = rng.uniform(0.0106, 0.0146)
     ph = 0.06 + 0.88 * (((idx_p * 7) % N_POLYPS) / N_POLYPS)
     stiff = rng.uniform(0.86, 0.97)
     add_goniopora_polyp(base_p, out_n, len_m, rad_stalk, rad_flower, ph, stiff)
@@ -350,14 +361,14 @@ def make_image(name, size, fn, noncolor):
 
 
 def tissue_albedo(u, v):
-    # v in [0, 0.63]: rose-plum stalk; [0.63, 0.90]: 12-petal peach-coral rosette; [0.90, 1.0]: neon mint-aqua oral disk!
+    # v in [0, 0.63]: rose-plum stalk; [0.63, 0.90]: 24-finger peach-coral rosette; [0.90, 1.0]: neon mint-aqua oral disk!
     ang = u * 2.0 * math.pi
     petal_wave = 0.5 + 0.5 * math.cos(ang * 12.0)
     vein = 0.5 + 0.5 * math.sin(ang * 24.0 + v * 12.0)
     mottle = 0.5 + 0.5 * math.sin(u * 38.0 + math.cos(v * 34.0))
 
     c_socket = (0.42 + 0.08 * mottle, 0.16 + 0.05 * vein, 0.22 + 0.06 * mottle)
-    c_stalk = (0.84 + 0.10 * vein, 0.34 + 0.10 * mottle, 0.34 + 0.08 * vein)
+    c_stalk = (0.60 + 0.09 * vein, 0.35 + 0.09 * mottle, 0.40 + 0.07 * vein)
     c_petal = (0.96, 0.52 + 0.16 * petal_wave, 0.44 + 0.14 * petal_wave)
     c_oral = (0.28 + 0.10 * mottle, 0.94, 0.72 + 0.10 * vein)
 
@@ -434,7 +445,7 @@ for label, mat_id, size in [("tissue", 0, 512), ("skeleton", 1, 256)]:
 
 obj["authoring_notes"] = (
     "Original Flowerpot Coral Goniopora stokesi (AQ-70.11), dimpled porous skeleton dome + 58 swaying "
-    "polyp stalks crowned with closed 12-petal rose-coral daisy rosettes & mint-aqua oral centers, "
+    "polyp stalks crowned with closed 24-finger rose-coral daisy rosettes & mint-aqua oral centers, "
     "dual-primitive soft/rigid PBR maps & COLOR_0 masks."
 )
 

@@ -108,57 +108,26 @@ def tube(points, radii, mask_fn, material, sides=10, phase=0.0, uvs_t=None):
     )
 
 
-def hammer_tentacle(points, ts, base_radius, bar_dir, mask_fn, material, sides=10, phase=0.0):
-    rings = []
-    n_pts = len(points)
-    for k, (p, t) in enumerate(zip(points, ts)):
-        tan = (points[min(k + 1, n_pts - 1)] - points[max(k - 1, 0)]).normalized()
-        # Orthogonalize bar_dir against tangent so the anchor crescent spans cleanly across the tip.
-        b_lat = (bar_dir - tan * bar_dir.dot(tan))
-        if b_lat.length < 1e-5:
-            b_lat = Vector((1, 0, 0)).cross(tan)
-        b_lat.normalize()
-        n_rad = tan.cross(b_lat).normalized()
-
-        h = smooth(0.75, 0.93, t)
-        tip_taper = math.sqrt(max(0.015, 1.0 - smooth(0.93, 1.0, t) ** 2))
-        stalk_swell = 0.85 + 0.18 * math.sin(math.pi * min(1.0, t * 1.15))
-
-        ring = []
-        for j in range(sides):
-            phi = j * 2.0 * math.pi / sides
-            cx = math.cos(phi)
-            sy = math.sin(phi)
-            # Bilobed T-anchor / crescent profile: wide flared lateral arms, pinched center waist, curved lobes.
-            lat_extent = base_radius * stalk_swell * (1.0 + 3.45 * h) * tip_taper
-            lobe_bulge = 1.0 + 0.45 * h * (cx * cx) - 0.28 * h * (1.0 - cx * cx)
-            rad_extent = base_radius * stalk_swell * lobe_bulge * (1.0 + 0.25 * h) * tip_taper
-
-            offset = b_lat * (cx * lat_extent) + n_rad * (sy * rad_extent)
-            # Crescent arch: outer lobes curl slightly downward/back along tangent and forward toward viewer.
-            offset -= tan * (0.0036 * h * (cx * cx) * (0.5 + 0.5 * tip_taper))
-            offset += n_rad * (0.0014 * h * (cx * cx))
-            ring.append(vertex(p + offset, mask_fn(t)))
-        rings.append(ring)
-
-    for k in range(len(rings) - 1):
-        v0 = ts[k]
-        v1 = ts[k + 1]
-        for j in range(sides):
-            nxt = (j + 1) % sides
-            u0 = j / sides + phase
-            u1 = (j + 1) / sides + phase
-            face((rings[k][j], rings[k][nxt], rings[k + 1][nxt], rings[k + 1][j]), [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], material)
-    face(
-        tuple(reversed(rings[0])),
-        [(phase + 0.5 + 0.10 * math.cos(j * 2.0 * math.pi / sides), 0.015 + 0.012 * math.sin(j * 2.0 * math.pi / sides)) for j in reversed(range(sides))],
-        material,
-    )
-    face(
-        rings[-1],
-        [(phase + 0.5 + 0.10 * math.cos(j * 2.0 * math.pi / sides), 0.985 + 0.012 * math.sin(j * 2.0 * math.pi / sides)) for j in range(sides)],
-        material,
-    )
+def hammer_tentacle(points, ts, base_radius, bar_dir, mask_fn, phase):
+    # The shaft narrows just below a fleshy transverse anchor. Sweep the
+    # terminal around its own curved axis to give each arm a rounded end.
+    shaft = points[:5] + [points[-1]]
+    shaft_t = ts[:5] + [0.92]
+    tube(shaft, [base_radius * f for f in (1.08, 1.03, 0.99, 0.91, 0.76, 0.80)],
+         mask_fn, 0, sides=6, phase=phase, uvs_t=shaft_t)
+    tangent = (shaft[-1] - shaft[-2]).normalized()
+    lateral = (bar_dir - tangent * tangent.dot(bar_dir)).normalized()
+    forward = lateral.cross(tangent).normalized()
+    center = shaft[-1]
+    bars, widths = [], []
+    for u in (-1.0, -0.89, -0.64, -0.27, 0.12, 0.56, 0.87, 1.0):
+        bar = center + lateral * (u * base_radius * 3.25)
+        bar += (forward * 0.75 - tangent * 0.88) * (base_radius * u * u)
+        bars.append(bar)
+        widths.append(base_radius * (0.84 + 0.38 * abs(u)) * math.sqrt(max(0.035, 1 - u ** 4)))
+    # One flex weight over the entire bar keeps its two lobes moving together.
+    tube(bars, widths, lambda _: mask_fn(1), 0, sides=6, phase=phase,
+         uvs_t=[0.94 + 0.05 * j / 7 for j in range(8)])
 
 
 def disc(center, radius, material, mask):
@@ -183,7 +152,7 @@ def disc(center, radius, material, mask):
         prev = ring
 
 
-heads = [Vector(p) for p in [(0, 0, 0.058), (-0.035, -0.010, 0.046), (0.033, -0.014, 0.043), (0.020, 0.029, 0.052), (-0.022, 0.030, 0.041)]]
+heads = [Vector(p) for p in [(-0.004, 0.002, 0.043), (-0.035, -0.010, 0.032), (0.031, -0.018, 0.026), (0.023, 0.026, 0.040), (-0.019, 0.029, 0.030)]]
 for hi, center in enumerate(heads):
     a = Vector((0, 0, 0.002))
     b = Vector((center.x * 0.45, center.y * 0.45, 0.018))
@@ -208,23 +177,24 @@ for hi, center in enumerate(heads):
 
     disc(center + Vector((0, 0, 0.005)), 0.0168, 0, (0.0, 0.0, (hi + 0.25) / 5.0, 0.40))
 
-    # 29 curved hammer tentacles per head (145 total) with T-shaped / crescent tips
-    for ti in range(29):
+    # Five unequal heads share 145 curved hammer tentacles with T-shaped / crescent tips
+    count = (31, 29, 34, 27, 24)[hi]
+    for ti in range(count):
         phi = ti * 2.399963 + hi * 0.91 + rng.uniform(-0.10, 0.10)
         radial = Vector((math.cos(phi), math.sin(phi), 0))
         side = Vector((-math.sin(phi), math.cos(phi), 0))
-        r = 0.0028 + 0.0128 * math.sqrt((ti + 0.5) / 29.0)
+        r = 0.0028 + 0.0128 * math.sqrt((ti + 0.5) / count)
         phase = rng.uniform(0.04, 0.96)
         p0 = center + radial * r + Vector((0, 0, 0.005))
-        reach = 0.013 + 0.018 * (r / 0.016) + rng.uniform(-0.002, 0.004)
-        height = 0.046 + 0.025 * (1.0 - r / 0.016) + rng.uniform(-0.007, 0.007)
-        flow = side * rng.uniform(-0.008, 0.008)
+        reach = 0.015 + 0.023 * (r / 0.016) + rng.uniform(-0.002, 0.004)
+        height = 0.030 + 0.029 * (1.0 - r / 0.016) + rng.uniform(-0.007, 0.007)
+        flow = Vector((0.010, -0.006, 0)) + side * rng.uniform(-0.009, 0.009)
         p3 = p0 + radial * reach + flow + Vector((0, 0, height))
         p1 = p0 - radial * rng.uniform(0.001, 0.006) + side * rng.uniform(-0.006, 0.006) + Vector((0, 0, 0.032))
         p2 = p3 - radial * rng.uniform(0.002, 0.010) - flow * 0.15 + Vector((0, 0, rng.uniform(-0.008, 0.022))) + side * rng.uniform(-0.009, 0.009)
         ts = [0.0, 0.18, 0.38, 0.58, 0.74, 0.84, 0.915, 0.97, 1.0]
         points = [cubic(p0, p1, p2, p3, t) for t in ts]
-        base = rng.uniform(0.0020, 0.0025)
+        base = rng.uniform(0.0024, 0.0031)
         # Anchor bar direction oriented roughly tangent to head perimeter with natural twist
         twist = rng.uniform(-0.55, 0.55)
         bar_dir = (side * math.cos(twist) + radial * math.sin(twist) + Vector((0, 0, rng.uniform(-0.12, 0.12)))).normalized()
@@ -234,14 +204,14 @@ for hi, center in enumerate(heads):
             r_flex = 0.0 if t <= 0.0 else min(1.0, (t ** 1.8) * stiff)
             return (r_flex, smooth(0.76, 0.94, t), ph, 0.40 + 0.60 * smooth(0.0, 0.50, t))
 
-        hammer_tentacle(points, ts, base, bar_dir, raw, 0, sides=10, phase=phase)
+        hammer_tentacle(points, ts, base, bar_dir, raw, phase)
 
 pts = [Vector((0, 0, z)) for z in [0.0, 0.002, 0.006]]
 tube(pts, [0.018, 0.0185, 0.011], lambda t: (0.0, 0.0, 0.5, 0.40 + 0.30 * t), 1, 20)
 
 z0 = min(p[2] for p in verts)
 z1 = max(p[2] for p in verts)
-scale = 0.148 / (z1 - z0)
+scale = min(0.132 / (z1 - z0), 0.19 / (max(p[0] for p in verts) - min(p[0] for p in verts)))
 verts = [(x * scale, y * scale, (z - z0) * scale) for x, y, z in verts]
 
 mesh = bpy.data.meshes.new("Anchor_Hammer_Tissue_And_Skeleton")
@@ -349,7 +319,7 @@ for label, material_id, size in [("tissue", 0, 512), ("skeleton", 1, 256)]:
 obj["authoring_notes"] = (
     "Original five-head Euphyllia anchor/hammer coral, 145 curved tentacles with bilobed T-crescent tips "
     "and fluted phaceloid skeleton calyces. Raw R arc flex on soft tissue only; rigid R=0, G crescent tips, "
-    "B phase, A analytic contact. Chosen 0.148m comparison height, no imported visuals."
+    "B phase, A analytic contact. Bounded spreading crown, no imported visuals."
 )
 triangulate = obj.modifiers.new("Stable_Export_Triangles", "TRIANGULATE")
 bpy.ops.object.modifier_apply(modifier=triangulate.name)
