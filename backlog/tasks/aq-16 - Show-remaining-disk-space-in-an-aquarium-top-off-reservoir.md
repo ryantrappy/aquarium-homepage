@@ -5,7 +5,7 @@ status: To Do
 assignee:
   - '@root'
 created_date: '2026-11-03T04:25:00Z'
-updated_date: '2026-11-12 05:50'
+updated_date: '2026-12-03 22:17'
 labels: []
 dependencies: []
 references:
@@ -36,8 +36,8 @@ Add an aquarium top-off reservoir whose level represents actual remaining disk c
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Luna completes the task with high reasoning effort.
-- [ ] #2 Root agent reviews the completed result before the task is marked Done.
+- [ ] #1 Root agent reviews the completed result before the task is marked Done.
+- [ ] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
 <!-- DOD:END -->
 
 ## Implementation Plan

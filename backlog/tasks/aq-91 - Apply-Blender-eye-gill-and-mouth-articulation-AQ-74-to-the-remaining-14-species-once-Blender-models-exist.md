@@ -5,9 +5,9 @@ title: >-
   species once Blender models exist
 status: In Progress
 assignee:
-  - '@Luna'
+  - '@Sol'
 created_date: '2026-11-09T03:04:00Z'
-updated_date: '2026-11-21 18:44'
+updated_date: '2026-12-03 22:17'
 labels:
   - modeling
   - photorealism
@@ -47,7 +47,7 @@ AQ-74 implements 3D convex cornea eyes, sculpted operculum (gill-cover) relief, 
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Root agent reviews the completed work before the task is marked Done.
-- [ ] #2 Implementation follows project policy: default to Luna with high reasoning effort for routine work; root may choose a stronger model for demanding tasks.
+- [ ] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
 <!-- DOD:END -->
 
 ## Implementation Notes

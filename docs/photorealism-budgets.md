@@ -5,7 +5,7 @@ Category: Specification / Budgets
 Status: Active
 Authority: Active Specification
 Backlog: AQ-70.3, AQ-76, AQ-106
-Owner: @Luna
+Owner: @Sol
 Updated: 2026-12-01
 Upstream: docs/requirements.md, docs/asset-contract.md, docs/rendering.md
 Downstream: src/rendering/assets/budgets.ts, src/rendering/assets/budgets.test.ts

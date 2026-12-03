@@ -3,9 +3,9 @@ id: AQ-78
 title: Build scanned or sculpted fish for all 15 species with distinct rigs
 status: In Progress
 assignee:
-  - '@Luna'
+  - '@Sol'
 created_date: '2026-11-08 00:30'
-updated_date: '2026-11-21 18:48'
+updated_date: '2026-12-03 22:17'
 labels:
   - modeling
   - photorealism
@@ -50,7 +50,7 @@ Build reference-sculpted or scanned 3D fish models for all 15 roster species wit
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Root agent reviews the completed work before the task is marked Done.
-- [ ] #2 Implementation follows project policy: default to Luna with high reasoning effort for routine work; root may choose a stronger model for demanding tasks.
+- [ ] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
 <!-- DOD:END -->
 
 ## Implementation Notes

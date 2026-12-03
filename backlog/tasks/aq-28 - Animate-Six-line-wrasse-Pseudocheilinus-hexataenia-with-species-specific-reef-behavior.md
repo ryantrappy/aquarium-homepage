@@ -5,9 +5,9 @@ title: >-
   reef behavior
 status: To Do
 assignee:
-  - '@Luna'
+  - '@Sol'
 created_date: '2026-11-03 04:37'
-updated_date: '2026-11-12 05:50'
+updated_date: '2026-12-03 22:17'
 labels:
   - reef-fish
   - animation
@@ -44,7 +44,7 @@ Roster ID: `six-line-wrasse`. Implement this fish as an independently reviewable
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Root agent reviewed the completed work before marking the task Done.
-- [ ] #2 Implementation follows project policy in AGENTS.md: default to Luna with high reasoning effort for routine work; root may choose a stronger model for demanding tasks.
+- [ ] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
 <!-- DOD:END -->
 
 ## Implementation Notes

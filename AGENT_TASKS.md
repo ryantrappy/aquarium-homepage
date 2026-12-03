@@ -6,7 +6,7 @@ Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
 Backlog: AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
-Updated: 2026-12-02
+Updated: 2026-12-03
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
 Downstream: Current implementation and review work
 -->
@@ -17,6 +17,10 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Codex delegation — 2026-12-03
+
+Use `gpt-6.2-sol` with medium reasoning for Codex subagents. Backlog assigns new tasks to `@Sol` by default. Root reviews completed work. AQ-112 records the migration.
 
 ## Rock base review — 2026-12-02
 
@@ -278,7 +282,7 @@ This section supersedes older process, source and count checkpoints below; retai
 
 Work in `/Users/ryantrapp/Desktop/Code/aquarium-homepage`, branch `review`. Historical isolated-worktree/PR4 instructions are superseded. Preserve concurrent user changes and candidate assets; stage specific task files only. PR45 was externally merged into main (`34b7279`); current draft PR47 is https://github.com/ryantrappy/aquarium-homepage/pull/47. User handles deployment to `trappserv.er`; never deploy.
 
-User explicitly excludes CI follow-up and FPS-display work because both are done. Do not reopen those lanes from stale task statuses. Root may mark verified tasks Done. Use Luna/high for bounded routine implementation; Root owns review, demanding integration and visual decisions. Only one agent may use Blender; Root currently reserves it.
+User explicitly excludes CI follow-up and FPS-display work because both are done. Do not reopen those lanes from stale task statuses. Root may mark verified tasks Done. Use the Codex subagent settings in AGENTS.md for bounded routine implementation; Root owns review, demanding integration and visual decisions. Only one agent may use Blender; Root currently reserves it.
 
 ## Reviewed progress in this goal run
 

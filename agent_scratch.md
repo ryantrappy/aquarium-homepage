@@ -306,3 +306,5 @@ Root reviewed the retained entries. Local delivery, asset preservation, packed B
 Root reviewed the retained entries. Local delivery, laptop review and asset preservation are current policy. The foundation proportions, surface detail, four rubble placements and two affected mushroom mounts are actioned. Earlier work orders are superseded. Whole-reef art acceptance and fish appearance remain pending. [Comparison](docs/asset-evidence/aq70-13/live-rock-base-20261202/README.md).
 
 2026-12-03 resume review of the retained entries: the live-rock base and its laptop comparisons are actioned in `c036e49`. Prior work orders are superseded. Local delivery and art preservation remain current policy. User visual acceptance and the separate Pocillopora source checks remain pending.
+
+2026-12-03 Root review of retained entries for AQ-112. Local delivery and asset preservation are current policy. Prior implementation orders and Luna/high routing are superseded. Recorded art milestones are actioned. Visual acceptance and Pocillopora source checks remain pending.

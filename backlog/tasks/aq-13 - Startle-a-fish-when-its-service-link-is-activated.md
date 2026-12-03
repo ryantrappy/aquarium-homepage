@@ -3,9 +3,9 @@ id: AQ-13
 title: Startle a fish when its service link is activated
 status: To Do
 assignee:
-  - '@Luna'
+  - '@Sol'
 created_date: '2026-11-03T04:15:00Z'
-updated_date: '2026-11-12 05:43'
+updated_date: '2026-12-03 22:17'
 labels: []
 dependencies:
   - AQ-12

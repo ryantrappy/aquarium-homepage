@@ -3,9 +3,9 @@ id: DRAFT-1
 title: Plan a future Rio Negro freshwater roster and habitat
 status: Draft
 assignee:
-  - '@Luna'
+  - '@Sol'
 created_date: '2026-11-03T04:12:00Z'
-updated_date: '2026-11-03 04:36'
+updated_date: '2026-12-03 22:17'
 labels:
   - future
   - not-ready
@@ -35,5 +35,5 @@ When promoted, scope the roster to one narrow ecological setting: the Rio Negro 
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Root agent has reviewed the completed work before the task is marked Done.
-- [ ] #2 Implementation follows project policy: default to Luna with high reasoning effort for routine work; root may choose a stronger model for demanding tasks.
+- [ ] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
 <!-- DOD:END -->

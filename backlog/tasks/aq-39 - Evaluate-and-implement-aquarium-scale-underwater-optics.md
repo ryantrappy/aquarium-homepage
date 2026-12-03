@@ -3,9 +3,9 @@ id: AQ-39
 title: Evaluate and implement aquarium-scale underwater optics
 status: To Do
 assignee:
-  - '@Luna'
+  - '@Sol'
 created_date: '2026-11-03 12:33'
-updated_date: '2026-12-02 05:12'
+updated_date: '2026-12-03 22:17'
 labels: []
 dependencies:
   - AQ-5

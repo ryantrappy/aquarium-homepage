@@ -3,9 +3,9 @@ id: AQ-43
 title: Evaluate restrained suspended particles and microbubbles
 status: To Do
 assignee:
-  - '@Luna'
+  - '@Sol'
 created_date: '2026-11-03 12:34'
-updated_date: '2026-12-02 05:12'
+updated_date: '2026-12-03 22:17'
 labels:
   - good-for-parallel-work
 dependencies:

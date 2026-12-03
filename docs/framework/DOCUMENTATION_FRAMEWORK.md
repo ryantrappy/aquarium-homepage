@@ -13,7 +13,7 @@ Downstream: All files in docs/ and future agent-generated documentation
 
 > [!IMPORTANT]
 > **Mandatory Operating Standard for AI Agents**  
-> This specification governs how all AI agents (Root, Codex, Gemini, Luna, and subagents) discover, read, author, update, and deprecate documentation across the `aquarium-homepage` repository.  
+> This specification governs how all AI agents (Root, Codex subagents, and Gemini) discover, read, author, update, and deprecate documentation across the `aquarium-homepage` repository.
 > **Human readability is a secondary goal; deterministic multi-agent coordination, strict authority hierarchies, and hallucination prevention are primary.**
 
 ---

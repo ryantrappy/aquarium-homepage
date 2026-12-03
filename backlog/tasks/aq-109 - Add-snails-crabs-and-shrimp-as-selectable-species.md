@@ -3,9 +3,9 @@ id: AQ-109
 title: 'Add snails, crabs and shrimp as selectable species'
 status: In Progress
 assignee:
-  - '@Luna'
+  - '@Sol'
 created_date: '2026-11-18 04:36'
-updated_date: '2026-11-21 06:08'
+updated_date: '2026-12-03 22:17'
 labels: []
 dependencies: []
 priority: '22'

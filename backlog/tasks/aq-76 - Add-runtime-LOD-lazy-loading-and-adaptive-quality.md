@@ -3,9 +3,9 @@ id: AQ-76
 title: 'Add runtime LOD, lazy loading, and adaptive quality'
 status: In Progress
 assignee:
-  - '@Luna'
+  - '@Sol'
 created_date: '2026-11-08 00:30'
-updated_date: '2026-12-02 05:12'
+updated_date: '2026-12-03 22:17'
 labels:
   - performance
   - rendering
@@ -43,7 +43,7 @@ Coordinate with AQ-70.3 (photoreal asset-delivery and frame-time budgets) to imp
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Root agent reviews the completed work before the task is marked Done.
-- [ ] #2 Implementation follows project policy: default to Luna with high reasoning effort for routine work; root may choose a stronger model for demanding tasks.
+- [ ] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
 <!-- DOD:END -->
 
 ## Implementation Plan
