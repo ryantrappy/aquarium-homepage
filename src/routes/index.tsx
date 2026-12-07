@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { DiskReservoir, DiskReservoirSettings, useDiskReservoir } from '../components/DiskReservoir'
 import { AquariumScene } from '../components/AquariumScene'
 import { PauseIcon, ServicesIcon, SettingsIcon } from '../components/Icons'
 import { ServicesDialog } from '../components/ServicesDialog'
@@ -108,6 +109,7 @@ function ReefHome() {
     window.requestAnimationFrame(() => managerTrigger.current?.focus())
   }
 
+  const reservoir = useDiskReservoir()
   const motionStopped = paused || reducedBySystem
 
   function toggleFpsCounter(enabled: boolean) {
@@ -139,6 +141,7 @@ function ReefHome() {
         thermometerSensorId={thermometerSensorId}
         thermometerReading={thermometerReading}
       />
+      <DiskReservoir reservoir={reservoir} />
       <div className="aquarium-controls" role="group" aria-label="Aquarium controls">
         <button ref={servicesTrigger} className="scene-control services-control" type="button" onClick={openServices} aria-haspopup="dialog" aria-expanded={servicesOpen} title="Open service shortcuts"><ServicesIcon /><span>Services</span></button>
         <button className="scene-control icon-control" type="button" onClick={() => setPaused(!paused)} aria-pressed={motionStopped} disabled={reducedBySystem} aria-label={reducedBySystem ? 'Reduced motion enabled by system' : paused ? 'Resume fish movement' : 'Pause fish movement'} title={reducedBySystem ? 'Reduced motion' : paused ? 'Resume motion' : 'Pause motion'}><PauseIcon paused={paused && !reducedBySystem} /></button>
@@ -146,6 +149,7 @@ function ReefHome() {
       </div>
       {servicesOpen && <ServicesDialog services={services} onClose={() => closeServices()} onManage={manageFromServices} />}
       {managerOpen && <ServiceManager
+        equipmentSettings={<DiskReservoirSettings reservoir={reservoir} />}
         services={services}
         onClose={closeManager}
         onAdd={addService}

@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as TestCoralRouteImport } from './routes/test-coral'
 import { Route as ApiConfigRouteImport } from './routes/api/config'
 import { Route as ApiTelemetryCpuTemperatureRouteImport } from './routes/api/telemetry/cpu-temperature'
+import { Route as ApiTelemetryDiskCapacityRouteImport } from './routes/api/telemetry/disk-capacity'
 import { Route as ApiTelemetryNetworkTrafficRouteImport } from './routes/api/telemetry/network-traffic'
 
 const IndexRoute = IndexRouteImport.update({
@@ -36,6 +37,12 @@ const ApiTelemetryCpuTemperatureRoute =
     path: '/api/telemetry/cpu-temperature',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiTelemetryDiskCapacityRoute =
+  ApiTelemetryDiskCapacityRouteImport.update({
+    id: '/api/telemetry/disk-capacity',
+    path: '/api/telemetry/disk-capacity',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiTelemetryNetworkTrafficRoute =
   ApiTelemetryNetworkTrafficRouteImport.update({
     id: '/api/telemetry/network-traffic',
@@ -48,6 +55,7 @@ export interface FileRoutesByFullPath {
   '/test-coral': typeof TestCoralRoute
   '/api/config': typeof ApiConfigRoute
   '/api/telemetry/cpu-temperature': typeof ApiTelemetryCpuTemperatureRoute
+  '/api/telemetry/disk-capacity': typeof ApiTelemetryDiskCapacityRoute
   '/api/telemetry/network-traffic': typeof ApiTelemetryNetworkTrafficRoute
 }
 export interface FileRoutesByTo {
@@ -55,6 +63,7 @@ export interface FileRoutesByTo {
   '/test-coral': typeof TestCoralRoute
   '/api/config': typeof ApiConfigRoute
   '/api/telemetry/cpu-temperature': typeof ApiTelemetryCpuTemperatureRoute
+  '/api/telemetry/disk-capacity': typeof ApiTelemetryDiskCapacityRoute
   '/api/telemetry/network-traffic': typeof ApiTelemetryNetworkTrafficRoute
 }
 export interface FileRoutesById {
@@ -63,6 +72,7 @@ export interface FileRoutesById {
   '/test-coral': typeof TestCoralRoute
   '/api/config': typeof ApiConfigRoute
   '/api/telemetry/cpu-temperature': typeof ApiTelemetryCpuTemperatureRoute
+  '/api/telemetry/disk-capacity': typeof ApiTelemetryDiskCapacityRoute
   '/api/telemetry/network-traffic': typeof ApiTelemetryNetworkTrafficRoute
 }
 export interface FileRouteTypes {
@@ -72,6 +82,7 @@ export interface FileRouteTypes {
     | '/test-coral'
     | '/api/config'
     | '/api/telemetry/cpu-temperature'
+    | '/api/telemetry/disk-capacity'
     | '/api/telemetry/network-traffic'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -79,6 +90,7 @@ export interface FileRouteTypes {
     | '/test-coral'
     | '/api/config'
     | '/api/telemetry/cpu-temperature'
+    | '/api/telemetry/disk-capacity'
     | '/api/telemetry/network-traffic'
   id:
     | '__root__'
@@ -86,6 +98,7 @@ export interface FileRouteTypes {
     | '/test-coral'
     | '/api/config'
     | '/api/telemetry/cpu-temperature'
+    | '/api/telemetry/disk-capacity'
     | '/api/telemetry/network-traffic'
   fileRoutesById: FileRoutesById
 }
@@ -94,6 +107,7 @@ export interface RootRouteChildren {
   TestCoralRoute: typeof TestCoralRoute
   ApiConfigRoute: typeof ApiConfigRoute
   ApiTelemetryCpuTemperatureRoute: typeof ApiTelemetryCpuTemperatureRoute
+  ApiTelemetryDiskCapacityRoute: typeof ApiTelemetryDiskCapacityRoute
   ApiTelemetryNetworkTrafficRoute: typeof ApiTelemetryNetworkTrafficRoute
 }
 
@@ -127,6 +141,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTelemetryCpuTemperatureRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/telemetry/disk-capacity': {
+      id: '/api/telemetry/disk-capacity'
+      path: '/api/telemetry/disk-capacity'
+      fullPath: '/api/telemetry/disk-capacity'
+      preLoaderRoute: typeof ApiTelemetryDiskCapacityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/telemetry/network-traffic': {
       id: '/api/telemetry/network-traffic'
       path: '/api/telemetry/network-traffic'
@@ -142,6 +163,7 @@ const rootRouteChildren: RootRouteChildren = {
   TestCoralRoute: TestCoralRoute,
   ApiConfigRoute: ApiConfigRoute,
   ApiTelemetryCpuTemperatureRoute: ApiTelemetryCpuTemperatureRoute,
+  ApiTelemetryDiskCapacityRoute: ApiTelemetryDiskCapacityRoute,
   ApiTelemetryNetworkTrafficRoute: ApiTelemetryNetworkTrafficRoute,
 }
 export const routeTree = rootRouteImport

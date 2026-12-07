@@ -386,6 +386,32 @@ describe('rendered fish travel adapter', () => {
     for (let i = 0; i < 100; i++) stepSwimmingFish(first, habitat, .03)
     expect(first.startleSeconds).toBe(0); expect(first.behavior.state).not.toBe('retreat')
   })
+  it.each(['yellow-tang', 'ocellaris-clownfish'])('turns and returns from a brief activation burst for %s', speciesId => {
+    const position = { x: -2, y: 1, z: 1.5 }
+    const fish = createSwimmingFish('service-fish', speciesId, position)
+    const baseline = createSwimmingFish('service-fish', speciesId, position)
+    const initialYaw = fish.yaw
+    startleFish(fish, habitat)
+
+    let peakBurstSpeed = 0, peakBaselineSpeed = 0, burstSpineTurn = 0
+    for (let frame = 0; frame < 45; frame++) {
+      stepSwimmingFish(fish, habitat, 1 / 60)
+      stepSwimmingFish(baseline, habitat, 1 / 60)
+      peakBurstSpeed = Math.max(peakBurstSpeed, fish.speed)
+      peakBaselineSpeed = Math.max(peakBaselineSpeed, baseline.speed)
+      burstSpineTurn = Math.max(burstSpineTurn, Math.abs(fish.turnKinematics.turnCurvature))
+    }
+    expect(peakBurstSpeed).toBeGreaterThan(peakBaselineSpeed * 1.3)
+    expect(Math.abs(fish.yaw - initialYaw)).toBeGreaterThan(.15)
+    expect(burstSpineTurn).toBeGreaterThan(.1)
+    expect(distance(fish.position, position)).toBeGreaterThan(.25)
+
+    for (let frame = 0; frame < 135; frame++) stepSwimmingFish(fish, habitat, 1 / 60)
+    expect(fish.startleSeconds).toBe(0)
+    expect(fish.speed).toBeGreaterThan(0)
+    expect(fish.speed).toBeLessThan(peakBurstSpeed)
+    expect(fish.behavior.state).not.toBe('burst')
+  })
   it('routes free-water targets around solid reef via depth, without semantic anchor substitution', () => {
     const input = { start: { x: -3, y: -.5, z: 0 }, target: { x: 3, y: -.5, z: 0 }, waterBounds: habitat.bounds, obstacles: habitat.obstacles, fishClearanceRadius: .5 }
     const route = findWaterRoute(input)!

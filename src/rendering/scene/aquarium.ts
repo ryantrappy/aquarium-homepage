@@ -12,6 +12,7 @@ import {
   LIVE_ROCK_ISLAND_URLS,
   MODULAR_CORAL_ASSET_URLS,
   assembleCoralsOnRockSockets,
+  coralTemplateIdsForAssembly,
   instantiateModularReefHabitat,
   snapshotMountedCoralOrigins,
 } from './reef-assembly'
@@ -42,7 +43,7 @@ import { createAragoniteSandBed, evaluateAragoniteSandTilt, evaluateAragoniteSan
 import { reefPlacementsForViewport } from './reef-layout'
 import { hasReadyRightIslandCollider, resolveAvailableSnowflakeMorayResidence, resolveNsaMorayResidence, SNOWFLAKE_MORAY_CAVE_COLLISION_RADIUS_M, SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M, type MorayResidence } from './moray-residence'
 import { CENTER_ARCH_URL, CENTER_ARCH_MOUNTS, createCenterArch, disposeCenterArchMaterials } from './reef-arch'
-import { NSA_ENCRUSTING_FACE_SITES, NSA_KIT_URL, NSA_SUBSTRATE_CONTACTS, RUBBLE_TALUS_URL, createNsaReviewReef, createRubbleTalusGroundingAprons, disposeRubbleTalusMaterials } from './reef-nsa'
+import { NSA_ENCRUSTING_FACE_SITES, NSA_KIT_URL, NSA_REVIEW_CORAL_LAYOUTS, NSA_SUBSTRATE_CONTACTS, RUBBLE_TALUS_URL, createNsaReviewReef, createRubbleTalusGroundingAprons, disposeRubbleTalusMaterials } from './reef-nsa'
 import { createNsaHabitatAnchors } from './reef-nsa-habitat'
 import { createGlassEnclosure, glassEnclosureLayout } from './glass-enclosure'
 import { createWaterSurface } from './water-surface'
@@ -130,7 +131,7 @@ const modelUrls: Record<string, string> = {
 export type SceneStatus = 'loading' | 'ready' | 'failed'
 export type AquariumController = { update(services: ServiceConfig[], paused: boolean, configurationReady?: boolean): void; activate(id: string): void; serviceAt(x: number, y: number): string | undefined; canActivate(id: string, x?: number, y?: number): boolean; dispose(): void; zoomIn(): boolean; zoomOut(): boolean; zoomToFocalArea(id: FocalAreaId): boolean; resetZoom(): boolean; isZoomed(): boolean; getCameraZoom(): CameraZoomState; focusServiceFish?(id: string): boolean; getFocusedServiceId?(): string | undefined }
 declare global { interface Window { __AQUARIUM_LOOKDEV__?: LookDevBridge } }
-type ReefLayout = 'nsa' | 'legacy'
+type ReefLayout = 'nsa' | 'legacy-wide' | 'legacy-narrow'
 
 type Inhabitant = { service: ServiceConfig; root: THREE.Group; motion: SwimmingFish; clipPlayer?: FishClipPlayer; turningRig?: FishTurningRig; flex?: FishFlexBinding; anchor?: HTMLAnchorElement; visible: boolean; fallback: boolean; releasedFocus: boolean; artwork?: THREE.Mesh; artworkUnavailable?: boolean; schoolmate: boolean; lod: FishLod; lodModel?: THREE.Object3D; headBone?: THREE.Bone }
 
@@ -159,9 +160,9 @@ function disposeTree(root: THREE.Object3D, borrowedEnvironment?: THREE.Texture) 
 export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, initialServices: ServiceConfig[], initialPaused: boolean, status: (status: SceneStatus) => void, focusFallback: () => HTMLElement | null = () => null, fishExtensions: FishExtensionConfig = EMPTY_FISH_EXTENSIONS, onFrameRate?: (sample: FrameRateSample | null) => void, initialConfigurationReady = true): AquariumController {
   const lookDevConfig = import.meta.env.DEV ? resolveLookDevConfig(window.location.search, true) : undefined
   const reefOverride = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('reef') : null
-  function reefLayoutForWidth(_width: number): ReefLayout {
-    if (reefOverride === 'nsa' || reefOverride === 'legacy') return reefOverride
-    return 'legacy'
+  function reefLayoutForWidth(width: number): ReefLayout {
+    if (reefOverride === 'nsa') return 'nsa'
+    return width < 600 ? 'legacy-narrow' : 'legacy-wide'
   }
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
   renderer.setPixelRatio(lookDevConfig ? 1 : Math.min(devicePixelRatio, 1.5))
@@ -868,7 +869,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (residence && isClear(residence.headAxisStart, residence.headAxisEnd, SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M)) return residence
       return undefined
     }
-    const placements = reefPlacementsForViewport(width < 600)
+    const placements = reefPlacementsForViewport(activeReefLayout === 'legacy-narrow')
     return resolveAvailableSnowflakeMorayResidence(placements, hasReadyRightIslandCollider(placements, readyMeshIslandIds), isClear)
   }
   function isSafeCurrentInhabitantPosition(item: Inhabitant): boolean {
@@ -933,13 +934,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     reefs.forEach(reef => { scene.remove(reef) }); reefs.length = 0; hitMeshes.length = 0; reefMeshes.length = 0; fishMeshes.length = 0
     reefControllers = []; habitat.obstacles = []; habitat.anchors = []
     const kit = activeReefLayout === 'nsa' ? nsaKitBase : undefined
-    if ((!kit && (!rockIslandLeftBase || !rockIslandRightBase)) || coralTemplates.size === 0) {
+    const wideLegacy = activeReefLayout === 'legacy-wide'
+    if (!kit && (!rockIslandLeftBase || (wideLegacy && !rockIslandRightBase))) {
       meshNavigationSettledGeneration = generation
       settleLookDevReadiness()
       return
     }
     const reducedMotion = Boolean(reducedMotionQuery?.matches)
-    const placements = (kit ? [] : reefPlacementsForViewport(width < 600)).map(placement => ({
+    const placements = (kit ? [] : reefPlacementsForViewport(!wideLegacy)).map(placement => ({
       ...placement,
       rockScene: placement.islandKind === 'left' ? rockIslandLeftBase!.scene : rockIslandRightBase!.scene,
       mounts: placement.islandKind === 'left' ? DEFAULT_LEFT_ISLAND_MOUNTS : DEFAULT_RIGHT_ISLAND_MOUNTS,
@@ -957,7 +959,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     // centre emitter hides most of the rise inside the rock mass, so no
     // stream was discernible. Counts and sizes are unchanged (≤16/stream,
     // ≤32 total, 0.06 m / 0.6 opacity).
-    const rockFootprints = getRockFootprintsForViewport(width < 600)
+    const rockFootprints = getRockFootprintsForViewport(!wideLegacy)
     bubbleEmitters = placements.map((placement, index) => {
       const footprint = rockFootprints[index]
       return footprint
@@ -976,7 +978,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const assembled = assembleCoralsOnRockSockets(reef, coralTemplates, mounts, {
         foundationHeightScale,
         rockDetailMap,
-        encrustingFaceSites: width >= 600 ? WIDE_ISLAND_ENCRUSTING_SITES[islandKind] : undefined,
+        encrustingFaceSites: wideLegacy ? WIDE_ISLAND_ENCRUSTING_SITES[islandKind] : undefined,
         retainSocketScatter: true,
         paused: paused || document.hidden,
         reducedMotion,
@@ -1040,7 +1042,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       meshIslands.push({ reef, islandId: `reef-${i}`, mountedCorals: assembled.mountedCorals, surfaceCoralObstacles })
     }
     const authoredReefs = kit ? createNsaReviewReef(kit.scene)
-      : width >= 600 && centerArchBase ? [{ reef: createCenterArch(centerArchBase.scene), islandId: 'reef-center-arch', mounts: CENTER_ARCH_MOUNTS }] : []
+      : wideLegacy && centerArchBase ? [{ reef: createCenterArch(centerArchBase.scene), islandId: 'reef-center-arch', mounts: CENTER_ARCH_MOUNTS }] : []
     for (const { reef, islandId, mounts } of authoredReefs) {
       authoredReefPlacements.push(reef)
       const encrustingFaceSites = kit ? NSA_ENCRUSTING_FACE_SITES[islandId] : undefined
@@ -1088,7 +1090,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     }
     const rubbleSource = kit ? kit.scene.getObjectByName('reef-nsa-rubble-talus') : rubbleTalusBase?.scene
     if (rubbleSource) {
-      const rubble = createRubbleTalusGroundingAprons(rubbleSource, width < 600, Boolean(kit))
+      const rubble = createRubbleTalusGroundingAprons(rubbleSource, kit ? width < 600 : !wideLegacy, Boolean(kit))
       rubbleTalusPlacement = rubble
       rubble.traverse(node => {
         if (!(node instanceof THREE.Mesh)) return
@@ -1974,7 +1976,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     let rebuildSucceeded: boolean | undefined
     // AQ-73: the sand bed follows the single-/dual-island layout with the
     // habitat; setLayout is a no-op when the layout already matches.
-    syncSandLayout(newNarrow)
+    syncSandLayout(activeReefLayout === 'legacy-narrow' || (activeReefLayout !== 'legacy-wide' && newNarrow))
     const habitatLayoutChanged = narrow !== newNarrow || layoutChanged
     if (loaded && (habitatLayoutChanged || (spawnUnavailable && sizeChanged) || [...fish, ...schoolmates].some(item => !isSafeCurrentInhabitantPosition(item)))) {
       narrow = newNarrow
@@ -2269,17 +2271,44 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const started = reefLayoutLoads.get(layout)
     if (started) return started
     const request = (async () => {
-      if (layout === 'nsa') nsaKitBase = await loadSceneAsset(NSA_KIT_URL)
-      else {
-        [rockIslandLeftBase, rockIslandRightBase, centerArchBase, rubbleTalusBase] = await Promise.all([
-          loadSceneAsset(LIVE_ROCK_ISLAND_URLS.left),
-          loadSceneAsset(LIVE_ROCK_ISLAND_URLS.right),
-          loadSceneAsset(CENTER_ARCH_URL),
-          loadSceneAsset(RUBBLE_TALUS_URL),
+      const wideLegacy = layout === 'legacy-wide'
+      const coralIds = layout === 'nsa' ? NSA_REVIEW_CORAL_LAYOUTS.flatMap(({ islandId, mounts }) => {
+        const encrustingFaceSites = NSA_ENCRUSTING_FACE_SITES[islandId]
+        return coralTemplateIdsForAssembly(mounts, {
+          companionIsland: encrustingFaceSites ? 'right' : undefined,
+          includeScatter: Boolean(encrustingFaceSites), encrustingFaceSites,
+        })
+      }) : [
+        ...coralTemplateIdsForAssembly(DEFAULT_LEFT_ISLAND_MOUNTS, {
+          companionIsland: 'left', encrustingFaceSites: wideLegacy ? WIDE_ISLAND_ENCRUSTING_SITES.left : undefined,
+        }),
+        ...(wideLegacy ? [
+          ...coralTemplateIdsForAssembly(DEFAULT_RIGHT_ISLAND_MOUNTS, {
+            companionIsland: 'right', encrustingFaceSites: WIDE_ISLAND_ENCRUSTING_SITES.right,
+          }),
+          ...coralTemplateIdsForAssembly(CENTER_ARCH_MOUNTS, { includeScatter: false }),
+        ] : []),
+      ]
+      const coralLoads = [...new Set(coralIds)].map(async id => {
+        const url = MODULAR_CORAL_ASSET_URLS[id]
+        if (!url) throw new Error(`Missing coral asset URL for ${id}`)
+        const model = await loadSceneAsset(url)
+        coralTemplates.set(id, model.scene)
+      })
+      await Promise.all([
+        ...coralLoads,
+        ...(layout === 'nsa' ? [loadSceneAsset(NSA_KIT_URL).then(model => { nsaKitBase = model })] : [
+          loadSceneAsset(LIVE_ROCK_ISLAND_URLS.left).then(model => { rockIslandLeftBase = model }),
+          loadSceneAsset(RUBBLE_TALUS_URL).then(model => { rubbleTalusBase = model }),
           loadRockDetail(),
-        ])
-      }
+          ...(wideLegacy ? [
+            loadSceneAsset(LIVE_ROCK_ISLAND_URLS.right).then(model => { rockIslandRightBase = model }),
+            loadSceneAsset(CENTER_ARCH_URL).then(model => { centerArchBase = model }),
+          ] : []),
+        ]),
+      ])
       readyReefLayouts.add(layout)
+      if (wideLegacy) readyReefLayouts.add('legacy-narrow')
     })().catch(error => {
       reefLayoutLoads.delete(layout)
       throw error
@@ -2292,26 +2321,27 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     sandBed.setLayout(narrow, { contactFootprints })
   }
   async function initialize() {
-    const coralIds = Object.keys(MODULAR_CORAL_ASSET_URLS)
-    // Lazy loading (AQ-76 AC #2): Phase 0 blocks first paint on the rocks,
-    // corals, and the first 3 configured species only. The remaining
-    // configured species load in the background after `ready`; species with
-    // no configured service never load at all.
+    // Phase 0 blocks first paint on the selected reef and the first 3
+    // configured species only. Other configured species load after `ready`.
     const configuredFishIds = [...new Set(services.map(service => service.fishId))]
     const phase0Ids = phase0SpeciesIds(configuredFishIds)
-    const [, ...restModels] = await Promise.all([
-      ensureReefLayout(reefLayoutForWidth(width)),
-      ...coralIds.map(id => loadSceneAsset(MODULAR_CORAL_ASSET_URLS[id])),
-      ...phase0Ids.map(id => loadFishModel(id)),
-    ])
+    const phase0Request = Promise.all(phase0Ids.map(id => loadFishModel(id)))
     while (!disposed && !failed) {
       const desired = reefLayoutForWidth(width)
-      if (readyReefLayouts.has(desired)) { activeReefLayout = desired; break }
-      await ensureReefLayout(desired)
+      try {
+        const [, models] = await Promise.all([
+          readyReefLayouts.has(desired) ? undefined : ensureReefLayout(desired),
+          phase0Request,
+        ])
+        if (reefLayoutForWidth(width) !== desired) continue
+        activeReefLayout = desired
+        phase0Ids.forEach((id, i) => { const model = models[i]; if (model) modelBases.set(id, model) })
+        break
+      } catch (error) {
+        if (reefLayoutForWidth(width) === desired) throw error
+      }
     }
     if (disposed || failed) return
-    coralIds.forEach((id, i) => coralTemplates.set(id, restModels[i]!.scene))
-    phase0Ids.forEach((id, i) => { const model = restModels[coralIds.length + i]; if (model) modelBases.set(id, model) })
     loaded = true
     narrow = width < 600
     syncSandLayout(narrow)

@@ -308,3 +308,5 @@ Root reviewed the retained entries. Local delivery, laptop review and asset pres
 2026-12-03 resume review of the retained entries: the live-rock base and its laptop comparisons are actioned in `c036e49`. Prior work orders are superseded. Local delivery and art preservation remain current policy. User visual acceptance and the separate Pocillopora source checks remain pending.
 
 2026-12-03 Root review of retained entries for AQ-112. Local delivery and asset preservation are current policy. Prior implementation orders and Luna/high routing are superseded. Recorded art milestones are actioned. Visual acceptance and Pocillopora source checks remain pending.
+
+2026-12-03 continuation review. Sol medium routing and local laptop verification are current policy. Previous model work orders are superseded for this non-modeling pass. Recorded asset revisions are actioned. Delivery, interaction and telemetry verification remain pending on their respective tasks.

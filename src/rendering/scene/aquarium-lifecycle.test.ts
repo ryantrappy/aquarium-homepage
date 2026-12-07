@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   deferFishLoads: false, failFishLoads: false, pendingFishLoadReleases: [] as Array<() => void>, resizeCallback: undefined as undefined | (() => void),
   deferMeshNavigation: false, pendingMeshNavigationReleases: [] as Array<() => void>, meshNavigationResult: undefined as unknown,
   deferLegacyReef: false, releaseLegacyReef: undefined as (() => void) | undefined, reefLoads: [] as string[],
+  coralLoads: [] as string[], deferCoralId: '', releaseCoral: undefined as (() => void) | undefined, failCoralId: '',
   reefFallbackIslandIds: [] as string[], reefNavigationIslandIds: [] as string[][],
   reefNavigationCoralSockets: [] as string[][],
   reefAssemblyCalls: [] as Array<{ reefName: string; mounts: readonly unknown[]; options: unknown }>,
@@ -69,6 +70,13 @@ vi.mock('three/addons/loaders/GLTFLoader.js', async () => {
         state.reefLoads.push('legacy')
         if (state.deferLegacyReef) await new Promise<void>(resolve => { state.releaseLegacyReef = resolve })
       }
+      if (url.startsWith('fixture-coral:')) {
+        const id = url.slice('fixture-coral:'.length)
+        state.coralLoads.push(id)
+        if (id === state.failCoralId) throw new Error('Fixture coral asset failure')
+        if (id === state.deferCoralId) await new Promise<void>(resolve => { state.releaseCoral = resolve })
+        return { scene: root, animations: [] }
+      }
       if (url.includes('reef-center-arch.glb')) {
         const addRock = (name: string, size: [number, number, number], position: [number, number, number]) => {
           const mesh = new T.Mesh(new T.BoxGeometry(...size), new T.MeshStandardMaterial())
@@ -89,7 +97,7 @@ vi.mock('three/addons/loaders/GLTFLoader.js', async () => {
         root.add(mesh)
         return { scene: root, animations: [] }
       }
-      if (url.includes('left-rock') || url.includes('right-rock') || url === 'coral') return { scene: root, animations: [] }
+      if (url.includes('left-rock') || url.includes('right-rock')) return { scene: root, animations: [] }
       if (state.failFishLoads && url.includes('.glb')) throw new Error('Fixture fish asset failure')
       if (state.deferFishLoads && url.includes('.glb')) await new Promise<void>(resolve => state.pendingFishLoadReleases.push(resolve))
       if (url.includes('snowflake-moray-eel.glb')) {
@@ -159,10 +167,13 @@ vi.mock('./reef-assembly', async importOriginal => {
   const real = await importOriginal<typeof import('./reef-assembly')>()
   return {
     ...real,
-    LIVE_ROCK_ISLAND_URLS: { left: 'left-rock', right: 'right-rock' }, MODULAR_CORAL_ASSET_URLS: { fixture: 'coral' },
-    DEFAULT_LEFT_ISLAND_MOUNTS: [], DEFAULT_RIGHT_ISLAND_MOUNTS: [],
+    LIVE_ROCK_ISLAND_URLS: { left: 'left-rock', right: 'right-rock' },
+    MODULAR_CORAL_ASSET_URLS: Object.fromEntries(Object.keys(real.MODULAR_CORAL_ASSET_URLS).map(id => [id, `fixture-coral:${id}`])),
     assembleCoralsOnRockSockets: (...args: Parameters<typeof real.assembleCoralsOnRockSockets>) => {
-      const [reef, , mounts, options] = args
+      const [reef, templates, mounts, options] = args
+      for (const mount of mounts) {
+        if (!templates.has(mount.coralAssetId)) throw new Error(`Missing fixture template ${mount.coralAssetId}`)
+      }
       const mountedCorals = reef.name === 'reef-center-arch' && state.archMountedCoralBindings !== undefined
         ? state.archMountedCoralBindings
         : state.mountedCoralBindings
@@ -295,6 +306,7 @@ beforeEach(() => {
   state.deferFishLoads = false; state.failFishLoads = false; state.pendingFishLoadReleases = []; state.resizeCallback = undefined
   state.deferMeshNavigation = false; state.pendingMeshNavigationReleases = []; state.meshNavigationResult = undefined
   state.deferLegacyReef = false; state.releaseLegacyReef = undefined; state.reefLoads = []
+  state.coralLoads = []; state.deferCoralId = ''; state.releaseCoral = undefined; state.failCoralId = ''
   state.reefFallbackIslandIds = []; state.reefNavigationIslandIds = []
   state.reefNavigationCoralSockets = []; state.reefAssemblyCalls = []; state.coralFallbackCalls = []
   state.rockFallbackUnavailable = false
@@ -472,6 +484,9 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     const goby = service('modular-goby', 'yellow-watchman-goby')
     await start([goby])
     expect(state.reefNavigationIslandIds.at(-1)).toContain('reef-nsa-high-arch-span')
+    expect(state.reefLoads).toEqual(['nsa'])
+    expect(state.coralLoads).toEqual(expect.arrayContaining(['reef-acropora-corymbose', 'coral-zoanthid-mat']))
+    expect(state.coralLoads).not.toContain('reef-anemone-sunburst-bta')
     advance()
     const stepped = vi.mocked(stepSwimmingSchool)
     expect(stepped).toHaveBeenCalled()
@@ -508,6 +523,12 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     const scene = state.renderer!.scene!
     expect(scene.getObjectByName('reef-center-arch')).toBeDefined()
     expect(scene.getObjectByName('reef-nsa-high-arch-span')).toBeUndefined()
+    expect(state.coralLoads).toEqual(expect.arrayContaining([
+      'reef-ricordea-florida', 'reef-xenia-pulsing-plume', 'coral-zoanthid-mat',
+    ]))
+    expect(state.coralLoads).not.toContain('coral-anemone-bta')
+    expect(state.coralLoads).not.toContain('coral-acropora-table')
+    expect(new Set(state.coralLoads).size).toBe(state.coralLoads.length)
 
     controller.update(services, true)
     resizeTo(402)
@@ -523,6 +544,64 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(state.reefLoads).toEqual(['legacy'])
     controller.update(services, false)
     expect(state.renderer!.loop).not.toBeNull()
+  })
+
+  it('keeps the narrow reef and service links until newly required wide corals finish loading', async () => {
+    const services = [service('narrow-link')]
+    const wideCoral = 'reef-anemone-sunburst-bta'
+    Object.defineProperty(host, 'clientWidth', { configurable: true, value: 402 })
+    state.deferCoralId = wideCoral
+    await start(services)
+    const scene = state.renderer!.scene!
+    expect(state.coralLoads).not.toContain(wideCoral)
+    expect(state.reefNavigationIslandIds.at(-1)).toEqual(['reef-0'])
+
+    Object.defineProperty(host, 'clientWidth', { configurable: true, value: 1440 })
+    state.resizeCallback?.()
+    state.resizeCallback?.()
+    expect(state.coralLoads.filter(id => id === wideCoral)).toHaveLength(1)
+    expect(scene.getObjectByName('reef-center-arch')).toBeUndefined()
+    expect(state.reefNavigationIslandIds.at(-1)).toEqual(['reef-0'])
+    expect(overlay.querySelector<HTMLAnchorElement>('a')?.href).toBe(services[0]!.url + '/')
+
+    Object.defineProperty(host, 'clientWidth', { configurable: true, value: 402 })
+    state.resizeCallback?.()
+    state.releaseCoral!()
+    await new Promise<void>(resolve => setTimeout(resolve, 0))
+    expect(scene.getObjectByName('reef-center-arch')).toBeUndefined()
+
+    Object.defineProperty(host, 'clientWidth', { configurable: true, value: 1440 })
+    state.resizeCallback?.()
+    expect(scene.getObjectByName('reef-center-arch')).toBeDefined()
+    expect(state.reefNavigationIslandIds.at(-1)).toEqual(['reef-0', 'reef-1', 'reef-center-arch'])
+    expect(new Set(state.coralLoads).size).toBe(state.coralLoads.length)
+  })
+
+  it('keeps the loaded reef when a wide-only coral fails and retries on a later resize', async () => {
+    const services = [service('fallback-link')]
+    const wideCoral = 'reef-anemone-sunburst-bta'
+    Object.defineProperty(host, 'clientWidth', { configurable: true, value: 402 })
+    state.failCoralId = wideCoral
+    await start(services)
+    const scene = state.renderer!.scene!
+
+    Object.defineProperty(host, 'clientWidth', { configurable: true, value: 1440 })
+    state.resizeCallback?.()
+    await vi.waitFor(() => expect(console.warn).toHaveBeenCalledWith(
+      'Aquarium could not load the alternate reef layout', expect.any(Error),
+    ))
+    expect(scene.getObjectByName('reef-center-arch')).toBeUndefined()
+    expect(state.reefNavigationIslandIds.at(-1)).toEqual(['reef-0'])
+    expect(status).toHaveBeenLastCalledWith('ready')
+    expect(overlay.querySelector<HTMLAnchorElement>('a')?.href).toBe(services[0]!.url + '/')
+
+    state.failCoralId = ''
+    Object.defineProperty(host, 'clientWidth', { configurable: true, value: 402 })
+    state.resizeCallback?.()
+    Object.defineProperty(host, 'clientWidth', { configurable: true, value: 1440 })
+    state.resizeCallback?.()
+    await vi.waitFor(() => expect(scene.getObjectByName('reef-center-arch')).toBeDefined())
+    expect(state.coralLoads.filter(id => id === wideCoral)).toHaveLength(2)
   })
 
   it('fails closed if an arch-mounted coral has no measurable fallback bounds after resize', async () => {

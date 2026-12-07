@@ -293,6 +293,19 @@ const NSA_REVIEW_PLACEMENTS = [
   { id: 'reef-nsa-encrusting-ledge', x: 3.34, y: -2.75, z: -.17, yaw: .24, scale: 4.95 },
 ] as const satisfies readonly ({ id: Exclude<NsaRockId, 'reef-nsa-rubble-talus'> } & RubbleTalusPlacement & { y: number })[]
 
+export const NSA_REVIEW_CORAL_LAYOUTS = NSA_REVIEW_PLACEMENTS.map(({ id, x }) => {
+  const secondarySpire = id === 'reef-nsa-pinnacle-spire' && x > 0
+  return {
+    islandId: secondarySpire ? `${id}-right` : id,
+    mounts: NSA_MODULE_MOUNTS[id].map(mount => ({
+      ...mount,
+      coralAssetId: secondarySpire && mount.archetype === 'branching-sps' ? 'reef-acropora-corymbose' : mount.coralAssetId,
+      // The cap at the arch mouth needs clearance for the measured swim lane.
+      scale: mount.scale * (mount.socketName === 'socket_plate_ledge_23' ? 1 : 1.8),
+    })),
+  }
+})
+
 // Fitted to the mounted mesh sections below y = -2.55. Keep the two arch
 // piers separate so the sand berm and contact shadow leave the canyon open.
 export const NSA_SUBSTRATE_CONTACTS: readonly RockFootprint[] = [
@@ -305,7 +318,7 @@ export const NSA_SUBSTRATE_CONTACTS: readonly RockFootprint[] = [
 
 /** Assembles the saved modules at the calibration poses used in the full-tank review. */
 export function createNsaReviewReef(source: THREE.Object3D) {
-  return NSA_REVIEW_PLACEMENTS.map(({ id, x, y, z, yaw, scale }) => {
+  return NSA_REVIEW_PLACEMENTS.map(({ id, x, y, z, yaw, scale }, index) => {
     const template = source.children.find(node => node.name === id)
     if (!template) throw new Error(`Missing reef kit module ${id}`)
     const reef = template.clone(true)
@@ -331,14 +344,7 @@ export function createNsaReviewReef(source: THREE.Object3D) {
       node.castShadow = true
       node.receiveShadow = true
     })
-    const secondarySpire = id === 'reef-nsa-pinnacle-spire' && x > 0
-    const mounts = NSA_MODULE_MOUNTS[id].map(mount => ({
-      ...mount,
-      coralAssetId: secondarySpire && mount.archetype === 'branching-sps' ? 'reef-acropora-corymbose' : mount.coralAssetId,
-      // The cap at the arch mouth needs clearance for the measured swim lane.
-      scale: mount.scale * (mount.socketName === 'socket_plate_ledge_23' ? 1 : 1.8),
-    }))
-    return { reef, islandId: secondarySpire ? `${id}-right` : id, mounts }
+    return { reef, ...NSA_REVIEW_CORAL_LAYOUTS[index]! }
   })
 }
 

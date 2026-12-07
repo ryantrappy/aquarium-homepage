@@ -5,7 +5,7 @@ status: To Do
 assignee:
   - '@Sol'
 created_date: '2026-11-03 12:34'
-updated_date: '2026-12-03 22:17'
+updated_date: '2026-12-03 22:25'
 labels:
   - good-for-parallel-work
 dependencies:
@@ -68,6 +68,8 @@ Per `docs/open-source-asset-and-motion-research.md` §6.4 and our front-on tank 
   - The 48 depth-graded motes and two sparse bubble streams provide a gentle sense of water volume without distracting from fish silhouettes or service badges; the streams read as sparse rising bubbles from the rock/anemone, not a column; narrow view shows only the left stream.
   - Pausing the tank or enabling `prefers-reduced-motion` immediately freezes all bubble/mote motion.
   - CPU update cost for 80 points is negligible (3 draw calls) and fish picking remains 100% responsive.
+
+2026-12-03 verification: use the current full default reef at 1440×900 per the standing user direction to stop phone checks. Compare the same rendered pose with point systems visible and suppressed, capture moving and stopped positions, measure the particle update and frame behavior, and verify live fish picking. Preserve the historical two-viewport plan and document actual verification coverage.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes

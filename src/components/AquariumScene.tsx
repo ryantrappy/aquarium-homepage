@@ -23,6 +23,18 @@ type AquariumSceneProps = {
   thermometerReading?: CpuTemperatureReading
 }
 
+function setNativeFishLink(anchor: HTMLAnchorElement, service: ServiceConfig) {
+  if (hasServiceUrl(service)) {
+    anchor.href = service.url
+    anchor.target = '_blank'
+    anchor.rel = 'noreferrer'
+  } else {
+    anchor.removeAttribute('href')
+    anchor.removeAttribute('target')
+    anchor.removeAttribute('rel')
+  }
+}
+
 export function AquariumScene({
   services,
   paused,
@@ -115,8 +127,7 @@ export function AquariumScene({
   function nativeTarget(event: MouseEvent<HTMLAnchorElement>, service: ServiceConfig) {
     // Every new action resolves its own target. A previous native context menu
     // may have borrowed this overlapping rectangle for a different fish.
-    if (hasServiceUrl(service)) event.currentTarget.href = service.url
-    else event.currentTarget.removeAttribute('href')
+    setNativeFishLink(event.currentTarget, service)
     const keyboard = event.type === 'contextmenu' ? event.clientX === 0 && event.clientY === 0 : event.detail === 0
     const keyboardOrLabel = keyboard || (event.target instanceof Element && Boolean(event.target.closest('.fish-name')))
     let selected = service
@@ -145,7 +156,7 @@ export function AquariumScene({
       // The native menu can read the live href after this event returns. Keep
       // it stable until the next action resolves a fresh target; a timer would
       // race Open Link / Copy Link while the menu is still open.
-      clickedAnchor.href = selected.url
+      setNativeFishLink(clickedAnchor, selected)
     }
     return selected
   }

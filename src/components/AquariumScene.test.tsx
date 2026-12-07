@@ -82,6 +82,26 @@ describe('native fish links with geometry picking', () => {
     expect(anchor('tang').classList.contains('is-acknowledged')).toBe(true)
     expect(anchor('clown').href).toBe(services[1].url + '/')
   })
+  it('borrows the new-tab action when a display-only anchor overlaps a linked fish', async () => {
+    const displayOnly = { ...services[0], url: '' }
+    await act(async () => { root.render(<AquariumScene services={[displayOnly, services[1]]} paused={false} />) })
+    mock.serviceAt.mockReturnValue('tang')
+    let pointer!: MouseEvent
+    await act(async () => { pointer = pointerClick(anchor('clown')) })
+    expect(pointer.defaultPrevented).toBe(false)
+    expect(anchor('clown').href).toBe(services[1].url + '/')
+    expect(anchor('clown').target).toBe('_blank')
+    expect(anchor('clown').rel).toBe('noreferrer')
+    expect(mock.activate).toHaveBeenCalledExactlyOnceWith('tang')
+
+    const keyboard = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 })
+    await act(async () => { anchor('clown').dispatchEvent(keyboard) })
+    expect(keyboard.defaultPrevented).toBe(true)
+    expect(anchor('clown').hasAttribute('href')).toBe(false)
+    expect(anchor('clown').hasAttribute('target')).toBe(false)
+    expect(anchor('clown').hasAttribute('rel')).toBe(false)
+    expect(mock.focusServiceFish).toHaveBeenLastCalledWith('clown')
+  })
   it('blocks covered body points even though a transparent target rectangle is present', async () => {
     mock.serviceAt.mockReturnValue(undefined)
     let event!: MouseEvent

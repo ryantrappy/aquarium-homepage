@@ -1954,6 +1954,29 @@ export const WIDE_ISLAND_ENCRUSTING_SITES: Readonly<Record<'left' | 'right', rea
   ],
 }
 
+const ZOANTHID_SCATTER_ASSET_ID = 'coral-zoanthid-mat'
+
+export function coralTemplateIdsForAssembly(
+  mounts: readonly ModularCoralMountEntry[],
+  options: { companionIsland?: 'left' | 'right'; includeScatter?: boolean; encrustingFaceSites?: readonly EncrustingFaceSite[] } = {},
+): string[] {
+  const ids = new Set(mounts.map(mount => mount.coralAssetId))
+  if (options.companionIsland) {
+    const sockets = new Set(mounts.map(mount => mount.socketName))
+    const companions = options.companionIsland === 'left' ? EXTRA_COMPANION_CLUSTERS_LEFT : EXTRA_COMPANION_CLUSTERS_RIGHT
+    for (const companion of companions) {
+      if (sockets.has(companion.parentSocket)) ids.add(companion.coralAssetId)
+    }
+  }
+  if (mounts.length && options.includeScatter !== false) {
+    ids.add(ZOANTHID_SCATTER_ASSET_ID)
+    for (const [, , , colony] of options.encrustingFaceSites ?? []) {
+      if (colony) ids.add(colony)
+    }
+  }
+  return [...ids]
+}
+
 type EncrustingOptions = {
   encrustingFaceSites?: readonly EncrustingFaceSite[]
   retainSocketScatter?: boolean
@@ -2062,8 +2085,8 @@ function buildInstancedCoralScatters(
     if (!socketNode) return
     const seed = (idx + 1) * 2654435761
     const hash01 = (salt: number) => (((seed ^ (salt * 1597334677)) >>> 0) % 1000) / 1000
-    const scatterAssetId = coralTemplates.has('coral-zoanthid-mat')
-      ? 'coral-zoanthid-mat'
+    const scatterAssetId = coralTemplates.has(ZOANTHID_SCATTER_ASSET_ID)
+      ? ZOANTHID_SCATTER_ASSET_ID
       : mount.coralAssetId
     if (!coralTemplates.has(scatterAssetId)) return
 
@@ -2087,7 +2110,7 @@ function buildInstancedCoralScatters(
     scatterGroups.set(scatterAssetId, list)
   })
 
-  const matAssetId = 'coral-zoanthid-mat'
+  const matAssetId = ZOANTHID_SCATTER_ASSET_ID
   const faceGroups = new Map<string, string>()
   if ((options?.encrustingFaceSites || scatterGroups.has(matAssetId)) && foundationMeshes.length > 0) {
     const occupied = [...socketNodes.values()].map(socket => socket.position)

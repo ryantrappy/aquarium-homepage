@@ -1,11 +1,11 @@
 ---
 id: AQ-13
 title: Startle a fish when its service link is activated
-status: To Do
+status: In Progress
 assignee:
   - '@Sol'
 created_date: '2026-11-03T04:15:00Z'
-updated_date: '2026-12-03 22:17'
+updated_date: '2026-12-03 22:26'
 labels: []
 dependencies:
   - AQ-12
@@ -36,6 +36,12 @@ Extend the photorealistic fish animation system from AQ-12 with a realistic star
 - [x] #5 With reduced motion enabled, the link still opens and the fish gives a clear non-spatial acknowledgment instead of darting; other fish keep their normal behavior.
 - [ ] #6 Fish/service captions are small and subtle by default and brighter on hover/focus when shown. Overlapping captions may hide to avoid collisions. Preserve the 44px minimum link target and keyboard/service-list access.
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Verify the existing single-fish articulated startle and service inspection through the current runtime. 2. Repair native new-tab metadata when overlap causes a linked fish to be activated through a display-only anchor. 3. Verify with focused suites and a 1440×900 local browser review, preserving the selected-fish inspect card and recording any unresolved AQ-12 visual gate.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 

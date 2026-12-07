@@ -1,11 +1,11 @@
 ---
 id: AQ-16
 title: Show remaining disk space in an aquarium top-off reservoir
-status: To Do
+status: In Progress
 assignee:
   - '@root'
 created_date: '2026-11-03T04:25:00Z'
-updated_date: '2026-12-03 22:17'
+updated_date: '2026-12-03 22:25'
 labels: []
 dependencies: []
 references:
@@ -44,6 +44,8 @@ Add an aquarium top-off reservoir whose level represents actual remaining disk c
 
 <!-- SECTION:PLAN:BEGIN -->
 1. Reuse the reviewed host inventory and configure only explicit trusted read-only data-filesystem paths; never bind broad host roots or change mounts. 2. Consume completed AQ16.1 exact aggregation in a read-only stat/statfs adapter with stable configured selection IDs and per-sample filesystem identity deduplication; exclude unconfigured/system/pseudo scopes and report real stale/unavailable states. 3. Expose same-origin GET-only discovery/read API with exact byte strings, selected scope and weighted percentage, no client-controlled paths. 4. Integrate explicit disk/all-unique scope selection and a scene reservoir whose physical fill follows available capacity, preserving actual measurement timestamps and no fabricated data. 5. Root verifies source/data/visual/controls evidence before checking parent criteria or Done.
+
+Expose the existing Linux capacity adapter via a same-origin, read-only endpoint with explicit trusted directory configuration. Add a settings selector and glass-mounted reservoir, then verify weighted readings, stale handling, and fill via integration checks and a browser.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
