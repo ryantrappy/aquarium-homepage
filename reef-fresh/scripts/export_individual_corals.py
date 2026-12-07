@@ -25,6 +25,24 @@ MASTER_BLEND = os.path.join(common.BLEND_DIR, "reef_master.blend")
 OUT_BLEND_DIR = os.path.join(common.BLEND_DIR, "corals")
 OUT_GLB_DIR = os.path.join(common.EXPORTS_DIR, "corals")
 OUT_CATALOG_IMG = os.path.join(common.RENDERS_DIR, "corals_catalog_sheet.png")
+OUT_MOTION_IMG = os.path.join(common.RENDERS_DIR, "corals_motion_weights.png")
+
+# GPU vertex-shader sway metadata for movable reef species (encoded in glTF TEXCOORD_1 / Three.js uv1):
+#   uv1.x = sway_weight in [0, 1] (0 = rigidly pinned base/shell, 1 = free tip/margin)
+#   uv1.y = phase in [0, 1]       (unique per-tentacle / per-polyp / per-head / circumferential mantle phase)
+MOTION_SPECS: dict[str, dict] = {
+    "Coral_04": {"type": "tentacle_sway", "enabled": True, "uv_channel": "TEXCOORD_1", "amplitude_m": 0.032, "speed": 1.15, "wave_freq": 4.2, "vertical_ratio": 0.30, "flex_power": 2.0},
+    "Coral_05": {"type": "flesh_pulse",   "enabled": True, "uv_channel": "TEXCOORD_1", "amplitude_m": 0.0030, "speed": 0.45, "wave_freq": 2.0, "vertical_ratio": 0.50, "flex_power": 1.4},
+    "Coral_06": {"type": "flesh_pulse",   "enabled": True, "uv_channel": "TEXCOORD_1", "amplitude_m": 0.0030, "speed": 0.45, "wave_freq": 2.0, "vertical_ratio": 0.50, "flex_power": 1.4},
+    "Coral_08": {"type": "zoa_flutter",   "enabled": True, "uv_channel": "TEXCOORD_1", "amplitude_m": 0.0055, "speed": 1.65, "wave_freq": 8.0, "vertical_ratio": 0.45, "flex_power": 1.6},
+    "Coral_09": {"type": "zoa_flutter",   "enabled": True, "uv_channel": "TEXCOORD_1", "amplitude_m": 0.0055, "speed": 1.65, "wave_freq": 8.0, "vertical_ratio": 0.45, "flex_power": 1.6},
+    "Coral_11": {"type": "zoa_flutter",   "enabled": True, "uv_channel": "TEXCOORD_1", "amplitude_m": 0.0055, "speed": 1.65, "wave_freq": 8.0, "vertical_ratio": 0.45, "flex_power": 1.6},
+    "Coral_13": {"type": "polyp_shimmer", "enabled": True, "uv_channel": "TEXCOORD_1", "amplitude_m": 0.0028, "speed": 1.85, "wave_freq": 12.0, "vertical_ratio": 0.35, "flex_power": 1.5},
+    "Coral_14": {"type": "tentacle_sway", "enabled": True, "uv_channel": "TEXCOORD_1", "amplitude_m": 0.026, "speed": 1.35, "wave_freq": 5.0, "vertical_ratio": 0.32, "flex_power": 2.0},
+    "Coral_16": {"type": "zoa_flutter",   "enabled": True, "uv_channel": "TEXCOORD_1", "amplitude_m": 0.0055, "speed": 1.65, "wave_freq": 8.0, "vertical_ratio": 0.45, "flex_power": 1.6},
+    "Coral_17": {"type": "mantle_ripple", "enabled": True, "uv_channel": "TEXCOORD_1", "amplitude_m": 0.0085, "speed": 0.72, "wave_freq": 3.0, "vertical_ratio": 0.65, "flex_power": 1.7},
+    "Coral_19": {"type": "zoa_flutter",   "enabled": True, "uv_channel": "TEXCOORD_1", "amplitude_m": 0.0055, "speed": 1.65, "wave_freq": 8.0, "vertical_ratio": 0.45, "flex_power": 1.6},
+}
 
 CATEGORY_MAP = {
     "Coral_01": "sps",
@@ -191,10 +209,162 @@ def _purge_except(keep_obj: bpy.types.Object) -> None:
         bpy.ops.outliner.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
 
 
+def _get_point_float_attr(me: bpy.types.Mesh, name: str, default: float = 0.0) -> np.ndarray:
+    n = len(me.vertices)
+    attr = me.attributes.get(name)
+    if attr is None or attr.domain != "POINT":
+        return np.full(n, default, dtype=np.float32)
+    arr = np.empty(n, dtype=np.float32)
+    attr.data.foreach_get("value", arr)
+    return arr
+
+
+def _smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
+    t = np.clip((x - edge0) / max(edge1 - edge0, 1e-6), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _add_motion_uv_layer(obj: bpy.types.Object, coral_name: str) -> dict:
+    """Encode GPU vertex-shader sway data into TEXCOORD_1 ('MotionUV') for all movable corals.
+
+    Convention (after glTF's V-axis flip v_gltf = 1 - v_blender):
+      TEXCOORD_1.x (Three.js uv1.x) = sway_weight in [0, 1] (0 = rigidly pinned, 1 = max flex)
+      TEXCOORD_1.y (Three.js uv1.y) = phase in [0, 1]       (per-tentacle / per-polyp / mantle phase)
+    """
+    prefix = coral_name[:8]
+    spec = MOTION_SPECS.get(prefix)
+    if spec is None:
+        return {"type": "static", "enabled": False}
+
+    me = obj.data
+    n_verts = len(me.vertices)
+    n_loops = len(me.loops)
+
+    # Guarantee UVMap sits at index 0 (TEXCOORD_0) so MotionUV ALWAYS lands at TEXCOORD_1 (Three.js uv1)!
+    if not me.uv_layers:
+        uv0 = me.uv_layers.new(name="UVMap")
+        uv0.data.foreach_set("uv", np.zeros(n_loops * 2, dtype=np.float32))
+    else:
+        me.uv_layers[0].name = "UVMap"
+    me.uv_layers[0].active = True
+    me.uv_layers[0].active_render = True
+
+    if "MotionUV" in me.uv_layers:
+        me.uv_layers.remove(me.uv_layers["MotionUV"])
+    motion_uv = me.uv_layers.new(name="MotionUV")
+
+    loop_vidx = np.empty(n_loops, dtype=np.int32)
+    me.loops.foreach_get("vertex_index", loop_vidx)
+
+    mtype = spec["type"]
+    loop_w = np.zeros(n_loops, dtype=np.float32)
+    loop_p = np.zeros(n_loops, dtype=np.float32)
+
+    if mtype == "tentacle_sway":
+        # Coral_04 (Torch) & Coral_14 (Anemone): exact tip_fac (0 base -> 1 tip) + unique tent_rand phase!
+        w_v = np.clip(_get_point_float_attr(me, "tip_fac", 0.0), 0.0, 1.0)
+        p_v = np.mod(_get_point_float_attr(me, "tent_rand", 0.0), 1.0)
+        loop_w = w_v[loop_vidx]
+        loop_p = p_v[loop_vidx]
+
+    elif mtype == "zoa_flutter":
+        # Zoanthids: deterministic 361 verts/polyp layout:
+        #   0..17 stalk base (0.00), 18..35 mid stalk (0.12), 36..53 collar (0.34),
+        #   54..126 oral disc & mouth (0.32), 127..360 = 26 marginal lashes x 9 verts (0.38 -> 0.68 -> 1.00)!
+        p_v = np.mod(_get_point_float_attr(me, "polyp_rand", 0.0), 1.0)
+        w_v = np.zeros(n_verts, dtype=np.float32)
+        if n_verts % 361 == 0:
+            v_local = np.arange(n_verts, dtype=np.int32) % 361
+            w_v[(v_local >= 18) & (v_local < 36)] = 0.12
+            w_v[(v_local >= 36) & (v_local < 54)] = 0.34
+            w_v[(v_local >= 54) & (v_local < 127)] = 0.32
+            lash_mask = v_local >= 127
+            lash_rel = v_local[lash_mask] - 127
+            lash_idx = lash_rel // 9
+            lash_k = lash_rel % 9
+            lw = np.where(lash_k < 3, 0.38, np.where(lash_k < 6, 0.68, 1.00)).astype(np.float32)
+            w_v[lash_mask] = lw
+            # Add gentle circumferential phase wave around each polyp's 26 lashes
+            p_v = p_v.copy()
+            p_v[lash_mask] = np.mod(p_v[lash_mask] + (lash_idx.astype(np.float32) / 26.0) * 0.28, 1.0)
+        else:
+            z_v = _get_point_float_attr(me, "zoa_zone", 0.0)
+            w_v = np.where(z_v < 0.02, 0.0, np.where(np.abs(z_v - 0.15) < 0.03, 0.85, 0.30)).astype(np.float32)
+        loop_w = w_v[loop_vidx]
+        loop_p = p_v[loop_vidx]
+
+    elif mtype == "mantle_ripple":
+        # Coral_17 Tridacna Clam:
+        #   - Material slot 0 (calcified fluted shell): strictly 0.0 (stone-rigid!)
+        #   - Material slot 1 (draped velvet mantle): smooth 0 -> 1 from inner throat to scalloped electric-cyan skirt,
+        #     with smooth 360-degree circumferential phase from UVMap.u!
+        uv0_data = np.empty(n_loops * 2, dtype=np.float32)
+        me.uv_layers[0].data.foreach_get("uv", uv0_data)
+        uv0_xy = uv0_data.reshape((-1, 2))
+        sdark_v = _get_point_float_attr(me, "siphon_dark", 0.0)
+
+        # Build per-loop material index mask from polygons
+        n_polys = len(me.polygons)
+        poly_mats = np.empty(n_polys, dtype=np.int32)
+        poly_lcounts = np.empty(n_polys, dtype=np.int32)
+        me.polygons.foreach_get("material_index", poly_mats)
+        me.polygons.foreach_get("loop_total", poly_lcounts)
+        loop_mats = np.repeat(poly_mats, poly_lcounts)
+
+        # Identify which material slot is the mantle
+        mantle_slot = 1
+        for idx_m, m in enumerate(me.materials):
+            if m and "Mantle" in m.name:
+                mantle_slot = idx_m
+                break
+
+        is_mantle = (loop_mats == mantle_slot)
+        v_rad = uv0_xy[:, 1]
+        u_perim = uv0_xy[:, 0]
+        sdark_l = sdark_v[loop_vidx]
+        w_mantle = _smoothstep(0.30, 0.98, v_rad) * np.clip(1.0 - 0.85 * sdark_l, 0.0, 1.0)
+        loop_w = np.where(is_mantle, w_mantle, 0.0).astype(np.float32)
+        # Mantle U spans 6.0x around perimeter -> divide by 6.0 for continuous single-loop 360-deg wave phase!
+        loop_p = np.where(is_mantle, np.mod(u_perim / 6.0, 1.0), 0.0).astype(np.float32)
+
+    elif mtype == "flesh_pulse":
+        # Coral_05 & Coral_06 Acanthastrea: stony base & deep crevices stay pinned (0.0); plump fleshy cheeks pulse subtly!
+        bskel = _get_point_float_attr(me, "base_skel_fac", 0.0)
+        crev = _get_point_float_attr(me, "crevice_fac", 0.0)
+        oral = _get_point_float_attr(me, "oral_fac", 0.0)
+        prand = np.mod(_get_point_float_attr(me, "polyp_rand", 0.0), 1.0)
+        w_v = np.clip((1.0 - bskel) * (1.0 - 0.85 * crev) * (1.0 - 0.55 * oral), 0.0, 1.0)
+        loop_w = w_v[loop_vidx]
+        loop_p = prand[loop_vidx]
+
+    elif mtype == "polyp_shimmer":
+        # Coral_13 Green Cushion: stony mound pinned (0.0), 6,200 tiny plush floret tips shimmer subtly (1.0)!
+        w_v = np.clip(_get_point_float_attr(me, "fuzz_tip", 0.0), 0.0, 1.0)
+        coords = np.empty(n_verts * 3, dtype=np.float32)
+        me.vertices.foreach_get("co", coords)
+        coords = coords.reshape((-1, 3))
+        p_v = np.mod(0.5 + 0.5 * np.sin(coords[:, 0] * 23.0 + coords[:, 1] * 31.0 + coords[:, 2] * 17.0), 1.0)
+        loop_w = w_v[loop_vidx]
+        loop_p = p_v[loop_vidx]
+
+    # Store v_blender = 1.0 - phase so glTF's standard V-flip delivers exact (sway_weight, phase) in Three.js uv1!
+    uv_packed = np.empty((n_loops, 2), dtype=np.float32)
+    uv_packed[:, 0] = np.clip(loop_w, 0.0, 1.0)
+    uv_packed[:, 1] = np.clip(1.0 - loop_p, 0.0, 1.0)
+    motion_uv.data.foreach_set("uv", uv_packed.ravel())
+
+    info = dict(spec)
+    info["weight_min"] = round(float(loop_w.min()), 4)
+    info["weight_max"] = round(float(loop_w.max()), 4)
+    info["weight_mean"] = round(float(loop_w.mean()), 4)
+    return info
+
+
 def _export_standalone_blend(coral_name: str, pivot: Vector) -> int:
-    """Save a recentered, cleanly purged, self-contained .blend preserving exact Cycles shaders."""
+    """Save a recentered, cleanly purged, self-contained .blend preserving exact Cycles shaders & MotionUV."""
     bpy.ops.wm.open_mainfile(filepath=MASTER_BLEND)
     obj = bpy.data.objects[coral_name]
+    _add_motion_uv_layer(obj, coral_name)
 
     # Recenter so bottom-center sits at world (0, 0, 0):
     # - Objects with non-zero location keep their exact local vertex coordinates (preserving TexCoord->Object!).
@@ -562,12 +732,13 @@ def _prepare_gltf_material_for_coral(obj: bpy.types.Object, coral_name: str) -> 
     return "baked_vcol_pbr"
 
 
-def _export_standalone_glb(coral_name: str, pivot: Vector) -> tuple[int, str, list[str]]:
-    """Bake Cycles PBR shading to glTF 2.0 standard materials, recenter upright on (0,0,0), and export .glb."""
+def _export_standalone_glb(coral_name: str, pivot: Vector) -> tuple[int, str, list[str], dict]:
+    """Bake Cycles PBR shading to glTF 2.0 standard materials, pack MotionUV (TEXCOORD_1), recenter upright on (0,0,0), and export .glb."""
     bpy.ops.wm.open_mainfile(filepath=MASTER_BLEND)
     obj = bpy.data.objects[coral_name]
 
     shading_mode = _prepare_gltf_material_for_coral(obj, coral_name)
+    motion_info = _add_motion_uv_layer(obj, coral_name)
 
     # Bake full world transform into mesh and shift bottom-center pivot cleanly to (0, 0, 0)
     me = obj.data
@@ -576,8 +747,8 @@ def _export_standalone_glb(coral_name: str, pivot: Vector) -> tuple[int, str, li
     obj.matrix_world = Matrix.Identity(4)
     me.update()
 
-    # Strip non-glTF custom float attributes on the GLB copy (keeping UVMap & Color)
-    keep_attrs = {"position", "material_index", "sharp_face", "UVMap", "Color"}
+    # Strip non-glTF custom float attributes on the GLB copy (keeping UVMap, MotionUV & Color)
+    keep_attrs = {"position", "material_index", "sharp_face", "UVMap", "MotionUV", "Color"}
     for attr in list(me.attributes):
         if attr.name not in keep_attrs and not attr.name.startswith("."):
             try:
@@ -604,7 +775,7 @@ def _export_standalone_glb(coral_name: str, pivot: Vector) -> tuple[int, str, li
         export_attributes=False,
         export_image_format="AUTO",
     )
-    return os.path.getsize(out_path), shading_mode, mat_names
+    return os.path.getsize(out_path), shading_mode, mat_names, motion_info
 
 
 def render_catalog_sheet(entries: list[dict]) -> None:
@@ -677,6 +848,108 @@ def render_catalog_sheet(entries: list[dict]) -> None:
     print(f"[export_individual_corals] Rendered GLB verification sheet: {OUT_CATALOG_IMG}")
 
 
+def render_motion_weight_sheet(entries: list[dict]) -> None:
+    """Re-import all movable standalone .glb files and false-color TEXCOORD_1.x (sway_weight: navy=0 pinned -> gold=1 max sway)."""
+    movable = [e for e in entries if e.get("motion", {}).get("enabled")]
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    common.configure_cycles_metal(samples=24, width=1600, height=960)
+
+    world = bpy.data.worlds.new("World_Motion")
+    scene.world = world
+    world.use_nodes = True
+    bg = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
+    bg.inputs["Color"].default_value = (0.012, 0.022, 0.045, 1.0)
+    bg.inputs["Strength"].default_value = 0.50
+
+    ld = bpy.data.lights.new("Key", type="AREA")
+    ld.shape = "RECTANGLE"
+    ld.size = 8.0
+    ld.size_y = 4.0
+    ld.energy = 800.0
+    lo = bpy.data.objects.new("Key", ld)
+    scene.collection.objects.link(lo)
+    lo.location = Vector((0.0, -3.5, 5.0))
+    lo.rotation_euler = (math.radians(32.0), 0.0, 0.0)
+
+    # False-color Emission+Diffuse shader visualizing TEXCOORD_1.x (0.0 = dark navy pinned -> 0.5 = cyan -> 1.0 = bright gold!)
+    mat_vis = bpy.data.materials.new("Mat_MotionWeight_Vis")
+    bsdf = common.get_principled(mat_vis)
+    nodes = mat_vis.node_tree.nodes
+    links = mat_vis.node_tree.links
+    uv_n = nodes.new("ShaderNodeUVMap")
+    uv_n.uv_map = "UVMap.001"  # Placeholder; patched dynamically per imported mesh's 2nd UV name below!
+
+    cols = 4
+    rows = 3
+    cell_x = 1.15
+    cell_z = 0.90
+
+    for idx, item in enumerate(movable):
+        r_idx = idx // cols
+        c_idx = idx % cols
+        gx = (c_idx - (cols - 1) * 0.5) * cell_x
+        gz = ((rows - 1) * 0.5 - r_idx) * cell_z
+
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=os.path.join(common.REEF_FRESH_DIR, item["glb_path"]))
+        imported = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
+        if not imported:
+            continue
+        obj = imported[0]
+        uv_names = [u.name for u in obj.data.uv_layers]
+        if len(uv_names) < 2:
+            raise RuntimeError(f"Missing TEXCOORD_1 on {item['name']} (found {uv_names})")
+
+        # Build dedicated per-object vis mat referencing its exact imported 2nd UV layer name
+        m_v = bpy.data.materials.new(f"Vis_{item['name']}")
+        b_v = common.get_principled(m_v)
+        ns = m_v.node_tree.nodes
+        ls = m_v.node_tree.links
+        uv_m = ns.new("ShaderNodeUVMap")
+        uv_m.uv_map = uv_names[1]
+        sep = ns.new("ShaderNodeSeparateXYZ")
+        ls.new(uv_m.outputs["UV"], sep.inputs["Vector"])
+        ramp = common.add_color_ramp(
+            ns,
+            [
+                (0.00, (0.02, 0.05, 0.16, 1.0)),  # 0.0 = rigidly pinned (dark navy)
+                (0.25, (0.02, 0.28, 0.65, 1.0)),  # low flex (cobalt)
+                (0.55, (0.04, 0.80, 0.78, 1.0)),  # mid flex (bright cyan)
+                (0.85, (0.95, 0.85, 0.10, 1.0)),  # high flex (gold)
+                (1.00, (1.00, 0.25, 0.05, 1.0)),  # 1.0 = max tip sway (hot orange-red)
+            ],
+        )
+        ls.new(sep.outputs["X"], ramp.inputs["Fac"])
+        ls.new(ramp.outputs["Color"], b_v.inputs["Base Color"])
+        if "Emission Color" in b_v.inputs:
+            ls.new(ramp.outputs["Color"], b_v.inputs["Emission Color"])
+            common.set_input(b_v, "Emission Strength", 0.35)
+        common.set_input(b_v, "Roughness", 0.65)
+        obj.data.materials.clear()
+        obj.data.materials.append(m_v)
+
+        dims = item["dimensions_m"]
+        max_dim = max(dims[0], dims[1], dims[2], 1e-4)
+        sc = 0.72 / max_dim
+        obj.scale = Vector((sc, sc, sc))
+        obj.rotation_euler = (math.radians(24.0), 0.0, 0.0)
+        obj.location = Vector((gx, 0.0, gz - 0.5 * dims[2] * sc))
+
+    cam_data = bpy.data.cameras.new("Cam_Motion")
+    cam_data.type = "ORTHO"
+    cam_data.ortho_scale = 4.95
+    cam_obj = bpy.data.objects.new("Cam_Motion", cam_data)
+    scene.collection.objects.link(cam_obj)
+    cam_obj.location = Vector((0.0, -6.0, 0.0))
+    cam_obj.rotation_euler = (math.radians(90.0), 0.0, 0.0)
+    scene.camera = cam_obj
+
+    scene.render.filepath = OUT_MOTION_IMG
+    bpy.ops.render.render(write_still=True)
+    print(f"[export_individual_corals] Rendered motion weight sheet: {OUT_MOTION_IMG}")
+
+
 def main() -> None:
     os.makedirs(OUT_BLEND_DIR, exist_ok=True)
     os.makedirs(OUT_GLB_DIR, exist_ok=True)
@@ -706,7 +979,7 @@ def main() -> None:
         cname = meta["name"]
         pivot = meta["pivot"]
         blend_bytes = _export_standalone_blend(cname, pivot)
-        glb_bytes, shading_mode, gltf_mats = _export_standalone_glb(cname, pivot)
+        glb_bytes, shading_mode, gltf_mats, motion_info = _export_standalone_glb(cname, pivot)
         entry = {
             "id": cname.lower(),
             "name": cname,
@@ -717,6 +990,7 @@ def main() -> None:
             "faces": meta["faces"],
             "shading_mode": shading_mode,
             "gltf_materials": gltf_mats,
+            "motion": motion_info,
             "dimensions_m": meta["dimensions_m"],
             "reef_world_pivot": meta["reef_world_pivot"],
             "glb_bytes": glb_bytes,
@@ -724,7 +998,7 @@ def main() -> None:
         }
         manifest_entries.append(entry)
         print(
-            f"  [OK] {cname:42s} | mode={shading_mode:15s} | "
+            f"  [OK] {cname:42s} | mode={shading_mode:15s} | motion={motion_info['type']:13s} | "
             f"GLB={glb_bytes/1024/1024:5.2f} MB | BLEND={blend_bytes/1024/1024:5.2f} MB"
         )
 
@@ -733,7 +1007,9 @@ def main() -> None:
         "source_master_blend": "blend/reef_master.blend",
         "source_whole_reef_glb": "exports/reef_structure.glb",
         "pivot_convention": "Bottom-centered at (0, 0, 0) upright (+Z up in Blender / +Y up in glTF 2.0); add reef_world_pivot to reconstruct exact whole-reef placement.",
+        "motion_uv_convention": "For movable corals (motion.enabled == true), glTF TEXCOORD_1 (Three.js geometry.attributes.uv1) encodes (sway_weight [0..1], phase [0..1]). Use pow(uv1.x, flex_power) * amplitude_m in a GPU vertex shader.",
         "count": len(manifest_entries),
+        "movable_count": sum(1 for e in manifest_entries if e["motion"].get("enabled")),
         "corals": manifest_entries,
     }
     with open(manifest_path, "w", encoding="utf-8") as f:
@@ -741,6 +1017,7 @@ def main() -> None:
     print(f"[export_individual_corals] Wrote manifest: {manifest_path}")
 
     render_catalog_sheet(manifest_entries)
+    render_motion_weight_sheet(manifest_entries)
 
 
 if __name__ == "__main__":

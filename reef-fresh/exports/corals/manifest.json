@@ -2,7 +2,9 @@
   "source_master_blend": "blend/reef_master.blend",
   "source_whole_reef_glb": "exports/reef_structure.glb",
   "pivot_convention": "Bottom-centered at (0, 0, 0) upright (+Z up in Blender / +Y up in glTF 2.0); add reef_world_pivot to reconstruct exact whole-reef placement.",
+  "motion_uv_convention": "For movable corals (motion.enabled == true), glTF TEXCOORD_1 (Three.js geometry.attributes.uv1) encodes (sway_weight [0..1], phase [0..1]). Use pow(uv1.x, flex_power) * amplitude_m in a GPU vertex shader.",
   "count": 19,
+  "movable_count": 11,
   "corals": [
     {
       "id": "coral_01_acropora_staghorn_left",
@@ -16,6 +18,10 @@
       "gltf_materials": [
         "Mat_Acro_Violet_Staghorn_glTF"
       ],
+      "motion": {
+        "type": "static",
+        "enabled": false
+      },
       "dimensions_m": [
         0.9896,
         0.6717,
@@ -41,6 +47,10 @@
       "gltf_materials": [
         "Mat_Acro_FarLeft_Rose_glTF"
       ],
+      "motion": {
+        "type": "static",
+        "enabled": false
+      },
       "dimensions_m": [
         0.7165,
         0.4175,
@@ -52,7 +62,7 @@
         0.5496
       ],
       "glb_bytes": 12213880,
-      "blend_bytes": 3887265
+      "blend_bytes": 3887237
     },
     {
       "id": "coral_03_montipora_plate_left",
@@ -66,6 +76,10 @@
       "gltf_materials": [
         "Mat_Montipora_Plate_glTF"
       ],
+      "motion": {
+        "type": "static",
+        "enabled": false
+      },
       "dimensions_m": [
         0.729,
         0.5408,
@@ -77,7 +91,7 @@
         0.3644
       ],
       "glb_bytes": 2985188,
-      "blend_bytes": 3890282
+      "blend_bytes": 3890305
     },
     {
       "id": "coral_04_torch_euphyllia_left",
@@ -91,6 +105,19 @@
       "gltf_materials": [
         "Mat_Torch_Euphyllia_glTF"
       ],
+      "motion": {
+        "type": "tentacle_sway",
+        "enabled": true,
+        "uv_channel": "TEXCOORD_1",
+        "amplitude_m": 0.032,
+        "speed": 1.15,
+        "wave_freq": 4.2,
+        "vertical_ratio": 0.3,
+        "flex_power": 2.0,
+        "weight_min": 0.0,
+        "weight_max": 1.0,
+        "weight_mean": 0.6236
+      },
       "dimensions_m": [
         0.8184,
         0.6954,
@@ -101,8 +128,8 @@
         -0.4414,
         0.2342
       ],
-      "glb_bytes": 12713240,
-      "blend_bytes": 6111414
+      "glb_bytes": 16366088,
+      "blend_bytes": 6236034
     },
     {
       "id": "coral_05_hammer_lps_leftfront",
@@ -116,6 +143,19 @@
       "gltf_materials": [
         "Mat_Hammer_LPS_glTF"
       ],
+      "motion": {
+        "type": "flesh_pulse",
+        "enabled": true,
+        "uv_channel": "TEXCOORD_1",
+        "amplitude_m": 0.003,
+        "speed": 0.45,
+        "wave_freq": 2.0,
+        "vertical_ratio": 0.5,
+        "flex_power": 1.4,
+        "weight_min": 0.0,
+        "weight_max": 1.0,
+        "weight_mean": 0.7437
+      },
       "dimensions_m": [
         0.4884,
         0.2834,
@@ -126,8 +166,8 @@
         -0.4024,
         0.1379
       ],
-      "glb_bytes": 17465088,
-      "blend_bytes": 7623897
+      "glb_bytes": 19083652,
+      "blend_bytes": 7873908
     },
     {
       "id": "coral_06_acanthastrea_cluster",
@@ -141,6 +181,19 @@
       "gltf_materials": [
         "Mat_Acanthastrea_glTF"
       ],
+      "motion": {
+        "type": "flesh_pulse",
+        "enabled": true,
+        "uv_channel": "TEXCOORD_1",
+        "amplitude_m": 0.003,
+        "speed": 0.45,
+        "wave_freq": 2.0,
+        "vertical_ratio": 0.5,
+        "flex_power": 1.4,
+        "weight_min": 0.0,
+        "weight_max": 1.0,
+        "weight_mean": 0.7542
+      },
       "dimensions_m": [
         0.6461,
         0.3732,
@@ -151,8 +204,8 @@
         -0.3198,
         0.2333
       ],
-      "glb_bytes": 14886488,
-      "blend_bytes": 6440960
+      "glb_bytes": 16133840,
+      "blend_bytes": 6596254
     },
     {
       "id": "coral_07_acropora_smallgreen_leftmid",
@@ -166,6 +219,10 @@
       "gltf_materials": [
         "Mat_Acro_SmallGreen_glTF"
       ],
+      "motion": {
+        "type": "static",
+        "enabled": false
+      },
       "dimensions_m": [
         0.3355,
         0.1998,
@@ -177,7 +234,7 @@
         0.5236
       ],
       "glb_bytes": 3818856,
-      "blend_bytes": 1206960
+      "blend_bytes": 1206963
     },
     {
       "id": "coral_08_zoanthids_upperleft",
@@ -191,6 +248,19 @@
       "gltf_materials": [
         "Mat_Zoa_OrangeAqua_glTF"
       ],
+      "motion": {
+        "type": "zoa_flutter",
+        "enabled": true,
+        "uv_channel": "TEXCOORD_1",
+        "amplitude_m": 0.0055,
+        "speed": 1.65,
+        "wave_freq": 8.0,
+        "vertical_ratio": 0.45,
+        "flex_power": 1.6,
+        "weight_min": 0.0,
+        "weight_max": 1.0,
+        "weight_mean": 0.5358
+      },
       "dimensions_m": [
         0.334,
         0.2327,
@@ -201,8 +271,8 @@
         -0.025,
         0.5058
       ],
-      "glb_bytes": 3345964,
-      "blend_bytes": 955942
+      "glb_bytes": 4552152,
+      "blend_bytes": 995643
     },
     {
       "id": "coral_09_zoanthids_leftarchshoulder",
@@ -216,6 +286,19 @@
       "gltf_materials": [
         "Mat_Zoa_MintGold_glTF"
       ],
+      "motion": {
+        "type": "zoa_flutter",
+        "enabled": true,
+        "uv_channel": "TEXCOORD_1",
+        "amplitude_m": 0.0055,
+        "speed": 1.65,
+        "wave_freq": 8.0,
+        "vertical_ratio": 0.45,
+        "flex_power": 1.6,
+        "weight_min": 0.0,
+        "weight_max": 1.0,
+        "weight_mean": 0.5358
+      },
       "dimensions_m": [
         0.2993,
         0.2177,
@@ -226,8 +309,8 @@
         -0.1323,
         0.4894
       ],
-      "glb_bytes": 2040108,
-      "blend_bytes": 713058
+      "glb_bytes": 2844376,
+      "blend_bytes": 747603
     },
     {
       "id": "coral_10_smallbranching_backleftarch",
@@ -241,6 +324,10 @@
       "gltf_materials": [
         "Mat_Acro_CreamOlive_glTF"
       ],
+      "motion": {
+        "type": "static",
+        "enabled": false
+      },
       "dimensions_m": [
         0.3943,
         0.2375,
@@ -252,7 +339,7 @@
         0.6088
       ],
       "glb_bytes": 3784360,
-      "blend_bytes": 1274634
+      "blend_bytes": 1274609
     },
     {
       "id": "coral_11_zoanthids_archcrest",
@@ -266,6 +353,19 @@
       "gltf_materials": [
         "Mat_Zoa_ArchMix_glTF"
       ],
+      "motion": {
+        "type": "zoa_flutter",
+        "enabled": true,
+        "uv_channel": "TEXCOORD_1",
+        "amplitude_m": 0.0055,
+        "speed": 1.65,
+        "wave_freq": 8.0,
+        "vertical_ratio": 0.45,
+        "flex_power": 1.6,
+        "weight_min": 0.0,
+        "weight_max": 1.0,
+        "weight_mean": 0.5358
+      },
       "dimensions_m": [
         0.4178,
         0.2752,
@@ -276,8 +376,8 @@
         -0.0596,
         0.5707
       ],
-      "glb_bytes": 4488456,
-      "blend_bytes": 1387176
+      "glb_bytes": 6074292,
+      "blend_bytes": 1436100
     },
     {
       "id": "coral_12_acropora_purple_midright",
@@ -291,6 +391,10 @@
       "gltf_materials": [
         "Mat_Acro_OrchidPurple_glTF"
       ],
+      "motion": {
+        "type": "static",
+        "enabled": false
+      },
       "dimensions_m": [
         0.4611,
         0.2826,
@@ -302,7 +406,7 @@
         0.588
       ],
       "glb_bytes": 6418864,
-      "blend_bytes": 1989484
+      "blend_bytes": 1989500
     },
     {
       "id": "coral_13_green_cushion_rightmid",
@@ -316,6 +420,19 @@
       "gltf_materials": [
         "Mat_Green_Cushion_glTF"
       ],
+      "motion": {
+        "type": "polyp_shimmer",
+        "enabled": true,
+        "uv_channel": "TEXCOORD_1",
+        "amplitude_m": 0.0028,
+        "speed": 1.85,
+        "wave_freq": 12.0,
+        "vertical_ratio": 0.35,
+        "flex_power": 1.5,
+        "weight_min": 0.0,
+        "weight_max": 1.0,
+        "weight_mean": 0.2935
+      },
       "dimensions_m": [
         0.5366,
         0.3526,
@@ -326,8 +443,8 @@
         0.0353,
         0.4626
       ],
-      "glb_bytes": 7832536,
-      "blend_bytes": 5738638
+      "glb_bytes": 10748552,
+      "blend_bytes": 6404075
     },
     {
       "id": "coral_14_anemone_goniopora_rightfront",
@@ -341,6 +458,19 @@
       "gltf_materials": [
         "Mat_Anemone_RosePeach_glTF"
       ],
+      "motion": {
+        "type": "tentacle_sway",
+        "enabled": true,
+        "uv_channel": "TEXCOORD_1",
+        "amplitude_m": 0.026,
+        "speed": 1.35,
+        "wave_freq": 5.0,
+        "vertical_ratio": 0.32,
+        "flex_power": 2.0,
+        "weight_min": 0.0,
+        "weight_max": 1.0,
+        "weight_mean": 0.5317
+      },
       "dimensions_m": [
         0.6655,
         0.7121,
@@ -351,8 +481,8 @@
         -0.3752,
         0.0686
       ],
-      "glb_bytes": 13641520,
-      "blend_bytes": 6142620
+      "glb_bytes": 17591728,
+      "blend_bytes": 6323825
     },
     {
       "id": "coral_15_acropora_bush_righttop",
@@ -366,6 +496,10 @@
       "gltf_materials": [
         "Mat_Acro_RightPinkBush_glTF"
       ],
+      "motion": {
+        "type": "static",
+        "enabled": false
+      },
       "dimensions_m": [
         0.8101,
         0.5655,
@@ -377,7 +511,7 @@
         0.4687
       ],
       "glb_bytes": 15715640,
-      "blend_bytes": 4886256
+      "blend_bytes": 4886300
     },
     {
       "id": "coral_16_zoanthids_rightlow",
@@ -391,6 +525,19 @@
       "gltf_materials": [
         "Mat_Zoa_RightTangerineLime_glTF"
       ],
+      "motion": {
+        "type": "zoa_flutter",
+        "enabled": true,
+        "uv_channel": "TEXCOORD_1",
+        "amplitude_m": 0.0055,
+        "speed": 1.65,
+        "wave_freq": 8.0,
+        "vertical_ratio": 0.45,
+        "flex_power": 1.6,
+        "weight_min": 0.0,
+        "weight_max": 1.0,
+        "weight_mean": 0.5358
+      },
       "dimensions_m": [
         0.3982,
         0.2973,
@@ -401,8 +548,8 @@
         -0.2137,
         0.2737
       ],
-      "glb_bytes": 4079664,
-      "blend_bytes": 1192310
+      "glb_bytes": 5541772,
+      "blend_bytes": 1228909
     },
     {
       "id": "coral_17_tridacna_clam_rightfront",
@@ -417,6 +564,19 @@
         "Mat_Tridacna_Shell_glTF",
         "Mat_Tridacna_Mantle_glTF"
       ],
+      "motion": {
+        "type": "mantle_ripple",
+        "enabled": true,
+        "uv_channel": "TEXCOORD_1",
+        "amplitude_m": 0.0085,
+        "speed": 0.72,
+        "wave_freq": 3.0,
+        "vertical_ratio": 0.65,
+        "flex_power": 1.7,
+        "weight_min": 0.0,
+        "weight_max": 1.0,
+        "weight_mean": 0.0475
+      },
       "dimensions_m": [
         0.5543,
         0.439,
@@ -427,8 +587,8 @@
         -0.6143,
         -0.0172
       ],
-      "glb_bytes": 24628276,
-      "blend_bytes": 10820061
+      "glb_bytes": 26623296,
+      "blend_bytes": 10902456
     },
     {
       "id": "coral_18_acropora_farright_violet",
@@ -442,6 +602,10 @@
       "gltf_materials": [
         "Mat_Acro_FarRight_Magenta_glTF"
       ],
+      "motion": {
+        "type": "static",
+        "enabled": false
+      },
       "dimensions_m": [
         0.6245,
         0.3973,
@@ -453,7 +617,7 @@
         0.3826
       ],
       "glb_bytes": 10207452,
-      "blend_bytes": 3149779
+      "blend_bytes": 3149795
     },
     {
       "id": "coral_19_zoanthids_farleftmid",
@@ -467,6 +631,19 @@
       "gltf_materials": [
         "Mat_Zoa_VioletTeal_glTF"
       ],
+      "motion": {
+        "type": "zoa_flutter",
+        "enabled": true,
+        "uv_channel": "TEXCOORD_1",
+        "amplitude_m": 0.0055,
+        "speed": 1.65,
+        "wave_freq": 8.0,
+        "vertical_ratio": 0.45,
+        "flex_power": 1.6,
+        "weight_min": 0.0,
+        "weight_max": 1.0,
+        "weight_mean": 0.5358
+      },
       "dimensions_m": [
         0.1613,
         0.2189,
@@ -477,8 +654,8 @@
         -0.1348,
         0.275
       ],
-      "glb_bytes": 1198032,
-      "blend_bytes": 386763
+      "glb_bytes": 1681436,
+      "blend_bytes": 402425
     }
   ]
 }
