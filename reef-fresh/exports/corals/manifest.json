@@ -1,0 +1,484 @@
+{
+  "source_master_blend": "blend/reef_master.blend",
+  "source_whole_reef_glb": "exports/reef_structure.glb",
+  "pivot_convention": "Bottom-centered at (0, 0, 0) upright (+Z up in Blender / +Y up in glTF 2.0); add reef_world_pivot to reconstruct exact whole-reef placement.",
+  "count": 19,
+  "corals": [
+    {
+      "id": "coral_01_acropora_staghorn_left",
+      "name": "Coral_01_Acropora_Staghorn_Left",
+      "category": "sps",
+      "glb_path": "exports/corals/Coral_01_Acropora_Staghorn_Left.glb",
+      "blend_path": "blend/corals/Coral_01_Acropora_Staghorn_Left.blend",
+      "vertices": 142694,
+      "faces": 132202,
+      "shading_mode": "baked_vcol_pbr",
+      "gltf_materials": [
+        "Mat_Acro_Violet_Staghorn_glTF"
+      ],
+      "dimensions_m": [
+        0.9896,
+        0.6717,
+        0.6404
+      ],
+      "reef_world_pivot": [
+        -1.2419,
+        0.2665,
+        0.6881
+      ],
+      "glb_bytes": 15912684,
+      "blend_bytes": 5232678
+    },
+    {
+      "id": "coral_02_acropora_farleft_rose",
+      "name": "Coral_02_Acropora_FarLeft_Rose",
+      "category": "sps",
+      "glb_path": "exports/corals/Coral_02_Acropora_FarLeft_Rose.glb",
+      "blend_path": "blend/corals/Coral_02_Acropora_FarLeft_Rose.blend",
+      "vertices": 104808,
+      "faces": 97326,
+      "shading_mode": "baked_vcol_pbr",
+      "gltf_materials": [
+        "Mat_Acro_FarLeft_Rose_glTF"
+      ],
+      "dimensions_m": [
+        0.7165,
+        0.4175,
+        0.4474
+      ],
+      "reef_world_pivot": [
+        -1.8651,
+        0.2072,
+        0.5496
+      ],
+      "glb_bytes": 12213880,
+      "blend_bytes": 3887265
+    },
+    {
+      "id": "coral_03_montipora_plate_left",
+      "name": "Coral_03_Montipora_Plate_Left",
+      "category": "sps",
+      "glb_path": "exports/corals/Coral_03_Montipora_Plate_Left.glb",
+      "blend_path": "blend/corals/Coral_03_Montipora_Plate_Left.blend",
+      "vertices": 7170,
+      "faces": 7280,
+      "shading_mode": "baked_uv_pbr",
+      "gltf_materials": [
+        "Mat_Montipora_Plate_glTF"
+      ],
+      "dimensions_m": [
+        0.729,
+        0.5408,
+        0.3378
+      ],
+      "reef_world_pivot": [
+        -1.2013,
+        -0.1735,
+        0.3644
+      ],
+      "glb_bytes": 2985188,
+      "blend_bytes": 3890282
+    },
+    {
+      "id": "coral_04_torch_euphyllia_left",
+      "name": "Coral_04_Torch_Euphyllia_Left",
+      "category": "lps",
+      "glb_path": "exports/corals/Coral_04_Torch_Euphyllia_Left.glb",
+      "blend_path": "blend/corals/Coral_04_Torch_Euphyllia_Left.blend",
+      "vertices": 192282,
+      "faces": 218960,
+      "shading_mode": "baked_vcol_pbr",
+      "gltf_materials": [
+        "Mat_Torch_Euphyllia_glTF"
+      ],
+      "dimensions_m": [
+        0.8184,
+        0.6954,
+        0.4497
+      ],
+      "reef_world_pivot": [
+        -1.5454,
+        -0.4414,
+        0.2342
+      ],
+      "glb_bytes": 12713240,
+      "blend_bytes": 6111414
+    },
+    {
+      "id": "coral_05_hammer_lps_leftfront",
+      "name": "Coral_05_Hammer_LPS_LeftFront",
+      "category": "lps",
+      "glb_path": "exports/corals/Coral_05_Hammer_LPS_LeftFront.glb",
+      "blend_path": "blend/corals/Coral_05_Hammer_LPS_LeftFront.blend",
+      "vertices": 81814,
+      "faces": 83408,
+      "shading_mode": "uv_pbr_plus_vcol",
+      "gltf_materials": [
+        "Mat_Hammer_LPS_glTF"
+      ],
+      "dimensions_m": [
+        0.4884,
+        0.2834,
+        0.268
+      ],
+      "reef_world_pivot": [
+        -1.0512,
+        -0.4024,
+        0.1379
+      ],
+      "glb_bytes": 17465088,
+      "blend_bytes": 7623897
+    },
+    {
+      "id": "coral_06_acanthastrea_cluster",
+      "name": "Coral_06_Acanthastrea_Cluster",
+      "category": "lps",
+      "glb_path": "exports/corals/Coral_06_Acanthastrea_Cluster.glb",
+      "blend_path": "blend/corals/Coral_06_Acanthastrea_Cluster.blend",
+      "vertices": 57134,
+      "faces": 58184,
+      "shading_mode": "uv_pbr_plus_vcol",
+      "gltf_materials": [
+        "Mat_Acanthastrea_glTF"
+      ],
+      "dimensions_m": [
+        0.6461,
+        0.3732,
+        0.3378
+      ],
+      "reef_world_pivot": [
+        -0.6245,
+        -0.3198,
+        0.2333
+      ],
+      "glb_bytes": 14886488,
+      "blend_bytes": 6440960
+    },
+    {
+      "id": "coral_07_acropora_smallgreen_leftmid",
+      "name": "Coral_07_Acropora_SmallGreen_LeftMid",
+      "category": "sps",
+      "glb_path": "exports/corals/Coral_07_Acropora_SmallGreen_LeftMid.glb",
+      "blend_path": "blend/corals/Coral_07_Acropora_SmallGreen_LeftMid.blend",
+      "vertices": 32816,
+      "faces": 29324,
+      "shading_mode": "baked_vcol_pbr",
+      "gltf_materials": [
+        "Mat_Acro_SmallGreen_glTF"
+      ],
+      "dimensions_m": [
+        0.3355,
+        0.1998,
+        0.183
+      ],
+      "reef_world_pivot": [
+        -0.8617,
+        0.2176,
+        0.5236
+      ],
+      "glb_bytes": 3818856,
+      "blend_bytes": 1206960
+    },
+    {
+      "id": "coral_08_zoanthids_upperleft",
+      "name": "Coral_08_Zoanthids_UpperLeft",
+      "category": "soft",
+      "glb_path": "exports/corals/Coral_08_Zoanthids_UpperLeft.glb",
+      "blend_path": "blend/corals/Coral_08_Zoanthids_UpperLeft.blend",
+      "vertices": 33212,
+      "faces": 28336,
+      "shading_mode": "baked_vcol_pbr",
+      "gltf_materials": [
+        "Mat_Zoa_OrangeAqua_glTF"
+      ],
+      "dimensions_m": [
+        0.334,
+        0.2327,
+        0.2015
+      ],
+      "reef_world_pivot": [
+        -0.7172,
+        -0.025,
+        0.5058
+      ],
+      "glb_bytes": 3345964,
+      "blend_bytes": 955942
+    },
+    {
+      "id": "coral_09_zoanthids_leftarchshoulder",
+      "name": "Coral_09_Zoanthids_LeftArchShoulder",
+      "category": "soft",
+      "glb_path": "exports/corals/Coral_09_Zoanthids_LeftArchShoulder.glb",
+      "blend_path": "blend/corals/Coral_09_Zoanthids_LeftArchShoulder.blend",
+      "vertices": 24187,
+      "faces": 20636,
+      "shading_mode": "baked_vcol_pbr",
+      "gltf_materials": [
+        "Mat_Zoa_MintGold_glTF"
+      ],
+      "dimensions_m": [
+        0.2993,
+        0.2177,
+        0.2022
+      ],
+      "reef_world_pivot": [
+        -0.428,
+        -0.1323,
+        0.4894
+      ],
+      "glb_bytes": 2040108,
+      "blend_bytes": 713058
+    },
+    {
+      "id": "coral_10_smallbranching_backleftarch",
+      "name": "Coral_10_SmallBranching_BackLeftArch",
+      "category": "sps",
+      "glb_path": "exports/corals/Coral_10_SmallBranching_BackLeftArch.glb",
+      "blend_path": "blend/corals/Coral_10_SmallBranching_BackLeftArch.blend",
+      "vertices": 32582,
+      "faces": 30998,
+      "shading_mode": "baked_vcol_pbr",
+      "gltf_materials": [
+        "Mat_Acro_CreamOlive_glTF"
+      ],
+      "dimensions_m": [
+        0.3943,
+        0.2375,
+        0.233
+      ],
+      "reef_world_pivot": [
+        -0.3001,
+        0.1587,
+        0.6088
+      ],
+      "glb_bytes": 3784360,
+      "blend_bytes": 1274634
+    },
+    {
+      "id": "coral_11_zoanthids_archcrest",
+      "name": "Coral_11_Zoanthids_ArchCrest",
+      "category": "soft",
+      "glb_path": "exports/corals/Coral_11_Zoanthids_ArchCrest.glb",
+      "blend_path": "blend/corals/Coral_11_Zoanthids_ArchCrest.blend",
+      "vertices": 48374,
+      "faces": 41272,
+      "shading_mode": "baked_vcol_pbr",
+      "gltf_materials": [
+        "Mat_Zoa_ArchMix_glTF"
+      ],
+      "dimensions_m": [
+        0.4178,
+        0.2752,
+        0.2228
+      ],
+      "reef_world_pivot": [
+        0.0756,
+        -0.0596,
+        0.5707
+      ],
+      "glb_bytes": 4488456,
+      "blend_bytes": 1387176
+    },
+    {
+      "id": "coral_12_acropora_purple_midright",
+      "name": "Coral_12_Acropora_Purple_MidRight",
+      "category": "sps",
+      "glb_path": "exports/corals/Coral_12_Acropora_Purple_MidRight.glb",
+      "blend_path": "blend/corals/Coral_12_Acropora_Purple_MidRight.blend",
+      "vertices": 53734,
+      "faces": 49240,
+      "shading_mode": "baked_vcol_pbr",
+      "gltf_materials": [
+        "Mat_Acro_OrchidPurple_glTF"
+      ],
+      "dimensions_m": [
+        0.4611,
+        0.2826,
+        0.2843
+      ],
+      "reef_world_pivot": [
+        0.5364,
+        0.0766,
+        0.588
+      ],
+      "glb_bytes": 6418864,
+      "blend_bytes": 1989484
+    },
+    {
+      "id": "coral_13_green_cushion_rightmid",
+      "name": "Coral_13_Green_Cushion_RightMid",
+      "category": "sps",
+      "glb_path": "exports/corals/Coral_13_Green_Cushion_RightMid.glb",
+      "blend_path": "blend/corals/Coral_13_Green_Cushion_RightMid.blend",
+      "vertices": 71558,
+      "faces": 65356,
+      "shading_mode": "baked_vcol_pbr",
+      "gltf_materials": [
+        "Mat_Green_Cushion_glTF"
+      ],
+      "dimensions_m": [
+        0.5366,
+        0.3526,
+        0.1996
+      ],
+      "reef_world_pivot": [
+        0.8263,
+        0.0353,
+        0.4626
+      ],
+      "glb_bytes": 7832536,
+      "blend_bytes": 5738638
+    },
+    {
+      "id": "coral_14_anemone_goniopora_rightfront",
+      "name": "Coral_14_Anemone_Goniopora_RightFront",
+      "category": "lps",
+      "glb_path": "exports/corals/Coral_14_Anemone_Goniopora_RightFront.glb",
+      "blend_path": "blend/corals/Coral_14_Anemone_Goniopora_RightFront.blend",
+      "vertices": 203542,
+      "faces": 202480,
+      "shading_mode": "baked_vcol_pbr",
+      "gltf_materials": [
+        "Mat_Anemone_RosePeach_glTF"
+      ],
+      "dimensions_m": [
+        0.6655,
+        0.7121,
+        0.3301
+      ],
+      "reef_world_pivot": [
+        0.6853,
+        -0.3752,
+        0.0686
+      ],
+      "glb_bytes": 13641520,
+      "blend_bytes": 6142620
+    },
+    {
+      "id": "coral_15_acropora_bush_righttop",
+      "name": "Coral_15_Acropora_Bush_RightTop",
+      "category": "sps",
+      "glb_path": "exports/corals/Coral_15_Acropora_Bush_RightTop.glb",
+      "blend_path": "blend/corals/Coral_15_Acropora_Bush_RightTop.blend",
+      "vertices": 133556,
+      "faces": 122572,
+      "shading_mode": "baked_vcol_pbr",
+      "gltf_materials": [
+        "Mat_Acro_RightPinkBush_glTF"
+      ],
+      "dimensions_m": [
+        0.8101,
+        0.5655,
+        0.4819
+      ],
+      "reef_world_pivot": [
+        1.224,
+        0.1444,
+        0.4687
+      ],
+      "glb_bytes": 15715640,
+      "blend_bytes": 4886256
+    },
+    {
+      "id": "coral_16_zoanthids_rightlow",
+      "name": "Coral_16_Zoanthids_RightLow",
+      "category": "soft",
+      "glb_path": "exports/corals/Coral_16_Zoanthids_RightLow.glb",
+      "blend_path": "blend/corals/Coral_16_Zoanthids_RightLow.blend",
+      "vertices": 41515,
+      "faces": 35420,
+      "shading_mode": "baked_vcol_pbr",
+      "gltf_materials": [
+        "Mat_Zoa_RightTangerineLime_glTF"
+      ],
+      "dimensions_m": [
+        0.3982,
+        0.2973,
+        0.2693
+      ],
+      "reef_world_pivot": [
+        1.2043,
+        -0.2137,
+        0.2737
+      ],
+      "glb_bytes": 4079664,
+      "blend_bytes": 1192310
+    },
+    {
+      "id": "coral_17_tridacna_clam_rightfront",
+      "name": "Coral_17_Tridacna_Clam_RightFront",
+      "category": "clam",
+      "glb_path": "exports/corals/Coral_17_Tridacna_Clam_RightFront.glb",
+      "blend_path": "blend/corals/Coral_17_Tridacna_Clam_RightFront.blend",
+      "vertices": 112416,
+      "faces": 112302,
+      "shading_mode": "uv_pbr_plus_vcol",
+      "gltf_materials": [
+        "Mat_Tridacna_Shell_glTF",
+        "Mat_Tridacna_Mantle_glTF"
+      ],
+      "dimensions_m": [
+        0.5543,
+        0.439,
+        0.3456
+      ],
+      "reef_world_pivot": [
+        1.3282,
+        -0.6143,
+        -0.0172
+      ],
+      "glb_bytes": 24628276,
+      "blend_bytes": 10820061
+    },
+    {
+      "id": "coral_18_acropora_farright_violet",
+      "name": "Coral_18_Acropora_FarRight_Violet",
+      "category": "sps",
+      "glb_path": "exports/corals/Coral_18_Acropora_FarRight_Violet.glb",
+      "blend_path": "blend/corals/Coral_18_Acropora_FarRight_Violet.blend",
+      "vertices": 85518,
+      "faces": 79524,
+      "shading_mode": "baked_vcol_pbr",
+      "gltf_materials": [
+        "Mat_Acro_FarRight_Magenta_glTF"
+      ],
+      "dimensions_m": [
+        0.6245,
+        0.3973,
+        0.3489
+      ],
+      "reef_world_pivot": [
+        1.8182,
+        0.0391,
+        0.3826
+      ],
+      "glb_bytes": 10207452,
+      "blend_bytes": 3149779
+    },
+    {
+      "id": "coral_19_zoanthids_farleftmid",
+      "name": "Coral_19_Zoanthids_FarLeftMid",
+      "category": "soft",
+      "glb_path": "exports/corals/Coral_19_Zoanthids_FarLeftMid.glb",
+      "blend_path": "blend/corals/Coral_19_Zoanthids_FarLeftMid.blend",
+      "vertices": 11552,
+      "faces": 9856,
+      "shading_mode": "baked_vcol_pbr",
+      "gltf_materials": [
+        "Mat_Zoa_VioletTeal_glTF"
+      ],
+      "dimensions_m": [
+        0.1613,
+        0.2189,
+        0.2028
+      ],
+      "reef_world_pivot": [
+        -1.8038,
+        -0.1348,
+        0.275
+      ],
+      "glb_bytes": 1198032,
+      "blend_bytes": 386763
+    }
+  ]
+}

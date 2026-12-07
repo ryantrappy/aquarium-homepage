@@ -79,6 +79,7 @@ def main() -> None:
         ("tex_acan_green_rosette.png", "tex_acan_green_rosette_bump.png", 10, 0.72),
         ("tex_tridacna_mantle.png", "tex_tridacna_mantle_bump.png", 10, 0.70),
         ("tex_tridacna_mantle_v2.png", "tex_tridacna_mantle_v2_bump.png", 10, 0.72),
+        ("tex_tridacna_mantle_v3.png", "tex_tridacna_mantle_v3_bump.png", 10, 0.74),
         ("tex_montipora_plate.png", "tex_montipora_plate_bump.png", 10, 0.75),
         ("tex_green_cushion.png", "tex_green_cushion_bump.png", 14, 0.60),
         ("tex_hammer_flesh.png", "tex_hammer_flesh_bump.png", 12, 0.65),

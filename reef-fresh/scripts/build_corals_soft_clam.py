@@ -348,297 +348,485 @@ def build_zoanthid_colony(
     return zoa
 
 
+def _load_gray_height_array(path: str) -> np.ndarray | None:
+    """Load grayscale PNG as top-down float32 [0, 1] array (row 0 = v=1 top, row H-1 = v=0 bottom)."""
+    if not os.path.exists(path):
+        return None
+    img = bpy.data.images.load(path, check_existing=False)
+    w, h = img.size
+    buf = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(buf)
+    arr = np.flipud(buf.reshape((h, w, 4)))[..., 0].copy()
+    bpy.data.images.remove(img)
+    return arr
+
+
+def _sample_height_bilinear(arr: np.ndarray, u: float, v: float, wrap_u: bool = True) -> float:
+    """Bilinear sample where u in [0,1] wraps horizontally and v=0 is bottom (row H-1), v=1 is top (row 0)."""
+    h, w = arr.shape
+    uu = (u % 1.0) if wrap_u else max(0.0, min(1.0, u))
+    vv = max(0.0, min(1.0, v))
+    fx = uu * (w if wrap_u else (w - 1))
+    fy = (1.0 - vv) * (h - 1)
+    x0 = int(math.floor(fx)) % w if wrap_u else min(w - 1, max(0, int(math.floor(fx))))
+    x1 = (x0 + 1) % w if wrap_u else min(w - 1, x0 + 1)
+    y0 = min(h - 1, max(0, int(math.floor(fy))))
+    y1 = min(h - 1, y0 + 1)
+    tx = fx - math.floor(fx)
+    ty = fy - y0
+    v00 = float(arr[y0, x0])
+    v10 = float(arr[y0, x1])
+    v01 = float(arr[y1, x0])
+    v11 = float(arr[y1, x1])
+    return (v00 * (1.0 - tx) + v10 * tx) * (1.0 - ty) + (v01 * (1.0 - tx) + v11 * tx) * ty
+
+
 def build_tridacna_clam(rock_obj: bpy.types.Object, col: bpy.types.Collection) -> bpy.types.Object:
-    """Deeply fluted weathered Tridacna maxima clam with supple billowing iridescent velvet mantle & ZERO rock clipping."""
-    # Nudged forward (-0.545) & clean of rubble so inner clam throat is 100% free of rock spurs!
-    origin = Vector((1.35, -0.545, -0.006))
+    """Photorealistic Tridacna maxima clam with 5-flute stepped papery scuted shell, plump draped velvet mantle,
+    isotropic zero-stretch arc-length UVs mapped to 1024x1024 macro textures, ringed ocelli rim, and anatomical siphons."""
+    origin = Vector((1.35, -0.545, -0.010))
 
-    # --- 1. Deep Rounded 5-Flute Bivalve Shell with Staggered Upward-Cupped Scalloped Scute Rows ---
-    shell_bm = bmesh.new()
-    n_u = 144
-    n_v = 88
-    clam_len = 0.50
-    clam_h = 0.282
+    shell_bump_arr = _load_gray_height_array(os.path.join(common.TEXTURES_DIR, "tex_tridacna_shell_bump.png"))
+    mantle_bump_arr = _load_gray_height_array(os.path.join(common.TEXTURES_DIR, "tex_tridacna_mantle_v3_bump.png"))
 
-    def eval_shell(tu: float, tv: float, side: float, with_scutes: bool = True) -> tuple[Vector, float, float, float]:
+    clam_len = 0.515
+    clam_h = 0.254
+
+    # Broad, plush, softly rounded organic bivalve flutes (ZERO sharp triangular peaks or pinched V-notches!)
+    def eval_flute(tu: float, side: float) -> tuple[float, float, float, float]:
         phi = (tu - 0.5) * math.pi
         end_close = max(0.0, math.cos(phi))
-        # Broad flat-crowned natural clam arch
-        arch_z = 0.72 + 0.28 * (end_close ** 0.35)
-        end_wave = (0.44 + 0.56 * (end_close ** 0.34)) * (math.sin(tu * math.pi) ** 0.30)
-        # Broad rounded sinusoidal flutes (power-softened peaks eliminate sharp triangular paper-crown zigzags!)
-        raw_flute = math.cos(phi * 9.0)
-        soft_flute = math.copysign(abs(raw_flute) ** 0.72, raw_flute) * end_wave
-        rib_dir = soft_flute * side
+        # Gentle natural asymmetry so scallops feel grown, not mirror-stamped
+        phi_org = phi + 0.055 * math.sin(phi * 2.0 + 0.42) + 0.022 * math.cos(phi * 3.0 - 0.55)
+        end_wave = (0.28 + 0.72 * (end_close ** 0.42)) * (math.sin(tu * math.pi) ** 0.42)
+        # Smooth sinusoidal flutes (~4-5 broad rounded lobes per valve -> lush billowing waves, zero crease pinching!)
+        rib_smooth = math.cos(phi_org * 8.2) * side * end_wave
+        arch_z = 0.68 + 0.32 * (end_close ** 0.36)
+        return phi, end_close, rib_smooth, arch_z
 
-        # Deep rounded radial bivalve bowl (~45-50% visible clam height!) tapering cleanly into sand
-        x = math.sin(phi) * (clam_len * 0.50) * (0.46 + 0.54 * (tv ** 0.58))
-        base_y = (0.092 * math.sin(tv * math.pi * 0.78) + 0.082 * (tv ** 0.85)) * (end_close ** 0.46)
+    # --- 1. Deep Fluted Calcified Bivalve Shell with Pixel-Locked Papery Scutes (ZERO Mantle Clipping!) ---
+    shell_bm = bmesh.new()
+    shell_uv_layer = shell_bm.loops.layers.uv.new("UVMap")
+    n_u = 184
+    n_v = 136
 
-        # 5 staggered, thinner upward-cupped scalloped scute rows (phase-shifted per flute -> ZERO uniform machine bands!)
-        scute_ridge = 0.0
+    def eval_shell(tu: float, tv: float, side: float, with_scutes: bool = True) -> tuple[Vector, float, float, tuple[float, float]]:
+        phi, end_close, rib_dir, arch_z = eval_flute(tu, side)
+
+        x = math.sin(phi) * (clam_len * 0.50) * (0.44 + 0.56 * (tv ** 0.56))
+        base_y = (0.088 * math.sin(tv * math.pi * 0.78) + 0.072 * (tv ** 0.86)) * (end_close ** 0.44)
+
+        u_sh = (tu * 1.45 + (0.0 if side < 0 else 0.41)) % 1.0
+        v_sh = tv
+
+        scute_out = 0.0
         scute_up = 0.0
-        scute_shade = 0.5
-        if with_scutes and tv > 0.10 and tv < 0.74:
-            top_fade = 1.0 if tv < 0.64 else max(0.0, (0.74 - tv) / 0.10)
-            crest = 0.18 + 0.82 * (max(0.0, rib_dir) ** 0.85)
-            flute_phase = 0.42 * math.sin(phi * 4.5 + 0.6)
-            s_wave = math.sin((tv * 4.8 + flute_phase) * 2.0 * math.pi)
-            tier_wave = max(0.0, s_wave) ** 2.1
-            scute_ridge = 0.032 * crest * tier_wave * (tv ** 0.45) * top_fade
-            scute_up = 0.016 * crest * tier_wave * (tv ** 0.45) * top_fade
-            scute_shade = 0.5 + 0.5 * s_wave
+        h_tex = 0.5
+        if with_scutes and tv > 0.06:
+            # Fade scutes smoothly to 0 across tv=0.60..0.74 so ZERO scutes ever poke through the draped velvet skirt!
+            top_fade = 1.0 if tv < 0.60 else max(0.0, (0.74 - tv) / 0.14)
+            bot_fade = min(1.0, (tv - 0.06) / 0.10)
+            rib_boost = 0.36 + 0.64 * (max(0.0, rib_dir) ** 0.75)
+            if shell_bump_arr is not None:
+                h_tex = _sample_height_bilinear(shell_bump_arr, u_sh, v_sh, wrap_u=True)
+            else:
+                h_tex = 0.5 + 0.5 * math.sin(tv * 9.0 * 2.0 * math.pi)
+            scute_shape = max(0.0, h_tex - 0.20) ** 1.38
+            # Crisp upturned fluted scute frills along convex ribs (matching Ref 2!)
+            scute_out = 0.029 * rib_boost * scute_shape * (0.50 + 0.50 * (tv ** 0.48)) * top_fade * bot_fade
+            scute_up = 0.015 * rib_boost * scute_shape * (0.50 + 0.50 * (tv ** 0.48)) * top_fade * bot_fade
 
-        # CRITICAL ZERO-CLIPPING CLEARANCE (for shell mesh only):
-        # Keep shell strictly outside & 4.4 cm below the velvet mantle drape so ZERO inner shell walls ever poke through!
         if with_scutes:
-            rib_y = 0.058 * (tv ** 0.84) * rib_dir
-            if tv > 0.50:
-                hi_t = (tv - 0.50) / 0.50
-                rib_y = max(-0.015, rib_y) + 0.018 * (hi_t ** 1.3)
+            rib_y = 0.052 * (tv ** 0.80) * rib_dir
             tuck_f = max(0.0, (tv - 0.72) / 0.28)
-            rim_tuck_z = -0.044 * (tuck_f ** 1.35)
+            rim_tuck_z = -0.026 * (tuck_f ** 1.30)
+            rim_tuck_y = -0.014 * (tuck_f ** 1.35)
         else:
-            rib_y = 0.046 * (tv ** 0.84) * rib_dir
+            rib_y = 0.036 * (tv ** 0.84) * rib_dir
             rim_tuck_z = 0.0
+            rim_tuck_y = 0.0
 
-        y = side * max(0.0, base_y + rib_y + scute_ridge)
-        side_tilt_z = 0.014 * (tv ** 1.1) if side > 0 else -0.012 * (tv ** 1.1)
-        # Softer, broader rounded upper scalloped waves (0.020 -> lush fleshy lobes, NEVER sharp paper-crown triangles!)
-        z = arch_z * (tv ** 0.86) * clam_h + side_tilt_z + 0.020 * (tv ** 1.10) * rib_dir + scute_up + rim_tuck_z
-        return Vector((x, y, z)), rib_dir, end_close, scute_shade
+        y = side * max(0.002, base_y + rib_y + scute_out + rim_tuck_y)
+        side_tilt_z = 0.012 * (tv ** 1.05) if side > 0 else -0.014 * (tv ** 1.05)
+        # Bold sinuous undulating front waves (0.024 on front, 0.016 on back -> plush Ref 2 / Goal Visual scallops!)
+        z_amp = 0.024 if side < 0 else 0.016
+        z = arch_z * (tv ** 0.85) * clam_h + side_tilt_z + z_amp * (tv ** 1.10) * rib_dir + scute_up + rim_tuck_z
+        return Vector((x, y, z)), rib_dir, h_tex, (u_sh, v_sh)
 
     shell_flute_vals: list[float] = []
     for side in (-1.0, 1.0):
         grid = []
+        grid_uv = []
         for iv in range(n_v):
             tv = iv / (n_v - 1)
             row = []
+            row_uv = []
             for iu in range(n_u):
                 tu = iu / (n_u - 1)
-                p, r_dir, _, s_sh = eval_shell(tu, tv, side, with_scutes=True)
+                p, r_dir, h_tex, _ = eval_shell(tu, tv, side, with_scutes=True)
                 row.append(shell_bm.verts.new(p))
-                # High on convex fluted ribs & sunlit scute lips, low in deep vertical flute valleys & scute undersides
-                shell_flute_vals.append(max(0.0, min(1.0, 0.50 + 0.34 * r_dir + 0.28 * (s_sh - 0.5))))
+                u_unwrapped = tu * 1.45 + (0.0 if side < 0 else 0.41)
+                row_uv.append((u_unwrapped, tv))
+                shell_flute_vals.append(max(0.0, min(1.0, 0.52 + 0.36 * r_dir + 0.16 * (h_tex - 0.5))))
             grid.append(row)
+            grid_uv.append(row_uv)
 
         for iv in range(n_v - 1):
             for iu in range(n_u - 1):
                 if side > 0:
-                    shell_bm.faces.new((grid[iv][iu], grid[iv + 1][iu], grid[iv + 1][iu + 1], grid[iv][iu + 1]))
+                    f = shell_bm.faces.new((grid[iv][iu], grid[iv + 1][iu], grid[iv + 1][iu + 1], grid[iv][iu + 1]))
+                    uvs = (grid_uv[iv][iu], grid_uv[iv + 1][iu], grid_uv[iv + 1][iu + 1], grid_uv[iv][iu + 1])
                 else:
-                    shell_bm.faces.new((grid[iv][iu], grid[iv][iu + 1], grid[iv + 1][iu + 1], grid[iv + 1][iu]))
+                    f = shell_bm.faces.new((grid[iv][iu], grid[iv][iu + 1], grid[iv + 1][iu + 1], grid[iv + 1][iu]))
+                    uvs = (grid_uv[iv][iu], grid_uv[iv][iu + 1], grid_uv[iv + 1][iu + 1], grid_uv[iv + 1][iu])
+                for lp, uv_val in zip(f.loops, uvs):
+                    lp[shell_uv_layer].uv = uv_val
 
     shell_obj = common.create_mesh_object("Coral_17_Tridacna_Shell", shell_bm, col)
     f_attr_pre = shell_obj.data.attributes.new(name="flute_shade", type="FLOAT", domain="POINT")
     f_attr_pre.data.foreach_set("value", np.array(shell_flute_vals, dtype=np.float32))
-    # Thicken OUTWARD (+1.0) so inner shell wall NEVER protrudes inward into the dark mantle gape!
     sol = shell_obj.modifiers.new(name="Solidify", type="SOLIDIFY")
-    sol.thickness = 0.007
+    sol.thickness = 0.0045
     sol.offset = 1.0
     bpy.context.view_layer.objects.active = shell_obj
     bpy.ops.object.modifier_apply(modifier=sol.name)
 
-    # Ensure matching UVMap and mantle attributes on shell before joining
-    if not shell_obj.data.uv_layers:
-        shell_obj.data.uv_layers.new(name="UVMap")
     n_sv = len(shell_obj.data.vertices)
-    for attr_name in ("siphon_dark", "rim_glow"):
+    for attr_name in ("siphon_dark", "siphon_lip", "rim_glow"):
         s_attr = shell_obj.data.attributes.new(name=attr_name, type="FLOAT", domain="POINT")
         s_attr.data.foreach_set("value", np.zeros(n_sv, dtype=np.float32))
 
+    # Photo-Mapped Warm Weathered Golden-Tan / Parchment-Ivory / Umber Calcified Shell Material (matching Ref 2!)
     mat_shell = bpy.data.materials.new("Mat_Tridacna_Shell")
     bsdf_s = common.get_principled(mat_shell)
     nodes_s = mat_shell.node_tree.nodes
     links_s = mat_shell.node_tree.links
 
-    ao_s = nodes_s.new("ShaderNodeAmbientOcclusion")
-    ao_s.samples = 16
-    ao_s.inputs["Distance"].default_value = 0.085
-    # Deep dark warm-umber AO tucked beneath the overhanging mantle lip & scute undersides!
-    ao_ramp_s = common.add_color_ramp(nodes_s, [(0.22, (0.09, 0.065, 0.038, 1.0)), (0.84, (1.0, 1.0, 1.0, 1.0))])
-    links_s.new(ao_s.outputs["AO"], ao_ramp_s.inputs["Fac"])
+    uv_s = nodes_s.new("ShaderNodeUVMap")
+    uv_s.uv_map = "UVMap"
+
+    tex_sh_col = nodes_s.new("ShaderNodeTexImage")
+    tex_sh_col.image = common.load_image_cached(os.path.join(common.TEXTURES_DIR, "tex_tridacna_shell.png"), "sRGB")
+    tex_sh_col.interpolation = "Cubic"
+    links_s.new(uv_s.outputs["UV"], tex_sh_col.inputs["Vector"])
+
+    tex_sh_bmp = nodes_s.new("ShaderNodeTexImage")
+    tex_sh_bmp.image = common.load_image_cached(os.path.join(common.TEXTURES_DIR, "tex_tridacna_shell_bump.png"), "Non-Color")
+    tex_sh_bmp.interpolation = "Cubic"
+    links_s.new(uv_s.outputs["UV"], tex_sh_bmp.inputs["Vector"])
+
+    # Warm golden-parchment compensation so calcified shell stays rich earthy tan/ivory under 16000K blue reef LEDs!
+    sh_warm = common.mix_color(nodes_s, links_s, 1.0, tex_sh_col.outputs["Color"], (1.58, 1.20, 0.74, 1.0), blend_type="MULTIPLY")
 
     attr_flute = nodes_s.new("ShaderNodeAttribute")
     attr_flute.attribute_name = "flute_shade"
-
-    tc_s = nodes_s.new("ShaderNodeTexCoord")
-    n_s = nodes_s.new("ShaderNodeTexNoise")
-    n_s.inputs["Scale"].default_value = 54.0
-    n_s.inputs["Detail"].default_value = 11.0
-    links_s.new(tc_s.outputs["Object"], n_s.inputs["Vector"])
-
-    # Mottled olive-algae & dusty coralline reef fouling across weathered calcified shell!
-    n_foul = nodes_s.new("ShaderNodeTexNoise")
-    n_foul.inputs["Scale"].default_value = 12.0
-    n_foul.inputs["Detail"].default_value = 6.0
-    n_foul.inputs["Distortion"].default_value = 0.9
-    links_s.new(tc_s.outputs["Object"], n_foul.inputs["Vector"])
-
-    # Fine horizontal calcified growth grain + flaky scute bump
-    wave_s = nodes_s.new("ShaderNodeTexWave")
-    wave_s.wave_type = "BANDS"
-    wave_s.bands_direction = "Z"
-    wave_s.inputs["Scale"].default_value = 32.0
-    wave_s.inputs["Distortion"].default_value = 3.2
-    links_s.new(tc_s.outputs["Object"], wave_s.inputs["Vector"])
-
-    mix_height = common.mix_color(nodes_s, links_s, 0.24, attr_flute.outputs["Fac"], n_s.outputs["Fac"])
-
-    # Warmer weathered sandy-tan / creamy aragonite scute crests (eliminates cool slate-green cast!)
-    ramp_s = common.add_color_ramp(
+    flute_ramp = common.add_color_ramp(
         nodes_s,
         [
-            (0.18, (0.050, 0.032, 0.015, 1.0)),  # deep umber-brown flute & scute groove
-            (0.55, (0.260, 0.190, 0.110, 1.0)),  # warm weathered tan aragonite wall
-            (0.86, (0.520, 0.420, 0.280, 1.0)),  # warm creamy-sand flaky scute ridge highlight
+            (0.14, (0.34, 0.23, 0.12, 1.0)),
+            (0.55, (1.06, 0.98, 0.84, 1.0)),
+            (0.86, (1.48, 1.36, 1.14, 1.0)),
         ],
     )
-    links_s.new(mix_height.outputs[2], ramp_s.inputs["Fac"])
+    links_s.new(attr_flute.outputs["Fac"], flute_ramp.inputs["Fac"])
+    sh_fluted = common.mix_color(nodes_s, links_s, 0.88, sh_warm.outputs[2], flute_ramp.outputs["Color"], blend_type="MULTIPLY")
 
-    foul_ramp = common.add_color_ramp(nodes_s, [(0.52, (0.0, 0.0, 0.0, 1.0)), (0.74, (0.36, 0.36, 0.36, 1.0))])
+    tc_s = nodes_s.new("ShaderNodeTexCoord")
+    n_foul = nodes_s.new("ShaderNodeTexNoise")
+    n_foul.inputs["Scale"].default_value = 11.0
+    n_foul.inputs["Detail"].default_value = 6.0
+    n_foul.inputs["Distortion"].default_value = 1.1
+    links_s.new(tc_s.outputs["Object"], n_foul.inputs["Vector"])
+    foul_ramp = common.add_color_ramp(nodes_s, [(0.56, (0.0, 0.0, 0.0, 1.0)), (0.78, (0.24, 0.24, 0.24, 1.0))])
     links_s.new(n_foul.outputs["Fac"], foul_ramp.inputs["Fac"])
-    mix_foul = common.mix_color(nodes_s, links_s, foul_ramp.outputs["Color"], ramp_s.outputs["Color"], (0.16, 0.065, 0.13, 1.0))
+    sh_fouled = common.mix_color(nodes_s, links_s, foul_ramp.outputs["Color"], sh_fluted.outputs[2], (0.22, 0.16, 0.075, 1.0))
 
-    mix_s = common.mix_color(nodes_s, links_s, 0.92, mix_foul.outputs[2], ao_ramp_s.outputs["Color"], blend_type="MULTIPLY")
-    links_s.new(mix_s.outputs[2], bsdf_s.inputs["Base Color"])
-    common.set_input(bsdf_s, "IOR", 1.10)
-    common.set_input(bsdf_s, "Specular IOR Level", 0.10)
-    common.set_input(bsdf_s, "Roughness", 0.90)
-    mix_sbmp = common.mix_color(nodes_s, links_s, 0.45, n_s.outputs["Fac"], wave_s.outputs["Fac"])
+    ao_s = nodes_s.new("ShaderNodeAmbientOcclusion")
+    ao_s.samples = 16
+    ao_s.inputs["Distance"].default_value = 0.070
+    ao_ramp_s = common.add_color_ramp(nodes_s, [(0.16, (0.10, 0.065, 0.028, 1.0)), (0.80, (1.0, 1.0, 1.0, 1.0))])
+    links_s.new(ao_s.outputs["AO"], ao_ramp_s.inputs["Fac"])
+    sh_final = common.mix_color(nodes_s, links_s, 0.92, sh_fouled.outputs[2], ao_ramp_s.outputs["Color"], blend_type="MULTIPLY")
+    links_s.new(sh_final.outputs[2], bsdf_s.inputs["Base Color"])
+
+    sh_rough = nodes_s.new("ShaderNodeMapRange")
+    sh_rough.clamp = True
+    sh_rough.inputs["From Min"].default_value = 0.15
+    sh_rough.inputs["From Max"].default_value = 0.90
+    sh_rough.inputs["To Min"].default_value = 0.94
+    sh_rough.inputs["To Max"].default_value = 0.72
+    links_s.new(tex_sh_bmp.outputs["Color"], sh_rough.inputs["Value"])
+    links_s.new(sh_rough.outputs["Result"], bsdf_s.inputs["Roughness"])
+
+    common.set_input(bsdf_s, "IOR", 1.12)
+    common.set_input(bsdf_s, "Specular IOR Level", 0.12)
     bump_s = nodes_s.new("ShaderNodeBump")
-    bump_s.inputs["Strength"].default_value = 0.78
-    bump_s.inputs["Distance"].default_value = 0.008
-    links_s.new(mix_sbmp.outputs[2], bump_s.inputs["Height"])
+    bump_s.inputs["Strength"].default_value = 0.86
+    bump_s.inputs["Distance"].default_value = 0.0065
+    links_s.new(tex_sh_bmp.outputs["Color"], bump_s.inputs["Height"])
     links_s.new(bump_s.outputs["Normal"], bsdf_s.inputs["Normal"])
     shell_obj.data.materials.clear()
     shell_obj.data.materials.append(mat_shell)
 
-    # --- 2. Continuous 360° Watertight 5-Wave Scalloped Velvet Mantle Hugging the Fluted Valve Margin ---
-    def eval_rim(theta: float) -> Vector:
+    # --- 2. Plump Draped Velvet Tridacna Mantle with Open Rolling Waves, Crisp Siphons & Isotropic 1:1 Arc-Length UVs ---
+    def eval_rim(theta: float) -> tuple[Vector, float]:
         t_mod = theta % (2.0 * math.pi)
         if t_mod <= math.pi:
-            p, _, _, _ = eval_shell(1.0 - t_mod / math.pi, 1.0, 1.0, with_scutes=False)
+            p, r_dir, _, _ = eval_shell(1.0 - t_mod / math.pi, 1.0, 1.0, with_scutes=False)
         else:
-            p, _, _, _ = eval_shell((t_mod - math.pi) / math.pi, 1.0, -1.0, with_scutes=False)
-        return p
+            p, r_dir, _, _ = eval_shell((t_mod - math.pi) / math.pi, 1.0, -1.0, with_scutes=False)
+        return p, r_dir
 
-    def sculpt_deck_siphons(p: Vector) -> tuple[Vector, float]:
-        # Smooth organic velvet central siphon basin & subtle raised tubular/slit openings
-        d_trough = math.sqrt((p.x / 0.18) ** 2 + (p.y / 0.088) ** 2)
-        trough_dark = max(0.0, 1.0 - d_trough) ** 1.35 * 0.80
+    def sculpt_siphons(p: Vector) -> tuple[Vector, float, float]:
+        """Sculpt narrow elongated axial gape, crisp beaded incurrent slit lip, and velvety dark-indigo excurrent chimney."""
+        d_trough = math.sqrt((p.x / 0.165) ** 2 + (p.y / 0.042) ** 2)
+        trough_dark = max(0.0, 1.0 - d_trough) ** 1.55 * 0.45
 
-        dx_in = p.x - (-0.056)
+        # Razor-crisp elongated incurrent slit bordered by delicate tiny shimmering cyan-white sensory beads (Ref 1!)
+        dx_in = p.x - (-0.046)
         dy_in = p.y
-        d_in = math.sqrt((dx_in / 0.052) ** 2 + (dy_in / 0.020) ** 2)
+        d_in = math.sqrt((dx_in / 0.072) ** 2 + (dy_in / 0.011) ** 2)
         siphon_in = 0.0
-        if d_in < 1.40:
-            lip = 0.010 * math.exp(-(((d_in - 1.0) / 0.28) ** 2))
-            p.z += lip
-            if d_in < 0.84:
-                siphon_in = (1.0 - d_in / 0.84) ** 1.25 * 0.85
-                p.z -= 0.024 * ((1.0 - d_in / 0.84) ** 1.5)
+        lip_glow = 0.0
+        if d_in < 1.35:
+            # Thin crisp lip border (0.11 width -> razor delicate beaded fringe, ZERO blurry white fog!)
+            lip_env = math.exp(-(((d_in - 1.00) / 0.11) ** 2))
+            beads = (0.5 + 0.5 * math.sin(p.x * 360.0 + p.y * 120.0)) ** 2.2
+            p.z += 0.0055 * lip_env * (0.55 + 0.45 * beads)
+            lip_glow = max(lip_glow, lip_env * (0.28 + 0.62 * beads))
+            if d_in < 0.85:
+                f_in = 1.0 - d_in / 0.85
+                siphon_in = (f_in ** 1.15) * 0.94
+                p.z -= 0.022 * (f_in ** 1.4)
 
-        dx_ex = p.x - 0.072
-        dy_ex = p.y
-        d_ex = math.sqrt(dx_ex ** 2 + dy_ex ** 2) / 0.022
+        # Excurrent (exhalant) smooth velvety translucent chimney cone (retains rich royal-indigo mantle color!)
+        dx_ex = p.x - 0.084
+        dy_ex = p.y - 0.004
+        d_ex = math.sqrt((dx_ex / 0.019) ** 2 + (dy_ex / 0.016) ** 2)
         siphon_ex = 0.0
-        if d_ex < 1.45:
-            chimney = 0.016 * math.exp(-(((d_ex - 0.88) / 0.34) ** 2))
+        if d_ex < 1.50:
+            chimney = 0.016 * math.exp(-(((d_ex - 0.84) / 0.34) ** 2))
             p.z += chimney
             if d_ex < 0.62:
-                siphon_ex = (1.0 - d_ex / 0.62) ** 1.25 * 0.80
-                p.z -= 0.016 * ((1.0 - d_ex / 0.62) ** 1.4)
+                f_ex = 1.0 - d_ex / 0.62
+                siphon_ex = (f_ex ** 1.15) * 0.92
+                p.z -= 0.018 * (f_ex ** 1.4)
 
-        return p, min(1.0, max(trough_dark, siphon_in, siphon_ex))
-
-    def mantle_uv(p: Vector) -> tuple[float, float]:
-        u = min(0.98, max(0.02, 0.5 + p.y / 0.56))
-        v = min(0.98, max(0.02, 0.5 + p.x / (clam_len * 1.24)))
-        return (u, v)
+        return p, min(1.0, max(trough_dark, siphon_in, siphon_ex)), min(1.0, lip_glow)
 
     mantle_bm = bmesh.new()
-    uv_layer = mantle_bm.loops.layers.uv.new("UVMap")
-    n_theta = 176
-    n_r = 46
+    m_uv_layer = mantle_bm.loops.layers.uv.new("UVMap")
+    n_theta = 220
+    n_r = 56
+    ir_edge = 49
+    # Isotropic UV wrap (6.0x around ~1.38m perimeter -> crisp tiny jewel-like circular ocelli & razor-sharp stippling!)
+    u_repeats = 6.0
 
-    center_p, center_dark = sculpt_deck_siphons(Vector((0.0, 0.0, 0.112)))
-    v_center = mantle_bm.verts.new(center_p)
-    uv_center = mantle_uv(center_p)
-    siphon_darks: list[float] = [center_dark]
-    rim_glows: list[float] = [0.0]
-
-    rings = []
-    ring_uvs = []
+    rim_pts: list[Vector] = []
+    rim_rdirs: list[float] = []
     for itheta in range(n_theta):
         theta = (itheta / n_theta) * 2.0 * math.pi
-        rim_p = eval_rim(theta)
+        rp, r_dir = eval_rim(theta)
+        rim_pts.append(rp)
+        rim_rdirs.append(r_dir)
+
+    perim_s = [0.0]
+    for itheta in range(n_theta):
+        p0 = rim_pts[itheta]
+        p1 = rim_pts[(itheta + 1) % n_theta]
+        perim_s.append(perim_s[-1] + (p1 - p0).length)
+    total_perim = max(perim_s[-1], 1e-6)
+
+    slices_pts: list[list[Vector]] = []
+    slices_sdark: list[list[float]] = []
+    slices_slip: list[list[float]] = []
+    slices_rglow: list[list[float]] = []
+
+    for itheta in range(n_theta):
+        theta = (itheta / n_theta) * 2.0 * math.pi
+        rim_p = rim_pts[itheta]
+        r_dir = rim_rdirs[itheta]
         rx, ry, rz = rim_p.x, rim_p.y, rim_p.z
 
-        out_dir = Vector((rx / (clam_len * 0.5), ry / 0.22, 0.0))
+        out_dir = Vector((rx / (clam_len * 0.52), ry / 0.19, 0.0))
         if out_dir.length > 1e-6:
             out_dir.normalize()
         else:
             out_dir = Vector((1.0, 0.0, 0.0))
 
-        end_taper = abs(math.sin(theta)) ** 0.54
-        # Soft gentle organic margin undulation
-        ruffle = (0.007 * math.sin(theta * 10.0) + 0.003 * math.cos(theta * 16.0 + 0.5)) * end_taper
+        # Smooth linear-like taper into left/right shell hinges so mantle wraps snugly with ZERO protruding side wings!
+        side_taper = abs(math.sin(theta)) ** 0.95
+        is_front = ry < 0.0
 
-        # Smooth rounded velvet inner slope (softened convergence at corners eliminates corner pinch slits!)
-        mean_rz = 0.244 + (0.007 if ry > 0 else -0.007)
-        deck_rz = mean_rz * 0.76 + rz * 0.24 + 0.016
-        smooth_ry = (0.142 if ry >= 0 else -0.142) * (abs(math.sin(theta)) ** 0.62)
-        deck_ry = smooth_ry * 0.62 + ry * 0.38
-        p_deck_edge = Vector((rx * 0.74, deck_ry * 0.76, deck_rz))
-        # Supple continuous S-roll fleshy mantle draping outward & softly down over the fluted shell lip!
-        flare = 0.040 * end_taper + 0.014
-        p_crest = Vector((rx + out_dir.x * flare, ry + out_dir.y * flare, rz + 0.007 * (0.45 + 0.55 * end_taper) + ruffle))
-        p_tuck = Vector((rx + out_dir.x * (flare * 0.54), ry + out_dir.y * (flare * 0.54), rz - 0.044 * (0.50 + 0.50 * end_taper) + ruffle * 0.30))
+        x_sp = 0.138 * math.cos(theta)
+        y_sp = 0.0022 * math.sin(theta)
+        z_sp = 0.148 + 0.022 * (math.cos(theta) ** 2)
+        p_spine = Vector((x_sp, y_sp, z_sp))
 
-        col_verts = []
-        col_uvs = []
+        # Follow the fluted valve wave faithfully (72% rz!) so the front mantle forms bold undulating W-arches like Ref 2!
+        lobe_pos = max(0.0, r_dir)
+        shoulder_z = (0.205 + (0.010 if not is_front else -0.010)) * 0.28 + (rz + 0.014) * 0.72 + 0.003 * lobe_pos
+        p_shoulder = Vector((
+            x_sp + (rx - x_sp) * 0.72,
+            ry * 0.64,
+            shoulder_z,
+        ))
+
+        # Delicate silk-like organic margin ruffles
+        ruffle_z = (0.0065 * math.sin(theta * 11.0 + 0.5) + 0.0032 * math.cos(theta * 18.0 - 0.8)) * side_taper
+        ruffle_out = (0.0060 * math.cos(theta * 11.0 - 0.3) + 0.0030 * math.sin(theta * 17.0 + 1.1)) * side_taper
+
+        # Snug clean hinge tips (0.008 min flare at tips) & plush rounded front/back scalloped pillows!
+        flare_base = (0.038 if is_front else 0.040) + 0.012 * r_dir
+        flare = max(0.008, flare_base * side_taper + 0.008 + ruffle_out)
+
+        p_crest = Vector((
+            rx + out_dir.x * (flare * 0.76),
+            ry + out_dir.y * (flare * 0.76),
+            rz + (0.010 if not is_front else 0.008) * (0.35 + 0.65 * side_taper) + ruffle_z * 0.40,
+        ))
+
+        # Supple front & back skirt draping ~2.6-3.6cm down over upper shell (leaves lower ~50% fluted scuted shell proudly visible!)
+        drape_drop = (0.026 if is_front else 0.032) * (0.45 + 0.55 * side_taper) + 0.008 * lobe_pos
+        p_edge = Vector((
+            rx + out_dir.x * (flare * 1.10),
+            ry + out_dir.y * (flare * 1.10),
+            rz - drape_drop + ruffle_z,
+        ))
+
+        p_under = Vector((
+            rx + out_dir.x * (flare * 0.44),
+            ry + out_dir.y * (flare * 0.44),
+            p_edge.z - 0.0040,
+        ))
+
+        raw_pts: list[Vector] = []
+        raw_sdark: list[float] = []
+        raw_slip: list[float] = []
+        raw_rglow: list[float] = []
+
         for ir in range(n_r):
-            r = (ir + 1) / n_r
-            s_dark = 0.0
-            # Smooth center-to-rim biological mask (0 in dark inner throat -> 1 across outer scalloped cobalt margin!)
-            r_glow = max(0.0, min(1.0, (r - 0.38) / 0.50)) ** 1.35
-            if r <= 0.50:
-                u = r / 0.50
-                p = Vector((
-                    p_deck_edge.x * u,
-                    p_deck_edge.y * u,
-                    0.112 * (1.0 - (u ** 1.65)) + p_deck_edge.z * (u ** 1.65),
-                ))
-                p, s_dark = sculpt_deck_siphons(p)
-            elif r <= 0.78:
-                u = (r - 0.50) / 0.28
-                p = p_deck_edge.lerp(p_crest, u)
-                p.z += 0.015 * math.sin(u * math.pi) * (0.4 + 0.6 * end_taper)
+            if ir <= ir_edge:
+                r = ir / ir_edge
+                s_dark = 0.0
+                s_lip = 0.0
+                r_glow = max(0.0, min(1.0, (r - 0.84) / 0.16)) ** 1.5
+                if r <= 0.48:
+                    u = r / 0.48
+                    u_z = u * u * (3.0 - 2.0 * u)
+                    p = Vector((
+                        p_spine.x + (p_shoulder.x - p_spine.x) * u,
+                        p_spine.y + (p_shoulder.y - p_spine.y) * (u ** 0.94),
+                        p_spine.z + (p_shoulder.z - p_spine.z) * u_z + 0.008 * math.sin(u * math.pi) * side_taper,
+                    ))
+                    p, s_dark, s_lip = sculpt_siphons(p)
+                elif r <= 0.76:
+                    u = (r - 0.48) / 0.28
+                    u_s = u * u * (3.0 - 2.0 * u)
+                    p = p_shoulder.lerp(p_crest, u_s)
+                    p.z += 0.013 * math.sin(u * math.pi) * (0.42 + 0.58 * side_taper)
+                else:
+                    u = (r - 0.76) / 0.24
+                    u_s = u * u * (3.0 - 2.0 * u)
+                    p = p_crest.lerp(p_edge, u_s)
+                    mid_puff = math.sin(u * math.pi) * 0.008 * side_taper
+                    edge_flare = (u ** 3.0) * 0.005 * side_taper
+                    p.x += out_dir.x * (mid_puff + edge_flare)
+                    p.y += out_dir.y * (mid_puff + edge_flare)
+                    p.z += (u ** 2.5) * 0.0045 * side_taper
             else:
-                u = (r - 0.78) / 0.22
-                p = p_crest.lerp(p_tuck, u)
-                curl = math.sin(u * math.pi) * 0.016
-                p.x += out_dir.x * curl
-                p.y += out_dir.y * curl
+                u = (ir - ir_edge) / (n_r - 1 - ir_edge)
+                ang_lip = u * math.pi
+                p = p_edge.lerp(p_under, u)
+                p.x += out_dir.x * (math.sin(ang_lip) * 0.0020)
+                p.y += out_dir.y * (math.sin(ang_lip) * 0.0020)
+                p.z -= math.sin(ang_lip * 0.5) * 0.0028
+                s_dark = 0.0
+                s_lip = 0.0
+                r_glow = max(0.0, 1.0 - u * 1.5)
 
-            col_verts.append(mantle_bm.verts.new(p))
-            col_uvs.append(mantle_uv(p))
-            siphon_darks.append(s_dark)
-            rim_glows.append(r_glow)
+            raw_pts.append(p)
+            raw_sdark.append(s_dark)
+            raw_slip.append(s_lip)
+            raw_rglow.append(r_glow)
 
-        rings.append(col_verts)
-        ring_uvs.append(col_uvs)
+        slices_pts.append(raw_pts)
+        slices_sdark.append(raw_sdark)
+        slices_slip.append(raw_slip)
+        slices_rglow.append(raw_rglow)
+
+    # Tangential relaxation along theta on outer cushioned/draped rings (ir >= 14) guarantees 100% open flowing folds & ZERO valley pinch creases!
+    for _ in range(8):
+        smoothed = [[p.copy() for p in sl] for sl in slices_pts]
+        for itheta in range(n_theta):
+            im = (itheta - 1) % n_theta
+            ip = (itheta + 1) % n_theta
+            for ir in range(14, n_r):
+                w_sm = 0.34 if ir <= ir_edge else 0.24
+                avg = (slices_pts[im][ir] + slices_pts[ip][ir]) * 0.5
+                smoothed[itheta][ir] = slices_pts[itheta][ir].lerp(avg, w_sm)
+        slices_pts = smoothed
+
+    # Recompute exact 3D arc-length UVs + pixel-locked micro-relief AFTER smoothing so UVs & geometry match 1-to-1!
+    slices_uv: list[list[tuple[float, float]]] = []
+    # Recompute smoothed outer perimeter arc-length along ir_edge for exact isotropic U spacing
+    edge_s = [0.0]
+    for itheta in range(n_theta):
+        p0 = slices_pts[itheta][ir_edge]
+        p1 = slices_pts[(itheta + 1) % n_theta][ir_edge]
+        edge_s.append(edge_s[-1] + (p1 - p0).length)
+    edge_total = max(edge_s[-1], 1e-6)
+
+    for itheta in range(n_theta):
+        raw_pts = slices_pts[itheta]
+        cum_s = [0.0]
+        for ir in range(1, ir_edge + 1):
+            cum_s.append(cum_s[-1] + (raw_pts[ir] - raw_pts[ir - 1]).length)
+        arc_total = max(cum_s[-1], 1e-6)
+
+        u_coord = (edge_s[itheta] / edge_total) * u_repeats + 0.17
+        slice_uvs: list[tuple[float, float]] = []
+        for ir in range(n_r):
+            if ir <= ir_edge:
+                s_norm = cum_s[ir] / arc_total
+                # Exponent 1.32 pulls glowing electric-cyan blotches & leopard spots right over the front scalloped arches
+                # while keeping the crisp ringed ocelli necklace & electric-blue hairline rim neatly along the outer ~16% skirt!
+                v_coord = 0.015 + 0.980 * (s_norm ** 1.32)
+            else:
+                u_back = (ir - ir_edge) / (n_r - 1 - ir_edge)
+                v_coord = 0.995 - 0.06 * u_back
+            slice_uvs.append((u_coord, v_coord))
+
+        if mantle_bump_arr is not None:
+            rim_p = rim_pts[itheta]
+            out_dir = Vector((rim_p.x / (clam_len * 0.52), rim_p.y / 0.19, 0.0))
+            if out_dir.length > 1e-6:
+                out_dir.normalize()
+            for ir in range(2, ir_edge):
+                h_m = _sample_height_bilinear(mantle_bump_arr, slice_uvs[ir][0], slice_uvs[ir][1], wrap_u=True)
+                disp = (h_m - 0.5) * 0.0018
+                raw_pts[ir].z += disp * 0.72
+                raw_pts[ir].x += out_dir.x * (disp * 0.45)
+                raw_pts[ir].y += out_dir.y * (disp * 0.45)
+
+        slices_uv.append(slice_uvs)
+
+    rings: list[list[bmesh.types.BMVert]] = []
+    siphon_darks: list[float] = []
+    siphon_lips: list[float] = []
+    rim_glows: list[float] = []
+    for itheta in range(n_theta):
+        col_v = []
+        for ir in range(n_r):
+            col_v.append(mantle_bm.verts.new(slices_pts[itheta][ir]))
+            siphon_darks.append(slices_sdark[itheta][ir])
+            siphon_lips.append(slices_slip[itheta][ir])
+            rim_glows.append(slices_rglow[itheta][ir])
+        rings.append(col_v)
 
     for itheta in range(n_theta):
         it_next = (itheta + 1) % n_theta
-        f = mantle_bm.faces.new((v_center, rings[itheta][0], rings[it_next][0]))
-        f.loops[0][uv_layer].uv = uv_center
-        f.loops[1][uv_layer].uv = ring_uvs[itheta][0]
-        f.loops[2][uv_layer].uv = ring_uvs[it_next][0]
-
-    for itheta in range(n_theta):
-        it_next = (itheta + 1) % n_theta
+        wrap_u_fix = u_repeats if it_next == 0 else 0.0
         for ir in range(n_r - 1):
             f = mantle_bm.faces.new((
                 rings[itheta][ir],
@@ -646,29 +834,56 @@ def build_tridacna_clam(rock_obj: bpy.types.Object, col: bpy.types.Collection) -
                 rings[it_next][ir + 1],
                 rings[it_next][ir],
             ))
-            f.loops[0][uv_layer].uv = ring_uvs[itheta][ir]
-            f.loops[1][uv_layer].uv = ring_uvs[itheta][ir + 1]
-            f.loops[2][uv_layer].uv = ring_uvs[it_next][ir + 1]
-            f.loops[3][uv_layer].uv = ring_uvs[it_next][ir]
+            uv00 = slices_uv[itheta][ir]
+            uv01 = slices_uv[itheta][ir + 1]
+            uv11 = (slices_uv[it_next][ir + 1][0] + wrap_u_fix, slices_uv[it_next][ir + 1][1])
+            uv10 = (slices_uv[it_next][ir][0] + wrap_u_fix, slices_uv[it_next][ir][1])
+            f.loops[0][m_uv_layer].uv = uv00
+            f.loops[1][m_uv_layer].uv = uv01
+            f.loops[2][m_uv_layer].uv = uv11
+            f.loops[3][m_uv_layer].uv = uv10
 
+    half_t = n_theta // 2
+    for i in range(half_t):
+        i_top_a = i
+        i_top_b = i + 1
+        i_bot_a = (n_theta - i) % n_theta
+        i_bot_b = n_theta - (i + 1)
+        if i == 0:
+            f = mantle_bm.faces.new((rings[0][0], rings[n_theta - 1][0], rings[1][0]))
+            f.loops[0][m_uv_layer].uv = slices_uv[0][0]
+            f.loops[1][m_uv_layer].uv = (slices_uv[n_theta - 1][0][0], slices_uv[n_theta - 1][0][1])
+            f.loops[2][m_uv_layer].uv = slices_uv[1][0]
+        elif i == half_t - 1:
+            f = mantle_bm.faces.new((rings[i_top_a][0], rings[i_bot_a][0], rings[half_t][0]))
+            f.loops[0][m_uv_layer].uv = slices_uv[i_top_a][0]
+            f.loops[1][m_uv_layer].uv = slices_uv[i_bot_a][0]
+            f.loops[2][m_uv_layer].uv = slices_uv[half_t][0]
+        else:
+            f = mantle_bm.faces.new((rings[i_top_a][0], rings[i_bot_a][0], rings[i_bot_b][0], rings[i_top_b][0]))
+            f.loops[0][m_uv_layer].uv = slices_uv[i_top_a][0]
+            f.loops[1][m_uv_layer].uv = slices_uv[i_bot_a][0]
+            f.loops[2][m_uv_layer].uv = slices_uv[i_bot_b][0]
+            f.loops[3][m_uv_layer].uv = slices_uv[i_top_b][0]
+
+    bmesh.ops.recalc_face_normals(mantle_bm, faces=mantle_bm.faces)
     mantle_obj = common.create_mesh_object("Coral_17_Tridacna_Mantle", mantle_bm, col)
     sm_m = mantle_obj.modifiers.new("SmoothMantle", type="SMOOTH")
-    sm_m.factor = 0.48
-    sm_m.iterations = 3
+    sm_m.factor = 0.38
+    sm_m.iterations = 2
     bpy.context.view_layer.objects.active = mantle_obj
     bpy.ops.object.modifier_apply(modifier=sm_m.name)
+
     m_attr = mantle_obj.data.attributes.new(name="siphon_dark", type="FLOAT", domain="POINT")
     m_attr.data.foreach_set("value", np.array(siphon_darks, dtype=np.float32))
+    sl_attr = mantle_obj.data.attributes.new(name="siphon_lip", type="FLOAT", domain="POINT")
+    sl_attr.data.foreach_set("value", np.array(siphon_lips, dtype=np.float32))
     r_attr = mantle_obj.data.attributes.new(name="rim_glow", type="FLOAT", domain="POINT")
     r_attr.data.foreach_set("value", np.array(rim_glows, dtype=np.float32))
     mf_attr = mantle_obj.data.attributes.new(name="flute_shade", type="FLOAT", domain="POINT")
     mf_attr.data.foreach_set("value", np.full(len(mantle_obj.data.vertices), 0.5, dtype=np.float32))
-    # Supple 6.0mm rolled velvet mantle lip (eliminates corner self-intersection pinch slits!)
-    sol_m = mantle_obj.modifiers.new("SolidifyMantle", type="SOLIDIFY")
-    sol_m.thickness = 0.0060
-    sol_m.offset = -1.0
-    bpy.ops.object.modifier_apply(modifier=sol_m.name)
 
+    # --- 3. Deep Velvety Photographic PBR Iridescent Tridacna Mantle Material ---
     mat_mantle = bpy.data.materials.new("Mat_Tridacna_Mantle")
     bsdf_m = common.get_principled(mat_mantle)
     nodes_m = mat_mantle.node_tree.nodes
@@ -678,133 +893,120 @@ def build_tridacna_clam(rock_obj: bpy.types.Object, col: bpy.types.Collection) -
     uv_node.uv_map = "UVMap"
 
     tex_col = nodes_m.new("ShaderNodeTexImage")
-    tex_col.image = common.load_image_cached(os.path.join(common.TEXTURES_DIR, "tex_tridacna_mantle_v2.png"), "sRGB")
+    tex_col.image = common.load_image_cached(os.path.join(common.TEXTURES_DIR, "tex_tridacna_mantle_v3.png"), "sRGB")
+    tex_col.interpolation = "Cubic"
     links_m.new(uv_node.outputs["UV"], tex_col.inputs["Vector"])
 
     tex_bump = nodes_m.new("ShaderNodeTexImage")
-    tex_bump.image = common.load_image_cached(os.path.join(common.TEXTURES_DIR, "tex_tridacna_mantle_v2_bump.png"), "Non-Color")
+    tex_bump.image = common.load_image_cached(os.path.join(common.TEXTURES_DIR, "tex_tridacna_mantle_v3_bump.png"), "Non-Color")
+    tex_bump.interpolation = "Cubic"
     links_m.new(uv_node.outputs["UV"], tex_bump.inputs["Vector"])
 
     attr_siphon = nodes_m.new("ShaderNodeAttribute")
     attr_siphon.attribute_name = "siphon_dark"
+    attr_slip = nodes_m.new("ShaderNodeAttribute")
+    attr_slip.attribute_name = "siphon_lip"
     attr_rim = nodes_m.new("ShaderNodeAttribute")
     attr_rim.attribute_name = "rim_glow"
 
-    # Center-to-Rim Biological Tridacna Mantle (ZERO uniform procedural zebra stripes!):
-    # Inner throat/core: velvety dark indigo-charcoal mottled with warm olive-bronze zooxanthellae patches;
-    # Outer scalloped margins & crests: photo reticulated royal-cobalt + scattered ocelli + noise-broken iridescence!
-    tc_m = nodes_m.new("ShaderNodeTexCoord")
+    # Deepen velvet saturation & preserve plum-violet undertones alongside electric sapphire/cyan under overhead reef LED!
+    gamma_m = nodes_m.new("ShaderNodeGamma")
+    gamma_m.inputs["Gamma"].default_value = 1.20
+    links_m.new(tex_col.outputs["Color"], gamma_m.inputs["Color"])
 
-    n_zoox = nodes_m.new("ShaderNodeTexNoise")
-    n_zoox.inputs["Scale"].default_value = 14.0
-    n_zoox.inputs["Detail"].default_value = 6.0
-    n_zoox.inputs["Distortion"].default_value = 1.6
-    links_m.new(tc_m.outputs["Object"], n_zoox.inputs["Vector"])
+    hsv_m = nodes_m.new("ShaderNodeHueSaturation")
+    hsv_m.inputs["Hue"].default_value = 0.50
+    hsv_m.inputs["Saturation"].default_value = 1.14
+    hsv_m.inputs["Value"].default_value = 0.68
+    links_m.new(gamma_m.outputs["Color"], hsv_m.inputs["Color"])
 
-    # Bold leopard-reticulated Tridacna markings (lower scale 18 + distortion 3.8 = unmistakable biological blotches!)
-    n_retic = nodes_m.new("ShaderNodeTexNoise")
-    n_retic.inputs["Scale"].default_value = 18.0
-    n_retic.inputs["Detail"].default_value = 8.0
-    n_retic.inputs["Distortion"].default_value = 3.8
-    links_m.new(tc_m.outputs["Object"], n_retic.inputs["Vector"])
-
-    vor_ocelli = nodes_m.new("ShaderNodeTexVoronoi")
-    vor_ocelli.inputs["Scale"].default_value = 82.0
-    links_m.new(tc_m.outputs["Object"], vor_ocelli.inputs["Vector"])
-    ocelli_ramp = common.add_color_ramp(nodes_m, [(0.0, (1.0, 1.0, 1.0, 1.0)), (0.24, (0.0, 0.0, 0.0, 1.0))])
-    links_m.new(vor_ocelli.outputs["Distance"], ocelli_ramp.inputs["Fac"])
-
-    n_wrinkle = nodes_m.new("ShaderNodeTexNoise")
-    n_wrinkle.inputs["Scale"].default_value = 125.0
-    n_wrinkle.inputs["Detail"].default_value = 8.0
-    n_wrinkle.inputs["Roughness"].default_value = 0.65
-    links_m.new(tc_m.outputs["Object"], n_wrinkle.inputs["Vector"])
-
-    # Inner mantle: dark velvety slate-navy mottled with warm olive-bronze zooxanthellae
-    zoox_ramp = common.add_color_ramp(nodes_m, [(0.38, (0.0, 0.0, 0.0, 1.0)), (0.68, (0.62, 0.62, 0.62, 1.0))])
-    links_m.new(n_zoox.outputs["Fac"], zoox_ramp.inputs["Fac"])
-    inner_mantle = common.mix_color(nodes_m, links_m, zoox_ramp.outputs["Color"], (0.006, 0.009, 0.028, 1.0), (0.095, 0.070, 0.026, 1.0))
-
-    # Outer scalloped rim: rich bold leopard-reticulated midnight-indigo + luminous royal-cobalt/electric-cyan iridescence!
-    tex_contrast = nodes_m.new("ShaderNodeBrightContrast")
-    tex_contrast.inputs["Bright"].default_value = -0.18
-    tex_contrast.inputs["Contrast"].default_value = 0.42
-    links_m.new(tex_col.outputs["Color"], tex_contrast.inputs["Color"])
+    sep_col = nodes_m.new("ShaderNodeSeparateColor")
+    links_m.new(tex_col.outputs["Color"], sep_col.inputs["Color"])
+    irid_mask = common.add_color_ramp(nodes_m, [(0.26, (0.0, 0.0, 0.0, 1.0)), (0.68, (1.0, 1.0, 1.0, 1.0))])
+    links_m.new(sep_col.outputs["Green"], irid_mask.inputs["Fac"])
 
     lw = nodes_m.new("ShaderNodeLayerWeight")
-    lw.inputs["Blend"].default_value = 0.36
-    mix_irid_fac = common.mix_color(nodes_m, links_m, 0.42, lw.outputs["Facing"], n_retic.outputs["Fac"])
-    irid_col = common.mix_color(nodes_m, links_m, mix_irid_fac.outputs[2], (0.008, 0.065, 0.58, 1.0), (0.04, 0.64, 1.00, 1.0))
+    lw.inputs["Blend"].default_value = 0.34
+    irid_boost = nodes_m.new("ShaderNodeHueSaturation")
+    irid_boost.inputs["Hue"].default_value = 0.495
+    irid_boost.inputs["Saturation"].default_value = 1.15
+    irid_boost.inputs["Value"].default_value = 1.32
+    links_m.new(hsv_m.outputs["Color"], irid_boost.inputs["Color"])
 
-    outer_base = common.mix_color(nodes_m, links_m, 0.54, tex_contrast.outputs["Color"], irid_col.outputs[2])
-    # High-contrast midnight-indigo/black leopard-reticulated blotches cutting boldly across outer folds!
-    vein_mask = common.add_color_ramp(nodes_m, [(0.38, (0.04, 0.04, 0.04, 1.0)), (0.56, (1.0, 1.0, 1.0, 1.0))])
-    links_m.new(n_retic.outputs["Fac"], vein_mask.inputs["Fac"])
-    outer_veined = common.mix_color(nodes_m, links_m, 0.88, outer_base.outputs[2], vein_mask.outputs["Color"], blend_type="MULTIPLY")
+    irid_fac = nodes_m.new("ShaderNodeMath")
+    irid_fac.operation = "MULTIPLY"
+    links_m.new(lw.outputs["Facing"], irid_fac.inputs[0])
+    links_m.new(irid_mask.outputs["Color"], irid_fac.inputs[1])
+    irid_fac_s = nodes_m.new("ShaderNodeMath")
+    irid_fac_s.operation = "MULTIPLY"
+    irid_fac_s.inputs[1].default_value = 0.50
+    links_m.new(irid_fac.outputs["Value"], irid_fac_s.inputs[0])
 
-    # Bright electric-cyan beaded ocelli concentrated along outer scalloped margin
-    math_oc = nodes_m.new("ShaderNodeMath")
-    math_oc.operation = "MULTIPLY"
-    links_m.new(ocelli_ramp.outputs["Color"], math_oc.inputs[0])
-    links_m.new(attr_rim.outputs["Fac"], math_oc.inputs[1])
-    math_oc_s = nodes_m.new("ShaderNodeMath")
-    math_oc_s.operation = "MULTIPLY"
-    math_oc_s.inputs[1].default_value = 0.64
-    links_m.new(math_oc.outputs["Value"], math_oc_s.inputs[0])
-    outer_spotted = common.mix_color(nodes_m, links_m, math_oc_s.outputs["Value"], outer_veined.outputs[2], (0.14, 0.82, 1.00, 1.0))
-
-    # Blend smoothly from dark velvet olive-indigo inner throat -> high-contrast cobalt/cyan outer margins!
-    mix_center_rim = common.mix_color(nodes_m, links_m, attr_rim.outputs["Fac"], inner_mantle.outputs[2], outer_spotted.outputs[2])
+    mantle_irid = common.mix_color(nodes_m, links_m, irid_fac_s.outputs["Value"], hsv_m.outputs["Color"], irid_boost.outputs["Color"])
 
     ao_m = nodes_m.new("ShaderNodeAmbientOcclusion")
-    ao_m.samples = 14
-    ao_m.inputs["Distance"].default_value = 0.085
-    ao_mramp = common.add_color_ramp(nodes_m, [(0.16, (0.10, 0.08, 0.16, 1.0)), (0.84, (1.0, 1.0, 1.0, 1.0))])
+    ao_m.samples = 16
+    ao_m.inputs["Distance"].default_value = 0.068
+    ao_mramp = common.add_color_ramp(nodes_m, [(0.14, (0.20, 0.10, 0.28, 1.0)), (0.82, (1.0, 1.0, 1.0, 1.0))])
     links_m.new(ao_m.outputs["AO"], ao_mramp.inputs["Fac"])
-    mix_mao = common.mix_color(nodes_m, links_m, 0.80, mix_center_rim.outputs[2], ao_mramp.outputs["Color"], blend_type="MULTIPLY")
+    mix_mao = common.mix_color(nodes_m, links_m, 0.78, mantle_irid.outputs[2], ao_mramp.outputs["Color"], blend_type="MULTIPLY")
 
-    mix_siphon = common.mix_color(nodes_m, links_m, attr_siphon.outputs["Fac"], mix_mao.outputs[2], (0.003, 0.005, 0.018, 1.0))
+    # Delicate crisp pale-cyan/white beaded fringe strictly on the thin incurrent slit edge (matching Ref 1!)
+    lip_scale = nodes_m.new("ShaderNodeMath")
+    lip_scale.operation = "MULTIPLY"
+    lip_scale.inputs[1].default_value = 0.68
+    links_m.new(attr_slip.outputs["Fac"], lip_scale.inputs[0])
+    mix_lip = common.mix_color(nodes_m, links_m, lip_scale.outputs["Value"], mix_mao.outputs[2], (0.50, 0.84, 1.00, 1.0))
+
+    mix_siphon = common.mix_color(nodes_m, links_m, attr_siphon.outputs["Fac"], mix_lip.outputs[2], (0.004, 0.006, 0.024, 1.0))
     links_m.new(mix_siphon.outputs[2], bsdf_m.inputs["Base Color"])
 
-    # Narrow bright electric-cyan margin + ocelli biofluorescence (keeps dark leopard blotches velvety black-indigo!)
+    # Subtle actinic biofluorescence strictly on electric-cyan iridophores, ocelli halos & thin rim hairline!
     if "Emission Color" in bsdf_m.inputs:
-        bsdf_m.inputs["Emission Color"].default_value = (0.06, 0.66, 1.00, 1.0)
-        edge_em_ramp = common.add_color_ramp(nodes_m, [(0.84, (0.0, 0.0, 0.0, 1.0)), (0.98, (1.0, 1.0, 1.0, 1.0))])
-        links_m.new(attr_rim.outputs["Fac"], edge_em_ramp.inputs["Fac"])
-        em_comb = nodes_m.new("ShaderNodeMath")
-        em_comb.operation = "MAXIMUM"
-        links_m.new(edge_em_ramp.outputs["Color"], em_comb.inputs[0])
-        links_m.new(math_oc.outputs["Value"], em_comb.inputs[1])
-        math_em_m = nodes_m.new("ShaderNodeMath")
-        math_em_m.operation = "MULTIPLY"
-        math_em_m.inputs[1].default_value = 0.11
-        links_m.new(em_comb.outputs["Value"], math_em_m.inputs[0])
-        links_m.new(math_em_m.outputs["Value"], bsdf_m.inputs["Emission Strength"])
+        links_m.new(mix_siphon.outputs[2], bsdf_m.inputs["Emission Color"])
+        em_rim = nodes_m.new("ShaderNodeMath")
+        em_rim.operation = "MAXIMUM"
+        links_m.new(irid_mask.outputs["Color"], em_rim.inputs[0])
+        links_m.new(lip_scale.outputs["Value"], em_rim.inputs[1])
+        em_rim2 = nodes_m.new("ShaderNodeMath")
+        em_rim2.operation = "MAXIMUM"
+        links_m.new(em_rim.outputs["Value"], em_rim2.inputs[0])
+        links_m.new(attr_rim.outputs["Fac"], em_rim2.inputs[1])
+        em_str = nodes_m.new("ShaderNodeMath")
+        em_str.operation = "MULTIPLY"
+        em_str.inputs[1].default_value = 0.085
+        links_m.new(em_rim2.outputs["Value"], em_str.inputs[0])
+        links_m.new(em_str.outputs["Value"], bsdf_m.inputs["Emission Strength"])
 
-    # Velvety-wet submerged mantle (kills powdery denim Sheen 0.54 -> 0.08, Roughness 0.26..0.44 modulated!)
+    tc_m = nodes_m.new("ShaderNodeTexCoord")
+    n_micro = nodes_m.new("ShaderNodeTexNoise")
+    n_micro.inputs["Scale"].default_value = 260.0
+    n_micro.inputs["Detail"].default_value = 7.0
+    n_micro.inputs["Roughness"].default_value = 0.62
+    links_m.new(tc_m.outputs["Object"], n_micro.inputs["Vector"])
+
     m_rough = nodes_m.new("ShaderNodeMapRange")
     m_rough.clamp = True
-    m_rough.inputs["From Min"].default_value = 0.20
-    m_rough.inputs["From Max"].default_value = 0.80
-    m_rough.inputs["To Min"].default_value = 0.26
+    m_rough.inputs["From Min"].default_value = 0.18
+    m_rough.inputs["From Max"].default_value = 0.85
+    m_rough.inputs["To Min"].default_value = 0.25
     m_rough.inputs["To Max"].default_value = 0.44
-    links_m.new(n_wrinkle.outputs["Fac"], m_rough.inputs["Value"])
+    links_m.new(tex_bump.outputs["Color"], m_rough.inputs["Value"])
     links_m.new(m_rough.outputs["Result"], bsdf_m.inputs["Roughness"])
 
     common.set_input(bsdf_m, "IOR", 1.09)
     common.set_input(bsdf_m, "Specular IOR Level", 0.16)
-    common.set_input(bsdf_m, "Subsurface Weight", 0.18)
-    common.set_input(bsdf_m, "Subsurface Scale", 0.007)
-    common.set_input(bsdf_m, "Sheen Weight", 0.08)
-    common.set_input(bsdf_m, "Sheen Roughness", 0.50)
-    common.set_input(bsdf_m, "Coat Weight", 0.0)
-    common.set_input(bsdf_m, "Coat Roughness", 0.5)
+    common.set_input(bsdf_m, "Subsurface Weight", 0.20)
+    common.set_input(bsdf_m, "Subsurface Scale", 0.0050)
+    common.set_input(bsdf_m, "Sheen Weight", 0.05)
+    common.set_input(bsdf_m, "Sheen Roughness", 0.48)
+    common.set_input(bsdf_m, "Coat Weight", 0.04)
+    common.set_input(bsdf_m, "Coat Roughness", 0.30)
 
-    # Fine velvety biological wrinkle micro-bump
-    mix_mbmp = common.mix_color(nodes_m, links_m, 0.50, n_wrinkle.outputs["Fac"], tex_bump.outputs["Color"])
+    mix_mbmp = common.mix_color(nodes_m, links_m, 0.20, tex_bump.outputs["Color"], n_micro.outputs["Fac"])
     bump_m = nodes_m.new("ShaderNodeBump")
-    bump_m.inputs["Strength"].default_value = 0.34
-    bump_m.inputs["Distance"].default_value = 0.0035
+    bump_m.inputs["Strength"].default_value = 0.36
+    bump_m.inputs["Distance"].default_value = 0.0026
     links_m.new(mix_mbmp.outputs[2], bump_m.inputs["Height"])
     links_m.new(bump_m.outputs["Normal"], bsdf_m.inputs["Normal"])
 
@@ -816,7 +1018,7 @@ def build_tridacna_clam(rock_obj: bpy.types.Object, col: bpy.types.Collection) -
         clam.data.uv_layers[0].active = True
         clam.data.uv_layers[0].active_render = True
     clam.location = origin
-    clam.rotation_euler = Euler((math.radians(13.0), math.radians(-3.0), math.radians(-10.0)), "XYZ")
+    clam.rotation_euler = Euler((math.radians(17.5), math.radians(-2.5), math.radians(-11.0)), "XYZ")
     return clam
 
 

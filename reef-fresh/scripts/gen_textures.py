@@ -232,9 +232,157 @@ def generate_caustics_gobo(size: int = 1024) -> None:
     )
 
 
+def generate_tridacna_shell(size: int = 1024) -> None:
+    """
+    Horizontally seamless 1024x1024 weathered calcified Tridacna maxima shell texture & height map:
+    - u in [0, 1] wraps horizontally along the valve perimeter (periodic).
+    - v in [0, 1] runs vertically from bottom hinge/umbo (v=0) up to fluted scalloped shell rim (v=1).
+    Combines crisp overlapping papery horizontal growth lamellae, flaky parchment-ivory scute crests,
+    deep warm umber/walnut crevices, subtle olive-algae patina, and real calcareous mineral micro-grain.
+    """
+    u_1d = np.linspace(0.0, 1.0, size, endpoint=False, dtype=np.float32)
+    v_1d = np.linspace(0.0, 1.0, size, dtype=np.float32)
+    u, v = np.meshgrid(u_1d, v_1d)
+    # Periodic horizontal coordinates (cos/sin) so left & right edges match identically!
+    ang = u * 2.0 * np.pi
+    cx, sx = np.cos(ang), np.sin(ang)
+
+    def periodic_fbm(freq_u: float, freq_v: float, seed: int, octaves: int = 4) -> np.ndarray:
+        r = np.random.default_rng(seed)
+        acc = np.zeros((size, size), dtype=np.float32)
+        amp = 0.5
+        fu, fv = freq_u, freq_v
+        for _ in range(octaves):
+            k = max(1, int(round(fu)))
+            p1, p2, p3 = r.uniform(0, 2 * np.pi, 3)
+            a_u = u * 2.0 * np.pi * k
+            a_v = v * 2.0 * np.pi * fv
+            acc += amp * np.sin(a_u + p1 + 0.65 * np.sin(a_v + p2))
+            acc += 0.55 * amp * np.cos(a_v + p3 + 0.55 * np.cos(a_u * 2.0 + p1))
+            fu *= 2.0
+            fv *= 1.93
+            amp *= 0.54
+        return (acc - acc.min()) / (acc.max() - acc.min() + 1e-8)
+
+    # Pull real photographic calcareous mineral micro-pitting if available
+    mineral = None
+    rock_bump_path = os.path.join(common.TEXTURES_DIR, "tex_liverock_coralline_bump.png")
+    if os.path.exists(rock_bump_path):
+        rimg = bpy.data.images.load(rock_bump_path, check_existing=False)
+        rw, rh = rimg.size
+        buf = np.empty(rw * rh * 4, dtype=np.float32)
+        rimg.pixels.foreach_get(buf)
+        rarr = np.flipud(buf.reshape((rh, rw, 4)))[..., 0]
+        bpy.data.images.remove(rimg)
+        yi = (np.linspace(0, rh - 1, size)).astype(np.int32)
+        xi = (np.linspace(0, rw - 1, size)).astype(np.int32)
+        raw_min = rarr[yi[:, None], xi[None, :]]
+        # Make horizontally periodic via smooth cosine crossfade over 96px
+        roll = np.roll(raw_min, size // 2, axis=1)
+        blend = 0.5 - 0.5 * np.cos(u * 2.0 * np.pi)
+        mineral = raw_min * blend + roll * (1.0 - blend)
+    else:
+        mineral = periodic_fbm(18.0, 24.0, seed=811, octaves=4)
+
+    warp_coarse = periodic_fbm(3.0, 3.5, seed=801, octaves=3) - 0.5
+    warp_med = periodic_fbm(7.0, 8.0, seed=802, octaves=4) - 0.5
+    warp_fine = periodic_fbm(19.0, 26.0, seed=803, octaves=3) - 0.5
+    # Fine vertical calcareous growth ribs/striae running from hinge to rim
+    vert_striae = 0.5 + 0.5 * np.sin(u * 2.0 * np.pi * 68.0 + warp_med * 3.2)
+    vert_striae2 = 0.5 + 0.5 * np.sin(u * 2.0 * np.pi * 145.0 + warp_fine * 2.4)
+    striae = 0.62 * vert_striae + 0.38 * vert_striae2
+
+    # Organic wavy horizontal growth-lamella coordinate (v_org)
+    # Note: image row 0 is TOP (v_img=0 -> rim, v_img=1 -> base) OR wait:
+    # Blender UV v=0 is BOTTOM of image (row = size-1) and v=1 is TOP of image (row = 0)!
+    # Because save_rgba_image flips vertically (flipud), row 0 -> v=1 (top/rim), row size-1 -> v=0 (bottom/hinge).
+    v_up = 1.0 - v  # 0 at bottom (hinge), 1 at top (rim)
+    v_w = v_up + 0.022 * warp_coarse + 0.011 * warp_med + 0.004 * warp_fine
+
+    # 1. Major overlapping papery calcified scute tiers (~9 stepped horizontal ledges with sharp sawtooth overhang!)
+    phase_maj = (v_w * 9.0) % 1.0
+    # Asymmetric papery scale profile: rises gradually to crisp overhanging rim at phase=0.84, drops sharply into dark crevice!
+    maj_lip = np.where(phase_maj < 0.84, (phase_maj / 0.84) ** 2.1, np.clip((1.0 - phase_maj) / 0.16, 0.0, 1.0) ** 0.55)
+    # Sharp thin bright papery crest line right at phase ≈ 0.82..0.88
+    maj_crest = np.exp(-(((phase_maj - 0.84) / 0.055) ** 2))
+    # Deep shadowed undercut groove right above/behind each scute lip (phase 0.90..1.00 & 0.00..0.14)
+    maj_crevice = np.exp(-(((np.minimum(phase_maj, 1.0 - phase_maj)) / 0.11) ** 2))
+    # Organic weathering chips along scute edges so rows aren't ruler-straight
+    chip_mask = np.clip(0.55 + 0.90 * warp_med + 0.45 * warp_fine, 0.20, 1.0)
+    maj_lip *= chip_mask
+    maj_crest *= chip_mask
+
+    # 2. Dense fine concentric papery growth lamellae (~34 crisp thin horizontal ripples!)
+    phase_fine = (v_w * 34.0 + 0.18 * warp_med) % 1.0
+    fine_lip = np.where(phase_fine < 0.78, (phase_fine / 0.78) ** 1.6, np.clip((1.0 - phase_fine) / 0.22, 0.0, 1.0))
+    fine_crest = np.exp(-(((phase_fine - 0.78) / 0.08) ** 2))
+    fine_crevice = np.exp(-(((np.minimum(phase_fine, 1.0 - phase_fine)) / 0.14) ** 2))
+
+    # Combined calcified surface height (used for both pixel-locked 3D displacement & sharp bump!)
+    height = (
+        0.48 * maj_lip
+        + 0.24 * fine_lip
+        + 0.14 * striae
+        + 0.14 * mineral
+        - 0.24 * maj_crevice
+        - 0.09 * fine_crevice
+    )
+    lo, hi = np.percentile(height, [2.0, 98.5])
+    height = np.clip((height - lo) / max(hi - lo, 1e-4), 0.0, 1.0)
+
+    # Rich natural weathered reef Tridacna shell palette (matching Ref 2!):
+    # - Deep walnut-umber & olive-brown undercut grooves
+    # - Warm weathered golden-taupe / sandy-ochre calcified walls
+    # - Crisp flaky parchment-ivory / warm cream-white papery scute lips!
+    col_crevice = np.array([0.085, 0.062, 0.032], dtype=np.float32)
+    col_olive = np.array([0.145, 0.125, 0.068], dtype=np.float32)
+    col_wall = np.array([0.385, 0.305, 0.195], dtype=np.float32)
+    col_ivory = np.array([0.780, 0.705, 0.560], dtype=np.float32)
+    col_chalk = np.array([0.890, 0.840, 0.735], dtype=np.float32)
+
+    # Organic weathered algae/reef-patina patches across the shell wall
+    algae_patch = np.clip((periodic_fbm(5.0, 5.0, seed=807, octaves=3) - 0.42) / 0.36, 0.0, 1.0)
+    base_wall = col_wall * (1.0 - 0.48 * algae_patch[..., None]) + col_olive * (0.48 * algae_patch[..., None])
+
+    # Layer from dark crevice -> weathered wall -> raised papery lamellae -> razor-bright chalky ivory rims!
+    rgb = base_wall * (0.72 + 0.42 * mineral[..., None]) * (0.88 + 0.22 * striae[..., None])
+
+    # Fine lamellae ridges brighten slightly toward parchment
+    f_fac = np.clip(fine_crest * 0.52 + fine_lip * 0.18, 0.0, 0.75)[..., None]
+    rgb = rgb * (1.0 - f_fac) + col_ivory * f_fac
+
+    # Major scute lips catch bright chalky ivory-cream
+    m_fac = np.clip(maj_crest * 0.85 + maj_lip * 0.28, 0.0, 0.92)[..., None]
+    rgb = rgb * (1.0 - m_fac) + col_chalk * m_fac
+
+    # Deep dark warm-umber crevices under every major & fine overhang
+    c_fac = np.clip(maj_crevice * 0.88 + fine_crevice * 0.38, 0.0, 0.92)[..., None]
+    rgb = rgb * (1.0 - c_fac) + col_crevice * c_fac
+
+    # Subtle vertical weathering streaks (slight sandy brightness near base hinge, warmer weathered upper rim)
+    rgb *= (0.86 + 0.20 * v_up[..., None])
+
+    rgba = np.concatenate([np.clip(rgb, 0.0, 1.0), np.ones((size, size, 1), dtype=np.float32)], axis=-1)
+    save_rgba_image(
+        "tex_tridacna_shell.png",
+        rgba,
+        os.path.join(common.TEXTURES_DIR, "tex_tridacna_shell.png"),
+        colorspace="sRGB",
+    )
+
+    bump_rgba = np.stack([height, height, height, np.ones_like(height)], axis=-1)
+    save_rgba_image(
+        "tex_tridacna_shell_bump.png",
+        bump_rgba,
+        os.path.join(common.TEXTURES_DIR, "tex_tridacna_shell_bump.png"),
+        colorspace="Non-Color",
+    )
+
+
 def main() -> None:
     common.ensure_dirs()
     generate_tridacna_mantle()
+    generate_tridacna_shell()
     generate_acan_polyp_albedo()
     generate_caustics_gobo()
 
