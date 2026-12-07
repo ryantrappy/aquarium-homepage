@@ -1,0 +1,635 @@
+import * as THREE from 'three'
+import reefFreshManifest from '../assets/reef-fresh/manifest.json'
+import { getSpeciesBehaviorProfile, SPECIES_BEHAVIOR_IDS, type HabitatAnchor } from '../../lib/fish-behavior'
+import type { AxisAlignedBox, HabitatAnchorLocation, MaxAbsXAtDepth, Vec3 } from '../../simulation/habitat-navigation'
+import type { CapsuleClearanceQuery } from '../../simulation/mesh-navigation'
+import type { RockFootprint } from './aragonite-sand'
+import { applyCaustics, type Caustics } from './caustics'
+import { evaluateTieredVerticalDepthRange, isSafeFishPosition } from './fish-spawn'
+import { SAND_BURROW_WORLD_Y_M, type AssembledCoralBinding } from './reef-assembly'
+import { MESH_NAVIGATION_COLLISION_RADIUS_M, MESH_NAVIGATION_MOVEMENT_BUDGET, type ReefMeshIslandInput } from './reef-mesh-navigation'
+
+export const REEF_FRESH_ISLAND_ID = 'reef-fresh-arch'
+export const REEF_FRESH_HOST_ANEMONE_ID = 'coral_14_anemone_goniopora_rightfront'
+
+export type ReefFreshQuality = 'standard' | 'medium' | 'max'
+
+/**
+ * Resolves the `?reefQuality=` opt-in query parameter (works in both dev and production):
+ * - `standard` (default): ~31 MB Draco+WebP pack
+ * - `medium` (alias `high`): 72k-tri 4K WebP rock + 100% zero-decimation Draco+WebP corals (~45 MB loaded)
+ * - `max`: 72k-tri 4K lossless PNG rock + 100% uncompressed float32/PNG master corals (~225 MB)
+ */
+export function resolveReefFreshQuality(search: string | undefined): ReefFreshQuality {
+  if (!search) return 'standard'
+  const raw = new URLSearchParams(search).get('reefQuality')?.trim().toLowerCase()
+  if (raw === 'max') return 'max'
+  if (raw === 'medium' || raw === 'high') return 'medium'
+  return 'standard'
+}
+
+export type ReefFreshMotionType =
+  | 'static'
+  | 'tentacle_sway'
+  | 'zoa_flutter'
+  | 'mantle_ripple'
+  | 'flesh_pulse'
+  | 'polyp_shimmer'
+
+export type ReefFreshCoralMotionSpec = Readonly<{
+  type: ReefFreshMotionType
+  enabled: boolean
+  uv_channel?: string
+  amplitude_m?: number
+  speed?: number
+  wave_freq?: number
+  vertical_ratio?: number
+  flex_power?: number
+}>
+
+export type ReefFreshCoralManifestEntry = Readonly<{
+  id: string
+  name: string
+  category: string
+  glb_path: string
+  bytes: number
+  triangles: number
+  vertices: number
+  decimate_ratio: number
+  shading_mode: string
+  motion: ReefFreshCoralMotionSpec
+  reef_world_pivot_blender: readonly [number, number, number]
+  reef_local_pivot_three: readonly [number, number, number]
+  dimensions_three: readonly [number, number, number]
+  attributes: readonly string[]
+}>
+
+export type ReefFreshLayoutTransform = Readonly<{
+  scale: number
+  origin: Readonly<Vec3>
+}>
+
+export const REEF_FRESH_MANIFEST = reefFreshManifest
+
+export const REEF_FRESH_CORAL_ENTRIES: readonly ReefFreshCoralManifestEntry[] = Object.freeze(
+  reefFreshManifest.corals as unknown as ReefFreshCoralManifestEntry[],
+)
+
+export const REEF_FRESH_LIVEROCK_URL = new URL('../assets/reef-fresh/reef-fresh-liverock.glb', import.meta.url).href
+export const REEF_FRESH_RUBBLE_URL = new URL('../assets/reef-fresh/reef-fresh-rubble.glb', import.meta.url).href
+
+export type ReefFreshAssetUrlSet = Readonly<{
+  liverock: string
+  rubble: string
+  corals: Readonly<Record<string, string>>
+}>
+
+export const REEF_FRESH_CORAL_URLS: Readonly<Record<string, string>> = Object.freeze({
+  coral_01_acropora_staghorn_left: new URL('../assets/reef-fresh/corals/Coral_01_Acropora_Staghorn_Left.glb', import.meta.url).href,
+  coral_02_acropora_farleft_rose: new URL('../assets/reef-fresh/corals/Coral_02_Acropora_FarLeft_Rose.glb', import.meta.url).href,
+  coral_03_montipora_plate_left: new URL('../assets/reef-fresh/corals/Coral_03_Montipora_Plate_Left.glb', import.meta.url).href,
+  coral_04_torch_euphyllia_left: new URL('../assets/reef-fresh/corals/Coral_04_Torch_Euphyllia_Left.glb', import.meta.url).href,
+  coral_05_hammer_lps_leftfront: new URL('../assets/reef-fresh/corals/Coral_05_Hammer_LPS_LeftFront.glb', import.meta.url).href,
+  coral_06_acanthastrea_cluster: new URL('../assets/reef-fresh/corals/Coral_06_Acanthastrea_Cluster.glb', import.meta.url).href,
+  coral_07_acropora_smallgreen_leftmid: new URL('../assets/reef-fresh/corals/Coral_07_Acropora_SmallGreen_LeftMid.glb', import.meta.url).href,
+  coral_08_zoanthids_upperleft: new URL('../assets/reef-fresh/corals/Coral_08_Zoanthids_UpperLeft.glb', import.meta.url).href,
+  coral_09_zoanthids_leftarchshoulder: new URL('../assets/reef-fresh/corals/Coral_09_Zoanthids_LeftArchShoulder.glb', import.meta.url).href,
+  coral_10_smallbranching_backleftarch: new URL('../assets/reef-fresh/corals/Coral_10_SmallBranching_BackLeftArch.glb', import.meta.url).href,
+  coral_11_zoanthids_archcrest: new URL('../assets/reef-fresh/corals/Coral_11_Zoanthids_ArchCrest.glb', import.meta.url).href,
+  coral_12_acropora_purple_midright: new URL('../assets/reef-fresh/corals/Coral_12_Acropora_Purple_MidRight.glb', import.meta.url).href,
+  coral_13_green_cushion_rightmid: new URL('../assets/reef-fresh/corals/Coral_13_Green_Cushion_RightMid.glb', import.meta.url).href,
+  coral_14_anemone_goniopora_rightfront: new URL('../assets/reef-fresh/corals/Coral_14_Anemone_Goniopora_RightFront.glb', import.meta.url).href,
+  coral_15_acropora_bush_righttop: new URL('../assets/reef-fresh/corals/Coral_15_Acropora_Bush_RightTop.glb', import.meta.url).href,
+  coral_16_zoanthids_rightlow: new URL('../assets/reef-fresh/corals/Coral_16_Zoanthids_RightLow.glb', import.meta.url).href,
+  coral_17_tridacna_clam_rightfront: new URL('../assets/reef-fresh/corals/Coral_17_Tridacna_Clam_RightFront.glb', import.meta.url).href,
+  coral_18_acropora_farright_violet: new URL('../assets/reef-fresh/corals/Coral_18_Acropora_FarRight_Violet.glb', import.meta.url).href,
+  coral_19_zoanthids_farleftmid: new URL('../assets/reef-fresh/corals/Coral_19_Zoanthids_FarLeftMid.glb', import.meta.url).href,
+})
+
+/** Coral IDs that were decimated in `standard` and receive 100% zero-decimation Draco+WebP upgrades in `medium`/`high`. */
+export const REEF_FRESH_MEDIUM_UPGRADED_CORAL_IDS: ReadonlySet<string> = new Set(
+  REEF_FRESH_CORAL_ENTRIES.filter(entry => entry.decimate_ratio < 0.999).map(entry => entry.id),
+)
+
+/**
+ * Resolves the asset URLs for the requested quality tier.
+ * - `standard` uses the Vite-bundled Draco+WebP pack (~31 MB).
+ * - `medium` (alias `high`) serves the 4K WebP live rock + 10 zero-decimation Draco+WebP coral upgrades
+ *   from `public/reef-fresh-medium/` while reusing the 9 already-100%-geometry standard corals.
+ * - `max` serves the lossless zero-decimation PNG + 4K live-rock pack from `public/reef-fresh-hq/`.
+ * Normal visitors never download medium or max assets unless `?reefQuality=` is explicitly passed.
+ */
+export function reefFreshAssetUrls(quality: ReefFreshQuality, baseUrl = '/'): ReefFreshAssetUrlSet {
+  if (quality === 'standard') {
+    return Object.freeze({
+      liverock: REEF_FRESH_LIVEROCK_URL,
+      rubble: REEF_FRESH_RUBBLE_URL,
+      corals: REEF_FRESH_CORAL_URLS,
+    })
+  }
+  const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
+  if (quality === 'medium') {
+    const medRoot = `${normalizedBase}reef-fresh-medium/`
+    const corals: Record<string, string> = {}
+    for (const entry of REEF_FRESH_CORAL_ENTRIES) {
+      corals[entry.id] = REEF_FRESH_MEDIUM_UPGRADED_CORAL_IDS.has(entry.id)
+        ? `${medRoot}corals/${entry.name}.glb`
+        : REEF_FRESH_CORAL_URLS[entry.id]!
+    }
+    return Object.freeze({
+      liverock: `${medRoot}reef-fresh-liverock-medium.glb`,
+      rubble: `${medRoot}reef-fresh-rubble-medium.glb`,
+      corals: Object.freeze(corals),
+    })
+  }
+  const hqRoot = `${normalizedBase}reef-fresh-hq/`
+  const corals: Record<string, string> = {}
+  for (const entry of REEF_FRESH_CORAL_ENTRIES) {
+    corals[entry.id] = `${hqRoot}corals/${entry.name}.glb`
+  }
+  return Object.freeze({
+    liverock: `${hqRoot}reef-fresh-liverock-hq.glb`,
+    rubble: `${hqRoot}reef-fresh-rubble-hq.glb`,
+    corals: Object.freeze(corals),
+  })
+}
+
+export const REEF_FRESH_WIDE_LAYOUT: ReefFreshLayoutTransform = Object.freeze({
+  scale: reefFreshManifest.wide_layout.scale,
+  origin: Object.freeze({
+    x: reefFreshManifest.wide_layout.origin[0],
+    y: reefFreshManifest.wide_layout.origin[1],
+    z: reefFreshManifest.wide_layout.origin[2],
+  }),
+})
+
+/** Narrow (portrait phone, halfWidth=2.3) fits cleanly inside the glass enclosure with zero side clipping. */
+export const REEF_FRESH_NARROW_LAYOUT: ReefFreshLayoutTransform = Object.freeze({
+  scale: 0.90,
+  origin: Object.freeze({ x: 0.0, y: -2.74, z: -1.75 }),
+})
+
+export function reefFreshLayoutForViewport(narrow: boolean): ReefFreshLayoutTransform {
+  return narrow ? REEF_FRESH_NARROW_LAYOUT : REEF_FRESH_WIDE_LAYOUT
+}
+
+export function reefFreshLocalToWorld(local: Vec3, narrow: boolean): Vec3 {
+  const { scale, origin } = reefFreshLayoutForViewport(narrow)
+  return {
+    x: origin.x + local.x * scale,
+    y: origin.y + local.y * scale,
+    z: origin.z + local.z * scale,
+  }
+}
+
+/** Substrate contact ellipses under the left pier, right pier, and clam/cave apron for aragonite sand AO & talus mounding. */
+export function reefFreshContactFootprints(narrow: boolean): readonly RockFootprint[] {
+  const { scale, origin } = reefFreshLayoutForViewport(narrow)
+  const localFootprints = [
+    { x: -1.28, z: 0.02, radiusX: 0.96, radiusZ: 0.56 },
+    { x: 1.24, z: -0.04, radiusX: 0.94, radiusZ: 0.58 },
+    { x: 1.32, z: 0.56, radiusX: 0.34, radiusZ: 0.28 },
+  ]
+  return Object.freeze(localFootprints.map(fp => Object.freeze({
+    x: origin.x + fp.x * scale,
+    z: origin.z + fp.z * scale,
+    radiusX: fp.radiusX * scale,
+    radiusZ: fp.radiusZ * scale,
+  })))
+}
+
+export type ReefFreshMotionController = {
+  update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean): void
+}
+
+const MOTION_MODE_INDEX: Readonly<Record<Exclude<ReefFreshMotionType, 'static'>, number>> = Object.freeze({
+  tentacle_sway: 0,
+  zoa_flutter: 1,
+  mantle_ripple: 2,
+  flesh_pulse: 3,
+  polyp_shimmer: 4,
+})
+
+/** Conservative upper-bound multiplier on motion.amplitude_m covering all 5 GLSL sway modes. */
+const REEF_FRESH_SWAY_MARGIN_MULTIPLIER = 1.75
+
+export function reefFreshSwayMarginM(motion: ReefFreshCoralMotionSpec): number {
+  if (!motion.enabled || motion.type === 'static') return 0
+  const amp = motion.amplitude_m ?? 0
+  return Number.isFinite(amp) && amp > 0 ? amp * REEF_FRESH_SWAY_MARGIN_MULTIPLIER : 0
+}
+
+/**
+ * Injects the unified TEXCOORD_1 (Three.js `uv1`) GPU vertex-shader sway into a coral
+ * MeshStandardMaterial and extends the mesh geometry's bounding sphere by the exact sway margin.
+ * Must be called BEFORE `applyCaustics(material, caustics)` so caustics chain on top of it cleanly.
+ */
+export function applyReefFreshCoralMotion(
+  mesh: THREE.Mesh,
+  motion: ReefFreshCoralMotionSpec,
+): ReefFreshMotionController | undefined {
+  const geometry = mesh.geometry
+  if (!geometry.boundingBox) geometry.computeBoundingBox()
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+
+  const margin = reefFreshSwayMarginM(motion)
+  // Record exact local sway margin for tight AABB collision in reef-mesh-navigation.ts
+  geometry.userData.reefFreshSwayMarginM = margin
+
+  if (margin > 0 && geometry.boundingSphere) {
+    const baseRadius = (geometry.userData.reefFreshBaseSphereRadius as number | undefined) ?? geometry.boundingSphere.radius
+    geometry.userData.reefFreshBaseSphereRadius = baseRadius
+    geometry.boundingSphere.radius = Math.max(geometry.boundingSphere.radius, baseRadius + margin)
+  }
+
+  if (!motion.enabled || motion.type === 'static' || margin <= 0) return undefined
+  if (!geometry.getAttribute('uv1')) return undefined
+
+  const modeIndex = MOTION_MODE_INDEX[motion.type]
+  const uniforms = {
+    uReefFreshTime: { value: 0 },
+    uReefFreshAmp: { value: motion.amplitude_m ?? 0.01 },
+    uReefFreshSpeed: { value: motion.speed ?? 1.0 },
+    uReefFreshFreq: { value: motion.wave_freq ?? 4.0 },
+    uReefFreshVertRatio: { value: motion.vertical_ratio ?? 0.35 },
+    uReefFreshFlexPow: { value: motion.flex_power ?? 1.6 },
+    uReefFreshMode: { value: modeIndex },
+  }
+
+  const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+  for (const material of materials) {
+    if (!(material instanceof THREE.MeshStandardMaterial)) continue
+    if (material.userData.reefFreshMotionApplied) continue
+
+    const prevCompile = material.onBeforeCompile
+    const prevKey = material.customProgramCacheKey
+    material.onBeforeCompile = (shader, renderer) => {
+      prevCompile.call(material, shader, renderer)
+      Object.assign(shader.uniforms, uniforms)
+      shader.vertexShader =
+        `#ifndef USE_UV1\nattribute vec2 uv1;\n#endif\n` +
+        `uniform float uReefFreshTime;\n` +
+        `uniform float uReefFreshAmp;\n` +
+        `uniform float uReefFreshSpeed;\n` +
+        `uniform float uReefFreshFreq;\n` +
+        `uniform float uReefFreshVertRatio;\n` +
+        `uniform float uReefFreshFlexPow;\n` +
+        `uniform float uReefFreshMode;\n` +
+        shader.vertexShader
+
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+float rfWeight = clamp(uv1.x, 0.0, 1.0);
+if (rfWeight > 0.0005 && uReefFreshAmp > 0.0) {
+  float rfFlex = pow(rfWeight, uReefFreshFlexPow);
+  float rfPhase = uv1.y * 6.2831853;
+  float rfT = uReefFreshTime * uReefFreshSpeed;
+  float rfWaveA = sin(rfT + rfPhase + transformed.x * uReefFreshFreq + transformed.z * (uReefFreshFreq * 0.65));
+  float rfWaveB = cos(rfT * 0.67 + rfPhase * 1.73 - transformed.z * (uReefFreshFreq * 0.85));
+  float rfGust  = 0.72 + 0.28 * sin(rfT * 0.38 + transformed.x * 1.4);
+  vec3 rfDelta = vec3(0.0);
+  if (uReefFreshMode < 0.5) {
+    float dx = (rfWaveA * 0.80 + rfWaveB * 0.35) * rfGust;
+    float dz = (rfWaveB * 0.65 - rfWaveA * 0.25) * rfGust;
+    float dy = sin(rfT * 0.85 + rfPhase * 1.3) * uReefFreshVertRatio - 0.22 * (dx * dx + dz * dz) * rfFlex;
+    rfDelta = vec3(dx, dy, dz) * (uReefFreshAmp * rfFlex);
+  } else if (uReefFreshMode < 1.5) {
+    vec2 rfRad = normalize(transformed.xz + vec2(1e-4, 0.0));
+    float flutter = sin(rfT * 1.35 + rfPhase * 2.0 + transformed.x * uReefFreshFreq);
+    float curl = cos(rfT * 0.92 + rfPhase * 1.4 - transformed.z * uReefFreshFreq);
+    rfDelta = vec3(
+      flutter * 0.75 + rfRad.x * curl * 0.35,
+      curl * uReefFreshVertRatio,
+      curl * 0.65 + rfRad.y * flutter * 0.35
+    ) * (uReefFreshAmp * rfFlex);
+  } else if (uReefFreshMode < 2.5) {
+    float ripple1 = sin(rfT * 1.15 - rfPhase * 2.0);
+    float ripple2 = sin(rfT * 0.78 + rfPhase * 3.0) * 0.45;
+    float breathe = sin(rfT * 0.42) * 0.30;
+    float combined = (ripple1 + ripple2 + breathe) * 0.72;
+    vec2 rfOut = normalize(transformed.xz + vec2(1e-4, 0.0));
+    rfDelta = vec3(
+      rfOut.x * combined * 0.65,
+      (ripple1 * 0.85 + breathe * 0.45) * uReefFreshVertRatio,
+      rfOut.y * combined * 0.65
+    ) * (uReefFreshAmp * rfFlex);
+  } else if (uReefFreshMode < 3.5) {
+    float pulse = sin(rfT + rfPhase) * 0.70 + sin(rfT * 0.55 + rfPhase * 1.6) * 0.30;
+    rfDelta = normalize(objectNormal + vec3(0.0, 0.15, 0.0)) * (uReefFreshAmp * rfFlex * pulse);
+  } else {
+    float shimA = sin(rfT * 1.45 + rfPhase * 2.5 + transformed.x * uReefFreshFreq);
+    float shimB = cos(rfT * 1.12 + rfPhase * 1.8 + transformed.z * uReefFreshFreq);
+    rfDelta = vec3(shimA * 0.85, shimB * uReefFreshVertRatio, shimB * 0.75) * (uReefFreshAmp * rfFlex);
+  }
+  transformed += rfDelta;
+}`,
+      )
+    }
+    material.customProgramCacheKey = () =>
+      `${typeof prevKey === 'function' ? prevKey.call(material) : 'default'}:reef-fresh-sway-${motion.type}-v1`
+    material.userData.reefFreshMotionApplied = true
+    material.needsUpdate = true
+  }
+
+  let frozenPhase = 0
+  return {
+    update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean) {
+      if (reducedMotion) {
+        uniforms.uReefFreshTime.value = 0
+        return
+      }
+      if (!paused && Number.isFinite(elapsedSeconds)) {
+        frozenPhase = elapsedSeconds
+      }
+      uniforms.uReefFreshTime.value = frozenPhase
+    },
+  }
+}
+
+export type ReefFreshAssemblyResult = {
+  reefGroup: THREE.Group
+  rubbleGroup?: THREE.Group
+  mountedCorals: AssembledCoralBinding[]
+  update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean): void
+  dispose(): void
+}
+
+function cloneObjectWithUniqueMaterials(source: THREE.Object3D): { root: THREE.Object3D; ownedMaterials: THREE.Material[] } {
+  const root = source.clone(true)
+  const ownedMaterials: THREE.Material[] = []
+  root.traverse(node => {
+    if (!(node instanceof THREE.Mesh)) return
+    if (Array.isArray(node.material)) {
+      const cloned = node.material.map(m => {
+        const copy = m.clone()
+        ownedMaterials.push(copy)
+        return copy
+      })
+      node.material = cloned
+    } else if (node.material) {
+      const copy = node.material.clone()
+      ownedMaterials.push(copy)
+      node.material = copy
+    }
+  })
+  return { root, ownedMaterials }
+}
+
+function applyMaterialAnisotropy(mat: THREE.MeshStandardMaterial, anisotropy: number): void {
+  if (!Number.isFinite(anisotropy) || anisotropy <= 1) return
+  for (const tex of [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.aoMap, mat.emissiveMap]) {
+    if (tex && tex.anisotropy < anisotropy) {
+      tex.anisotropy = anisotropy
+      tex.needsUpdate = true
+    }
+  }
+}
+
+/**
+ * Instantiates the scaled watertight reef-fresh arch live rock, decorative rubble apron,
+ * and all 19 standalone corals with GPU vertex-shader sway and world-space caustics.
+ */
+export function assembleReefFreshScene(options: {
+  liverockSource: THREE.Object3D
+  rubbleSource?: THREE.Object3D
+  coralSources: ReadonlyMap<string, THREE.Object3D>
+  narrow: boolean
+  caustics: Caustics
+  paused: boolean
+  reducedMotion: boolean
+  maxAnisotropy?: number
+}): ReefFreshAssemblyResult {
+  const { liverockSource, rubbleSource, coralSources, narrow, caustics, paused, reducedMotion, maxAnisotropy = 1 } = options
+  const layout = reefFreshLayoutForViewport(narrow)
+  const ownedMaterials: THREE.Material[] = []
+  const motionControllers: ReefFreshMotionController[] = []
+  const mountedCorals: AssembledCoralBinding[] = []
+
+  const reefGroup = new THREE.Group()
+  reefGroup.name = REEF_FRESH_ISLAND_ID
+  reefGroup.position.set(layout.origin.x, layout.origin.y, layout.origin.z)
+  reefGroup.scale.setScalar(layout.scale)
+
+  // 1. Watertight live rock arch + carved right-side eel cave
+  const rockClone = cloneObjectWithUniqueMaterials(liverockSource)
+  ownedMaterials.push(...rockClone.ownedMaterials)
+  rockClone.root.traverse(node => {
+    if (!(node instanceof THREE.Mesh)) return
+    node.name = 'reef_fresh_live_rock'
+    node.userData.reefPrimitive = { id: 'reef_fresh_live_rock', role: 'rock' }
+    node.castShadow = true
+    node.receiveShadow = true
+    for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
+      if (mat instanceof THREE.MeshStandardMaterial) {
+        mat.roughness = Math.max(mat.roughness, 0.65)
+        applyMaterialAnisotropy(mat, maxAnisotropy)
+        applyCaustics(mat, caustics)
+      }
+    }
+  })
+  reefGroup.add(rockClone.root)
+
+  // 2. All 19 standalone corals positioned at exact authored reef_local_pivot_three
+  for (const entry of REEF_FRESH_CORAL_ENTRIES) {
+    const source = coralSources.get(entry.id)
+    if (!source) continue
+    const coralRoot = new THREE.Group()
+    coralRoot.name = `reef_fresh_mount_${entry.id}`
+    const [rawPx, rawPy, rawPz] = entry.reef_local_pivot_three
+    // Gently tuck the Tridacna clam slightly left & back toward the anemone apron so the
+    // carved right-side snowflake moray eel cave stays 100% unobstructed from the front overview.
+    const [px, py, pz] = entry.id === 'coral_17_tridacna_clam_rightfront'
+      ? [rawPx - 0.10, rawPy, rawPz - 0.05]
+      : entry.id === 'coral_18_acropora_farright_violet'
+        ? [rawPx, rawPy + 0.025, rawPz]
+        : [rawPx, rawPy, rawPz]
+    coralRoot.position.set(px, py, pz)
+
+    const coralClone = cloneObjectWithUniqueMaterials(source)
+    ownedMaterials.push(...coralClone.ownedMaterials)
+    const isHostAnemone = entry.id === REEF_FRESH_HOST_ANEMONE_ID
+
+    coralClone.root.traverse(node => {
+      if (!(node instanceof THREE.Mesh)) return
+      node.castShadow = true
+      node.receiveShadow = true
+      // Enable tight local-box collision bounds in reef-mesh-navigation.ts so sphere cubes
+      // never encroach on the carved eel cave mouth or central arch swim-through tunnel!
+      node.userData.reefFreshTightBounds = true
+      if (isHostAnemone) {
+        node.userData.reefPrimitive = { id: 'anemone_tentacle_crown', role: 'coral-soft' }
+      } else {
+        node.userData.reefPrimitive = {
+          id: entry.id,
+          role: entry.motion.enabled ? 'coral-soft' : 'coral-rigid',
+        }
+      }
+
+      const controller = applyReefFreshCoralMotion(node, entry.motion)
+      if (controller) {
+        controller.update(0, paused, reducedMotion)
+        motionControllers.push(controller)
+      }
+
+      for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
+        if (mat instanceof THREE.MeshStandardMaterial) {
+          applyMaterialAnisotropy(mat, maxAnisotropy)
+          applyCaustics(mat, caustics)
+        }
+      }
+    })
+
+    coralRoot.add(coralClone.root)
+    reefGroup.add(coralRoot)
+    mountedCorals.push({
+      socketName: entry.id,
+      coralAssetId: entry.id,
+      root: coralRoot,
+      materialControllers: [],
+    })
+  }
+
+  // 3. Decorative porous rubble apron (separate group so it stays out of the watertight rock BVH)
+  let rubbleGroup: THREE.Group | undefined
+  if (rubbleSource) {
+    rubbleGroup = new THREE.Group()
+    rubbleGroup.name = 'reef_fresh_rubble_apron'
+    rubbleGroup.position.set(layout.origin.x, layout.origin.y, layout.origin.z)
+    rubbleGroup.scale.setScalar(layout.scale)
+    const rubbleClone = cloneObjectWithUniqueMaterials(rubbleSource)
+    ownedMaterials.push(...rubbleClone.ownedMaterials)
+    rubbleClone.root.traverse(node => {
+      if (!(node instanceof THREE.Mesh)) return
+      node.name = 'reef_fresh_rubble'
+      node.userData.reefPrimitive = { id: 'reef_fresh_rubble', role: 'rubble' }
+      node.castShadow = true
+      node.receiveShadow = true
+      for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
+        if (mat instanceof THREE.MeshStandardMaterial) {
+          mat.roughness = Math.max(mat.roughness, 0.72)
+          applyMaterialAnisotropy(mat, maxAnisotropy)
+          applyCaustics(mat, caustics)
+        }
+      }
+    })
+    rubbleGroup.add(rubbleClone.root)
+  }
+
+  reefGroup.updateWorldMatrix(true, true)
+  rubbleGroup?.updateWorldMatrix(true, true)
+
+  return {
+    reefGroup,
+    rubbleGroup,
+    mountedCorals,
+    update(elapsedSeconds: number, isPaused: boolean, isReducedMotion: boolean) {
+      for (const controller of motionControllers) {
+        controller.update(elapsedSeconds, isPaused, isReducedMotion)
+      }
+    },
+    dispose() {
+      for (const mat of ownedMaterials) mat.dispose()
+      ownedMaterials.length = 0
+      motionControllers.length = 0
+    },
+  }
+}
+
+const REEF_FRESH_BRANCH_CORAL_IDS = new Set([
+  'coral_01_acropora_staghorn_left',
+  'coral_02_acropora_farleft_rose',
+  'coral_12_acropora_purple_midright',
+  'coral_15_acropora_bush_righttop',
+  'coral_18_acropora_farright_violet',
+])
+
+const REEF_FRESH_LEDGE_CORAL_IDS = new Set([
+  'coral_03_montipora_plate_left',
+  'coral_11_zoanthids_archcrest',
+  'coral_13_green_cushion_rightmid',
+])
+
+const REEF_FRESH_FORAGE_CORAL_IDS = new Set([
+  'coral_05_hammer_lps_leftfront',
+  'coral_06_acanthastrea_cluster',
+  'coral_08_zoanthids_upperleft',
+  'coral_09_zoanthids_leftarchshoulder',
+  'coral_16_zoanthids_rightlow',
+  'coral_19_zoanthids_farleftmid',
+])
+
+/**
+ * Publishes collision-verified habitat anchors around the reef-fresh arch, branching SPS refuges,
+ * grazing terraces, foreground sand burrow, and rubble slope so every fish species finds natural cover.
+ */
+export function createReefFreshHabitatAnchors(
+  islands: readonly ReefMeshIslandInput[],
+  bounds: AxisAlignedBox,
+  maxAbsXAtDepth: MaxAbsXAtDepth | undefined,
+  query: CapsuleClearanceQuery,
+  narrow: boolean,
+): HabitatAnchorLocation[] {
+  const anchors: HabitatAnchorLocation[] = []
+  const radius = MESH_NAVIGATION_COLLISION_RADIUS_M
+  const inWater = (position: Vec3) => isSafeFishPosition(position, radius, bounds, [], maxAbsXAtDepth)
+
+  function addSite(id: string, types: readonly HabitatAnchor[], site: Vec3, offsets: readonly number[]) {
+    const compatible = types.map(anchor => ({
+      anchor,
+      compatibleSpecies: SPECIES_BEHAVIOR_IDS.filter(species => {
+        if (!getSpeciesBehaviorProfile(species)?.anchors.includes(anchor)) return false
+        const band = evaluateTieredVerticalDepthRange(species, bounds)?.worldYRange
+        return band && site.y >= band[0] && site.y <= band[1]
+      }),
+    })).filter(({ compatibleSpecies }) => compatibleSpecies.length)
+    if (!compatible.length) return
+    for (const offset of offsets) {
+      const position = { ...site, z: site.z + offset }
+      const approach = { ...position, z: position.z + 0.30 }
+      if (!inWater(position) || !inWater(approach)) continue
+      if (query(approach, position, radius, MESH_NAVIGATION_MOVEMENT_BUDGET).status !== 'clear') continue
+      for (const { anchor, compatibleSpecies } of compatible) {
+        anchors.push({ id: `${id}-${anchor}`, anchor, position, compatibleSpecies })
+      }
+      return
+    }
+  }
+
+  const box = new THREE.Box3()
+  const center = new THREE.Vector3()
+  for (const { islandId, mountedCorals } of islands) {
+    for (const { socketName, root } of mountedCorals) {
+      const isBranch = REEF_FRESH_BRANCH_CORAL_IDS.has(socketName)
+      const isLedge = REEF_FRESH_LEDGE_CORAL_IDS.has(socketName)
+      if (!isBranch && !isLedge && !REEF_FRESH_FORAGE_CORAL_IDS.has(socketName)) continue
+      root.updateWorldMatrix(true, true)
+      box.setFromObject(root)
+      if (box.isEmpty()) continue
+      box.getCenter(center)
+      const id = `${islandId}-${socketName}`
+      if (isBranch) {
+        addSite(id, ['branchingCoralShelter', 'branchingCoralRefuge', 'coralOutcrop'],
+          { x: center.x, y: center.y, z: box.max.z }, [0.12, 0.28, 0.46])
+      } else if (isLedge) {
+        addSite(id, ['foragingPatch', 'grazingSurface', 'rockPerch'],
+          { x: center.x, y: box.max.y + 0.14, z: box.max.z }, [0.10, 0.24, 0.40])
+      } else {
+        addSite(id, ['foragingPatch'], { x: center.x, y: center.y + 0.06, z: box.max.z }, [0.12, 0.28, 0.44])
+      }
+    }
+  }
+
+  // Central swim-through arch mouth, foreground sand burrow, and rubble slope derived from reef-fresh local space
+  const archLower = reefFreshLocalToWorld({ x: 0.10, y: 0.18, z: 0.45 }, narrow)
+  const archUpper = reefFreshLocalToWorld({ x: 0.10, y: 0.34, z: 0.45 }, narrow)
+  const sandBurrow = reefFreshLocalToWorld({ x: -1.10, y: 0.0, z: 0.90 }, narrow)
+  const rubbleSlope = reefFreshLocalToWorld({ x: 1.55, y: 0.58, z: 0.72 }, narrow)
+
+  addSite('reef-fresh-arch-lower', ['rockCrevice'], archLower, [0, 0.20, 0.40])
+  addSite('reef-fresh-arch-upper', ['rockCrevice'], archUpper, [0, 0.20, 0.40])
+  addSite('reef-fresh-sand-burrow', ['sandBurrowEntrance'], { x: sandBurrow.x, y: SAND_BURROW_WORLD_Y_M, z: Math.min(0.95, sandBurrow.z) }, [0, 0.16])
+  addSite('reef-fresh-rubble-slope', ['reefSlopeRubble'], rubbleSlope, [0, 0.18, 0.36])
+
+  return anchors
+}

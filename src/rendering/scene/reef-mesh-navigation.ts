@@ -323,7 +323,26 @@ function coralMeshBoxes(mountedCorals: readonly AssembledCoralBinding[], tight =
       if (!Number.isFinite(worldScale) || worldScale <= 0) return
       const bounds = new THREE.Box3(), vertex = new THREE.Vector3()
       const margin = measuredCoralShaderMargin(node.geometry)
-      if (!tight || margin === undefined) {
+      const useReefFreshTight = node.userData.reefFreshTightBounds === true && margin !== undefined
+      if (useReefFreshTight) {
+        if (!node.geometry.boundingBox) node.geometry.computeBoundingBox()
+        const localBox = node.geometry.boundingBox
+        if (!localBox || localBox.isEmpty()) return
+        for (const cx of [localBox.min.x, localBox.max.x]) {
+          for (const cy of [localBox.min.y, localBox.max.y]) {
+            for (const cz of [localBox.min.z, localBox.max.z]) {
+              vertex.set(cx, cy, cz).applyMatrix4(node.matrixWorld)
+              if (![vertex.x, vertex.y, vertex.z].every(Number.isFinite)) return
+              bounds.expandByPoint(vertex)
+            }
+          }
+        }
+        if (!Number.isFinite(margin) || margin < 0) return
+        const padding = new THREE.Vector3(Math.hypot(e[0], e[4], e[8]), Math.hypot(e[1], e[5], e[9]), Math.hypot(e[2], e[6], e[10]))
+          .multiplyScalar(Math.max(0, margin) + 1e-6)
+        if (![padding.x, padding.y, padding.z].every(Number.isFinite)) return
+        bounds.min.sub(padding); bounds.max.add(padding)
+      } else if (!tight || margin === undefined) {
         const center = sphere.center.clone().applyMatrix4(node.matrixWorld)
         bounds.setFromCenterAndSize(center, new THREE.Vector3().setScalar(2 * sphere.radius * worldScale))
       } else {

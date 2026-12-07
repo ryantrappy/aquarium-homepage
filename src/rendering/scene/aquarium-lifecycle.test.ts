@@ -56,6 +56,75 @@ vi.mock('three/addons/loaders/GLTFLoader.js', async () => {
   return { GLTFLoader: class {
     async loadAsync(url: string) {
       const root = new T.Group()
+      if (url.includes('reef-fresh-liverock-medium.glb')) {
+        state.reefLoads.push('reef-fresh-medium')
+        const mesh = new T.Mesh(new T.BoxGeometry(4.5, 0.8, 1.3), new T.MeshStandardMaterial())
+        mesh.name = 'reef_fresh_live_rock'
+        mesh.userData.reefPrimitive = { id: 'reef_fresh_live_rock', role: 'rock' }
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
+      if (url.includes('reef-fresh-rubble-medium.glb')) {
+        const mesh = new T.Mesh(new T.BoxGeometry(0.4, 0.1, 0.3), new T.MeshStandardMaterial())
+        mesh.name = 'reef_fresh_rubble'
+        mesh.userData.reefPrimitive = { id: 'reef_fresh_rubble', role: 'rubble' }
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
+      if (url.includes('reef-fresh-medium/corals/')) {
+        const geom = new T.BoxGeometry(0.3, 0.25, 0.3)
+        const count = geom.getAttribute('position').count
+        geom.setAttribute('uv1', new T.Float32BufferAttribute(new Float32Array(count * 2).fill(0.5), 2))
+        const mesh = new T.Mesh(geom, new T.MeshStandardMaterial())
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
+      if (url.includes('reef-fresh-liverock-hq.glb')) {
+        state.reefLoads.push('reef-fresh-hq')
+        const mesh = new T.Mesh(new T.BoxGeometry(4.5, 0.8, 1.3), new T.MeshStandardMaterial())
+        mesh.name = 'reef_fresh_live_rock'
+        mesh.userData.reefPrimitive = { id: 'reef_fresh_live_rock', role: 'rock' }
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
+      if (url.includes('reef-fresh-rubble-hq.glb')) {
+        const mesh = new T.Mesh(new T.BoxGeometry(0.4, 0.1, 0.3), new T.MeshStandardMaterial())
+        mesh.name = 'reef_fresh_rubble'
+        mesh.userData.reefPrimitive = { id: 'reef_fresh_rubble', role: 'rubble' }
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
+      if (url.includes('reef-fresh-hq/corals/')) {
+        const geom = new T.BoxGeometry(0.3, 0.25, 0.3)
+        const count = geom.getAttribute('position').count
+        geom.setAttribute('uv1', new T.Float32BufferAttribute(new Float32Array(count * 2).fill(0.5), 2))
+        const mesh = new T.Mesh(geom, new T.MeshStandardMaterial())
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
+      if (url.includes('reef-fresh-liverock.glb')) {
+        state.reefLoads.push('reef-fresh')
+        const mesh = new T.Mesh(new T.BoxGeometry(4.5, 0.8, 1.3), new T.MeshStandardMaterial())
+        mesh.name = 'reef_fresh_live_rock'
+        mesh.userData.reefPrimitive = { id: 'reef_fresh_live_rock', role: 'rock' }
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
+      if (url.includes('reef-fresh-rubble.glb')) {
+        const mesh = new T.Mesh(new T.BoxGeometry(0.4, 0.1, 0.3), new T.MeshStandardMaterial())
+        mesh.name = 'reef_fresh_rubble'
+        mesh.userData.reefPrimitive = { id: 'reef_fresh_rubble', role: 'rubble' }
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
+      if (url.includes('reef-fresh/corals/')) {
+        const geom = new T.BoxGeometry(0.3, 0.25, 0.3)
+        const count = geom.getAttribute('position').count
+        geom.setAttribute('uv1', new T.Float32BufferAttribute(new Float32Array(count * 2).fill(0.5), 2))
+        const mesh = new T.Mesh(geom, new T.MeshStandardMaterial())
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
       if (url.includes('reef-nsa-kit.glb')) {
         state.reefLoads.push('nsa')
         for (const name of Object.keys(NSA_ROCK_URLS)) {
@@ -505,7 +574,8 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(overlay.querySelector<HTMLAnchorElement>('a')?.href).toBe(goby.url + '/')
   })
 
-  it('loads the default legacy reef once and toggles wide/narrow islands cleanly across resizes while paused', async () => {
+  it('loads the legacy reef once when requested and toggles wide/narrow islands cleanly across resizes while paused', async () => {
+    window.history.replaceState({}, '', '/?reef=legacy')
     const services = [service('resize-link')]
     const resizeTo = (width: number) => {
       Object.defineProperty(host, 'clientWidth', { configurable: true, value: width })
@@ -547,6 +617,7 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
   })
 
   it('keeps the narrow reef and service links until newly required wide corals finish loading', async () => {
+    window.history.replaceState({}, '', '/?reef=legacy')
     const services = [service('narrow-link')]
     const wideCoral = 'reef-anemone-sunburst-bta'
     Object.defineProperty(host, 'clientWidth', { configurable: true, value: 402 })
@@ -578,6 +649,7 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
   })
 
   it('keeps the loaded reef when a wide-only coral fails and retries on a later resize', async () => {
+    window.history.replaceState({}, '', '/?reef=legacy')
     const services = [service('fallback-link')]
     const wideCoral = 'reef-anemone-sunburst-bta'
     Object.defineProperty(host, 'clientWidth', { configurable: true, value: 402 })
@@ -808,7 +880,7 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
   })
 
   it('fails closed on resize when a mounted coral has a nonfinite origin', async () => {
-    window.history.replaceState({}, '', '/?lookdev=1&seed=82')
+    window.history.replaceState({}, '', '/?lookdev=1&seed=82&reef=legacy')
     const services = [service('coral-origin-service')]
     await start(services)
     const bridge = window.__AQUARIUM_LOOKDEV__!
@@ -1582,5 +1654,19 @@ describe('camera zoom (AQ-62)', () => {
     section.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 900, clientY: 400, bubbles: true }))
     section.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, clientX: 900, clientY: 400, bubbles: true }))
     expect(controller.isZoomed()).toBe(false)
+  })
+
+  it('loads the max-quality reef-fresh-hq pack only when ?reefQuality=max is present', async () => {
+    window.history.replaceState({}, '', '/?reefQuality=max')
+    await start()
+    expect(state.reefLoads).toEqual(['reef-fresh-hq'])
+    expect(state.renderer!.pixelRatio).toBeLessThanOrEqual(2)
+  })
+
+  it('loads the medium/high 4K WebP + zero-decimation Draco pack on ?reefQuality=medium and ?reefQuality=high', async () => {
+    window.history.replaceState({}, '', '/?reefQuality=high')
+    await start()
+    expect(state.reefLoads).toEqual(['reef-fresh-medium'])
+    expect(state.renderer!.pixelRatio).toBeLessThanOrEqual(2)
   })
 })

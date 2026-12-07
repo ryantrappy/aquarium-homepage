@@ -1,5 +1,6 @@
 import type { Vec3 } from '../../simulation/habitat-navigation'
 import { fishBodyRadiusM, fishModelScale, SNOWFLAKE_MORAY_FOREBODY_BOUNDS, SNOWFLAKE_MORAY_HEAD_BONE_BIND_POSITION } from './fish-scale'
+import { REEF_FRESH_ISLAND_ID, REEF_FRESH_MANIFEST, reefFreshLocalToWorld } from './reef-fresh'
 import type { ReefPlacement } from './reef-layout'
 
 /** Fixed body-center point in the measured right-cave passage; the head reaches its visible mouth. */
@@ -49,6 +50,14 @@ function residenceFromRootPose(position: Vec3, yaw: number): MorayResidence {
 export function resolveNsaMorayResidence(narrow: boolean, readyIslandIds: ReadonlySet<string>): MorayResidence | undefined {
   if (narrow || !readyIslandIds.has('reef-nsa-encrusting-ledge') || !readyIslandIds.has('reef-nsa-bommie-mound')) return undefined
   return residenceFromRootPose({ x: 2.14, y: -2.41, z: -.33 }, -.72)
+}
+
+/** Carved blind right-cliff sea cave in the reef-fresh arch live rock (beside Tridacna clam, beneath violet Acropora). */
+export function resolveReefFreshMorayResidence(narrow: boolean, readyIslandIds: ReadonlySet<string>): MorayResidence | undefined {
+  if (narrow || !readyIslandIds.has(REEF_FRESH_ISLAND_ID)) return undefined
+  const [lx, ly, lz] = REEF_FRESH_MANIFEST.eel_cave.eel_root_three_local
+  const worldRoot = reefFreshLocalToWorld({ x: lx, y: ly, z: lz }, false)
+  return residenceFromRootPose(worldRoot, REEF_FRESH_MANIFEST.eel_cave.eel_yaw_three)
 }
 
 /** Runtime reef collider IDs are derived from the exact layout index. */

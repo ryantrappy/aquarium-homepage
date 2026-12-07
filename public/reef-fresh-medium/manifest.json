@@ -1,0 +1,216 @@
+{
+  "version": 1,
+  "quality": "medium",
+  "description": "Zero-decimation Draco+WebP corals + 72k-tri 4K WebP live rock (?reefQuality=medium or ?reefQuality=high)",
+  "liverock": {
+    "path": "reef-fresh-liverock-medium.glb",
+    "bytes": 8914132,
+    "sha256": "57b6279a9b86221d657676d4e5d92565a93cb08ed1068e42b1f47282c43c32c4",
+    "texture_res": 4096,
+    "image_format": "WEBP",
+    "watertight": {
+      "triangles": 71968,
+      "vertices": 35934,
+      "components": 1,
+      "boundaryEdges": 0,
+      "nonManifoldEdges": 0,
+      "nonManifoldVertices": 0,
+      "inconsistentEdges": 0,
+      "duplicateFaces": 0,
+      "degenerateFaces": 0,
+      "ready": true
+    }
+  },
+  "rubble": {
+    "path": "reef-fresh-rubble-medium.glb",
+    "bytes": 2947400,
+    "triangles": 17920,
+    "texture_res": 2048,
+    "image_format": "WEBP"
+  },
+  "eel_cave": {
+    "eel_root_blender": [
+      2.04,
+      0.26,
+      0.185
+    ],
+    "eel_root_three_local": [
+      2.04,
+      0.185,
+      -0.26
+    ],
+    "eel_head_start_blender": [
+      1.93264,
+      -0.17869,
+      0.185
+    ],
+    "eel_head_end_blender": [
+      1.90198,
+      -0.304,
+      0.185
+    ],
+    "eel_yaw_three": -0.24,
+    "min_head_clearance_blender_m": 0.0907,
+    "min_head_clearance_world": 0.22494,
+    "required_head_radius_world": 0.105,
+    "head_corridor_clear": true,
+    "back_wall_closed": true,
+    "back_wall_dist_blender_m": 0.13907,
+    "front_ray_clear": true
+  },
+  "upgraded_corals": [
+    {
+      "id": "coral_01_acropora_staghorn_left",
+      "name": "Coral_01_Acropora_Staghorn_Left",
+      "glb_path": "corals/Coral_01_Acropora_Staghorn_Left.glb",
+      "bytes": 3912548,
+      "triangles": 268604,
+      "vertices": 352449,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ]
+    },
+    {
+      "id": "coral_02_acropora_farleft_rose",
+      "name": "Coral_02_Acropora_FarLeft_Rose",
+      "glb_path": "corals/Coral_02_Acropora_FarLeft_Rose.glb",
+      "bytes": 3002512,
+      "triangles": 197652,
+      "vertices": 273356,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ]
+    },
+    {
+      "id": "coral_04_torch_euphyllia_left",
+      "name": "Coral_04_Torch_Euphyllia_Left",
+      "glb_path": "corals/Coral_04_Torch_Euphyllia_Left.glb",
+      "bytes": 1438288,
+      "triangles": 374480,
+      "vertices": 228284,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0",
+        "TEXCOORD_1"
+      ]
+    },
+    {
+      "id": "coral_05_hammer_lps_leftfront",
+      "name": "Coral_05_Hammer_LPS_LeftFront",
+      "glb_path": "corals/Coral_05_Hammer_LPS_LeftFront.glb",
+      "bytes": 4400052,
+      "triangles": 163584,
+      "vertices": 202301,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0",
+        "TEXCOORD_1"
+      ]
+    },
+    {
+      "id": "coral_06_acanthastrea_cluster",
+      "name": "Coral_06_Acanthastrea_Cluster",
+      "glb_path": "corals/Coral_06_Acanthastrea_Cluster.glb",
+      "bytes": 3663784,
+      "triangles": 114240,
+      "vertices": 155900,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0",
+        "TEXCOORD_1"
+      ]
+    },
+    {
+      "id": "coral_12_acropora_purple_midright",
+      "name": "Coral_12_Acropora_Purple_MidRight",
+      "glb_path": "corals/Coral_12_Acropora_Purple_MidRight.glb",
+      "bytes": 1607972,
+      "triangles": 100280,
+      "vertices": 144840,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ]
+    },
+    {
+      "id": "coral_14_anemone_goniopora_rightfront",
+      "name": "Coral_14_Anemone_Goniopora_RightFront",
+      "glb_path": "corals/Coral_14_Anemone_Goniopora_RightFront.glb",
+      "bytes": 1680356,
+      "triangles": 396080,
+      "vertices": 246869,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0",
+        "TEXCOORD_1"
+      ]
+    },
+    {
+      "id": "coral_15_acropora_bush_righttop",
+      "name": "Coral_15_Acropora_Bush_RightTop",
+      "glb_path": "corals/Coral_15_Acropora_Bush_RightTop.glb",
+      "bytes": 3892124,
+      "triangles": 249544,
+      "vertices": 353329,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ]
+    },
+    {
+      "id": "coral_17_tridacna_clam_rightfront",
+      "name": "Coral_17_Tridacna_Clam_RightFront",
+      "glb_path": "corals/Coral_17_Tridacna_Clam_RightFront.glb",
+      "bytes": 5021092,
+      "triangles": 224602,
+      "vertices": 249339,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION",
+        "TEXCOORD_0",
+        "TEXCOORD_1"
+      ]
+    },
+    {
+      "id": "coral_18_acropora_farright_violet",
+      "name": "Coral_18_Acropora_FarRight_Violet",
+      "glb_path": "corals/Coral_18_Acropora_FarRight_Violet.glb",
+      "bytes": 2531516,
+      "triangles": 161448,
+      "vertices": 229689,
+      "attributes": [
+        "COLOR_0",
+        "NORMAL",
+        "POSITION"
+      ]
+    }
+  ],
+  "reused_standard_coral_ids": [
+    "coral_03_montipora_plate_left",
+    "coral_07_acropora_smallgreen_leftmid",
+    "coral_08_zoanthids_upperleft",
+    "coral_09_zoanthids_leftarchshoulder",
+    "coral_10_smallbranching_backleftarch",
+    "coral_11_zoanthids_archcrest",
+    "coral_13_green_cushion_rightmid",
+    "coral_16_zoanthids_rightlow",
+    "coral_19_zoanthids_farleftmid"
+  ],
+  "extra_disk_bytes": 43011776,
+  "extra_disk_mb": 41.02
+}

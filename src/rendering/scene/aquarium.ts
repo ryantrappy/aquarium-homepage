@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { applyLiveRockMaterial } from './coral-material'
 import { mountedAnemoneHosts } from './anemone-host'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { ServiceConfig } from '../../lib/services'
 import { getFishById, isInvertebrateSpecies, SNOWFLAKE_MORAY_EEL_ID } from '../../lib/fish'
@@ -39,12 +40,24 @@ import {
 } from './underwater-optics'
 import { SURFACE_WAVE_GLSL } from './surface-waves'
 import { RaymarchedShaftPass, SHAFT_BEAM_GLSL } from './light-shafts'
-import { createAragoniteSandBed, evaluateAragoniteSandTilt, evaluateAragoniteSandWorldY, getRockFootprintsForViewport, INVERTEBRATE_MAX_SAND_Z } from './aragonite-sand'
+import { createAragoniteSandBed, evaluateAragoniteSandTilt, evaluateAragoniteSandWorldY, getRockFootprintsForViewport, INVERTEBRATE_MAX_SAND_Z, type RockFootprint } from './aragonite-sand'
 import { reefPlacementsForViewport } from './reef-layout'
-import { hasReadyRightIslandCollider, resolveAvailableSnowflakeMorayResidence, resolveNsaMorayResidence, SNOWFLAKE_MORAY_CAVE_COLLISION_RADIUS_M, SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M, type MorayResidence } from './moray-residence'
+import { hasReadyRightIslandCollider, resolveAvailableSnowflakeMorayResidence, resolveNsaMorayResidence, resolveReefFreshMorayResidence, SNOWFLAKE_MORAY_CAVE_COLLISION_RADIUS_M, SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M, type MorayResidence } from './moray-residence'
 import { CENTER_ARCH_URL, CENTER_ARCH_MOUNTS, createCenterArch, disposeCenterArchMaterials } from './reef-arch'
 import { NSA_ENCRUSTING_FACE_SITES, NSA_KIT_URL, NSA_REVIEW_CORAL_LAYOUTS, NSA_SUBSTRATE_CONTACTS, RUBBLE_TALUS_URL, createNsaReviewReef, createRubbleTalusGroundingAprons, disposeRubbleTalusMaterials } from './reef-nsa'
 import { createNsaHabitatAnchors } from './reef-nsa-habitat'
+import {
+  REEF_FRESH_CORAL_URLS,
+  REEF_FRESH_ISLAND_ID,
+  REEF_FRESH_LIVEROCK_URL,
+  REEF_FRESH_RUBBLE_URL,
+  assembleReefFreshScene,
+  createReefFreshHabitatAnchors,
+  reefFreshAssetUrls,
+  reefFreshContactFootprints,
+  resolveReefFreshQuality,
+  type ReefFreshAssemblyResult,
+} from './reef-fresh'
 import { createGlassEnclosure, glassEnclosureLayout } from './glass-enclosure'
 import { createWaterSurface } from './water-surface'
 import { WaterRadianceProbeManager } from './water-radiance-probe'
@@ -131,7 +144,7 @@ const modelUrls: Record<string, string> = {
 export type SceneStatus = 'loading' | 'ready' | 'failed'
 export type AquariumController = { update(services: ServiceConfig[], paused: boolean, configurationReady?: boolean): void; activate(id: string): void; serviceAt(x: number, y: number): string | undefined; canActivate(id: string, x?: number, y?: number): boolean; dispose(): void; zoomIn(): boolean; zoomOut(): boolean; zoomToFocalArea(id: FocalAreaId): boolean; resetZoom(): boolean; isZoomed(): boolean; getCameraZoom(): CameraZoomState; focusServiceFish?(id: string): boolean; getFocusedServiceId?(): string | undefined }
 declare global { interface Window { __AQUARIUM_LOOKDEV__?: LookDevBridge } }
-type ReefLayout = 'nsa' | 'legacy-wide' | 'legacy-narrow'
+type ReefLayout = 'reef-fresh' | 'nsa' | 'legacy-wide' | 'legacy-narrow'
 
 type Inhabitant = { service: ServiceConfig; root: THREE.Group; motion: SwimmingFish; clipPlayer?: FishClipPlayer; turningRig?: FishTurningRig; flex?: FishFlexBinding; anchor?: HTMLAnchorElement; visible: boolean; fallback: boolean; releasedFocus: boolean; artwork?: THREE.Mesh; artworkUnavailable?: boolean; schoolmate: boolean; lod: FishLod; lodModel?: THREE.Object3D; headBone?: THREE.Bone }
 
@@ -160,12 +173,15 @@ function disposeTree(root: THREE.Object3D, borrowedEnvironment?: THREE.Texture) 
 export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, initialServices: ServiceConfig[], initialPaused: boolean, status: (status: SceneStatus) => void, focusFallback: () => HTMLElement | null = () => null, fishExtensions: FishExtensionConfig = EMPTY_FISH_EXTENSIONS, onFrameRate?: (sample: FrameRateSample | null) => void, initialConfigurationReady = true): AquariumController {
   const lookDevConfig = import.meta.env.DEV ? resolveLookDevConfig(window.location.search, true) : undefined
   const reefOverride = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('reef') : null
+  const reefQuality = resolveReefFreshQuality(typeof window !== 'undefined' ? window.location.search : undefined)
+  const elevatedReefQuality = reefQuality !== 'standard'
   function reefLayoutForWidth(width: number): ReefLayout {
     if (reefOverride === 'nsa') return 'nsa'
-    return width < 600 ? 'legacy-narrow' : 'legacy-wide'
+    if (reefOverride === 'legacy') return width < 600 ? 'legacy-narrow' : 'legacy-wide'
+    return 'reef-fresh'
   }
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(lookDevConfig ? 1 : Math.min(devicePixelRatio, 1.5))
+  renderer.setPixelRatio(lookDevConfig ? 1 : Math.min(devicePixelRatio, elevatedReefQuality ? 2 : 1.5))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 0.85
@@ -242,13 +258,13 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   const keyLight = new THREE.DirectionalLight('#eef6ff', fixture.keyLightIntensity)
   keyLight.position.set(1.2, 6.8, 4.6)
   keyLight.castShadow = true
-  keyLight.shadow.mapSize.set(1024, 1024)
+  keyLight.shadow.mapSize.set(elevatedReefQuality ? 2048 : 1024, elevatedReefQuality ? 2048 : 1024)
   // VSM blur: radius in shadow-map texels and the number of blur samples.
   // radius 4 at 1024px preserves the exact ~2.5 cm penumbra at the 13 m
   // shadow frustum (4/1024 == 8/2048) while reducing shadow blur texture
   // taps by 88% and fragment fill by 75% for 60 FPS performance.
-  keyLight.shadow.radius = 4
-  keyLight.shadow.blurSamples = 8
+  keyLight.shadow.radius = elevatedReefQuality ? 6 : 4
+  keyLight.shadow.blurSamples = elevatedReefQuality ? 12 : 8
   keyLight.shadow.camera.near = 1.0
   keyLight.shadow.camera.far = 16.0
   keyLight.shadow.camera.left = -6.5
@@ -275,7 +291,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // procedural cellular texture and time uniform for the sand, live-rock,
   // coral, and fish shaders (see caustics.ts). Backdrop and water surface
   // are deliberately not patched.
-  const caustics = createCaustics()
+  const caustics = createCaustics(elevatedReefQuality ? 512 : undefined)
 
   // Photoreal aragonite sand bed (AQ-73 / AQ-70.12): the generated PBR
   // trio (grain-scale normal/roughness, non-repeating macro variation),
@@ -285,8 +301,8 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // as floating. AQ-70.6: the sand's own caustic ridge network was removed;
   // the shared cellular caustic chunk is applied here instead, so the sand
   // shows the same caustic system as the rock, coral, and fish.
-  let contactFootprints: typeof NSA_SUBSTRATE_CONTACTS | undefined
-  const sandBed = createAragoniteSandBed()
+  let contactFootprints: readonly RockFootprint[] | undefined
+  const sandBed = createAragoniteSandBed(elevatedReefQuality ? { textureSize: 1024 } : undefined)
   applyEnvironmentMapIntensity(sandBed.group, ENVIRONMENT_MAP_INTENSITY.sand, environmentMap?.texture)
   const sand = sandBed.sandMesh
   // Surface-driven lighting (AQ-96 / AQ-70.6): the sand threshold is
@@ -527,10 +543,20 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let particleBuffersDirty = true
 
   const abort = new AbortController(), loader = new GLTFLoader(), modelBases = new Map<string, GLTF>(), coralTemplates = new Map<string, THREE.Object3D>(), reefs: THREE.Object3D[] = []
+  let dracoLoader: DRACOLoader | undefined
+  if (typeof loader.setDRACOLoader === 'function') {
+    dracoLoader = new DRACOLoader()
+    const base = typeof import.meta.env?.BASE_URL === 'string' ? import.meta.env.BASE_URL : '/'
+    dracoLoader.setDecoderPath(`${base.endsWith('/') ? base : `${base}/`}draco/`)
+    loader.setDRACOLoader(dracoLoader)
+  }
   let rockDetailMap: THREE.Texture | undefined
   let rockIslandLeftBase: GLTF | undefined, rockIslandRightBase: GLTF | undefined
   let centerArchBase: GLTF | undefined
   let nsaKitBase: GLTF | undefined
+  let reefFreshLiverockBase: GLTF | undefined
+  let reefFreshRubbleBase: GLTF | undefined
+  let reefFreshAssembly: ReefFreshAssemblyResult | undefined
   let activeReefLayout: ReefLayout | undefined
   let pendingReefLayout: ReefLayout | undefined
   let failedReefLayout: ReefLayout | undefined
@@ -540,7 +566,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const authoredReefPlacements: THREE.Object3D[] = []
   let rubbleTalusBase: GLTF | undefined
   let rubbleTalusPlacement: THREE.Object3D | undefined
-  let reefControllers: Array<ReturnType<typeof assembleCoralsOnRockSockets>> = []
+  let reefControllers: Array<{ update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean): void }> = []
   let coralElapsedSec = 0
   const reducedMotionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
   let disposed = false, failed = false, loaded = false, paused = initialPaused, services = initialServices, fish: Inhabitant[] = []
@@ -864,6 +890,11 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (!query || !hasAuthoredSnowflakeMorayModel(modelBases.get(SNOWFLAKE_MORAY_EEL_ID))) return undefined
     const isClear = (start: MorayResidence['headAxisStart'], end: MorayResidence['headAxisEnd'], radius: number) =>
       query(start, end, radius, { ...mesh.movementBudget }).status === 'clear'
+    if (activeReefLayout === 'reef-fresh') {
+      const residence = resolveReefFreshMorayResidence(width < 600, readyMeshIslandIds)
+      if (residence && isClear(residence.headAxisStart, residence.headAxisEnd, SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M)) return residence
+      return undefined
+    }
     if (activeReefLayout === 'nsa') {
       const residence = resolveNsaMorayResidence(width < 600, readyMeshIslandIds)
       if (residence && isClear(residence.headAxisStart, residence.headAxisEnd, SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M)) return residence
@@ -931,47 +962,90 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     particleBuffersDirty = true
     authoredReefPlacements.splice(0).forEach(disposeCenterArchMaterials)
     if (rubbleTalusPlacement) { disposeRubbleTalusMaterials(rubbleTalusPlacement); rubbleTalusPlacement = undefined }
+    if (reefFreshAssembly) { reefFreshAssembly.dispose(); reefFreshAssembly = undefined }
     reefs.forEach(reef => { scene.remove(reef) }); reefs.length = 0; hitMeshes.length = 0; reefMeshes.length = 0; fishMeshes.length = 0
     reefControllers = []; habitat.obstacles = []; habitat.anchors = []
+    const isReefFresh = activeReefLayout === 'reef-fresh'
     const kit = activeReefLayout === 'nsa' ? nsaKitBase : undefined
     const wideLegacy = activeReefLayout === 'legacy-wide'
-    if (!kit && (!rockIslandLeftBase || (wideLegacy && !rockIslandRightBase))) {
+    if (isReefFresh) {
+      if (!reefFreshLiverockBase) {
+        meshNavigationSettledGeneration = generation
+        settleLookDevReadiness()
+        return
+      }
+    } else if (!kit && (!rockIslandLeftBase || (wideLegacy && !rockIslandRightBase))) {
       meshNavigationSettledGeneration = generation
       settleLookDevReadiness()
       return
     }
     const reducedMotion = Boolean(reducedMotionQuery?.matches)
-    const placements = (kit ? [] : reefPlacementsForViewport(!wideLegacy)).map(placement => ({
+    const meshIslands: ReefMeshIslandInput[] = []
+    if (isReefFresh) {
+      const isNarrow = width < 600
+      const rfFootprints = reefFreshContactFootprints(isNarrow)
+      bubbleEmitters = rfFootprints.slice(0, 2).map(bubbleEmitterForRockFootprint)
+      bubbleGeometry.setDrawRange(0, bubbleEmitters.length * bubblesPerStream)
+      const gpuMaxAnisotropy = typeof renderer.capabilities?.getMaxAnisotropy === 'function'
+        ? renderer.capabilities.getMaxAnisotropy()
+        : 1
+      const assembled = assembleReefFreshScene({
+        liverockSource: reefFreshLiverockBase!.scene,
+        rubbleSource: reefFreshRubbleBase?.scene,
+        coralSources: coralTemplates,
+        narrow: isNarrow,
+        caustics,
+        paused: paused || document.hidden,
+        reducedMotion,
+        maxAnisotropy: elevatedReefQuality ? gpuMaxAnisotropy : Math.min(8, gpuMaxAnisotropy),
+      })
+      reefFreshAssembly = assembled
+      reefControllers.push(assembled)
+      scene.add(assembled.reefGroup)
+      reefs.push(assembled.reefGroup)
+      applyEnvironmentMapIntensity(assembled.reefGroup, ENVIRONMENT_MAP_INTENSITY.reef, environmentMap?.texture)
+      if (assembled.rubbleGroup) {
+        scene.add(assembled.rubbleGroup)
+        reefs.push(assembled.rubbleGroup)
+        applyEnvironmentMapIntensity(assembled.rubbleGroup, ENVIRONMENT_MAP_INTENSITY.reef, environmentMap?.texture)
+      }
+      try {
+        habitat.anchors.push(...mountedAnemoneHosts(assembled.mountedCorals, REEF_FRESH_ISLAND_ID))
+      } catch (error) {
+        console.warn('Reef-fresh host anemone anchor unavailable', error)
+      }
+      const fallback = createRockFallbackObstacles(assembled.reefGroup, REEF_FRESH_ISLAND_ID)
+      if (fallback.status !== 'ready') {
+        failReefSetup(`Reef-fresh collision geometry unavailable: ${fallback.reason}`)
+        return
+      }
+      const coralFallback = createMountedCoralFallbackObstacles(assembled.mountedCorals, REEF_FRESH_ISLAND_ID)
+      if (coralFallback.status !== 'ready') {
+        failReefSetup(`Reef-fresh coral bounds unavailable: ${coralFallback.reason}`)
+        return
+      }
+      habitat.obstacles.push(...fallback.obstacles, ...coralFallback.obstacles)
+      meshIslands.push({ reef: assembled.reefGroup, islandId: REEF_FRESH_ISLAND_ID, mountedCorals: assembled.mountedCorals })
+    }
+    const placements = (isReefFresh || kit ? [] : reefPlacementsForViewport(!wideLegacy)).map(placement => ({
       ...placement,
       rockScene: placement.islandKind === 'left' ? rockIslandLeftBase!.scene : rockIslandRightBase!.scene,
       mounts: placement.islandKind === 'left' ? DEFAULT_LEFT_ISLAND_MOUNTS : DEFAULT_RIGHT_ISLAND_MOUNTS,
     }))
-    // Bubble emitters (AQ-43 as amended): one at the base of each live-rock
-    // island, derived from the placements above — never hardcoded. The left
-    // stream is the anemone stream: the host-anemone mount lives on the
-    // left island (DEFAULT_LEFT_ISLAND_MOUNTS, socket_anemone_crevice_01),
-    // but habitat.anchors only ever carries grazingSurface locations, so
-    // no runtime world position for the anemone exists to resolve — the
-    // left-island base is the fallback the spec allows, and it is where
-    // the anemone sits.
-    // Visual-check fix: the emitter sits on the island's FRONT face
-    // (bubbleEmitterForRockFootprint), not at the island centre — a
-    // centre emitter hides most of the rise inside the rock mass, so no
-    // stream was discernible. Counts and sizes are unchanged (≤16/stream,
-    // ≤32 total, 0.06 m / 0.6 opacity).
-    const rockFootprints = getRockFootprintsForViewport(!wideLegacy)
-    bubbleEmitters = placements.map((placement, index) => {
-      const footprint = rockFootprints[index]
-      return footprint
-        ? bubbleEmitterForRockFootprint(footprint)
-        : {
-            x: placement.position.x,
-            y: DEFAULT_AQUARIUM_OPTICS_CONFIG.bubbleEmitterBaseY,
-            z: placement.position.z,
-          }
-    })
-    bubbleGeometry.setDrawRange(0, bubbleEmitters.length * bubblesPerStream)
-    const meshIslands: ReefMeshIslandInput[] = []
+    if (!isReefFresh) {
+      const rockFootprints = getRockFootprintsForViewport(!wideLegacy)
+      bubbleEmitters = placements.map((placement, index) => {
+        const footprint = rockFootprints[index]
+        return footprint
+          ? bubbleEmitterForRockFootprint(footprint)
+          : {
+              x: placement.position.x,
+              y: DEFAULT_AQUARIUM_OPTICS_CONFIG.bubbleEmitterBaseY,
+              z: placement.position.z,
+            }
+      })
+      bubbleGeometry.setDrawRange(0, bubbleEmitters.length * bubblesPerStream)
+    }
     for (const [i, placement] of placements.entries()) {
       const { islandKind, rockScene, mounts, position, uniformScale, foundationHeightScale, yaw } = placement
       const reef = rockScene.clone(true)
@@ -1088,7 +1162,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       habitat.obstacles.push(...fallback.obstacles, ...coralFallback.obstacles)
       meshIslands.push({ reef, islandId, mountedCorals: controller.mountedCorals, surfaceCoralObstacles })
     }
-    const rubbleSource = kit ? kit.scene.getObjectByName('reef-nsa-rubble-talus') : rubbleTalusBase?.scene
+    const rubbleSource = isReefFresh ? undefined : kit ? kit.scene.getObjectByName('reef-nsa-rubble-talus') : rubbleTalusBase?.scene
     if (rubbleSource) {
       const rubble = createRubbleTalusGroundingAprons(rubbleSource, kit ? width < 600 : !wideLegacy, Boolean(kit))
       rubbleTalusPlacement = rubble
@@ -1114,7 +1188,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (result.status === 'ready') {
         habitat.meshNavigation = result.meshNavigation
         readyMeshIslandIds = new Set(result.diagnostics.islands.map(island => island.islandId))
-        if (kit && result.meshNavigation.queryCapsule) {
+        if (isReefFresh && result.meshNavigation.queryCapsule) {
+          habitat.anchors.push(...createReefFreshHabitatAnchors(meshIslands, habitat.bounds, habitat.maxAbsXAtDepth, result.meshNavigation.queryCapsule, width < 600))
+        } else if (kit && result.meshNavigation.queryCapsule) {
           habitat.anchors.push(...createNsaHabitatAnchors(meshIslands, habitat.bounds, habitat.maxAbsXAtDepth, result.meshNavigation.queryCapsule))
         }
         // Relocate any fish or schoolmate that drifted into a coral envelope
@@ -1329,7 +1405,11 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     reefMeshes.length = 0
     fishMeshes.length = 0
     ambientMeshes.clear()
-    reefs.forEach(reef => reef.traverse(object => { if (object instanceof THREE.Mesh) reefMeshes.push(object) }))
+    reefs.forEach(reef => reef.traverse(object => {
+      if (!(object instanceof THREE.Mesh)) return
+      if (object.userData.reefFreshTightBounds) return
+      reefMeshes.push(object)
+    }))
     reefMeshes.push(sand)
     fish.forEach(item => item.root.traverse(object => { if (object instanceof THREE.Mesh) fishMeshes.push(object) }))
     schoolmates.forEach(item => item.root.traverse(object => { if (object instanceof THREE.Mesh) { fishMeshes.push(object); ambientMeshes.add(object) } }))
@@ -1867,6 +1947,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // cap and shadow toggle, then re-apply the stored size via resize().
   let lastTickTimestamp: number | undefined
   function applyQualityTier(tier: QualityTier) {
+    // When the user explicitly opted into ?reefQuality=medium|high|max, stay locked on High with Retina DPR cap.
+    if (elevatedReefQuality) {
+      qualityTier = 'high'
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+      keyLight.castShadow = true
+      resize()
+      return
+    }
     qualityTier = tier
     const spec = QUALITY_TIERS[tier]
     renderer.setPixelRatio(Math.min(devicePixelRatio, spec.pixelRatioCap))
@@ -2271,6 +2359,31 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const started = reefLayoutLoads.get(layout)
     if (started) return started
     const request = (async () => {
+      if (layout === 'reef-fresh') {
+        const base = typeof import.meta.env?.BASE_URL === 'string' ? import.meta.env.BASE_URL : '/'
+        const urls = reefFreshAssetUrls(reefQuality, base)
+        const loadWithFallback = async (primary: string, fallback: string): Promise<GLTF> => {
+          if (primary === fallback) return loadSceneAsset(primary)
+          try {
+            return await loadSceneAsset(primary)
+          } catch (error) {
+            console.warn(`Max-quality reef asset unavailable (${primary}); falling back to standard asset`, error)
+            return loadSceneAsset(fallback)
+          }
+        }
+        const coralLoads = Object.entries(urls.corals).map(async ([id, primaryUrl]) => {
+          const fallbackUrl = REEF_FRESH_CORAL_URLS[id] ?? primaryUrl
+          const model = await loadWithFallback(primaryUrl, fallbackUrl)
+          coralTemplates.set(id, model.scene)
+        })
+        await Promise.all([
+          loadWithFallback(urls.liverock, REEF_FRESH_LIVEROCK_URL).then(model => { reefFreshLiverockBase = model }),
+          loadWithFallback(urls.rubble, REEF_FRESH_RUBBLE_URL).then(model => { reefFreshRubbleBase = model }),
+          ...coralLoads,
+        ])
+        readyReefLayouts.add('reef-fresh')
+        return
+      }
       const wideLegacy = layout === 'legacy-wide'
       const coralIds = layout === 'nsa' ? NSA_REVIEW_CORAL_LAYOUTS.flatMap(({ islandId, mounts }) => {
         const encrustingFaceSites = NSA_ENCRUSTING_FACE_SITES[islandId]
@@ -2317,7 +2430,11 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     return request
   }
   function syncSandLayout(narrow: boolean) {
-    contactFootprints = activeReefLayout === 'nsa' ? NSA_SUBSTRATE_CONTACTS : undefined
+    contactFootprints = activeReefLayout === 'reef-fresh'
+      ? reefFreshContactFootprints(narrow)
+      : activeReefLayout === 'nsa'
+        ? NSA_SUBSTRATE_CONTACTS
+        : undefined
     sandBed.setLayout(narrow, { contactFootprints })
   }
   async function initialize() {
@@ -2425,6 +2542,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       glassEnclosure.dispose()
       authoredReefPlacements.splice(0).forEach(disposeCenterArchMaterials)
       if (rubbleTalusPlacement) { disposeRubbleTalusMaterials(rubbleTalusPlacement); rubbleTalusPlacement = undefined }
+      if (reefFreshAssembly) { reefFreshAssembly.dispose(); reefFreshAssembly = undefined }
+      dracoLoader?.dispose()
       if (import.meta.env.DEV && lookDevBridge && window.__AQUARIUM_LOOKDEV__ === lookDevBridge) delete window.__AQUARIUM_LOOKDEV__
       removeFish(); waterRadianceProbe.dispose(); loadedAssets.forEach(model => disposeTree(model.scene, environmentMap?.texture)); loadedAssets.clear(); sandBed.dispose(); rear.geometry.dispose(); rear.material.dispose(); hazePlane.geometry.dispose(); hazeMaterial.dispose(); shaftPlane.geometry.dispose(); shaftMaterial.dispose(); waterSurfaceController.dispose(); shaftPass?.dispose(); shaftPass = null; foregroundParticleGeometry.dispose(); foregroundParticleMaterial.dispose(); backgroundParticleGeometry.dispose(); backgroundParticleMaterial.dispose(); bubbleGeometry.dispose(); bubbleMaterial.dispose(); caustics.dispose(); environmentMap?.dispose(); renderer.dispose(); renderer.forceContextLoss()
     },

@@ -223,7 +223,11 @@ function measureCoralShaderMargin(
 /** The shader margin measured by assembly, independent of importer sphere slack. */
 export function measuredCoralShaderMargin(geometry: THREE.BufferGeometry): number | undefined {
   const state = coralGeometryBoundStates.get(geometry)
-  return state && !state.invalid ? state.maxMargin : undefined
+  if (state) return !state.invalid ? state.maxMargin : undefined
+  const externalMargin = geometry.userData?.reefFreshSwayMarginM
+  return typeof externalMargin === 'number' && Number.isFinite(externalMargin) && externalMargin >= 0
+    ? externalMargin
+    : undefined
 }
 
 /**
