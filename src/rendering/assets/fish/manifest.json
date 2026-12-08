@@ -337,8 +337,8 @@
       "assetClass": "supplied-fish",
       "status": "runtime-supplied-partial",
       "contractValidated": false,
-      "sha256": "fa105890c644a3b1c8a048846b65fbb1cb41e246ce01ab6ec2be3ba8ba3df1de",
-      "bytes": 1457832,
+      "sha256": "29f5515d2af0732e8e9326dd79f3c288a89e7c3a3ca79a219e0657d0f92cb30c",
+      "bytes": 1352128,
       "triangles": 8620,
       "modelBounds": {
         "min": [-0.09099137037992477, -0.0908907875418663, 0],
@@ -357,11 +357,11 @@
         "embeddedForebody": "The rear of the supplied partial model remains inside and occluded by the cave; only the exposed head-to-probe segment is clearance-checked. Root visual review is pending."
       },
       "textures": [
-        { "name": "snowflake-moray-normal", "mimeType": "image/png", "widthPx": 768, "heightPx": 768, "bytes": 393623 },
-        { "name": "snowflake-moray-orm", "mimeType": "image/png", "widthPx": 768, "heightPx": 768, "bytes": 123221 },
+        { "name": "snowflake-moray-normal", "mimeType": "image/png", "widthPx": 512, "heightPx": 512, "bytes": 305516 },
+        { "name": "snowflake-moray-orm", "mimeType": "image/png", "widthPx": 512, "heightPx": 512, "bytes": 105671 },
         { "name": "snowflake-moray-basecolor", "mimeType": "image/png", "widthPx": 768, "heightPx": 768, "bytes": 638257 }
       ],
-      "textureDeliveryException": "Original Blender procedural moray GLB (build_snowflake_moray_eel.py) with 768x768 PNG PBR maps; hash-scoped in budgets.ts and kept under 1.5 MiB.",
+      "textureDeliveryException": "Original Blender procedural moray GLB (build_snowflake_moray_eel.py) with 768x768 BaseColor and 512x512 Normal/ORM PNG maps; hash-scoped in budgets.ts and kept under 1.5 MiB.",
       "thumbnail": {
         "path": "public/fish/snowflake-moray-eel.webp",
         "sha256": "ce89a62dddec48147ac8e722bbf062532d9abcff11411d6659f5f94ee79c6119",

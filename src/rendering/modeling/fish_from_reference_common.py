@@ -129,6 +129,7 @@ def _dilate_interior_rgb(
     dist_in: np.ndarray,
     min_core_dist: float = 1.0,
     defringe_bright: bool = True,
+    defringe_dark: bool = False,
 ) -> np.ndarray:
     """Propagate clean interior RGB outward across the entire canvas to prevent boundary halos."""
     h, w, _ = topdown_rgba.shape
@@ -138,13 +139,15 @@ def _dilate_interior_rgb(
     mn = np.min(topdown_rgba[:, :, :3], axis=2)
     sat = (mx - mn) / np.maximum(mx, 1e-4)
 
-    # Restrict dilation seeds to the main foreground component & skip bright white/grey anti-alias fringe
+    # Restrict dilation seeds to the main foreground component & skip anti-alias edge fringes
     fg_comp = _largest_4connected_component(alpha > 0.45)
+    core = fg_comp & (alpha > 0.65) & (dist_in >= min_core_dist)
     if defringe_bright:
         is_white_fringe = (alpha < 0.90) & (luma > 0.78) & (sat < 0.14)
-        core = fg_comp & (alpha > 0.65) & (dist_in >= min_core_dist) & (~is_white_fringe)
-    else:
-        core = fg_comp & (alpha > 0.65) & (dist_in >= min_core_dist)
+        core = core & (~is_white_fringe)
+    if defringe_dark:
+        is_dark_fringe = (alpha < 0.92) & (luma < 0.18) & (dist_in < 3.5)
+        core = core & (~is_dark_fringe)
     if not np.any(core):
         core = fg_comp & (alpha > 0.45)
 

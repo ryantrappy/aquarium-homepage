@@ -207,22 +207,26 @@ export function createWaterSurface(initialLayout: WaterSurfaceLayout) {
         vec2 proxyPoint = p + reflectedRay.xz * proxyTravel;
         float proxyHalfWidth = uHalfWidth + ${TIR_RADIANCE_PROXY_MAX_TRAVEL.toFixed(3)};
         float lateral = clamp((proxyPoint.x + proxyHalfWidth) / (2.0 * proxyHalfWidth), 0.0, 1.0);
-        vec3 deepRow = lateralRadianceRow(vec3(0.014, 0.068, 0.165), vec3(0.020, 0.095, 0.210), vec3(0.018, 0.072, 0.145), lateral);
-        vec3 midRow = lateralRadianceRow(vec3(0.110, 0.120, 0.260), vec3(0.220, 0.560, 0.740), vec3(0.260, 0.220, 0.110), lateral);
-        vec3 brightRow = lateralRadianceRow(vec3(0.280, 0.180, 0.360), vec3(0.450, 0.780, 0.900), vec3(0.420, 0.310, 0.140), lateral);
+        vec3 deepRow = lateralRadianceRow(vec3(0.010, 0.048, 0.135), vec3(0.014, 0.068, 0.165), vec3(0.012, 0.048, 0.125), lateral);
+        vec3 midRow = lateralRadianceRow(vec3(0.240, 0.380, 0.095), vec3(0.420, 0.175, 0.240), vec3(0.265, 0.115, 0.420), lateral);
+        vec3 brightRow = lateralRadianceRow(vec3(0.420, 0.560, 0.110), vec3(0.540, 0.220, 0.360), vec3(0.360, 0.165, 0.540), lateral);
         float depth01 = clamp((proxyPoint.y - (uBackZ - ${TIR_RADIANCE_PROXY_MAX_TRAVEL.toFixed(3)}))
                            / (uBackZ + 3.6 - (uBackZ - ${TIR_RADIANCE_PROXY_MAX_TRAVEL.toFixed(3)})), 0.0, 1.0);
         vec3 proxyRadiance = depth01 < 0.5
           ? mix(deepRow, midRow, smoothstep(0.0, 0.5, depth01))
           : mix(midRow, brightRow, smoothstep(0.5, 1.0, depth01));
-        vec3 analyticTirRadiance = mix(vec3(0.005, 0.024, 0.068), proxyRadiance, 0.94);
+        vec3 analyticTirRadiance = mix(vec3(0.008, 0.038, 0.108), proxyRadiance, 0.94);
         // reflectedRay and CubeCamera faces share world axes. Render-target
         // cube samples are linear radiance; colorspace_fragment encodes once.
         vec3 capturedTirRadiance = textureCube(uRadianceProbe, reflectedRay).rgb;
-        // Preserve reflected contours while keeping the strongest coral colors
-        // from reading as saturated patches painted on the surface.
-        float capturedLuma = dot(capturedTirRadiance, vec3(0.2126, 0.7152, 0.0722));
-        vec3 reflectedCoral = mix(vec3(capturedLuma), capturedTirRadiance, 0.76);
+        // Blend a steeper downward canopy lookup from the same zero-cost static
+        // coral cube probe so reef corals below the arch shimmer inside surface ripples.
+        vec3 coralCanopyRay = normalize(vec3(reflectedRay.x * 1.05, min(reflectedRay.y - 0.34, -0.26), reflectedRay.z * 0.68));
+        vec3 capturedCanopy = textureCube(uRadianceProbe, coralCanopyRay).rgb;
+        vec3 rawCaptured = mix(capturedTirRadiance, max(capturedTirRadiance, capturedCanopy * 1.28), 0.72);
+        // Keep vivid coral reef hues (green torch, magenta SPS, orange LPS, blue clam) in TIR ripples.
+        float capturedLuma = dot(rawCaptured, vec3(0.2126, 0.7152, 0.0722));
+        vec3 reflectedCoral = clamp(mix(vec3(capturedLuma), rawCaptured, 1.48) * 1.24, 0.0, 1.65);
         vec3 tirRadianceSource = mix(analyticTirRadiance, reflectedCoral, uUseRadianceProbe);
         // Reef-colored reflection is limited to grazing views of rear/mid water.
         // Outside that region, TIR falls back to deep water. The offsets retain
@@ -237,33 +241,50 @@ export function createWaterSurface(initialLayout: WaterSurfaceLayout) {
           ${TIR_CORAL_GRAZING_NOV_END.toFixed(2)},
           NoV);
         float tirCoralWeight = rearMidCoralWeight * grazingCoralWeight;
-        vec3 tirBase = mix(vec3(0.032, 0.215, 0.405), tirRadianceSource * 1.18, tirCoralWeight);
+        // Rippled TIR breaks coral reflections into organic shimmering pools over deep sapphire water.
+        float coralRippleMask = smoothstep(-0.14, 0.18, totalSlope.y + max(focus, 0.0) * 0.20);
+        vec3 tirBase = mix(vec3(0.007, 0.052, 0.158), tirRadianceSource * 1.32, tirCoralWeight * (0.50 + 0.50 * coralRippleMask));
 
         // Trace the view ray back through the interface only when water-to-air
-        // refraction is valid. Compare it to the actual key and rear-panel
-        // directions; do not paint fixture light into total-internal-reflection.
+        // refraction is valid. Outside the tank is a dark indoor room lit only by
+        // discrete overhead aquarium LED fixture clusters shining straight down.
         vec3 keyRay = normalize(uKeyLightDirection);
         vec3 rearPanelRay = normalize(vec3(0.0, 5.0, -4.0) - vSurfaceWorldPos);
+        vec3 ledLeftRay = normalize(vec3(-2.35, 4.45, -1.65) - vSurfaceWorldPos);
+        vec3 ledCenterRay = normalize(vec3(0.0, 4.55, -1.55) - vSurfaceWorldPos);
+        vec3 ledRightRay = normalize(vec3(2.35, 4.45, -1.65) - vSurfaceWorldPos);
         float keyAlignment = max(dot(safeTransmittedRay, keyRay), 0.0) * refractionValid;
         float rearPanelAlignment = max(dot(safeTransmittedRay, rearPanelRay), 0.0) * refractionValid;
-        float broadGlow = pow(keyAlignment, 4.5) * 0.74 + pow(rearPanelAlignment, 4.5) * 0.26;
-        float crispGlint = pow(keyAlignment, 18.0) * 0.74 + pow(rearPanelAlignment, 18.0) * 0.26;
-        float waveSparkle = smoothstep(0.18, 0.78, focus) * (0.35 + 0.65 * broadGlow);
-        vec3 transmitted = vec3(0.08, 0.38, 0.66) * (0.45 + 0.85 * broadGlow)
-                         + vec3(0.32, 0.80, 1.04) * (broadGlow * 0.92 + waveSparkle * 0.42)
-                         + vec3(0.96, 1.00, 1.04) * crispGlint * 0.95;
+        float ledFixtureAlign = max(
+          max(max(dot(safeTransmittedRay, ledLeftRay), 0.0), max(dot(safeTransmittedRay, ledCenterRay), 0.0)),
+          max(dot(safeTransmittedRay, ledRightRay), 0.0)
+        ) * refractionValid;
+        float ledHalo = pow(ledFixtureAlign, 14.0) * 0.72 + pow(keyAlignment, 12.0) * 0.28;
+        float ledCore = pow(ledFixtureAlign, 56.0) * 0.88 + pow(keyAlignment, 40.0) * 0.35 + pow(rearPanelAlignment, 28.0) * 0.16;
+        float waveSparkle = smoothstep(0.28, 0.84, focus) * (0.16 + 0.84 * ledHalo);
+        // Dark room ambient outside the tank + tight cyan-white / actinic LED pools directly under fixtures.
+        vec3 transmitted = vec3(0.004, 0.020, 0.062)
+                         + vec3(0.07, 0.30, 0.58) * (ledHalo * 0.62 + waveSparkle * 0.28)
+                         + vec3(0.90, 0.98, 1.08) * ledCore * 1.45;
 
         vec3 col = mix(tirBase, transmitted, transmissionWindow);
-        // Rippled overhead LED skylight facets: camera-facing wave crests catch bright silver-cyan
-        // refraction glints and subtle warm-gold overhead shimmer across the top liquid ceiling.
-        float waveForward = smoothstep(-0.02, 0.20, totalSlope.y + max(focus, 0.0) * 0.16);
-        float waveRibbons = smoothstep(0.06, 0.24, length(totalSlope)) * (0.38 + 0.62 * max(focus, 0.0));
-        float silverGlint = pow(smoothstep(0.10, 0.28, totalSlope.y + max(focus, 0.0) * 0.22), 2.0);
-        col += vec3(0.14, 0.50, 0.76) * waveForward * 0.58;
-        col += vec3(0.42, 0.84, 1.04) * waveRibbons * 0.55;
-        col += vec3(0.94, 0.96, 0.92) * silverGlint * 0.72;
-        float troughCrease = 1.0 - smoothstep(0.02, 0.22, abs(totalSlope.y + 0.08));
-        col = mix(col, vec3(0.012, 0.075, 0.185), troughCrease * tirFactor * 0.34);
+        // Crisp overhead aquarium LED glints & actinic capillary micro-sparkles strictly on sharp wave crests
+        // under the light bar (no broad swimming-pool daylight wash).
+        float ledBandX = exp(-pow((p.x + 2.25) / 1.35, 2.0))
+                       + exp(-pow(p.x / 1.55, 2.0))
+                       + exp(-pow((p.x - 2.25) / 1.35, 2.0));
+        float ledFootprint = clamp(ledBandX * 0.72 + 0.12, 0.12, 1.0);
+        vec3 ledDownDir = normalize(vec3(0.06, 0.96, 0.24));
+        vec3 crestHalf = normalize(V + ledDownDir);
+        float microCrest = max(dot(-N, crestHalf), 0.0);
+        float crispRippleRing = pow(smoothstep(0.18, 0.36, length(totalSlope) + max(focus, 0.0) * 0.14), 2.8) * ledFootprint;
+        float pinpointSparkle = pow(microCrest, 48.0) * smoothstep(0.05, 0.24, length(ripSlope) * 1.85 + max(focus, 0.0) * 0.22) * ledFootprint;
+        float actinicRim = pow(smoothstep(0.14, 0.30, totalSlope.y + length(ripSlope) * 1.4), 2.6) * (0.30 + 0.70 * ledFootprint);
+        col += vec3(0.16, 0.30, 0.74) * actinicRim * 0.18;
+        col += vec3(0.60, 0.88, 1.08) * crispRippleRing * 0.32;
+        col += vec3(0.98, 1.00, 1.08) * pinpointSparkle * 1.45;
+        float troughCrease = 1.0 - smoothstep(0.02, 0.22, abs(totalSlope.y + 0.07));
+        col = mix(col, vec3(0.004, 0.026, 0.095), troughCrease * tirFactor * 0.42);
 
         // Keep the meniscus fully inside the front-glass plane and side bounds.
         float frontClip = 1.0 - smoothstep(uFrontZ - 0.02, uFrontZ, p.y);
@@ -271,15 +292,15 @@ export function createWaterSurface(initialLayout: WaterSurfaceLayout) {
         float meniscusDistance = (p.y - (uFrontZ - 0.015)) / 0.018;
         float frontMeniscus = exp(-meniscusDistance * meniscusDistance) * meniscusSides;
         float clippedFrontMeniscus = frontMeniscus * frontClip;
-        col = mix(col, vec3(0.55, 0.88, 1.02), clippedFrontMeniscus * 0.78);
+        col = mix(col, vec3(0.45, 0.78, 0.98), clippedFrontMeniscus * 0.78);
 
         float rearFade = smoothstep(uBackZ, uBackZ + 2.15, p.y);
         float sideFade = 1.0 - smoothstep(uHalfWidth - 0.12, uHalfWidth, abs(p.x));
-        // Match the top of aquarium.ts's sunlit turquoise rear-water backdrop gradient (cTop).
-        col = mix(vec3(0.032, 0.210, 0.390), col, rearFade);
+        // Match the top of aquarium.ts's deep sapphire-marine rear-water backdrop gradient (cTop).
+        col = mix(vec3(0.020, 0.145, 0.305), col, rearFade);
 
-        float baseAlpha = mix(0.84, 0.72, transmissionWindow);
-        float alpha = clamp(baseAlpha * rearFade * frontClip * sideFade + clippedFrontMeniscus * 0.88, 0.0, 0.94);
+        float baseAlpha = mix(0.88, 0.82, transmissionWindow);
+        float alpha = clamp(baseAlpha * rearFade * frontClip * sideFade + clippedFrontMeniscus * 0.88, 0.0, 0.95);
         gl_FragColor = vec4(col, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

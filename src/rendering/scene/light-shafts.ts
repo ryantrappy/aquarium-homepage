@@ -287,6 +287,10 @@ export class RaymarchedShaftPass {
           float rayZ = min(rayDir.z, -0.0001);
           float entryT = max(0.0, (2.8 - uCameraPos.z) / rayZ);
           float exitT = min(length(worldPos - uCameraPos), (-5.5 - uCameraPos.z) / rayZ);
+          // Stop marching at the underside water surface plane so additive rays never wash out surface ripples/reflections.
+          float surfaceHitT = rayDir.y > 0.001 ? (uSurfaceY - uCameraPos.y) / rayDir.y : 1e6;
+          bool hitsWaterSurface = surfaceHitT > entryT && surfaceHitT < exitT;
+          exitT = min(exitT, surfaceHitT);
           if (exitT <= entryT) { gl_FragColor = vec4(0.0); return; }
           float rayLen = exitT - entryT;
           // View-angle fade: beams read from the side, not when looking
@@ -308,10 +312,13 @@ export class RaymarchedShaftPass {
             float beam = pow(shaftBeamPattern(surf, uTime), 1.60);
             float curtainStriation = 0.45 + 0.55 * shaftValueNoise(vec2(surf.x * 4.8 + uTime * 0.06, p.y * 0.28));
             float rippleGate = smoothstep(-0.22, 0.68, focus) * curtainStriation;
-            float depthFade = exp(-max(uSurfaceY - p.y, 0.0) * 0.26) * smoothstep(-2.35, 1.35, p.y);
-            accum += beam * (0.28 + 0.72 * rippleGate) * depthFade * stepLen * 1.38;
+            // Keep shafts emerging smoothly below the surface meniscus so the dark-room water ceiling stays crisp.
+            float belowSurfaceFade = smoothstep(uSurfaceY - 0.04, uSurfaceY - 0.72, p.y);
+            float depthFade = exp(-max(uSurfaceY - p.y, 0.0) * 0.26) * smoothstep(-2.35, 1.35, p.y) * belowSurfaceFade;
+            accum += beam * (0.28 + 0.72 * rippleGate) * depthFade * stepLen * 1.48;
           }
-          float light = (1.0 - exp(-accum * uSoftClamp)) * axisFade * uAlpha * 1.18;
+          float surfaceAtten = hitsWaterSurface ? smoothstep(entryT, entryT + 2.8, exitT) * 0.35 : 1.0;
+          float light = (1.0 - exp(-accum * uSoftClamp)) * axisFade * surfaceAtten * uAlpha * 1.18;
           gl_FragColor = vec4(vec3(0.36, 0.86, 1.12) * light, light);
         }`,
     })

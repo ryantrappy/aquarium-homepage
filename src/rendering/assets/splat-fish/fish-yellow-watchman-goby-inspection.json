@@ -8,14 +8,14 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.304188,
+        0.3129,
         0.707764,
-        2
+        1.999999
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+        "sourceSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
         "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
         "attribution": "Original photorealistic 3D rigged and animated fish asset (Cryptocentrus cinctus (Yellow Watchman Goby)) reconstructed from project-original public/fish/yellow-watchman-goby.webp with embedded PBR textures."
       }
@@ -41,12 +41,12 @@
   },
   "boundsM": {
     "min": [
-      -0.152094,
+      -0.15645,
       -0.353847,
-      -1
+      -0.999999
     ],
     "max": [
-      0.152094,
+      0.15645,
       0.353917,
       1
     ]
@@ -55,15 +55,15 @@
     {
       "id": "yellow_watchman_goby_body",
       "role": "fish",
-      "vertexCount": 5395,
+      "vertexCount": 5348,
       "boundsM": {
         "min": [
-          -0.152094,
+          -0.15645,
           -0.353847,
-          -1
+          -0.999999
         ],
         "max": [
-          0.152094,
+          0.15645,
           0.353917,
           1
         ]

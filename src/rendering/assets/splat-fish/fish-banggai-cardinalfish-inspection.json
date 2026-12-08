@@ -8,14 +8,14 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.298556,
-        1.401608,
-        1.999999
+        0.309032,
+        1.381309,
+        1.999464
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+        "sourceSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
         "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
         "attribution": "Original photorealistic 3D rigged and animated fish asset (Pterapogon kauderni (Banggai Cardinalfish)) reconstructed from project-original public/fish/banggai-cardinalfish.webp with embedded PBR textures."
       }
@@ -41,13 +41,13 @@
   },
   "boundsM": {
     "min": [
-      -0.149278,
+      -0.154516,
       -0.70205,
-      -0.999999
+      -0.999464
     ],
     "max": [
-      0.149278,
-      0.699558,
+      0.154516,
+      0.679259,
       1
     ]
   },
@@ -55,16 +55,16 @@
     {
       "id": "banggai_cardinalfish_body",
       "role": "fish",
-      "vertexCount": 3808,
+      "vertexCount": 3635,
       "boundsM": {
         "min": [
-          -0.149278,
+          -0.154516,
           -0.70205,
-          -0.999999
+          -0.999464
         ],
         "max": [
-          0.149278,
-          0.699558,
+          0.154516,
+          0.679259,
           1
         ]
       },
@@ -81,7 +81,7 @@
     "source": "FishBase Pterapogon kauderni & project-original public/fish/banggai-cardinalfish.webp silhouette",
     "sourceUrl": "https://www.fishbase.se/summary/Pterapogon-kauderni",
     "referenceHeightToLength": 0.7005,
-    "measuredHeightToLength": 0.700804,
-    "relativeDeviationPct": 0.04
+    "measuredHeightToLength": 0.69084,
+    "relativeDeviationPct": 1.38
   }
 }

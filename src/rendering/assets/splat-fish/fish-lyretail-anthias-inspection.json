@@ -8,14 +8,14 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.298638,
+        0.308818,
         0.799884,
-        2
+        1.99474
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+        "sourceSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
         "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
         "attribution": "Original photorealistic 3D rigged and animated fish asset (Pseudanthias squamipinnis (Lyretail Anthias)) reconstructed from project-original public/fish/lyretail-anthias.webp with embedded PBR textures."
       }
@@ -41,12 +41,12 @@
   },
   "boundsM": {
     "min": [
-      -0.149319,
+      -0.154409,
       -0.39913,
-      -1
+      -0.99474
     ],
     "max": [
-      0.149319,
+      0.154409,
       0.400754,
       1
     ]
@@ -55,15 +55,15 @@
     {
       "id": "lyretail_anthias_body",
       "role": "fish",
-      "vertexCount": 5080,
+      "vertexCount": 5009,
       "boundsM": {
         "min": [
-          -0.149319,
+          -0.154409,
           -0.39913,
-          -1
+          -0.99474
         ],
         "max": [
-          0.149319,
+          0.154409,
           0.400754,
           1
         ]
@@ -81,7 +81,7 @@
     "source": "FishBase Pseudanthias squamipinnis & project-original public/fish/lyretail-anthias.webp silhouette",
     "sourceUrl": "https://www.fishbase.se/summary/Pseudanthias-squamipinnis",
     "referenceHeightToLength": 0.4053,
-    "measuredHeightToLength": 0.399942,
-    "relativeDeviationPct": 1.32
+    "measuredHeightToLength": 0.400997,
+    "relativeDeviationPct": 1.06
   }
 }

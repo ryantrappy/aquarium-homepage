@@ -8,14 +8,14 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.308608,
-        1.263197,
+        0.320354,
+        1.263196,
         1.999999
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+        "sourceSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
         "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
         "attribution": "Original photorealistic 3D rigged and animated fish asset (Centropyge loricula (Flame Angelfish)) reconstructed from project-original public/fish/flame-angelfish.webp with embedded PBR textures."
       }
@@ -41,12 +41,12 @@
   },
   "boundsM": {
     "min": [
-      -0.154304,
-      -0.625324,
+      -0.160177,
+      -0.625323,
       -0.999999
     ],
     "max": [
-      0.154304,
+      0.160177,
       0.637873,
       1
     ]
@@ -55,15 +55,15 @@
     {
       "id": "flame_angelfish_body",
       "role": "fish",
-      "vertexCount": 6058,
+      "vertexCount": 5961,
       "boundsM": {
         "min": [
-          -0.154304,
-          -0.625324,
+          -0.160177,
+          -0.625323,
           -0.999999
         ],
         "max": [
-          0.154304,
+          0.160177,
           0.637873,
           1
         ]
@@ -81,7 +81,7 @@
     "source": "FishBase Centropyge loricula & project-original public/fish/flame-angelfish.webp silhouette",
     "sourceUrl": "https://www.fishbase.se/summary/Centropyge-loricula",
     "referenceHeightToLength": 0.6386,
-    "measuredHeightToLength": 0.631599,
+    "measuredHeightToLength": 0.631598,
     "relativeDeviationPct": 1.1
   }
 }

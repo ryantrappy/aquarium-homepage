@@ -27,8 +27,8 @@
       "source": "FishBase Pterapogon kauderni & project-original public/fish/banggai-cardinalfish.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Pterapogon-kauderni",
       "referenceHeightToLength": 0.7005,
-      "measuredHeightToLength": 0.700804,
-      "relativeDeviationPct": 0.04
+      "measuredHeightToLength": 0.69084,
+      "relativeDeviationPct": 1.38
     },
     {
       "id": "fish-mandarin-dragonet",
@@ -36,8 +36,8 @@
       "source": "FishBase Synchiropus splendidus & project-original public/fish/mandarin-dragonet.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Synchiropus-splendidus",
       "referenceHeightToLength": 0.4498,
-      "measuredHeightToLength": 0.447118,
-      "relativeDeviationPct": 0.6
+      "measuredHeightToLength": 0.443578,
+      "relativeDeviationPct": 1.38
     },
     {
       "id": "fish-blue-green-chromis",
@@ -54,8 +54,8 @@
       "source": "FishBase Nemateleotris magnifica & project-original public/fish/firefish.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Nemateleotris-magnifica",
       "referenceHeightToLength": 0.388,
-      "measuredHeightToLength": 0.3793,
-      "relativeDeviationPct": 2.24
+      "measuredHeightToLength": 0.367928,
+      "relativeDeviationPct": 5.17
     },
     {
       "id": "fish-yellow-watchman-goby",
@@ -72,8 +72,8 @@
       "source": "FishBase Ecsenius stigmatura lateral body-depth proportion",
       "sourceUrl": "https://www.fishbase.se/summary/Ecsenius-stigmatura",
       "referenceHeightToLength": 0.2564,
-      "measuredHeightToLength": 0.260007,
-      "relativeDeviationPct": 1.41
+      "measuredHeightToLength": 0.259333,
+      "relativeDeviationPct": 1.14
     },
     {
       "id": "fish-six-line-wrasse",
@@ -81,7 +81,7 @@
       "source": "FishBase Pseudocheilinus hexataenia & project-original public/fish/six-line-wrasse.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Pseudocheilinus-hexataenia",
       "referenceHeightToLength": 0.3683,
-      "measuredHeightToLength": 0.368777,
+      "measuredHeightToLength": 0.368778,
       "relativeDeviationPct": 0.13
     },
     {
@@ -90,8 +90,8 @@
       "source": "FishBase Paracheilinus mccoskeri & project-original public/fish/mccoskers-flasher-wrasse.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Paracheilinus-mccoskeri",
       "referenceHeightToLength": 0.4699,
-      "measuredHeightToLength": 0.463139,
-      "relativeDeviationPct": 1.44
+      "measuredHeightToLength": 0.461769,
+      "relativeDeviationPct": 1.73
     },
     {
       "id": "fish-lyretail-anthias",
@@ -99,8 +99,8 @@
       "source": "FishBase Pseudanthias squamipinnis & project-original public/fish/lyretail-anthias.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Pseudanthias-squamipinnis",
       "referenceHeightToLength": 0.4053,
-      "measuredHeightToLength": 0.399942,
-      "relativeDeviationPct": 1.32
+      "measuredHeightToLength": 0.400997,
+      "relativeDeviationPct": 1.06
     },
     {
       "id": "fish-flame-angelfish",
@@ -108,7 +108,7 @@
       "source": "FishBase Centropyge loricula & project-original public/fish/flame-angelfish.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Centropyge-loricula",
       "referenceHeightToLength": 0.6386,
-      "measuredHeightToLength": 0.631599,
+      "measuredHeightToLength": 0.631598,
       "relativeDeviationPct": 1.1
     },
     {

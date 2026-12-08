@@ -236,19 +236,26 @@ def _generate_moray_textures(res: int = 768) -> tuple[Path, Path, Path]:
     palate_col = np.array([0.54, 0.23, 0.26], dtype=np.float32)
     skin_rgb = skin_rgb * (1.0 - upper_palate[:, :, None]) + palate_col[None, None, :] * upper_palate[:, :, None]
 
-    # Heightmap & Roughness for skin
-    fold_wave = 0.22 * np.sin(u_body * 95.0) * (1.0 - dorsal_factor)  # subtle gular throat creases
-    dermal_grain = 0.12 * (_fbm(u_body * 110.0, theta * 34.0, 3, 211) - 0.5)
-    dorsal_crease = -0.30 * np.exp(-((np.abs(theta) - 0.14) / 0.05) ** 2)
-    gill_indent = -0.85 * gill_cavity
-    height_body = dermal_grain + fold_wave * 0.3 + dorsal_crease + gill_indent
+    # Heightmap & Roughness for thick wet-mucus moray dermis (organic mottled skin, never plastic!)
+    mucus_mottle = _fbm(u_body * 18.0 + v_wrap_cos * 1.6 * taper, v_wrap_sin * 4.5 * taper + 7.3, octaves=3, seed=241)
+    mucus_micro = _fbm(u_body * 64.0, v_wrap_sin * 16.0 * taper + v_wrap_cos * 16.0 * taper, octaves=2, seed=263)
+    fold_wave = 0.34 * np.sin(u_body * 115.0 + 1.5 * np.sin(theta * 2.0)) * (0.35 + 0.65 * (1.0 - dorsal_factor))
+    dermal_grain = 0.28 * (_fbm(u_body * 110.0, v_wrap_sin * 14.0 * taper + v_wrap_cos * 14.0 * taper, 3, 211) - 0.5)
+    dorsal_crease = -0.34 * np.exp(-((np.abs(theta) - 0.14) / 0.05) ** 2)
+    gill_indent = -0.90 * gill_cavity
+    height_body = dermal_grain + fold_wave * 0.42 + dorsal_crease + gill_indent + 0.10 * (mucus_micro - 0.5)
 
     rough_body = np.clip(
-        0.24 + 0.06 * dark_amount[:, :, 0] + 0.18 * gill_cavity - 0.03 * dorsal_factor,
-        0.18,
-        0.65,
+        0.41
+        + 0.05 * dark_amount[:, :, 0]
+        + 0.18 * gill_cavity
+        - 0.02 * dorsal_factor
+        + (mucus_mottle - 0.5) * 0.13
+        + (mucus_micro - 0.5) * 0.05,
+        0.34,
+        0.72,
     )
-    ao_body = np.clip(1.0 - 0.55 * gill_cavity - 0.08 * np.exp(-((np.abs(theta) - 0.14) / 0.06) ** 2), 0.35, 1.0)
+    ao_body = np.clip(1.0 - 0.55 * gill_cavity - 0.10 * np.exp(-((np.abs(theta) - 0.14) / 0.06) ** 2), 0.35, 1.0)
 
     # Start full 1024 atlas with body maps, then paint dedicated right-hand UV islands!
     base_rgb = skin_rgb.copy()
@@ -304,7 +311,7 @@ def _generate_moray_textures(res: int = 768) -> tuple[Path, Path, Path]:
     # Convert height_map -> Tangent-Space Normal
     dh_du = (np.roll(height_map, -1, axis=1) - np.roll(height_map, 1, axis=1)) * 0.5
     dh_dv = (np.roll(height_map, -1, axis=0) - np.roll(height_map, 1, axis=0)) * 0.5
-    n_strength = 1.65
+    n_strength = 2.55
     nx = -dh_du * n_strength
     ny = dh_dv * n_strength
     nz = np.ones_like(nx)
@@ -315,9 +322,24 @@ def _generate_moray_textures(res: int = 768) -> tuple[Path, Path, Path]:
     base_path = TEX_DIR / "snowflake-moray-basecolor.png"
     norm_path = TEX_DIR / "snowflake-moray-normal.png"
     orm_path = TEX_DIR / "snowflake-moray-orm.png"
+    # Keep 768x768 crisp BaseColor, downsample Normal & ORM cleanly to 512x512 so GLB stays < 1.5 MiB
+    def _resize_bilinear_rgb(img: np.ndarray, dst: int) -> np.ndarray:
+        src = img.shape[0]
+        if src == dst:
+            return img
+        g = (np.arange(dst, dtype=np.float32) + 0.5) * (src / dst) - 0.5
+        g = np.clip(g, 0.0, src - 1.0001)
+        i0 = np.floor(g).astype(np.int32)
+        i1 = np.minimum(src - 1, i0 + 1)
+        t = (g - i0).astype(np.float32)
+        tmp = img[i0, :, :] * (1.0 - t)[:, None, None] + img[i1, :, :] * t[:, None, None]
+        return tmp[:, i0, :] * (1.0 - t)[None, :, None] + tmp[:, i1, :] * t[None, :, None]
+
+    norm_512 = _resize_bilinear_rgb(norm_rgb, 512)
+    orm_512 = _resize_bilinear_rgb(orm_rgb, 512)
     _write_png_rgb(base_path, base_rgb)
-    _write_png_rgb(norm_path, norm_rgb)
-    _write_png_rgb(orm_path, orm_rgb)
+    _write_png_rgb(norm_path, norm_512)
+    _write_png_rgb(orm_path, orm_512)
     return base_path, norm_path, orm_path
 
 
@@ -687,9 +709,9 @@ def _wire_moray_material(mesh_obj: bpy.types.Object, base_path: Path, norm_path:
     out.location = (460, 0)
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
     bsdf.location = (120, 0)
-    bsdf.inputs["IOR"].default_value = 1.38
+    bsdf.inputs["IOR"].default_value = 1.35
     if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.55
+        bsdf.inputs["Specular IOR Level"].default_value = 0.36
 
     gltf_group = nt.nodes.new("ShaderNodeGroup")
     if "glTF Material Output" not in bpy.data.node_groups:
@@ -708,7 +730,7 @@ def _wire_moray_material(mesh_obj: bpy.types.Object, base_path: Path, norm_path:
     tex_norm.image.colorspace_settings.name = "Non-Color"
     tex_norm.location = (-440, -30)
     norm_map = nt.nodes.new("ShaderNodeNormalMap")
-    norm_map.inputs["Strength"].default_value = 0.58
+    norm_map.inputs["Strength"].default_value = 0.80
     norm_map.location = (-140, -50)
 
     tex_orm = nt.nodes.new("ShaderNodeTexImage")

@@ -340,8 +340,8 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
 float hNorm = clamp((vRearWorldPos.y + 2.8) / ${(WATER_SURFACE_Y + 2.8).toFixed(2)}, 0.0, 1.0);
 // Luminous sunlit reef water gradient: deep cobalt at sand base -> vibrant cerulean mid-water -> bright turquoise under surface LEDs
 vec3 cBottom = vec3(0.004, 0.024, 0.072);
-vec3 cMid = vec3(0.014, 0.095, 0.225);
-vec3 cTop = vec3(0.032, 0.210, 0.390);
+vec3 cMid = vec3(0.012, 0.088, 0.215);
+vec3 cTop = vec3(0.020, 0.145, 0.305);
 vec3 waterCol = mix(cBottom, cMid, smoothstep(0.0, 0.54, hNorm));
 waterCol = mix(waterCol, cTop, smoothstep(0.46, 1.0, hNorm));
 

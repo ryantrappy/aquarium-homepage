@@ -11,11 +11,198 @@ import json
 import math
 import struct
 import zlib
+from collections import deque
 from pathlib import Path
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
+
+MUCUS_RICH_SPECIES = {
+    "mandarin-dragonet",
+    "yellow-watchman-goby",
+    "tailspot-blenny",
+    "firefish",
+}
+
+LIGHT_FIN_DEFRINGE_SPECIES = {
+    "yellow-watchman-goby",
+    "tailspot-blenny",
+    "firefish",
+    "royal-gramma",
+    "lyretail-anthias",
+    "blue-green-chromis",
+}
+
+TIGHT_PECTORAL_TUCK_SPECIES = {
+    "firefish",
+    "yellow-watchman-goby",
+    "copperband-butterflyfish",
+    "mandarin-dragonet",
+}
+
+
+def _hash2(ix: np.ndarray, iy: np.ndarray, seed: int = 0) -> np.ndarray:
+    n = (ix.astype(np.int64) * 374761393 + iy.astype(np.int64) * 668265263 + int(seed) * 1442695041) & 0x7FFFFFFF
+    n = ((n ^ (n >> 13)) * 1274126177) & 0x7FFFFFFF
+    n = n ^ (n >> 16)
+    return (n & 0xFFFF).astype(np.float32) / 65535.0
+
+
+def _value_noise_2d(x: np.ndarray, y: np.ndarray, seed: int = 0) -> np.ndarray:
+    ix = np.floor(x).astype(np.int32)
+    iy = np.floor(y).astype(np.int32)
+    fx = x - ix
+    fy = y - iy
+    ux = fx * fx * (3.0 - 2.0 * fx)
+    uy = fy * fy * (3.0 - 2.0 * fy)
+    a = _hash2(ix, iy, seed)
+    b = _hash2(ix + 1, iy, seed)
+    c = _hash2(ix, iy + 1, seed)
+    d = _hash2(ix + 1, iy + 1, seed)
+    return a * (1.0 - ux) * (1.0 - uy) + b * ux * (1.0 - uy) + c * (1.0 - ux) * uy + d * ux * uy
+
+
+def _fbm_2d(x: np.ndarray, y: np.ndarray, octaves: int = 3, seed: int = 0) -> np.ndarray:
+    val = np.zeros_like(x, dtype=np.float32)
+    amp = 0.5
+    freq = 1.0
+    norm = 0.0
+    for oct_i in range(octaves):
+        val += amp * _value_noise_2d(x * freq, y * freq, seed + oct_i * 37)
+        norm += amp
+        amp *= 0.5
+        freq *= 2.04
+    return val / max(1e-6, norm)
+
+
+def _prune_disconnected_specks(mesh_obj: bpy.types.Object) -> int:
+    """Remove tiny disconnected fin-tip islands while preserving the body and paired pectoral fins."""
+    mesh = mesh_obj.data
+    pect_group_indices = {
+        vg.index for vg in mesh_obj.vertex_groups if vg.name in ("pectoral_L", "pectoral_R")
+    }
+    pect_verts = {
+        vi
+        for vi, v in enumerate(mesh.vertices)
+        if sum(g.weight for g in v.groups if g.group in pect_group_indices) > 0.05
+    }
+
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.faces.ensure_lookup_table()
+    bm.verts.ensure_lookup_table()
+
+    visited = set()
+    components: list[list[bmesh.types.BMFace]] = []
+    for f in bm.faces:
+        if f.index in visited:
+            continue
+        comp: list[bmesh.types.BMFace] = []
+        q: deque[bmesh.types.BMFace] = deque([f])
+        visited.add(f.index)
+        while q:
+            cur = q.popleft()
+            comp.append(cur)
+            for v in cur.verts:
+                for nf in v.link_faces:
+                    if nf.index not in visited:
+                        visited.add(nf.index)
+                        q.append(nf)
+        components.append(comp)
+
+    if len(components) <= 1:
+        bm.free()
+        return 0
+
+    largest_len = max(len(c) for c in components)
+    faces_to_delete: list[bmesh.types.BMFace] = []
+    for comp in components:
+        if len(comp) == largest_len:
+            continue
+        comp_verts = {v.index for f in comp for v in f.verts}
+        pect_ratio = sum(1 for vi in comp_verts if vi in pect_verts) / max(1, len(comp_verts))
+        if len(comp) >= 24 and pect_ratio > 0.5:
+            continue
+        faces_to_delete.extend(comp)
+
+    if not faces_to_delete:
+        bm.free()
+        return 0
+
+    bmesh.ops.delete(bm, geom=faces_to_delete, context="FACES")
+    loose_verts = [v for v in bm.verts if not v.link_faces]
+    if loose_verts:
+        bmesh.ops.delete(bm, geom=loose_verts, context="VERTS")
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    return len(faces_to_delete)
+
+
+def _tuck_pectoral_fins(mesh: bpy.types.Mesh, is_pectoral: list[bool], species_id: str) -> None:
+    """Pull overly flared opaque 3D pectoral fin paddles closer to the flank so they read naturally."""
+    body_pts = [
+        (abs(v.co.x), v.co.y, v.co.z)
+        for vi, v in enumerate(mesh.vertices)
+        if not is_pectoral[vi]
+    ]
+    if not body_pts:
+        return
+    tuck_ratio = 0.62 if species_id in TIGHT_PECTORAL_TUCK_SPECIES else 0.42
+    for vi, v in enumerate(mesh.vertices):
+        if not is_pectoral[vi]:
+            continue
+        vy, vz = v.co.y, v.co.z
+        near = [bx for (bx, by, bz) in body_pts if abs(by - vy) < 0.085 and abs(bz - vz) < 0.085]
+        flank_x = max(near) if near else 0.035
+        ax = abs(v.co.x)
+        if ax > flank_x + 0.004:
+            new_ax = flank_x + 0.0035 + (ax - flank_x - 0.0035) * (1.0 - tuck_ratio)
+            v.co.x = math.copysign(new_ax, v.co.x)
+    mesh.update()
+
+
+def _smooth_dorsal_transition_creases(
+    mesh: bpy.types.Mesh,
+    v_uvs: list[tuple[float, float]],
+    is_pectoral: list[bool],
+    iterations: int = 4,
+) -> None:
+    """Smooth lumpy body-to-dorsal fin thickness transitions on benthic species (e.g. watchman goby)."""
+    adj: list[set[int]] = [set() for _ in range(len(mesh.vertices))]
+    for poly in mesh.polygons:
+        vs = list(poly.vertices)
+        m = len(vs)
+        for i in range(m):
+            a, b = vs[i], vs[(i + 1) % m]
+            adj[a].add(b)
+            adj[b].add(a)
+
+    for _ in range(iterations):
+        new_x: dict[int, float] = {}
+        for vi, v in enumerate(mesh.vertices):
+            if is_pectoral[vi] or not adj[vi]:
+                continue
+            u, _vt = v_uvs[vi]
+            if u > 0.72:
+                continue
+            ax = abs(v.co.x)
+            if ax <= 0.008 or ax >= 0.095:
+                continue
+            sgn = 1.0 if v.co.x >= 0 else -1.0
+            same_side = [
+                abs(mesh.vertices[ni].co.x)
+                for ni in adj[vi]
+                if not is_pectoral[ni] and (mesh.vertices[ni].co.x * sgn >= 0.0)
+            ]
+            if len(same_side) >= 3:
+                avg_ax = sum(same_side) / len(same_side)
+                new_x[vi] = sgn * (0.55 * ax + 0.45 * avg_ax)
+        for vi, nx in new_x.items():
+            mesh.vertices[vi].co.x = nx
+    mesh.update()
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SPLAT_FISH_DIR = REPO_ROOT / "src" / "rendering" / "assets" / "splat-fish"
@@ -425,25 +612,47 @@ def _generate_768_pbr_maps(
     crease_shade = np.clip(1.0 - 0.28 * gill_slit - 0.26 * mouth_cleft - 0.14 * orbital_ring, 0.62, 1.0)
     base_out[:, :, :3] = np.clip(base_out[:, :, :3] * crease_shade[:, :, None], 0.0, 1.0)
 
-    # 2. Heightfield -> Biological Tangent-Space Normal (fine natural imbrication, zero dimples)
-    scale_fu = float(body.get("scale_freq_u", 72.0)) * 1.20
-    scale_fv = float(body.get("scale_freq_v", 54.0)) * 1.20
-    scale_amp = float(body.get("scale_strength", 0.42)) * 0.36
-    fin_ray_amp = float(body.get("fin_ray_strength", 0.34)) * 0.38
+    # 2. Heightfield -> Biological Tangent-Space Normal (overlapping imbricated scales or wet mucus dermis)
+    is_mucus_species = species_id in MUCUS_RICH_SPECIES
+    seed_base = sum((idx + 1) * ord(ch) for idx, ch in enumerate(species_id)) % 997
+    mucus_low = _fbm_2d(u * 14.0, v * 14.0, octaves=3, seed=seed_base + 17)
+    mucus_fine = _fbm_2d(u * 68.0, v * 68.0, octaves=2, seed=seed_base + 73)
+
+    scale_fu = float(body.get("scale_freq_u", 72.0)) * 1.15
+    scale_fv = float(body.get("scale_freq_v", 54.0)) * 1.15
+    scale_amp = float(body.get("scale_strength", 0.42)) * (0.38 if is_mucus_species else 0.92)
+    fin_ray_amp = float(body.get("fin_ray_strength", 0.34)) * 0.82
     lat_v0 = float(body.get("lateral_line_v", 0.36))
 
-    # Staggered diagonal diamond/ctenoid fish scales facing posteriorly
-    phase_u = u * scale_fu
-    phase_v = v * scale_fv
-    s_a = np.cos((phase_u + phase_v) * math.pi)
-    s_b = np.cos((phase_u - phase_v) * math.pi)
-    imbrication = np.maximum(0.0, 0.5 * (s_a * s_b + 1.0)) ** 0.72
-    scales_h = scale_amp * trunk_scale_mask * imbrication
+    # True staggered overlapping semicircular ctenoid/cycloid fish scales (posterior arched rim)
+    row_f = v * scale_fv * 0.5
+    row_i = np.floor(row_f)
+    stagger = 0.5 * (row_i.astype(np.int32) & 1)
+    col_f = u * scale_fu * 0.5 + stagger
+    fu = col_f - np.floor(col_f)  # 0 (posterior rim) .. 1 (anterior root)
+    fv = row_f - row_i            # 0 .. 1 vertically inside scale cell
+    # Distance from anterior-center of scale arc -> crisp arched trailing scale margin
+    arc_d = np.hypot((fu - 0.55) * 1.15, (fv - 0.50) * 1.35)
+    scale_crown = np.clip(1.0 - np.square(np.clip(arc_d / 0.62, 0.0, 1.0)), 0.0, 1.0) ** 0.75
+    scale_rim = np.exp(-(((arc_d - 0.56) / 0.095) ** 2)) * (1.0 - _np_smoothstep(0.55, 0.92, fu))
+    scale_groove = np.clip((arc_d - 0.54) / 0.14, 0.0, 1.0)
+    # Subtle per-scale organic height variation
+    cell_var = 0.84 + 0.32 * _hash2(np.floor(col_f).astype(np.int32), row_i.astype(np.int32), seed_base + 5)
+
+    if is_mucus_species:
+        # Velvety mucus-coated dermis: organic dermal pores + soft vertical myomere folds + faint micro-stipple
+        dermal_pores = (mucus_fine - 0.5) * 0.32 + (mucus_low - 0.5) * 0.22
+        myomere = 0.10 * np.sin(u * 135.0 + 1.8 * np.sin(v * 14.0)) * body_mask * (1.0 - head_smooth)
+        scales_h = trunk_scale_mask * (scale_amp * 0.38 * scale_crown * cell_var + dermal_pores * 0.45) + myomere
+    else:
+        scales_h = scale_amp * trunk_scale_mask * (scale_crown * cell_var + 0.28 * scale_rim) + (
+            (mucus_fine - 0.5) * 0.08 * trunk_scale_mask
+        )
 
     # Curved lateral line canal along upper flank
     v_lat = lat_v0 + 0.08 * ((np.clip(u, 0.20, 0.78) - 0.50) ** 2) - 0.04 * (np.clip(u, 0.20, 0.78) - 0.50)
     u_lat_mask = _np_smoothstep(0.18, 0.26, u) * _np_smoothstep(u_arc_mid + 0.01, u_arc_mid - 0.04, u)
-    lat_groove = -0.35 * scale_amp * u_lat_mask * np.exp(-(((v - v_lat) / 0.0055) ** 2))
+    lat_groove = -0.35 * max(0.25, scale_amp) * u_lat_mask * np.exp(-(((v - v_lat) / 0.0055) ** 2))
 
     # Radial lepidotrichia fin rays across dorsal, anal, caudal, and pectoral fins
     du_fin = u - 0.48
@@ -467,7 +676,7 @@ def _generate_768_pbr_maps(
     dh_dv = (np.roll(total_h, -1, axis=0) - np.roll(total_h, 1, axis=0)) * 0.5
 
     # UV orientation match: +dh_du tilts X left, -dh_dv points Y up in glTF tangent frame
-    n_strength = 2.05
+    n_strength = 2.85
     nx = -dh_du * n_strength
     ny = dh_dv * n_strength
     nz = np.ones_like(nx)
@@ -477,34 +686,50 @@ def _generate_768_pbr_maps(
     nz /= n_len
     normal_rgba = np.stack([nx * 0.5 + 0.5, ny * 0.5 + 0.5, nz * 0.5 + 0.5, np.ones_like(nx)], axis=-1)
 
-    # 3. Packed 768x768 ORM (R=AO, G=Roughness, B=Metallic)
+    # 3. Packed ORM (R=AO, G=Roughness, B=Metallic) tuned for realistic wet fish skin (never plastic!)
+    scale_ao_drop = (0.05 if is_mucus_species else 0.14) * trunk_scale_mask * scale_groove
     ao = np.clip(
         np.nan_to_num(
-            1.0 - 0.34 * gill_slit - 0.32 * mouth_cleft - 0.22 * orbital_ring - 0.06 * trunk_scale_mask * (1.0 - imbrication),
+            1.0 - 0.36 * gill_slit - 0.34 * mouth_cleft - 0.24 * orbital_ring - scale_ao_drop,
             nan=1.0,
         ),
-        0.45,
+        0.42,
         1.0,
     )
-    rough = (
-        0.27
-        + 0.13 * fin_mask
-        + 0.32 * np.maximum(gill_slit, mouth_cleft)
-        + 0.06 * orbital_ring
-        - 0.03 * trunk_scale_mask * imbrication
-    )
+    mucus_mottle = (mucus_low - 0.5) * 0.13 + (mucus_fine - 0.5) * 0.05
+    if is_mucus_species:
+        # Organic mottled wet mucus coat (0.38..0.54 body, 0.58..0.68 fins, 0.035 wet eye cornea)
+        rough = (
+            0.44
+            + 0.16 * fin_mask
+            + 0.24 * np.maximum(gill_slit, mouth_cleft)
+            + 0.06 * orbital_ring
+            + mucus_mottle
+        )
+        metallic = np.zeros_like(ao, dtype=np.float32)
+    else:
+        # Imbricated wet scales (0.40..0.56 body with slightly slicker crowns & rougher scale pockets, 0.58..0.68 fins)
+        rough = (
+            0.46
+            + 0.16 * fin_mask
+            + 0.22 * np.maximum(gill_slit, mouth_cleft)
+            + 0.06 * orbital_ring
+            - 0.06 * trunk_scale_mask * scale_crown
+            + 0.08 * trunk_scale_mask * scale_groove
+            + mucus_mottle * 0.85
+        )
+        # Keep dielectric/non-metallic so physical guanine iridescence handles shimmer without metal-plastic look
+        flank_met = min(0.025, float(body.get("flank_metallic", 0.02)) * 0.25)
+        metallic = np.clip(
+            np.nan_to_num(
+                flank_met * np.maximum(body_mask * (1.0 - cornea_mask), gill_plate * 0.6) * (1.0 - np.maximum(gill_slit, mouth_cleft)),
+                nan=0.0,
+            ),
+            0.0,
+            0.03,
+        )
     rough = rough * (1.0 - cornea_mask) + 0.035 * cornea_mask
-    rough = np.clip(np.nan_to_num(rough, nan=0.35), 0.03, 0.85)
-
-    flank_met = float(body.get("flank_metallic", 0.08))
-    metallic = np.clip(
-        np.nan_to_num(
-            flank_met * np.maximum(body_mask * (1.0 - cornea_mask), gill_plate * 0.85) * (1.0 - np.maximum(gill_slit, mouth_cleft)),
-            nan=0.0,
-        ),
-        0.0,
-        0.35,
-    )
+    rough = np.clip(np.nan_to_num(rough, nan=0.46), 0.03, 0.88)
     orm_rgba = np.stack([ao, rough, metallic, np.ones_like(ao)], axis=-1)
     for arr in (base_out, normal_rgba, orm_rgba):
         if np.isnan(arr).any():
@@ -554,9 +779,9 @@ def _wire_packed_material(mesh_obj: bpy.types.Object, base_path: Path, norm_path
     out.location = (450, 0)
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
     bsdf.location = (120, 0)
-    bsdf.inputs["IOR"].default_value = 1.38
+    bsdf.inputs["IOR"].default_value = 1.35
     if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.55
+        bsdf.inputs["Specular IOR Level"].default_value = 0.36
 
     # glTF Material Output so Occlusion from ORM.R survives Blender -> GLB export
     gltf_group = nt.nodes.new("ShaderNodeGroup")
@@ -576,7 +801,7 @@ def _wire_packed_material(mesh_obj: bpy.types.Object, base_path: Path, norm_path
     tex_norm.image.colorspace_settings.name = "Non-Color"
     tex_norm.location = (-450, -30)
     norm_map = nt.nodes.new("ShaderNodeNormalMap")
-    norm_map.inputs["Strength"].default_value = 0.65
+    norm_map.inputs["Strength"].default_value = 0.85
     norm_map.location = (-140, -50)
 
     tex_orm = nt.nodes.new("ShaderNodeTexImage")
@@ -690,6 +915,11 @@ def sculpt_and_export_fish_species(spec: dict) -> dict:
         if obj not in (mesh_obj, armature_obj):
             bpy.data.objects.remove(obj, do_unlink=True)
 
+    # Remove any tiny disconnected floating fin-tip islands (e.g. firefish / flasher-wrasse filament specks)
+    pruned_faces = _prune_disconnected_specks(mesh_obj)
+    if pruned_faces > 0:
+        print(f"PRUNED_SPECKS {species_id}: removed {pruned_faces} disconnected faces", flush=True)
+
     mesh = mesh_obj.data
     uv_layer = mesh.uv_layers.active
     n_verts = len(mesh.vertices)
@@ -735,6 +965,9 @@ def sculpt_and_export_fish_species(spec: dict) -> dict:
         u_eye, v_eye = u_eye0, v_eye0
 
     _sculpt_head_geometry(mesh, v_uvs, is_pectoral, u_eye, v_eye, spec)
+    _tuck_pectoral_fins(mesh, is_pectoral, species_id)
+    if species_id == "yellow-watchman-goby":
+        _smooth_dorsal_transition_creases(mesh, v_uvs, is_pectoral, iterations=4)
 
     # Validate geometry integrity & budget
     mesh.calc_loop_triangles()
@@ -765,7 +998,12 @@ def sculpt_and_export_fish_species(spec: dict) -> dict:
         raw_webp = load_webp_topdown_rgba(f"public/fish/{species_id}.webp")
         fg_mask = _largest_4connected_component(raw_webp[:, :, 3] > 0.45)
         dist_in = _chamfer_distance_transform(~fg_mask, max_iters=48)
-        dilated_rgba = _dilate_interior_rgb(raw_webp, dist_in, min_core_dist=1.0)
+        dilated_rgba = _dilate_interior_rgb(
+            raw_webp,
+            dist_in,
+            min_core_dist=1.0,
+            defringe_dark=(species_id in LIGHT_FIN_DEFRINGE_SPECIES),
+        )
         base_rgba_768 = _upsample_bilinear_rgba(dilated_rgba, tex_res)
         alpha_mask_res = _upsample_bilinear_scalar(fg_mask.astype(np.float32), tex_res)
         base_rgba_768[:, :, 3] = alpha_mask_res

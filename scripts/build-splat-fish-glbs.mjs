@@ -1568,7 +1568,7 @@ function loadManualOverrideGlb(spec, overrideGlbPath, proceduralMeshData, source
     basePng: overrideBasePng ?? proceduralMeshData.basePng,
     normPng: overrideNormPng ?? proceduralMeshData.normPng,
     ormPng: overrideOrmPng ?? proceduralMeshData.ormPng,
-    normalScale: overrideNormPng ? 0.65 : proceduralMeshData.normalScale,
+    normalScale: overrideNormPng ? (mat?.normalTexture?.scale ?? 0.85) : proceduralMeshData.normalScale,
   }
 
   const built = buildSelfContainedContractGlb(spec, overrideMeshData, sourceSha256)

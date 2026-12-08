@@ -12,8 +12,8 @@
       "kind": "fish",
       "rigArchetype": "labriform_cruiser",
       "species": "Paracanthurus hepatus (Regal Blue Tang / Palette Surgeonfish)",
-      "sha256": "f150c5e5d55a1cbdc8686fadcc43bcd20846a6c5e79aaf2a8646ba8f855ca6c3",
-      "bytes": 1594900,
+      "sha256": "00dd20f3b94ff0397fe02be5c7218cee1036885c320ba77f4fe1abbcba2f54ea",
+      "bytes": 1633416,
       "triangles": 12880,
       "dimensionsM": [
         0.348844,
@@ -53,7 +53,7 @@
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
-      "generatorSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+      "generatorSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
       "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
       "contractValidated": true,
       "status": "candidate-awaiting-root-review"
@@ -67,22 +67,22 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Gramma loreto (Royal Gramma / Fairy Basslet)",
-      "sha256": "a06df8d998edc2633661a2e8b97c1050af8399a61d905af8052d21de489feceb",
-      "bytes": 827956,
-      "triangles": 10484,
+      "sha256": "b6d225908d86a8e037e3ece7905737846f64e7739c184dad89683a8a958d5f56",
+      "bytes": 1006756,
+      "triangles": 10424,
       "dimensionsM": [
-        0.313326,
+        0.323458,
         0.91836,
-        2
+        1.999999
       ],
       "boundsM": {
         "min": [
-          -0.156663,
+          -0.161729,
           -0.450951,
-          -1
+          -0.999999
         ],
         "max": [
-          0.156663,
+          0.161729,
           0.467409,
           1
         ]
@@ -104,11 +104,11 @@
         {
           "id": "royal_gramma_body",
           "role": "fish",
-          "vertexCount": 5446
+          "vertexCount": 5344
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
-      "generatorSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+      "generatorSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
       "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
       "contractValidated": true,
       "status": "candidate-awaiting-root-review"
@@ -122,23 +122,23 @@
       "kind": "fish",
       "rigArchetype": "banner_hoverer",
       "species": "Pterapogon kauderni (Banggai Cardinalfish)",
-      "sha256": "92d181c618649e8b1c5e153503af1add0da13c712ddedb9a178a9218e59ea876",
-      "bytes": 677504,
-      "triangles": 7076,
+      "sha256": "2a830110fbc51c1c2b9686b511d986ec5acbad483b097cd4519789f32ee72132",
+      "bytes": 807972,
+      "triangles": 6971,
       "dimensionsM": [
-        0.298556,
-        1.401608,
-        1.999999
+        0.309032,
+        1.381309,
+        1.999464
       ],
       "boundsM": {
         "min": [
-          -0.149278,
+          -0.154516,
           -0.70205,
-          -0.999999
+          -0.999464
         ],
         "max": [
-          0.149278,
-          0.699558,
+          0.154516,
+          0.679259,
           1
         ]
       },
@@ -159,11 +159,11 @@
         {
           "id": "banggai_cardinalfish_body",
           "role": "fish",
-          "vertexCount": 3808
+          "vertexCount": 3635
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
-      "generatorSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+      "generatorSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
       "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
       "contractValidated": true,
       "status": "candidate-awaiting-root-review"
@@ -177,23 +177,23 @@
       "kind": "fish",
       "rigArchetype": "benthic_percher_dragonet",
       "species": "Synchiropus splendidus (Mandarin Dragonet)",
-      "sha256": "472588e63f84b1e8442bd6b63520ff2d886b76781fa6a38a8dcb690684a5247b",
-      "bytes": 890948,
-      "triangles": 9279,
+      "sha256": "7d7dc56e551e956bd2a11b9a0bb0a71e1e1b19f31af0b50adb9c6d5a5ff47ecc",
+      "bytes": 1035536,
+      "triangles": 9232,
       "dimensionsM": [
-        0.347242,
-        0.894236,
-        2
+        0.356826,
+        0.887155,
+        1.999999
       ],
       "boundsM": {
         "min": [
-          -0.173621,
+          -0.178413,
           -0.450777,
-          -1
+          -0.999999
         ],
         "max": [
-          0.173621,
-          0.443459,
+          0.178413,
+          0.436378,
           1
         ]
       },
@@ -214,11 +214,11 @@
         {
           "id": "mandarin_dragonet_body",
           "role": "fish",
-          "vertexCount": 4876
+          "vertexCount": 4765
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
-      "generatorSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+      "generatorSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
       "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
       "contractValidated": true,
       "status": "candidate-awaiting-root-review"
@@ -232,8 +232,8 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Chromis viridis (Blue-Green Chromis)",
-      "sha256": "7660ddf5707d2829b233b5da2608c3cacdadb0e9dd942a9a7e88076afaab3ace",
-      "bytes": 974892,
+      "sha256": "346bf7523d61d1a5a7132966919b4b4c10ecdec9e85ced80f00d583f99543dd8",
+      "bytes": 1148888,
       "triangles": 15732,
       "dimensionsM": [
         0.329302,
@@ -273,7 +273,7 @@
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
-      "generatorSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+      "generatorSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
       "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
       "contractValidated": true,
       "status": "candidate-awaiting-root-review"
@@ -287,23 +287,23 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Nemateleotris magnifica (Firefish / Magnificent Dartfish)",
-      "sha256": "a1a71b9ccc227f086c9ace67b27a631833f5042e5fd54179e12beb384343cd21",
-      "bytes": 646148,
-      "triangles": 8403,
+      "sha256": "f1a9612d6bb8e1f87661aa896525ca2ff91372114071f56fabda714a28152b6c",
+      "bytes": 761908,
+      "triangles": 8320,
       "dimensionsM": [
-        0.252702,
-        0.758601,
-        2
+        0.250426,
+        0.735855,
+        1.999999
       ],
       "boundsM": {
         "min": [
-          -0.126351,
-          -0.369795,
-          -1
+          -0.125213,
+          -0.367294,
+          -0.999999
         ],
         "max": [
-          0.126351,
-          0.388806,
+          0.125213,
+          0.368561,
           1
         ]
       },
@@ -324,11 +324,11 @@
         {
           "id": "firefish_body",
           "role": "fish",
-          "vertexCount": 4437
+          "vertexCount": 4309
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
-      "generatorSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+      "generatorSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
       "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
       "contractValidated": true,
       "status": "candidate-awaiting-root-review"
@@ -342,22 +342,22 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Cryptocentrus cinctus (Yellow Watchman Goby)",
-      "sha256": "cec5537b8f3c20368a09420d1614b808d518620a120ee11c2a102924b71fb35d",
-      "bytes": 807500,
-      "triangles": 10405,
+      "sha256": "d37fa08a7c5da726038a269fbe3cb620940fe4f61ba39e77516aba01aa982a67",
+      "bytes": 955296,
+      "triangles": 10385,
       "dimensionsM": [
-        0.304188,
+        0.3129,
         0.707764,
-        2
+        1.999999
       ],
       "boundsM": {
         "min": [
-          -0.152094,
+          -0.15645,
           -0.353847,
-          -1
+          -0.999999
         ],
         "max": [
-          0.152094,
+          0.15645,
           0.353917,
           1
         ]
@@ -379,11 +379,11 @@
         {
           "id": "yellow_watchman_goby_body",
           "role": "fish",
-          "vertexCount": 5395
+          "vertexCount": 5348
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
-      "generatorSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+      "generatorSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
       "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
       "contractValidated": true,
       "status": "candidate-awaiting-root-review"
@@ -397,23 +397,23 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Ecsenius stigmatura (Tailspot Blenny)",
-      "sha256": "45e34247b63e900803c56ca3e6ad4fcb1a6071e5df8f839c417d929577ca875b",
-      "bytes": 857160,
-      "triangles": 11140,
+      "sha256": "6e4785ca615fb42bde400fae3dc8895a7245ce46aa15b4f5183507605741aae9",
+      "bytes": 1009860,
+      "triangles": 11107,
       "dimensionsM": [
-        0.273782,
-        0.520014,
-        2
+        0.282372,
+        0.518665,
+        1.999999
       ],
       "boundsM": {
         "min": [
-          -0.136891,
+          -0.141186,
           -0.288072,
-          -1
+          -0.999999
         ],
         "max": [
-          0.136891,
-          0.231942,
+          0.141186,
+          0.230593,
           1
         ]
       },
@@ -434,11 +434,11 @@
         {
           "id": "tailspot_blenny_body",
           "role": "fish",
-          "vertexCount": 5765
+          "vertexCount": 5702
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
-      "generatorSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+      "generatorSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
       "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
       "contractValidated": true,
       "status": "candidate-awaiting-root-review"
@@ -452,22 +452,22 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Pseudocheilinus hexataenia (Six-Line Wrasse)",
-      "sha256": "b27804f530f98f36635082f243a95541a6470533cf19551d4fb5e45bfc48c37e",
-      "bytes": 833552,
-      "triangles": 12107,
+      "sha256": "182fe252ca340128033f11f001895ec88c388a734ab8a6e95bc4aaa25a4abab4",
+      "bytes": 999512,
+      "triangles": 12074,
       "dimensionsM": [
-        0.297564,
+        0.307376,
         0.737555,
-        2
+        1.999999
       ],
       "boundsM": {
         "min": [
-          -0.148782,
+          -0.153688,
           -0.368869,
-          -1
+          -0.999999
         ],
         "max": [
-          0.148782,
+          0.153688,
           0.368686,
           1
         ]
@@ -489,11 +489,11 @@
         {
           "id": "six_line_wrasse_body",
           "role": "fish",
-          "vertexCount": 6273
+          "vertexCount": 6190
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
-      "generatorSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+      "generatorSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
       "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
       "contractValidated": true,
       "status": "candidate-awaiting-root-review"
@@ -507,22 +507,22 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Paracheilinus mccoskeri (McCosker's Flasher Wrasse)",
-      "sha256": "ea7510c9c03ff1a8cc16bcd0bbe57a46abc75669994404420965380b58ccf27c",
-      "bytes": 821152,
-      "triangles": 9639,
+      "sha256": "d4e36bb859c6ebb5a059ba350a0a1ad97962c99c993f33d7707335f0dffad1b9",
+      "bytes": 979884,
+      "triangles": 9558,
       "dimensionsM": [
-        0.27904,
-        0.926278,
-        2
+        0.2857,
+        0.923538,
+        1.999999
       ],
       "boundsM": {
         "min": [
-          -0.13952,
-          -0.460267,
-          -1
+          -0.14285,
+          -0.457527,
+          -0.999999
         ],
         "max": [
-          0.13952,
+          0.14285,
           0.466011,
           1
         ]
@@ -544,11 +544,11 @@
         {
           "id": "mccoskers_flasher_wrasse_body",
           "role": "fish",
-          "vertexCount": 5136
+          "vertexCount": 4974
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
-      "generatorSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+      "generatorSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
       "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
       "contractValidated": true,
       "status": "candidate-awaiting-root-review"
@@ -562,22 +562,22 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Pseudanthias squamipinnis (Lyretail Anthias)",
-      "sha256": "c47236310c1df8fe72608cc315c53b53e699d3bb55f8958033206598af8040fd",
-      "bytes": 737620,
-      "triangles": 9739,
+      "sha256": "822b8c3f87506284f472da47bec69673a5cafa910b5680ba38a7b8cd2ec03198",
+      "bytes": 888904,
+      "triangles": 9701,
       "dimensionsM": [
-        0.298638,
+        0.308818,
         0.799884,
-        2
+        1.99474
       ],
       "boundsM": {
         "min": [
-          -0.149319,
+          -0.154409,
           -0.39913,
-          -1
+          -0.99474
         ],
         "max": [
-          0.149319,
+          0.154409,
           0.400754,
           1
         ]
@@ -599,11 +599,11 @@
         {
           "id": "lyretail_anthias_body",
           "role": "fish",
-          "vertexCount": 5080
+          "vertexCount": 5009
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
-      "generatorSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+      "generatorSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
       "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
       "contractValidated": true,
       "status": "candidate-awaiting-root-review"
@@ -617,22 +617,22 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Centropyge loricula (Flame Angelfish)",
-      "sha256": "a131fec11cad14e1fd01bc93f1c7cdaa19e286314fccb60d334d7f25c2dd5467",
-      "bytes": 929960,
-      "triangles": 11664,
+      "sha256": "eef08bf7e9ea7741cb02ee7aec6fa16113cc41a86949ec1a96ec00d3406a3c0c",
+      "bytes": 1133088,
+      "triangles": 11628,
       "dimensionsM": [
-        0.308608,
-        1.263197,
+        0.320354,
+        1.263196,
         1.999999
       ],
       "boundsM": {
         "min": [
-          -0.154304,
-          -0.625324,
+          -0.160177,
+          -0.625323,
           -0.999999
         ],
         "max": [
-          0.154304,
+          0.160177,
           0.637873,
           1
         ]
@@ -654,11 +654,11 @@
         {
           "id": "flame_angelfish_body",
           "role": "fish",
-          "vertexCount": 6058
+          "vertexCount": 5961
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
-      "generatorSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+      "generatorSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
       "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
       "contractValidated": true,
       "status": "candidate-awaiting-root-review"
@@ -672,22 +672,22 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Chelmon rostratus (Copperband Butterflyfish)",
-      "sha256": "e7a12803105c47f1e7eb89953347c06b19711aa1a09454ba5a4f78331be2a892",
-      "bytes": 876364,
-      "triangles": 10306,
+      "sha256": "21e0d994181997eb5476dea8ed21cabe83894faa45be5a2d7c67aa6cc96ea4be",
+      "bytes": 1069580,
+      "triangles": 10281,
       "dimensionsM": [
-        0.252702,
+        0.244286,
         1.313088,
         1.999999
       ],
       "boundsM": {
         "min": [
-          -0.126351,
+          -0.122143,
           -0.655992,
           -0.999999
         ],
         "max": [
-          0.126351,
+          0.122143,
           0.657096,
           1
         ]
@@ -709,11 +709,11 @@
         {
           "id": "copperband_butterflyfish_body",
           "role": "fish",
-          "vertexCount": 5370
+          "vertexCount": 5304
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
-      "generatorSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+      "generatorSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
       "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
       "contractValidated": true,
       "status": "candidate-awaiting-root-review"

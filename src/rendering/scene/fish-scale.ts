@@ -57,7 +57,7 @@ export const MODEL_SWIM_AXIS_LENGTH: Readonly<Record<string, number>> = Object.f
   'yellow-tang': 1.985423, // src/rendering/proof/candidate-real-tang.glb, z -0.999266 … 0.986158
   'blue-tang': 2, // src/rendering/assets/splat-fish/blue-tang.glb, z -1 … 1
   'royal-gramma': 2, // src/rendering/assets/splat-fish/royal-gramma.glb, z -1 … 1
-  'banggai-cardinalfish': 2, // src/rendering/assets/splat-fish/banggai-cardinalfish.glb, z -1 … 1
+  'banggai-cardinalfish': 1.999464, // src/rendering/assets/splat-fish/banggai-cardinalfish.glb, z -0.999464 … 1
   'mandarin-dragonet': 2, // src/rendering/assets/splat-fish/mandarin-dragonet.glb, z -1 … 1
   'blue-green-chromis': 2, // src/rendering/assets/splat-fish/blue-green-chromis.glb, z -1 … 1
   firefish: 2, // src/rendering/assets/splat-fish/firefish.glb, z -1 … 1
@@ -65,7 +65,7 @@ export const MODEL_SWIM_AXIS_LENGTH: Readonly<Record<string, number>> = Object.f
   'tailspot-blenny': 2, // src/rendering/assets/splat-fish/tailspot-blenny.glb, z -1 … 1
   'six-line-wrasse': 2, // src/rendering/assets/splat-fish/six-line-wrasse.glb, z -1 … 1
   'mccoskers-flasher-wrasse': 2, // src/rendering/assets/splat-fish/mccoskers-flasher-wrasse.glb, z -1 … 1
-  'lyretail-anthias': 2, // src/rendering/assets/splat-fish/lyretail-anthias.glb, z -1 … 1
+  'lyretail-anthias': 1.99474, // src/rendering/assets/splat-fish/lyretail-anthias.glb, z -0.99474 … 1
   'flame-angelfish': 2, // src/rendering/assets/splat-fish/flame-angelfish.glb, z -1 … 1
   'copperband-butterflyfish': 2, // src/rendering/assets/splat-fish/copperband-butterflyfish.glb, z -1 … 1
   'desjardins-sailfin-tang': 1.985423, // src/rendering/assets/fish/download_testing_copies/zebrasoma_desjardinii-copy.glb, z -0.999266 … 0.986158

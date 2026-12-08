@@ -8,14 +8,14 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.27904,
-        0.926278,
-        2
+        0.2857,
+        0.923538,
+        1.999999
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+        "sourceSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
         "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
         "attribution": "Original photorealistic 3D rigged and animated fish asset (Paracheilinus mccoskeri (McCosker's Flasher Wrasse)) reconstructed from project-original public/fish/mccoskers-flasher-wrasse.webp with embedded PBR textures."
       }
@@ -41,12 +41,12 @@
   },
   "boundsM": {
     "min": [
-      -0.13952,
-      -0.460267,
-      -1
+      -0.14285,
+      -0.457527,
+      -0.999999
     ],
     "max": [
-      0.13952,
+      0.14285,
       0.466011,
       1
     ]
@@ -55,15 +55,15 @@
     {
       "id": "mccoskers_flasher_wrasse_body",
       "role": "fish",
-      "vertexCount": 5136,
+      "vertexCount": 4974,
       "boundsM": {
         "min": [
-          -0.13952,
-          -0.460267,
-          -1
+          -0.14285,
+          -0.457527,
+          -0.999999
         ],
         "max": [
-          0.13952,
+          0.14285,
           0.466011,
           1
         ]
@@ -81,7 +81,7 @@
     "source": "FishBase Paracheilinus mccoskeri & project-original public/fish/mccoskers-flasher-wrasse.webp silhouette",
     "sourceUrl": "https://www.fishbase.se/summary/Paracheilinus-mccoskeri",
     "referenceHeightToLength": 0.4699,
-    "measuredHeightToLength": 0.463139,
-    "relativeDeviationPct": 1.44
+    "measuredHeightToLength": 0.461769,
+    "relativeDeviationPct": 1.73
   }
 }

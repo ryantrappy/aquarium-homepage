@@ -8,14 +8,14 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.273782,
-        0.520014,
-        2
+        0.282372,
+        0.518665,
+        1.999999
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+        "sourceSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
         "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
         "attribution": "Original photorealistic 3D rigged and animated fish asset (Ecsenius stigmatura (Tailspot Blenny)) reconstructed from project-original public/fish/tailspot-blenny.webp with embedded PBR textures."
       }
@@ -41,13 +41,13 @@
   },
   "boundsM": {
     "min": [
-      -0.136891,
+      -0.141186,
       -0.288072,
-      -1
+      -0.999999
     ],
     "max": [
-      0.136891,
-      0.231942,
+      0.141186,
+      0.230593,
       1
     ]
   },
@@ -55,16 +55,16 @@
     {
       "id": "tailspot_blenny_body",
       "role": "fish",
-      "vertexCount": 5765,
+      "vertexCount": 5702,
       "boundsM": {
         "min": [
-          -0.136891,
+          -0.141186,
           -0.288072,
-          -1
+          -0.999999
         ],
         "max": [
-          0.136891,
-          0.231942,
+          0.141186,
+          0.230593,
           1
         ]
       },
@@ -81,7 +81,7 @@
     "source": "FishBase Ecsenius stigmatura lateral body-depth proportion",
     "sourceUrl": "https://www.fishbase.se/summary/Ecsenius-stigmatura",
     "referenceHeightToLength": 0.2564,
-    "measuredHeightToLength": 0.260007,
-    "relativeDeviationPct": 1.41
+    "measuredHeightToLength": 0.259333,
+    "relativeDeviationPct": 1.14
   }
 }
