@@ -245,8 +245,29 @@ def stage_hq_lossless_corals() -> list[dict]:
 
 
 def main() -> None:
-    info = build_hq_liverock_and_rubble()
-    corals = stage_hq_lossless_corals()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--only", choices=("all", "rock", "corals"), default="all")
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    args = parser.parse_args(argv)
+
+    manifest_path = os.path.join(HQ_OUT_DIR, "manifest.json")
+    existing: dict = {}
+    if os.path.exists(manifest_path):
+        with open(manifest_path, "r") as f:
+            existing = json.load(f)
+
+    info = (
+        build_hq_liverock_and_rubble()
+        if args.only in ("all", "rock")
+        else {
+            "liverock": existing["liverock"],
+            "rubble": existing["rubble"],
+            "eel_cave": existing["eel_cave"],
+        }
+    )
+    corals = stage_hq_lossless_corals() if args.only in ("all", "corals") else existing.get("corals", [])
     total_bytes = info["liverock"]["bytes"] + info["rubble"]["bytes"] + sum(c["bytes"] for c in corals)
     manifest = {
         "version": 1,
@@ -257,7 +278,7 @@ def main() -> None:
         "total_bytes": total_bytes,
         "total_mb": round(total_bytes / (1024 * 1024), 2),
     }
-    manifest_path = os.path.join(HQ_OUT_DIR, "manifest.json")
+    os.makedirs(HQ_OUT_DIR, exist_ok=True)
     with open(manifest_path, "w") as f:
         json.dump(manifest, f, indent=2)
     print(f"[HQ manifest written] {manifest_path} (total={manifest['total_mb']:.2f} MB)")

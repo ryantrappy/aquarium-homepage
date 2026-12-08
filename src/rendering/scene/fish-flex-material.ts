@@ -81,10 +81,10 @@ const DEFAULT_OPTICAL_PROFILE: SpeciesOpticalProfile = {
   iridescence: 0.14,
   iridescenceIOR: 1.83,
   iridescenceThicknessRange: [180, 320],
-  clearcoat: 0.36,
-  clearcoatRoughness: 0.12,
-  sheen: 0.24,
-  sheenColorHex: 0xd8f0ff,
+  clearcoat: 0.22,
+  clearcoatRoughness: 0.24,
+  sheen: 0.06,
+  sheenColorHex: 0x9ec8e0,
 }
 
 export const SPECIES_OPTICAL_PROFILES: Readonly<Record<string, SpeciesOpticalProfile>> = {
@@ -92,145 +92,145 @@ export const SPECIES_OPTICAL_PROFILES: Readonly<Record<string, SpeciesOpticalPro
     iridescence: 0.48,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [190, 340],
-    clearcoat: 0.42,
-    clearcoatRoughness: 0.1,
-    sheen: 0.34,
-    sheenColorHex: 0x7ef4ff,
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.22,
+    sheen: 0.08,
+    sheenColorHex: 0x56c8d8,
   },
   'mandarin-dragonet': {
     iridescence: 0.45,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [210, 360],
-    clearcoat: 0.46,
-    clearcoatRoughness: 0.09,
-    sheen: 0.32,
-    sheenColorHex: 0x6cd8ff,
+    clearcoat: 0.26,
+    clearcoatRoughness: 0.20,
+    sheen: 0.07,
+    sheenColorHex: 0x4ca8e8,
   },
   'mccoskers-flasher-wrasse': {
     iridescence: 0.44,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [200, 355],
-    clearcoat: 0.38,
-    clearcoatRoughness: 0.11,
-    sheen: 0.38,
-    sheenColorHex: 0xffb8e0,
+    clearcoat: 0.22,
+    clearcoatRoughness: 0.24,
+    sheen: 0.08,
+    sheenColorHex: 0xe078a8,
   },
   'lyretail-anthias': {
     iridescence: 0.42,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [195, 340],
-    clearcoat: 0.38,
-    clearcoatRoughness: 0.11,
-    sheen: 0.36,
-    sheenColorHex: 0xffc6e8,
+    clearcoat: 0.22,
+    clearcoatRoughness: 0.24,
+    sheen: 0.08,
+    sheenColorHex: 0xf08c54,
   },
   'blue-tang': {
     iridescence: 0.32,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [185, 315],
-    clearcoat: 0.38,
-    clearcoatRoughness: 0.11,
-    sheen: 0.28,
-    sheenColorHex: 0x82c8ff,
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.22,
+    sheen: 0.06,
+    sheenColorHex: 0x4890e8,
   },
   'flame-angelfish': {
     iridescence: 0.3,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [200, 345],
-    clearcoat: 0.38,
-    clearcoatRoughness: 0.11,
-    sheen: 0.3,
-    sheenColorHex: 0x9ab8ff,
+    clearcoat: 0.22,
+    clearcoatRoughness: 0.24,
+    sheen: 0.06,
+    sheenColorHex: 0xe86038,
   },
   'six-line-wrasse': {
     iridescence: 0.28,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [190, 330],
-    clearcoat: 0.38,
-    clearcoatRoughness: 0.11,
-    sheen: 0.26,
-    sheenColorHex: 0x9ce6ff,
+    clearcoat: 0.22,
+    clearcoatRoughness: 0.24,
+    sheen: 0.06,
+    sheenColorHex: 0x62a8d8,
   },
   'royal-gramma': {
     iridescence: 0.26,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [205, 340],
-    clearcoat: 0.36,
-    clearcoatRoughness: 0.12,
-    sheen: 0.28,
-    sheenColorHex: 0xd8a8ff,
+    clearcoat: 0.22,
+    clearcoatRoughness: 0.24,
+    sheen: 0.06,
+    sheenColorHex: 0xa458d0,
   },
   'banggai-cardinalfish': {
     iridescence: 0.28,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [180, 310],
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.12,
-    sheen: 0.3,
-    sheenColorHex: 0xe4f2ff,
+    clearcoat: 0.18,
+    clearcoatRoughness: 0.26,
+    sheen: 0.05,
+    sheenColorHex: 0x98b0c8,
   },
   'copperband-butterflyfish': {
     iridescence: 0.24,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [185, 315],
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.12,
-    sheen: 0.28,
-    sheenColorHex: 0xfff0d4,
+    clearcoat: 0.20,
+    clearcoatRoughness: 0.25,
+    sheen: 0.05,
+    sheenColorHex: 0xd8c298,
   },
   firefish: {
     iridescence: 0.22,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [190, 325],
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.12,
-    sheen: 0.3,
-    sheenColorHex: 0xffd0e0,
+    clearcoat: 0.20,
+    clearcoatRoughness: 0.25,
+    sheen: 0.06,
+    sheenColorHex: 0xe898a8,
   },
   'yellow-tang': {
     iridescence: 0.1,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [180, 290],
-    clearcoat: 0.34,
-    clearcoatRoughness: 0.13,
-    sheen: 0.26,
-    sheenColorHex: 0xfff8b8,
+    clearcoat: 0.22,
+    clearcoatRoughness: 0.24,
+    sheen: 0.05,
+    sheenColorHex: 0xe6d458,
   },
   'desjardins-sailfin-tang': {
     iridescence: 0.12,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [185, 305],
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.12,
-    sheen: 0.28,
-    sheenColorHex: 0xffe8b0,
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.22,
+    sheen: 0.06,
+    sheenColorHex: 0xc8b478,
   },
   'ocellaris-clownfish': {
     iridescence: 0.08,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [175, 275],
-    clearcoat: 0.36,
-    clearcoatRoughness: 0.12,
-    sheen: 0.24,
-    sheenColorHex: 0xffe2c4,
+    clearcoat: 0.20,
+    clearcoatRoughness: 0.24,
+    sheen: 0.04,
+    sheenColorHex: 0xd87a38,
   },
   'yellow-watchman-goby': {
     iridescence: 0.1,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [180, 295],
-    clearcoat: 0.36,
-    clearcoatRoughness: 0.12,
-    sheen: 0.2,
-    sheenColorHex: 0xfff2c0,
+    clearcoat: 0.20,
+    clearcoatRoughness: 0.25,
+    sheen: 0.04,
+    sheenColorHex: 0xd8c258,
   },
   'tailspot-blenny': {
     iridescence: 0.1,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [180, 295],
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.12,
-    sheen: 0.2,
-    sheenColorHex: 0xe8d8c8,
+    clearcoat: 0.20,
+    clearcoatRoughness: 0.25,
+    sheen: 0.04,
+    sheenColorHex: 0xa89888,
   },
 }
 
@@ -330,7 +330,7 @@ export function upgradeFishMaterialForPhotorealism(
   physical.iridescenceIOR = profile.iridescenceIOR
   setThicknessRange(profile.iridescenceThicknessRange[0], profile.iridescenceThicknessRange[1])
   physical.sheen = profile.sheen
-  physical.sheenRoughness = 0.35
+  physical.sheenRoughness = 0.62
   physical.sheenColor.setHex(profile.sheenColorHex)
   return physical
 }
@@ -419,7 +419,7 @@ const FLEX_VERTEX_DISPLACEMENT = `
 `
 
 export function patchFishFlexShader(
-  shader: { vertexShader: string; uniforms: Record<string, unknown> },
+  shader: { vertexShader: string; fragmentShader?: string; uniforms: Record<string, unknown> },
   uniforms: FishFlexUniforms,
 ): boolean {
   if (!shader.vertexShader.includes('#include <skinning_vertex>')) return false
@@ -429,6 +429,43 @@ export function patchFishFlexShader(
     '#include <skinning_vertex>',
     `#include <skinning_vertex>\n${FLEX_VERTEX_DISPLACEMENT}`,
   )
+  if (typeof shader.fragmentShader === 'string') {
+    if (shader.fragmentShader.includes('#include <lights_physical_fragment>')) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <lights_physical_fragment>',
+        `#include <lights_physical_fragment>
+{
+  vec3 fishNdx = dFdx(nonPerturbedNormal);
+  vec3 fishNdy = dFdy(nonPerturbedNormal);
+  float fishNVar = clamp(dot(fishNdx, fishNdx) + dot(fishNdy, fishNdy), 0.0, 1.0);
+  material.roughness = clamp(sqrt(material.roughness * material.roughness + fishNVar * 0.65), material.roughness, 0.96);
+  #ifdef USE_CLEARCOAT
+    material.clearcoatRoughness = clamp(sqrt(material.clearcoatRoughness * material.clearcoatRoughness + fishNVar * 0.85), material.clearcoatRoughness, 0.96);
+  #endif
+}`,
+      )
+    }
+    if (shader.fragmentShader.includes('#include <lights_fragment_end>')) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+{
+  float fishNdotV = clamp(abs(dot(normalize(geometryNormal), normalize(geometryViewDir))), 0.0, 1.0);
+  float fishRimSafe = smoothstep(0.08, 0.40, fishNdotV);
+  reflectedLight.indirectSpecular *= mix(0.18, 1.0, fishRimSafe);
+  reflectedLight.directSpecular *= mix(0.32, 1.0, fishRimSafe);
+  #ifdef USE_CLEARCOAT
+    clearcoatSpecularIndirect *= mix(0.15, 1.0, fishRimSafe);
+    clearcoatSpecularDirect *= mix(0.30, 1.0, fishRimSafe);
+  #endif
+  #ifdef USE_SHEEN
+    sheenSpecularDirect *= fishRimSafe;
+    sheenSpecularIndirect *= fishRimSafe;
+  #endif
+}`,
+      )
+    }
+  }
   return true
 }
 

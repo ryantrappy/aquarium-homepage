@@ -210,37 +210,37 @@ def create_liverock_material() -> bpy.types.Material:
     noise_var.inputs["Roughness"].default_value = 0.65
     links.new(tex_coord.outputs["Object"], noise_var.inputs["Vector"])
 
-    # Keep photo coralline grain rich & deep (kill bright pastel lavender wash!)
+    # Keep photo coralline grain light warm porous limestone (kill heavy purple/black crush!)
     hsv_tex = nodes.new("ShaderNodeHueSaturation")
-    hsv_tex.inputs["Hue"].default_value = 0.470
-    hsv_tex.inputs["Saturation"].default_value = 0.92
-    hsv_tex.inputs["Value"].default_value = 0.36
+    hsv_tex.inputs["Hue"].default_value = 0.485
+    hsv_tex.inputs["Saturation"].default_value = 0.78
+    hsv_tex.inputs["Value"].default_value = 0.72
     links.new(tex_alb.outputs["Color"], hsv_tex.inputs["Color"])
 
-    # Layer 1: Weathered warm brown-ochre & grey-tan bare aragonite limestone/detritus
-    aragonite_base = common.mix_color(nodes, links, 0.44, (0.125, 0.090, 0.062, 1.0), hsv_tex.outputs["Color"])
+    # Layer 1: Weathered warm light taupe-tan / sandy aragonite limestone (readable undersides!)
+    aragonite_base = common.mix_color(nodes, links, 0.58, (0.340, 0.295, 0.245, 1.0), hsv_tex.outputs["Color"])
 
-    # Layer 2: Discrete crisp-edged warm burgundy / rose-magenta / deep-plum coralline crust plates!
+    # Layer 2: Patchy upper-lit orchid-lavender & dusty pink-violet coralline crust (~40-50% coverage)
     up_map = nodes.new("ShaderNodeMapRange")
     up_map.clamp = True
-    up_map.inputs["From Min"].default_value = -0.25
-    up_map.inputs["From Max"].default_value = 0.60
-    up_map.inputs["To Min"].default_value = 0.18
-    up_map.inputs["To Max"].default_value = 1.0
+    up_map.inputs["From Min"].default_value = -0.05
+    up_map.inputs["From Max"].default_value = 0.65
+    up_map.inputs["To Min"].default_value = 0.08
+    up_map.inputs["To Max"].default_value = 0.94
     links.new(sep_n.outputs["Z"], up_map.inputs["Value"])
 
     coralline_palette = common.add_color_ramp(
         nodes,
         [
-            (0.20, (0.110, 0.020, 0.095, 1.0)),  # deep saturated wine-plum coralline
-            (0.55, (0.280, 0.045, 0.165, 1.0)),  # rich warm burgundy-magenta coralline crust
-            (0.86, (0.420, 0.085, 0.245, 1.0)),  # vibrant sunlit rose-magenta coralline plate
+            (0.18, (0.280, 0.120, 0.340, 1.0)),  # soft plum-lavender shadow crust
+            (0.55, (0.520, 0.220, 0.540, 1.0)),  # rich orchid-pink coralline crust
+            (0.88, (0.740, 0.460, 0.760, 1.0)),  # pale sunlit lilac-pink coralline plate
         ],
     )
     links.new(noise_var.outputs["Fac"], coralline_palette.inputs["Fac"])
 
-    # Crisp blotchy encrustation borders (tighter ramp 0.42..0.58 creates real crust patches over dark limestone!)
-    crust_mask = common.add_color_ramp(nodes, [(0.42, (0.06, 0.06, 0.06, 1.0)), (0.58, (0.94, 0.94, 0.94, 1.0))])
+    # Crisp blotchy encrustation borders over lighter porous limestone
+    crust_mask = common.add_color_ramp(nodes, [(0.43, (0.0, 0.0, 0.0, 1.0)), (0.58, (0.94, 0.94, 0.94, 1.0))])
     links.new(noise_blotch.outputs["Fac"], crust_mask.inputs["Fac"])
     math_crust = nodes.new("ShaderNodeMath")
     math_crust.operation = "MULTIPLY"
@@ -248,30 +248,43 @@ def create_liverock_material() -> bpy.types.Material:
     links.new(up_map.outputs["Result"], math_crust.inputs[1])
 
     mix_coralline = common.mix_color(nodes, links, math_crust.outputs["Value"], aragonite_base.outputs[2], coralline_palette.outputs["Color"])
-    mix_grain = common.mix_color(nodes, links, 0.34, mix_coralline.outputs[2], hsv_tex.outputs["Color"], blend_type="OVERLAY")
+    mix_grain = common.mix_color(nodes, links, 0.28, mix_coralline.outputs[2], hsv_tex.outputs["Color"], blend_type="OVERLAY")
 
-    # Layer 2b: Subtle warm rose-pink calcified crust edge flecks on exposed high-curvature upper ridges (no dusty grey frost!)
-    pt_ramp = common.add_color_ramp(nodes, [(0.530, (0.0, 0.0, 0.0, 1.0)), (0.600, (0.36, 0.36, 0.36, 1.0))])
+    # Layer 2b: Pale ivory-cream calcified limestone ridge highlights on upper rims
+    pt_ramp = common.add_color_ramp(nodes, [(0.520, (0.0, 0.0, 0.0, 1.0)), (0.600, (0.42, 0.42, 0.42, 1.0))])
     links.new(geom.outputs["Pointiness"], pt_ramp.inputs["Fac"])
     math_edge = nodes.new("ShaderNodeMath")
     math_edge.operation = "MULTIPLY"
     links.new(pt_ramp.outputs["Color"], math_edge.inputs[0])
     links.new(up_map.outputs["Result"], math_edge.inputs[1])
-    mix_edges = common.mix_color(nodes, links, math_edge.outputs["Value"], mix_grain.outputs[2], (0.52, 0.24, 0.42, 1.0))
+    mix_edges = common.mix_color(nodes, links, math_edge.outputs["Value"], mix_grain.outputs[2], (0.76, 0.70, 0.66, 1.0))
 
-    # Layer 3: Readable deep plum-indigo porous cavity AO (never crushes reef flanks to dead black!)
+    # Layer 3: Crisp dark Voronoi pore darkening + tight warm crevice AO (pores pop against light limestone!)
+    vor_pit = nodes.new("ShaderNodeTexVoronoi")
+    vor_pit.inputs["Scale"].default_value = 64.0
+    links.new(tex_coord.outputs["Object"], vor_pit.inputs["Vector"])
+    pit_color_ramp = common.add_color_ramp(
+        nodes,
+        [
+            (0.0, (0.14, 0.11, 0.14, 1.0)),
+            (0.26, (1.0, 1.0, 1.0, 1.0)),
+        ],
+    )
+    links.new(vor_pit.outputs["Distance"], pit_color_ramp.inputs["Fac"])
+    mix_pores = common.mix_color(nodes, links, 0.58, mix_edges.outputs[2], pit_color_ramp.outputs["Color"], blend_type="MULTIPLY")
+
     ao = nodes.new("ShaderNodeAmbientOcclusion")
     ao.samples = 16
-    ao.inputs["Distance"].default_value = 0.24
+    ao.inputs["Distance"].default_value = 0.16
     ao_ramp = common.add_color_ramp(
         nodes,
         [
-            (0.18, (0.130, 0.075, 0.145, 1.0)),
-            (0.82, (1.0, 1.0, 1.0, 1.0)),
+            (0.14, (0.240, 0.200, 0.240, 1.0)),
+            (0.72, (1.0, 1.0, 1.0, 1.0)),
         ],
     )
     links.new(ao.outputs["AO"], ao_ramp.inputs["Fac"])
-    mix_ao = common.mix_color(nodes, links, 0.80, mix_edges.outputs[2], ao_ramp.outputs["Color"], blend_type="MULTIPLY")
+    mix_ao = common.mix_color(nodes, links, 0.68, mix_pores.outputs[2], ao_ramp.outputs["Color"], blend_type="MULTIPLY")
     links.new(mix_ao.outputs[2], bsdf.inputs["Base Color"])
 
     # Biological roughness breakup: bare aragonite & pits matte (0.88), living coralline crust slightly smoother (0.60)
@@ -285,9 +298,6 @@ def create_liverock_material() -> bpy.types.Material:
     common.set_input(bsdf, "Subsurface Weight", 0.02)
     common.set_input(bsdf, "Subsurface Scale", 0.004)
 
-    vor_pit = nodes.new("ShaderNodeTexVoronoi")
-    vor_pit.inputs["Scale"].default_value = 68.0
-    links.new(tex_coord.outputs["Object"], vor_pit.inputs["Vector"])
     pit_ramp = common.add_color_ramp(nodes, [(0.0, (0.0, 0.0, 0.0, 1.0)), (0.35, (1.0, 1.0, 1.0, 1.0))])
     links.new(vor_pit.outputs["Distance"], pit_ramp.inputs["Fac"])
     mix_rbmp = common.mix_color(nodes, links, 0.42, tex_bmp.outputs["Color"], pit_ramp.outputs["Color"])

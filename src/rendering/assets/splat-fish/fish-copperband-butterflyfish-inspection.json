@@ -10,12 +10,12 @@
       "dimensionsM": [
         0.252702,
         1.313088,
-        2
+        1.999999
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "7e7a41d4ddb47f4d7b596b50880321dbd80c7ae1ae0016880649089047617fdd",
+        "sourceSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
         "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
         "attribution": "Original photorealistic 3D rigged and animated fish asset (Chelmon rostratus (Copperband Butterflyfish)) reconstructed from project-original public/fish/copperband-butterflyfish.webp with embedded PBR textures."
       }
@@ -43,7 +43,7 @@
     "min": [
       -0.126351,
       -0.655992,
-      -1
+      -0.999999
     ],
     "max": [
       0.126351,
@@ -55,12 +55,12 @@
     {
       "id": "copperband_butterflyfish_body",
       "role": "fish",
-      "vertexCount": 5368,
+      "vertexCount": 5370,
       "boundsM": {
         "min": [
           -0.126351,
           -0.655992,
-          -1
+          -0.999999
         ],
         "max": [
           0.126351,

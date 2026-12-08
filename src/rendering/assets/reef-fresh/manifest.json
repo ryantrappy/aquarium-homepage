@@ -10,8 +10,8 @@
   },
   "liverock": {
     "path": "reef-fresh-liverock.glb",
-    "bytes": 2974016,
-    "sha256": "ac4782013e34087ea63fb698d24963501ba6912aa7a2ca2a05c6ec25da6d0cf1",
+    "bytes": 2705432,
+    "sha256": "9b005f4becce6463278be79f42a83450dce9b63bf2baf14a584e20f6888ab591",
     "mesh_name": "reef_fresh_live_rock",
     "bounds_three_local": {
       "min": [
@@ -40,7 +40,7 @@
   },
   "rubble": {
     "path": "reef-fresh-rubble.glb",
-    "bytes": 779616,
+    "bytes": 719340,
     "triangles": 5200,
     "mesh_name": "reef_fresh_rubble"
   },
@@ -74,8 +74,8 @@
     "back_wall_dist_blender_m": 0.12684,
     "front_ray_clear": true
   },
-  "total_bytes": 32391344,
-  "total_mb": 30.89,
+  "total_bytes": 32062484,
+  "total_mb": 30.58,
   "corals": [
     {
       "id": "coral_01_acropora_staghorn_left",

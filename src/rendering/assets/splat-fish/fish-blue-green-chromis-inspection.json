@@ -8,15 +8,15 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.282292,
-        0.920147,
+        0.329302,
+        0.920926,
         2
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "9a44509c93228afb3be77804a68a822b3afa1eb8cb3a1ea0afc5d8cbc302fe82",
-        "recipe": "node scripts/refine-chromis-contour.mjs; baseGlbSha256=c53ea07f3e6f96d254546cbb54f418106b268dcc00ea96c2aed14796e1b855de; sourceWebpSha256=1990dc99a1424e4cda5cccbd7508dbe4959718b5d5dcc0939b4e8b5401cb3049; sharedGeneratorSha256=7e7a41d4ddb47f4d7b596b50880321dbd80c7ae1ae0016880649089047617fdd; learnedGuideSha256=84bcdf285815122091c578e897db43a7e1b585d3bcf474349529f5fc1ece143e; grid=139x83",
+        "sourceSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
+        "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
         "attribution": "Original photorealistic 3D rigged and animated fish asset (Chromis viridis (Blue-Green Chromis)) reconstructed from project-original public/fish/blue-green-chromis.webp with embedded PBR textures."
       }
     }
@@ -41,13 +41,13 @@
   },
   "boundsM": {
     "min": [
-      -0.141146,
-      -0.455925,
+      -0.164651,
+      -0.460463,
       -1
     ],
     "max": [
-      0.141146,
-      0.464222,
+      0.164651,
+      0.460463,
       1
     ]
   },
@@ -55,16 +55,16 @@
     {
       "id": "blue_green_chromis_body",
       "role": "fish",
-      "vertexCount": 12175,
+      "vertexCount": 7870,
       "boundsM": {
         "min": [
-          -0.141146,
-          -0.455925,
+          -0.164651,
+          -0.460463,
           -1
         ],
         "max": [
-          0.141146,
-          0.464222,
+          0.164651,
+          0.460463,
           1
         ]
       },
@@ -76,5 +76,12 @@
     }
   ],
   "sockets": [],
-  "collisionParts": []
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "FishBase Chromis viridis & project-original public/fish/blue-green-chromis.webp silhouette",
+    "sourceUrl": "https://www.fishbase.se/summary/Chromis-viridis",
+    "referenceHeightToLength": 0.4653,
+    "measuredHeightToLength": 0.460463,
+    "relativeDeviationPct": 1.04
+  }
 }

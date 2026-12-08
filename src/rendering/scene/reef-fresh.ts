@@ -439,10 +439,9 @@ export function applyReefFreshVisualGrading(
         '#include <color_fragment>',
         `#include <color_fragment>
 vec3 rfRockN = vRfWorldNormal / max(length(vRfWorldNormal), 1e-4);
-vec3 rfRockPow = pow(max(diffuseColor.rgb, vec3(0.0001)), vec3(1.12)) * 1.02;
 float rfRockUp = clamp(rfRockN.y, -1.0, 1.0);
-vec3 rfRockTint = mix(vec3(0.46, 0.50, 0.78), vec3(1.18, 1.08, 1.12), smoothstep(-0.32, 0.62, rfRockUp));
-diffuseColor.rgb = rfRockPow * rfRockTint;`,
+vec3 rfRockTint = mix(vec3(0.76, 0.74, 0.80), vec3(1.12, 1.08, 1.10), smoothstep(-0.35, 0.58, rfRockUp));
+diffuseColor.rgb = diffuseColor.rgb * rfRockTint;`,
       )
     } else {
       shader.fragmentShader = shader.fragmentShader.replace(
@@ -510,7 +509,7 @@ export function assembleReefFreshScene(options: {
         mat.roughness = Math.max(mat.roughness, 0.68)
         applyMaterialAnisotropy(mat, maxAnisotropy)
         applyReefFreshVisualGrading(mat, { kind: 'rock' })
-        applyCaustics(mat, caustics, { maxAdd: 0.48, darkening: 0.20 })
+        applyCaustics(mat, caustics, { maxAdd: 0.62, darkening: 0.16 })
       }
     }
   })
@@ -598,7 +597,7 @@ export function assembleReefFreshScene(options: {
           mat.roughness = Math.max(mat.roughness, 0.74)
           applyMaterialAnisotropy(mat, maxAnisotropy)
           applyReefFreshVisualGrading(mat, { kind: 'rock' })
-          applyCaustics(mat, caustics, { maxAdd: 0.48, darkening: 0.20 })
+          applyCaustics(mat, caustics, { maxAdd: 0.56, darkening: 0.16 })
         }
       }
     })
@@ -709,15 +708,39 @@ export function createReefFreshHabitatAnchors(
     }
   }
 
-  // Central swim-through arch mouth, foreground sand burrow, and rubble slope derived from reef-fresh local space
+  // Central swim-through arch mouth, two separated foreground sand burrows (goby vs firefish), and rubble slope
   const archLower = reefFreshLocalToWorld({ x: 0.10, y: 0.18, z: 0.45 }, narrow)
   const archUpper = reefFreshLocalToWorld({ x: 0.10, y: 0.34, z: 0.45 }, narrow)
-  const sandBurrow = reefFreshLocalToWorld({ x: -1.10, y: 0.0, z: 0.90 }, narrow)
+  const sandBurrowGoby = reefFreshLocalToWorld({ x: -1.15, y: 0.0, z: 0.92 }, narrow)
+  const sandBurrowFirefish = reefFreshLocalToWorld({ x: 0.18, y: 0.0, z: 0.96 }, narrow)
   const rubbleSlope = reefFreshLocalToWorld({ x: 1.55, y: 0.58, z: 0.72 }, narrow)
 
   addSite('reef-fresh-arch-lower', ['rockCrevice'], archLower, [0, 0.20, 0.40])
   addSite('reef-fresh-arch-upper', ['rockCrevice'], archUpper, [0, 0.20, 0.40])
-  addSite('reef-fresh-sand-burrow', ['sandBurrowEntrance'], { x: sandBurrow.x, y: SAND_BURROW_WORLD_Y_M, z: Math.min(0.95, sandBurrow.z) }, [0, 0.16])
+  // Publish dedicated species-scoped sand burrows (>= 1.4 m apart) so goby & firefish never tug-of-war
+  const gobyBurrowPos = { x: sandBurrowGoby.x, y: SAND_BURROW_WORLD_Y_M, z: Math.min(0.95, sandBurrowGoby.z) }
+  const firefishBurrowPos = { x: sandBurrowFirefish.x, y: SAND_BURROW_WORLD_Y_M, z: Math.min(0.96, sandBurrowFirefish.z) }
+  const gobyClear = inWater(gobyBurrowPos) && query({ ...gobyBurrowPos, z: gobyBurrowPos.z + 0.30 }, gobyBurrowPos, radius, MESH_NAVIGATION_MOVEMENT_BUDGET).status === 'clear'
+  const firefishClear = inWater(firefishBurrowPos) && query({ ...firefishBurrowPos, z: firefishBurrowPos.z + 0.30 }, firefishBurrowPos, radius, MESH_NAVIGATION_MOVEMENT_BUDGET).status === 'clear'
+  if (gobyClear) {
+    anchors.push({
+      id: 'reef-fresh-sand-burrow-goby-sandBurrowEntrance',
+      anchor: 'sandBurrowEntrance',
+      position: gobyBurrowPos,
+      compatibleSpecies: ['yellow-watchman-goby'],
+    })
+  }
+  if (firefishClear) {
+    anchors.push({
+      id: 'reef-fresh-sand-burrow-firefish-sandBurrowEntrance',
+      anchor: 'sandBurrowEntrance',
+      position: firefishBurrowPos,
+      compatibleSpecies: ['firefish'],
+    })
+  }
+  if (!gobyClear && !firefishClear) {
+    addSite('reef-fresh-sand-burrow', ['sandBurrowEntrance'], gobyBurrowPos, [0, 0.16])
+  }
   addSite('reef-fresh-rubble-slope', ['reefSlopeRubble'], rubbleSlope, [0, 0.18, 0.36])
 
   return anchors

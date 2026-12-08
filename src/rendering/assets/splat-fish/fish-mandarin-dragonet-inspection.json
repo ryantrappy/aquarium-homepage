@@ -8,14 +8,14 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.336482,
+        0.347242,
         0.894236,
         2
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "7e7a41d4ddb47f4d7b596b50880321dbd80c7ae1ae0016880649089047617fdd",
+        "sourceSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
         "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
         "attribution": "Original photorealistic 3D rigged and animated fish asset (Synchiropus splendidus (Mandarin Dragonet)) reconstructed from project-original public/fish/mandarin-dragonet.webp with embedded PBR textures."
       }
@@ -41,12 +41,12 @@
   },
   "boundsM": {
     "min": [
-      -0.168241,
+      -0.173621,
       -0.450777,
       -1
     ],
     "max": [
-      0.168241,
+      0.173621,
       0.443459,
       1
     ]
@@ -55,15 +55,15 @@
     {
       "id": "mandarin_dragonet_body",
       "role": "fish",
-      "vertexCount": 4870,
+      "vertexCount": 4876,
       "boundsM": {
         "min": [
-          -0.168241,
+          -0.173621,
           -0.450777,
           -1
         ],
         "max": [
-          0.168241,
+          0.173621,
           0.443459,
           1
         ]

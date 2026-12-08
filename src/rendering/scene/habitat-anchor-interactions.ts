@@ -157,19 +157,20 @@ export function evaluateAnchorInteractionOffset(input: {
 
   switch (category) {
     case 'host-anemone-symbiosis': {
-      const cycle = t * TWO_PI * 0.28
-      const peekEnvelope = state === 'display' ? 1.0 : state === 'retreat' ? 0.35 : 0.75
+      // Graceful slow swimming figure-eight loop within softHomeRadius (no frantic 0.28 Hz jerking)
+      const cycle = t * TWO_PI * 0.095
+      const peekEnvelope = state === 'display' ? 1.0 : state === 'retreat' ? 0.35 : 0.80
       const r = homeRadius * peekEnvelope
       return {
         category,
         anchor: location.anchor,
         speciesId: profile.speciesId,
         positionOffset: {
-          x: Math.sin(cycle) * r,
-          y: 0.04 * Math.sin(cycle * 2.0),
-          z: Math.cos(cycle * 0.5) * r * 0.65,
+          x: Math.sin(cycle) * 0.88 * r,
+          y: 0.025 + 0.032 * Math.sin(cycle * 2.0),
+          z: Math.sin(cycle * 2.0) * 0.42 * r,
         },
-        pitchOffsetRad: 0.08 * Math.sin(cycle * 2.0),
+        pitchOffsetRad: 0.06 * Math.cos(cycle * 2.0),
         yawLockToEntrance: false,
         reverseRetreat: false,
         softTentacleOverlapAllowed: true,
@@ -178,14 +179,18 @@ export function evaluateAnchorInteractionOffset(input: {
     }
 
     case 'sand-burrow-hover-bolt': {
+      // Poised midwater burrow hover with gentle vertical breathing (no sideways crab drift)
       const isRetreat = state === 'retreat'
-      const hoverHeight = isRetreat ? 0.02 : 0.18 + 0.025 * Math.sin(t * TWO_PI * 0.35)
-      const driftX = isRetreat ? 0 : 0.04 * Math.sin(t * TWO_PI * 0.22)
+      const hoverHeight = isRetreat ? 0.02 : 0.18 + 0.018 * Math.sin(t * TWO_PI * 0.24)
       return {
         category,
         anchor: location.anchor,
         speciesId: profile.speciesId,
-        positionOffset: { x: driftX, y: hoverHeight, z: isRetreat ? -0.04 : 0.05 },
+        positionOffset: {
+          x: 0,
+          y: hoverHeight,
+          z: isRetreat ? -0.04 : 0.05 + 0.012 * Math.cos(t * TWO_PI * 0.18),
+        },
         pitchOffsetRad: isRetreat ? -0.24 : 0.05,
         yawLockToEntrance: false,
         reverseRetreat: false,
@@ -233,7 +238,7 @@ export function evaluateAnchorInteractionOffset(input: {
     }
 
     case 'substrate-grazing-forage': {
-      const sweep = t * TWO_PI * 0.32
+      const sweep = t * TWO_PI * 0.14
       return {
         category,
         anchor: location.anchor,
@@ -257,7 +262,7 @@ export function evaluateAnchorInteractionOffset(input: {
         anchor: location.anchor,
         speciesId: profile.speciesId,
         positionOffset: {
-          x: 0.02 * Math.sin(t * TWO_PI * 0.2),
+          x: 0.02 * Math.sin(t * TWO_PI * 0.12),
           y: 0,
           z: 0,
         },

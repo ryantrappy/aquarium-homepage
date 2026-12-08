@@ -499,37 +499,95 @@ function inpaintBlueTangFlank(srcRgba, W, H) {
 function dilateRgbaInterior(rgba, distIn, width, height, paintBlueTangPectoral = false) {
   const out = new Uint8Array(rgba.length)
   const filled = new Uint8Array(width * height)
-  const queue = new Int32Array(width * height)
-  let head = 0, tail = 0
+  let seedMask = new Uint8Array(width * height)
 
   for (let i = 0; i < width * height; i++) {
-    if (rgba[i * 4 + 3] >= 235 && distIn[i] >= 2.8) {
-      out[i * 4 + 0] = rgba[i * 4 + 0]
-      out[i * 4 + 1] = rgba[i * 4 + 1]
-      out[i * 4 + 2] = rgba[i * 4 + 2]
+    const a = rgba[i * 4 + 3]
+    const r = rgba[i * 4 + 0], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2]
+    const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+    const mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255
+    const sat = (mx - mn) / Math.max(mx, 1e-4)
+    const isWhiteFringe = a < 230 && luma > 0.78 && sat < 0.14
+    if (a >= 170 && distIn[i] >= 1.2 && !isWhiteFringe) {
+      out[i * 4 + 0] = r
+      out[i * 4 + 1] = g
+      out[i * 4 + 2] = b
       out[i * 4 + 3] = 255
       filled[i] = 1
-      queue[tail++] = i
+      seedMask[i] = 1
     }
   }
 
+  // Smooth 8-neighbor dilation (~48 passes) prevents 1px diagonal streak lines on snout tips
+  const nextBuf = new Uint8Array(out.length)
+  const nextFilled = new Uint8Array(filled.length)
   const dirs = [-1, 1, -width, width, -width - 1, -width + 1, width - 1, width + 1]
-  while (head < tail) {
-    const curr = queue[head++]
-    const cx = curr % width
-    const cy = (curr / width) | 0
-    for (const d of dirs) {
-      const next = curr + d
-      if (next < 0 || next >= width * height || filled[next]) continue
-      const nx = next % width
-      const ny = (next / width) | 0
-      if (Math.abs(nx - cx) > 1 || Math.abs(ny - cy) > 1) continue
-      out[next * 4 + 0] = out[curr * 4 + 0]
-      out[next * 4 + 1] = out[curr * 4 + 1]
-      out[next * 4 + 2] = out[curr * 4 + 2]
-      out[next * 4 + 3] = 255
-      filled[next] = 1
-      queue[tail++] = next
+  const weights = [1, 1, 1, 1, 0.7071, 0.7071, 0.7071, 0.7071]
+  for (let pass = 0; pass < 48; pass++) {
+    let anyNew = false
+    nextBuf.set(out)
+    nextFilled.set(filled)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const idx = y * width + x
+        if (filled[idx]) continue
+        let sr = 0, sg = 0, sb = 0, sw = 0
+        for (let k = 0; k < 8; k++) {
+          const d = dirs[k]
+          const next = idx + d
+          if (next < 0 || next >= width * height || !filled[next]) continue
+          const nx = next % width
+          if (Math.abs(nx - x) > 1) continue
+          const w = weights[k]
+          sr += out[next * 4 + 0] * w
+          sg += out[next * 4 + 1] * w
+          sb += out[next * 4 + 2] * w
+          sw += w
+        }
+        if (sw > 0) {
+          nextBuf[idx * 4 + 0] = Math.round(sr / sw)
+          nextBuf[idx * 4 + 1] = Math.round(sg / sw)
+          nextBuf[idx * 4 + 2] = Math.round(sb / sw)
+          nextBuf[idx * 4 + 3] = 255
+          nextFilled[idx] = 1
+          anyNew = true
+        }
+      }
+    }
+    out.set(nextBuf)
+    filled.set(nextFilled)
+    if (!anyNew) break
+  }
+
+  // 4-sweep nearest fill for outer canvas padding
+  for (let y = 1; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x, prev = (y - 1) * width + x
+      if (!filled[i] && filled[prev]) {
+        out[i * 4] = out[prev * 4]; out[i * 4 + 1] = out[prev * 4 + 1]; out[i * 4 + 2] = out[prev * 4 + 2]; out[i * 4 + 3] = 255; filled[i] = 1
+      }
+    }
+  }
+  for (let y = height - 2; y >= 0; y--) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x, prev = (y + 1) * width + x
+      if (!filled[i] && filled[prev]) {
+        out[i * 4] = out[prev * 4]; out[i * 4 + 1] = out[prev * 4 + 1]; out[i * 4 + 2] = out[prev * 4 + 2]; out[i * 4 + 3] = 255; filled[i] = 1
+      }
+    }
+  }
+  for (let y = 0; y < height; y++) {
+    for (let x = 1; x < width; x++) {
+      const i = y * width + x, prev = y * width + (x - 1)
+      if (!filled[i] && filled[prev]) {
+        out[i * 4] = out[prev * 4]; out[i * 4 + 1] = out[prev * 4 + 1]; out[i * 4 + 2] = out[prev * 4 + 2]; out[i * 4 + 3] = 255; filled[i] = 1
+      }
+    }
+    for (let x = width - 2; x >= 0; x--) {
+      const i = y * width + x, prev = y * width + (x + 1)
+      if (!filled[i] && filled[prev]) {
+        out[i * 4] = out[prev * 4]; out[i * 4 + 1] = out[prev * 4 + 1]; out[i * 4 + 2] = out[prev * 4 + 2]; out[i * 4 + 3] = 255; filled[i] = 1
+      }
     }
   }
 
@@ -980,8 +1038,15 @@ function buildPhotoreal3DMesh(spec) {
       const seamBlend = smoothstep(0.0, 0.035, Math.abs(x))
       normals[i] *= seamBlend
     }
-    const len = Math.hypot(normals[i], normals[i + 1], normals[i + 2]) || 1.0
-    normals[i] /= len; normals[i + 1] /= len; normals[i + 2] /= len
+    let nx = normals[i], ny = normals[i + 1], nz = normals[i + 2]
+    let len = Math.hypot(nx, ny, nz)
+    if (len < 1e-5) {
+      nx = x >= 0 ? 1.0 : -1.0
+      ny = 0.0
+      nz = 0.0
+      len = 1.0
+    }
+    normals[i] = nx / len; normals[i + 1] = ny / len; normals[i + 2] = nz / len
   }
 
   const dilatedRgba = dilateRgbaInterior(rgba, distIn, width, height, spec.id === 'blue-tang')

@@ -15,7 +15,7 @@
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "7e7a41d4ddb47f4d7b596b50880321dbd80c7ae1ae0016880649089047617fdd",
+        "sourceSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
         "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
         "attribution": "Original photorealistic 3D rigged and animated fish asset (Nemateleotris magnifica (Firefish / Magnificent Dartfish)) reconstructed from project-original public/fish/firefish.webp with embedded PBR textures."
       }
@@ -55,7 +55,7 @@
     {
       "id": "firefish_body",
       "role": "fish",
-      "vertexCount": 4428,
+      "vertexCount": 4437,
       "boundsM": {
         "min": [
           -0.126351,

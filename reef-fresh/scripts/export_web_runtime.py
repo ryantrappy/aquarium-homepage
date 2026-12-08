@@ -539,13 +539,50 @@ def _bake_pbr_maps(
         bpy.context.view_layer.objects.active = lo_obj
 
         scene.render.bake.use_selected_to_active = False
-        scene.render.bake.margin = 12
-        scene.render.bake.margin_type = "ADJACENT_FACES"
+        scene.render.bake.margin = 16
+        scene.render.bake.margin_type = "EXTEND"
         if pass_color_only:
             scene.render.bake.use_pass_direct = False
             scene.render.bake.use_pass_indirect = False
             scene.render.bake.use_pass_color = True
         bpy.ops.object.bake(type=bake_type)
+        if bake_type in ("DIFFUSE", "ROUGHNESS"):
+            bw, bh = target_img.size
+            pbuf = np.empty(bw * bh * 4, dtype=np.float32)
+            target_img.pixels.foreach_get(pbuf)
+            parr = pbuf.reshape((bh, bw, 4))
+            luma_sum = parr[:, :, 0] + parr[:, :, 1] + parr[:, :, 2]
+            threshold = 0.015 if bake_type == "DIFFUSE" else 0.010
+            valid = luma_sum >= threshold
+            if np.any(valid) and not np.all(valid):
+                # Vectorized 4-pass orthogonal nearest-neighbor sweep fills unmapped atlas gaps cleanly
+                for y in range(1, bh):
+                    m = (~valid[y]) & valid[y - 1]
+                    if np.any(m):
+                        parr[y, m] = parr[y - 1, m]
+                        valid[y, m] = True
+                for y in range(bh - 2, -1, -1):
+                    m = (~valid[y]) & valid[y + 1]
+                    if np.any(m):
+                        parr[y, m] = parr[y + 1, m]
+                        valid[y, m] = True
+                for x in range(1, bw):
+                    m = (~valid[:, x]) & valid[:, x - 1]
+                    if np.any(m):
+                        parr[m, x] = parr[m, x - 1]
+                        valid[m, x] = True
+                for x in range(bw - 2, -1, -1):
+                    m = (~valid[:, x]) & valid[:, x + 1]
+                    if np.any(m):
+                        parr[m, x] = parr[m, x + 1]
+                        valid[m, x] = True
+                if bake_type == "ROUGHNESS":
+                    rem = ~valid
+                    if np.any(rem):
+                        parr[rem, 0] = 0.82
+                        parr[rem, 1] = 0.82
+                        parr[rem, 2] = 0.82
+                target_img.pixels.foreach_set(parr.ravel())
         target_img.pack()
         print(f"[self-bake {prefix} {bake_type} {target_img.size[0]}px] {time.time() - t0:.1f}s")
 

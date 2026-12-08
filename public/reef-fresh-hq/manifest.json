@@ -4,8 +4,8 @@
   "description": "Zero-decimation lossless PNG + 4K live rock max-quality pack (?reefQuality=max)",
   "liverock": {
     "path": "reef-fresh-liverock-hq.glb",
-    "bytes": 27240652,
-    "sha256": "56c42a4cec04516495718b24880a472d5661e22a5478850c0e3cfa1a09de2c56",
+    "bytes": 26473888,
+    "sha256": "0f4c4c48c57cd3d1273787b0567d835db8048684b538ab2bdffe5db302b0cf27",
     "texture_res": 4096,
     "image_format": "PNG",
     "watertight": {
@@ -23,7 +23,7 @@
   },
   "rubble": {
     "path": "reef-fresh-rubble-hq.glb",
-    "bytes": 10345296,
+    "bytes": 9890092,
     "triangles": 17920,
     "texture_res": 2048,
     "image_format": "PNG"
@@ -329,6 +329,6 @@
       ]
     }
   ],
-  "total_bytes": 235884056,
-  "total_mb": 224.96
+  "total_bytes": 234662088,
+  "total_mb": 223.79
 }

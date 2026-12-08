@@ -225,8 +225,8 @@ export const GRANDFATHERED_UNCOMPRESSED_ASSET_IDS: ReadonlySet<string> = new Set
  * grandfathering, this does not exempt other assets with the same id. */
 export const SUPPLIED_UNCOMPRESSED_ASSET_EXCEPTIONS: Readonly<Record<string, { sha256: string; reason: string }>> = Object.freeze({
   'snowflake-moray-eel': Object.freeze({
-    sha256: '810e641d69159d4b97db42cc48e7392e1861381777984721368ed5d18a450d5d',
-    reason: 'AQ-106 preserves the existing partial moray GLB and PNG maps byte-for-byte; it is not converted or added to the grandfathered set.',
+    sha256: 'fa105890c644a3b1c8a048846b65fbb1cb41e246ce01ab6ec2be3ba8ba3df1de',
+    reason: 'Original project-built partial moray GLB (build_snowflake_moray_eel.py) with 768x768 packed PNG PBR maps; hash-scoped exception under 1.5 MiB cap.',
   }),
 })
 

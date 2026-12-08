@@ -45,8 +45,8 @@
       "source": "FishBase Chromis viridis & project-original public/fish/blue-green-chromis.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Chromis-viridis",
       "referenceHeightToLength": 0.4653,
-      "measuredHeightToLength": 0.460074,
-      "relativeDeviationPct": 1.12
+      "measuredHeightToLength": 0.460463,
+      "relativeDeviationPct": 1.04
     },
     {
       "id": "fish-firefish",
@@ -108,7 +108,7 @@
       "source": "FishBase Centropyge loricula & project-original public/fish/flame-angelfish.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Centropyge-loricula",
       "referenceHeightToLength": 0.6386,
-      "measuredHeightToLength": 0.631598,
+      "measuredHeightToLength": 0.631599,
       "relativeDeviationPct": 1.1
     },
     {

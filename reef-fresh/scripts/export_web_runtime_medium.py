@@ -227,8 +227,34 @@ def export_medium_zero_decimation_corals() -> tuple[list[dict], list[str]]:
 
 
 def main() -> None:
-    info = export_medium_rock_and_rubble()
-    upgraded_corals, reused_ids = export_medium_zero_decimation_corals()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--only", choices=("all", "rock", "corals"), default="all")
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    args = parser.parse_args(argv)
+
+    manifest_path = os.path.join(MED_DIR, "manifest.json")
+    existing: dict = {}
+    if os.path.exists(manifest_path):
+        with open(manifest_path, "r") as f:
+            existing = json.load(f)
+
+    info = (
+        export_medium_rock_and_rubble()
+        if args.only in ("all", "rock")
+        else {
+            "liverock": existing["liverock"],
+            "rubble": existing["rubble"],
+            "eel_cave": existing["eel_cave"],
+        }
+    )
+    if args.only in ("all", "corals"):
+        upgraded_corals, reused_ids = export_medium_zero_decimation_corals()
+    else:
+        upgraded_corals = existing.get("upgraded_corals", [])
+        reused_ids = existing.get("reused_standard_coral_ids", [])
+
     total_bytes = info["liverock"]["bytes"] + info["rubble"]["bytes"] + sum(c["bytes"] for c in upgraded_corals)
     manifest = {
         "version": 1,
@@ -240,7 +266,7 @@ def main() -> None:
         "extra_disk_bytes": total_bytes,
         "extra_disk_mb": round(total_bytes / (1024 * 1024), 2),
     }
-    manifest_path = os.path.join(MED_DIR, "manifest.json")
+    os.makedirs(MED_DIR, exist_ok=True)
     with open(manifest_path, "w") as f:
         json.dump(manifest, f, indent=2)
     print(f"[Medium manifest written] {manifest_path} (extra_disk={manifest['extra_disk_mb']:.2f} MB)")

@@ -437,25 +437,29 @@ diffuseColor.rgb = waterCol;
       ${SURFACE_WAVE_GLSL}
       ${SHAFT_BEAM_GLSL}
       void main() {
-        float depthFromTop = clamp((2.8 - vShaftWorldPos.y) / 5.6, 0.0, 1.0);
-        float depthEnvelope = pow(1.0 - 0.85 * depthFromTop, 1.55);
+        float depthFromTop = clamp((2.85 - vShaftWorldPos.y) / 5.6, 0.0, 1.0);
+        float depthEnvelope = pow(1.0 - 0.78 * depthFromTop, 1.35);
         float edgeFade = smoothstep(0.0, 0.06, vShaftUv.x) * smoothstep(1.0, 0.94, vShaftUv.x);
         float shaft = 0.0;
 ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const reach = lightShaftBandReach(center)
   return `        float sway${center === LIGHT_SHAFT_BAND_CENTERS[0] ? 0 : center === LIGHT_SHAFT_BAND_CENTERS[1] ? 1 : 2} = ${LIGHT_SHAFT_SWAY_AMPLITUDE_M.toFixed(2)} * surfaceWaveHeight(vec2(${center.toFixed(2)}, -1.8), uShaftTime);
         float reachFade${center === LIGHT_SHAFT_BAND_CENTERS[0] ? 0 : center === LIGHT_SHAFT_BAND_CENTERS[1] ? 1 : 2} = clamp(1.0 - (depthFromTop - ${reach.toFixed(4)}) / ${LIGHT_SHAFT_REACH_FADE_M.toFixed(2)}, 0.0, 1.0);
-        shaft += exp(-pow((vShaftWorldPos.x - (${center.toFixed(2)} + (2.8 - vShaftWorldPos.y) * ${LIGHT_SHAFT_SLANT_PER_M.toFixed(2)} + sway${center === LIGHT_SHAFT_BAND_CENTERS[0] ? 0 : center === LIGHT_SHAFT_BAND_CENTERS[1] ? 1 : 2})) / ${LIGHT_SHAFT_BAND_WIDTH_M.toFixed(2)}, 2.0)) * reachFade${center === LIGHT_SHAFT_BAND_CENTERS[0] ? 0 : center === LIGHT_SHAFT_BAND_CENTERS[1] ? 1 : 2};`
+        shaft += exp(-pow((vShaftWorldPos.x - (${center.toFixed(2)} + (2.85 - vShaftWorldPos.y) * 0.30 + sway${center === LIGHT_SHAFT_BAND_CENTERS[0] ? 0 : center === LIGHT_SHAFT_BAND_CENTERS[1] ? 1 : 2})) / ${LIGHT_SHAFT_BAND_WIDTH_M.toFixed(2)}, 2.0)) * reachFade${center === LIGHT_SHAFT_BAND_CENTERS[0] ? 0 : center === LIGHT_SHAFT_BAND_CENTERS[1] ? 1 : 2};`
 }).join('\n')}
+        // Secondary fine diagonal god-ray curtains for balanced/low tiers
+        float diagX = vShaftWorldPos.x - (2.85 - vShaftWorldPos.y) * 0.30;
+        shaft += 0.55 * exp(-pow((diagX + 0.65) / 0.55, 2.0));
+        shaft += 0.55 * exp(-pow((diagX - 1.95) / 0.52, 2.0));
         // Internal fine curtain rays: vertical ray striations beneath surface ripples
-        float fineCurtain = 0.55 + 0.45 * shaftValueNoise(vec2(vShaftWorldPos.x * 2.4 + uShaftTime * 0.04, vShaftWorldPos.y * 0.25));
-        float breakup = (0.65 + 0.35 * shaftValueNoise(vec2(vShaftWorldPos.x * 0.8 + vShaftWorldPos.y * 0.3, uShaftTime * 0.05))) * fineCurtain;
+        float fineCurtain = 0.45 + 0.55 * shaftValueNoise(vec2(diagX * 3.1 + uShaftTime * 0.05, vShaftWorldPos.y * 0.24));
+        float breakup = (0.62 + 0.38 * shaftValueNoise(vec2(diagX * 0.9 + vShaftWorldPos.y * 0.28, uShaftTime * 0.05))) * fineCurtain;
         // View-angle fade: beams read from the side, not when looking up
         // the beam axis (zoomed-in / looking up), where they would band.
         vec3 shaftViewDir = normalize(vShaftWorldPos - cameraPosition);
         float axisFade = 1.0 - smoothstep(0.75, 0.95, abs(dot(shaftViewDir, uSunDir)));
-        float alpha = min(shaft, 1.0) * depthEnvelope * edgeFade * breakup * axisFade * uShaftAlpha * 0.68;
-        gl_FragColor = vec4(vec3(0.24, 0.58, 0.92) * alpha, alpha);
+        float alpha = min(shaft, 1.15) * depthEnvelope * edgeFade * breakup * axisFade * uShaftAlpha;
+        gl_FragColor = vec4(vec3(0.36, 0.86, 1.12) * alpha * 1.35, alpha);
       }`,
   })
   const shaftPlane = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), shaftMaterial)

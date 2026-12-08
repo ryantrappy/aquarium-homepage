@@ -4,8 +4,8 @@
   "description": "Zero-decimation Draco+WebP corals + 72k-tri 4K WebP live rock (?reefQuality=medium or ?reefQuality=high)",
   "liverock": {
     "path": "reef-fresh-liverock-medium.glb",
-    "bytes": 8914132,
-    "sha256": "57b6279a9b86221d657676d4e5d92565a93cb08ed1068e42b1f47282c43c32c4",
+    "bytes": 8282044,
+    "sha256": "690e78f82b9c2e896fb9d82c5be15c5e4229fa96baf24f7fdc5dc8fff069b316",
     "texture_res": 4096,
     "image_format": "WEBP",
     "watertight": {
@@ -23,7 +23,7 @@
   },
   "rubble": {
     "path": "reef-fresh-rubble-medium.glb",
-    "bytes": 2947400,
+    "bytes": 2656744,
     "triangles": 17920,
     "texture_res": 2048,
     "image_format": "WEBP"
@@ -211,6 +211,6 @@
     "coral_16_zoanthids_rightlow",
     "coral_19_zoanthids_farleftmid"
   ],
-  "extra_disk_bytes": 43011776,
-  "extra_disk_mb": 41.02
+  "extra_disk_bytes": 42089032,
+  "extra_disk_mb": 40.14
 }

@@ -22,7 +22,7 @@ SPLAT_FISH_DIR = REPO_ROOT / "src" / "rendering" / "assets" / "splat-fish"
 BLEND_DIR = SPLAT_FISH_DIR / "blend"
 OVERRIDES_DIR = SPLAT_FISH_DIR / "overrides"
 SCRATCH_DIR = Path(
-    "/Users/ryantrapp/.gemini/antigravity/brain/28e98ec5-df1b-447c-b64c-b820b53bc38b/scratch"
+    "/Users/ryantrapp/.gemini/antigravity/brain/d9fe2395-f615-4fc5-b896-fc4ccfc834ba/scratch/fish_audit"
 )
 
 
@@ -750,10 +750,30 @@ def sculpt_and_export_fish_species(spec: dict) -> dict:
 
     # Upsample BaseColor smoothly to tex_size (default 512x512)
     tex_res = int(spec["body"].get("tex_size", 512))
-    upscaled = base_img.copy()
-    upscaled.scale(tex_res, tex_res)
-    base_rgba_768 = np.flipud(np.array(upscaled.pixels[:], dtype=np.float32).reshape(tex_res, tex_res, 4))
-    bpy.data.images.remove(upscaled, do_unlink=True)
+    # Re-dilate BaseColor directly from canonical public/fish/<species_id>.webp when available
+    # so thin black/dark fin margins are preserved cleanly without mipmap white fringe or snout rays.
+    webp_path = REPO_ROOT / "public" / "fish" / f"{species_id}.webp"
+    if webp_path.exists():
+        from fish_from_reference_common import (  # noqa: E402
+            _chamfer_distance_transform,
+            _dilate_interior_rgb,
+            _largest_4connected_component,
+            _upsample_bilinear_rgba,
+            _upsample_bilinear_scalar,
+            load_webp_topdown_rgba,
+        )
+        raw_webp = load_webp_topdown_rgba(f"public/fish/{species_id}.webp")
+        fg_mask = _largest_4connected_component(raw_webp[:, :, 3] > 0.45)
+        dist_in = _chamfer_distance_transform(~fg_mask, max_iters=48)
+        dilated_rgba = _dilate_interior_rgb(raw_webp, dist_in, min_core_dist=1.0)
+        base_rgba_768 = _upsample_bilinear_rgba(dilated_rgba, tex_res)
+        alpha_mask_res = _upsample_bilinear_scalar(fg_mask.astype(np.float32), tex_res)
+        base_rgba_768[:, :, 3] = alpha_mask_res
+    else:
+        upscaled = base_img.copy()
+        upscaled.scale(tex_res, tex_res)
+        base_rgba_768 = np.flipud(np.array(upscaled.pixels[:], dtype=np.float32).reshape(tex_res, tex_res, 4))
+        bpy.data.images.remove(upscaled, do_unlink=True)
 
     thick_192, pect_192 = _rasterize_flank_thickness_and_pectoral(mesh, v_uvs, is_pectoral, res=192)
     thickness_768 = _upsample_bilinear(thick_192, tex_res)

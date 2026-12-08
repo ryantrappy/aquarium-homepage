@@ -124,18 +124,35 @@ def _chamfer_distance_transform(seed_mask: np.ndarray, max_iters: int = 44) -> n
     return dist
 
 
-def _dilate_interior_rgb(topdown_rgba: np.ndarray, dist_in: np.ndarray, min_core_dist: float = 2.4) -> np.ndarray:
+def _dilate_interior_rgb(
+    topdown_rgba: np.ndarray,
+    dist_in: np.ndarray,
+    min_core_dist: float = 1.0,
+    defringe_bright: bool = True,
+) -> np.ndarray:
     """Propagate clean interior RGB outward across the entire canvas to prevent boundary halos."""
     h, w, _ = topdown_rgba.shape
-    core = (topdown_rgba[:, :, 3] > 0.75) & (dist_in >= min_core_dist)
+    alpha = topdown_rgba[:, :, 3]
+    luma = 0.299 * topdown_rgba[:, :, 0] + 0.587 * topdown_rgba[:, :, 1] + 0.114 * topdown_rgba[:, :, 2]
+    mx = np.max(topdown_rgba[:, :, :3], axis=2)
+    mn = np.min(topdown_rgba[:, :, :3], axis=2)
+    sat = (mx - mn) / np.maximum(mx, 1e-4)
+
+    # Restrict dilation seeds to the main foreground component & skip bright white/grey anti-alias fringe
+    fg_comp = _largest_4connected_component(alpha > 0.45)
+    if defringe_bright:
+        is_white_fringe = (alpha < 0.90) & (luma > 0.78) & (sat < 0.14)
+        core = fg_comp & (alpha > 0.65) & (dist_in >= min_core_dist) & (~is_white_fringe)
+    else:
+        core = fg_comp & (alpha > 0.65) & (dist_in >= min_core_dist)
     if not np.any(core):
-        core = topdown_rgba[:, :, 3] > 0.45
+        core = fg_comp & (alpha > 0.45)
 
     rgb = topdown_rgba[:, :, :3].copy()
     filled = core.copy()
 
-    # 8-neighbor smooth expansion near silhouette (~30 px) for smooth edge colors
-    for _ in range(32):
+    # 8-neighbor smooth expansion (~48 px) prevents 1px diagonal streak lines and smooths rim colors
+    for _ in range(48):
         if np.all(filled):
             break
         frontier = ~filled
@@ -149,16 +166,17 @@ def _dilate_interior_rgb(topdown_rgba: np.ndarray, dist_in: np.ndarray, min_core
                 xs0, xs1 = max(0, -dx), w - max(0, dx)
                 yd0, yd1 = max(0, dy), h - max(0, -dy)
                 xd0, xd1 = max(0, dx), w - max(0, -dx)
+                w_dir = 1.0 if (dy == 0 or dx == 0) else 0.7071
                 m = filled[ys0:ys1, xs0:xs1]
-                sum_rgb[yd0:yd1, xd0:xd1] += rgb[ys0:ys1, xs0:xs1] * m[:, :, None]
-                cnt[yd0:yd1, xd0:xd1] += m.astype(np.float32)
+                sum_rgb[yd0:yd1, xd0:xd1] += rgb[ys0:ys1, xs0:xs1] * (m[:, :, None] * w_dir)
+                cnt[yd0:yd1, xd0:xd1] += m.astype(np.float32) * w_dir
         upd = frontier & (cnt > 0.0)
         if not np.any(upd):
             break
         rgb[upd] = sum_rgb[upd] / cnt[upd, None]
         filled |= upd
 
-    # Fast 4-pass nearest sweep guarantees every pixel across the entire sheet has valid color
+    # Fast 4-pass nearest sweep fills any remaining outer canvas border pixels cleanly
     for y in range(1, h):
         upd = (~filled[y]) & filled[y - 1]
         if np.any(upd):
@@ -805,7 +823,7 @@ def build_fish_from_rgba_and_export(spec: dict, topdown_rgba: np.ndarray) -> dic
     dist_out = _chamfer_distance_transform(fg_mask, max_iters=24)
     sdf = dist_in - dist_out
 
-    dilated_rgba = _dilate_interior_rgb(topdown_rgba, dist_in, min_core_dist=2.2)
+    dilated_rgba = _dilate_interior_rgb(topdown_rgba, dist_in, min_core_dist=1.0)
 
     shell_data = _build_body_shell_data(fg_mask, sdf, dist_in, spec["shape"])
     arm_obj, mesh_obj, labels = _create_rigged_animated_fish(
@@ -829,6 +847,20 @@ def build_fish_from_rgba_and_export(spec: dict, topdown_rgba: np.ndarray) -> dic
         u_eye, v_eye = u_eye0, v_eye0
 
     _sculpt_head_geometry(mesh, v_uvs, is_pectoral, u_eye, v_eye, spec, smooth_pre_existing=False)
+
+    # Guarantee outward-consistent shading and zero degenerate vertex normals on rim quads
+    mesh.update()
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    mesh.update()
+    bpy.context.view_layer.objects.active = mesh_obj
+    mesh_obj.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    mesh_obj.select_set(False)
+    mesh.update()
 
     mesh.calc_loop_triangles()
     tri_count = len(mesh.loop_triangles)

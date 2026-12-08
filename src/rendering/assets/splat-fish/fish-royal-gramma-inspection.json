@@ -8,14 +8,14 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.302188,
+        0.313326,
         0.91836,
         2
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "7e7a41d4ddb47f4d7b596b50880321dbd80c7ae1ae0016880649089047617fdd",
+        "sourceSha256": "819baacd2867deded71bbb7ee8fe90164a09610af31f8eb2bb24b10b6c368715",
         "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
         "attribution": "Original photorealistic 3D rigged and animated fish asset (Gramma loreto (Royal Gramma / Fairy Basslet)) reconstructed from project-original public/fish/royal-gramma.webp with embedded PBR textures."
       }
@@ -41,12 +41,12 @@
   },
   "boundsM": {
     "min": [
-      -0.151094,
+      -0.156663,
       -0.450951,
       -1
     ],
     "max": [
-      0.151094,
+      0.156663,
       0.467409,
       1
     ]
@@ -55,15 +55,15 @@
     {
       "id": "royal_gramma_body",
       "role": "fish",
-      "vertexCount": 5434,
+      "vertexCount": 5446,
       "boundsM": {
         "min": [
-          -0.151094,
+          -0.156663,
           -0.450951,
           -1
         ],
         "max": [
-          0.151094,
+          0.156663,
           0.467409,
           1
         ]
