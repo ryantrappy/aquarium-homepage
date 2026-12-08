@@ -12,6 +12,7 @@ import {
   MAX_CAMERA_DISTANCE_M,
   MIN_CAMERA_DISTANCE_M,
   MIN_CAMERA_POSITION_Z_M,
+  OVERVIEW_CAMERA_FOV_DEGREES,
   overviewHalfWidthAtDepth,
   panCameraZoomState,
   stepZoomDistance,
@@ -56,9 +57,9 @@ describe('camera zoom clamping (AQ-62 AC #2)', () => {
 
 describe('overview frustum habitat width', () => {
   it('uses the reef-plane width for tank bounds and narrows fish at the front glass', () => {
-    expect(overviewHalfWidthAtDepth(1440 / 900, 2.8)).toBeCloseTo(3.65, 1)
-    expect(overviewHalfWidthAtDepth(1440 / 900, -1.35)).toBe(5.2)
-    expect(overviewHalfWidthAtDepth(1440 / 900, -4.6)).toBe(5.2)
+    expect(overviewHalfWidthAtDepth(1440 / 900, 2.8)).toBeCloseTo(2.83, 1)
+    expect(overviewHalfWidthAtDepth(1440 / 900, -1.35)).toBeCloseTo(5.09, 1)
+    expect(overviewHalfWidthAtDepth(1440 / 900, -4.6)).toBe(5.6)
     expect(overviewHalfWidthAtDepth(402 / 874, -1.35)).toBeGreaterThan(overviewHalfWidthAtDepth(402 / 874, 2.8))
     expect(overviewHalfWidthAtDepth(0, 0)).toBe(0)
     expect(overviewHalfWidthAtDepth(1, Number.NaN)).toBe(0)
@@ -133,7 +134,7 @@ describe('camera zoom steps and focal areas (AQ-62 AC #1)', () => {
 
 describe('fish links under a zoomed camera (AQ-62 AC #4)', () => {
   function cameraFor(zoom: CameraZoomState) {
-    const camera = new PerspectiveCamera(42, 1440 / 900, 0.1, 60)
+    const camera = new PerspectiveCamera(OVERVIEW_CAMERA_FOV_DEGREES, 1440 / 900, 0.1, 60)
     camera.position.set(zoom.targetX, zoom.targetY, zoom.targetZ + zoom.distance)
     camera.lookAt(zoom.targetX, zoom.targetY, zoom.targetZ)
     camera.updateMatrixWorld(true)
@@ -142,9 +143,10 @@ describe('fish links under a zoomed camera (AQ-62 AC #4)', () => {
 
   it('a fish at the focal point keeps a valid, centred link when zoomed', () => {
     const scratch = new Vector3()
-    const focal = new Vector3(-2.35, -0.6, -1.35)
+    const leftReef = zoomStateForFocalArea('left-reef')!
+    const focal = new Vector3(leftReef.targetX, leftReef.targetY, leftReef.targetZ)
     const overview = projectFishLinkBounds(focal, cameraFor(DEFAULT_CAMERA_ZOOM_STATE), 1440, 900, 0.2, scratch)
-    const zoomed = projectFishLinkBounds(focal, cameraFor(zoomStateForFocalArea('left-reef')!), 1440, 900, 0.2, scratch)
+    const zoomed = projectFishLinkBounds(focal, cameraFor(leftReef), 1440, 900, 0.2, scratch)
     expect(overview).toBeDefined()
     expect(zoomed).toBeDefined()
     // Zoomed in, the same fish reads larger on screen and sits near centre.

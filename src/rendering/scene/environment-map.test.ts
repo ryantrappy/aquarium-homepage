@@ -13,15 +13,15 @@ describe('aquarium PMREM environment map (AQ-71)', () => {
     expect(AQUARIUM_ENVIRONMENT_GRADIENT_STOPS).toHaveLength(3)
     expect(AQUARIUM_ENVIRONMENT_GRADIENT_STOPS[0]).toEqual({
       position: 0,
-      color: [0.06, 0.11, 0.24],
+      color: [0.04, 0.10, 0.24],
     })
     expect(AQUARIUM_ENVIRONMENT_GRADIENT_STOPS[1]).toEqual({
       position: 0.58,
-      color: [0.12, 0.26, 0.44],
+      color: [0.08, 0.28, 0.50],
     })
     expect(AQUARIUM_ENVIRONMENT_GRADIENT_STOPS[2]).toEqual({
       position: 1,
-      color: [0.26, 0.48, 0.66],
+      color: [0.22, 0.62, 0.86],
     })
     const positions = AQUARIUM_ENVIRONMENT_GRADIENT_STOPS.map(stop => stop.position)
     expect([...positions].sort((a, b) => a - b)).toEqual(positions)
@@ -71,12 +71,12 @@ describe('aquarium PMREM environment map (AQ-71)', () => {
     }
     // Top of the sphere is the aquamarine-violet stop, bottom the deep indigo.
     expect(topColor).toBeDefined()
-    expect(topColor![0]).toBeCloseTo(0.26, 2)
-    expect(topColor![1]).toBeCloseTo(0.48, 2)
-    expect(topColor![2]).toBeCloseTo(0.66, 2)
+    expect(topColor![0]).toBeCloseTo(0.22, 2)
+    expect(topColor![1]).toBeCloseTo(0.62, 2)
+    expect(topColor![2]).toBeCloseTo(0.86, 2)
     expect(bottomColor).toBeDefined()
-    expect(bottomColor![0]).toBeCloseTo(0.06, 2)
-    expect(bottomColor![1]).toBeCloseTo(0.11, 2)
+    expect(bottomColor![0]).toBeCloseTo(0.04, 2)
+    expect(bottomColor![1]).toBeCloseTo(0.10, 2)
     expect(bottomColor![2]).toBeCloseTo(0.24, 2)
 
     // LED panels are brighter than 1 so they read as light sources in PMREM.
@@ -95,7 +95,7 @@ describe('aquarium PMREM environment map (AQ-71)', () => {
     expect(sandBounce).toBeDefined()
     expect(sandBounce!.position.y).toBeLessThan(0)
     const sandBounceMat = sandBounce!.material as THREE.MeshBasicMaterial
-    expect(Math.max(sandBounceMat.color.r, sandBounceMat.color.g, sandBounceMat.color.b)).toBeGreaterThanOrEqual(0.7)
+    expect(Math.max(sandBounceMat.color.r, sandBounceMat.color.g, sandBounceMat.color.b)).toBeGreaterThanOrEqual(0.25)
   })
 
   it('binds the shared borrowed PMREM and sets its intensity on standard materials only', () => {

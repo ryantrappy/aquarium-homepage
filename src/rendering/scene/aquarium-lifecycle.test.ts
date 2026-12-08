@@ -9,6 +9,7 @@ import type { SwimmingFish } from './motion'
 import type { FishClipPlayer } from './fish-animation'
 import { refreshFishLink } from './fish-inhabitants'
 import { createAquarium, type AquariumController, type SceneStatus } from './aquarium'
+import { DEFAULT_CAMERA_DISTANCE_M, OVERVIEW_CAMERA_FOV_DEGREES, zoomStateForFocalArea } from './camera-zoom'
 import { ENVIRONMENT_MAP_INTENSITY } from './environment-map'
 import { CENTER_ARCH_MOUNTS } from './reef-arch'
 import { NSA_ROCK_URLS } from './reef-nsa'
@@ -416,7 +417,7 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     Object.assign(motion.position, { x: 0, y: .5, z: 1 })
     controller.update(services, true)
     window.__AQUARIUM_LOOKDEV__!.renderFrozen()
-    const zoom = controller.getCameraZoom(), camera = new THREE.PerspectiveCamera(42, 1440 / 900, .1, 60)
+    const zoom = controller.getCameraZoom(), camera = new THREE.PerspectiveCamera(OVERVIEW_CAMERA_FOV_DEGREES, 1440 / 900, .1, 60)
     camera.position.set(zoom.targetX, zoom.targetY, zoom.targetZ + zoom.distance)
     camera.lookAt(zoom.targetX, zoom.targetY, zoom.targetZ); camera.updateMatrixWorld(true)
     const body = projectFishBodyBounds(rootFor('caption'), camera, 1440, 900, new THREE.Vector3())!
@@ -1552,7 +1553,7 @@ describe('camera zoom (AQ-62)', () => {
   it('starts at the full-tank overview and is not zoomed', async () => {
     await start()
     expect(controller.isZoomed()).toBe(false)
-    expect(controller.getCameraZoom().distance).toBe(9)
+    expect(controller.getCameraZoom().distance).toBe(DEFAULT_CAMERA_DISTANCE_M)
     expect(controller.getCameraZoom().targetX).toBe(0)
   })
 
@@ -1561,11 +1562,11 @@ describe('camera zoom (AQ-62)', () => {
     expect(controller.zoomIn()).toBe(true)
     expect(controller.isZoomed()).toBe(true)
     settle()
-    expect(controller.getCameraZoom().distance).toBeCloseTo(9 / 1.35, 2)
+    expect(controller.getCameraZoom().distance).toBeCloseTo(DEFAULT_CAMERA_DISTANCE_M / 1.35, 2)
     expect(controller.zoomOut()).toBe(false)
     expect(controller.isZoomed()).toBe(false)
     settle()
-    expect(controller.getCameraZoom().distance).toBeCloseTo(9, 2)
+    expect(controller.getCameraZoom().distance).toBeCloseTo(DEFAULT_CAMERA_DISTANCE_M, 2)
     // Repeated zoom-ins stop at the closest distance, never inside the reef.
     for (let i = 0; i < 10; i++) controller.zoomIn()
     settle()
@@ -1583,8 +1584,9 @@ describe('camera zoom (AQ-62)', () => {
     expect(controller.zoomToFocalArea('left-reef')).toBe(true)
     settle()
     const zoomed = controller.getCameraZoom()
-    expect(zoomed.targetX).toBeCloseTo(-2.35, 2)
-    expect(zoomed.distance).toBeCloseTo(5.5, 2)
+    const expectedLeft = zoomStateForFocalArea('left-reef')!
+    expect(zoomed.targetX).toBeCloseTo(expectedLeft.targetX, 2)
+    expect(zoomed.distance).toBeCloseTo(expectedLeft.distance, 2)
     expect(controller.zoomToFocalArea('overview')).toBe(false)
     expect(controller.isZoomed()).toBe(false)
     expect(controller.zoomToFocalArea('not-a-reef' as never)).toBe(false)
@@ -1597,10 +1599,10 @@ describe('camera zoom (AQ-62)', () => {
     // the rendered camera part-way, not all the way.
     tickFrames(2)
     const mid = controller.getCameraZoom().distance
-    expect(mid).toBeGreaterThan(9 / 1.35)
-    expect(mid).toBeLessThan(9)
+    expect(mid).toBeGreaterThan(DEFAULT_CAMERA_DISTANCE_M / 1.35)
+    expect(mid).toBeLessThan(DEFAULT_CAMERA_DISTANCE_M)
     settle()
-    expect(controller.getCameraZoom().distance).toBeCloseTo(9 / 1.35, 2)
+    expect(controller.getCameraZoom().distance).toBeCloseTo(DEFAULT_CAMERA_DISTANCE_M / 1.35, 2)
   }, 15000)
 
   it('snaps instantly under prefers-reduced-motion (AQ-62 AC #5)', async () => {
@@ -1608,7 +1610,7 @@ describe('camera zoom (AQ-62)', () => {
     await start()
     controller.zoomIn()
     // No frames advanced: a reduced-motion camera is already at the target.
-    expect(controller.getCameraZoom().distance).toBeCloseTo(9 / 1.35, 2)
+    expect(controller.getCameraZoom().distance).toBeCloseTo(DEFAULT_CAMERA_DISTANCE_M / 1.35, 2)
   })
 
   it('wheel zoom targets the point under the cursor', async () => {

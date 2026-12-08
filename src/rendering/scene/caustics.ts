@@ -50,7 +50,7 @@ export const CAUSTIC_TEXTURE_SIZE = 256
 export const CAUSTIC_VORONOI_CELLS = 4
 /** Voronoi edge width in cell units: F2 - F1 below this reads as a bright
  * ridge. Tuned so the texture is ~8% bright ridge on ~73% dark field. */
-export const CAUSTIC_VORONOI_EDGE_WIDTH = 0.22
+export const CAUSTIC_VORONOI_EDGE_WIDTH = 0.18
 
 /**
  * Deterministic feature-point offset in [0, 1)^2 for Voronoi cell
@@ -198,6 +198,8 @@ export type ApplyCausticsOptions = {
    * relative change), so its dapple reads faint at overview distance.
    */
   threshold?: number
+  /** Inter-ridge shadow darkening factor (0..0.5); deepens cool troughs between bright caustic webs. */
+  darkening?: number
   /**
    * Skinned meshes (AQ-70.6 AC #1: fish): hook the world position and normal
    * after skinning instead of at `begin_vertex` / `beginnormal_vertex`,
@@ -244,7 +246,8 @@ export function applyCaustics(
     uCausticScaleA: { value: options.scaleA ?? cfg.causticTextureScaleA },
     uCausticScaleB: { value: options.scaleB ?? cfg.causticTextureScaleB },
     uCausticMaxAdd: { value: options.maxAdd ?? cfg.causticMaxAdd },
-    uCausticThreshold: { value: options.threshold ?? 0.35 },
+    uCausticThreshold: { value: options.threshold ?? 0.30 },
+    uCausticDarkening: { value: options.darkening ?? 0.20 },
   }
   const previousOnBeforeCompile = material.onBeforeCompile
   const previousCacheKey = material.customProgramCacheKey
@@ -270,7 +273,7 @@ vec4 causticPosition = vec4(transformed, 1.0);
 vCausticWorldPos = (modelMatrix * causticPosition).xyz;`,
     )
     shader.fragmentShader =
-      'uniform sampler2D uCausticMap;\nuniform float uCausticTime;\nuniform vec3 uSunDir;\nuniform float uSurfaceY;\nuniform float uFocusGain;\nuniform float uCausticScaleA;\nuniform float uCausticScaleB;\nuniform float uCausticMaxAdd;\nuniform float uCausticThreshold;\nvarying vec3 vCausticWorldPos;\nvarying vec3 vCausticWorldNormal;\n' +
+      'uniform sampler2D uCausticMap;\nuniform float uCausticTime;\nuniform vec3 uSunDir;\nuniform float uSurfaceY;\nuniform float uFocusGain;\nuniform float uCausticScaleA;\nuniform float uCausticScaleB;\nuniform float uCausticMaxAdd;\nuniform float uCausticThreshold;\nuniform float uCausticDarkening;\nvarying vec3 vCausticWorldPos;\nvarying vec3 vCausticWorldNormal;\n' +
       SURFACE_WAVE_GLSL +
       shader.fragmentShader
     // Use accumulated direct diffuse before outgoingLight is formed.
@@ -281,23 +284,27 @@ vCausticWorldPos = (modelMatrix * causticPosition).xyz;`,
 float causticDist = max(uSurfaceY - vCausticWorldPos.y, 0.0) / max(uSunDir.y, 0.2);
 vec2 causticSurf = vCausticWorldPos.xz + uSunDir.xz * causticDist;
 vec2 causticWarp = surfaceWaveSlope(causticSurf, uCausticTime) * ${CAUSTIC_SAMPLE_WARP.toFixed(1)};
-vec2 causticUvA = (causticSurf + causticWarp) * uCausticScaleA + vec2(uCausticTime * 0.022, -uCausticTime * 0.0132);
-vec2 causticUvB = mat2(0.8, -0.6, 0.6, 0.8) * (causticSurf - causticWarp * 0.85) * uCausticScaleB + vec2(-uCausticTime * 0.0296, uCausticTime * 0.0185);
-float causticDepth = clamp((2.8 - vCausticWorldPos.y) / 5.6, 0.0, 1.0);
-float causticRidge = texture2D(uCausticMap, causticUvA, causticDepth * 0.35).r;
-float causticAccent = texture2D(uCausticMap, causticUvB, causticDepth * 0.35).r;
-float causticPeak = smoothstep(uCausticThreshold, 0.88, causticRidge);
+vec2 causticUvA = (causticSurf + causticWarp) * uCausticScaleA + vec2(uCausticTime * 0.024, -uCausticTime * 0.015);
+vec2 causticUvB = mat2(0.8, -0.6, 0.6, 0.8) * (causticSurf - causticWarp * 0.85) * uCausticScaleB + vec2(-uCausticTime * 0.031, uCausticTime * 0.020);
+float causticDepth = clamp((uSurfaceY - vCausticWorldPos.y) / 5.6, 0.0, 1.0);
+float causticRidge = texture2D(uCausticMap, causticUvA, causticDepth * 0.25).r;
+float causticAccent = texture2D(uCausticMap, causticUvB, causticDepth * 0.25).r;
+float causticPeak = smoothstep(uCausticThreshold, 0.84, causticRidge);
+float causticSharp = pow(max(causticPeak, 0.0), 1.35);
 float waveFocus = surfaceWaveFocus(causticSurf, uCausticTime);
-float focusMod = clamp(0.78 + uFocusGain * waveFocus, 0.28, 1.0);
-// The second layer varies the intensity along the primary ridges without
-// projecting a second grid into the dark areas between them.
-float focusedRidge = causticPeak * (0.66 + 0.34 * causticAccent) * focusMod;
-float causticMask = max(normalize(vCausticWorldNormal).y, 0.0) * (1.0 - 0.35 * causticDepth);
+float focusMod = clamp(0.76 + uFocusGain * waveFocus, 0.30, 1.15);
+// Secondary layer creates shimmering focal intersections along the primary caustic ribbons.
+float focusedRidge = causticSharp * (0.62 + 0.48 * smoothstep(0.22, 0.82, causticAccent)) * focusMod;
+vec3 causticNorm = vCausticWorldNormal / max(length(vCausticWorldNormal), 1e-4);
+float causticMask = max(causticNorm.y, 0.0) * (1.0 - 0.28 * causticDepth);
 const vec3 causticLuma = vec3(0.2126, 0.7152, 0.0722);
 float shadowedIrradiance = dot(reflectedLight.directDiffuse, causticLuma) / max(0.02, dot(diffuseColor.rgb, causticLuma));
-float fixtureVisibility = smoothstep(0.04, 0.28, shadowedIrradiance);
-reflectedLight.directDiffuse *= 1.0 - 0.10 * (1.0 - causticPeak) * causticMask;
-reflectedLight.directDiffuse += diffuseColor.rgb * (uCausticMaxAdd * focusedRidge * causticMask * fixtureVisibility);`,
+float fixtureVisibility = smoothstep(0.14, 0.42, shadowedIrradiance);
+// Cool blue-tinted darkening in inter-ridge troughs contrasts sharply against crisp warm-cyan caustic ribbons.
+vec3 troughTint = mix(vec3(1.0), vec3(0.74, 0.88, 1.02), uCausticDarkening * (1.0 - causticPeak) * causticMask * fixtureVisibility);
+reflectedLight.directDiffuse *= troughTint * (1.0 - uCausticDarkening * (1.0 - causticPeak) * causticMask * fixtureVisibility);
+vec3 causticColorTint = mix(vec3(0.76, 0.96, 1.06), vec3(1.04, 1.02, 0.96), causticSharp);
+reflectedLight.directDiffuse += diffuseColor.rgb * causticColorTint * (uCausticMaxAdd * focusedRidge * causticMask * fixtureVisibility);`,
     )
   }
   const cacheKeySuffix = skinned ? CAUSTIC_SKINNED_CACHE_KEY_SUFFIX : CAUSTIC_CACHE_KEY_SUFFIX

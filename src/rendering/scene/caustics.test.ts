@@ -134,12 +134,12 @@ describe('cellular caustic texture (AQ-70.6 AC #1)', () => {
     expect(shader.vertexShader).toContain('vCausticWorldPos')
     expect(shader.vertexShader).toContain('vCausticWorldNormal')
     expect(shader.fragmentShader).toContain('uCausticMap')
-    expect(shader.fragmentShader).toContain('smoothstep(uCausticThreshold, 0.88, causticRidge)')
-    expect(shader.fragmentShader).toContain('causticPeak * (0.66 + 0.34 * causticAccent) * focusMod')
+    expect(shader.fragmentShader).toContain('smoothstep(uCausticThreshold, 0.84, causticRidge)')
+    expect(shader.fragmentShader).toContain('causticSharp * (0.62 + 0.48 * smoothstep(0.22, 0.82, causticAccent)) * focusMod')
     expect(shader.fragmentShader).toContain('mat2(0.8, -0.6, 0.6, 0.8)')
-    expect(shader.fragmentShader).toContain('causticUvA, causticDepth * 0.35')
+    expect(shader.fragmentShader).toContain('causticUvA, causticDepth * 0.25')
     expect(shader.vertexShader).toContain('causticPosition = instanceMatrix * causticPosition')
-    expect(shader.fragmentShader).toContain('normalize(vCausticWorldNormal).y')
+    expect(shader.fragmentShader).toContain('max(causticNorm.y, 0.0)')
     expect(shader.fragmentShader).toContain('causticUvA')
     expect(shader.fragmentShader).toContain('causticUvB')
     expect(shader.fragmentShader).toContain('uCausticMaxAdd')
@@ -163,8 +163,8 @@ describe('cellular caustic texture (AQ-70.6 AC #1)', () => {
     expect(shader.uniforms.uSunDir).toBe(caustics.uniforms.uSunDir)
     expect(shader.uniforms.uSurfaceY).toBe(caustics.uniforms.uSurfaceY)
     expect(shader.uniforms.uFocusGain).toBe(caustics.uniforms.uFocusGain)
-    expect(caustics.uniforms.uSurfaceY.value).toBeCloseTo(4.4)
-    expect(caustics.uniforms.uFocusGain.value).toBeCloseTo(0.6)
+    expect(caustics.uniforms.uSurfaceY.value).toBeCloseTo(2.85)
+    expect(caustics.uniforms.uFocusGain.value).toBeCloseTo(0.72)
     expect(Math.hypot(
       caustics.uniforms.uSunDir.value.x,
       caustics.uniforms.uSunDir.value.y,
@@ -174,19 +174,19 @@ describe('cellular caustic texture (AQ-70.6 AC #1)', () => {
     // modulates the pattern by the shared wave-field focus there.
     expect(shader.fragmentShader).toContain('causticSurf')
     expect(shader.fragmentShader).toContain('surfaceWaveFocus(causticSurf, uCausticTime)')
-    expect(shader.fragmentShader).toContain('clamp(0.78 + uFocusGain * waveFocus')
+    expect(shader.fragmentShader).toContain('clamp(0.76 + uFocusGain * waveFocus')
     // Light redistribution: the field between ridges is dimmed (the
     // light in the web came from around it), so the dapple reads on
     // bright surfaces instead of clipping away.
     expect(shader.fragmentShader).toContain('dot(reflectedLight.directDiffuse, causticLuma)')
-    expect(shader.fragmentShader).toContain('smoothstep(0.04, 0.28, shadowedIrradiance)')
+    expect(shader.fragmentShader).toContain('smoothstep(0.14, 0.42, shadowedIrradiance)')
     expect(shader.fragmentShader).toContain('uCausticMaxAdd * focusedRidge * causticMask * fixtureVisibility')
     expect(shader.fragmentShader).not.toContain('reflectedLight.indirectDiffuse *=')
     expect(shader.fragmentShader).toContain('surfaceWaveHeight')
-    expect(shader.uniforms.uCausticMaxAdd.value).toBeCloseTo(0.35)
-    expect(shader.uniforms.uCausticThreshold.value).toBeCloseTo(0.35)
-    expect(shader.uniforms.uCausticScaleA.value).toBeCloseTo(0.35)
-    expect(shader.uniforms.uCausticScaleB.value).toBeCloseTo(0.55)
+    expect(shader.uniforms.uCausticMaxAdd.value).toBeCloseTo(0.56)
+    expect(shader.uniforms.uCausticThreshold.value).toBeCloseTo(0.30)
+    expect(shader.uniforms.uCausticScaleA.value).toBeCloseTo(0.48)
+    expect(shader.uniforms.uCausticScaleB.value).toBeCloseTo(0.72)
     expect(material.customProgramCacheKey()).toContain(':caustics-v2')
 
     // A second material shares the same time uniform object
@@ -208,8 +208,8 @@ describe('cellular caustic texture (AQ-70.6 AC #1)', () => {
     material.onBeforeCompile(shader, {} as THREE.WebGLRenderer)
     expect(shader.uniforms.uCausticThreshold.value).toBeCloseTo(0.22)
     // The peak add is unchanged: the threshold only widens the network.
-    expect(shader.uniforms.uCausticMaxAdd.value).toBeCloseTo(0.35)
-    expect(shader.fragmentShader).toContain('smoothstep(uCausticThreshold, 0.88, causticRidge)')
+    expect(shader.uniforms.uCausticMaxAdd.value).toBeCloseTo(0.56)
+    expect(shader.fragmentShader).toContain('smoothstep(uCausticThreshold, 0.84, causticRidge)')
     caustics.dispose()
   })
 

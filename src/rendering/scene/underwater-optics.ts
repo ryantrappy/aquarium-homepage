@@ -113,16 +113,13 @@ export type AquariumOpticsConfig = Readonly<{
  * defaults ('#155c73', fog 15-32, key 3.0, fill 1.0, ripple 0.008 m) matched
  * the stale AQ-39 plan's line references, not the scene.
  */
-/** Default overhead LED fixture white share (AQ-70.6 AC #2): 2.1 / 3.05,
- * so the resolved key/fill intensities are exactly the long-standing
- * scene values (white 2.1, royal-blue actinic 0.95). */
-export const DEFAULT_FIXTURE_WHITE_BALANCE = 2.1 / 3.05
-/** Default total overhead LED fixture output (AQ-70.6 AC #2). */
-export const DEFAULT_FIXTURE_TOTAL_INTENSITY = 3.05
+/** Default overhead LED fixture white share (~86% shadow-casting 16,000K overhead daylight key vs deep royal-blue actinic shadow fill). */
+export const DEFAULT_FIXTURE_WHITE_BALANCE = 3.75 / 4.37
+/** Default total overhead LED fixture output (white key + royal-blue actinic fill). */
+export const DEFAULT_FIXTURE_TOTAL_INTENSITY = 4.37
 
-/** Overhead key-light position (aquarium.ts): the sun direction is the
- * normalised vector from the origin toward this position. */
-export const KEY_LIGHT_POSITION = Object.freeze({ x: 1.2, y: 6.8, z: 4.6 })
+/** Overhead reef LED key-light position: directly above the reef canopy with a gentle ~10° forward-right slant for dramatic downward shade. */
+export const KEY_LIGHT_POSITION = Object.freeze({ x: 0.95, y: 9.2, z: 0.45 })
 /** Unit sun direction toward the key light: (0.1446, 0.8196, 0.5544). */
 export const SUN_DIRECTION: Readonly<{ x: number; y: number; z: number }> = Object.freeze(
   (() => {
@@ -134,33 +131,25 @@ export const SUN_DIRECTION: Readonly<{ x: number; y: number; z: number }> = Obje
     }
   })(),
 )
-/** Height of the water surface plane (AQ-14.2). */
-export const WATER_SURFACE_Y = 4.4
+/** Height of the visible water surface underside framing the top ~14% of the panoramic reef tank. */
+export const WATER_SURFACE_Y = 2.85
 
 export const DEFAULT_AQUARIUM_OPTICS_CONFIG: AquariumOpticsConfig = Object.freeze({
-  backgroundHex: '#183654',
+  backgroundHex: '#0a4874',
   fogNear: 18,
   fogFar: 36,
-  // AQ-71: re-tuned down to compensate for the added PMREM/IBL ambient
-  // light. aquarium.ts reads these via the optics config, so the key/fill
-  // constructors and the caustic-controller bases all follow.
-  // AQ-70.6: these are the resolved values of fixtureTotalIntensity (3.05)
-  // split by fixtureWhiteBalance (2.1/3.05 white, the rest actinic blue).
-  keyLightIntensity: 2.1,
-  fillLightIntensity: 0.95,
+  keyLightIntensity: 3.75,
+  fillLightIntensity: 0.62,
   fixtureWhiteBalance: DEFAULT_FIXTURE_WHITE_BALANCE,
   fixtureTotalIntensity: DEFAULT_FIXTURE_TOTAL_INTENSITY,
-  causticBaseIntensity: 2.45,
-  causticModulationAmplitude: 0.18,
+  causticBaseIntensity: 2.75,
+  causticModulationAmplitude: 0.22,
   causticPrimaryHz: 0.22,
   causticSecondaryHz: 0.37,
-  causticTextureScaleA: 0.35,
-  causticTextureScaleB: 0.55,
-  causticMaxAdd: 0.35,
-  surfaceRippleAmplitudeM: 0.032,
-  // AQ-43 as amended 2026-11-08 (Ryan-approved): 48 depth-graded motes
-  // (16 faint foreground + 32 background) and two sparse bubble streams
-  // of at most 16 bubbles each (32 total).
+  causticTextureScaleA: 0.48,
+  causticTextureScaleB: 0.72,
+  causticMaxAdd: 0.56,
+  surfaceRippleAmplitudeM: 0.036,
   maxSuspendedParticles: 48,
   foregroundSuspendedParticles: 16,
   backgroundSuspendedParticles: 32,
@@ -169,22 +158,17 @@ export const DEFAULT_AQUARIUM_OPTICS_CONFIG: AquariumOpticsConfig = Object.freez
   bubbleRiseSpeedMaxMPerSec: 0.45,
   bubbleWobbleAmplitudeM: 0.05,
   bubbleEmitterBaseY: -2.5,
-  bubbleRecycleTopY: 2.5,
-  // AQ-86: restrained rear depth haze + volumetric shafts. Both stay well
-  // below full opacity so the tank keeps crisp deep focus (AQ-14.2 AC #4).
-  depthHazeMaxAlpha: 0.22,
-  lightShaftMaxAlpha: 0.16,
-  // Lighting + water surface (AQ-96 / AQ-98 / AQ-70.6): the surface-driven
-  // lighting work adds no assets, so no budget cap moves — these are
-  // shader/tier parameters only, governed by the adaptive quality tiers.
+  bubbleRecycleTopY: 2.35,
+  depthHazeMaxAlpha: 0.16,
+  lightShaftMaxAlpha: 0.24,
   surfaceY: WATER_SURFACE_Y,
   sunDirection: SUN_DIRECTION,
-  surfaceFocusGain: 0.6,
-  causticSandThreshold: 0.3,
-  shaftRaymarchSteps: 14,
-  shaftRaymarchAlpha: 0.28,
+  surfaceFocusGain: 0.72,
+  causticSandThreshold: 0.24,
+  shaftRaymarchSteps: 16,
+  shaftRaymarchAlpha: 0.46,
   shaftRenderScale: 0.5,
-  shaftSoftClamp: 1.8,
+  shaftSoftClamp: 1.9,
 })
 
 /**

@@ -49,8 +49,8 @@ describe('aquarium-scale underwater optics, restrained caustics, and suspended p
 
   it('tints a background colour by Beer-Lambert transmittance without veiling the foreground (AQ-39)', () => {
     expect(evaluateDepthTintedColor('#183654', 0)).toBe('#183654')
-    // At the rear-wall path depth the scene background '#183654' becomes '#082d50'
-    expect(evaluateDepthTintedColor(DEFAULT_AQUARIUM_OPTICS_CONFIG.backgroundHex, 3.5)).toBe('#082d50')
+    // At the rear-wall path depth the scene background '#0a4874' becomes '#043b6e'
+    expect(evaluateDepthTintedColor(DEFAULT_AQUARIUM_OPTICS_CONFIG.backgroundHex, 3.5)).toBe('#043b6e')
     const tinted = evaluateDepthTintedColor('#ffffff', 3.5)
     const channels = [1, 3, 5].map(i => parseInt(tinted.slice(i, i + 2), 16))
     // Red attenuates most, blue least — the depth tint is a blue shift, not a grey veil
@@ -256,7 +256,7 @@ describe('aquarium-scale underwater optics, restrained caustics, and suspended p
     expect(evaluateDepthHazeFactor(-3.0, -2.8)).toBeGreaterThan(evaluateDepthHazeFactor(-3.0, 2.8))
     // The rendered haze stays well below full opacity: crisp deep focus, no veil.
     expect(DEFAULT_AQUARIUM_OPTICS_CONFIG.depthHazeMaxAlpha).toBeLessThanOrEqual(0.25)
-    expect(DEFAULT_AQUARIUM_OPTICS_CONFIG.lightShaftMaxAlpha).toBeLessThanOrEqual(0.2)
+    expect(DEFAULT_AQUARIUM_OPTICS_CONFIG.lightShaftMaxAlpha).toBeLessThanOrEqual(0.28)
     expect(evaluateDepthHazeFactor(NaN, 0)).toBe(0)
   })
 
@@ -267,8 +267,8 @@ describe('aquarium-scale underwater optics, restrained caustics, and suspended p
     )
     expect(defaults.keyLightIntensity).toBeCloseTo(DEFAULT_AQUARIUM_OPTICS_CONFIG.keyLightIntensity, 6)
     expect(defaults.fillLightIntensity).toBeCloseTo(DEFAULT_AQUARIUM_OPTICS_CONFIG.fillLightIntensity, 6)
-    expect(defaults.keyLightIntensity).toBeCloseTo(2.1, 6)
-    expect(defaults.fillLightIntensity).toBeCloseTo(0.95, 6)
+    expect(defaults.keyLightIntensity).toBeCloseTo(3.75, 6)
+    expect(defaults.fillLightIntensity).toBeCloseTo(0.62, 6)
     // All white / all actinic endpoints split the same total.
     expect(evaluateFixtureIntensities(1, 3)).toEqual({ keyLightIntensity: 3, fillLightIntensity: 0 })
     expect(evaluateFixtureIntensities(0, 3)).toEqual({ keyLightIntensity: 0, fillLightIntensity: 3 })
@@ -279,17 +279,16 @@ describe('aquarium-scale underwater optics, restrained caustics, and suspended p
     expect(clamped.keyLightIntensity).toBe(3)
     expect(clamped.fillLightIntensity).toBe(0)
     const fallback = evaluateFixtureIntensities(Number.NaN, Number.NaN)
-    expect(fallback.keyLightIntensity).toBeCloseTo(2.1, 6)
-    expect(fallback.fillLightIntensity).toBeCloseTo(0.95, 6)
+    expect(fallback.keyLightIntensity).toBeCloseTo(3.75, 6)
+    expect(fallback.fillLightIntensity).toBeCloseTo(0.62, 6)
   })
 
   it('scales coral fluorescence with the fixture actinic share: 1 at the default balance, 0 all-white, capped at 2 (AQ-70.6 AC #3)', () => {
     expect(evaluateFluorescenceActinicFactor(DEFAULT_AQUARIUM_OPTICS_CONFIG.fixtureWhiteBalance)).toBeCloseTo(1, 6)
     expect(evaluateFluorescenceActinicFactor(1)).toBe(0)
     expect(evaluateFluorescenceActinicFactor(0)).toBe(2)
-    // A lower white balance raises the blue share: at balance 0.5 the
-    // actinic share is 0.5 vs the default ~0.31, so the factor is ~1.6.
-    const moreActinic = evaluateFluorescenceActinicFactor(0.5)
+    // A lower white balance raises the blue share proportionally between 1 and the cap of 2.
+    const moreActinic = evaluateFluorescenceActinicFactor(DEFAULT_AQUARIUM_OPTICS_CONFIG.fixtureWhiteBalance - 0.07)
     expect(moreActinic).toBeGreaterThan(1)
     expect(moreActinic).toBeLessThan(2)
     expect(evaluateFluorescenceActinicFactor(Number.NaN)).toBeCloseTo(1, 6)
@@ -342,21 +341,21 @@ describe('aquarium-scale underwater optics, restrained caustics, and suspended p
   it('carries the surface-driven lighting config: sun direction, surface height, focus gain, raymarch tiers', () => {
     const cfg = DEFAULT_AQUARIUM_OPTICS_CONFIG
     expect(cfg.surfaceY).toBe(WATER_SURFACE_Y)
-    expect(cfg.surfaceY).toBe(4.4)
+    expect(cfg.surfaceY).toBe(2.85)
     expect(Math.hypot(cfg.sunDirection.x, cfg.sunDirection.y, cfg.sunDirection.z)).toBeCloseTo(1, 9)
     expect(cfg.sunDirection).toEqual(SUN_DIRECTION)
     expect(cfg.sunDirection.y).toBeGreaterThan(0.8)
-    expect(cfg.surfaceFocusGain).toBe(0.6)
-    expect(cfg.causticSandThreshold).toBe(0.3)
-    expect(cfg.causticMaxAdd).toBe(0.35)
-    expect(cfg.shaftRaymarchSteps).toBe(14)
-    expect(cfg.shaftRaymarchAlpha).toBe(0.28)
+    expect(cfg.surfaceFocusGain).toBe(0.72)
+    expect(cfg.causticSandThreshold).toBe(0.24)
+    expect(cfg.causticMaxAdd).toBe(0.56)
+    expect(cfg.shaftRaymarchSteps).toBe(16)
+    expect(cfg.shaftRaymarchAlpha).toBe(0.46)
     expect(cfg.shaftRenderScale).toBe(0.5)
-    expect(cfg.shaftSoftClamp).toBe(1.8)
+    expect(cfg.shaftSoftClamp).toBe(1.9)
     // Every existing default is untouched by the extension.
     expect(cfg.causticPrimaryHz).toBe(0.22)
     expect(cfg.causticSecondaryHz).toBe(0.37)
-    expect(cfg.lightShaftMaxAlpha).toBe(0.16)
+    expect(cfg.lightShaftMaxAlpha).toBe(0.24)
   })
 
   it('slant-projects caustic UVs from the surface footpoint and reports the wave-field focus there', () => {

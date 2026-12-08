@@ -30,8 +30,8 @@ export type AragoniteSandBed = Readonly<{
   dispose(): void
 }>
 
-const LEFT_CONTACT_AO_STRENGTH = 0.55
-const RIGHT_CONTACT_AO_STRENGTH = 0.52
+const LEFT_CONTACT_AO_STRENGTH = 0.68
+const RIGHT_CONTACT_AO_STRENGTH = 0.65
 export const FRONT_SAND_EDGE_Z = 1.22
 /** Maximum Z (with 0.14 m front margin) so benthic crawlers stay on the visible aragonite sand bed inside the front glass. */
 export const INVERTEBRATE_MAX_SAND_Z = FRONT_SAND_EDGE_Z - 0.14
@@ -606,11 +606,13 @@ float rippleWave = 0.5 + 0.34 * sin(vSandWorldPos.x * 2.45 + vSandWorldPos.z * 1
 float troughMask = (1.0 - smoothstep(0.24, 0.56, rippleWave)) * 0.12;
 float crestHighlight = smoothstep(0.58, 0.88, rippleWave) * 0.08;
 
-// Subtle warm detritus & dampened aragonite near rock bases and ripple troughs (never blue-grey or indigo)
-float detritusMask = clamp((1.0 - smoothstep(0.70, 1.60, rockContactRadius)) * 0.50 + troughMask, 0.0, 0.68);
-vec3 warmDetritus = vec3(0.76, 0.70, 0.58);
+// Subtle underwater Beer-Lambert cooling & ripple shadow depth so unlit sand reads as realistic
+// cool underwater slate-ivory while sunlit caustic webs blaze cleanly above it (never flat chalky white).
+float detritusMask = clamp((1.0 - smoothstep(0.70, 1.60, rockContactRadius)) * 0.52 + troughMask, 0.0, 0.70);
+vec3 warmDetritus = vec3(0.60, 0.62, 0.64);
 diffuseColor.rgb = mix(diffuseColor.rgb, warmDetritus, detritusMask);
-diffuseColor.rgb *= (1.0 + crestHighlight);
+vec3 underwaterSandGrade = mix(vec3(0.56, 0.68, 0.84), vec3(0.76, 0.80, 0.84), smoothstep(0.20, 0.85, rippleWave));
+diffuseColor.rgb *= underwaterSandGrade * (1.0 + crestHighlight * 1.4);
 
 ${customContacts ? '' : `// Deep under-arch & cave-mouth contact shadow pockets framing the swim-through channels
 float leftCaveShadow = exp(-pow((vSandWorldPos.x + 2.35) / 0.55, 2.0) - pow((vSandWorldPos.z + 1.15) / 0.50, 2.0)) * 0.28;

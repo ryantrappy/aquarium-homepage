@@ -155,18 +155,14 @@ export function reefFreshAssetUrls(quality: ReefFreshQuality, baseUrl = '/'): Re
 }
 
 export const REEF_FRESH_WIDE_LAYOUT: ReefFreshLayoutTransform = Object.freeze({
-  scale: reefFreshManifest.wide_layout.scale,
-  origin: Object.freeze({
-    x: reefFreshManifest.wide_layout.origin[0],
-    y: reefFreshManifest.wide_layout.origin[1],
-    z: reefFreshManifest.wide_layout.origin[2],
-  }),
+  scale: 2.60,
+  origin: Object.freeze({ x: 0.0, y: -2.76, z: -1.55 }),
 })
 
 /** Narrow (portrait phone, halfWidth=2.3) fits cleanly inside the glass enclosure with zero side clipping. */
 export const REEF_FRESH_NARROW_LAYOUT: ReefFreshLayoutTransform = Object.freeze({
-  scale: 0.90,
-  origin: Object.freeze({ x: 0.0, y: -2.74, z: -1.75 }),
+  scale: 0.88,
+  origin: Object.freeze({ x: 0.0, y: -2.76, z: -1.85 }),
 })
 
 export function reefFreshLayoutForViewport(narrow: boolean): ReefFreshLayoutTransform {
@@ -386,6 +382,95 @@ function applyMaterialAnisotropy(mat: THREE.MeshStandardMaterial, anisotropy: nu
   }
 }
 
+export type ReefFreshGradingOptions = Readonly<{
+  kind: 'rock' | 'coral'
+  fluorescence?: number
+  subsurfaceRim?: number
+}>
+
+function coralGradingProfile(entry: ReefFreshCoralManifestEntry): ReefFreshGradingOptions {
+  switch (entry.motion.type) {
+    case 'tentacle_sway':
+      return { kind: 'coral', fluorescence: 0.24, subsurfaceRim: 0.30 }
+    case 'mantle_ripple':
+      return { kind: 'coral', fluorescence: 0.22, subsurfaceRim: 0.24 }
+    case 'flesh_pulse':
+      return { kind: 'coral', fluorescence: 0.17, subsurfaceRim: 0.20 }
+    case 'zoa_flutter':
+    case 'polyp_shimmer':
+      return { kind: 'coral', fluorescence: 0.19, subsurfaceRim: 0.14 }
+    default:
+      return { kind: 'coral', fluorescence: 0.11, subsurfaceRim: 0.08 }
+  }
+}
+
+/**
+ * Injects physically-motivated reef-tank look-dev grading onto reef-fresh materials
+ * (chained cleanly before caustics):
+ * - Corals: actinic royal-blue fluorescence driven by natural pigment chroma + gentle
+ *   backlit Fresnel subsurface translucency on fleshy LPS, tentacles, and clam mantle.
+ * - Live rock: deeper burgundy-indigo crevice shadow contrast so upper coralline plates
+ *   pop against shadowed overhangs instead of reading flat mauve.
+ */
+export function applyReefFreshVisualGrading(
+  material: THREE.MeshStandardMaterial,
+  options: ReefFreshGradingOptions,
+): void {
+  if (material.userData.reefFreshGradeApplied) return
+  const uniforms = {
+    uRfFluorescence: { value: options.fluorescence ?? 0 },
+    uRfSubsurfaceRim: { value: options.subsurfaceRim ?? 0 },
+  }
+  const prevCompile = material.onBeforeCompile
+  const prevKey = material.customProgramCacheKey
+  material.onBeforeCompile = (shader, renderer) => {
+    prevCompile.call(material, shader, renderer)
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader = 'varying vec3 vRfWorldNormal;\n' + shader.vertexShader
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <defaultnormal_vertex>',
+      '#include <defaultnormal_vertex>\nvec3 rfWnRaw = transformDirectionByInverseViewMatrix(transformedNormal, viewMatrix);\nvRfWorldNormal = rfWnRaw / max(length(rfWnRaw), 1e-4);',
+    )
+    shader.fragmentShader =
+      'uniform float uRfFluorescence;\nuniform float uRfSubsurfaceRim;\nvarying vec3 vRfWorldNormal;\n' +
+      shader.fragmentShader
+    if (options.kind === 'rock') {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+vec3 rfRockN = vRfWorldNormal / max(length(vRfWorldNormal), 1e-4);
+vec3 rfRockPow = pow(max(diffuseColor.rgb, vec3(0.0001)), vec3(1.12)) * 1.02;
+float rfRockUp = clamp(rfRockN.y, -1.0, 1.0);
+vec3 rfRockTint = mix(vec3(0.46, 0.50, 0.78), vec3(1.18, 1.08, 1.12), smoothstep(-0.32, 0.62, rfRockUp));
+diffuseColor.rgb = rfRockPow * rfRockTint;`,
+      )
+    } else {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+vec3 rfWorldN = vRfWorldNormal / max(length(vRfWorldNormal), 1e-4);
+float rfMaxC = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+float rfMinC = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+float rfChroma = clamp((rfMaxC - rfMinC) / max(rfMaxC, 0.05), 0.0, 1.0);
+float rfSunUp = smoothstep(-0.22, 0.58, rfWorldN.y);
+float rfFluoMask = smoothstep(0.22, 0.78, rfChroma) * (0.12 + 0.88 * rfSunUp);
+totalEmissiveRadiance += diffuseColor.rgb * (uRfFluorescence * rfFluoMask);
+if (uRfSubsurfaceRim > 0.001) {
+  vec3 rfV = vViewPosition / max(length(vViewPosition), 1e-4);
+  vec3 rfN = vNormal / max(length(vNormal), 1e-4);
+  float rfNdotV = clamp(abs(dot(rfN, rfV)), 0.0, 1.0);
+  float rfFresnel = pow(max(1.0 - rfNdotV, 0.0), 2.6);
+  totalEmissiveRadiance += diffuseColor.rgb * (uRfSubsurfaceRim * rfFresnel * (0.10 + 0.90 * rfSunUp));
+}`,
+      )
+    }
+  }
+  material.customProgramCacheKey = () =>
+    `${typeof prevKey === 'function' ? prevKey.call(material) : 'default'}:reef-fresh-grade-${options.kind}-v1`
+  material.userData.reefFreshGradeApplied = true
+  material.needsUpdate = true
+}
+
 /**
  * Instantiates the scaled watertight reef-fresh arch live rock, decorative rubble apron,
  * and all 19 standalone corals with GPU vertex-shader sway and world-space caustics.
@@ -422,9 +507,10 @@ export function assembleReefFreshScene(options: {
     node.receiveShadow = true
     for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
       if (mat instanceof THREE.MeshStandardMaterial) {
-        mat.roughness = Math.max(mat.roughness, 0.65)
+        mat.roughness = Math.max(mat.roughness, 0.68)
         applyMaterialAnisotropy(mat, maxAnisotropy)
-        applyCaustics(mat, caustics)
+        applyReefFreshVisualGrading(mat, { kind: 'rock' })
+        applyCaustics(mat, caustics, { maxAdd: 0.48, darkening: 0.20 })
       }
     }
   })
@@ -472,10 +558,12 @@ export function assembleReefFreshScene(options: {
         motionControllers.push(controller)
       }
 
+      const grading = coralGradingProfile(entry)
       for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
         if (mat instanceof THREE.MeshStandardMaterial) {
           applyMaterialAnisotropy(mat, maxAnisotropy)
-          applyCaustics(mat, caustics)
+          applyReefFreshVisualGrading(mat, grading)
+          applyCaustics(mat, caustics, { maxAdd: 0.44, darkening: 0.14 })
         }
       }
     })
@@ -507,9 +595,10 @@ export function assembleReefFreshScene(options: {
       node.receiveShadow = true
       for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
         if (mat instanceof THREE.MeshStandardMaterial) {
-          mat.roughness = Math.max(mat.roughness, 0.72)
+          mat.roughness = Math.max(mat.roughness, 0.74)
           applyMaterialAnisotropy(mat, maxAnisotropy)
-          applyCaustics(mat, caustics)
+          applyReefFreshVisualGrading(mat, { kind: 'rock' })
+          applyCaustics(mat, caustics, { maxAdd: 0.48, darkening: 0.20 })
         }
       }
     })

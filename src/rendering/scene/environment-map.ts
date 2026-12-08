@@ -21,31 +21,24 @@ import * as THREE from 'three'
 // Linear RGB stops for the lighting proxy's blue water-column fill.
 // These are lighting values, independently graded from the visible backdrop.
 export const AQUARIUM_ENVIRONMENT_GRADIENT_STOPS = [
-  { position: 0, color: [0.06, 0.11, 0.24] as const },
-  { position: 0.58, color: [0.12, 0.26, 0.44] as const },
-  { position: 1, color: [0.26, 0.48, 0.66] as const },
+  { position: 0, color: [0.04, 0.10, 0.24] as const },
+  { position: 0.58, color: [0.08, 0.28, 0.50] as const },
+  { position: 1, color: [0.22, 0.62, 0.86] as const },
 ] as const
 
 export const AQUARIUM_ENVIRONMENT_PANEL_COLORS = {
-  key: '#f6faff',
-  fill: '#5a98ff',
-  rim: '#b4dcff',
-  sandBounce: '#d8cbb0',
+  key: '#eefaff',
+  fill: '#3c82ff',
+  rim: '#6ed4ff',
+  sandBounce: '#b8c8d8',
 } as const
 
-// Environment intensities for PBR roles wired by aquarium.ts. The water
-// surface remains a custom shader material; its value is retained for config
-// compatibility and is not applied as a MeshStandardMaterial intensity.
-// Fish intensity remains a review parameter for the current skin/eye assets;
-// successful PMREM generation alone does not accept their final appearance.
 export const ENVIRONMENT_MAP_INTENSITY = {
-  fish: 0.55,
-  // Lift shadowed branches and vertical rock faces with indirect light.
-  reef: 0.88,
-  sand: 0.36,
-  waterSurface: 0.9,
-  // Preserve the graded blue rear water after explicit binding makes this role effective.
-  backdrop: 0.65,
+  fish: 0.50,
+  reef: 0.34,
+  sand: 0.12,
+  waterSurface: 0.95,
+  backdrop: 0.55,
 } as const
 
 function gradientColorAt(t: number, out: THREE.Color): THREE.Color {
@@ -127,13 +120,13 @@ export function buildAquariumEnvironmentScene(): THREE.Scene {
   }
 
   // Overhead LED-panel proxies, facing down into the tank.
-  addPanel('aquarium-environment-key-panel', AQUARIUM_ENVIRONMENT_PANEL_COLORS.key, 8, 6, 3, [0.5, 7, 1], Math.PI / 2)
-  addPanel('aquarium-environment-fill-panel', AQUARIUM_ENVIRONMENT_PANEL_COLORS.fill, 5, 3.5, 2, [-3, 6, 2], Math.PI / 2)
-  addPanel('aquarium-environment-rim-panel', AQUARIUM_ENVIRONMENT_PANEL_COLORS.rim, 3, 5, 1.2, [0, 5, -4], Math.PI / 2)
+  addPanel('aquarium-environment-key-panel', AQUARIUM_ENVIRONMENT_PANEL_COLORS.key, 11, 6.5, 3.2, [0.5, 7, 0.6], Math.PI / 2)
+  addPanel('aquarium-environment-fill-panel', AQUARIUM_ENVIRONMENT_PANEL_COLORS.fill, 7, 4.0, 2.2, [-3, 6, 1.4], Math.PI / 2)
+  addPanel('aquarium-environment-rim-panel', AQUARIUM_ENVIRONMENT_PANEL_COLORS.rim, 5, 6.0, 1.6, [0, 5.2, -3.8], Math.PI / 2)
 
-  // Warm-ivory disc below acting as sunlit aragonite sand bounce for overhangs and lower corals.
+  // Subtle cool-ivory disc below acting as aragonite sand bounce for overhangs and lower corals.
   const sandMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })
-  sandMaterial.color.set(AQUARIUM_ENVIRONMENT_PANEL_COLORS.sandBounce).multiplyScalar(1.05)
+  sandMaterial.color.set(AQUARIUM_ENVIRONMENT_PANEL_COLORS.sandBounce).multiplyScalar(0.45)
   const sandDisc = new THREE.Mesh(new THREE.CircleGeometry(8, 32), sandMaterial)
   sandDisc.name = 'aquarium-environment-sand-bounce'
   sandDisc.position.set(0, -5, 0)

@@ -220,13 +220,13 @@ export class RaymarchedShaftPass {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2())
     this.width = Math.max(1, size.x)
     this.height = Math.max(1, size.y)
-    this.depthTarget = new THREE.WebGLRenderTarget(this.width, this.height, {
-      minFilter: THREE.NearestFilter,
-      magFilter: THREE.NearestFilter,
-      depthTexture: new THREE.DepthTexture(this.width, this.height, THREE.UnsignedIntType),
-    })
     const sw = Math.max(1, Math.floor(this.width * this.renderScale))
     const sh = Math.max(1, Math.floor(this.height * this.renderScale))
+    this.depthTarget = new THREE.WebGLRenderTarget(sw, sh, {
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
+      depthTexture: new THREE.DepthTexture(sw, sh, THREE.UnsignedIntType),
+    })
     this.shaftTarget = new THREE.WebGLRenderTarget(sw, sh, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
@@ -291,18 +291,18 @@ export class RaymarchedShaftPass {
             float t = entryT + (float(i) + 0.5) * stepLen;
             vec3 p = uCameraPos + rayDir * t;
             if (p.y > uSurfaceY || p.y < -2.8) continue;
-            // Surface footpoint the light passed through (gentle vertical sun-slant).
+            // Surface footpoint the light passed through (diagonal overhead reef sun-slant).
             float dist = (uSurfaceY - p.y) / max(uSunDir.y, 0.2);
-            vec2 surf = p.xz + uSunDir.xz * dist * 0.25;
+            vec2 surf = p.xz + uSunDir.xz * dist * 0.42;
             float focus = surfaceWaveFocus(surf, uTime);
-            float beam = pow(shaftBeamPattern(surf, uTime), 2.4);
-            float curtainStriation = 0.55 + 0.45 * shaftValueNoise(vec2(surf.x * 3.8 + uTime * 0.05, p.y * 0.35));
-            float rippleGate = smoothstep(-0.15, 0.75, focus) * curtainStriation;
-            float depthFade = exp(-max(uSurfaceY - p.y, 0.0) * 0.46) * smoothstep(-1.2, 2.1, p.y);
-            accum += beam * (0.14 + 0.86 * rippleGate) * depthFade * stepLen * 1.05;
+            float beam = pow(shaftBeamPattern(surf, uTime), 1.95);
+            float curtainStriation = 0.48 + 0.52 * shaftValueNoise(vec2(surf.x * 4.4 + uTime * 0.06, p.y * 0.30));
+            float rippleGate = smoothstep(-0.20, 0.72, focus) * curtainStriation;
+            float depthFade = exp(-max(uSurfaceY - p.y, 0.0) * 0.34) * smoothstep(-2.1, 1.5, p.y);
+            accum += beam * (0.20 + 0.80 * rippleGate) * depthFade * stepLen * 1.18;
           }
-          float light = (1.0 - exp(-accum * uSoftClamp)) * axisFade * uAlpha * 0.58;
-          gl_FragColor = vec4(vec3(0.24, 0.60, 0.94) * light, light);
+          float light = (1.0 - exp(-accum * uSoftClamp)) * axisFade * uAlpha * 0.92;
+          gl_FragColor = vec4(vec3(0.28, 0.78, 1.02) * light, light);
         }`,
     })
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shaftMaterial)
@@ -330,11 +330,10 @@ export class RaymarchedShaftPass {
   setSize(width: number, height: number): void {
     this.width = Math.max(1, width)
     this.height = Math.max(1, height)
-    this.depthTarget.setSize(this.width, this.height)
-    this.shaftTarget.setSize(
-      Math.max(1, Math.floor(this.width * this.renderScale)),
-      Math.max(1, Math.floor(this.height * this.renderScale)),
-    )
+    const sw = Math.max(1, Math.floor(this.width * this.renderScale))
+    const sh = Math.max(1, Math.floor(this.height * this.renderScale))
+    this.depthTarget.setSize(sw, sh)
+    this.shaftTarget.setSize(sw, sh)
   }
 
   /** Frozen time (0 on pause / reduced-motion / hidden) + camera matrices. */

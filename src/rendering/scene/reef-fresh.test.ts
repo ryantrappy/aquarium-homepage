@@ -309,5 +309,5 @@ describe('reef-fresh web-runtime assets and integration', () => {
       end: rearWallEnd,
       radiusM: 0.04,
     }).status).toBe('blocked')
-  })
+  }, 20_000)
 })

@@ -185,7 +185,7 @@ describe('photoreal aragonite sand bed (AQ-70.12)', () => {
     expect(shader.fragmentShader).not.toContain('vec3(0.16, 0.17, 0.34)')
     expect(shader.fragmentShader).toContain('warmDetritus')
     expect(shader.fragmentShader).toContain('rockContactAo')
-    expect(shader.fragmentShader).toContain('float strength = i == 0 ? 0.55 : 0.52')
+    expect(shader.fragmentShader).toContain('float strength = i == 0 ? 0.68 : 0.65')
     expect(shader.fragmentShader).toContain('1.0 - strength * (1.0 - smoothstep(0.55, 1.55, radius))')
     expect(shader.uniforms.uContactCount.value).toBe(2)
     bed.setLayout(true)
@@ -197,9 +197,9 @@ describe('photoreal aragonite sand bed (AQ-70.12)', () => {
     expect(evaluateRockBaseContactFactor(0, 1.5, false)).toBe(1.0)
     const desktopFootprints = getRockFootprintsForViewport(false)
     const phoneFootprints = getRockFootprintsForViewport(true)
-    expect(evaluateRockBaseContactFactor(desktopFootprints[0].x, desktopFootprints[0].z, false)).toBeCloseTo(0.45, 2)
-    expect(evaluateRockBaseContactFactor(desktopFootprints[1].x, desktopFootprints[1].z, false)).toBeCloseTo(0.48, 2)
-    expect(evaluateRockBaseContactFactor(phoneFootprints[0].x, phoneFootprints[0].z, true)).toBeCloseTo(0.45, 2)
+    expect(evaluateRockBaseContactFactor(desktopFootprints[0].x, desktopFootprints[0].z, false)).toBeCloseTo(0.32, 2)
+    expect(evaluateRockBaseContactFactor(desktopFootprints[1].x, desktopFootprints[1].z, false)).toBeCloseTo(0.35, 2)
+    expect(evaluateRockBaseContactFactor(phoneFootprints[0].x, phoneFootprints[0].z, true)).toBeCloseTo(0.32, 2)
     // The wider fade (0.55..1.55) extends the grounding ring beyond the rock edge: at r 1.45 the
     // factor is still darkened, where the old 1.30 fade had already returned to 1.0.
     const leftDesktop = desktopFootprints[0]

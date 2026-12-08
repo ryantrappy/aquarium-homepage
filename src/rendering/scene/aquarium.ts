@@ -21,6 +21,7 @@ import {
   DEFAULT_AQUARIUM_OPTICS_CONFIG,
   DEPTH_HAZE_END_Z,
   DEPTH_HAZE_START_Z,
+  KEY_LIGHT_POSITION,
   LIGHT_SHAFT_BAND_CENTERS,
   LIGHT_SHAFT_BAND_WIDTH_M,
   LIGHT_SHAFT_REACH_FADE_M,
@@ -81,7 +82,10 @@ import { applyCaustics, createCaustics } from './caustics'
 import { AdaptiveQualityController, LAZY_MAX_CONCURRENT_LOADS, QUALITY_TIERS, consumeLodAnimationDelta, createLodAnimationDeltaState, orderLazyLoadQueue, phase0SpeciesIds, projectedFishLengthPx, selectFishLod, shaftModeForTier, type FishLod, type QualityTier } from './runtime-quality'
 import { FRAME_RATE_PUSH_INTERVAL_MS, FrameRateSampler, type FrameRateSample } from './frame-rate'
 import {
+  DEFAULT_CAMERA_DISTANCE_M,
+  DEFAULT_CAMERA_TARGET,
   DEFAULT_CAMERA_ZOOM_STATE,
+  OVERVIEW_CAMERA_FOV_DEGREES,
   clampCameraZoomState,
   dampCameraZoomState,
   isOverviewZoomState,
@@ -184,7 +188,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   renderer.setPixelRatio(lookDevConfig ? 1 : Math.min(devicePixelRatio, elevatedReefQuality ? 2 : 1.5))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 0.85
+  renderer.toneMappingExposure = 1.06
   renderer.shadowMap.enabled = true
   // AQ-70.4 AC #3: Variance Shadow Maps for soft reef-fixture penumbras.
   // A reef LED fixture is a wide multi-emitter source, not a single sun:
@@ -210,9 +214,11 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   const optics = DEFAULT_AQUARIUM_OPTICS_CONFIG
   const waterColumnColor = evaluateDepthTintedColor(optics.backgroundHex, 3.5)
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color('#04152d')
-  scene.fog = new THREE.Fog('#04152d', optics.fogNear, optics.fogFar)
-  const camera = new THREE.PerspectiveCamera(42, 1, .1, 60); camera.position.set(0, .15, 9); camera.lookAt(0, .15, 0)
+  scene.background = new THREE.Color('#041c38')
+  scene.fog = new THREE.Fog('#052548', optics.fogNear, optics.fogFar)
+  const camera = new THREE.PerspectiveCamera(OVERVIEW_CAMERA_FOV_DEGREES, 1, .1, 60)
+  camera.position.set(DEFAULT_CAMERA_TARGET.x, DEFAULT_CAMERA_TARGET.y, DEFAULT_CAMERA_TARGET.z + DEFAULT_CAMERA_DISTANCE_M)
+  camera.lookAt(DEFAULT_CAMERA_TARGET.x, DEFAULT_CAMERA_TARGET.y, DEFAULT_CAMERA_TARGET.z)
 
   // Camera zoom into focal areas (AQ-62 AC #1/#2): the camera stays front-on
   // and dollies toward a focal target inside the water volume. `current` is
@@ -244,42 +250,36 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   const environmentMap = createAquariumEnvironmentMap(renderer)
   if (environmentMap) scene.environment = environmentMap.texture
 
-  // 3-tier reef LED lighting rig (AQ-14.2 & AQ-39):
-  // 1) Balanced sunlit reef-water sky fill & aragonite sand-bounce ground fill so overhangs & caves retain blue-slate/warm-bounce contrast instead of dead black
-  const hemiLight = new THREE.HemisphereLight('#62b0ec', '#5e6f84', 0.50)
+  // Overhead multi-tier reef LED lighting rig:
+  // 1) Restrained turquoise sky hemisphere + deep shadow-indigo ground fill so cast shadows stay rich & dramatic
+  const hemiLight = new THREE.HemisphereLight('#38aef0', '#0d1e3b', 0.34)
   scene.add(hemiLight)
-  // 2) Crisp 14,000K overhead reef daylight key light with soft shadow map.
-  // AQ-70.6 AC #2: the key/fill split is derived from the fixture
-  // white/blue balance and total output in the optics config, so tuning
-  // the fixture re-balances both lights (and the coral fluorescence) at
-  // once. At the default balance the resolved intensities are exactly the
-  // long-standing 2.1 / 0.95.
+  // 2) Dominant overhead 16,000K reef daylight key light aimed straight down onto the reef canopy & arch
+  //    Carries ~89% of fixture power with a tightened 2048px VSM map so overhangs, plates, and the central arch cast unmistakable shade.
   const fixture = evaluateFixtureIntensities(optics.fixtureWhiteBalance, optics.fixtureTotalIntensity)
-  const keyLight = new THREE.DirectionalLight('#eef6ff', fixture.keyLightIntensity)
-  keyLight.position.set(1.2, 6.8, 4.6)
+  const keyLight = new THREE.DirectionalLight('#e8f6ff', fixture.keyLightIntensity)
+  keyLight.position.set(KEY_LIGHT_POSITION.x, KEY_LIGHT_POSITION.y, KEY_LIGHT_POSITION.z)
+  keyLight.target.position.set(0.0, -2.0, -1.55)
+  scene.add(keyLight.target)
   keyLight.castShadow = true
-  keyLight.shadow.mapSize.set(elevatedReefQuality ? 2048 : 1024, elevatedReefQuality ? 2048 : 1024)
-  // VSM blur: radius in shadow-map texels and the number of blur samples.
-  // radius 4 at 1024px preserves the exact ~2.5 cm penumbra at the 13 m
-  // shadow frustum (4/1024 == 8/2048) while reducing shadow blur texture
-  // taps by 88% and fragment fill by 75% for 60 FPS performance.
-  keyLight.shadow.radius = elevatedReefQuality ? 6 : 4
-  keyLight.shadow.blurSamples = elevatedReefQuality ? 12 : 8
-  keyLight.shadow.camera.near = 1.0
-  keyLight.shadow.camera.far = 16.0
-  keyLight.shadow.camera.left = -6.5
-  keyLight.shadow.camera.right = 6.5
-  keyLight.shadow.camera.top = 4.5
-  keyLight.shadow.camera.bottom = -4.5
-  keyLight.shadow.bias = -0.0006
-  keyLight.shadow.normalBias = 0.015
+  keyLight.shadow.mapSize.set(2048, 2048)
+  keyLight.shadow.radius = 1.6
+  keyLight.shadow.blurSamples = 5
+  keyLight.shadow.camera.near = 4.5
+  keyLight.shadow.camera.far = 14.0
+  keyLight.shadow.camera.left = -6.2
+  keyLight.shadow.camera.right = 6.2
+  keyLight.shadow.camera.top = 4.2
+  keyLight.shadow.camera.bottom = -4.2
+  keyLight.shadow.bias = -0.0004
+  keyLight.shadow.normalBias = 0.006
   scene.add(keyLight)
-  // 3) Royal-blue actinic fill light + soft top-back rim light
-  const fillLight = new THREE.DirectionalLight('#2e6be6', fixture.fillLightIntensity)
-  fillLight.position.set(-3.6, 4.2, 2.8)
+  // 3) Restrained royal-blue actinic shadow fill (cools cast shade indigo without washing it out) + gentle back-rim
+  const fillLight = new THREE.DirectionalLight('#1a58e8', fixture.fillLightIntensity)
+  fillLight.position.set(-2.4, 6.8, -0.4)
   scene.add(fillLight)
-  const rimLight = new THREE.DirectionalLight('#4a8ce0', 0.28)
-  rimLight.position.set(0, 4.2, -3.5)
+  const rimLight = new THREE.DirectionalLight('#24a8ee', 0.28)
+  rimLight.position.set(0.2, 5.2, -4.6)
   scene.add(rimLight)
 
   const causticLightController = createRestrainedCausticLightController(keyLight, fillLight, {
@@ -310,7 +310,11 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // default (now `causticSandThreshold: 0.30` in the optics config) now
   // that the wave-field focus term does the work of making the dapple
   // strong — same +0.35 cap, same texture, no brighter peak.
-  applyCaustics(sand.material as THREE.MeshStandardMaterial, caustics, { threshold: optics.causticSandThreshold })
+  applyCaustics(sand.material as THREE.MeshStandardMaterial, caustics, {
+    threshold: optics.causticSandThreshold,
+    maxAdd: 0.72,
+    darkening: 0.36,
+  })
   scene.add(sandBed.group)
 
   // Layered Reef-Tank Backdrop (AQ-14.6 & AQ-39): eliminates the flat paint-bucket wall & sharp horizon line
@@ -333,27 +337,30 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
       `#include <color_fragment>
-float hNorm = clamp((vRearWorldPos.y + 2.8) / 5.6, 0.0, 1.0);
-// Deep abyssal navy at base -> rich reef sapphire mid-water -> deep royal cobalt below top LEDs
-// Calibrated in linear space so directional lights do not wash the backdrop pale.
-vec3 cBottom = vec3(0.002, 0.008, 0.026);
-vec3 cMid = vec3(0.006, 0.024, 0.072);
-vec3 cTop = vec3(0.015, 0.056, 0.145);
-vec3 waterCol = mix(cBottom, cMid, smoothstep(0.0, 0.56, hNorm));
-waterCol = mix(waterCol, cTop, smoothstep(0.50, 1.0, hNorm));
+float hNorm = clamp((vRearWorldPos.y + 2.8) / ${(WATER_SURFACE_Y + 2.8).toFixed(2)}, 0.0, 1.0);
+// Luminous sunlit reef water gradient: deep cobalt at sand base -> vibrant cerulean mid-water -> bright turquoise under surface LEDs
+vec3 cBottom = vec3(0.004, 0.024, 0.072);
+vec3 cMid = vec3(0.014, 0.095, 0.225);
+vec3 cTop = vec3(0.032, 0.210, 0.390);
+vec3 waterCol = mix(cBottom, cMid, smoothstep(0.0, 0.54, hNorm));
+waterCol = mix(waterCol, cTop, smoothstep(0.46, 1.0, hNorm));
 
-// Natural lateral falloff toward the tank side walls so the central reef & arch pop against deep navy corners
-float sideFalloff = smoothstep(1.5, 8.5, abs(vRearWorldPos.x));
-waterCol *= mix(1.0, 0.38, sideFalloff);
+// Subtle aqua water-scatter window behind the central reef arch so the arch opening glows cleanly
+float archWindow = exp(-pow((vRearWorldPos.x - 0.15) / 2.3, 2.0) - pow((vRearWorldPos.y + 1.55) / 1.35, 2.0));
+waterCol += vec3(0.016, 0.088, 0.165) * archWindow;
+
+// Natural lateral depth falloff toward the tank flanks so the central reef pops cleanly
+float sideFalloff = smoothstep(2.4, 9.6, abs(vRearWorldPos.x));
+waterCol *= mix(1.0, 0.42, sideFalloff);
 
 // Subtle rear-glass coralline & reef biofilm patina
 float patinaNoise = 0.5 + 0.28 * sin(vRearWorldPos.x * 1.7 + cos(vRearWorldPos.y * 2.3)) + 0.22 * cos(vRearWorldPos.x * 4.1 - vRearWorldPos.y * 3.7);
-float patinaMask = smoothstep(0.42, 0.82, patinaNoise) * (1.0 - smoothstep(0.55, 0.90, hNorm)) * 0.18;
-vec3 cCorallineGlass = vec3(0.018, 0.009, 0.036);
+float patinaMask = smoothstep(0.45, 0.84, patinaNoise) * (1.0 - smoothstep(0.50, 0.88, hNorm)) * 0.12;
+vec3 cCorallineGlass = vec3(0.014, 0.018, 0.052);
 waterCol = mix(waterCol, cCorallineGlass, patinaMask);
 
 // Deep shadowed rear-sand horizon transition (no bright beige band)
-waterCol = mix(vec3(0.003, 0.009, 0.024), waterCol, smoothstep(0.0, 0.14, hNorm));
+waterCol = mix(vec3(0.004, 0.018, 0.048), waterCol, smoothstep(0.0, 0.12, hNorm));
 
 diffuseColor.rgb = waterCol;
 `,
@@ -2049,15 +2056,15 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     // not the live camera — zooming in must not shrink the fish roaming
     // volume or trigger a habitat rebuild.
     const halfWidth = overviewHalfWidthAtDepth(camera.aspect, -1.35)
-    habitat.bounds = { min: { x: -halfWidth, y: -2.25, z: -4.6 }, max: { x: halfWidth, y: 2.8, z: 2.8 } }
+    habitat.bounds = { min: { x: -halfWidth, y: -2.25, z: -4.6 }, max: { x: halfWidth, y: Math.min(2.35, optics.surfaceY - 0.45), z: 2.8 } }
     habitat.maxAbsXAtDepth = z => Math.min(halfWidth, overviewHalfWidthAtDepth(camera.aspect, z))
     const newNarrow = width < 600
     if (glassLayoutNarrow !== newNarrow) {
       const enclosureLayout = glassEnclosureLayout(newNarrow, optics.surfaceY)
       glassEnclosure.setLayout(newNarrow)
       waterSurfaceController.setLayout(enclosureLayout)
-      rear.scale.set((enclosureLayout.halfWidth * 2) / 12, (enclosureLayout.surfaceY - enclosureLayout.bottomY) / 5.4, 1)
-      rear.position.set(0, (enclosureLayout.surfaceY + enclosureLayout.bottomY) / 2, -5.5)
+      rear.scale.set((enclosureLayout.halfWidth * 2 + 2.5) / 12, (enclosureLayout.surfaceY - enclosureLayout.bottomY + 4.4) / 5.4, 1)
+      rear.position.set(0, (enclosureLayout.surfaceY + 3.6 + enclosureLayout.bottomY) / 2, -5.5)
       glassLayoutNarrow = newNarrow
     }
     const recoveringFromUnavailableSpawn = spawnUnavailable

@@ -5,7 +5,7 @@ import type { QualityTier } from './runtime-quality'
 // These are the existing scene's display units, not a new metric scale.
 // AQ-70.13 owns the remaining physical-tank/unit correspondence.
 export function glassEnclosureLayout(narrow: boolean, surfaceY: number) {
-  return { halfWidth: narrow ? 2.3 : 6.0, frontZ: 2.84, backZ: -5.48, bottomY: -2.8, surfaceY }
+  return { halfWidth: narrow ? 2.3 : 7.8, frontZ: 2.84, backZ: -5.48, bottomY: -2.8, surfaceY }
 }
 
 const reflectionShader = {
