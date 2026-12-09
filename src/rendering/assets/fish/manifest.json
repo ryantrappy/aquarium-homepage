@@ -337,12 +337,12 @@
       "assetClass": "supplied-fish",
       "status": "runtime-supplied-partial",
       "contractValidated": false,
-      "sha256": "29f5515d2af0732e8e9326dd79f3c288a89e7c3a3ca79a219e0657d0f92cb30c",
-      "bytes": 1352128,
-      "triangles": 8620,
+      "sha256": "fc3d32ebc11f2cf8613e56ff56f7104535526d8ca62e553a0020bf2485743cfe",
+      "bytes": 949948,
+      "triangles": 12780,
       "modelBounds": {
-        "min": [-0.09099137037992477, -0.0908907875418663, 0],
-        "max": [0.09523627907037735, 0.13448292016983032, 2.0055999755859375]
+        "min": [-0.07237204909324646, -0.08050145953893661, 6.726076549057325e-7],
+        "max": [0.07339812070131302, 0.1266402304172516, 2.0055999755859375]
       },
       "biologicalReferenceLengthInches": 24,
       "renderedForebodyLengthInches": 9,
@@ -357,9 +357,9 @@
         "embeddedForebody": "The rear of the supplied partial model remains inside and occluded by the cave; only the exposed head-to-probe segment is clearance-checked. Root visual review is pending."
       },
       "textures": [
-        { "name": "snowflake-moray-normal", "mimeType": "image/png", "widthPx": 512, "heightPx": 512, "bytes": 305516 },
-        { "name": "snowflake-moray-orm", "mimeType": "image/png", "widthPx": 512, "heightPx": 512, "bytes": 105671 },
-        { "name": "snowflake-moray-basecolor", "mimeType": "image/png", "widthPx": 768, "heightPx": 768, "bytes": 638257 }
+        { "name": "snowflake-moray-normal", "mimeType": "image/png", "widthPx": 512, "heightPx": 512, "bytes": 74774 },
+        { "name": "snowflake-moray-orm", "mimeType": "image/png", "widthPx": 512, "heightPx": 512, "bytes": 56773 },
+        { "name": "snowflake-moray-basecolor", "mimeType": "image/png", "widthPx": 768, "heightPx": 768, "bytes": 329945 }
       ],
       "textureDeliveryException": "Original Blender procedural moray GLB (build_snowflake_moray_eel.py) with 768x768 BaseColor and 512x512 Normal/ORM PNG maps; hash-scoped in budgets.ts and kept under 1.5 MiB.",
       "thumbnail": {

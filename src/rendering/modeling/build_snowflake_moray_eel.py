@@ -1,38 +1,44 @@
 """Photorealistic Blender 5.2.3 LTS Builder: Snowflake Moray Eel (`snowflake-moray-eel.glb`).
 
-Builds an anatomically sculpted *Echidna nebulosa* forebody with:
-- Muscular laterally compressed torso & arched nape tapering from rear cut (`z = 0.0`) to snout (`z = 2.0056`)
-- Continuous fleshy dorsal fin crest along the spine ridge
-- Sculpted blunt moray cranium with supraorbital brow sockets, recessed glossy 3D amber eyes & pupils,
-  twin protruding bright-yellow anterior nasal tubules, recessed oval branchial gill pores, and
-  articulated parted upper/lower jaws with moist pink palate & blunt pebble teeth
-- 1024x1024 procedural biological PBR maps (BaseColor dendritic black-and-gold snowflake rosettes on
-  pearl-ivory mucus skin, Normal dermal/orbital folds, packed ORM)
-- Exact 5-bone armature hierarchy (`probe -> body_mid -> neck -> head @ (0, 0, 1.56) -> jaw`)
-  and seamless 120-frame `crevice_idle` animation (breathing sway + cautious lookout + buccal jaw gape).
+AQ-114 anatomical overhaul replacing the lofted tube + bolted jaw tray with a
+single continuous closed organic volume -> Boolean carved oral cavity & orbital
+sockets -> Voxel Remesh (`0.0038`) -> Smooth -> Decimate + 3D Object-Space
+Cycles PBR baking (zero snout UV pinching, zero sock-puppet jaw seams):
 
-Saves packed `src/rendering/assets/splat-fish/blend/snowflake-moray-eel.blend`,
-exports `src/rendering/assets/fish/snowflake-moray-eel.glb` (`<= 1.5 MB`, `<= 17k` tris),
-and renders 3 headless Cycles verification shots to `SCRATCH_DIR`.
+- Single continuous manifold body/head/jaw mesh:
+  * Smooth laterally compressed muscular eel trunk with subtle S-curve & organic dorsal crest
+  * Swollen adductor cheeks, blunt sloping moray cranium, smooth supraorbital brow ridges
+  * Boolean-carved continuous recessed oral cavity & curved sinuous jaw corners (no separate tray!)
+  * Recessed orbital eye sockets with surface-snapped glossy golden-amber eyes & black pupils
+  * Surface-snapped delicate golden-ochre anterior nasal tubules + embedded inner pebble teeth
+- Seam-free Cycles 3D object-space PBR bake (`768x768` BaseColor + `512x512` Normal + `512x512` ORM
+  with true baked Cycles AO in eye sockets, jaw corners, mouth interior, and gill pores)
+- Exact runtime contract compliance:
+  * 5-bone armature (`probe -> body_mid -> neck -> head @ (0, 0, 1.56) -> jaw`)
+  * `z` bounds strictly `0.0 .. 2.0056`, fits comfortably inside cave collision radius
+  * Seamless 120-frame `crevice_idle` serpentine breathing/peeking/buccal-pump loop
+  * Total exported GLB <= 1.5 MiB (`1,572,864` B).
 """
 from __future__ import annotations
 
 import json
 import math
 import struct
-import sys
 import zlib
 from pathlib import Path
 
+import bmesh
 import bpy
 import numpy as np
-from mathutils import Euler, Quaternion, Vector
+from mathutils import Euler, Matrix, Quaternion, Vector
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 OUT_GLB = REPO_ROOT / "src" / "rendering" / "assets" / "fish" / "snowflake-moray-eel.glb"
 BLEND_PATH = REPO_ROOT / "src" / "rendering" / "assets" / "splat-fish" / "blend" / "snowflake-moray-eel.blend"
 TEX_DIR = REPO_ROOT / "src" / "rendering" / "assets" / "splat-fish" / "blend" / "snowflake-moray-eel-textures"
 SCRATCH_DIR = Path("/Users/ryantrapp/.gemini/antigravity/brain/d9fe2395-f615-4fc5-b896-fc4ccfc834ba/scratch/fish_audit")
+
+Z_MAX = 2.0056
 
 
 def _clamp(x: float, lo: float = 0.0, hi: float = 1.0) -> float:
@@ -83,615 +89,916 @@ def _write_png_rgb(filepath: Path, topdown_rgb: np.ndarray) -> None:
     filepath.write_bytes(b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", ihdr) + _png_chunk(b"IDAT", idat) + _png_chunk(b"IEND", b""))
 
 
-def _hash2(ix: np.ndarray, iy: np.ndarray, seed: int = 0) -> np.ndarray:
-    n = (ix.astype(np.int64) * 374761393 + iy.astype(np.int64) * 668265263 + int(seed) * 1442695041) & 0x7FFFFFFF
-    n = ((n ^ (n >> 13)) * 1274126177) & 0x7FFFFFFF
-    n = n ^ (n >> 16)
-    return (n & 0xFFFF).astype(np.float32) / 65535.0
+def _fill_baked_gaps(rgb: np.ndarray, valid_mask: np.ndarray) -> np.ndarray:
+    out = rgb.copy()
+    filled = valid_mask.copy()
+    h, w = filled.shape
+    for _ in range(3):
+        for y in range(1, h):
+            m = (~filled[y]) & filled[y - 1]
+            if np.any(m):
+                out[y, m] = out[y - 1, m]
+                filled[y, m] = True
+        for y in range(h - 2, -1, -1):
+            m = (~filled[y]) & filled[y + 1]
+            if np.any(m):
+                out[y, m] = out[y + 1, m]
+                filled[y, m] = True
+        for x in range(1, w):
+            m = (~filled[:, x]) & filled[:, x - 1]
+            if np.any(m):
+                out[m, x] = out[m, x - 1]
+                filled[m, x] = True
+        for x in range(w - 2, -1, -1):
+            m = (~filled[:, x]) & filled[:, x + 1]
+            if np.any(m):
+                out[m, x] = out[m, x + 1]
+                filled[m, x] = True
+    return out
 
 
-def _value_noise(x: np.ndarray, y: np.ndarray, seed: int = 0) -> np.ndarray:
-    ix = np.floor(x).astype(np.int32)
-    iy = np.floor(y).astype(np.int32)
-    fx = x - ix
-    fy = y - iy
-    ux = fx * fx * (3.0 - 2.0 * fx)
-    uy = fy * fy * (3.0 - 2.0 * fy)
-    a = _hash2(ix, iy, seed)
-    b = _hash2(ix + 1, iy, seed)
-    c = _hash2(ix, iy + 1, seed)
-    d = _hash2(ix + 1, iy + 1, seed)
-    return a * (1 - ux) * (1 - uy) + b * ux * (1 - uy) + c * (1 - ux) * uy + d * ux * uy
+def _spine_center(zg: float) -> tuple[float, float]:
+    """Subtle organic serpentine centerline (x, z_bl) along glTF z in [0, Z_MAX]."""
+    t = _clamp(zg / Z_MAX)
+    sx = 0.008 * math.sin(t * math.pi * 1.45) * (1.0 - 0.7 * _smoothstep(0.75, 1.0, t))
+    sz = (
+        -0.010 * math.sin(t * math.pi * 0.85)
+        + 0.014 * _smoothstep(0.58, 0.80, t) * (1.0 - 0.72 * _smoothstep(0.84, 1.0, t))
+    )
+    return sx, sz
 
 
-def _fbm(x: np.ndarray, y: np.ndarray, octaves: int = 4, seed: int = 0) -> np.ndarray:
-    val = np.zeros_like(x, dtype=np.float32)
-    amp = 0.5
-    freq = 1.0
-    norm = 0.0
-    for oct_i in range(octaves):
-        val += amp * _value_noise(x * freq, y * freq, seed + oct_i * 31)
-        norm += amp
-        amp *= 0.5
-        freq *= 2.03
-    return val / max(1e-6, norm)
+def _mouth_split_z(zg: float) -> float:
+    """Curved sinuous moray gape line in Blender Z for zg in [1.68, Z_MAX]."""
+    t = _clamp((zg - 1.68) / (Z_MAX - 1.68))
+    # Positioned generously above chin so BOTH upper snout and lower mandible remain thick, fleshy, and solid!
+    return -0.008 - 0.007 * math.sin(t * math.pi * 0.85) + 0.009 * _smoothstep(0.66, 1.0, t)
 
 
-def _generate_moray_textures(res: int = 768) -> tuple[Path, Path, Path]:
-    """Generate 1024x1024 biological PBR maps for Echidna nebulosa (Snowflake Moray Eel).
+def _create_closed_sculpt_blank() -> bpy.types.Object:
+    """Create ONE smooth, closed, lump-free anatomical moray solid volume BEFORE boolean mouth/socket carving."""
+    col = bpy.context.scene.collection
+    n_rings = 96
+    n_seg = 48
+    bm = bmesh.new()
 
-    UV layout (`u` across width, `v_top` top=0..bottom=1):
-      - `u in [0.00, 0.78]`: body & head skin (periodic vertically at `v_top in [0, 1]`,
-        dorsal centerline at `v = 0.5`, flanks symmetrically around dorsal crest -> ventral belly at `v = 0 / 1`)
-      - `u in [0.79, 0.89], v in [0.00, 0.50]`: glossy amber iris + black pupil eye map
-      - `u in [0.79, 0.89], v in [0.50, 1.00]`: chrome-yellow nasal tubules
-      - `u in [0.90, 1.00], v in [0.00, 0.50]`: inner rose-pink oral mucosa + rim shading
-      - `u in [0.90, 1.00], v in [0.50, 1.00]`: off-white ivory blunt molariform teeth
-    """
+    ring_verts: list[list[bmesh.types.BMVert]] = []
+    for ir in range(n_rings + 1):
+        u_lin = ir / n_rings
+        # Extra rings concentrated on head & rounded snout dome (zero faceted tip!)
+        if u_lin <= 0.76:
+            t_long = u_lin
+        else:
+            s_tip = _clamp((u_lin - 0.76) / 0.24)
+            t_long = 0.76 + 0.24 * (1.0 - math.pow(max(0.0, 1.0 - s_tip), 1.45))
+        zg = t_long * Z_MAX
+        y_bl = -zg
+        sx, sz = _spine_center(zg)
+
+        # Smooth anatomical cross-section: laterally compressed eel trunk -> muscular cheeks -> sleek tapered snout
+        if zg < 1.38:
+            u_tr = zg / 1.38
+            rx = 0.068 - 0.005 * u_tr + 0.004 * math.sin(u_tr * math.pi)
+            rz_top = 0.084 - 0.004 * u_tr
+            rz_bot = 0.074 - 0.004 * u_tr
+        elif zg < 1.70:
+            # Muscular adductor cheek swell & stout nape arch
+            u_nk = (zg - 1.38) / 0.32
+            cheek = math.sin(u_nk * math.pi * 0.85)
+            rx = 0.063 + 0.011 * cheek - 0.010 * _smoothstep(0.55, 1.0, u_nk)
+            rz_top = 0.080 + 0.008 * cheek - 0.008 * _smoothstep(0.60, 1.0, u_nk)
+            rz_bot = 0.070 + 0.003 * cheek - 0.014 * _smoothstep(0.55, 1.0, u_nk)
+        else:
+            # Sleek, laterally compressed blunt-conical moray cranium with a solid fleshy lower mandible!
+            u_sn = _clamp((zg - 1.70) / (Z_MAX - 1.70))
+            dome_x = math.pow(max(0.0, 1.0 - math.pow(u_sn, 1.95)), 0.58)
+            dome_z_top = math.pow(max(0.0, 1.0 - math.pow(u_sn, 2.35)), 0.56)
+            dome_z_bot = math.pow(max(0.0, 1.0 - math.pow(u_sn, 2.25)), 0.54)
+            rx = max(0.003, 0.056 * dome_x)
+            rz_top = max(0.003, 0.074 * dome_z_top)
+            rz_bot = max(0.003, 0.068 * dome_z_bot)
+
+        # Continuous fleshy dorsal fin crest flowing smoothly out of the spine (zg < 1.75)
+        fin_h = 0.0
+        if zg < 1.75:
+            fin_h = (
+                0.044
+                * _smoothstep(0.0, 0.14, t_long)
+                * (1.0 - _smoothstep(1.42, 1.75, zg))
+                * (1.0 + 0.06 * math.sin(zg * 5.5))
+            )
+
+        row: list[bmesh.types.BMVert] = []
+        for iseg in range(n_seg):
+            theta = (iseg / n_seg - 0.5) * 2.0 * math.pi  # 0 dorsal crest, +/-pi ventral belly
+            sin_t = math.sin(theta)
+            cos_t = math.cos(theta)
+            rz = rz_top if cos_t >= 0.0 else rz_bot
+            # Slightly flattened cheeks / compressed eel flank profile
+            px = sx + rx * sin_t * (0.94 + 0.06 * abs(cos_t))
+            pz = sz + rz * cos_t
+
+            # Smooth organic fleshy dorsal crest blended seamlessly into the back (zero gap!)
+            dorsal_env = math.exp(-((theta / 0.34) ** 2))
+            pz += fin_h * dorsal_env
+            if fin_h > 0.003 and abs(theta) < 0.48:
+                px = sx + (px - sx) * (1.0 - 0.52 * dorsal_env)
+
+            # Prominent fleshy supraorbital brow overhang right above recessed eye socket (`zg = 1.84`)
+            if 1.74 < zg < 1.93:
+                brow_z = math.exp(-(((zg - 1.84) / 0.044) ** 2))
+                for sgn in (-1.0, 1.0):
+                    dt_b = abs(theta - sgn * 0.56)
+                    if dt_b < 0.40:
+                        b_fac = math.exp(-((dt_b / 0.17) ** 2)) * brow_z
+                        px += sgn * 0.0085 * b_fac
+                        pz += 0.0075 * b_fac
+
+            row.append(bm.verts.new((px, y_bl, pz)))
+        ring_verts.append(row)
+
+    for ir in range(n_rings):
+        for iseg in range(n_seg):
+            inext = (iseg + 1) % n_seg
+            bm.faces.new((
+                ring_verts[ir][iseg],
+                ring_verts[ir + 1][iseg],
+                ring_verts[ir + 1][inext],
+                ring_verts[ir][inext],
+            ))
+
+    # Clean rear & snout caps
+    rear_c = bm.verts.new((0.0, 0.0, 0.0))
+    for iseg in range(n_seg):
+        inext = (iseg + 1) % n_seg
+        bm.faces.new((rear_c, ring_verts[0][iseg], ring_verts[0][inext]))
+
+    tip_c = bm.verts.new((0.0, -Z_MAX, _spine_center(Z_MAX)[1]))
+    for iseg in range(n_seg):
+        inext = (iseg + 1) % n_seg
+        bm.faces.new((tip_c, ring_verts[n_rings][inext], ring_verts[n_rings][iseg]))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new("SnowflakeMorayEel")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new("SnowflakeMorayEel", mesh)
+    col.objects.link(obj)
+    return obj
+
+
+def _create_boolean_cutter_collection() -> tuple[bpy.types.Object, bpy.types.Object]:
+    """Create (1) curved recessed oral cavity cutter and (2) orbital eye sockets + gill pore dimple cutter."""
+    col = bpy.context.scene.collection
+
+    # 1. Curved recessed oral cavity cutter:
+    # Opens the mouth along the deep sinuous moray jawline starting well behind the eye (zg=1.67..2.04),
+    # tapering into rounded muscular jaw corners with continuous cheek skin!
+    cav_bm = bmesh.new()
+    n_c_rings = 24
+    n_c_seg = 24
+    c_rings: list[list[bmesh.types.BMVert]] = []
+    for ir in range(n_c_rings + 1):
+        tc = ir / n_c_rings
+        zg = 1.69 + tc * 0.35  # rear throat pocket at 1.69 -> front mouth opening past 2.0056
+        # At rear throat (tc=0..0.16): narrow interior chamber inside cheeks (never pierces cheek walls!)
+        # Along lips (tc=0.22..1.0): widens past the sleeker snout width to carve a clean sinuous moray grin!
+        half_w = 0.016 + 0.064 * _smoothstep(0.16, 0.48, tc)
+        # Clean solid resting breathing gape (~9-11mm tall, leaving >= 18mm fleshy lower mandible underneath!)
+        half_h = 0.0045 + 0.0068 * _smoothstep(0.08, 0.76, tc)
+        zc = _mouth_split_z(min(zg, Z_MAX))
+        ring_vs = []
+        for iseg in range(n_c_seg):
+            th = 2.0 * math.pi * (iseg / n_c_seg)
+            vx = half_w * math.cos(th)
+            vz = zc + half_h * math.sin(th) * (1.15 if math.sin(th) > 0 else 0.85)
+            ring_vs.append(cav_bm.verts.new((vx, -zg, vz)))
+        c_rings.append(ring_vs)
+
+    for ir in range(n_c_rings):
+        for iseg in range(n_c_seg):
+            inext = (iseg + 1) % n_c_seg
+            cav_bm.faces.new((c_rings[ir][iseg], c_rings[ir][inext], c_rings[ir + 1][inext], c_rings[ir + 1][iseg]))
+    cav_bm.faces.new(list(reversed(c_rings[0])))
+    cav_bm.faces.new(c_rings[-1])
+    bmesh.ops.recalc_face_normals(cav_bm, faces=cav_bm.faces)
+    cav_mesh = bpy.data.meshes.new("OralCavityCutter")
+    cav_bm.to_mesh(cav_mesh)
+    cav_bm.free()
+    cav_obj = bpy.data.objects.new("OralCavityCutter", cav_mesh)
+    col.objects.link(cav_obj)
+
+    # 2. Deeper recessed orbital eye sockets (`zg = 1.84`) + subtle branchial gill pore dimples (`zg = 1.38`)
+    sock_bm = bmesh.new()
+    for sgn in (-1.0, 1.0):
+        # Recessed eye socket hollow right beneath brow ridge
+        m_eye = Matrix.Translation((sgn * 0.044, -1.840, 0.026)) @ Matrix.Diagonal((0.016, 0.018, 0.017, 1.0))
+        bmesh.ops.create_uvsphere(sock_bm, u_segments=16, v_segments=12, radius=1.0, matrix=m_eye)
+        # Small recessed oval branchial gill pore behind cheeks
+        m_gill = Matrix.Translation((sgn * 0.064, -1.38, -0.004)) @ Matrix.Diagonal((0.011, 0.014, 0.011, 1.0))
+        bmesh.ops.create_uvsphere(sock_bm, u_segments=12, v_segments=10, radius=1.0, matrix=m_gill)
+    bmesh.ops.recalc_face_normals(sock_bm, faces=sock_bm.faces)
+    sock_mesh = bpy.data.meshes.new("SocketsCutter")
+    sock_bm.to_mesh(sock_mesh)
+    sock_bm.free()
+    sock_obj = bpy.data.objects.new("SocketsCutter", sock_mesh)
+    col.objects.link(sock_obj)
+
+    return cav_obj, sock_obj
+
+
+def _create_sculpted_moray_body_mesh() -> bpy.types.Object:
+    """Boolean-carve mouth & sockets into closed blank -> Voxel Remesh (`0.0038`) -> Smooth -> Decimate."""
+    body_obj = _create_closed_sculpt_blank()
+    cav_obj, sock_obj = _create_boolean_cutter_collection()
+
+    b1 = body_obj.modifiers.new("CarveMouth", "BOOLEAN")
+    b1.operation = "DIFFERENCE"
+    b1.solver = "EXACT"
+    b1.object = cav_obj
+
+    b2 = body_obj.modifiers.new("CarveSockets", "BOOLEAN")
+    b2.operation = "DIFFERENCE"
+    b2.solver = "EXACT"
+    b2.object = sock_obj
+
+    # Fine Voxel Remesh fuses mouth cavity, rounded lips, eye sockets, and brows into ONE seamless organic mesh!
+    remesh = body_obj.modifiers.new("OrganicRemesh", "REMESH")
+    remesh.mode = "VOXEL"
+    remesh.voxel_size = 0.0038
+    remesh.use_smooth_shade = True
+
+    smooth = body_obj.modifiers.new("OrganicSmooth", "SMOOTH")
+    smooth.factor = 0.50
+    smooth.iterations = 12
+
+    bpy.context.view_layer.objects.active = body_obj
+    body_obj.select_set(True)
+    for m_name in ("CarveMouth", "CarveSockets", "OrganicRemesh", "OrganicSmooth"):
+        bpy.ops.object.modifier_apply(modifier=m_name)
+
+    for tmp in (cav_obj, sock_obj):
+        tmp_mesh = tmp.data
+        bpy.data.objects.remove(tmp, do_unlink=True)
+        bpy.data.meshes.remove(tmp_mesh, do_unlink=True)
+
+    # Flat rear cut strictly at y_bl = 0.0 (`z_gltf = 0.0`)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.bisect(
+        plane_co=(0.0, 0.0, 0.0),
+        plane_no=(0.0, -1.0, 0.0),
+        clear_outer=False,
+        clear_inner=True,
+        use_fill=True,
+    )
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.quads_convert_to_tris()
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    # Normalize snout strictly to y_bl = -Z_MAX (`z_gltf = 2.0056`)
+    cur_z_max = max(-v.co.y for v in body_obj.data.vertices)
+    z_scale = Z_MAX / max(1e-5, cur_z_max)
+    for v in body_obj.data.vertices:
+        v.co.y = min(0.0, v.co.y * z_scale)
+    body_obj.data.update()
+
+    # Decimate smoothly to ~11,500 triangles (butter-smooth lips/snout even in macro close-ups, well under 1.5 MiB!)
+    dec = body_obj.modifiers.new("CleanDecimate", "DECIMATE")
+    dec.decimate_type = "COLLAPSE"
+    cur_tris = len(body_obj.data.polygons)
+    dec.ratio = _clamp(11500.0 / max(1, cur_tris), 0.03, 1.0)
+    bpy.ops.object.modifier_apply(modifier="CleanDecimate")
+
+    bm = bmesh.new()
+    bm.from_mesh(body_obj.data)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.00035)
+    tiny = [f for f in bm.faces if f.calc_area() <= 1e-9]
+    if tiny:
+        bmesh.ops.delete(bm, geom=tiny, context="FACES")
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(body_obj.data)
+    bm.free()
+
+    # Pin exact z bounds [0.0, Z_MAX] after decimation
+    z_max_now = max(-v.co.y for v in body_obj.data.vertices)
+    if abs(z_max_now - Z_MAX) > 1e-6:
+        s_fix = Z_MAX / z_max_now
+        for v in body_obj.data.vertices:
+            v.co.y = min(0.0, v.co.y * s_fix)
+    for poly in body_obj.data.polygons:
+        poly.use_smooth = True
+    body_obj.data.update()
+
+    # Clean seam-free UV unwrap (zero cylindrical snout pinching!)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60.0), island_margin=0.016, area_weight=0.0, correct_aspect=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    body_obj.select_set(False)
+    return body_obj
+
+
+def _bake_3d_procedural_body_maps(body_obj: bpy.types.Object) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Bake 3D Object-Space Cycles *Echidna nebulosa* skin (dendritic black-and-gold rosettes + snout freckles + inner mucosa)."""
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 16
+    scene.cycles.use_denoising = False
+
+    mat = bpy.data.materials.new("MorayBakeSource")
+    mat.use_nodes = True
+    body_obj.data.materials.clear()
+    body_obj.data.materials.append(mat)
+    nt = mat.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    tex_coord = nt.nodes.new("ShaderNodeTexCoord")
+    sep_xyz = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tex_coord.outputs["Object"], sep_xyz.inputs["Vector"])
+
+    # Mirror |X| slightly offset so both left & right flanks carry rich organic asymmetric snowflake patterns!
+    warp_noise = nt.nodes.new("ShaderNodeTexNoise")
+    warp_noise.inputs["Scale"].default_value = 11.5
+    warp_noise.inputs["Detail"].default_value = 6.0
+    warp_noise.inputs["Roughness"].default_value = 0.64
+    nt.links.new(tex_coord.outputs["Object"], warp_noise.inputs["Vector"])
+
+    warp_fine = nt.nodes.new("ShaderNodeTexNoise")
+    warp_fine.inputs["Scale"].default_value = 32.0
+    warp_fine.inputs["Detail"].default_value = 5.0
+    warp_fine.inputs["Roughness"].default_value = 0.68
+    nt.links.new(tex_coord.outputs["Object"], warp_fine.inputs["Vector"])
+
+    vec_mix1 = nt.nodes.new("ShaderNodeMix")
+    vec_mix1.data_type = "VECTOR"
+    vec_mix1.inputs["Factor"].default_value = 0.115
+    nt.links.new(tex_coord.outputs["Object"], vec_mix1.inputs["A"])
+    nt.links.new(warp_noise.outputs["Color"], vec_mix1.inputs["B"])
+
+    vec_mix2 = nt.nodes.new("ShaderNodeMix")
+    vec_mix2.data_type = "VECTOR"
+    vec_mix2.inputs["Factor"].default_value = 0.048
+    nt.links.new(vec_mix1.outputs["Result"], vec_mix2.inputs["A"])
+    nt.links.new(warp_fine.outputs["Color"], vec_mix2.inputs["B"])
+
+    # Primary dendritic black-and-gold snowflake rosettes (dense *Echidna nebulosa* twin-row rosettes!)
+    vor = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor.feature = "F1"
+    vor.inputs["Scale"].default_value = 12.6
+    vor.inputs["Randomness"].default_value = 0.86
+    nt.links.new(vec_mix2.outputs["Result"], vor.inputs["Vector"])
+
+    # Secondary staggered dark snowflake stars & cheek/head blotches
+    vor2 = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor2.feature = "F1"
+    vor2.inputs["Scale"].default_value = 22.0
+    vor2.inputs["Randomness"].default_value = 0.90
+    nt.links.new(vec_mix2.outputs["Result"], vor2.inputs["Vector"])
+
+    # Bold jagged dark charcoal-black snowflake blotch mask (rich black rosettes covering ~40% of flanks!)
+    blotch_ramp = nt.nodes.new("ShaderNodeValToRGB")
+    blotch_ramp.color_ramp.elements[0].position = 0.30
+    blotch_ramp.color_ramp.elements[0].color = (1.0, 1.0, 1.0, 1.0)
+    blotch_ramp.color_ramp.elements[1].position = 0.48
+    blotch_ramp.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
+    nt.links.new(vor.outputs["Distance"], blotch_ramp.inputs["Fac"])
+
+    # Crisp golden-amber starry center inside each black snowflake blotch
+    gold_ramp = nt.nodes.new("ShaderNodeValToRGB")
+    gold_ramp.color_ramp.elements[0].position = 0.08
+    gold_ramp.color_ramp.elements[0].color = (1.0, 1.0, 1.0, 1.0)
+    gold_ramp.color_ramp.elements[1].position = 0.21
+    gold_ramp.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
+    nt.links.new(vor.outputs["Distance"], gold_ramp.inputs["Fac"])
+
+    # Secondary jagged dark spots (fills cheeks, snout, dorsal crest, and interspaces!)
+    blotch2_ramp = nt.nodes.new("ShaderNodeValToRGB")
+    blotch2_ramp.color_ramp.elements[0].position = 0.21
+    blotch2_ramp.color_ramp.elements[0].color = (0.95, 0.95, 0.95, 1.0)
+    blotch2_ramp.color_ramp.elements[1].position = 0.36
+    blotch2_ramp.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
+    nt.links.new(vor2.outputs["Distance"], blotch2_ramp.inputs["Fac"])
+
+    # Fine charcoal freckling/speckling across white interspaces, lips, forehead, & snout
+    freckle_noise = nt.nodes.new("ShaderNodeTexNoise")
+    freckle_noise.inputs["Scale"].default_value = 54.0
+    freckle_noise.inputs["Detail"].default_value = 5.0
+    freckle_noise.inputs["Roughness"].default_value = 0.66
+    nt.links.new(vec_mix1.outputs["Result"], freckle_noise.inputs["Vector"])
+
+    freckle_ramp = nt.nodes.new("ShaderNodeValToRGB")
+    freckle_ramp.color_ramp.elements[0].position = 0.54
+    freckle_ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+    freckle_ramp.color_ramp.elements[1].position = 0.65
+    freckle_ramp.color_ramp.elements[1].color = (0.92, 0.92, 0.92, 1.0)
+    nt.links.new(freckle_noise.outputs["Fac"], freckle_ramp.inputs["Fac"])
+
+    dark_m1 = nt.nodes.new("ShaderNodeMath")
+    dark_m1.operation = "MAXIMUM"
+    nt.links.new(blotch_ramp.outputs["Color"], dark_m1.inputs[0])
+    nt.links.new(blotch2_ramp.outputs["Color"], dark_m1.inputs[1])
+
+    dark_m2 = nt.nodes.new("ShaderNodeMath")
+    dark_m2.operation = "MAXIMUM"
+    nt.links.new(dark_m1.outputs["Value"], dark_m2.inputs[0])
+    nt.links.new(freckle_ramp.outputs["Color"], dark_m2.inputs[1])
+
+    # Keep ventral belly slightly cleaner creamy ivory while dorsal/flanks/head stay richly spotted
+    z_norm = nt.nodes.new("ShaderNodeMapRange")
+    z_norm.inputs["From Min"].default_value = -0.075
+    z_norm.inputs["From Max"].default_value = 0.095
+    nt.links.new(sep_xyz.outputs["Z"], z_norm.inputs["Value"])
+
+    belly_mod = nt.nodes.new("ShaderNodeMapRange")
+    belly_mod.inputs["From Min"].default_value = -0.075
+    belly_mod.inputs["From Max"].default_value = -0.025
+    belly_mod.inputs["To Min"].default_value = 0.35
+    belly_mod.inputs["To Max"].default_value = 1.0
+    nt.links.new(sep_xyz.outputs["Z"], belly_mod.inputs["Value"])
+
+    dark_final = nt.nodes.new("ShaderNodeMath")
+    dark_final.operation = "MULTIPLY"
+    nt.links.new(dark_m2.outputs["Value"], dark_final.inputs[0])
+    nt.links.new(belly_mod.outputs["Result"], dark_final.inputs[1])
+
+    base_skin = nt.nodes.new("ShaderNodeMix")
+    base_skin.data_type = "RGBA"
+    base_skin.inputs["A"].default_value = (0.88, 0.83, 0.72, 1.0)  # warm pale cream throat/belly
+    base_skin.inputs["B"].default_value = (0.79, 0.76, 0.70, 1.0)  # pearl-ivory flanks & head
+    nt.links.new(z_norm.outputs["Result"], base_skin.inputs["Factor"])
+
+    mix_dark = nt.nodes.new("ShaderNodeMix")
+    mix_dark.data_type = "RGBA"
+    mix_dark.inputs["B"].default_value = (0.022, 0.020, 0.020, 1.0)
+    nt.links.new(dark_final.outputs["Value"], mix_dark.inputs["Factor"])
+    nt.links.new(base_skin.outputs["Result"], mix_dark.inputs["A"])
+
+    mix_gold = nt.nodes.new("ShaderNodeMix")
+    mix_gold.data_type = "RGBA"
+    mix_gold.inputs["B"].default_value = (0.78, 0.48, 0.035, 1.0)
+    nt.links.new(gold_ramp.outputs["Color"], mix_gold.inputs["Factor"])
+    nt.links.new(mix_dark.outputs["Result"], mix_gold.inputs["A"])
+
+    # Cycles AO for recessed oral cavity, orbital eye socket rims, and branchial gill pores
+    ao_node = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao_node.samples = 16
+    ao_node.inputs["Distance"].default_value = 0.055
+
+    mouth_y = nt.nodes.new("ShaderNodeMapRange")
+    mouth_y.inputs["From Min"].default_value = -1.66
+    mouth_y.inputs["From Max"].default_value = -1.76
+    nt.links.new(sep_xyz.outputs["Y"], mouth_y.inputs["Value"])
+
+    mouth_z_sub = nt.nodes.new("ShaderNodeMath")
+    mouth_z_sub.operation = "SUBTRACT"
+    nt.links.new(sep_xyz.outputs["Z"], mouth_z_sub.inputs[0])
+    mouth_z_sub.inputs[1].default_value = -0.010
+
+    mouth_z_abs = nt.nodes.new("ShaderNodeMath")
+    mouth_z_abs.operation = "ABSOLUTE"
+    nt.links.new(mouth_z_sub.outputs["Value"], mouth_z_abs.inputs[0])
+
+    mouth_z_mask = nt.nodes.new("ShaderNodeMapRange")
+    mouth_z_mask.inputs["From Min"].default_value = 0.020
+    mouth_z_mask.inputs["From Max"].default_value = 0.007
+    nt.links.new(mouth_z_abs.outputs["Value"], mouth_z_mask.inputs["Value"])
+
+    # Strict inner-cavity AO cutoff so outer lip skin NEVER picks up mucosa pink!
+    mouth_ao_mask = nt.nodes.new("ShaderNodeMapRange")
+    mouth_ao_mask.inputs["From Min"].default_value = 0.56
+    mouth_ao_mask.inputs["From Max"].default_value = 0.28
+    nt.links.new(ao_node.outputs["AO"], mouth_ao_mask.inputs["Value"])
+
+    mm1 = nt.nodes.new("ShaderNodeMath")
+    mm1.operation = "MULTIPLY"
+    nt.links.new(mouth_y.outputs["Result"], mm1.inputs[0])
+    nt.links.new(mouth_z_mask.outputs["Result"], mm1.inputs[1])
+
+    mouth_mask = nt.nodes.new("ShaderNodeMath")
+    mouth_mask.operation = "MULTIPLY"
+    nt.links.new(mm1.outputs["Value"], mouth_mask.inputs[0])
+    nt.links.new(mouth_ao_mask.outputs["Result"], mouth_mask.inputs[1])
+
+    mix_mouth = nt.nodes.new("ShaderNodeMix")
+    mix_mouth.data_type = "RGBA"
+    mix_mouth.inputs["B"].default_value = (0.28, 0.08, 0.10, 1.0)
+    nt.links.new(mouth_mask.outputs["Value"], mix_mouth.inputs["Factor"])
+    nt.links.new(mix_gold.outputs["Result"], mix_mouth.inputs["A"])
+
+    # Darken recessed branchial gill pore (`y ~ -1.38`) & dark orbital socket rim (`y ~ -1.845`)
+    gill_sub = nt.nodes.new("ShaderNodeMath")
+    gill_sub.operation = "SUBTRACT"
+    nt.links.new(sep_xyz.outputs["Y"], gill_sub.inputs[0])
+    gill_sub.inputs[1].default_value = -1.38
+    gill_abs = nt.nodes.new("ShaderNodeMath")
+    gill_abs.operation = "ABSOLUTE"
+    nt.links.new(gill_sub.outputs["Value"], gill_abs.inputs[0])
+    gill_band = nt.nodes.new("ShaderNodeMapRange")
+    gill_band.inputs["From Min"].default_value = 0.025
+    gill_band.inputs["From Max"].default_value = 0.008
+    nt.links.new(gill_abs.outputs["Value"], gill_band.inputs["Value"])
+    gill_ao = nt.nodes.new("ShaderNodeMapRange")
+    gill_ao.inputs["From Min"].default_value = 0.85
+    gill_ao.inputs["From Max"].default_value = 0.55
+    nt.links.new(ao_node.outputs["AO"], gill_ao.inputs["Value"])
+    gill_mask = nt.nodes.new("ShaderNodeMath")
+    gill_mask.operation = "MULTIPLY"
+    nt.links.new(gill_band.outputs["Result"], gill_mask.inputs[0])
+    nt.links.new(gill_ao.outputs["Result"], gill_mask.inputs[1])
+
+    final_col = nt.nodes.new("ShaderNodeMix")
+    final_col.data_type = "RGBA"
+    final_col.inputs["B"].default_value = (0.015, 0.013, 0.015, 1.0)
+    nt.links.new(gill_mask.outputs["Value"], final_col.inputs["Factor"])
+    nt.links.new(mix_mouth.outputs["Result"], final_col.inputs["A"])
+
+    # Subtle organic dermal micro-pores (NO ribbed horizontal wave stripes!)
+    dermal_noise = nt.nodes.new("ShaderNodeTexNoise")
+    dermal_noise.inputs["Scale"].default_value = 88.0
+    dermal_noise.inputs["Detail"].default_value = 5.0
+    dermal_noise.inputs["Roughness"].default_value = 0.62
+    nt.links.new(tex_coord.outputs["Object"], dermal_noise.inputs["Vector"])
+
+    dermal_broad = nt.nodes.new("ShaderNodeTexNoise")
+    dermal_broad.inputs["Scale"].default_value = 22.0
+    dermal_broad.inputs["Detail"].default_value = 3.0
+    nt.links.new(tex_coord.outputs["Object"], dermal_broad.inputs["Vector"])
+
+    bump_mix = nt.nodes.new("ShaderNodeMix")
+    bump_mix.data_type = "FLOAT"
+    bump_mix.inputs["Factor"].default_value = 0.38
+    nt.links.new(dermal_noise.outputs["Fac"], bump_mix.inputs["A"])
+    nt.links.new(dermal_broad.outputs["Fac"], bump_mix.inputs["B"])
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.24
+    bump.inputs["Distance"].default_value = 0.003
+    nt.links.new(bump_mix.outputs["Result"], bump.inputs["Height"])
+
+    # Wet-mucus mottled roughness (`0.36 .. 0.49`)
+    mucus_mottle = nt.nodes.new("ShaderNodeTexNoise")
+    mucus_mottle.inputs["Scale"].default_value = 18.0
+    mucus_mottle.inputs["Detail"].default_value = 4.0
+    nt.links.new(tex_coord.outputs["Object"], mucus_mottle.inputs["Vector"])
+
+    rough_map = nt.nodes.new("ShaderNodeMapRange")
+    rough_map.inputs["From Min"].default_value = 0.25
+    rough_map.inputs["From Max"].default_value = 0.75
+    rough_map.inputs["To Min"].default_value = 0.36
+    rough_map.inputs["To Max"].default_value = 0.49
+    nt.links.new(mucus_mottle.outputs["Fac"], rough_map.inputs["Value"])
+
+    rough_final = nt.nodes.new("ShaderNodeMix")
+    rough_final.data_type = "FLOAT"
+    rough_final.inputs["B"].default_value = 0.22
+    nt.links.new(mouth_mask.outputs["Value"], rough_final.inputs["Factor"])
+    nt.links.new(rough_map.outputs["Result"], rough_final.inputs["A"])
+
+    nt.links.new(final_col.outputs["Result"], bsdf.inputs["Base Color"])
+    nt.links.new(rough_final.outputs["Result"], bsdf.inputs["Roughness"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    bpy.ops.object.select_all(action="DESELECT")
+    body_obj.select_set(True)
+    bpy.context.view_layer.objects.active = body_obj
+
+    def _run_bake(name: str, res: int, bake_type: str, is_color: bool = False) -> np.ndarray:
+        img = bpy.data.images.new(name, width=res, height=res, alpha=True, float_buffer=False)
+        img.colorspace_settings.name = "sRGB" if is_color else "Non-Color"
+        img.pixels[:] = [0.0, 0.0, 0.0, 0.0] * (res * res)
+        tex_node = nt.nodes.new("ShaderNodeTexImage")
+        tex_node.image = img
+        for n in nt.nodes:
+            n.select = False
+        tex_node.select = True
+        nt.nodes.active = tex_node
+        scene.render.bake.margin = 14
+        scene.render.bake.margin_type = "EXTEND"
+        if bake_type == "DIFFUSE":
+            scene.render.bake.use_pass_direct = False
+            scene.render.bake.use_pass_indirect = False
+            scene.render.bake.use_pass_color = True
+        bpy.ops.object.bake(type=bake_type)
+        arr = np.flipud(np.array(img.pixels[:], dtype=np.float32).reshape(res, res, 4)).copy()
+        valid = arr[:, :, 3] > 0.1
+        rgb = _fill_baked_gaps(arr[:, :, :3], valid)
+        nt.nodes.remove(tex_node)
+        bpy.data.images.remove(img, do_unlink=True)
+        return rgb
+
+    base_768 = _run_bake("BakeBase", 768, "DIFFUSE", is_color=True)
+    norm_512 = _run_bake("BakeNorm", 512, "NORMAL", is_color=False)
+    rough_512 = _run_bake("BakeRough", 512, "ROUGHNESS", is_color=False)
+    ao_512 = _run_bake("BakeAO", 512, "AO", is_color=False)
+
+    uv_layer = body_obj.data.uv_layers.active
+    for loop_uv in uv_layer.data:
+        loop_uv.uv[0] = loop_uv.uv[0] * 0.835
+
+    body_obj.data.materials.clear()
+    bpy.data.materials.remove(mat, do_unlink=True)
+    return base_768, norm_512, rough_512[:, :, 0], ao_512[:, :, 0]
+
+
+def _compose_final_atlases(
+    base_body_768: np.ndarray,
+    norm_body_512: np.ndarray,
+    rough_body_512: np.ndarray,
+    ao_body_512: np.ndarray,
+) -> tuple[Path, Path, Path]:
     TEX_DIR.mkdir(parents=True, exist_ok=True)
-    xs = (np.arange(res, dtype=np.float32) + 0.5) / res
-    ys = (np.arange(res, dtype=np.float32) + 0.5) / res
-    u, v = np.meshgrid(xs, ys)
 
-    # Periodic angular coordinate around body circumference: theta = 0 dorsal crest, +/-pi ventral belly
-    theta = (v - 0.5) * 2.0 * math.pi
-    dorsal_factor = np.clip(0.5 + 0.5 * np.cos(theta), 0.0, 1.0)
-    lateral_dist = np.abs(np.abs(theta) - math.pi * 0.42)  # mid-flank band
+    def _pack_into_atlas(body_img: np.ndarray, dst_res: int, default_bg: tuple[float, float, float]) -> np.ndarray:
+        out = np.zeros((dst_res, dst_res, 3), dtype=np.float32)
+        out[:, :, 0], out[:, :, 1], out[:, :, 2] = default_bg
+        w_body = int(round(dst_res * 0.84))
+        src_h, src_w, _ = body_img.shape
+        gy = np.clip((np.arange(dst_res, dtype=np.float32) + 0.5) * (src_h / dst_res) - 0.5, 0.0, src_h - 1.0001)
+        gx = np.clip((np.arange(w_body, dtype=np.float32) + 0.5) * (src_w / w_body) - 0.5, 0.0, src_w - 1.0001)
+        y0, x0 = np.floor(gy).astype(np.int32), np.floor(gx).astype(np.int32)
+        y1, x1 = np.minimum(src_h - 1, y0 + 1), np.minimum(src_w - 1, x0 + 1)
+        ty, tx = (gy - y0)[:, None, None], (gx - x0)[None, :, None]
+        tmp = body_img[y0, :, :] * (1.0 - ty) + body_img[y1, :, :] * ty
+        out[:, :w_body, :] = tmp[:, x0, :] * (1.0 - tx) + tmp[:, x1, :] * tx
+        return out
 
-    # Scale longitudinal coordinate inside body UV range [0, 0.78]
-    u_body = np.clip(u / 0.78, 0.0, 1.0)
-    # Local snout taper compensation so spots stay crisp & circular across the rounded snout (zero pole streaks!)
-    taper = np.where(
-        u_body > 0.85,
-        np.maximum(0.24, np.sqrt(np.maximum(0.0, 1.0 - np.square((u_body - 0.85) / 0.15)))),
-        1.0,
-    ).astype(np.float32)
-    v_wrap_sin = np.sin(theta)
-    v_wrap_cos = np.cos(theta)
+    base_rgb = _pack_into_atlas(base_body_768, 768, (0.78, 0.74, 0.66))
+    norm_rgb = _pack_into_atlas(norm_body_512, 512, (0.5, 0.5, 1.0))
+    ao_512 = np.clip(0.32 + 0.68 * ao_body_512, 0.32, 1.0)
+    rough_512 = np.clip(rough_body_512, 0.20, 0.72)
+    orm_rgb = _pack_into_atlas(np.stack([ao_512, rough_512, np.zeros_like(ao_512)], axis=-1), 512, (1.0, 0.42, 0.0))
 
-    # Organic domain warp so rosettes have dendritic snowflake tentacles, NEVER polka dots!
-    wx = _fbm(u_body * 18.0 + v_wrap_cos * 1.4 * taper, np.sin(theta * 0.5) * 3.0 * taper + v_wrap_sin * 2.2 * taper, octaves=4, seed=11)
-    wy = _fbm(u_body * 18.0 - v_wrap_sin * 1.6 * taper, v_wrap_cos * 2.4 * taper + 4.7, octaves=4, seed=29)
-    wx2 = _fbm(u_body * 44.0 + 3.1, v_wrap_sin * 4.5 * taper + v_wrap_cos * 2.2 * taper, octaves=3, seed=53)
-    wy2 = _fbm(u_body * 44.0 - 2.3, v_wrap_cos * 4.5 * taper - v_wrap_sin * 2.2 * taper + 9.2, octaves=3, seed=71)
+    for res, is_base in ((768, True), (512, False)):
+        xs = (np.arange(res, dtype=np.float32) + 0.5) / res
+        ys = (np.arange(res, dtype=np.float32) + 0.5) / res
+        u, v = np.meshgrid(xs, ys)
 
-    su = u_body * 22.0 + (wx - 0.5) * 1.35 + (wx2 - 0.5) * 0.55
-    sv = (theta / math.pi) * 6.0 * taper + (wy - 0.5) * 1.15 + (wy2 - 0.5) * 0.45
+        eye_m = (u >= 0.845) & (v <= 0.50)
+        eu = (u - 0.922) / 0.064
+        ev = (v - 0.250) / 0.205
+        er = np.hypot(eu, ev)
+        e_ang = np.arctan2(ev, eu)
+        # Smooth natural golden-amber fish iris (NO harsh pie-slice stripes!) with subtle organic grain
+        iris_fib = 0.94 + 0.05 * np.sin(e_ang * 14.0 + er * 6.0) * np.cos(e_ang * 7.0 - er * 9.0)
+        iris_c = np.array([0.96, 0.74, 0.07], dtype=np.float32) * iris_fib[:, :, None]
+        # Warm amber inner ring around pupil + dark slate-olive limbal ring around outer iris margin
+        inner_glow = np.clip(1.0 - np.abs(er - 0.54) / 0.14, 0.0, 1.0)[:, :, None]
+        iris_c = iris_c * (1.0 + 0.12 * inner_glow)
+        limbus = np.clip((er - 0.74) / 0.24, 0.0, 1.0)[:, :, None]
+        iris_c = iris_c * (1.0 - 0.82 * limbus) + np.array([0.05, 0.04, 0.02])[None, None, :] * (0.82 * limbus)
+        pupil = np.clip(1.0 - (er - 0.47) / 0.06, 0.0, 1.0)[:, :, None]
+        eye_c = iris_c * (1.0 - pupil) + np.array([0.008, 0.008, 0.012])[None, None, :] * pupil
 
-    # Generate dendritic dark rosette centers along upper flank, mid-flank, dorsal crest, and cheeks/snout
-    rng = np.random.default_rng(2026)
-    rosette_mask = np.zeros_like(u, dtype=np.float32)
-    gold_core_mask = np.zeros_like(u, dtype=np.float32)
+        tub_m = (u >= 0.845) & (v > 0.50) & (v <= 0.76)
+        tooth_m = (u >= 0.845) & (v > 0.76)
 
-    centers: list[tuple[float, float, float]] = []
-    for i in range(16):
-        uc = 0.04 + (i / 15.0) * 0.90 + rng.uniform(-0.014, 0.014)
-        for sign in (-1.0, 1.0):
-            # Upper flank row
-            centers.append((uc, sign * (0.28 + rng.uniform(-0.04, 0.04)), rng.uniform(0.62, 0.84)))
-            # Lower mid-flank row staggered by half spacing
-            uc2 = min(0.96, uc + 0.030)
-            centers.append((uc2, sign * (0.56 + rng.uniform(-0.05, 0.05)), rng.uniform(0.56, 0.80)))
-        if i % 2 == 0:
-            centers.append((uc, rng.uniform(-0.05, 0.05), rng.uniform(0.55, 0.78)))
-
-    for cu_c, ctheta_norm, rad in centers:
-        du = (su - cu_c * 22.0) * 1.15
-        # Periodic angular difference wrapped to [-pi, pi], then scaled by local snout taper
-        dtheta = ((theta - ctheta_norm * math.pi + math.pi) % (2.0 * math.pi)) - math.pi
-        dt1 = (dtheta / math.pi) * 6.0 * taper + (wy - 0.5) * 0.65
-        d2 = du * du + dt1 * dt1
-        ang = np.arctan2(dt1, du)
-        star = 1.0 + 0.34 * np.cos(ang * 5.0 + wx * 4.5) + 0.22 * np.sin(ang * 3.0 - wy * 3.5)
-        dist_eff = np.sqrt(np.maximum(1e-6, d2)) / (rad * star)
-        lobe = np.clip(1.0 - (dist_eff - 0.62) / 0.26, 0.0, 1.0)
-        rosette_mask = np.maximum(rosette_mask, lobe)
-        gold_arm = 1.0 + 0.35 * np.cos(ang * 4.0 + wx2 * 5.0)
-        gold_d = np.sqrt(np.maximum(1e-6, d2)) / (rad * 0.42 * gold_arm)
-        gold = np.clip(1.0 - (gold_d - 0.36) / 0.22, 0.0, 1.0) * (0.45 + 0.55 * _fbm(su * 3.2, sv * 3.2, 2, 97))
-        gold_core_mask = np.maximum(gold_core_mask, gold)
-
-    # Fine charcoal-brown speckles scattered across body, cheeks, and snout without directional streaks
-    speck_u = u_body * 78.0 + (wx - 0.5) * 1.1
-    speck_v = v_wrap_sin * 8.0 * taper + v_wrap_cos * 7.2 * taper + (wy - 0.5) * 0.9
-    speck_noise = _fbm(speck_u, speck_v, octaves=3, seed=131)
-    speck_mask = np.clip((speck_noise - 0.63) / 0.075, 0.0, 1.0) * (0.40 + 0.60 * dorsal_factor)
-
-    # Warm creamy ivory base skin with soft slate dorsal gradient and pale cream throat
-    ivory = np.array([0.91, 0.88, 0.80], dtype=np.float32)
-    dorsal_tint = np.array([0.76, 0.74, 0.69], dtype=np.float32)
-    belly_tint = np.array([0.94, 0.91, 0.84], dtype=np.float32)
-    fine_grain = (_fbm(u_body * 110.0, v_wrap_sin * 12.0 * taper + v_wrap_cos * 12.0 * taper, 2, 163) - 0.5) * 0.040
-
-    skin_rgb = (
-        ivory[None, None, :] * (1.0 - 0.45 * dorsal_factor[:, :, None])
-        + dorsal_tint[None, None, :] * (0.45 * dorsal_factor[:, :, None])
-    )
-    belly_blend = np.clip((-np.cos(theta) - 0.25) / 0.75, 0.0, 1.0)[:, :, None] * 0.45
-    skin_rgb = skin_rgb * (1.0 - belly_blend) + belly_tint[None, None, :] * belly_blend
-    skin_rgb = np.clip(skin_rgb + fine_grain[:, :, None], 0.0, 1.0)
-
-    # Overlay dendritic charcoal-black rosettes + dark specks + golden-amber internal snowflake stars
-    dark_blotch = np.array([0.075, 0.068, 0.062], dtype=np.float32)
-    warm_gold = np.array([0.88, 0.68, 0.12], dtype=np.float32)
-    dark_amount = np.clip(np.maximum(rosette_mask * 0.92, speck_mask * 0.72), 0.0, 1.0)[:, :, None]
-    skin_rgb = skin_rgb * (1.0 - dark_amount) + dark_blotch[None, None, :] * dark_amount
-
-    gold_amount = np.clip(gold_core_mask * rosette_mask * 0.95, 0.0, 1.0)[:, :, None]
-    skin_rgb = skin_rgb * (1.0 - gold_amount) + warm_gold[None, None, :] * gold_amount
-
-    # Branchial gill pore dusky dark ring near u_body ~ 0.66, |theta| ~ pi * 0.48
-    gill_u = (u_body - 0.658) / 0.016
-    gill_t = (np.abs(theta) - math.pi * 0.47) / 0.18
-    gill_d = np.hypot(gill_u, gill_t)
-    gill_cavity = np.clip(1.0 - (gill_d - 0.45) / 0.45, 0.0, 1.0)
-    skin_rgb = skin_rgb * (1.0 - 0.78 * gill_cavity[:, :, None]) + np.array([0.04, 0.03, 0.035])[None, None, :] * (0.78 * gill_cavity[:, :, None])
-
-    # Shade inside upper oral palate roof (`zg > 1.73`, ventral face |theta| > 2.15) soft rose-pink mucosa!
-    upper_palate = (
-        np.clip((u_body - 0.862) / 0.04, 0.0, 1.0)
-        * (1.0 - np.clip((u_body - 0.965) / 0.025, 0.0, 1.0))
-        * np.clip((np.abs(theta) - 2.15) / 0.40, 0.0, 1.0)
-    )
-    palate_col = np.array([0.54, 0.23, 0.26], dtype=np.float32)
-    skin_rgb = skin_rgb * (1.0 - upper_palate[:, :, None]) + palate_col[None, None, :] * upper_palate[:, :, None]
-
-    # Heightmap & Roughness for thick wet-mucus moray dermis (organic mottled skin, never plastic!)
-    mucus_mottle = _fbm(u_body * 18.0 + v_wrap_cos * 1.6 * taper, v_wrap_sin * 4.5 * taper + 7.3, octaves=3, seed=241)
-    mucus_micro = _fbm(u_body * 64.0, v_wrap_sin * 16.0 * taper + v_wrap_cos * 16.0 * taper, octaves=2, seed=263)
-    fold_wave = 0.34 * np.sin(u_body * 115.0 + 1.5 * np.sin(theta * 2.0)) * (0.35 + 0.65 * (1.0 - dorsal_factor))
-    dermal_grain = 0.28 * (_fbm(u_body * 110.0, v_wrap_sin * 14.0 * taper + v_wrap_cos * 14.0 * taper, 3, 211) - 0.5)
-    dorsal_crease = -0.34 * np.exp(-((np.abs(theta) - 0.14) / 0.05) ** 2)
-    gill_indent = -0.90 * gill_cavity
-    height_body = dermal_grain + fold_wave * 0.42 + dorsal_crease + gill_indent + 0.10 * (mucus_micro - 0.5)
-
-    rough_body = np.clip(
-        0.41
-        + 0.05 * dark_amount[:, :, 0]
-        + 0.18 * gill_cavity
-        - 0.02 * dorsal_factor
-        + (mucus_mottle - 0.5) * 0.13
-        + (mucus_micro - 0.5) * 0.05,
-        0.34,
-        0.72,
-    )
-    ao_body = np.clip(1.0 - 0.55 * gill_cavity - 0.10 * np.exp(-((np.abs(theta) - 0.14) / 0.06) ** 2), 0.35, 1.0)
-
-    # Start full 1024 atlas with body maps, then paint dedicated right-hand UV islands!
-    base_rgb = skin_rgb.copy()
-    rough_map = rough_body.copy()
-    ao_map = ao_body.copy()
-    height_map = height_body.copy()
-
-    # Island A: Eyes (`u in [0.785, 0.895], v in [0.0, 0.50]`) — radial amber-yellow iris + jet-black pupil!
-    eye_mask = (u >= 0.785) & (u <= 0.895) & (v <= 0.50)
-    eu = (u - 0.840) / 0.042
-    ev = (v - 0.250) / 0.180
-    er = np.hypot(eu, ev)
-    e_ang = np.arctan2(ev, eu)
-    iris_fibers = 0.86 + 0.14 * np.sin(e_ang * 24.0 + er * 12.0)
-    iris_col = np.array([0.92, 0.70, 0.08], dtype=np.float32) * iris_fibers[:, :, None]
-    limbus = np.clip((er - 0.78) / 0.22, 0.0, 1.0)[:, :, None]
-    iris_col = iris_col * (1.0 - 0.55 * limbus) + np.array([0.16, 0.10, 0.02])[None, None, :] * (0.55 * limbus)
-    pupil_m = np.clip(1.0 - (er - 0.42) / 0.08, 0.0, 1.0)[:, :, None]
-    eye_col = iris_col * (1.0 - pupil_m) + np.array([0.015, 0.015, 0.020])[None, None, :] * pupil_m
-    base_rgb = np.where(eye_mask[:, :, None], np.clip(eye_col, 0.0, 1.0), base_rgb)
-    rough_map = np.where(eye_mask, 0.032, rough_map)
-    ao_map = np.where(eye_mask, 1.0, ao_map)
-    height_map = np.where(eye_mask, np.maximum(0.0, 1.0 - er * er) * 0.25, height_map)
-
-    # Island B: Warm ochre-yellow anterior nasal tubules (`u in [0.785, 0.895], v in (0.50, 1.0]`)
-    tub_mask = (u >= 0.785) & (u <= 0.895) & (v > 0.50)
-    tub_col = np.array([0.88, 0.68, 0.14], dtype=np.float32) * (
-        0.90 + 0.10 * _fbm(u * 60.0, v * 60.0, 2, 307)
-    )[:, :, None]
-    base_rgb = np.where(tub_mask[:, :, None], np.clip(tub_col, 0.0, 1.0), base_rgb)
-    rough_map = np.where(tub_mask, 0.22, rough_map)
-    ao_map = np.where(tub_mask, 0.94, ao_map)
-    height_map = np.where(tub_mask, 0.05 * _fbm(u * 80.0, v * 80.0, 2, 313), height_map)
-
-    # Island C: Moist rose-pink inner oral mucosa (`u in (0.895, 1.0], v in [0.0, 0.50]`)
-    mouth_mask = (u > 0.895) & (v <= 0.50)
-    depth_t = np.clip((u - 0.905) / 0.085, 0.0, 1.0)
-    palate = np.array([0.62, 0.26, 0.29], dtype=np.float32) * (1.0 - 0.55 * depth_t[:, :, None])
-    palate *= (0.90 + 0.10 * _fbm(u * 70.0, v * 70.0, 2, 353))[:, :, None]
-    base_rgb = np.where(mouth_mask[:, :, None], np.clip(palate, 0.0, 1.0), base_rgb)
-    rough_map = np.where(mouth_mask, 0.18 + 0.18 * depth_t, rough_map)
-    ao_map = np.where(mouth_mask, 0.85 - 0.50 * depth_t, ao_map)
-    height_map = np.where(mouth_mask, 0.08 * _fbm(u * 90.0, v * 90.0, 2, 379), height_map)
-
-    # Island D: Blunt ivory pebble teeth (`u in (0.895, 1.0], v in (0.50, 1.0]`)
-    tooth_mask = (u > 0.895) & (v > 0.50)
-    tooth_col = np.array([0.94, 0.92, 0.85], dtype=np.float32) * (0.94 + 0.06 * _fbm(u * 90.0, v * 90.0, 2, 401))[:, :, None]
-    base_rgb = np.where(tooth_mask[:, :, None], np.clip(tooth_col, 0.0, 1.0), base_rgb)
-    rough_map = np.where(tooth_mask, 0.16, rough_map)
-    ao_map = np.where(tooth_mask, 0.96, ao_map)
-    height_map = np.where(tooth_mask, 0.0, height_map)
-
-    # Convert height_map -> Tangent-Space Normal
-    dh_du = (np.roll(height_map, -1, axis=1) - np.roll(height_map, 1, axis=1)) * 0.5
-    dh_dv = (np.roll(height_map, -1, axis=0) - np.roll(height_map, 1, axis=0)) * 0.5
-    n_strength = 2.55
-    nx = -dh_du * n_strength
-    ny = dh_dv * n_strength
-    nz = np.ones_like(nx)
-    nlen = np.sqrt(nx * nx + ny * ny + nz * nz)
-    norm_rgb = np.stack([nx / nlen * 0.5 + 0.5, ny / nlen * 0.5 + 0.5, nz / nlen * 0.5 + 0.5], axis=-1)
-    orm_rgb = np.stack([ao_map, rough_map, np.zeros_like(ao_map)], axis=-1)
+        if is_base:
+            base_rgb = np.where(eye_m[:, :, None], np.clip(eye_c, 0.0, 1.0), base_rgb)
+            tub_grad = np.clip((v - 0.50) / 0.26, 0.0, 1.0)[:, :, None]
+            tub_c = np.array([0.80, 0.66, 0.28])[None, None, :] * (1.0 - tub_grad) + np.array([0.92, 0.72, 0.10])[None, None, :] * tub_grad
+            base_rgb = np.where(tub_m[:, :, None], tub_c, base_rgb)
+            base_rgb = np.where(tooth_m[:, :, None], np.array([0.93, 0.90, 0.83])[None, None, :], base_rgb)
+        else:
+            orm_rgb[:, :, 0] = np.where(eye_m, 1.0, orm_rgb[:, :, 0])
+            orm_rgb[:, :, 1] = np.where(eye_m, 0.032, orm_rgb[:, :, 1])
+            orm_rgb[:, :, 0] = np.where(tub_m, 0.92, orm_rgb[:, :, 0])
+            orm_rgb[:, :, 1] = np.where(tub_m, 0.36, orm_rgb[:, :, 1])
+            orm_rgb[:, :, 0] = np.where(tooth_m, 0.95, orm_rgb[:, :, 0])
+            orm_rgb[:, :, 1] = np.where(tooth_m, 0.18, orm_rgb[:, :, 1])
+            flat_n = np.array([0.5, 0.5, 1.0], dtype=np.float32)[None, None, :]
+            norm_rgb = np.where((eye_m | tub_m | tooth_m)[:, :, None], flat_n, norm_rgb)
 
     base_path = TEX_DIR / "snowflake-moray-basecolor.png"
     norm_path = TEX_DIR / "snowflake-moray-normal.png"
     orm_path = TEX_DIR / "snowflake-moray-orm.png"
-    # Keep 768x768 crisp BaseColor, downsample Normal & ORM cleanly to 512x512 so GLB stays < 1.5 MiB
-    def _resize_bilinear_rgb(img: np.ndarray, dst: int) -> np.ndarray:
-        src = img.shape[0]
-        if src == dst:
-            return img
-        g = (np.arange(dst, dtype=np.float32) + 0.5) * (src / dst) - 0.5
-        g = np.clip(g, 0.0, src - 1.0001)
-        i0 = np.floor(g).astype(np.int32)
-        i1 = np.minimum(src - 1, i0 + 1)
-        t = (g - i0).astype(np.float32)
-        tmp = img[i0, :, :] * (1.0 - t)[:, None, None] + img[i1, :, :] * t[:, None, None]
-        return tmp[:, i0, :] * (1.0 - t)[None, :, None] + tmp[:, i1, :] * t[None, :, None]
-
-    norm_512 = _resize_bilinear_rgb(norm_rgb, 512)
-    orm_512 = _resize_bilinear_rgb(orm_rgb, 512)
     _write_png_rgb(base_path, base_rgb)
-    _write_png_rgb(norm_path, norm_512)
-    _write_png_rgb(orm_path, orm_512)
+    _write_png_rgb(norm_path, norm_rgb)
+    _write_png_rgb(orm_path, orm_rgb)
     return base_path, norm_path, orm_path
 
 
-def _add_uv_sphere(
-    verts: list[tuple[float, float, float]],
-    faces: list[tuple[int, int, int]],
-    uvs: list[tuple[float, float]],
-    bone_tags: list[str],
-    center: tuple[float, float, float],
-    radii: tuple[float, float, float],
-    uv_rect: tuple[float, float, float, float],
-    bone: str,
-    rings: int = 10,
-    segs: int = 12,
-    forward_facing_uv: bool = False,
-) -> None:
-    """Manifold UV sphere with true pole fan triangles (zero degenerate pole quads)."""
-    cx, cy, cz = center
-    rx, ry, rz = radii
-    u0, u1, vt0, vt1 = uv_rect
-    sx = 1.0 if cx >= 0 else -1.0
+def _append_anatomical_details(body_obj: bpy.types.Object) -> list[int]:
+    """Append surface-snapped recessed eyeballs, delicate nasal tubules, and embedded inner pebble teeth.
 
-    def sphere_uv(px: float, py: float, pz: float, ir_frac: float, iseg_frac: float) -> tuple[float, float]:
-        if forward_facing_uv:
-            # Project onto local eye-gaze frame oriented 55 deg lateral, 35 deg forward (-Y)!
-            fwd_axis = Vector((sx * 0.82, -0.57, 0.0)).normalized()
-            right_axis = Vector((0.57 * sx, 0.82, 0.0)).normalized()
-            up_axis = Vector((0.0, 0.0, 1.0))
-            n = Vector((px, py, pz))
-            depth = n.dot(fwd_axis)
-            ru = n.dot(right_axis)
-            rv = n.dot(up_axis)
-            # Only front hemisphere gets iris+pupil; back hemisphere maps onto outer iris edge (zero double pupil!)
-            if depth >= 0.0:
-                scale_uv = 0.44
+    Returns a per-vertex tag list (`0 = body, 1 = head detail, 2 = jaw detail`) stored cleanly via
+    a bmesh custom integer layer so vertex identity NEVER drifts or spikes during rigging!
+    """
+    # Query exact surface points on body_obj BEFORE editing bmesh so eyes, tubules, & teeth seat flush!
+    eye_centers: list[tuple[float, float, float]] = []
+    for sx in (-1.0, 1.0):
+        hit, loc, _norm, _idx = body_obj.closest_point_on_mesh(Vector((sx * 0.046, -1.840, 0.026)))
+        if hit:
+            # Recess eyeball snugly inside orbital socket under the fleshy brow ridge (NOT bulging marbles!)
+            eye_centers.append((loc.x - sx * 0.0018, loc.y, loc.z - 0.0005))
+        else:
+            eye_centers.append((sx * 0.036, -1.840, 0.026))
+
+    tubule_anchors: list[tuple[Vector, Vector]] = []
+    for sx in (-1.0, 1.0):
+        # Signature golden-yellow Echidna nebulosa anterior nasal tubules perched cleanly above upper snout tip!
+        hit, loc, norm, _idx = body_obj.closest_point_on_mesh(Vector((sx * 0.017, -1.956, 0.022)))
+        if hit:
+            base_p = loc - norm * 0.0020
+            dir_v = Vector((sx * 0.36, -0.78, 0.51)).normalized()
+            tubule_anchors.append((base_p, base_p + dir_v * 0.0115))
+        else:
+            bp = Vector((sx * 0.015, -1.954, 0.020))
+            tubule_anchors.append((bp, bp + Vector((sx * 0.004, -0.009, 0.006))))
+
+    upper_teeth: list[tuple[float, float, float, float]] = []
+    lower_teeth: list[tuple[float, float, float, float]] = []
+    for sx in (-1.0, 1.0):
+        for ti in range(4):
+            zg_t = 1.80 + ti * 0.034
+            lx = sx * (0.022 - ti * 0.0038)
+            z_sp = _mouth_split_z(zg_t)
+            t_scale = 0.90 + 0.18 * math.sin(ti * 1.4 + 0.4)
+            # Ray-cast directly UP to oral roof and DOWN to oral floor from mouth center so every tooth is embedded in gums!
+            h_u, loc_u, _nu, _iu = body_obj.ray_cast(Vector((lx, -zg_t, z_sp)), Vector((0.0, 0.0, 1.0)), distance=0.024)
+            if h_u and (z_sp + 0.001) < loc_u.z < (z_sp + 0.022):
+                upper_teeth.append((loc_u.x, loc_u.y, loc_u.z - 0.0007, t_scale))
+            h_l, loc_l, _nl, _il = body_obj.ray_cast(Vector((lx * 0.88, -zg_t, z_sp)), Vector((0.0, 0.0, -1.0)), distance=0.024)
+            if h_l and (z_sp - 0.022) < loc_l.z < (z_sp - 0.001):
+                lower_teeth.append((loc_l.x, loc_l.y, loc_l.z + 0.0007, t_scale))
+
+    bm = bmesh.new()
+    bm.from_mesh(body_obj.data)
+    uv_layer = bm.loops.layers.uv.active
+    tag_layer = bm.verts.layers.int.new("detail_tag")
+    for v in bm.verts:
+        v[tag_layer] = 0
+
+    def add_sphere(
+        center: tuple[float, float, float],
+        radii: tuple[float, float, float],
+        u0: float,
+        u1: float,
+        vt0: float,
+        vt1: float,
+        tag_val: int,
+        rings: int = 10,
+        segs: int = 14,
+        forward_eye: bool = False,
+    ) -> None:
+        cx, cy, cz = center
+        rx, ry, rz = radii
+        sx = 1.0 if cx >= 0 else -1.0
+
+        def eval_uv(px: float, py: float, pz: float, ir_f: float, is_f: float) -> tuple[float, float]:
+            if forward_eye:
+                fwd = Vector((sx * 0.80, -0.58, 0.12)).normalized()
+                right = Vector((0.58 * sx, 0.80, 0.0)).normalized()
+                up = Vector((0.0, 0.0, 1.0))
+                n = Vector((px, py, pz))
+                d = n.dot(fwd)
+                ru = n.dot(right)
+                rv = n.dot(up)
+                if d >= 0.0:
+                    cu = 0.5 * (u0 + u1) + ru * (u1 - u0) * 0.44
+                    cv_top = 0.5 * (vt0 + vt1) - rv * (vt1 - vt0) * 0.44
+                    return (cu, 1.0 - cv_top)
+                mag = max(1e-5, math.hypot(ru, rv))
                 return (
-                    0.5 * (u0 + u1) + ru * (u1 - u0) * scale_uv,
-                    0.5 * (vt0 + vt1) - rv * (vt1 - vt0) * scale_uv,
+                    0.5 * (u0 + u1) + (ru / mag) * (u1 - u0) * 0.46,
+                    1.0 - (0.5 * (vt0 + vt1) - (rv / mag) * (vt1 - vt0) * 0.46),
                 )
-            mag = max(1e-5, math.hypot(ru, rv))
-            return (
-                0.5 * (u0 + u1) + (ru / mag) * (u1 - u0) * 0.46,
-                0.5 * (vt0 + vt1) - (rv / mag) * (vt1 - vt0) * 0.46,
-            )
-        return (u0 + (u1 - u0) * iseg_frac, vt0 + (vt1 - vt0) * ir_frac)
+            return (u0 + (u1 - u0) * is_f, 1.0 - (vt0 + (vt1 - vt0) * ir_f))
 
-    north_idx = len(verts)
-    verts.append((cx, cy, cz + rz))
-    uvs.append(sphere_uv(0.0, 0.0, 1.0, 0.0, 0.5))
-    bone_tags.append(bone)
+        north = bm.verts.new((cx, cy, cz + rz))
+        north[tag_layer] = tag_val
+        v_uvs: dict[bmesh.types.BMVert, tuple[float, float]] = {north: eval_uv(0.0, 0.0, 1.0, 0.0, 0.5)}
 
-    lat_rows: list[list[int]] = []
-    for ir in range(1, rings):
-        phi = math.pi * (ir / rings)
-        sin_p, cos_p = math.sin(phi), math.cos(phi)
-        row: list[int] = []
-        for iseg in range(segs):
-            th = 2.0 * math.pi * (iseg / segs)
-            px, py, pz = sin_p * math.cos(th), sin_p * math.sin(th), cos_p
-            idx = len(verts)
-            verts.append((cx + px * rx, cy + py * ry, cz + pz * rz))
-            uvs.append(sphere_uv(px, py, pz, ir / rings, iseg / segs))
-            bone_tags.append(bone)
-            row.append(idx)
-        lat_rows.append(row)
+        rows: list[list[bmesh.types.BMVert]] = []
+        for ir in range(1, rings):
+            phi = math.pi * (ir / rings)
+            sp, cp = math.sin(phi), math.cos(phi)
+            row = []
+            for iseg in range(segs):
+                th = 2.0 * math.pi * (iseg / segs)
+                px, py, pz = sp * math.cos(th), sp * math.sin(th), cp
+                v = bm.verts.new((cx + px * rx, cy + py * ry, cz + pz * rz))
+                v[tag_layer] = tag_val
+                v_uvs[v] = eval_uv(px, py, pz, ir / rings, iseg / segs)
+                row.append(v)
+            rows.append(row)
 
-    south_idx = len(verts)
-    verts.append((cx, cy, cz - rz))
-    uvs.append(sphere_uv(0.0, 0.0, -1.0, 1.0, 0.5))
-    bone_tags.append(bone)
+        south = bm.verts.new((cx, cy, cz - rz))
+        south[tag_layer] = tag_val
+        v_uvs[south] = eval_uv(0.0, 0.0, -1.0, 1.0, 0.5)
 
-    for iseg in range(segs):
-        inext = (iseg + 1) % segs
-        faces.append((north_idx, lat_rows[0][iseg], lat_rows[0][inext]))
-        faces.append((south_idx, lat_rows[-1][inext], lat_rows[-1][iseg]))
-
-    for r_i in range(len(lat_rows) - 1):
+        new_faces = []
         for iseg in range(segs):
             inext = (iseg + 1) % segs
-            a = lat_rows[r_i][iseg]
-            b = lat_rows[r_i][inext]
-            c = lat_rows[r_i + 1][inext]
-            d = lat_rows[r_i + 1][iseg]
-            faces.append((a, b, c))
-            faces.append((a, c, d))
+            new_faces.append(bm.faces.new((north, rows[0][iseg], rows[0][inext])))
+            new_faces.append(bm.faces.new((south, rows[-1][inext], rows[-1][iseg])))
+        for r_i in range(len(rows) - 1):
+            for iseg in range(segs):
+                inext = (iseg + 1) % segs
+                a, b, c, d = rows[r_i][iseg], rows[r_i][inext], rows[r_i + 1][inext], rows[r_i + 1][iseg]
+                new_faces.append(bm.faces.new((a, b, c)))
+                new_faces.append(bm.faces.new((a, c, d)))
+        for f in new_faces:
+            f.smooth = True
+            for loop in f.loops:
+                loop[uv_layer].uv = v_uvs[loop.vert]
 
-
-def _build_moray_geometry() -> tuple[list[tuple[float, float, float]], list[tuple[int, int, int]], list[tuple[float, float]], list[str]]:
-    """Construct sculpted moray body + fleshy dorsal crest + blunt head + articulated jaw + eyes + tubules + teeth."""
-    verts: list[tuple[float, float, float]] = []
-    faces: list[tuple[int, int, int]] = []
-    uvs: list[tuple[float, float]] = []
-    bone_tags: list[str] = []
-
-    n_rings = 84
-    n_seg = 40
-    z_max = 2.0056
-
-    ring_grid: list[list[int]] = []
-    for ir in range(n_rings + 1):
-        # Concentrate extra longitudinal rings across the blunt snout tip so it domes smoothly without a flat cap
-        u_lin = ir / n_rings
-        if u_lin <= 0.82:
-            t_long = u_lin
-        else:
-            s_tip = _clamp((u_lin - 0.82) / 0.18)
-            t_long = 0.82 + 0.18 * (1.0 - math.pow(max(0.0, 1.0 - s_tip), 1.35))
-        zg = t_long * z_max
-        y_bl = -zg
-
-        spine_x = 0.008 * math.sin(t_long * math.pi * 1.45)
-        spine_z = (
-            -0.012 * math.sin(t_long * math.pi * 0.9)
-            + 0.010 * _smoothstep(0.60, 0.82, t_long) * (1.0 - _smoothstep(0.84, 1.0, t_long))
+    # 1. Recessed glossy golden-amber eyeballs
+    for c_eye in eye_centers:
+        add_sphere(
+            center=c_eye,
+            radii=(0.0112, 0.0122, 0.0122),
+            u0=0.855, u1=0.990, vt0=0.020, vt1=0.480,
+            tag_val=1,
+            rings=10, segs=14,
+            forward_eye=True,
         )
 
-        # Width & Height profile along forebody -> stout cheeks/nape -> blunt rounded moray snout
-        if zg < 1.38:
-            u_tr = zg / 1.38
-            rx = 0.088 - 0.011 * u_tr + 0.008 * math.sin(u_tr * math.pi)
-            rz_top = 0.094 - 0.008 * u_tr
-            rz_bot = 0.084 - 0.007 * u_tr
-        elif zg < 1.73:
-            # Smooth stout cheek swell + natural taper into upper jaw palate right ahead of eye line
-            u_nk = (zg - 1.38) / 0.35
-            swell = math.sin(u_nk * math.pi * 0.82)
-            rx = 0.077 + 0.014 * swell - 0.010 * _smoothstep(0.60, 1.0, u_nk)
-            rz_top = 0.086 + 0.009 * swell - 0.012 * _smoothstep(0.68, 1.0, u_nk)
-            rz_bot = 0.077 * (1.0 - _smoothstep(0.32, 1.0, u_nk)) + 0.016 * _smoothstep(0.32, 1.0, u_nk)
-        else:
-            # True smooth hemispherical moray snout tapering all the way to a tiny ~2-3mm tip (zero coin cap!)
-            u_sn = _smoothstep(1.73, z_max, zg)
-            blunt = math.sqrt(max(0.0, 1.0 - math.pow(u_sn, 2.15)))
-            rx = max(0.0025, 0.078 * blunt)
-            rz_top = max(0.0025, 0.076 * blunt)
-            rz_bot = max(0.0015, 0.016 * blunt)
-
-        # Continuous fleshy dorsal fin crest flowing smoothly from behind the eyes (`zg < 1.76`)
-        fin_h = 0.0
-        if zg < 1.76:
-            fin_h = (
-                0.044
-                * _smoothstep(0.0, 0.16, t_long)
-                * (1.0 - _smoothstep(1.42, 1.76, zg))
-                * (1.0 + 0.08 * math.sin(zg * 5.2))
-            )
-
-        row: list[int] = []
-        for iseg in range(n_seg + 1):
-            v_frac = iseg / n_seg
-            theta = (v_frac - 0.5) * 2.0 * math.pi
-            sin_t = math.sin(theta)
-            cos_t = math.cos(theta)
-
-            rz = rz_top if cos_t >= 0.0 else rz_bot
-            px = spine_x + rx * sin_t * (0.96 + 0.04 * abs(cos_t))
-            pz = spine_z + rz * cos_t
-
-            dorsal_pinch = math.exp(-((theta / 0.34) ** 2))
-            pz += fin_h * dorsal_pinch
-            if fin_h > 0.004 and abs(theta) < 0.45:
-                px = spine_x + (px - spine_x) * (1.0 - 0.48 * dorsal_pinch)
-
-            # Supraorbital brow ridge + gently recessed eye socket at `zg = 1.840`
-            if 1.74 < zg < 1.94:
-                eye_z_fac = math.exp(-(((zg - 1.840) / 0.042) ** 2))
-                for sgn in (-1.0, 1.0):
-                    dt_eye = abs(theta - sgn * 0.92)
-                    if dt_eye < 0.42:
-                        socket = math.exp(-((dt_eye / 0.18) ** 2)) * eye_z_fac
-                        brow = math.exp(-((abs(theta - sgn * 0.58) / 0.15) ** 2)) * eye_z_fac
-                        px += sgn * (-0.009 * socket + 0.006 * brow)
-                        pz += 0.005 * brow
-
-            # Recessed concave oral roof underneath upper snout (`zg > 1.73`)
-            if zg > 1.73 and abs(theta) > 1.95:
-                palate_fac = _smoothstep(1.95, 2.75, abs(theta)) * _smoothstep(1.73, 1.82, zg) * (1.0 - _smoothstep(1.95, z_max, zg))
-                pz += 0.007 * palate_fac
-
-            if 1.27 < zg < 1.37:
-                gill_fac = math.exp(-(((zg - 1.32) / 0.022) ** 2))
-                dt_gill = min(abs(theta - math.pi * 0.47), abs(theta + math.pi * 0.47))
-                if dt_gill < 0.32:
-                    gp = math.exp(-((dt_gill / 0.14) ** 2)) * gill_fac
-                    px *= (1.0 - 0.14 * gp)
-
-            px = _clamp(px, -0.106, 0.106)
-            pz = _clamp(pz, -0.114, 0.202)
-
-            idx = len(verts)
-            verts.append((px, y_bl, pz))
-            uvs.append((0.775 * (zg / z_max), v_frac))
-            bone_tags.append("body")
-            row.append(idx)
-        ring_grid.append(row)
-
-    for ir in range(n_rings):
-        for iseg in range(n_seg):
-            a = ring_grid[ir][iseg]
-            b = ring_grid[ir][iseg + 1]
-            c = ring_grid[ir + 1][iseg + 1]
-            d = ring_grid[ir + 1][iseg]
-            faces.append((a, d, c))
-            faces.append((a, c, b))
-
-    rear_center_idx = len(verts)
-    verts.append((0.0, 0.0, 0.0))
-    uvs.append((0.02, 0.5))
-    bone_tags.append("probe")
-    for iseg in range(n_seg):
-        faces.append((rear_center_idx, ring_grid[0][iseg], ring_grid[0][iseg + 1]))
-
-    # Tight smooth dome cap at anterior snout tip (radius 0.0025m -> zero crease lines)
-    tip_center_idx = len(verts)
-    verts.append((0.0, -z_max, 0.000))
-    uvs.append((0.773, 0.5))
-    bone_tags.append("head")
-    for iseg in range(n_seg):
-        faces.append((tip_center_idx, ring_grid[n_rings][iseg + 1], ring_grid[n_rings][iseg]))
-
-    # 2. Articulated Lower Jaw (`zg in [1.73, 1.988]`) seated naturally flush beneath upper snout
-    jn_rings = 16
-    jn_seg = 18
-    jaw_grid: list[list[int]] = []
-    for ir in range(jn_rings + 1):
-        tj = ir / jn_rings
-        zg = 1.73 + tj * 0.258
-        y_bl = -zg
-        # Flush resting chin right beneath upper lip margin (tiny ~2-4mm resting lip line)
-        gape_drop = -0.022 + 0.006 * _smoothstep(0.0, 1.0, tj)
-        j_blunt = math.sqrt(max(0.0, 1.0 - math.pow(tj, 2.15)))
-        j_half_w = max(0.0025, 0.064 * j_blunt)
-        j_thick = max(0.0020, 0.028 * (0.35 + 0.65 * j_blunt))
-        j_top_h = max(0.0015, 0.010 * (0.35 + 0.65 * j_blunt))
-        row = []
-        for iseg in range(jn_seg + 1):
-            vf = iseg / jn_seg
-            th = (vf - 0.5) * 2.0 * math.pi
-            px = j_half_w * math.sin(th)
-            pz = gape_drop + (j_top_h if math.cos(th) >= 0 else j_thick) * math.cos(th)
-            if math.cos(th) > 0.45 and 0.12 < tj < 0.88:
-                pz -= 0.005 * _smoothstep(0.45, 0.95, math.cos(th))
-            idx = len(verts)
-            verts.append((px, y_bl, pz))
-            # Use pink mucosa strictly inside top oral floor concavity, leaving lip margins pearl-ivory spotted!
-            if math.cos(th) > 0.68 and abs(math.sin(th)) < 0.62 and 0.14 < tj < 0.88:
-                uvs.append((0.91 + 0.07 * tj, 0.12 + 0.28 * (0.5 + 0.5 * math.sin(th))))
-            else:
-                uvs.append((0.68 + 0.090 * tj, vf))
-            bone_tags.append("jaw" if tj > 0.12 else "head_jaw_blend")
-            row.append(idx)
-        jaw_grid.append(row)
-
-    for ir in range(jn_rings):
-        for iseg in range(jn_seg):
-            a = jaw_grid[ir][iseg]
-            b = jaw_grid[ir][iseg + 1]
-            c = jaw_grid[ir + 1][iseg + 1]
-            d = jaw_grid[ir + 1][iseg]
-            faces.append((a, d, c))
-            faces.append((a, c, b))
-
-    jaw_back = len(verts)
-    verts.append((0.0, -1.73, -0.024))
-    uvs.append((0.68, 0.5))
-    bone_tags.append("head")
-    for iseg in range(jn_seg):
-        faces.append((jaw_back, jaw_grid[0][iseg], jaw_grid[0][iseg + 1]))
-    jaw_tip = len(verts)
-    verts.append((0.0, -1.988, -0.016))
-    uvs.append((0.770, 0.5))
-    bone_tags.append("jaw")
-    for iseg in range(jn_seg):
-        faces.append((jaw_tip, jaw_grid[jn_rings][iseg + 1], jaw_grid[jn_rings][iseg]))
-
-    # 3. Recessed 3D Glossy Amber-Gold Eyeballs (forward-angled iris + black pupil)
-    for sx in (-1.0, 1.0):
-        _add_uv_sphere(
-            verts, faces, uvs, bone_tags,
-            center=(sx * 0.056, -1.840, 0.036),
-            radii=(0.013, 0.016, 0.016),
-            uv_rect=(0.790, 0.890, 0.015, 0.485),
-            bone="head",
-            rings=10, segs=12, forward_facing_uv=True,
-        )
-
-    # 4. Delicate Yellow-Ochre Anterior Nasal Tubules (slender & short near snout tip)
-    for sx in (-1.0, 1.0):
-        tb_rings = 5
-        tb_segs = 10
-        tb_grid: list[list[int]] = []
-        base_p = Vector((sx * 0.019, -1.964, 0.022))
-        tip_p = Vector((sx * 0.024, -1.982, 0.030))
+    # 2. Delicate anterior nasal tubules anchored near snout tip
+    for base_p, tip_p in tubule_anchors:
         dir_v = (tip_p - base_p).normalized()
-        up_ref = Vector((0.0, 0.0, 1.0))
-        tan_a = dir_v.cross(up_ref).normalized()
+        tan_a = dir_v.cross(Vector((0.0, 0.0, 1.0))).normalized()
         tan_b = tan_a.cross(dir_v).normalized()
+        tb_rings, tb_segs = 5, 10
+        tb_rows: list[list[bmesh.types.BMVert]] = []
+        v_uvs_tb: dict[bmesh.types.BMVert, tuple[float, float]] = {}
         for ir in range(tb_rings + 1):
             tt = ir / tb_rings
             c_pt = base_p.lerp(tip_p, tt)
-            r_tb = 0.0028 - 0.0005 * tt
+            r_tb = 0.0020 - 0.00055 * tt
             row = []
             for iseg in range(tb_segs):
                 th = 2.0 * math.pi * (iseg / tb_segs)
                 p = c_pt + (tan_a * math.cos(th) + tan_b * math.sin(th)) * r_tb
-                idx = len(verts)
-                verts.append((p.x, p.y, p.z))
-                uvs.append((0.80 + 0.08 * (iseg / tb_segs), 0.55 + 0.40 * tt))
-                bone_tags.append("head")
-                row.append(idx)
-            tb_grid.append(row)
+                v = bm.verts.new((p.x, p.y, p.z))
+                v[tag_layer] = 1
+                v_uvs_tb[v] = (0.86 + 0.12 * (iseg / tb_segs), 1.0 - (0.52 + 0.22 * tt))
+                row.append(v)
+            tb_rows.append(row)
         for ir in range(tb_rings):
             for iseg in range(tb_segs):
                 inext = (iseg + 1) % tb_segs
-                faces.append((tb_grid[ir][iseg], tb_grid[ir][inext], tb_grid[ir + 1][inext]))
-                faces.append((tb_grid[ir][iseg], tb_grid[ir + 1][inext], tb_grid[ir + 1][iseg]))
+                for tri in (
+                    (tb_rows[ir][iseg], tb_rows[ir][inext], tb_rows[ir + 1][inext]),
+                    (tb_rows[ir][iseg], tb_rows[ir + 1][inext], tb_rows[ir + 1][iseg]),
+                ):
+                    f = bm.faces.new(tri)
+                    f.smooth = True
+                    for loop in f.loops:
+                        loop[uv_layer].uv = v_uvs_tb[loop.vert]
 
-    # 5. Embedded Ivory Blunt Pebble Molariform Teeth inside Upper & Lower Gumlines
-    for sx in (-1.0, 1.0):
-        for ti in range(4):
-            zg_t = 1.81 + ti * 0.042
-            lx = sx * (0.040 - ti * 0.006)
-            _add_uv_sphere(
-                verts, faces, uvs, bone_tags,
-                center=(lx, -zg_t, 0.000),
-                radii=(0.0032, 0.0038, 0.0048),
-                uv_rect=(0.905, 0.990, 0.520, 0.980),
-                bone="head", rings=4, segs=6,
-            )
-            _add_uv_sphere(
-                verts, faces, uvs, bone_tags,
-                center=(lx * 0.88, -zg_t + 0.003, -0.014 - ti * 0.0005),
-                radii=(0.0030, 0.0036, 0.0046),
-                uv_rect=(0.905, 0.990, 0.520, 0.980),
-                bone="jaw", rings=4, segs=6,
-            )
+    # 3. Embedded blunt molariform pebble teeth (half-buried inside actual gum mesh!)
+    for tx, ty, tz, ts in upper_teeth:
+        add_sphere((tx, ty, tz), (0.0020 * ts, 0.0024 * ts, 0.0028 * ts), 0.86, 0.98, 0.78, 0.98, tag_val=1, rings=4, segs=6)
+    for tx, ty, tz, ts in lower_teeth:
+        add_sphere((tx, ty, tz), (0.0019 * ts, 0.0022 * ts, 0.0026 * ts), 0.86, 0.98, 0.78, 0.98, tag_val=2, rings=4, segs=6)
 
-    return verts, faces, uvs, bone_tags
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.verts.ensure_lookup_table()
+    vert_tags = [int(v[tag_layer]) for v in bm.verts]
+    bm.verts.layers.int.remove(tag_layer)
+    bm.to_mesh(body_obj.data)
+    bm.free()
+    body_obj.data.update()
+    return vert_tags
 
 
-def _skin_weights_for_body(z_gltf: float) -> list[tuple[str, float]]:
-    # Smooth C1 hermite blends between `probe (0.0)` -> `body_mid (0.45)` -> `neck (1.18)` -> `head (1.56)`
+def _skin_weights_for_vertex(co: Vector, tag_val: int) -> list[tuple[str, float]]:
+    if tag_val == 1:
+        return [("head", 1.0)]
+    if tag_val == 2:
+        return [("jaw", 1.0)]
+
+    zg = -co.y
+    if zg > 1.66:
+        z_split = _mouth_split_z(min(zg, Z_MAX))
+        below = _smoothstep(z_split + 0.003, z_split - 0.015, co.z)
+        ahead = _smoothstep(1.66, 1.76, zg)
+        w_jaw = below * ahead
+        if w_jaw > 0.001:
+            return [("head", 1.0 - w_jaw), ("jaw", w_jaw)]
+
     knots = [("probe", 0.0), ("body_mid", 0.45), ("neck", 1.18), ("head", 1.56)]
-    if z_gltf <= knots[0][1]:
+    if zg <= knots[0][1]:
         return [("probe", 1.0)]
-    if z_gltf >= knots[-1][1]:
+    if zg >= knots[-1][1]:
         return [("head", 1.0)]
     for i in range(len(knots) - 1):
         b0, z0 = knots[i]
         b1, z1 = knots[i + 1]
-        if z0 <= z_gltf <= z1:
-            t = (z_gltf - z0) / (z1 - z0)
+        if z0 <= zg <= z1:
+            t = (zg - z0) / (z1 - z0)
             s = t * t * (3.0 - 2.0 * t)
             return [(b0, 1.0 - s), (b1, s)]
     return [("head", 1.0)]
@@ -699,6 +1006,7 @@ def _skin_weights_for_body(z_gltf: float) -> list[tuple[str, float]]:
 
 def _wire_moray_material(mesh_obj: bpy.types.Object, base_path: Path, norm_path: Path, orm_path: Path) -> None:
     mat = bpy.data.materials.new("Mat_SnowflakeMorayEel")
+    mesh_obj.data.materials.clear()
     mesh_obj.data.materials.append(mat)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -730,7 +1038,7 @@ def _wire_moray_material(mesh_obj: bpy.types.Object, base_path: Path, norm_path:
     tex_norm.image.colorspace_settings.name = "Non-Color"
     tex_norm.location = (-440, -30)
     norm_map = nt.nodes.new("ShaderNodeNormalMap")
-    norm_map.inputs["Strength"].default_value = 0.80
+    norm_map.inputs["Strength"].default_value = 0.85
     norm_map.location = (-140, -50)
 
     tex_orm = nt.nodes.new("ShaderNodeTexImage")
@@ -782,7 +1090,7 @@ def _render_verification_views() -> list[str]:
         lobj = bpy.data.objects.new(name, ldata)
         bpy.context.collection.objects.link(lobj)
         lobj.location = pos
-        lobj.rotation_euler = (Vector((0.0, -1.65, 0.03)) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
+        lobj.rotation_euler = (Vector((0.0, -1.65, 0.02)) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
 
     cam_data = bpy.data.cameras.new("MorayCam")
     cam = bpy.data.objects.new("MorayCam", cam_data)
@@ -790,9 +1098,10 @@ def _render_verification_views() -> list[str]:
     scene.camera = cam
 
     views = [
-        ("eel_new_3quarter.png", (0.52, -2.65, 0.18), (0.0, -1.65, 0.02), 42.0),
-        ("eel_new_side.png", (2.65, -1.00, 0.05), (0.0, -1.00, 0.04), 48.0),
-        ("eel_new_closeup.png", (0.36, -2.30, 0.10), (0.0, -1.82, 0.02), 62.0),
+        ("eel_new_3quarter.png", (0.50, -2.52, 0.14), (0.03, -1.66, 0.01), 44.0),
+        ("eel_new_side.png", (2.55, -1.00, 0.04), (0.0, -1.00, 0.02), 48.0),
+        ("eel_new_closeup.png", (0.36, -2.26, 0.06), (0.04, -1.84, 0.00), 58.0),
+        ("eel_new_front.png", (0.14, -2.42, 0.05), (0.04, -1.86, 0.00), 58.0),
     ]
     out_paths: list[str] = []
     for fname, loc, tgt, lens in views:
@@ -810,31 +1119,11 @@ def build_and_export() -> None:
     _clear_scene()
     col = bpy.context.scene.collection
 
-    verts, faces, uvs, bone_tags = _build_moray_geometry()
-    mesh = bpy.data.meshes.new("SnowflakeMorayEel")
-    mesh.from_pydata(verts, [], faces)
-    mesh.update()
-
-    uv_layer = mesh.uv_layers.new(name="UVMap")
-    mesh.uv_layers.active = uv_layer
-    for poly in mesh.polygons:
-        poly.use_smooth = True
-        for li in poly.loop_indices:
-            vi = mesh.loops[li].vertex_index
-            cu, cvt = uvs[vi]
-            uv_layer.data[li].uv = (cu, 1.0 - cvt)
-    mesh.update()
-
-    mesh_obj = bpy.data.objects.new("SnowflakeMorayEel", mesh)
-    col.objects.link(mesh_obj)
-
-    bpy.context.view_layer.objects.active = mesh_obj
-    mesh_obj.select_set(True)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.mesh.normals_make_consistent(inside=False)
-    bpy.ops.object.mode_set(mode="OBJECT")
-    mesh_obj.select_set(False)
+    mesh_obj = _create_sculpted_moray_body_mesh()
+    base_768, norm_512, rough_512, ao_512 = _bake_3d_procedural_body_maps(mesh_obj)
+    vert_tags = _append_anatomical_details(mesh_obj)
+    base_p, norm_p, orm_p = _compose_final_atlases(base_768, norm_512, rough_512, ao_512)
+    _wire_moray_material(mesh_obj, base_p, norm_p, orm_p)
 
     # Exact 5-bone armature matching fish-scale.test.ts (`head` bind-space @ (0, 0, 1.56) in glTF!)
     arm_data = bpy.data.armatures.new("SnowflakeMorayArmature")
@@ -846,30 +1135,25 @@ def build_and_export() -> None:
     eb_probe = arm_data.edit_bones.new("probe")
     eb_probe.head = (0.0, 0.0, 0.0)
     eb_probe.tail = (0.0, -0.45, 0.0)
-    eb_probe.roll = 0.0
 
     eb_mid = arm_data.edit_bones.new("body_mid")
     eb_mid.head = (0.0, -0.45, 0.0)
     eb_mid.tail = (0.0, -1.18, 0.0)
-    eb_mid.roll = 0.0
     eb_mid.parent = eb_probe
 
     eb_neck = arm_data.edit_bones.new("neck")
     eb_neck.head = (0.0, -1.18, 0.0)
     eb_neck.tail = (0.0, -1.56, 0.0)
-    eb_neck.roll = 0.0
     eb_neck.parent = eb_mid
 
     eb_head = arm_data.edit_bones.new("head")
     eb_head.head = (0.0, -1.56, 0.0)
     eb_head.tail = (0.0, -1.96, 0.0)
-    eb_head.roll = 0.0
     eb_head.parent = eb_neck
 
     eb_jaw = arm_data.edit_bones.new("jaw")
-    eb_jaw.head = (0.0, -1.73, -0.016)
-    eb_jaw.tail = (0.0, -1.97, -0.016)
-    eb_jaw.roll = 0.0
+    eb_jaw.head = (0.0, -1.70, -0.012)
+    eb_jaw.tail = (0.0, -1.96, -0.012)
     eb_jaw.parent = eb_head
 
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -880,24 +1164,10 @@ def build_and_export() -> None:
 
     bone_names = ["probe", "body_mid", "neck", "head", "jaw"]
     vg_map = {b: mesh_obj.vertex_groups.new(name=b) for b in bone_names}
-    for vi, (_vx, vy, _vz) in enumerate(verts):
-        tag = bone_tags[vi]
-        if tag == "jaw":
-            vg_map["jaw"].add([vi], 1.0, "REPLACE")
-        elif tag == "head_jaw_blend":
-            vg_map["head"].add([vi], 0.65, "REPLACE")
-            vg_map["jaw"].add([vi], 0.35, "ADD")
-        elif tag in vg_map:
-            vg_map[tag].add([vi], 1.0, "REPLACE")
-        else:
-            for b, w in _skin_weights_for_body(-vy):
-                vg_map[b].add([vi], w, "ADD")
+    for vi, v in enumerate(mesh_obj.data.vertices):
+        for b, w in _skin_weights_for_vertex(v.co, vert_tags[vi]):
+            vg_map[b].add([vi], w, "REPLACE")
 
-    # Textures & material (768x768 keeps GLB ~1.0-1.2 MB safely inside 1.5 MB budget)
-    base_p, norm_p, orm_p = _generate_moray_textures(res=768)
-    _wire_moray_material(mesh_obj, base_p, norm_p, orm_p)
-
-    # Lifelike seamless 120-frame (5.0s @ 24 fps) `crevice_idle` loop
     scene = bpy.context.scene
     scene.frame_start = 0
     scene.frame_end = 120
@@ -914,40 +1184,37 @@ def build_and_export() -> None:
 
     for frame in range(0, 121, 6):
         ph = 2.0 * math.pi * (frame / 120.0)
-        # Subtle longitudinal extension/retraction inside cave (`probe` z-glide +/-0.025m)
         pb_probe = arm_obj.pose.bones["probe"]
-        pb_probe.location = (0.0, 0.018 * math.sin(ph), 0.0)
-        pb_probe.rotation_quaternion = Quaternion((0.0, 0.0, 1.0), math.radians(1.4) * math.sin(ph))
+        pb_probe.location = (0.0, 0.020 * math.sin(ph), 0.0)
+        pb_probe.rotation_quaternion = Quaternion((0.0, 0.0, 1.0), math.radians(1.5) * math.sin(ph))
         pb_probe.keyframe_insert(data_path="location", frame=frame)
         pb_probe.keyframe_insert(data_path="rotation_quaternion", frame=frame)
 
-        # Serpentine body & neck sway
         pb_mid = arm_obj.pose.bones["body_mid"]
         pb_mid.rotation_quaternion = Euler((math.radians(1.2) * math.sin(ph), 0.0, math.radians(2.8) * math.cos(ph))).to_quaternion()
         pb_mid.keyframe_insert(data_path="rotation_quaternion", frame=frame)
 
         pb_neck = arm_obj.pose.bones["neck"]
-        pb_neck.rotation_quaternion = Euler((math.radians(1.8) * math.cos(ph), math.radians(1.2) * math.sin(ph * 2.0), math.radians(3.4) * math.sin(ph))).to_quaternion()
+        pb_neck.rotation_quaternion = Euler((math.radians(1.9) * math.cos(ph), math.radians(1.3) * math.sin(ph * 2.0), math.radians(3.6) * math.sin(ph))).to_quaternion()
         pb_neck.keyframe_insert(data_path="rotation_quaternion", frame=frame)
 
-        # Alert lookout head nod/pan
         pb_head = arm_obj.pose.bones["head"]
-        pb_head.rotation_quaternion = Euler((math.radians(2.6) * math.sin(ph * 2.0 + 0.4), math.radians(2.2) * math.sin(ph), math.radians(4.2) * math.cos(ph - 0.5))).to_quaternion()
+        pb_head.rotation_quaternion = Euler((math.radians(2.2) * math.sin(ph * 2.0 + 0.4), math.radians(2.0) * math.sin(ph), math.radians(4.2) * math.cos(ph - 0.5))).to_quaternion()
         pb_head.keyframe_insert(data_path="rotation_quaternion", frame=frame)
 
-        # Rhythmic moray buccal respiratory jaw pumping (2 gentle breaths per 5s cycle: 2.5..10 deg gape)
+        # Gentle natural moray buccal respiratory jaw pumping (0.5 .. 4.8 deg organic skin-hinged bend)
         breath = 0.5 - 0.5 * math.cos(ph * 2.0)
-        jaw_open_rad = math.radians(2.5 + 7.5 * math.pow(breath, 1.35))
+        jaw_open_rad = math.radians(0.5 + 4.3 * math.pow(breath, 1.4))
         pb_jaw = arm_obj.pose.bones["jaw"]
         pb_jaw.rotation_quaternion = Euler((-jaw_open_rad, 0.0, 0.0)).to_quaternion()
         pb_jaw.keyframe_insert(data_path="rotation_quaternion", frame=frame)
 
     bpy.ops.object.mode_set(mode="OBJECT")
-    scene.frame_set(18)  # pose nicely at subtle resting breath (~5 deg part) for studio shot
+    scene.frame_set(18)  # subtle ~2.5 deg resting breath for verification renders
     renders = _render_verification_views()
     scene.frame_set(0)
 
-    # Validate geometry before export
+    mesh = mesh_obj.data
     mesh.calc_loop_triangles()
     tri_count = len(mesh.loop_triangles)
     zero_area = sum(1 for t in mesh.loop_triangles if t.area <= 1e-10)

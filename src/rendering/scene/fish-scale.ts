@@ -40,8 +40,8 @@ export const FISH_BIOLOGICAL_REFERENCE_LENGTH_INCHES: Readonly<Record<string, nu
 
 /** Measured bind-space bounds for the supplied partial moray forebody GLB. */
 export const SNOWFLAKE_MORAY_FOREBODY_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.09099137037992477, y: -0.0908907875418663, z: 0 }),
-  max: Object.freeze({ x: 0.09523627907037735, y: 0.13448292016983032, z: 2.0055999755859375 }),
+  min: Object.freeze({ x: -0.07237204909324646, y: -0.08050145953893661, z: 6.726076549057325e-7 }),
+  max: Object.freeze({ x: 0.07339812070131302, y: 0.1266402304172516, z: 2.0055999755859375 }),
 })
 
 /** Rest-space joint position from the supplied probe → body_mid → neck → head chain. */
