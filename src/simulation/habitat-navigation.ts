@@ -258,13 +258,25 @@ function obstacleCorners(
     const ys = [obstacle.min.y - CORNER_CLEARANCE, obstacle.max.y + CORNER_CLEARANCE]
     const zs = [obstacle.min.z - CORNER_CLEARANCE, obstacle.max.z + CORNER_CLEARANCE]
     for (const x of xs) for (const y of ys) for (const z of zs) {
-      // Clip boundary-spanning obstacle corners to the safe tank volume. The
-      // resulting edge/face points let the graph route around a different,
-      // still-open axis when the original 3D corners lie outside the tank.
+      // Clip boundary-spanning obstacle corners to the safe depth-aware tank volume.
+      // The resulting edge/face points let the graph route around a different,
+      // still-open axis when the original 3D corners lie outside the frustum or tank.
+      const clampedZ = clampToWater(z, 'z')
+      let clampedX = clampToWater(x, 'x')
+      if (maxAbsXAtDepth) {
+        try {
+          const depthMaxAbsX = maxAbsXAtDepth(clampedZ) - lateralClearanceRadius - CORNER_CLEARANCE
+          if (Number.isFinite(depthMaxAbsX) && depthMaxAbsX >= 0) {
+            clampedX = Math.min(depthMaxAbsX, Math.max(-depthMaxAbsX, clampedX))
+          }
+        } catch {
+          // Leave unclamped so safePoint rejects invalid depth queries.
+        }
+      }
       const corner = {
-        x: clampToWater(x, 'x'),
+        x: clampedX,
         y: clampToWater(y, 'y'),
-        z: clampToWater(z, 'z'),
+        z: clampedZ,
       }
       const key = `${corner.x},${corner.y},${corner.z}`
       if (safePoint(corner, waterBounds, clearanceRadius, obstacles, maxAbsXAtDepth, lateralClearanceRadius) && !seen.has(key)) {

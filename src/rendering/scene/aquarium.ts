@@ -1678,6 +1678,29 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     // offsets from its measured initial rectangle; native link bounds stay
     // independent of every caption placement and suppression decision.
     if (placedLabels.length >= 1) {
+      // Reserve live bottom HUD chrome (zoom bar + FPS counter badge) so bottom-sand
+      // inhabitant labels lift cleanly above or beside them in 402x874 & 1440x900 (AQ-117).
+      const uiObstacles: Array<{ id: string; body: LabelRect }> = []
+      const hostEl = overlay.parentElement
+      if (hostEl && typeof hostEl.querySelectorAll === 'function') {
+        const hostRect = hostEl.getBoundingClientRect()
+        if (hostRect.width > 0 && hostRect.height > 0) {
+          hostEl.querySelectorAll<HTMLElement>('.aquarium-zoom-controls, .fps-counter-badge').forEach((el, idx) => {
+            const r = el.getBoundingClientRect()
+            if (r.width > 0 && r.height > 0) {
+              uiObstacles.push({
+                id: `__ui_chrome_${idx}`,
+                body: {
+                  x: r.left - hostRect.left - 4,
+                  y: r.top - hostRect.top - 4,
+                  width: r.width + 8,
+                  height: r.height + 8,
+                },
+              })
+            }
+          })
+        }
+      }
       const resolved = resolveLabelDeconflicts(
         placedLabels.map(entry => ({
           id: entry.id,
@@ -1688,8 +1711,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         })),
         { width, height },
         // Also reserve bodies whose native origin projection is unavailable
-        // (for example a near-plane crossing) and ambient fish with no link.
-        [...bodies].map(([item, body]) => ({ id: item.service.id, body })),
+        // (for example a near-plane crossing), ambient fish with no link, and HUD chrome.
+        [...[...bodies].map(([item, body]) => ({ id: item.service.id, body })), ...uiObstacles],
       )
       for (const result of resolved) {
         const entry = placedLabels.find(candidate => candidate.id === result.id)
@@ -2070,9 +2093,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     // not the live camera — zooming in must not shrink the fish roaming
     // volume or trigger a habitat rebuild.
     const halfWidth = overviewHalfWidthAtDepth(camera.aspect, -1.35)
-    habitat.bounds = { min: { x: -halfWidth, y: -2.25, z: -4.6 }, max: { x: halfWidth, y: Math.min(2.35, optics.surfaceY - 0.45), z: 2.8 } }
-    habitat.maxAbsXAtDepth = z => Math.min(halfWidth, overviewHalfWidthAtDepth(camera.aspect, z))
     const newNarrow = width < 600
+    // In narrow portrait viewports (402x874), clamp the front fish depth plane so large tangs
+    // stay over the reef instead of swimming right against the narrow 39-deg camera lens (AQ-117).
+    const maxFishZ = newNarrow ? 1.15 : 2.8
+    habitat.bounds = { min: { x: -halfWidth, y: -2.25, z: -4.6 }, max: { x: halfWidth, y: Math.min(2.35, optics.surfaceY - 0.45), z: maxFishZ } }
+    habitat.maxAbsXAtDepth = z => Math.min(halfWidth, overviewHalfWidthAtDepth(camera.aspect, z))
     if (glassLayoutNarrow !== newNarrow) {
       const enclosureLayout = glassEnclosureLayout(newNarrow, optics.surfaceY)
       glassEnclosure.setLayout(newNarrow)

@@ -294,10 +294,13 @@ export function createWaterSurface(initialLayout: WaterSurfaceLayout) {
         float clippedFrontMeniscus = frontMeniscus * frontClip;
         col = mix(col, vec3(0.45, 0.78, 0.98), clippedFrontMeniscus * 0.78);
 
-        float rearFade = smoothstep(uBackZ, uBackZ + 2.15, p.y);
+        // Smooth quadratic rear waterline feather so the far-rear water ceiling blends seamlessly
+        // into the deep sapphire rear backdrop in tall 402x874 portrait FOV (AQ-117).
+        float rearBase = smoothstep(uBackZ, uBackZ + 2.15, p.y);
+        float rearFade = rearBase * smoothstep(uBackZ + 0.15, uBackZ + 3.25, p.y);
         float sideFade = 1.0 - smoothstep(uHalfWidth - 0.12, uHalfWidth, abs(p.x));
         // Match the top of aquarium.ts's deep sapphire-marine rear-water backdrop gradient (cTop).
-        col = mix(vec3(0.020, 0.145, 0.305), col, rearFade);
+        col = mix(vec3(0.016, 0.118, 0.255), col, rearFade);
 
         float baseAlpha = mix(0.88, 0.82, transmissionWindow);
         float alpha = clamp(baseAlpha * rearFade * frontClip * sideFade + clippedFrontMeniscus * 0.88, 0.0, 0.95);

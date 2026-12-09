@@ -440,8 +440,11 @@ function safeLateralRange(habitat: WaterHabitat, z: number, clearance: number): 
   return min <= max ? [min, max] : undefined
 }
 
-function lateralClearanceForFish(fish: SwimmingFish, habitat: WaterHabitat, collisionClearance: number): number {
-  return habitat.maxAbsXAtDepth ? Math.max(fish.clearance, collisionClearance) : collisionClearance
+function lateralClearanceForFish(fish: SwimmingFish, habitat: WaterHabitat, collisionClearance: number, anchorApproach = false): number {
+  if (!habitat.maxAbsXAtDepth) return collisionClearance
+  return anchorApproach
+    ? Math.max(anchorApproachClearanceM(fish), collisionClearance)
+    : Math.max(fish.clearance, collisionClearance)
 }
 
 function sampleFreeWaterTarget(
@@ -519,6 +522,7 @@ function sampleFreeWaterTarget(
 
 function routeInput(fish: SwimmingFish, habitat: WaterHabitat, target: Vec3, clearanceOverride?: number) {
   const collisionClearance = clearanceOverride ?? fish.clearance
+  const anchorApproach = Boolean(fish.navigationAnchor || (clearanceOverride !== undefined && clearanceOverride < fish.clearance))
   const waterBounds = isInvertebrateSpecies(fish.speciesId)
     ? {
         min: habitat.bounds.min,
@@ -535,7 +539,7 @@ function routeInput(fish: SwimmingFish, habitat: WaterHabitat, target: Vec3, cle
     obstacles: habitat.obstacles,
     fishClearanceRadius: collisionClearance,
     maxAbsXAtDepth: habitat.maxAbsXAtDepth,
-    lateralClearanceRadius: lateralClearanceForFish(fish, habitat, collisionClearance),
+    lateralClearanceRadius: lateralClearanceForFish(fish, habitat, collisionClearance, anchorApproach),
   }
 }
 function validMeshNavigation(fish: SwimmingFish, habitat: WaterHabitat): habitat is WaterHabitat & { meshNavigation: MeshNavigationConfig } {
@@ -646,10 +650,10 @@ function reportMeshNavigationFailure(fish: SwimmingFish, request: NonNullable<Re
   fish.behavior = reportNavigationOutcome(fish.behavior, request.generation, request.anchor, outcome)
   fish.targetWait = .7
 }
-function insideMeshWater(fish: SwimmingFish, habitat: WaterHabitat, point: Vec3): boolean {
+function insideMeshWater(fish: SwimmingFish, habitat: WaterHabitat, point: Vec3, anchorApproach = false): boolean {
   const radiusM = fish.collisionRadiusM!
   if (isInvertebrateSpecies(fish.speciesId) && point.z > INVERTEBRATE_MAX_SAND_Z) return false
-  return isWithinDepthAwareWaterBounds(point, habitat.bounds, radiusM, habitat.maxAbsXAtDepth, lateralClearanceForFish(fish, habitat, radiusM))
+  return isWithinDepthAwareWaterBounds(point, habitat.bounds, radiusM, habitat.maxAbsXAtDepth, lateralClearanceForFish(fish, habitat, radiusM, anchorApproach))
 }
 function selectFreeWaterAttemptTarget(
   fish: SwimmingFish,
@@ -722,18 +726,19 @@ function planMesh(fish: SwimmingFish, habitat: WaterHabitat) {
     } else {
       const profile = getSpeciesBehaviorProfile(request.speciesId)
       const range = evaluateTieredVerticalDepthRange(fish.speciesId, habitat.bounds)?.worldYRange
+      const anchorLateralClearance = lateralClearanceForFish(fish, habitat, radiusM, true)
       const candidates = validMeshRequest(fish, request) && profile
         ? orderHabitatAnchorsForRequest(request, habitat.bounds, habitat.anchors.filter(location => location.anchor === request.anchor
           && (!location.compatibleSpecies || location.compatibleSpecies.includes(profile.speciesId))
           && isAnchorDepthAllowed(location, range)
-          && insideMeshWater(fish, habitat, location.position)))
+          && insideMeshWater(fish, habitat, location.position, true)))
         : []
       let failure: 'blocked' | 'unavailable' = candidates.length ? 'blocked' : 'unavailable'
       for (const candidate of candidates) {
         if (!budgetAvailable(planBudget)) { failure = 'unavailable'; break }
         const result = findMeshRoute({ start: fish.position, target: candidate.position, waterBounds: habitat.bounds,
           fishClearanceRadius: radiusM, spacingM: mesh.spacingM, queryCapsule: meshQueryForSpecies(mesh, fish.speciesId)!, budget: planBudget.remaining,
-          maxAbsXAtDepth: habitat.maxAbsXAtDepth, lateralClearanceRadius })
+          maxAbsXAtDepth: habitat.maxAbsXAtDepth, lateralClearanceRadius: anchorLateralClearance })
         const withinBudget = spendPlanBudget(planBudget, result.work)
         if (!withinBudget) { failure = 'unavailable'; break }
         if (result.status === 'route') {
@@ -825,7 +830,7 @@ function plan(fish: SwimmingFish, habitat: WaterHabitat) {
       const approachClearance = anchorApproachClearanceM(fish)
       const range = evaluateTieredVerticalDepthRange(fish.speciesId, habitat.bounds)?.worldYRange
       const anchorLocations = habitat.anchors.filter(location => isAnchorDepthAllowed(location, range))
-      const result = resolveHabitatRoute({ request, start: fish.position, waterBounds: habitat.bounds, obstacles: habitat.obstacles, anchorLocations, fishClearanceRadius: approachClearance, maxAbsXAtDepth: habitat.maxAbsXAtDepth, lateralClearanceRadius: lateralClearanceForFish(fish, habitat, approachClearance) })
+      const result = resolveHabitatRoute({ request, start: fish.position, waterBounds: habitat.bounds, obstacles: habitat.obstacles, anchorLocations, fishClearanceRadius: approachClearance, maxAbsXAtDepth: habitat.maxAbsXAtDepth, lateralClearanceRadius: lateralClearanceForFish(fish, habitat, approachClearance, true) })
       fish.routeGeneration = request.generation
       if (result.status === 'route') { fish.targetWait = 0; fish.route = result.path; fish.waypoint = 1; fish.navigationAnchor = request.anchor; return }
       fish.behavior = reportNavigationOutcome(fish.behavior, request.generation, request.anchor, result.status)
@@ -879,8 +884,13 @@ function movementSafety(fish: SwimmingFish, habitat: WaterHabitat, target: Vec3,
   if (habitat.meshNavigation === undefined) return isWaterSegmentSafe(routeInput(fish, habitat, target, clearanceOverride)) ? 'clear' : 'blocked'
   if (!validMeshNavigation(fish, habitat)) return 'unavailable'
   const start = { ...fish.position }, end = { ...target }, radiusM = fish.collisionRadiusM!
+  const anchorApproach = Boolean(
+    fish.navigationAnchor
+    || fish.behavior.targetAnchor === 'hostAnemone'
+    || (clearanceOverride !== undefined && clearanceOverride < fish.clearance),
+  )
   // The mesh oracle checks rock geometry; the glass boundary remains a separate constraint.
-  if (!insideMeshWater(fish, habitat, start) || !insideMeshWater(fish, habitat, end)) return 'blocked'
+  if (!insideMeshWater(fish, habitat, start, anchorApproach) || !insideMeshWater(fish, habitat, end, anchorApproach)) return 'blocked'
   const query = meshQueryForSpecies(habitat.meshNavigation, fish.speciesId)
   const queryBudget = { ...habitat.meshNavigation.movementBudget }
   try {
@@ -1061,7 +1071,8 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
     if (fish.navigationAnchor) fish.behavior = reportNavigationOutcome(fish.behavior, fish.routeGeneration, fish.navigationAnchor, 'unavailable')
     fish.route = []; fish.speed = 0; fish.targetWait = .7; fish.navigationAnchor = undefined
   }
-  if (habitat.meshNavigation !== undefined && validMeshNavigation(fish, habitat) && !insideMeshWater(fish, habitat, fish.position)) {
+  const inAnchorApproach = Boolean(fish.navigationAnchor || fish.behavior.targetAnchor === 'hostAnemone')
+  if (habitat.meshNavigation !== undefined && validMeshNavigation(fish, habitat) && !insideMeshWater(fish, habitat, fish.position, inAnchorApproach)) {
     if (fish.navigationAnchor) fish.behavior = reportNavigationOutcome(fish.behavior, fish.routeGeneration, fish.navigationAnchor, 'blocked')
     fish.route = []; fish.speed = 0; fish.targetWait = .7; fish.navigationAnchor = undefined
   }

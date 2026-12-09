@@ -7,7 +7,7 @@ import { EXAMPLE_SERVICES } from '../../lib/services'
 import { EMPTY_FISH_EXTENSIONS } from '../../simulation/fish-extensions'
 import { fishBodyRadiusM, fishClearanceRadius, fishRenderLength } from './fish-scale'
 import { projectFishLinkBounds } from './fish-link-projection'
-import { overviewHalfWidthAtDepth } from './camera-zoom'
+import { DEFAULT_CAMERA_DISTANCE_M, DEFAULT_CAMERA_TARGET, OVERVIEW_CAMERA_FOV_DEGREES, overviewHalfWidthAtDepth } from './camera-zoom'
 import { createSwimmingFish, stepSwimmingFish } from './motion'
 import { INVERTEBRATE_SPECIES_IDS } from '../../lib/fish'
 import { INVERTEBRATE_MAX_SAND_Z } from './aragonite-sand'
@@ -17,7 +17,7 @@ import { reefPlacementsForViewport } from './reef-layout'
 
 function waterBounds(width: number, height: number): AxisAlignedBox {
   const halfWidth = overviewHalfWidthAtDepth(width / height, -1.35)
-  return { min: { x: -halfWidth, y: -2.25, z: -4.6 }, max: { x: halfWidth, y: 2.8, z: 2.8 } }
+  return { min: { x: -halfWidth, y: -2.25, z: -4.6 }, max: { x: halfWidth, y: 2.8, z: width < 600 ? 1.15 : 2.8 } }
 }
 
 function maxAbsXAtDepth(width: number, height: number) {
@@ -85,8 +85,10 @@ describe('safe aquarium fish spawning', () => {
       expect(Math.abs(leftSpawn.x)).toBeLessThanOrEqual(lateralLimit(leftSpawn.z) - clearance + 1e-9)
       expect(Math.abs(rightSpawn.x)).toBeLessThanOrEqual(lateralLimit(rightSpawn.z) - clearance + 1e-9)
       if (width > 600) {
-        expect(leftSpawn.x).toBeLessThan(-3.1)
-        expect(rightSpawn.x).toBeGreaterThan(3.1)
+        // Under the tightened 8.0 m / 39 deg overview frustum (648c91d), the near-plane
+        // yellow-tang clearance-safe limit is ~3.02 m, so outer lanes sit beyond ±2.8 m.
+        expect(leftSpawn.x).toBeLessThan(-2.8)
+        expect(rightSpawn.x).toBeGreaterThan(2.8)
       } else {
         expect(Math.abs(leftSpawn.x)).toBeGreaterThan(.5)
         expect(Math.abs(rightSpawn.x)).toBeGreaterThan(.5)
@@ -170,8 +172,9 @@ describe('safe aquarium fish spawning', () => {
   it.each([['phone', 402, 874], ['laptop', 1440, 900]])('spreads initial fish visibly across the actual %s camera', (_label, width, height) => {
     const { bounds, placements } = planStarters(Number(width), Number(height))
     const hashed = planStarters(Number(width), Number(height), false).placements
-    const camera = new PerspectiveCamera(42, Number(width) / Number(height), .1, 60)
-    camera.position.set(0, .15, 9); camera.lookAt(0, .15, 0); camera.updateMatrixWorld()
+    const camera = new PerspectiveCamera(OVERVIEW_CAMERA_FOV_DEGREES, Number(width) / Number(height), .1, 60)
+    camera.position.set(DEFAULT_CAMERA_TARGET.x, DEFAULT_CAMERA_TARGET.y, DEFAULT_CAMERA_TARGET.z + DEFAULT_CAMERA_DISTANCE_M)
+    camera.lookAt(DEFAULT_CAMERA_TARGET.x, DEFAULT_CAMERA_TARGET.y, DEFAULT_CAMERA_TARGET.z); camera.updateMatrixWorld()
     const screenCenter = (item: { service: typeof EXAMPLE_SERVICES[number]; position: Vec3 }) => {
       const projected = projectFishLinkBounds(new Vector3(item.position.x, item.position.y, item.position.z), camera, Number(width), Number(height), fishRenderLength(item.service.fishId), new Vector3())
       expect(projected, item.service.id).toBeDefined()

@@ -191,7 +191,8 @@ describe('rendered fish travel adapter', () => {
       { id: 'right-reef', bounds: { min: { x: 1.05, y: -2.25, z: -1.5 }, max: { x: 3.2, y: .85, z: .8 } } },
     ]
     const fish = Array.from({ length: 11 }, (_, index) => {
-      const swimmer = createSwimmingFish(`distribution-${index}`, 'royal-gramma', { x: -3 + index * .6, y: .35, z: 1.8 }, fishClearanceRadius('royal-gramma'))
+      // Stage inside the 8.0 m / 39 deg frustum at z=1.8 (maxAbsX - clearance ≈ 2.87 m).
+      const swimmer = createSwimmingFish(`distribution-${index}`, 'royal-gramma', { x: -2.5 + index * .5, y: .35, z: 1.8 }, fishClearanceRadius('royal-gramma'))
       swimmer.behavior = {
         ...swimmer.behavior,
         state: 'swim',
@@ -206,16 +207,18 @@ describe('rendered fish travel adapter', () => {
 
     for (let frame = 0; frame < 60 * 60; frame++) for (const swimmer of fish) stepSwimmingFish(swimmer, reefWater, 1 / 60)
 
-    const left = fish.filter(swimmer => swimmer.position.x < -1.5).length
-    const center = fish.filter(swimmer => Math.abs(swimmer.position.x) <= 1.5).length
-    const right = fish.filter(swimmer => swimmer.position.x > 1.5).length
+    // Equal-third sector boundary for the narrowed 8.0 m / 39 deg fore-reef safe half-width (~3.0 m).
+    const sectorEdgeX = 1.0
+    const left = fish.filter(swimmer => swimmer.position.x < -sectorEdgeX).length
+    const center = fish.filter(swimmer => Math.abs(swimmer.position.x) <= sectorEdgeX).length
+    const right = fish.filter(swimmer => swimmer.position.x > sectorEdgeX).length
     const meanAbsoluteX = fish.reduce((total, swimmer) => total + Math.abs(swimmer.position.x), 0) / fish.length
     expect(left).toBeGreaterThanOrEqual(2)
     expect(center).toBeGreaterThanOrEqual(2)
     expect(right).toBeGreaterThanOrEqual(2)
-    expect(meanAbsoluteX).toBeGreaterThan(1.5)
-    expect(Math.min(...fish.map(swimmer => swimmer.position.x))).toBeLessThan(-3.5)
-    expect(Math.max(...fish.map(swimmer => swimmer.position.x))).toBeGreaterThan(3.5)
+    expect(meanAbsoluteX).toBeGreaterThan(1.4)
+    expect(Math.min(...fish.map(swimmer => swimmer.position.x))).toBeLessThan(-3.0)
+    expect(Math.max(...fish.map(swimmer => swimmer.position.x))).toBeGreaterThan(3.0)
   })
 
   it('samples outer sectors more often than center and favors a fish’s current side', () => {
