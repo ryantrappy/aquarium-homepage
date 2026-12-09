@@ -180,7 +180,11 @@ export type RaymarchedShaftPassOptions = {
   steps?: number
   renderScale?: number
   softClamp?: number
+  /** Maximum horizontal resolution of the depth pre-pass target (CSS-pixel cap so DPR=2 doesn't 4x depth/shaft cost). */
+  maxDepthWidth?: number
 }
+
+const DEFAULT_MAX_DEPTH_WIDTH = 1440
 
 /**
  * The raymarched shaft pass. Constructed lazily on the High tier only;
@@ -198,7 +202,8 @@ export class RaymarchedShaftPass {
   private steps: number
   private renderScale: number
   private softClamp: number
-  private depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })
+  private maxDepthWidth: number
+  private depthMaterial: THREE.MeshDepthMaterial
   private depthTarget: THREE.WebGLRenderTarget
   private shaftTarget: THREE.WebGLRenderTarget
   private quadScene = new THREE.Scene()
@@ -217,12 +222,19 @@ export class RaymarchedShaftPass {
     this.steps = options.steps ?? cfg.shaftRaymarchSteps
     this.renderScale = options.renderScale ?? cfg.shaftRenderScale
     this.softClamp = options.softClamp ?? cfg.shaftSoftClamp
+    this.maxDepthWidth = Math.max(1, Math.floor(options.maxDepthWidth ?? DEFAULT_MAX_DEPTH_WIDTH))
+    // Depth-only pre-pass: we only ever sample depthTarget.depthTexture, so disable color writes
+    // to skip RGBA depth-packing fragment math and color-attachment bandwidth (AQ-118).
+    this.depthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking })
+    this.depthMaterial.colorWrite = false
     const size = renderer.getDrawingBufferSize(new THREE.Vector2())
-    this.width = Math.max(1, size.x)
-    this.height = Math.max(1, size.y)
+    const [dw, dh] = this.computeDepthSize(size.x, size.y)
+    this.width = dw
+    this.height = dh
     const sw = Math.max(1, Math.floor(this.width * this.renderScale))
     const sh = Math.max(1, Math.floor(this.height * this.renderScale))
-    // Full-resolution depth pre-pass prevents 2x2 coarse depth texels from bleeding light shafts across fish edges.
+    // CSS-resolution depth pre-pass prevents 2x2 coarse depth texels from bleeding light shafts across fish edges
+    // while avoiding 4x DPR=2 depth/raymarch fragment blowup.
     this.depthTarget = new THREE.WebGLRenderTarget(this.width, this.height, {
       minFilter: THREE.NearestFilter,
       magFilter: THREE.NearestFilter,
@@ -344,9 +356,18 @@ export class RaymarchedShaftPass {
     this.copyScene.add(copyQuad)
   }
 
+  private computeDepthSize(width: number, height: number): [number, number] {
+    const w = Math.max(1, Math.floor(width))
+    const h = Math.max(1, Math.floor(height))
+    if (w <= this.maxDepthWidth) return [w, h]
+    const scale = this.maxDepthWidth / w
+    return [this.maxDepthWidth, Math.max(1, Math.round(h * scale))]
+  }
+
   setSize(width: number, height: number): void {
-    this.width = Math.max(1, width)
-    this.height = Math.max(1, height)
+    const [dw, dh] = this.computeDepthSize(width, height)
+    this.width = dw
+    this.height = dh
     const sw = Math.max(1, Math.floor(this.width * this.renderScale))
     const sh = Math.max(1, Math.floor(this.height * this.renderScale))
     this.depthTarget.setSize(this.width, this.height)
@@ -391,11 +412,23 @@ export class RaymarchedShaftPass {
     })
     const previousOverride = scene.overrideMaterial
     const previousTarget = this.renderer.getRenderTarget()
+    const shadowMap = (this.renderer as { shadowMap?: { autoUpdate: boolean; needsUpdate: boolean } }).shadowMap
+    const previousShadowAutoUpdate = shadowMap?.autoUpdate ?? false
+    const previousShadowNeedsUpdate = shadowMap?.needsUpdate ?? false
     try {
+      // Never trigger a duplicate 2048x2048 VSM shadow map render during the depth-only pre-pass (AQ-118).
+      if (shadowMap) {
+        shadowMap.autoUpdate = false
+        shadowMap.needsUpdate = false
+      }
       scene.overrideMaterial = this.depthMaterial
       this.renderer.setRenderTarget(this.depthTarget)
       this.renderer.render(scene, camera)
     } finally {
+      if (shadowMap) {
+        shadowMap.autoUpdate = previousShadowAutoUpdate
+        shadowMap.needsUpdate = previousShadowNeedsUpdate
+      }
       this.renderer.setRenderTarget(previousTarget)
       scene.overrideMaterial = previousOverride
       for (const object of hidden) object.visible = true
@@ -419,6 +452,13 @@ export class RaymarchedShaftPass {
     } finally {
       this.renderer.setRenderTarget(previousTarget)
       this.renderer.autoClear = autoClear
+    }
+  }
+
+  getBufferSizes(): { depth: [number, number]; shaft: [number, number] } {
+    return {
+      depth: [this.depthTarget.width, this.depthTarget.height],
+      shaft: [this.shaftTarget.width, this.shaftTarget.height],
     }
   }
 

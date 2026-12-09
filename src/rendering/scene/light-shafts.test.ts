@@ -204,5 +204,34 @@ describe('raymarched shaft beam pattern (AQ-98 / AQ-86)', () => {
     expect(translucentFin.visible).toBe(true)
     pass.dispose()
   })
+
+  it('suppresses duplicate shadow map updates, disables colorWrite, and caps DPR=2 depth/shaft buffers (AQ-118)', () => {
+    const shadowMap = { autoUpdate: true, needsUpdate: true }
+    let seenShadowState: { autoUpdate: boolean; needsUpdate: boolean; colorWrite: boolean } | undefined
+    const scene = new THREE.Scene()
+    const fakeRenderer = {
+      shadowMap,
+      getDrawingBufferSize: (v: THREE.Vector2) => v.set(2880, 1800),
+      getRenderTarget: () => null,
+      setRenderTarget: () => {},
+      render: () => {
+        seenShadowState = {
+          autoUpdate: shadowMap.autoUpdate,
+          needsUpdate: shadowMap.needsUpdate,
+          colorWrite: (scene.overrideMaterial as THREE.Material).colorWrite,
+        }
+      },
+    } as unknown as THREE.WebGLRenderer
+
+    const pass = new RaymarchedShaftPass(fakeRenderer)
+    expect(pass.getBufferSizes()).toEqual({ depth: [1440, 900], shaft: [720, 450] })
+    pass.setSize(2880, 1800)
+    expect(pass.getBufferSizes()).toEqual({ depth: [1440, 900], shaft: [720, 450] })
+    pass.renderDepth(scene, new THREE.PerspectiveCamera())
+    expect(seenShadowState).toEqual({ autoUpdate: false, needsUpdate: false, colorWrite: false })
+    expect(shadowMap.autoUpdate).toBe(true)
+    expect(shadowMap.needsUpdate).toBe(true)
+    pass.dispose()
+  })
 })
 

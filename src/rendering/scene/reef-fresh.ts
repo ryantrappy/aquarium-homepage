@@ -534,11 +534,18 @@ export function assembleReefFreshScene(options: {
     const coralClone = cloneObjectWithUniqueMaterials(source)
     ownedMaterials.push(...coralClone.ownedMaterials)
     const isHostAnemone = entry.id === REEF_FRESH_HOST_ANEMONE_ID
+    // Tall projecting SPS corals (Acropora, Montipora plates) cast distinct overhang shadows
+    // and occlude mid-water god rays. Low rock/sand-hugging polyps (zoanthids, cushions, clam,
+    // low LPS/tentacle beds) sit directly over live rock/sand that already casts the shadow
+    // and writes depth, so excluding their ~1.7M micro-polyp triangles from VSM & shaft depth
+    // pre-passes keeps shadows/occlusion visually identical while cutting depth/shadow load (AQ-118).
+    const isTallShadowCaster = entry.id.includes('acropora') || entry.id.includes('montipora') || entry.id.includes('smallbranching')
 
     coralClone.root.traverse(node => {
       if (!(node instanceof THREE.Mesh)) return
-      node.castShadow = true
+      node.castShadow = isTallShadowCaster
       node.receiveShadow = true
+      if (!isTallShadowCaster) node.userData.shaftNonOccluder = true
       // Enable tight local-box collision bounds in reef-mesh-navigation.ts so sphere cubes
       // never encroach on the carved eel cave mouth or central arch swim-through tunnel!
       node.userData.reefFreshTightBounds = true
@@ -590,8 +597,9 @@ export function assembleReefFreshScene(options: {
       if (!(node instanceof THREE.Mesh)) return
       node.name = 'reef_fresh_rubble'
       node.userData.reefPrimitive = { id: 'reef_fresh_rubble', role: 'rubble' }
-      node.castShadow = true
+      node.castShadow = false
       node.receiveShadow = true
+      node.userData.shaftNonOccluder = true
       for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
         if (mat instanceof THREE.MeshStandardMaterial) {
           mat.roughness = Math.max(mat.roughness, 0.74)

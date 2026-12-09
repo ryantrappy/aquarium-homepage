@@ -147,7 +147,31 @@ const modelUrls: Record<string, string> = {
 }
 export type SceneStatus = 'loading' | 'ready' | 'failed'
 export type AquariumController = { update(services: ServiceConfig[], paused: boolean, configurationReady?: boolean): void; activate(id: string): void; serviceAt(x: number, y: number): string | undefined; canActivate(id: string, x?: number, y?: number): boolean; dispose(): void; zoomIn(): boolean; zoomOut(): boolean; zoomToFocalArea(id: FocalAreaId): boolean; resetZoom(): boolean; isZoomed(): boolean; getCameraZoom(): CameraZoomState; focusServiceFish?(id: string): boolean; getFocusedServiceId?(): string | undefined }
-declare global { interface Window { __AQUARIUM_LOOKDEV__?: LookDevBridge } }
+declare global {
+  interface Window {
+    __AQUARIUM_LOOKDEV__?: LookDevBridge
+    __AQUARIUM_PERF__?: {
+      reefQuality: string
+      qualityTier: string
+      shaftMode: string
+      pixelRatio: number
+      drawingBuffer: [number, number]
+      depthBuffer: [number, number]
+      shaftBuffer: [number, number]
+      frames: number
+      meanFrameIntervalMs: number
+      meanSimMs: number
+      meanDepthPrepassMs: number
+      meanMainRenderMs: number
+      meanShaftPassMs: number
+      meanTotalRenderMs: number
+      shadowUpdateRate: number
+      drawCalls: number
+      triangles: number
+      reset(): void
+    }
+  }
+}
 type ReefLayout = 'reef-fresh' | 'nsa' | 'legacy-wide' | 'legacy-narrow'
 
 type Inhabitant = { service: ServiceConfig; root: THREE.Group; motion: SwimmingFish; clipPlayer?: FishClipPlayer; turningRig?: FishTurningRig; flex?: FishFlexBinding; anchor?: HTMLAnchorElement; visible: boolean; fallback: boolean; releasedFocus: boolean; artwork?: THREE.Mesh; artworkUnavailable?: boolean; schoolmate: boolean; lod: FishLod; lodModel?: THREE.Object3D; headBone?: THREE.Bone }
@@ -179,17 +203,25 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   const reefOverride = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('reef') : null
   const reefQuality = resolveReefFreshQuality(typeof window !== 'undefined' ? window.location.search : undefined)
   const elevatedReefQuality = reefQuality !== 'standard'
+  // ?reefQuality=max keeps full 2x Retina DPR; ?reefQuality=medium/high uses 1.5x (44% fewer main-pass
+  // fragments while preserving crisp Retina detail and 4K/zero-decimation assets, AQ-118).
+  const elevatedPixelRatioCap = reefQuality === 'max' ? 2 : QUALITY_TIERS.high.pixelRatioCap
   function reefLayoutForWidth(width: number): ReefLayout {
     if (reefOverride === 'nsa') return 'nsa'
     if (reefOverride === 'legacy') return width < 600 ? 'legacy-narrow' : 'legacy-wide'
     return 'reef-fresh'
   }
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(lookDevConfig ? 1 : Math.min(devicePixelRatio, elevatedReefQuality ? 2 : 1.5))
+  renderer.setPixelRatio(lookDevConfig ? 1 : Math.min(devicePixelRatio, elevatedReefQuality ? elevatedPixelRatioCap : 1.5))
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.06
   renderer.shadowMap.enabled = true
+  // Explicit VSM shadow cadence (AQ-118): the 72k-tri rock and 19 coral colonies are static,
+  // and fish cast soft VSM-blurred penumbras. Driving needsUpdate explicitly avoids redundant
+  // 2048x2048 shadow + blur passes every frame while refreshing immediately on reef/layout/pause changes.
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
   // AQ-70.4 AC #3: Variance Shadow Maps for soft reef-fixture penumbras.
   // A reef LED fixture is a wide multi-emitter source, not a single sun:
   // VSM blurs the shadow map (radius + blurSamples) so sand/rock shadows
@@ -830,6 +862,61 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // non-occluders are wired in render() where the pass is created.
   let shaftPass: RaymarchedShaftPass | null = null
   let shaftPassFailed = false
+  let shadowFrameCounter = 0
+  let shadowRefreshRequired = true
+  const shadowRefreshCadence = elevatedReefQuality ? 4 : 3
+  const devPerf = import.meta.env.DEV ? {
+    frames: 0,
+    intervalCount: 0,
+    intervalSumMs: 0,
+    simSumMs: 0,
+    depthSumMs: 0,
+    mainSumMs: 0,
+    shaftSumMs: 0,
+    shadowUpdates: 0,
+    lastShaftMode: 'plane',
+    lastDrawCalls: 0,
+    lastTriangles: 0,
+    lastPublishMs: 0,
+    windowFrames: 0,
+    windowIntervalCount: 0,
+    windowIntervalSumMs: 0,
+    windowSimSumMs: 0,
+    windowPhysicsSumMs: 0,
+    windowLabelsSumMs: 0,
+    windowDepthSumMs: 0,
+    windowMainSumMs: 0,
+    windowShaftSumMs: 0,
+    windowShadowUpdates: 0,
+  } : null
+  const devPerfHandle: NonNullable<Window['__AQUARIUM_PERF__']> | undefined = devPerf && typeof window !== 'undefined' ? {
+    get reefQuality() { return reefQuality },
+    get qualityTier() { return qualityTier },
+    get shaftMode() { return devPerf.lastShaftMode },
+    get pixelRatio() { return typeof renderer.getPixelRatio === 'function' ? renderer.getPixelRatio() : 1 },
+    get drawingBuffer(): [number, number] {
+      const s = typeof renderer.getDrawingBufferSize === 'function' ? renderer.getDrawingBufferSize(new THREE.Vector2()) : new THREE.Vector2(width, height)
+      return [s.x, s.y]
+    },
+    get depthBuffer(): [number, number] { return shaftPass ? shaftPass.getBufferSizes().depth : [0, 0] },
+    get shaftBuffer(): [number, number] { return shaftPass ? shaftPass.getBufferSizes().shaft : [0, 0] },
+    get frames() { return devPerf.frames },
+    get meanFrameIntervalMs() { return devPerf.intervalCount ? devPerf.intervalSumMs / devPerf.intervalCount : 0 },
+    get meanSimMs() { return devPerf.frames ? devPerf.simSumMs / devPerf.frames : 0 },
+    get meanDepthPrepassMs() { return devPerf.frames ? devPerf.depthSumMs / devPerf.frames : 0 },
+    get meanMainRenderMs() { return devPerf.frames ? devPerf.mainSumMs / devPerf.frames : 0 },
+    get meanShaftPassMs() { return devPerf.frames ? devPerf.shaftSumMs / devPerf.frames : 0 },
+    get meanTotalRenderMs() { return devPerf.frames ? (devPerf.depthSumMs + devPerf.mainSumMs + devPerf.shaftSumMs) / devPerf.frames : 0 },
+    get shadowUpdateRate() { return devPerf.frames ? devPerf.shadowUpdates / devPerf.frames : 0 },
+    get drawCalls() { return devPerf.lastDrawCalls },
+    get triangles() { return devPerf.lastTriangles },
+    reset() {
+      devPerf.frames = 0; devPerf.intervalCount = 0; devPerf.intervalSumMs = 0
+      devPerf.simSumMs = 0; devPerf.depthSumMs = 0; devPerf.mainSumMs = 0
+      devPerf.shaftSumMs = 0; devPerf.shadowUpdates = 0
+    },
+  } : undefined
+  if (devPerfHandle && typeof window !== 'undefined') window.__AQUARIUM_PERF__ = devPerfHandle
   const qualityController = new AdaptiveQualityController()
   // AQ-76 lazy-load queue state lives with the other scene state (not beside
   // initialize): resize() -> render() can pump the queue during setup, before
@@ -838,7 +925,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let lazyActiveLoads = 0
   const ray = new THREE.Raycaster(), projected = new THREE.Vector3(), sample = new THREE.Vector3(), hitMeshes: THREE.Object3D[] = []
   const reefMeshes: THREE.Object3D[] = []
+  let reefMeshTriangleCount = 0
   const fishMeshes: THREE.Object3D[] = []
+  const visibilitySampleWorld = new THREE.Vector3()
+  const visibilityRayEnd = new THREE.Vector3()
   // Meshes belonging to no-service ambient schoolmates (sailfin, chromis,
   // anthias). They sit in hitMeshes as occluders for click picking, but
   // they must never hide a service fish's label: they carry no serviceId,
@@ -869,23 +959,39 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const linkPoint = fishLinkPoint(item)
     let visible = artworkUnavailable && Boolean(projectFishLinkBounds(linkPoint, camera, width, height, fishRenderLength(item.service.fishId), projected))
     const visibilitySamples = item.headBone ? [[0, 0]] : [[0, 0], [0, .31], [0, -.31], [.13, 0], [-.13, 0]]
-    if (!visible && !artworkUnavailable) for (const [localY, localZ] of visibilitySamples) {
-      if (item.headBone) sample.copy(linkPoint)
-      else sample.set(item.fallback ? localZ! : 0, localY!, item.fallback ? 0 : localZ!).applyMatrix4(item.root.matrixWorld)
-      const distToFish = camera.position.distanceTo(sample)
-      sample.project(camera)
-      if (!Number.isFinite(sample.x) || !Number.isFinite(sample.y) || !Number.isFinite(sample.z) || Math.abs(sample.x) > .96 || Math.abs(sample.y) > .94 || sample.z < -1 || sample.z > 1) continue
-      // Occlusion check against reef/sand: test whether rock or sand sits between
-      // the camera and this point on the fish. By setting ray.far = distToFish - 0.05,
-      // Three.js bounding-sphere checks instantly skip all background reef/sand
-      // geometry when the fish is swimming in open water in front of the reef.
-      ndcSample.set(sample.x, sample.y)
-      ray.setFromCamera(ndcSample, camera)
-      ray.far = distToFish - 0.05
-      const occluders = ray.intersectObjects(reefMeshes, false)
-      const occludedByRock = Boolean(nearestVisibleIntersection(occluders, spriteMasks))
-      ray.far = Infinity
-      if (!occludedByRock) { visible = true; break }
+    if (!visible && !artworkUnavailable) {
+      const bvhQuery = reefMeshTriangleCount > 5000 ? habitat.meshNavigation?.queryCapsule : undefined
+      for (const [localY, localZ] of visibilitySamples) {
+        if (item.headBone) sample.copy(linkPoint)
+        else sample.set(item.fallback ? localZ! : 0, localY!, item.fallback ? 0 : localZ!).applyMatrix4(item.root.matrixWorld)
+        visibilitySampleWorld.copy(sample)
+        const distToFish = camera.position.distanceTo(sample)
+        sample.project(camera)
+        if (!Number.isFinite(sample.x) || !Number.isFinite(sample.y) || !Number.isFinite(sample.z) || Math.abs(sample.x) > .96 || Math.abs(sample.y) > .94 || sample.z < -1 || sample.z > 1) continue
+        // Occlusion check against reef/sand: when the live rock BVH is built (>5k tris),
+        // use an O(log N) hairline capsule ray query instead of brute-forcing ~92k rock/rubble
+        // triangles per sample via Three.js Raycaster (AQ-118).
+        let occludedByRock = false
+        if (bvhQuery && distToFish > 0.12) {
+          const t = (distToFish - 0.08) / distToFish
+          visibilityRayEnd.lerpVectors(camera.position, visibilitySampleWorld, t)
+          const res = bvhQuery(
+            { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+            { x: visibilityRayEnd.x, y: visibilityRayEnd.y, z: visibilityRayEnd.z },
+            0.002,
+            { maxNodeVisits: 2048, maxTriangleTests: 4096 },
+          )
+          occludedByRock = res.status === 'blocked'
+        } else {
+          ndcSample.set(sample.x, sample.y)
+          ray.setFromCamera(ndcSample, camera)
+          ray.far = distToFish - 0.05
+          const occluders = ray.intersectObjects(reefMeshes, false)
+          occludedByRock = Boolean(nearestVisibleIntersection(occluders, spriteMasks))
+          ray.far = Infinity
+        }
+        if (!occludedByRock) { visible = true; break }
+      }
     }
     item.visible = visible
     if (item.anchor) {
@@ -971,6 +1077,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     habitat.meshNavigation = undefined
     readyMeshIslandIds = new Set()
     particleBuffersDirty = true
+    shadowRefreshRequired = true
     authoredReefPlacements.splice(0).forEach(disposeCenterArchMaterials)
     if (rubbleTalusPlacement) { disposeRubbleTalusMaterials(rubbleTalusPlacement); rubbleTalusPlacement = undefined }
     if (reefFreshAssembly) { reefFreshAssembly.dispose(); reefFreshAssembly = undefined }
@@ -1424,12 +1531,15 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   function rebuildHitMeshes() {
     hitMeshes.length = 0
     reefMeshes.length = 0
+    reefMeshTriangleCount = 0
     fishMeshes.length = 0
     ambientMeshes.clear()
     reefs.forEach(reef => reef.traverse(object => {
       if (!(object instanceof THREE.Mesh)) return
       if (object.userData.reefFreshTightBounds) return
       reefMeshes.push(object)
+      const g = object.geometry
+      reefMeshTriangleCount += g.index ? g.index.count / 3 : (g.getAttribute('position')?.count ?? 0) / 3
     }))
     reefMeshes.push(sand)
     fish.forEach(item => item.root.traverse(object => { if (object instanceof THREE.Mesh) fishMeshes.push(object) }))
@@ -1608,10 +1718,38 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     return true
   }
   function rebuildFish(): boolean | undefined { removeFish(); return reconcileFish() }
+  let cachedUiObstacles: Array<{ id: string; body: LabelRect }> = []
+  let uiObstaclesDirty = true
+  function refreshUiObstacles() {
+    const next: Array<{ id: string; body: LabelRect }> = []
+    const hostEl = overlay.parentElement
+    if (hostEl && typeof hostEl.querySelectorAll === 'function') {
+      const hostRect = hostEl.getBoundingClientRect()
+      if (hostRect.width > 0 && hostRect.height > 0) {
+        hostEl.querySelectorAll<HTMLElement>('.aquarium-zoom-controls, .fps-counter-badge').forEach((el, idx) => {
+          const r = el.getBoundingClientRect()
+          if (r.width > 0 && r.height > 0) {
+            next.push({
+              id: `__ui_chrome_${idx}`,
+              body: {
+                x: r.left - hostRect.left - 4,
+                y: r.top - hostRect.top - 4,
+                width: r.width + 8,
+                height: r.height + 8,
+              },
+            })
+          }
+        })
+      }
+    }
+    cachedUiObstacles = next
+    uiObstaclesDirty = false
+  }
   function positionLabels(force = false) {
-    // Read intrinsic caption sizes together before any position writes. The
-    // visible body and the padded44px native link are separate rectangles.
+    // Read all DOM metrics (caption sizes + HUD chrome bounds) BEFORE any style writes
+    // to avoid forced synchronous layout reflow every animation frame (AQ-118).
     camera.updateMatrixWorld(true)
+    if (force || uiObstaclesDirty) refreshUiObstacles()
     const bodies = new Map<Inhabitant, LabelRect>()
     for (const item of [...fish, ...schoolmates]) {
       if (isInvertebrateSpecies(item.service.fishId) && !item.fallback) {
@@ -1678,29 +1816,6 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     // offsets from its measured initial rectangle; native link bounds stay
     // independent of every caption placement and suppression decision.
     if (placedLabels.length >= 1) {
-      // Reserve live bottom HUD chrome (zoom bar + FPS counter badge) so bottom-sand
-      // inhabitant labels lift cleanly above or beside them in 402x874 & 1440x900 (AQ-117).
-      const uiObstacles: Array<{ id: string; body: LabelRect }> = []
-      const hostEl = overlay.parentElement
-      if (hostEl && typeof hostEl.querySelectorAll === 'function') {
-        const hostRect = hostEl.getBoundingClientRect()
-        if (hostRect.width > 0 && hostRect.height > 0) {
-          hostEl.querySelectorAll<HTMLElement>('.aquarium-zoom-controls, .fps-counter-badge').forEach((el, idx) => {
-            const r = el.getBoundingClientRect()
-            if (r.width > 0 && r.height > 0) {
-              uiObstacles.push({
-                id: `__ui_chrome_${idx}`,
-                body: {
-                  x: r.left - hostRect.left - 4,
-                  y: r.top - hostRect.top - 4,
-                  width: r.width + 8,
-                  height: r.height + 8,
-                },
-              })
-            }
-          })
-        }
-      }
       const resolved = resolveLabelDeconflicts(
         placedLabels.map(entry => ({
           id: entry.id,
@@ -1712,7 +1827,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         { width, height },
         // Also reserve bodies whose native origin projection is unavailable
         // (for example a near-plane crossing), ambient fish with no link, and HUD chrome.
-        [...[...bodies].map(([item, body]) => ({ id: item.service.id, body })), ...uiObstacles],
+        [...[...bodies].map(([item, body]) => ({ id: item.service.id, body })), ...cachedUiObstacles],
       )
       for (const result of resolved) {
         const entry = placedLabels.find(candidate => candidate.id === result.id)
@@ -1734,6 +1849,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   }
   function render(steps: number, forceLabels = false) {
     if (disposed || failed) return
+    const frameStartMs = devPerf ? performance.now() : 0
     const habitatStopped = paused || document.hidden
     const reducedMotion = Boolean(reducedMotionQuery?.matches)
     if (lookDevConfig) applyLookDevPresentation()
@@ -1832,6 +1948,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     for (const controller of reefControllers) {
       controller.update(sceneTime, environmentStopped, environmentReducedMotion)
     }
+    const physicsT0 = devPerf ? performance.now() : 0
     for (let step = 0; step < steps; step++) {
       // School steering needs one pre-move peer snapshot per frame (AQ-41),
       // so the whole school — service fish and visual-only schoolmates — is
@@ -1892,11 +2009,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     }
     labelClock += steps * SIMULATION_STEP_SECONDS
     const refreshLabels = forceLabels || labelClock > .24
+    const labelsT0 = devPerf ? performance.now() : 0
+    const physicsMs = devPerf ? Math.max(0, labelsT0 - physicsT0) : 0
     if (refreshLabels) {
       evaluateFishLod()
       pumpLazyLoads()
     }
     positionLabels(refreshLabels)
+    const labelsMs = devPerf ? Math.max(0, performance.now() - labelsT0) : 0
     // Apply capture-only suppression after normal occlusion/focus exposure,
     // which writes the same visibility property during label placement.
     if (lookDevConfig && !lookDevConfig.labelsVisible) {
@@ -1911,9 +2031,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     // Construction is lazy and failure is a fallback, never a scene
     // failure: if the pass cannot be built or a render throws, it is
     // disposed and the upgraded shaft plane takes over.
-    const renderStartedAt = lookDevConfig ? performance.now() : 0
-    const previousInfoAutoReset = renderer.info.autoReset
-    if (lookDevConfig) { renderer.info.reset(); renderer.info.autoReset = false }
+    const renderStartedAt = (lookDevConfig || devPerf) ? performance.now() : 0
+    if (devPerf) devPerf.simSumMs += Math.max(0, renderStartedAt - frameStartMs)
+    const previousInfoAutoReset = renderer.info?.autoReset ?? true
+    if ((lookDevConfig || devPerf) && renderer.info) { renderer.info.reset?.(); renderer.info.autoReset = false }
     // Reflections are a full-tank depth cue. Keep zoom/inspection clear and
     // avoid reflected scene renders on every frame of a tracking camera.
     const reflectOverview = lookDevConfig
@@ -1921,6 +2042,16 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       : isOverviewZoomState(cameraZoomCurrent) && isOverviewZoomState(cameraZoomDesired)
     // Hold the reflection cache at the current phase when motion stops.
     glassEnclosure.update(sceneTime, reflectOverview ? qualityTier : 'low', loadedAssets.size * 1000 + meshNavigationGeneration)
+    let depthPassMs = 0
+    let mainPassMs = 0
+    let shaftPassMs = 0
+    const shouldRefreshShadows = Boolean(
+      renderer.shadowMap.enabled
+      && keyLight.castShadow
+      && (shadowRefreshRequired || lookDevConfig || forceLabels || steps === 0 || (shadowFrameCounter % shadowRefreshCadence === 0)),
+    )
+    shadowFrameCounter++
+    const shadowWillUpdate = shouldRefreshShadows
     try {
     if (shaftMode === 'raymarch' && !shaftPassFailed) {
       if (!shaftPass) {
@@ -1938,6 +2069,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       }
       if (shaftPass) {
         shaftPass.update(sceneTime, camera, environmentStopped, environmentReducedMotion)
+        const depthT0 = devPerf ? performance.now() : 0
         try {
           shaftPass.renderDepth(scene, camera)
         } catch (error) {
@@ -1947,10 +2079,18 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           shaftPass = null
           shaftPlane.visible = true
         }
+        if (devPerf) depthPassMs = Math.max(0, performance.now() - depthT0)
       }
     }
+    if (shouldRefreshShadows) {
+      renderer.shadowMap.needsUpdate = true
+      shadowRefreshRequired = false
+    }
+    const mainT0 = devPerf ? performance.now() : 0
     renderer.render(scene, camera)
+    if (devPerf) mainPassMs = Math.max(0, performance.now() - mainT0)
     if (shaftMode === 'raymarch' && shaftPass) {
+      const shaftT0 = devPerf ? performance.now() : 0
       try {
         shaftPass.renderShafts()
       } catch (error) {
@@ -1960,9 +2100,61 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         shaftPass = null
         shaftPlane.visible = true
       }
+      if (devPerf) shaftPassMs = Math.max(0, performance.now() - shaftT0)
     }
     } finally {
-      if (lookDevConfig) renderer.info.autoReset = previousInfoAutoReset
+      if (devPerf) {
+        const simMs = Math.max(0, renderStartedAt - frameStartMs)
+        devPerf.frames++
+        devPerf.depthSumMs += depthPassMs
+        devPerf.mainSumMs += mainPassMs
+        devPerf.shaftSumMs += shaftPassMs
+        if (shadowWillUpdate) devPerf.shadowUpdates++
+        devPerf.windowFrames++
+        devPerf.windowSimSumMs += simMs
+        devPerf.windowPhysicsSumMs += physicsMs
+        devPerf.windowLabelsSumMs += labelsMs
+        devPerf.windowDepthSumMs += depthPassMs
+        devPerf.windowMainSumMs += mainPassMs
+        devPerf.windowShaftSumMs += shaftPassMs
+        if (shadowWillUpdate) devPerf.windowShadowUpdates++
+        devPerf.lastShaftMode = shaftMode
+        devPerf.lastDrawCalls = renderer.info?.render?.calls ?? 0
+        devPerf.lastTriangles = renderer.info?.render?.triangles ?? 0
+        const nowMs = performance.now()
+        if (canvas?.dataset && nowMs - devPerf.lastPublishMs >= 1000 && devPerf.windowFrames >= 4) {
+          const wf = devPerf.windowFrames
+          const buf = typeof renderer.getDrawingBufferSize === 'function' ? renderer.getDrawingBufferSize(new THREE.Vector2()) : new THREE.Vector2(width, height)
+          const sb = shaftPass ? shaftPass.getBufferSizes() : { depth: [0, 0], shaft: [0, 0] }
+          canvas.dataset.aquariumPerf = JSON.stringify({
+            reefQuality,
+            qualityTier,
+            shaftMode,
+            pixelRatio: typeof renderer.getPixelRatio === 'function' ? renderer.getPixelRatio() : 1,
+            drawingBuffer: [buf.x, buf.y],
+            depthBuffer: sb.depth,
+            shaftBuffer: sb.shaft,
+            windowFrames: wf,
+            frameIntervalMs: +(devPerf.windowIntervalCount ? devPerf.windowIntervalSumMs / devPerf.windowIntervalCount : 0).toFixed(2),
+            simMs: +(devPerf.windowSimSumMs / wf).toFixed(2),
+            physicsMs: +(devPerf.windowPhysicsSumMs / wf).toFixed(2),
+            labelsMs: +(devPerf.windowLabelsSumMs / wf).toFixed(2),
+            depthPrepassMs: +(devPerf.windowDepthSumMs / wf).toFixed(2),
+            mainRenderMs: +(devPerf.windowMainSumMs / wf).toFixed(2),
+            shaftPassMs: +(devPerf.windowShaftSumMs / wf).toFixed(2),
+            totalCpuRenderMs: +((devPerf.windowDepthSumMs + devPerf.windowMainSumMs + devPerf.windowShaftSumMs) / wf).toFixed(2),
+            shadowUpdateRate: +(devPerf.windowShadowUpdates / wf).toFixed(2),
+            drawCalls: devPerf.lastDrawCalls,
+            triangles: devPerf.lastTriangles,
+          })
+          devPerf.lastPublishMs = nowMs
+          devPerf.windowFrames = 0; devPerf.windowIntervalCount = 0; devPerf.windowIntervalSumMs = 0
+          devPerf.windowSimSumMs = 0; devPerf.windowPhysicsSumMs = 0; devPerf.windowLabelsSumMs = 0
+          devPerf.windowDepthSumMs = 0; devPerf.windowMainSumMs = 0
+          devPerf.windowShaftSumMs = 0; devPerf.windowShadowUpdates = 0
+        }
+      }
+      if ((lookDevConfig || devPerf) && renderer.info) renderer.info.autoReset = previousInfoAutoReset
     }
     if (lookDevConfig) {
       const elapsedMs = Math.max(0, performance.now() - renderStartedAt)
@@ -1991,11 +2183,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // cap and shadow toggle, then re-apply the stored size via resize().
   let lastTickTimestamp: number | undefined
   function applyQualityTier(tier: QualityTier) {
-    // When the user explicitly opted into ?reefQuality=medium|high|max, stay locked on High with Retina DPR cap.
+    // When the user explicitly opted into ?reefQuality=medium|high|max, stay locked on High
+    // (1.5x Retina DPR for medium/high, full 2x DPR for max).
     if (elevatedReefQuality) {
       qualityTier = 'high'
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+      renderer.setPixelRatio(Math.min(devicePixelRatio, elevatedPixelRatioCap))
       keyLight.castShadow = true
+      shadowRefreshRequired = true
       resize()
       return
     }
@@ -2003,6 +2197,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const spec = QUALITY_TIERS[tier]
     renderer.setPixelRatio(Math.min(devicePixelRatio, spec.pixelRatioCap))
     keyLight.castShadow = spec.shadows
+    shadowRefreshRequired = true
     resize()
   }
   // Debug FPS counter (AQ-83 AC #2/#4): a read-only observer of the same
@@ -2025,6 +2220,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const excluded = document.hidden || paused || Boolean(reducedMotionQuery?.matches)
       qualityController.recordFrameInterval(intervalMs, now, excluded)
       frameRateSampler.record(intervalMs, excluded)
+      if (devPerf && !excluded) {
+        devPerf.intervalCount++
+        devPerf.intervalSumMs += intervalMs
+        devPerf.windowIntervalCount++
+        devPerf.windowIntervalSumMs += intervalMs
+      }
       if (onFrameRate && now - lastFrameRatePushMs >= FRAME_RATE_PUSH_INTERVAL_MS) {
         lastFrameRatePushMs = now
         onFrameRate(frameRateSampler.sample())
@@ -2057,7 +2258,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const nextWidth = Math.max(1, canvas.parentElement!.clientWidth), nextHeight = Math.max(1, canvas.parentElement!.clientHeight)
     const sizeChanged = width !== nextWidth || height !== nextHeight
     if (lookDevConfig && sizeChanged) { lookDevReady = false; lookDevNeedsStaging = true; lookDevResetTiming() }
-    if (sizeChanged) particleBuffersDirty = true
+    if (sizeChanged) {
+      particleBuffersDirty = true
+    shadowRefreshRequired = true
+      uiObstaclesDirty = true
+      shadowRefreshRequired = true
+    }
     width = nextWidth; height = nextHeight
     camera.aspect = width / height; camera.updateProjectionMatrix(); renderer.setSize(width, height, false)
     if (shaftPass) {
@@ -2592,6 +2798,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (reefFreshAssembly) { reefFreshAssembly.dispose(); reefFreshAssembly = undefined }
       dracoLoader?.dispose()
       if (import.meta.env.DEV && lookDevBridge && window.__AQUARIUM_LOOKDEV__ === lookDevBridge) delete window.__AQUARIUM_LOOKDEV__
+      if (devPerfHandle && typeof window !== 'undefined' && window.__AQUARIUM_PERF__ === devPerfHandle) delete window.__AQUARIUM_PERF__
       removeFish(); waterRadianceProbe.dispose(); loadedAssets.forEach(model => disposeTree(model.scene, environmentMap?.texture)); loadedAssets.clear(); sandBed.dispose(); rear.geometry.dispose(); rear.material.dispose(); hazePlane.geometry.dispose(); hazeMaterial.dispose(); shaftPlane.geometry.dispose(); shaftMaterial.dispose(); waterSurfaceController.dispose(); shaftPass?.dispose(); shaftPass = null; foregroundParticleGeometry.dispose(); foregroundParticleMaterial.dispose(); backgroundParticleGeometry.dispose(); backgroundParticleMaterial.dispose(); bubbleGeometry.dispose(); bubbleMaterial.dispose(); caustics.dispose(); environmentMap?.dispose(); renderer.dispose(); renderer.forceContextLoss()
     },
   }
