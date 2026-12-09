@@ -8,14 +8,14 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.307376,
+        0.316212,
         0.737555,
         1.999999
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
+        "sourceSha256": "c0e7d3e4b38eae7e54e2ecf783e610c2bcb15a3058f46f8c5e7a5d73eba482ee",
         "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
         "attribution": "Original photorealistic 3D rigged and animated fish asset (Pseudocheilinus hexataenia (Six-Line Wrasse)) reconstructed from project-original public/fish/six-line-wrasse.webp with embedded PBR textures."
       }
@@ -41,12 +41,12 @@
   },
   "boundsM": {
     "min": [
-      -0.153688,
+      -0.158106,
       -0.368869,
       -0.999999
     ],
     "max": [
-      0.153688,
+      0.158106,
       0.368686,
       1
     ]
@@ -55,15 +55,15 @@
     {
       "id": "six_line_wrasse_body",
       "role": "fish",
-      "vertexCount": 6190,
+      "vertexCount": 6310,
       "boundsM": {
         "min": [
-          -0.153688,
+          -0.158106,
           -0.368869,
           -0.999999
         ],
         "max": [
-          0.153688,
+          0.158106,
           0.368686,
           1
         ]

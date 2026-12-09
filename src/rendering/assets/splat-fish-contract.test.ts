@@ -82,11 +82,12 @@ describe('self-contained procedural 3D reef fish assets (src/rendering/assets/sp
         expect(['rotation', 'translation', 'scale']).toContain(ch.target.path)
       }
 
-      // Verify every accessor and bufferView is referenced
+      // Verify every accessor and bufferView is referenced across all mesh primitives (body + translucent pectoral fins)
       const usedAccessors = new Set<number>()
-      const prim = doc.meshes[0].primitives[0]
-      for (const accIdx of Object.values(prim.attributes) as number[]) usedAccessors.add(accIdx)
-      usedAccessors.add(prim.indices)
+      for (const prim of doc.meshes[0].primitives) {
+        for (const accIdx of Object.values(prim.attributes) as number[]) usedAccessors.add(accIdx)
+        usedAccessors.add(prim.indices)
+      }
       usedAccessors.add(doc.skins[0].inverseBindMatrices)
       for (const sampler of doc.animations[0].samplers) {
         usedAccessors.add(sampler.input)

@@ -33,6 +33,7 @@ from fish_head_sculpt_common import (  # noqa: E402
     _upsample_bilinear,
     _wire_packed_material,
     clear_scene,
+    remap_pectoral_uvs_to_corner,
 )
 
 SPINE_Z = [1.0, 0.48, 0.12, -0.23, -0.55, -0.78]
@@ -886,11 +887,13 @@ def build_fish_from_rgba_and_export(spec: dict, topdown_rgba: np.ndarray) -> dic
     thickness_res = _upsample_bilinear(thick_192, tex_res)
     pectoral_res = _upsample_bilinear(pect_192, tex_res)
 
+    remap_pectoral_uvs_to_corner(mesh, is_pectoral, species_id)
+
     tex_dir = BLEND_DIR / f"{species_id}-textures"
     base_path, norm_path, orm_path = _generate_768_pbr_maps(
         species_id, tex_dir, base_rgba_res, thickness_res, pectoral_res, u_eye, v_eye, spec
     )
-    _wire_packed_material(mesh_obj, base_path, norm_path, orm_path)
+    _wire_packed_material(mesh_obj, base_path, norm_path, orm_path, is_pectoral=is_pectoral, species_id=species_id)
 
     BLEND_DIR.mkdir(parents=True, exist_ok=True)
     OVERRIDES_DIR.mkdir(parents=True, exist_ok=True)

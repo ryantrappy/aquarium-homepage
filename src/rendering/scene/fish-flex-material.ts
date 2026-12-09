@@ -303,8 +303,16 @@ export function upgradeFishMaterialForPhotorealism(
   if (partRole === 'fin') {
     physical.ior = 1.35
     physical.side = THREE.DoubleSide
-    physical.clearcoat = 0.24
-    physical.clearcoatRoughness = 0.16
+    if (source.transparent) {
+      // Translucent hyaline pectoral/rayed fin sub-primitive: soft backlit sheen, zero depth-buffer blockout
+      physical.transparent = true
+      physical.depthWrite = false
+      physical.clearcoat = 0.14
+      physical.clearcoatRoughness = 0.24
+    } else {
+      physical.clearcoat = 0.24
+      physical.clearcoatRoughness = 0.16
+    }
     physical.iridescence = Number((profile.iridescence * 0.65).toFixed(3))
     physical.iridescenceIOR = profile.iridescenceIOR
     setThicknessRange(profile.iridescenceThicknessRange[0], profile.iridescenceThicknessRange[1])
@@ -541,10 +549,17 @@ export function bindFishFlexToModel(
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     const originalMaterial = mesh.material
     let didUpgradeAny = false
+    let allTranslucentFin = true
     const nextMaterials = materials.map(material => {
-      if (!(material instanceof THREE.MeshStandardMaterial)) return material
+      if (!(material instanceof THREE.MeshStandardMaterial)) {
+        allTranslucentFin = false
+        return material
+      }
       didUpgradeAny = true
       const partRole = classifyFishMaterialPartRole(mesh.name, material.name)
+      if (!(partRole === 'fin' && material.transparent)) {
+        allTranslucentFin = false
+      }
       const cloned = upgradeFishMaterialForPhotorealism(material, speciesId, partRole)
       cloned.customProgramCacheKey = () => FLEX_PROGRAM_CACHE_KEY
       cloned.onBeforeCompile = shader => {
@@ -555,6 +570,10 @@ export function bindFishFlexToModel(
     })
     if (!didUpgradeAny) continue
     mesh.material = Array.isArray(mesh.material) ? nextMaterials : nextMaterials[0]
+    if (allTranslucentFin) {
+      // Prevent translucent hyaline pectoral membranes from casting opaque shadow flaps onto the flank
+      mesh.castShadow = false
+    }
   }
   if (records.length === 0) return undefined
   const boundMeshes = new Set<THREE.Mesh>(records.map(record => record.mesh))

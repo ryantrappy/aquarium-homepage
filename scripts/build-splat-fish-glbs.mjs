@@ -1225,6 +1225,10 @@ function buildSelfContainedContractGlb(spec, meshData, sourceSha256) {
   const accJoints = addAccessor(addBufferView(meshData.joints, 34962), 5121, vertCount, 'VEC4')
   const accWeights = addAccessor(addBufferView(meshData.weights, 34962), 5126, vertCount, 'VEC4')
   const accIdx = addAccessor(addBufferView(meshData.indices, 34963), 5123, meshData.indices.length, 'SCALAR')
+  const hasFinPrim = Boolean(meshData.finIndices && meshData.finIndices.length > 0)
+  const accFinIdx = hasFinPrim
+    ? addAccessor(addBufferView(meshData.finIndices, 34963), 5123, meshData.finIndices.length, 'SCALAR')
+    : null
 
   const bvBasePng = addBufferView(meshData.basePng)
   const bvNormPng = addBufferView(meshData.normPng)
@@ -1312,6 +1316,21 @@ function buildSelfContainedContractGlb(spec, meshData, sourceSha256) {
             indices: accIdx,
             material: 0,
           },
+          ...(hasFinPrim
+            ? [
+                {
+                  attributes: {
+                    POSITION: accPos,
+                    NORMAL: accNorm,
+                    TEXCOORD_0: accUv,
+                    JOINTS_0: accJoints,
+                    WEIGHTS_0: accWeights,
+                  },
+                  indices: accFinIdx,
+                  material: 1,
+                },
+              ]
+            : []),
         ],
       },
     ],
@@ -1328,6 +1347,23 @@ function buildSelfContainedContractGlb(spec, meshData, sourceSha256) {
         normalTexture: { index: 1, scale: meshData.normalScale ?? 0.08 },
         occlusionTexture: { index: 2, strength: 1.0 },
       },
+      ...(hasFinPrim
+        ? [
+            {
+              name: `${spec.id}_pectoral_fin_Mat`,
+              alphaMode: 'BLEND',
+              doubleSided: true,
+              pbrMetallicRoughness: {
+                baseColorTexture: { index: 0 },
+                metallicRoughnessTexture: { index: 2 },
+                metallicFactor: 0.0,
+                roughnessFactor: 1.0,
+              },
+              normalTexture: { index: 1, scale: Math.min(0.72, meshData.normalScale ?? 0.72) },
+              occlusionTexture: { index: 2, strength: 1.0 },
+            },
+          ]
+        : []),
     ],
     textures: [
       { sampler: 0, source: 0 },
@@ -1411,7 +1447,7 @@ function buildSelfContainedContractGlb(spec, meshData, sourceSha256) {
     inspectionRecord,
     dimensionsM,
     vertCount,
-    triCount: meshData.indices.length / 3,
+    triCount: (meshData.indices.length + (meshData.finIndices?.length ?? 0)) / 3,
     joints: jointSpecs.map(j => j.name),
     animations: [spec.clipName],
     primitiveId,
@@ -1433,7 +1469,8 @@ function loadManualOverrideGlb(spec, overrideGlbPath, proceduralMeshData, source
   const binChunkLen = rawBuf.readUInt32LE(binHeaderOffset)
   const binBuf = rawBuf.subarray(binHeaderOffset + 8, binHeaderOffset + 8 + binChunkLen)
 
-  const prim = doc.meshes?.[0]?.primitives?.[0]
+  const prims = doc.meshes?.[0]?.primitives ?? []
+  const prim = prims[0]
   if (!prim) {
     throw new Error(`Manual override GLB contains no mesh primitive: ${overrideGlbPath}`)
   }
@@ -1506,12 +1543,73 @@ function loadManualOverrideGlb(spec, overrideGlbPath, proceduralMeshData, source
     return Buffer.from(binBuf.subarray(bv.byteOffset ?? 0, (bv.byteOffset ?? 0) + bv.byteLength))
   }
 
-  const positions = readFloatAccessor(prim.attributes.POSITION, 3) ?? proceduralMeshData.positions
-  const normals = readFloatAccessor(prim.attributes.NORMAL, 3) ?? proceduralMeshData.normals
-  const uvs = readFloatAccessor(prim.attributes.TEXCOORD_0, 2) ?? proceduralMeshData.uvs
-  const joints = readJointsAccessor(prim.attributes.JOINTS_0) ?? proceduralMeshData.joints
-  const weights = readFloatAccessor(prim.attributes.WEIGHTS_0, 4) ?? proceduralMeshData.weights
-  const indices = readIndicesAccessor(prim.indices) ?? proceduralMeshData.indices
+  let positions, normals, uvs, joints, weights, indices, finIndices = null
+  if (prims.length === 1) {
+    positions = readFloatAccessor(prim.attributes.POSITION, 3) ?? proceduralMeshData.positions
+    normals = readFloatAccessor(prim.attributes.NORMAL, 3) ?? proceduralMeshData.normals
+    uvs = readFloatAccessor(prim.attributes.TEXCOORD_0, 2) ?? proceduralMeshData.uvs
+    joints = readJointsAccessor(prim.attributes.JOINTS_0) ?? proceduralMeshData.joints
+    weights = readFloatAccessor(prim.attributes.WEIGHTS_0, 4) ?? proceduralMeshData.weights
+    indices = readIndicesAccessor(prim.indices) ?? proceduralMeshData.indices
+  } else {
+    const posChunks = []
+    const normChunks = []
+    const uvChunks = []
+    const jointChunks = []
+    const weightChunks = []
+    const bodyIdxList = []
+    const finIdxList = []
+    let vOffset = 0
+    for (const p of prims) {
+      const pPos = readFloatAccessor(p.attributes.POSITION, 3)
+      const pNorm = readFloatAccessor(p.attributes.NORMAL, 3)
+      const pUv = readFloatAccessor(p.attributes.TEXCOORD_0, 2)
+      const pJoints = readJointsAccessor(p.attributes.JOINTS_0)
+      const pWeights = readFloatAccessor(p.attributes.WEIGHTS_0, 4)
+      const pIdx = readIndicesAccessor(p.indices)
+      if (!pPos || !pNorm || !pUv || !pJoints || !pWeights || !pIdx) continue
+      posChunks.push(pPos)
+      normChunks.push(pNorm)
+      uvChunks.push(pUv)
+      jointChunks.push(pJoints)
+      weightChunks.push(pWeights)
+      const pMat = doc.materials?.[p.material ?? 0]
+      const matName = String(pMat?.name ?? '').toLowerCase()
+      const isFinPrim = pMat?.alphaMode === 'BLEND' || matName.includes('fin') || matName.includes('pectoral')
+      const targetList = isFinPrim ? finIdxList : bodyIdxList
+      for (let k = 0; k < pIdx.length; k++) {
+        targetList.push(pIdx[k] + vOffset)
+      }
+      vOffset += pPos.length / 3
+    }
+    const concatFloat = chunks => {
+      const total = chunks.reduce((s, a) => s + a.length, 0)
+      const out = new Float32Array(total)
+      let off = 0
+      for (const a of chunks) {
+        out.set(a, off)
+        off += a.length
+      }
+      return out
+    }
+    const concatUint8 = chunks => {
+      const total = chunks.reduce((s, a) => s + a.length, 0)
+      const out = new Uint8Array(total)
+      let off = 0
+      for (const a of chunks) {
+        out.set(a, off)
+        off += a.length
+      }
+      return out
+    }
+    positions = concatFloat(posChunks)
+    normals = concatFloat(normChunks)
+    uvs = concatFloat(uvChunks)
+    joints = concatUint8(jointChunks)
+    weights = concatFloat(weightChunks)
+    indices = new Uint16Array(bodyIdxList)
+    finIndices = finIdxList.length > 0 ? new Uint16Array(finIdxList) : null
+  }
 
   // Preserve custom textures embedded in the manual override GLB (e.g. dual-island 1024x1024 PBR maps)
   const mat = doc.materials?.[prim.material ?? 0]
@@ -1562,6 +1660,7 @@ function loadManualOverrideGlb(spec, overrideGlbPath, proceduralMeshData, source
     joints,
     weights,
     indices,
+    finIndices,
     rootFlankX,
     pectoralZ,
     pectoralY,

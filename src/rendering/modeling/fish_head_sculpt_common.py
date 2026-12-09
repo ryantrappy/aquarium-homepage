@@ -42,6 +42,256 @@ TIGHT_PECTORAL_TUCK_SPECIES = {
     "mandarin-dragonet",
 }
 
+HORIZONTAL_STRIPE_SPECIES = {
+    "six-line-wrasse",
+}
+
+# Guaranteed-empty 16%x16% corner UV patch per species (`(u0, v0, u1, v1)` in top-down UV)
+# TR corner is empty on deep-bodied disc species whose tail/dorsal reach near TL; TL is empty on all others.
+PECTORAL_PATCH_CORNERS: dict[str, tuple[float, float, float, float]] = {
+    "copperband-butterflyfish": (0.835, 0.010, 0.990, 0.165),
+    "flame-angelfish": (0.835, 0.010, 0.990, 0.165),
+}
+DEFAULT_PECTORAL_PATCH_CORNER = (0.010, 0.010, 0.165, 0.165)
+
+# Fallback flank pectoral UV boxes `(u0, u1, v0, v1)` so flank inpainting remains 100% idempotent on re-runs
+SPECIES_FLANK_PECTORAL_UV: dict[str, tuple[float, float, float, float]] = {
+    "royal-gramma": (0.56, 0.72, 0.44, 0.68),
+    "banggai-cardinalfish": (0.56, 0.72, 0.48, 0.68),
+    "mandarin-dragonet": (0.52, 0.70, 0.48, 0.74),
+    "blue-green-chromis": (0.60, 0.76, 0.44, 0.68),
+    "firefish": (0.55, 0.71, 0.44, 0.68),
+    "yellow-watchman-goby": (0.52, 0.70, 0.46, 0.74),
+    "tailspot-blenny": (0.56, 0.72, 0.48, 0.74),
+    "six-line-wrasse": (0.56, 0.72, 0.46, 0.70),
+    "mccoskers-flasher-wrasse": (0.56, 0.72, 0.46, 0.70),
+    "lyretail-anthias": (0.56, 0.72, 0.46, 0.70),
+    "flame-angelfish": (0.56, 0.72, 0.46, 0.70),
+    "copperband-butterflyfish": (0.55, 0.70, 0.46, 0.68),
+}
+
+# Species-authentic translucent hyaline pectoral fin membrane & ray palette:
+# `(membrane_rgb, ray_rgb, base_alpha, ray_alpha, membrane_alpha, ray_count)`
+SPECIES_PECTORAL_FIN_STYLES: dict[str, tuple[tuple[float, float, float], tuple[float, float, float], float, float, float, int]] = {
+    "firefish": ((0.90, 0.86, 0.84), (0.96, 0.88, 0.82), 0.56, 0.36, 0.14, 12),
+    "yellow-watchman-goby": ((0.88, 0.82, 0.38), (0.95, 0.88, 0.42), 0.64, 0.46, 0.22, 13),
+    "copperband-butterflyfish": ((0.86, 0.89, 0.92), (0.94, 0.95, 0.96), 0.52, 0.34, 0.12, 13),
+    "mandarin-dragonet": ((0.38, 0.74, 0.84), (0.86, 0.68, 0.28), 0.64, 0.48, 0.22, 14),
+    "royal-gramma": ((0.76, 0.66, 0.86), (0.88, 0.80, 0.94), 0.54, 0.36, 0.14, 12),
+    "flame-angelfish": ((0.90, 0.56, 0.34), (0.96, 0.70, 0.42), 0.56, 0.38, 0.15, 13),
+    "blue-green-chromis": ((0.64, 0.86, 0.90), (0.84, 0.96, 0.98), 0.52, 0.34, 0.12, 12),
+    "banggai-cardinalfish": ((0.80, 0.84, 0.90), (0.92, 0.94, 0.96), 0.50, 0.32, 0.11, 12),
+    "tailspot-blenny": ((0.76, 0.72, 0.66), (0.88, 0.82, 0.74), 0.58, 0.40, 0.16, 13),
+    "six-line-wrasse": ((0.78, 0.84, 0.90), (0.90, 0.92, 0.96), 0.52, 0.34, 0.12, 12),
+    "mccoskers-flasher-wrasse": ((0.90, 0.72, 0.66), (0.96, 0.84, 0.78), 0.54, 0.36, 0.14, 12),
+    "lyretail-anthias": ((0.94, 0.76, 0.62), (0.98, 0.86, 0.74), 0.54, 0.36, 0.13, 12),
+}
+
+
+def get_pectoral_patch_corner(species_id: str) -> tuple[float, float, float, float]:
+    return PECTORAL_PATCH_CORNERS.get(species_id, DEFAULT_PECTORAL_PATCH_CORNER)
+
+
+def remap_pectoral_uvs_to_corner(
+    mesh: bpy.types.Mesh,
+    is_pectoral: list[bool],
+    species_id: str,
+) -> tuple[float, float, float, float]:
+    """Remap pectoral fin loop UVs cleanly into a dedicated empty corner patch `(u0, v0, u1, v1)`."""
+    u0, v0, u1, v1 = get_pectoral_patch_corner(species_id)
+    uv_layer = mesh.uv_layers.active
+    if uv_layer is None:
+        return (u0, v0, u1, v1)
+
+    pect_indices = [vi for vi, flag in enumerate(is_pectoral) if flag]
+    if not pect_indices:
+        return (u0, v0, u1, v1)
+
+    # Compute local (radial_t, angular_t) per side (+X left, -X right) from 3D fin blade coordinates
+    vert_uv_remap: dict[int, tuple[float, float]] = {}
+    for side in (1.0, -1.0):
+        side_vs = [vi for vi in pect_indices if (mesh.vertices[vi].co.x >= 0.0) == (side > 0.0)]
+        if not side_vs:
+            continue
+        # In Blender coords: -Y is snout (+Z glTF), +Y is tail (-Z glTF), +Z is dorsal (+Y glTF)
+        ys = [mesh.vertices[vi].co.y for vi in side_vs]
+        zs = [mesh.vertices[vi].co.z for vi in side_vs]
+        y_wrist = min(ys)  # most anterior point (closest to operculum)
+        y_tip = max(ys)    # trailing outer edge
+        z_bot = min(zs)
+        z_top = max(zs)
+        y_span = max(1e-4, y_tip - y_wrist)
+        z_span = max(1e-4, z_top - z_bot)
+        z_mid = 0.5 * (z_top + z_bot)
+        # Approximate radial distance from pectoral wrist pivot `(y_wrist, z_mid)`
+        r_vals = [
+            math.hypot((mesh.vertices[vi].co.y - y_wrist) / y_span, ((mesh.vertices[vi].co.z - z_mid) / (0.65 * z_span)))
+            for vi in side_vs
+        ]
+        r_max = max(1e-4, max(r_vals))
+        for vi, rv in zip(side_vs, r_vals):
+            # rad_t in [0.06..0.94] maps left->right inside patch; ang_t in [0.08..0.92] maps top->bottom
+            rad_t = _clamp(rv / r_max, 0.0, 1.0)
+            ang_t = _clamp((z_top - mesh.vertices[vi].co.z) / z_span, 0.0, 1.0)
+            cu = u0 + (u1 - u0) * (0.06 + 0.88 * rad_t)
+            cv_top = v0 + (v1 - v0) * (0.08 + 0.84 * ang_t)
+            vert_uv_remap[vi] = (cu, 1.0 - cv_top)
+
+    for poly in mesh.polygons:
+        if sum(1 for vi in poly.vertices if is_pectoral[vi]) < 2:
+            continue
+        for li in poly.loop_indices:
+            vi = mesh.loops[li].vertex_index
+            if vi in vert_uv_remap:
+                uv_layer.data[li].uv = vert_uv_remap[vi]
+    mesh.update()
+    return (u0, v0, u1, v1)
+
+
+def _inpaint_flank_pectoral_region(
+    base_rgb: np.ndarray,
+    pectoral_mask: np.ndarray,
+    species_id: str,
+) -> np.ndarray:
+    """Smoothly erase any painted 2D pectoral fin baked onto the flank texture under the 3D pectoral fin."""
+    res_h, res_w, _ = base_rgb.shape
+    xs = (np.arange(res_w, dtype=np.float32) + 0.5) / res_w
+    ys = (np.arange(res_h, dtype=np.float32) + 0.5) / res_h
+    ug, vg = np.meshgrid(xs, ys)
+
+    # Check if rasterized pectoral_mask lies on the flank (vs already remapped into corner on a repeat run)
+    flank_window = (ug >= 0.35) & (ug <= 0.84) & (vg >= 0.28) & (vg <= 0.85)
+    flank_pect = pectoral_mask * flank_window.astype(np.float32)
+    if float(flank_pect.max()) > 0.25:
+        ys_p, xs_p = np.where(flank_pect > 0.20)
+        u0_p = max(0.32, float(xs_p.min()) / res_w - 0.015)
+        u1_p = min(0.84, float(xs_p.max() + 1) / res_w + 0.015)
+        v0_p = max(0.24, float(ys_p.min()) / res_h - 0.015)
+        v1_p = min(0.86, float(ys_p.max() + 1) / res_h + 0.015)
+    else:
+        u0_p, u1_p, v0_p, v1_p = SPECIES_FLANK_PECTORAL_UV.get(species_id, (0.55, 0.72, 0.45, 0.70))
+
+    # Build a tight soft elliptical mask strictly inside the painted 2D pectoral footprint (no adjacent stripe bleed!)
+    cu = 0.5 * (u0_p + u1_p)
+    cv = 0.5 * (v0_p + v1_p)
+    ru = max(0.028, 0.44 * (u1_p - u0_p))
+    rv = max(0.036, 0.44 * (v1_p - v0_p))
+    ell_r = np.hypot((ug - cu) / ru, (vg - cv) / rv)
+    blend_m = 1.0 - _np_smoothstep(0.45, 1.00, ell_r)
+
+    x0 = max(2, int(math.floor((cu - ru * 1.15) * res_w)))
+    x1 = min(res_w - 3, int(math.ceil((cu + ru * 1.15) * res_w)))
+    y0 = max(2, int(math.floor((cv - rv * 1.15) * res_h)))
+    y1 = min(res_h - 3, int(math.ceil((cv + rv * 1.15) * res_h)))
+    if x1 <= x0 + 2 or y1 <= y0 + 2:
+        return base_rgb
+
+    out = base_rgb.copy()
+    if species_id in HORIZONTAL_STRIPE_SPECIES:
+        # Preserve horizontal stripes by interpolating left->right across the pectoral footprint
+        left_strip = np.mean(base_rgb[y0:y1, max(0, x0 - 4) : x0, :3], axis=1, keepdims=True)
+        right_strip = np.mean(base_rgb[y0:y1, x1 : min(res_w, x1 + 4), :3], axis=1, keepdims=True)
+        t_h = np.linspace(0.0, 1.0, x1 - x0, dtype=np.float32)[None, :, None]
+        inpainted = left_strip * (1.0 - t_h) + right_strip * t_h
+    else:
+        # Preserve vertical stripes (copperband, flame, banggai) AND horizontal gradients (firefish, gramma, goby)
+        # by sampling immediately above & below each column of the pectoral footprint!
+        top_strip = np.mean(base_rgb[max(0, y0 - 4) : y0, x0:x1, :3], axis=0, keepdims=True)
+        bot_strip = np.mean(base_rgb[y1 : min(res_h, y1 + 4), x0:x1, :3], axis=0, keepdims=True)
+        t_v = np.linspace(0.0, 1.0, y1 - y0, dtype=np.float32)[:, None, None]
+        inpainted = top_strip * (1.0 - t_v) + bot_strip * t_v
+
+    # Apply subtle 1D blur to keep transitions silky and noise-free
+    inpainted = (
+        0.50 * inpainted
+        + 0.25 * np.roll(inpainted, 1, axis=1)
+        + 0.25 * np.roll(inpainted, -1, axis=1)
+    )
+    m_patch = blend_m[y0:y1, x0:x1, None] * 0.88
+    out[y0:y1, x0:x1, :3] = base_rgb[y0:y1, x0:x1, :3] * (1.0 - m_patch) + inpainted * m_patch
+    return out
+
+
+def _paint_translucent_pectoral_patch(
+    base_out: np.ndarray,
+    normal_rgba: np.ndarray,
+    orm_rgba: np.ndarray,
+    species_id: str,
+) -> None:
+    """Paint a translucent rayed hyaline pectoral fin into the dedicated empty corner patch (in-place)."""
+    res_h, res_w, _ = base_out.shape
+    u0, v0, u1, v1 = get_pectoral_patch_corner(species_id)
+    mem_rgb, ray_rgb, base_a, ray_a, mem_a, n_rays = SPECIES_PECTORAL_FIN_STYLES.get(
+        species_id,
+        ((0.86, 0.88, 0.90), (0.94, 0.95, 0.96), 0.54, 0.36, 0.14, 12),
+    )
+
+    x0 = max(0, int(math.floor(u0 * res_w)))
+    x1 = min(res_w, int(math.ceil(u1 * res_w)))
+    y0 = max(0, int(math.floor(v0 * res_h)))
+    y1 = min(res_h, int(math.ceil(v1 * res_h)))
+
+    xs = (np.arange(x0, x1, dtype=np.float32) + 0.5) / res_w
+    ys = (np.arange(y0, y1, dtype=np.float32) + 0.5) / res_h
+    ug, vg = np.meshgrid(xs, ys)
+
+    # Local patch coords: px = 0 (wrist) .. 1 (outer fan tip), py = -1 (top) .. +1 (bottom)
+    px = np.clip((ug - u0) / max(1e-5, u1 - u0), 0.0, 1.0)
+    py = np.clip((vg - v0) / max(1e-5, v1 - v0), 0.0, 1.0) * 2.0 - 1.0
+
+    # Fan-shaped pectoral contour radiating from wrist `(px=0.05, py=0.0)`
+    dx = np.maximum(0.0, px - 0.05)
+    dy = py * 0.92
+    rad = np.hypot(dx / 0.88, dy / 0.86)
+    ang = np.arctan2(dy, dx + 0.08)
+
+    # Crisp radial lepidotrichia fin rays fanning outward from wrist
+    ray_phase = ang * (n_rays * 2.3)
+    ray_ridge = np.power(np.maximum(0.0, 0.5 + 0.5 * np.cos(ray_phase)), 2.2)
+    ray_fade = (1.0 - _np_smoothstep(0.76, 0.97, rad)) * _np_smoothstep(0.02, 0.14, px)
+    rays = ray_ridge * ray_fade
+
+    # Feathered fan silhouette: slightly thicker translucent wrist root -> delicate glassy membrane -> soft 0-alpha margin
+    outer_feather = 1.0 - _np_smoothstep(0.74, 0.96, rad)
+    wrist_fade = _np_smoothstep(0.0, 0.10, px)
+    side_fade = 1.0 - _np_smoothstep(0.72, 0.96, np.abs(py))
+    fan_mask = outer_feather * wrist_fade * side_fade
+
+    wrist_root = np.exp(-(((px - 0.12) / 0.16) ** 2)) * (1.0 - _np_smoothstep(0.35, 0.72, np.abs(py)))
+    # Subtle delicate pale-blue micro-spots on yellow-watchman-goby pectoral base
+    mem_col = np.array(mem_rgb, dtype=np.float32)[None, None, :]
+    ray_col = np.array(ray_rgb, dtype=np.float32)[None, None, :]
+    fin_rgb = mem_col * (1.0 - 0.65 * rays[:, :, None]) + ray_col * (0.65 * rays[:, :, None])
+    fin_alpha = np.clip(
+        fan_mask * (mem_a + (ray_a - mem_a) * rays + base_a * 0.55 * wrist_root),
+        0.0,
+        0.72,
+    )
+
+    # Set body alpha strictly 1.0 everywhere OUTSIDE the corner patch, and translucent fan alpha INSIDE it!
+    base_out[:, :, 3] = 1.0
+    base_out[y0:y1, x0:x1, :3] = np.clip(fin_rgb, 0.0, 1.0)
+    base_out[y0:y1, x0:x1, 3] = fin_alpha
+
+    # Radial ray normal ridges in corner patch
+    h_ray = 0.42 * rays
+    dh_dx = (np.roll(h_ray, -1, axis=1) - np.roll(h_ray, 1, axis=1)) * 0.5
+    dh_dy = (np.roll(h_ray, -1, axis=0) - np.roll(h_ray, 1, axis=0)) * 0.5
+    nx = -dh_dx * 3.2
+    ny = dh_dy * 3.2
+    nz = np.ones_like(nx)
+    nl = np.sqrt(nx * nx + ny * ny + nz * nz)
+    normal_rgba[y0:y1, x0:x1, 0] = (nx / nl) * 0.5 + 0.5
+    normal_rgba[y0:y1, x0:x1, 1] = (ny / nl) * 0.5 + 0.5
+    normal_rgba[y0:y1, x0:x1, 2] = (nz / nl) * 0.5 + 0.5
+    normal_rgba[y0:y1, x0:x1, 3] = 1.0
+
+    # Wet glassy hyaline ORM (high AO = 0.96, sleek roughness = 0.28..0.40, zero metallic)
+    orm_rgba[y0:y1, x0:x1, 0] = 0.96
+    orm_rgba[y0:y1, x0:x1, 1] = 0.28 + 0.12 * rays
+    orm_rgba[y0:y1, x0:x1, 2] = 0.0
+    orm_rgba[y0:y1, x0:x1, 3] = 1.0
+
 
 def _hash2(ix: np.ndarray, iy: np.ndarray, seed: int = 0) -> np.ndarray:
     n = (ix.astype(np.int64) * 374761393 + iy.astype(np.int64) * 668265263 + int(seed) * 1442695041) & 0x7FFFFFFF
@@ -588,15 +838,16 @@ def _generate_768_pbr_maps(
     # Trunk vs Fin vs Cornea anatomical masks
     alpha = base_rgba_768[:, :, 3]
     opaque_mask = _np_smoothstep(0.25, 0.65, alpha)
-    body_mask = _np_smoothstep(0.18, 0.34, thickness_768) * (1.0 - pectoral_768) * opaque_mask
+    # Keep body scales smooth right behind the translucent 3D pectoral fin (no ghost baked pectoral rays on flank!)
+    body_mask = _np_smoothstep(0.18, 0.34, thickness_768) * opaque_mask
     fin_mask = (1.0 - _np_smoothstep(0.14, 0.28, thickness_768)) * opaque_mask
     head_smooth = _np_smoothstep(u_arc_mid - 0.03, u_arc_mid + 0.05, u)
     cornea_mask = 1.0 - _np_smoothstep(0.74, 0.98, r_eye)
     orbital_ring = np.exp(-(((r_eye - 0.96) / 0.14) ** 2))
     trunk_scale_mask = body_mask * (1.0 - head_smooth) * (1.0 - cornea_mask)
 
-    # 1. Upgraded 768x768 BaseColor (preserves authentic markings + crisp eye/slit contrast)
-    base_out = base_rgba_768.copy()
+    # 1. Upgraded BaseColor (preserves authentic markings + crisp eye/slit contrast + inpainted flank under 3D pectorals)
+    base_out = _inpaint_flank_pectoral_region(base_rgba_768, pectoral_768, species_id)
     pupil_mask = 1.0 - _np_smoothstep(0.32, 0.50, r_eye)
     iris_ring = _np_smoothstep(0.38, 0.50, r_eye) * (1.0 - _np_smoothstep(0.74, 0.92, r_eye))
     iris_rgb = np.array(eye.get("iris_rgb", [0.42, 0.28, 0.14]), dtype=np.float32)
@@ -654,13 +905,12 @@ def _generate_768_pbr_maps(
     u_lat_mask = _np_smoothstep(0.18, 0.26, u) * _np_smoothstep(u_arc_mid + 0.01, u_arc_mid - 0.04, u)
     lat_groove = -0.35 * max(0.25, scale_amp) * u_lat_mask * np.exp(-(((v - v_lat) / 0.0055) ** 2))
 
-    # Radial lepidotrichia fin rays across dorsal, anal, caudal, and pectoral fins
+    # Radial lepidotrichia fin rays across dorsal, anal, and caudal fins (pectoral rays live in the dedicated corner patch!)
     du_fin = u - 0.48
     dv_fin = v - 0.50
     ang = np.arctan2(dv_fin, du_fin)
     ray_wave = 0.5 + 0.5 * np.sin(ang * 165.0)
-    pect_rays = pectoral_768 * (0.5 + 0.5 * np.sin((v - 0.55) * 240.0 + u * 45.0))
-    fins_h = fin_ray_amp * (fin_mask * ray_wave + 0.85 * pect_rays)
+    fins_h = fin_ray_amp * (fin_mask * ray_wave)
 
     # Head anatomical normal features
     cornea_dome_h = np.where(
@@ -731,6 +981,8 @@ def _generate_768_pbr_maps(
     rough = rough * (1.0 - cornea_mask) + 0.035 * cornea_mask
     rough = np.clip(np.nan_to_num(rough, nan=0.46), 0.03, 0.88)
     orm_rgba = np.stack([ao, rough, metallic, np.ones_like(ao)], axis=-1)
+    # Paint translucent rayed hyaline pectoral fin into dedicated empty corner patch across all 3 maps
+    _paint_translucent_pectoral_patch(base_out, normal_rgba, orm_rgba, species_id)
     for arr in (base_out, normal_rgba, orm_rgba):
         if np.isnan(arr).any():
             raise RuntimeError(f"Generated NaN pixels in {species_id} texture map")
@@ -740,7 +992,7 @@ def _generate_768_pbr_maps(
     norm_path = tex_dir / f"{species_id}-normal.png"
     orm_path = tex_dir / f"{species_id}-orm.png"
 
-    _write_png_rgb(base_path, base_out)
+    _write_png_rgba(base_path, base_out)
     _write_png_rgb(norm_path, normal_rgba)
     _write_png_rgb(orm_path, orm_rgba)
     return base_path, norm_path, orm_path
@@ -750,6 +1002,20 @@ def _png_chunk(tag: bytes, data: bytes) -> bytes:
     crc = zlib.crc32(tag)
     crc = zlib.crc32(data, crc) & 0xFFFFFFFF
     return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", crc)
+
+
+def _write_png_rgba(filepath: Path, topdown_rgba: np.ndarray) -> None:
+    """Write a compact 32-bit RGBA PNG using row Sub filtering and zlib level 9 (body alpha=255, fin patch translucent)."""
+    h, w, _ = topdown_rgba.shape
+    rgba = np.clip(np.round(topdown_rgba[:, :, :4] * 255.0), 0, 255).astype(np.uint8)
+    sub = np.empty_like(rgba)
+    sub[:, 0, :] = rgba[:, 0, :]
+    sub[:, 1:, :] = (rgba[:, 1:, :].astype(np.int16) - rgba[:, :-1, :].astype(np.int16)) & 0xFF
+    rows = np.concatenate([np.ones((h, 1), dtype=np.uint8), sub.reshape(h, w * 4)], axis=1)
+    idat = zlib.compress(rows.tobytes(), level=9)
+    ihdr = struct.pack(">2I5B", w, h, 8, 6, 0, 0, 0)
+    png_bytes = b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", ihdr) + _png_chunk(b"IDAT", idat) + _png_chunk(b"IEND", b"")
+    filepath.write_bytes(png_bytes)
 
 
 def _write_png_rgb(filepath: Path, topdown_rgba: np.ndarray) -> None:
@@ -766,62 +1032,100 @@ def _write_png_rgb(filepath: Path, topdown_rgba: np.ndarray) -> None:
     filepath.write_bytes(png_bytes)
 
 
-def _wire_packed_material(mesh_obj: bpy.types.Object, base_path: Path, norm_path: Path, orm_path: Path) -> None:
-    mat = mesh_obj.data.materials[0] if mesh_obj.data.materials else bpy.data.materials.new(f"{mesh_obj.name}_Mat")
-    if not mesh_obj.data.materials:
-        mesh_obj.data.materials.append(mat)
-    mat.use_nodes = True
-    nt = mat.node_tree
-    for n in list(nt.nodes):
-        nt.nodes.remove(n)
+def _wire_packed_material(
+    mesh_obj: bpy.types.Object,
+    base_path: Path,
+    norm_path: Path,
+    orm_path: Path,
+    is_pectoral: list[bool] | None = None,
+    species_id: str | None = None,
+) -> None:
+    """Wire Slot 0 opaque body material and (when pectoral faces exist) Slot 1 translucent rayed fin material sharing the same 3 packed images."""
+    prefix = species_id or mesh_obj.name
+    img_base = bpy.data.images.load(str(base_path), check_existing=False)
+    img_base.colorspace_settings.name = "sRGB"
+    img_norm = bpy.data.images.load(str(norm_path), check_existing=False)
+    img_norm.colorspace_settings.name = "Non-Color"
+    img_orm = bpy.data.images.load(str(orm_path), check_existing=False)
+    img_orm.colorspace_settings.name = "Non-Color"
 
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    out.location = (450, 0)
-    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.location = (120, 0)
-    bsdf.inputs["IOR"].default_value = 1.35
-    if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.36
-
-    # glTF Material Output so Occlusion from ORM.R survives Blender -> GLB export
-    gltf_group = nt.nodes.new("ShaderNodeGroup")
     if "glTF Material Output" not in bpy.data.node_groups:
         ng = bpy.data.node_groups.new("glTF Material Output", "ShaderNodeTree")
         ng.interface.new_socket(name="Occlusion", in_out="INPUT", socket_type="NodeSocketFloat")
-    gltf_group.node_tree = bpy.data.node_groups["glTF Material Output"]
-    gltf_group.location = (450, -240)
 
-    tex_base = nt.nodes.new("ShaderNodeTexImage")
-    tex_base.image = bpy.data.images.load(str(base_path), check_existing=False)
-    tex_base.image.colorspace_settings.name = "sRGB"
-    tex_base.location = (-450, 260)
+    def _build_mat(mat_name: str, translucent_fin: bool) -> bpy.types.Material:
+        mat = bpy.data.materials.new(mat_name)
+        mat.use_nodes = True
+        mat.use_backface_culling = False
+        if hasattr(mat, "blend_method"):
+            mat.blend_method = "BLEND" if translucent_fin else "OPAQUE"
+        nt = mat.node_tree
+        for n in list(nt.nodes):
+            nt.nodes.remove(n)
 
-    tex_norm = nt.nodes.new("ShaderNodeTexImage")
-    tex_norm.image = bpy.data.images.load(str(norm_path), check_existing=False)
-    tex_norm.image.colorspace_settings.name = "Non-Color"
-    tex_norm.location = (-450, -30)
-    norm_map = nt.nodes.new("ShaderNodeNormalMap")
-    norm_map.inputs["Strength"].default_value = 0.85
-    norm_map.location = (-140, -50)
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        out.location = (450, 0)
+        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        bsdf.location = (120, 0)
+        bsdf.inputs["IOR"].default_value = 1.35
+        if "Specular IOR Level" in bsdf.inputs:
+            bsdf.inputs["Specular IOR Level"].default_value = 0.28 if translucent_fin else 0.36
 
-    tex_orm = nt.nodes.new("ShaderNodeTexImage")
-    tex_orm.image = bpy.data.images.load(str(orm_path), check_existing=False)
-    tex_orm.image.colorspace_settings.name = "Non-Color"
-    tex_orm.location = (-450, -320)
-    sep = nt.nodes.new("ShaderNodeSeparateColor")
-    sep.location = (-160, -300)
+        gltf_group = nt.nodes.new("ShaderNodeGroup")
+        gltf_group.node_tree = bpy.data.node_groups["glTF Material Output"]
+        gltf_group.location = (450, -240)
 
-    nt.links.new(tex_base.outputs["Color"], bsdf.inputs["Base Color"])
-    nt.links.new(tex_norm.outputs["Color"], norm_map.inputs["Color"])
-    nt.links.new(norm_map.outputs["Normal"], bsdf.inputs["Normal"])
-    nt.links.new(tex_orm.outputs["Color"], sep.inputs["Color"])
-    nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
-    nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
-    nt.links.new(sep.outputs["Red"], gltf_group.inputs["Occlusion"])
-    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+        tex_base = nt.nodes.new("ShaderNodeTexImage")
+        tex_base.image = img_base
+        tex_base.location = (-450, 260)
+
+        tex_norm = nt.nodes.new("ShaderNodeTexImage")
+        tex_norm.image = img_norm
+        tex_norm.location = (-450, -30)
+        norm_map = nt.nodes.new("ShaderNodeNormalMap")
+        norm_map.inputs["Strength"].default_value = 0.72 if translucent_fin else 0.85
+        norm_map.location = (-140, -50)
+
+        tex_orm = nt.nodes.new("ShaderNodeTexImage")
+        tex_orm.image = img_orm
+        tex_orm.location = (-450, -320)
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        sep.location = (-160, -300)
+
+        nt.links.new(tex_base.outputs["Color"], bsdf.inputs["Base Color"])
+        if translucent_fin:
+            nt.links.new(tex_base.outputs["Alpha"], bsdf.inputs["Alpha"])
+        nt.links.new(tex_norm.outputs["Color"], norm_map.inputs["Color"])
+        nt.links.new(norm_map.outputs["Normal"], bsdf.inputs["Normal"])
+        nt.links.new(tex_orm.outputs["Color"], sep.inputs["Color"])
+        nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+        nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
+        nt.links.new(sep.outputs["Red"], gltf_group.inputs["Occlusion"])
+        nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+        return mat
+
+    body_mat = _build_mat(f"{prefix}_Mat", translucent_fin=False)
+    mesh_obj.data.materials.clear()
+    mesh_obj.data.materials.append(body_mat)
+
+    has_pectoral_faces = False
+    if is_pectoral is not None:
+        for poly in mesh_obj.data.polygons:
+            if sum(1 for vi in poly.vertices if is_pectoral[vi]) >= 2:
+                has_pectoral_faces = True
+                break
+
+    if has_pectoral_faces and is_pectoral is not None:
+        fin_mat = _build_mat(f"{prefix}_pectoral_fin_Mat", translucent_fin=True)
+        mesh_obj.data.materials.append(fin_mat)
+        for poly in mesh_obj.data.polygons:
+            poly.material_index = 1 if sum(1 for vi in poly.vertices if is_pectoral[vi]) >= 2 else 0
+    else:
+        for poly in mesh_obj.data.polygons:
+            poly.material_index = 0
 
     # Prune unlinked leftover images before pack_all
-    used_imgs = {tex_base.image, tex_norm.image, tex_orm.image}
+    used_imgs = {img_base, img_norm, img_orm}
     for im in list(bpy.data.images):
         if im not in used_imgs and im.name not in {"Render Result", "Viewer Node"}:
             bpy.data.images.remove(im, do_unlink=True)
@@ -1017,11 +1321,14 @@ def sculpt_and_export_fish_species(spec: dict) -> dict:
     thickness_768 = _upsample_bilinear(thick_192, tex_res)
     pectoral_768 = _upsample_bilinear(pect_192, tex_res)
 
+    # Remap pectoral fin loop UVs to dedicated empty corner patch (AFTER flank footprint rasterization!)
+    remap_pectoral_uvs_to_corner(mesh, is_pectoral, species_id)
+
     tex_dir = BLEND_DIR / f"{species_id}-textures"
     base_path, norm_path, orm_path = _generate_768_pbr_maps(
         species_id, tex_dir, base_rgba_768, thickness_768, pectoral_768, u_eye, v_eye, spec
     )
-    _wire_packed_material(mesh_obj, base_path, norm_path, orm_path)
+    _wire_packed_material(mesh_obj, base_path, norm_path, orm_path, is_pectoral=is_pectoral, species_id=species_id)
 
     BLEND_DIR.mkdir(parents=True, exist_ok=True)
     OVERRIDES_DIR.mkdir(parents=True, exist_ok=True)

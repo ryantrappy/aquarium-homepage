@@ -8,14 +8,14 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.282372,
+        0.289538,
         0.518665,
         1.999999
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "74861c7389c2533b13069d62261d35d4f184cec6b548981dc5cefd566a4ccb09",
+        "sourceSha256": "c0e7d3e4b38eae7e54e2ecf783e610c2bcb15a3058f46f8c5e7a5d73eba482ee",
         "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
         "attribution": "Original photorealistic 3D rigged and animated fish asset (Ecsenius stigmatura (Tailspot Blenny)) reconstructed from project-original public/fish/tailspot-blenny.webp with embedded PBR textures."
       }
@@ -41,12 +41,12 @@
   },
   "boundsM": {
     "min": [
-      -0.141186,
+      -0.144769,
       -0.288072,
       -0.999999
     ],
     "max": [
-      0.141186,
+      0.144769,
       0.230593,
       1
     ]
@@ -55,15 +55,15 @@
     {
       "id": "tailspot_blenny_body",
       "role": "fish",
-      "vertexCount": 5702,
+      "vertexCount": 5823,
       "boundsM": {
         "min": [
-          -0.141186,
+          -0.144769,
           -0.288072,
           -0.999999
         ],
         "max": [
-          0.141186,
+          0.144769,
           0.230593,
           1
         ]
