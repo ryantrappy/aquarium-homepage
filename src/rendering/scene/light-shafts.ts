@@ -366,12 +366,29 @@ export class RaymarchedShaftPass {
   /** Depth-only pre-pass: occluders only, colour discarded. */
   renderDepth(scene: THREE.Scene, camera: THREE.Camera): void {
     const hidden: THREE.Object3D[] = []
-    for (const object of this.nonOccluders) {
+    const hide = (object: THREE.Object3D) => {
       if (object.visible) {
         object.visible = false
         hidden.push(object)
       }
     }
+    for (const object of this.nonOccluders) hide(object)
+    // Also exclude dynamic non-occluders (e.g. alpha-masked 2D fallback sprites and
+    // transparent depthWrite=false pectoral fin sub-primitives) so scene.overrideMaterial
+    // never stamps opaque bounding-box rectangles into the god-ray depth buffer (AQ-116).
+    scene.traverse(object => {
+      if (!object.visible) return
+      if (object.userData?.shaftNonOccluder) {
+        hide(object)
+        return
+      }
+      if (object instanceof THREE.Mesh) {
+        const mats = Array.isArray(object.material) ? object.material : [object.material]
+        if (mats.length > 0 && mats.every(m => Boolean(m && m.transparent && !m.depthWrite))) {
+          hide(object)
+        }
+      }
+    })
     const previousOverride = scene.overrideMaterial
     const previousTarget = this.renderer.getRenderTarget()
     try {

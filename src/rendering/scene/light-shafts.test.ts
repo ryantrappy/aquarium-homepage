@@ -172,5 +172,37 @@ describe('raymarched shaft beam pattern (AQ-98 / AQ-86)', () => {
     expect(rig.uniforms.uTime.value).toBe(0)
     rig.dispose()
   })
+
+  it('excludes shaftNonOccluder and transparent depthWrite=false meshes from RaymarchedShaftPass depth prepass (AQ-116)', async () => {
+    const { RaymarchedShaftPass } = await import('./light-shafts')
+    const scene = new THREE.Scene()
+    const opaqueFish = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial())
+    const fallbackSprite = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.2 }))
+    fallbackSprite.userData.shaftNonOccluder = true
+    const translucentFin = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false }))
+    scene.add(opaqueFish, fallbackSprite, translucentFin)
+
+    let seenDuringDepth: { opaque: boolean; sprite: boolean; fin: boolean } | undefined
+    const fakeRenderer = {
+      getDrawingBufferSize: (v: THREE.Vector2) => v.set(128, 128),
+      getRenderTarget: () => null,
+      setRenderTarget: () => {},
+      render: () => {
+        seenDuringDepth = {
+          opaque: opaqueFish.visible,
+          sprite: fallbackSprite.visible,
+          fin: translucentFin.visible,
+        }
+      },
+    } as unknown as THREE.WebGLRenderer
+
+    const pass = new RaymarchedShaftPass(fakeRenderer)
+    pass.renderDepth(scene, new THREE.PerspectiveCamera())
+    expect(seenDuringDepth).toEqual({ opaque: true, sprite: false, fin: false })
+    expect(opaqueFish.visible).toBe(true)
+    expect(fallbackSprite.visible).toBe(true)
+    expect(translucentFin.visible).toBe(true)
+    pass.dispose()
+  })
 })
 

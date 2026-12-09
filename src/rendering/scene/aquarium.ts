@@ -1366,6 +1366,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const imageWidth = image.naturalWidth, imageHeight = image.naturalHeight
       if (Number.isFinite(imageWidth) && Number.isFinite(imageHeight) && imageWidth > 0 && imageHeight > 0) {
         sprite.scale.set(spriteScale, spriteScale * (SPRITE_PLANE_WIDTH / .62) * (imageHeight / imageWidth), 1)
+        sprite.visible = true
       }
       try { spriteMasks.set(sprite, { texture: loadedTexture, pixels: readArtworkAlpha(image) }) }
       catch (error) { console.warn('Fish artwork alpha unavailable', error) }
@@ -1380,7 +1381,16 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       console.warn('Fish thumbnail failed to load; native service label remains available', species.thumbnail, error)
       if (!document.hidden) render(0, true)
     }); texture.colorSpace = THREE.SRGBColorSpace
-    const sprite = new THREE.Mesh(new THREE.PlaneGeometry(SPRITE_PLANE_WIDTH, .62), new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: .2, depthWrite: true, side: THREE.DoubleSide }))
+    // Keep the 2D fallback quad hidden until its alpha-masked WebP actually decodes
+    // (AQ-116): Three.js initializes pending TextureLoader maps with an opaque 1x1
+    // black pixel (alpha 255 > alphaTest 0.2), which otherwise flashed as a dark-blue
+    // rectangular bounding-box card while lazy 3D fish GLBs hydrated. Also mark it as
+    // a shaft non-occluder so RaymarchedShaftPass's depth override never punches a
+    // rectangular cutout through volumetric god rays.
+    const sprite = new THREE.Mesh(new THREE.PlaneGeometry(SPRITE_PLANE_WIDTH, .62), new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: .2, depthWrite: false, side: THREE.DoubleSide }))
+    sprite.visible = false
+    sprite.castShadow = false
+    sprite.userData.shaftNonOccluder = true
     sprite.scale.set(spriteScale, spriteScale, 1)
     if (!item.schoolmate) sprite.userData.serviceId = item.service.id
     item.root.add(sprite); ownedSprites.add(sprite)
