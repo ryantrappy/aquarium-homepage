@@ -67,22 +67,22 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Gramma loreto (Royal Gramma / Fairy Basslet)",
-      "sha256": "5113634de0606101b39e8f79e12b5774957af272bdbdeae980ae3982bee06039",
-      "bytes": 1080604,
-      "triangles": 10423,
+      "sha256": "8c4730612530a82091d53484459c05ccbad572974d2c5c72cf800250a47fc0be",
+      "bytes": 1074572,
+      "triangles": 10363,
       "dimensionsM": [
-        0.332684,
-        0.91836,
+        0.341106,
+        0.898683,
         1.999999
       ],
       "boundsM": {
         "min": [
-          -0.166342,
-          -0.450951,
+          -0.170553,
+          -0.431274,
           -0.999999
         ],
         "max": [
-          0.166342,
+          0.170553,
           0.467409,
           1
         ]
@@ -104,7 +104,7 @@
         {
           "id": "royal_gramma_body",
           "role": "fish",
-          "vertexCount": 5462
+          "vertexCount": 5341
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
@@ -122,22 +122,22 @@
       "kind": "fish",
       "rigArchetype": "banner_hoverer",
       "species": "Pterapogon kauderni (Banggai Cardinalfish)",
-      "sha256": "af70ca0e9ebf6376d640b1bf697fb821fea9c676aea7cdb27bc00b181f11e716",
-      "bytes": 867096,
-      "triangles": 6971,
+      "sha256": "27fbd333c6b1219f616f325f0e76f62b3afc79b718242270633f5120c9000c29",
+      "bytes": 863948,
+      "triangles": 6911,
       "dimensionsM": [
-        0.318374,
-        1.381309,
+        0.326806,
+        1.381308,
         1.999464
       ],
       "boundsM": {
         "min": [
-          -0.159187,
-          -0.70205,
+          -0.163403,
+          -0.702049,
           -0.999464
         ],
         "max": [
-          0.159187,
+          0.163403,
           0.679259,
           1
         ]
@@ -159,7 +159,7 @@
         {
           "id": "banggai_cardinalfish_body",
           "role": "fish",
-          "vertexCount": 3755
+          "vertexCount": 3633
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
@@ -287,22 +287,22 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Nemateleotris magnifica (Firefish / Magnificent Dartfish)",
-      "sha256": "809419a3b31fd56cd767d325b76421434de6e84348227c05b186136648944b5e",
-      "bytes": 834980,
-      "triangles": 8319,
+      "sha256": "1e335bfdc47ccc9e60914d5cd257f9d85f16e80c68f91547166a6a55dc845d53",
+      "bytes": 825280,
+      "triangles": 8259,
       "dimensionsM": [
-        0.257094,
-        0.735855,
+        0.26301,
+        0.730852,
         1.999999
       ],
       "boundsM": {
         "min": [
-          -0.128547,
-          -0.367294,
+          -0.131505,
+          -0.362291,
           -0.999999
         ],
         "max": [
-          0.128547,
+          0.131505,
           0.368561,
           1
         ]
@@ -324,7 +324,7 @@
         {
           "id": "firefish_body",
           "role": "fish",
-          "vertexCount": 4426
+          "vertexCount": 4304
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
@@ -342,22 +342,22 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Cryptocentrus cinctus (Yellow Watchman Goby)",
-      "sha256": "f4eef02c673ce25dfed7378557b0e9aed7813bad1871eaa52ba28917c788b4c2",
-      "bytes": 1039884,
-      "triangles": 10383,
+      "sha256": "1090beac146a4a028aa71c9a202a2614841db54c9a096cb80929a702073bdc02",
+      "bytes": 1031104,
+      "triangles": 10322,
       "dimensionsM": [
-        0.320494,
-        0.707764,
+        0.327136,
+        0.693401,
         1.999999
       ],
       "boundsM": {
         "min": [
-          -0.160247,
-          -0.353847,
+          -0.163568,
+          -0.339484,
           -0.999999
         ],
         "max": [
-          0.160247,
+          0.163568,
           0.353917,
           1
         ]
@@ -379,7 +379,7 @@
         {
           "id": "yellow_watchman_goby_body",
           "role": "fish",
-          "vertexCount": 5463
+          "vertexCount": 5341
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",
@@ -397,22 +397,22 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Ecsenius stigmatura (Tailspot Blenny)",
-      "sha256": "e99537d8d906f5d12142e9c6912a331afe4652874b7931c82a472fd8bea46652",
-      "bytes": 1089044,
-      "triangles": 11107,
+      "sha256": "3b9a352d0cad359f71e152c120b011452ce0b3932bd59681196197f25e17ee13",
+      "bytes": 1082292,
+      "triangles": 11047,
       "dimensionsM": [
-        0.289538,
-        0.518665,
+        0.2957,
+        0.505173,
         1.999999
       ],
       "boundsM": {
         "min": [
-          -0.144769,
-          -0.288072,
+          -0.14785,
+          -0.27458,
           -0.999999
         ],
         "max": [
-          0.144769,
+          0.14785,
           0.230593,
           1
         ]
@@ -434,7 +434,7 @@
         {
           "id": "tailspot_blenny_body",
           "role": "fish",
-          "vertexCount": 5823
+          "vertexCount": 5704
         }
       ],
       "generator": "scripts/build-splat-fish-glbs.mjs",

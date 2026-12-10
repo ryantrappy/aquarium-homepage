@@ -8,8 +8,8 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.318374,
-        1.381309,
+        0.326806,
+        1.381308,
         1.999464
       ],
       "provenance": {
@@ -41,12 +41,12 @@
   },
   "boundsM": {
     "min": [
-      -0.159187,
-      -0.70205,
+      -0.163403,
+      -0.702049,
       -0.999464
     ],
     "max": [
-      0.159187,
+      0.163403,
       0.679259,
       1
     ]
@@ -55,15 +55,15 @@
     {
       "id": "banggai_cardinalfish_body",
       "role": "fish",
-      "vertexCount": 3755,
+      "vertexCount": 3633,
       "boundsM": {
         "min": [
-          -0.159187,
-          -0.70205,
+          -0.163403,
+          -0.702049,
           -0.999464
         ],
         "max": [
-          0.159187,
+          0.163403,
           0.679259,
           1
         ]
@@ -81,7 +81,7 @@
     "source": "FishBase Pterapogon kauderni & project-original public/fish/banggai-cardinalfish.webp silhouette",
     "sourceUrl": "https://www.fishbase.se/summary/Pterapogon-kauderni",
     "referenceHeightToLength": 0.7005,
-    "measuredHeightToLength": 0.69084,
+    "measuredHeightToLength": 0.690839,
     "relativeDeviationPct": 1.38
   }
 }

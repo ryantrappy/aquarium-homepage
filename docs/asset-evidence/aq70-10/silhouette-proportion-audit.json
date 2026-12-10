@@ -18,8 +18,8 @@
       "source": "FishBase Gramma loreto & project-original public/fish/royal-gramma.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Gramma-loreto",
       "referenceHeightToLength": 0.4765,
-      "measuredHeightToLength": 0.45918,
-      "relativeDeviationPct": 3.63
+      "measuredHeightToLength": 0.449342,
+      "relativeDeviationPct": 5.7
     },
     {
       "id": "fish-banggai-cardinalfish",
@@ -27,7 +27,7 @@
       "source": "FishBase Pterapogon kauderni & project-original public/fish/banggai-cardinalfish.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Pterapogon-kauderni",
       "referenceHeightToLength": 0.7005,
-      "measuredHeightToLength": 0.69084,
+      "measuredHeightToLength": 0.690839,
       "relativeDeviationPct": 1.38
     },
     {
@@ -54,8 +54,8 @@
       "source": "FishBase Nemateleotris magnifica & project-original public/fish/firefish.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Nemateleotris-magnifica",
       "referenceHeightToLength": 0.388,
-      "measuredHeightToLength": 0.367928,
-      "relativeDeviationPct": 5.17
+      "measuredHeightToLength": 0.365426,
+      "relativeDeviationPct": 5.82
     },
     {
       "id": "fish-yellow-watchman-goby",
@@ -63,8 +63,8 @@
       "source": "FishBase Cryptocentrus cinctus & project-original public/fish/yellow-watchman-goby.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Cryptocentrus-cinctus",
       "referenceHeightToLength": 0.3542,
-      "measuredHeightToLength": 0.353882,
-      "relativeDeviationPct": 0.09
+      "measuredHeightToLength": 0.346701,
+      "relativeDeviationPct": 2.12
     },
     {
       "id": "fish-tailspot-blenny",
@@ -72,8 +72,8 @@
       "source": "FishBase Ecsenius stigmatura lateral body-depth proportion",
       "sourceUrl": "https://www.fishbase.se/summary/Ecsenius-stigmatura",
       "referenceHeightToLength": 0.2564,
-      "measuredHeightToLength": 0.259333,
-      "relativeDeviationPct": 1.14
+      "measuredHeightToLength": 0.252587,
+      "relativeDeviationPct": 1.49
     },
     {
       "id": "fish-six-line-wrasse",

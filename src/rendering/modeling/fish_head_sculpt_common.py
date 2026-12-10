@@ -42,6 +42,64 @@ TIGHT_PECTORAL_TUCK_SPECIES = {
     "mandarin-dragonet",
 }
 
+# Ventral pelvic fin anatomical smoothing windows `(y_min, y_max, z_belly, y_peak, z_tip, u0, u1, v0, v1)`
+# plus clean fin-membrane colors `(root_rgb, tip_rgb, ray_rgb, replace_all)` to eliminate 2D cutout notches
+# and baked dark underside shadows on benthic splat-fish (AQ-119).
+VENTRAL_PELVIC_SPECS: dict[str, dict] = {
+    "yellow-watchman-goby": {
+        "y_min": -0.57,
+        "y_max": -0.15,
+        "z_belly": -0.155,
+        "y_peak": -0.35,
+        "z_tip": -0.340,
+        "uv_box": (0.55, 0.74, 0.72, 0.995),
+        "root_rgb": (0.86, 0.76, 0.22),
+        "tip_rgb": (0.94, 0.86, 0.34),
+        "ray_rgb": (0.96, 0.90, 0.48),
+        "replace_all": False,
+        "dark_luma": 0.54,
+    },
+    "tailspot-blenny": {
+        "y_min": -0.62,
+        "y_max": -0.37,
+        "z_belly": -0.168,
+        "y_peak": -0.50,
+        "z_tip": -0.272,
+        "uv_box": (0.65, 0.80, 0.73, 0.96),
+        "root_rgb": (0.72, 0.63, 0.52),
+        "tip_rgb": (0.82, 0.75, 0.64),
+        "ray_rgb": (0.88, 0.82, 0.72),
+        "replace_all": True,
+        "dark_luma": 0.55,
+    },
+    "royal-gramma": {
+        "y_min": -0.45,
+        "y_max": -0.04,
+        "z_belly": -0.215,
+        "y_peak": -0.21,
+        "z_tip": -0.435,
+        "uv_box": (0.51, 0.72, 0.70, 0.97),
+        "root_rgb": (0.50, 0.14, 0.68),
+        "tip_rgb": (0.64, 0.22, 0.78),
+        "ray_rgb": (0.74, 0.34, 0.86),
+        "replace_all": False,
+        "dark_luma": 0.26,
+    },
+    "firefish": {
+        "y_min": -0.62,
+        "y_max": -0.31,
+        "z_belly": -0.195,
+        "y_peak": -0.46,
+        "z_tip": -0.345,
+        "uv_box": (0.61, 0.76, 0.75, 0.98),
+        "root_rgb": (0.88, 0.86, 0.84),
+        "tip_rgb": (0.88, 0.72, 0.64),
+        "ray_rgb": (0.95, 0.90, 0.86),
+        "replace_all": True,
+        "dark_luma": 0.60,
+    },
+}
+
 HORIZONTAL_STRIPE_SPECIES = {
     "six-line-wrasse",
 }
@@ -778,6 +836,166 @@ def _sculpt_head_geometry(
     mesh.update()
 
 
+def _smooth_ventral_pelvic_fin(
+    mesh: bpy.types.Mesh,
+    v_uvs: list[tuple[float, float]],
+    is_pectoral: list[bool],
+    species_id: str,
+) -> None:
+    """Smooth jagged/forked 2D-cutout notches on benthic ventral pelvic fins into clean rounded anatomical lobes (AQ-119)."""
+    cfg = VENTRAL_PELVIC_SPECS.get(species_id)
+    if cfg is None:
+        return
+
+    y_min = float(cfg["y_min"])
+    y_max = float(cfg["y_max"])
+    z_belly = float(cfg["z_belly"])
+    y_peak = float(cfg["y_peak"])
+    z_tip = float(cfg["z_tip"])
+    y_span = max(1e-4, y_max - y_min)
+
+    # Fit linear (y, z) -> (u, v_top) projection from non-pectoral body vertices so shifted vertices keep distortion-free UVs
+    body_vs = [vi for vi in range(len(mesh.vertices)) if not is_pectoral[vi]]
+    ys_b = np.array([mesh.vertices[vi].co.y for vi in body_vs], dtype=np.float64)
+    zs_b = np.array([mesh.vertices[vi].co.z for vi in body_vs], dtype=np.float64)
+    us_b = np.array([v_uvs[vi][0] for vi in body_vs], dtype=np.float64)
+    vs_b = np.array([v_uvs[vi][1] for vi in body_vs], dtype=np.float64)
+    u_slope, u_intercept = np.polyfit(ys_b, us_b, 1)
+    v_slope, v_intercept = np.polyfit(zs_b, vs_b, 1)
+
+    n_verts = len(mesh.vertices)
+    adj: list[list[int]] = [[] for _ in range(n_verts)]
+    for e in mesh.edges:
+        a, b = e.vertices[0], e.vertices[1]
+        adj[a].append(b)
+        adj[b].append(a)
+
+    pelvic_mask = [False] * n_verts
+    for vi, v in enumerate(mesh.vertices):
+        if is_pectoral[vi]:
+            continue
+        if y_min <= v.co.y <= y_max and v.co.z < z_belly - 0.008:
+            pelvic_mask[vi] = True
+
+    pelvic_indices = [vi for vi, flag in enumerate(pelvic_mask) if flag]
+    if not pelvic_indices:
+        return
+
+    # 1. Pull sharp concave notch/fork vertices cleanly toward a smooth asymmetric teardrop pelvic lobe
+    peak_t = _clamp((y_peak - y_min) / y_span, 0.15, 0.85)
+    for vi in pelvic_indices:
+        v = mesh.vertices[vi]
+        t = _clamp((v.co.y - y_min) / y_span, 0.0, 1.0)
+        # Skewed phase so maximum fin depth sits smoothly at y_peak
+        if t <= peak_t:
+            s = 0.5 * (t / peak_t)
+        else:
+            s = 0.5 + 0.5 * ((t - peak_t) / max(1e-4, 1.0 - peak_t))
+        lobe_depth = (math.sin(s * math.pi) ** 0.78) * (z_belly - z_tip)
+        z_env = z_belly - lobe_depth
+        # For outer silhouette rim vertices (thin X edge), pull notched/protruding points toward smooth envelope
+        is_rim = abs(v.co.x) <= 0.014
+        if is_rim:
+            # Softly blend jagged notch/fork silhouette toward the smooth rounded envelope
+            blend = 0.72 if species_id in ("royal-gramma", "firefish") else 0.58
+            v.co.z = v.co.z * (1.0 - blend) + z_env * blend
+            # Gently pull split fork prongs together horizontally toward lobe center on firefish / royal-gramma
+            if species_id in ("firefish", "royal-gramma") and v.co.z < z_belly - 0.35 * (z_belly - z_tip):
+                v.co.y = v.co.y * 0.86 + y_peak * 0.14
+        else:
+            # Keep interior fin vertices safely above the smoothed lower rim (no folds/inversions)
+            if v.co.z < z_env + 0.006:
+                v.co.z = z_env + 0.006
+
+    # 2. Iterative Laplacian fairing in (y, z) across the pelvic fin to erase any stair-stepped or forked edges
+    for _pass in range(6):
+        new_yz: dict[int, tuple[float, float]] = {}
+        for vi in pelvic_indices:
+            v = mesh.vertices[vi]
+            nbs = [nb for nb in adj[vi] if not is_pectoral[nb]]
+            if not nbs:
+                continue
+            avg_y = sum(mesh.vertices[nb].co.y for nb in nbs) / len(nbs)
+            avg_z = sum(mesh.vertices[nb].co.z for nb in nbs) / len(nbs)
+            # Fade smoothing smoothly to zero right at the belly attachment line
+            attach_fade = _smoothstep(z_belly - 0.008, z_belly - 0.055, v.co.z)
+            w = (0.48 if abs(v.co.x) <= 0.014 else 0.36) * attach_fade
+            new_yz[vi] = (v.co.y * (1.0 - w) + avg_y * w, v.co.z * (1.0 - w) + avg_z * w)
+        for vi, (ny, nz) in new_yz.items():
+            mesh.vertices[vi].co.y = ny
+            mesh.vertices[vi].co.z = nz
+
+    # 3. Sync loop UVs & cached v_uvs for modified pelvic vertices so texture maps without stretching
+    uv_layer = mesh.uv_layers.active
+    updated_uv: dict[int, tuple[float, float]] = {}
+    for vi in pelvic_indices:
+        v = mesh.vertices[vi]
+        nu = _clamp(float(u_slope * v.co.y + u_intercept), 0.01, 0.99)
+        nv_top = _clamp(float(v_slope * v.co.z + v_intercept), 0.01, 0.99)
+        updated_uv[vi] = (nu, nv_top)
+        v_uvs[vi] = (nu, nv_top)
+    if uv_layer is not None:
+        for poly in mesh.polygons:
+            for li in poly.loop_indices:
+                vi = mesh.loops[li].vertex_index
+                if vi in updated_uv:
+                    nu, nv_top = updated_uv[vi]
+                    uv_layer.data[li].uv = (nu, 1.0 - nv_top)
+    mesh.update()
+
+
+def _clean_ventral_pelvic_texture(
+    base_out: np.ndarray,
+    u: np.ndarray,
+    v: np.ndarray,
+    species_id: str,
+) -> None:
+    """Clean dark reference-cutout shadows and white tip specks from benthic ventral pelvic fin textures (AQ-119)."""
+    cfg = VENTRAL_PELVIC_SPECS.get(species_id)
+    if cfg is None:
+        return
+    u0, u1, v0, v1 = cfg["uv_box"]
+    root_rgb = np.array(cfg["root_rgb"], dtype=np.float32)
+    tip_rgb = np.array(cfg["tip_rgb"], dtype=np.float32)
+    ray_rgb = np.array(cfg["ray_rgb"], dtype=np.float32)
+    replace_all = bool(cfg["replace_all"])
+    dark_luma = float(cfg["dark_luma"])
+
+    # Soft feathered mask over the ventral pelvic UV region (below the belly seam v0)
+    u_mask = _np_smoothstep(u0 - 0.015, u0 + 0.018, u) * _np_smoothstep(u1 + 0.015, u1 - 0.018, u)
+    v_mask = _np_smoothstep(v0 - 0.012, v0 + 0.028, v) * _np_smoothstep(v1 + 0.015, v1 - 0.008, v)
+    zone = u_mask * v_mask
+    if float(zone.max()) <= 1e-4:
+        return
+
+    # Subtle radial fin rays fanning downward from pelvic attachment root
+    u_root = 0.5 * (u0 + u1) + 0.02
+    v_root = v0 - 0.02
+    ang = np.arctan2(v - v_root, u - u_root)
+    ray_wave = (0.5 + 0.5 * np.sin(ang * 95.0)) ** 1.6
+    t_tip = np.clip((v - v0) / max(1e-4, v1 - v0), 0.0, 1.0)
+
+    clean_rgb = np.empty_like(base_out[:, :, :3])
+    for ch in range(3):
+        grad = root_rgb[ch] * (1.0 - t_tip) + tip_rgb[ch] * t_tip
+        clean_rgb[:, :, ch] = grad * (1.0 - 0.24 * ray_wave) + ray_rgb[ch] * (0.24 * ray_wave)
+
+    if replace_all:
+        # Fully replace dark-shadowed black fin cutouts (tailspot-blenny, firefish)
+        weight = np.clip(zone * 0.96, 0.0, 1.0)
+    else:
+        # Selectively clean dark cutout shadows / black border fringe while preserving authentic pigment (goby, royal-gramma)
+        rgb = base_out[:, :, :3]
+        luma = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
+        sat = np.max(rgb, axis=2) - np.min(rgb, axis=2)
+        dark_mask = 1.0 - _np_smoothstep(dark_luma * 0.62, dark_luma, luma)
+        desat_mask = 1.0 - _np_smoothstep(0.10, 0.26, sat)
+        artifact = np.clip(np.maximum(dark_mask, desat_mask * 0.85), 0.0, 1.0)
+        weight = np.clip(zone * np.maximum(artifact * 0.96, 0.18 * t_tip), 0.0, 1.0)
+
+    base_out[:, :, :3] = base_out[:, :, :3] * (1.0 - weight[:, :, None]) + clean_rgb * weight[:, :, None]
+
+
 def _generate_768_pbr_maps(
     species_id: str,
     tex_dir: Path,
@@ -848,14 +1066,21 @@ def _generate_768_pbr_maps(
 
     # 1. Upgraded BaseColor (preserves authentic markings + crisp eye/slit contrast + inpainted flank under 3D pectorals)
     base_out = _inpaint_flank_pectoral_region(base_rgba_768, pectoral_768, species_id)
-    pupil_mask = 1.0 - _np_smoothstep(0.32, 0.50, r_eye)
+    _clean_ventral_pelvic_texture(base_out, u, v, species_id)
+    if species_id == "banggai-cardinalfish":
+        # Clean the baked pale grey catchlight streak inside banggai-cardinalfish's pupil so real cornea specular shines cleanly (AQ-119)
+        pupil_mask = 1.0 - _np_smoothstep(0.42, 0.58, r_eye)
+        pupil_strength = 0.98
+    else:
+        pupil_mask = 1.0 - _np_smoothstep(0.32, 0.50, r_eye)
+        pupil_strength = 0.80
     iris_ring = _np_smoothstep(0.38, 0.50, r_eye) * (1.0 - _np_smoothstep(0.74, 0.92, r_eye))
     iris_rgb = np.array(eye.get("iris_rgb", [0.42, 0.28, 0.14]), dtype=np.float32)
 
     # Deepen wet dark pupil cleanly without erasing natural eye colors
     for ch in range(3):
-        pupil_target = 0.018 + 0.01 * ch
-        base_out[:, :, ch] = base_out[:, :, ch] * (1.0 - 0.80 * pupil_mask) + pupil_target * (0.80 * pupil_mask)
+        pupil_target = 0.015 + 0.008 * ch if species_id == "banggai-cardinalfish" else 0.018 + 0.01 * ch
+        base_out[:, :, ch] = base_out[:, :, ch] * (1.0 - pupil_strength * pupil_mask) + pupil_target * (pupil_strength * pupil_mask)
         base_out[:, :, ch] = base_out[:, :, ch] * (1.0 - 0.18 * iris_ring) + (
             0.55 * base_out[:, :, ch] + 0.45 * iris_rgb[ch]
         ) * (0.18 * iris_ring)
@@ -1270,6 +1495,7 @@ def sculpt_and_export_fish_species(spec: dict) -> dict:
 
     _sculpt_head_geometry(mesh, v_uvs, is_pectoral, u_eye, v_eye, spec)
     _tuck_pectoral_fins(mesh, is_pectoral, species_id)
+    _smooth_ventral_pelvic_fin(mesh, v_uvs, is_pectoral, species_id)
     if species_id == "yellow-watchman-goby":
         _smooth_dorsal_transition_creases(mesh, v_uvs, is_pectoral, iterations=4)
 

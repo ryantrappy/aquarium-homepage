@@ -8,8 +8,8 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.320494,
-        0.707764,
+        0.327136,
+        0.693401,
         1.999999
       ],
       "provenance": {
@@ -41,12 +41,12 @@
   },
   "boundsM": {
     "min": [
-      -0.160247,
-      -0.353847,
+      -0.163568,
+      -0.339484,
       -0.999999
     ],
     "max": [
-      0.160247,
+      0.163568,
       0.353917,
       1
     ]
@@ -55,15 +55,15 @@
     {
       "id": "yellow_watchman_goby_body",
       "role": "fish",
-      "vertexCount": 5463,
+      "vertexCount": 5341,
       "boundsM": {
         "min": [
-          -0.160247,
-          -0.353847,
+          -0.163568,
+          -0.339484,
           -0.999999
         ],
         "max": [
-          0.160247,
+          0.163568,
           0.353917,
           1
         ]
@@ -81,7 +81,7 @@
     "source": "FishBase Cryptocentrus cinctus & project-original public/fish/yellow-watchman-goby.webp silhouette",
     "sourceUrl": "https://www.fishbase.se/summary/Cryptocentrus-cinctus",
     "referenceHeightToLength": 0.3542,
-    "measuredHeightToLength": 0.353882,
-    "relativeDeviationPct": 0.09
+    "measuredHeightToLength": 0.346701,
+    "relativeDeviationPct": 2.12
   }
 }

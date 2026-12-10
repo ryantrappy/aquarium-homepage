@@ -8,8 +8,8 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.257094,
-        0.735855,
+        0.26301,
+        0.730852,
         1.999999
       ],
       "provenance": {
@@ -41,12 +41,12 @@
   },
   "boundsM": {
     "min": [
-      -0.128547,
-      -0.367294,
+      -0.131505,
+      -0.362291,
       -0.999999
     ],
     "max": [
-      0.128547,
+      0.131505,
       0.368561,
       1
     ]
@@ -55,15 +55,15 @@
     {
       "id": "firefish_body",
       "role": "fish",
-      "vertexCount": 4426,
+      "vertexCount": 4304,
       "boundsM": {
         "min": [
-          -0.128547,
-          -0.367294,
+          -0.131505,
+          -0.362291,
           -0.999999
         ],
         "max": [
-          0.128547,
+          0.131505,
           0.368561,
           1
         ]
@@ -81,7 +81,7 @@
     "source": "FishBase Nemateleotris magnifica & project-original public/fish/firefish.webp silhouette",
     "sourceUrl": "https://www.fishbase.se/summary/Nemateleotris-magnifica",
     "referenceHeightToLength": 0.388,
-    "measuredHeightToLength": 0.367928,
-    "relativeDeviationPct": 5.17
+    "measuredHeightToLength": 0.365426,
+    "relativeDeviationPct": 5.82
   }
 }

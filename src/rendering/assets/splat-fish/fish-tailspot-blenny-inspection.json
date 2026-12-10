@@ -8,8 +8,8 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.289538,
-        0.518665,
+        0.2957,
+        0.505173,
         1.999999
       ],
       "provenance": {
@@ -41,12 +41,12 @@
   },
   "boundsM": {
     "min": [
-      -0.144769,
-      -0.288072,
+      -0.14785,
+      -0.27458,
       -0.999999
     ],
     "max": [
-      0.144769,
+      0.14785,
       0.230593,
       1
     ]
@@ -55,15 +55,15 @@
     {
       "id": "tailspot_blenny_body",
       "role": "fish",
-      "vertexCount": 5823,
+      "vertexCount": 5704,
       "boundsM": {
         "min": [
-          -0.144769,
-          -0.288072,
+          -0.14785,
+          -0.27458,
           -0.999999
         ],
         "max": [
-          0.144769,
+          0.14785,
           0.230593,
           1
         ]
@@ -81,7 +81,7 @@
     "source": "FishBase Ecsenius stigmatura lateral body-depth proportion",
     "sourceUrl": "https://www.fishbase.se/summary/Ecsenius-stigmatura",
     "referenceHeightToLength": 0.2564,
-    "measuredHeightToLength": 0.259333,
-    "relativeDeviationPct": 1.14
+    "measuredHeightToLength": 0.252587,
+    "relativeDeviationPct": 1.49
   }
 }

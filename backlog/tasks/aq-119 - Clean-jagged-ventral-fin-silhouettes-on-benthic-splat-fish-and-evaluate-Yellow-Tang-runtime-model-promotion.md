@@ -3,10 +3,11 @@ id: AQ-119
 title: >-
   Clean jagged ventral fin silhouettes on benthic splat-fish and evaluate Yellow
   Tang runtime model promotion
-status: To Do
+status: In Progress
 assignee:
-  - '@Sol'
+  - '@root'
 created_date: '2026-12-09 04:43'
+updated_date: '2026-12-09 06:00'
 labels:
   - neon_investigations
   - modeling
@@ -32,3 +33,9 @@ Studio audit renders (`aq91-*-profile.png`) still show notched/ragged or dark-sh
 - [ ] #2 Recorded side-by-side visual and budget evaluation of fish-yellow-tang.glb vs candidate-real-tang.glb with explicit promotion decision
 - [ ] #3 Updated overrides/blends synced and passing fish-scale.test.ts, splat-fish-contract.test.ts, fish-turning.test.ts, and budgets.test.ts
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Inspect studio profile renders and meshes of yellow-watchman-goby, tailspot-blenny, royal-gramma, firefish, and banggai-cardinalfish to pinpoint ventral pelvic fin notch geometry/UVs and the pale eye streak. 2. Add smooth anatomical ventral pelvic fin contour smoothing & dark-cutout texture cleanup + banggai eye cleanup in fish_head_sculpt_common.py, rebuild the 5 species in headless Blender, and sync via scripts/sync-blender-override.mjs --fish-overrides. 3. Render side-by-side Cycles studio comparisons and inspect rig/animation/scale/budget telemetry for fish-yellow-tang.glb vs candidate-real-tang.glb; promote or document objective decision. 4. Verify fish-scale.test.ts, splat-fish-contract.test.ts, fish-turning.test.ts, budgets.test.ts, typecheck, build, and live 1440x900 browser capture.
+<!-- SECTION:PLAN:END -->
