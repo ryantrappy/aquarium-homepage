@@ -6,7 +6,7 @@ Status: Active
 Authority: Active Specification
 Backlog: AQ-70.3, AQ-76, AQ-106
 Owner: @Sol
-Updated: 2026-12-03
+Updated: 2026-12-09
 Upstream: docs/requirements.md, docs/asset-contract.md, docs/rendering.md
 Downstream: src/rendering/assets/budgets.ts, src/rendering/assets/budgets.test.ts
 -->
@@ -19,14 +19,12 @@ These budgets exist so each photoreal task can prove it fits — before the
 renderer and asset upgrades land, not after. The machine-readable form of
 this document is `src/rendering/assets/budgets.ts`; the automated check is
 `src/rendering/assets/budgets.test.ts`, which runs as part of `npm test`
-and fails the suite when any live manifest asset exceeds its class budget
-or a non-grandfathered asset lacks compressed texture delivery, except for the exact AQ-106 supplied hash.
+and checks the strict manifests and supplied moray. Custom manifests and the reef-fresh delivery tiers still need coverage.
 
 **Historical measurement scope (2026-11-09).** The recorded totals cover the manifest
 GLBs (6 Blender hero fish, 8 coral colonies, 2 rock islands, 13 splat-fish)
 plus the two licensed proof-candidate fish that load at runtime. The sand
-bed is procedural (AQ-73 aragonite bed, 512² pixel-gen cache) with no GLB
-file, so it has a doc-only texture budget and no download budget. The
+bed generates its geometry and maps locally. Its limits appear below. The
 $0 asset budget (CC0 / CC-BY-4.0 / custom only) is unchanged and is not
 restated here — see `docs/asset-contract.md`.
 
@@ -64,6 +62,18 @@ GLB is 1,294,560 B / 6,712 triangles; its largest PNG map is 745,807 B,
 and the three maps estimate to 7,340,031 B (~7.0 MiB) GPU memory. It fits
 the separate one-asset class. The file's SHA-256 is
 `810e641d69159d4b97db42cc48e7392e1861381777984721368ed5d18a450d5d`.
+
+### Procedural aragonite sand
+
+| Sand budget | Standard | Medium and max |
+| --- | ---: | ---: |
+| Geometry and texture asset download | 0 bytes | 0 bytes |
+| Drawn triangles per bed, including scatter instances | 30,000 | 30,000 |
+| Unique RGBA8 maps | 3 | 3 |
+| Maximum map dimension | 512 px | 1024 px |
+| Estimated GPU texture memory including mipmaps | 4 MiB | 16 MiB |
+
+The floor and front edge use 20,672 triangles. Rubble, shell and coralline instances add 4,864. The 30,000 cap gives the bed about 17% headroom. Albedo, normal and roughness each use four bytes per texel. A full mip chain adds about one third to their base memory. The front edge shares the albedo map. The sand-bed test counts the constructed geometry and distinct material textures for each resolution.
 
 ## 2. Download budgets
 
@@ -234,11 +244,15 @@ The December 3 laptop run used a fresh Chrome profile on Apple M4, DPR 1, the de
 
 | Source revision | CSS viewport | rAF samples | rAF p50 / p95 | Draw calls | Triangles drawn | Encoded asset bytes |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `66cb589` | 1440×900 | 120 | 50.1 / 83.4 ms | 181 | 7,277,218 | 38,693,036 |
+| `66cb589` | 402×874 | 120 | 33.4 / 67.5 ms | 181 | 7,277,218 | 38,693,036 |
 | `fc2d42f` | 1440×900 | 103 | 33.4 / 50.0 ms | 656 | 11,044,916 | 55,044,583 |
 | `0e958a0` (historical) | 1440×900 | 45 | 51.2 / 100.1 ms | 237 | 4,276,410 | 23,501,388 |
 | `0e958a0` (historical) | 402×874 | 43 | 64.7 / 84.7 ms | 177 | 2,495,850 | 23,501,388 |
 
-The December laptop load requested 34 GLBs totaling 53,660,028 encoded bytes (51.17 MiB), **11.17 MiB over the 40 MiB scene GLB budget**. The remaining encoded bytes came from other assets. Median CPU render-call time was 3.0 ms. The 33.4 ms median presentation interval exceeded the 16.7 ms target in this fixed-quality run. The phone figures describe the earlier scene. [December laptop statistics and GLB requests](asset-evidence/aq70-3/laptop-20261203.json) · [Earlier laptop capture](asset-evidence/aq70-2/baseline-before/laptop-full-scene-run1.json) · [Earlier phone capture](asset-evidence/aq70-2/baseline-before/phone-full-scene-run1.json)
+On December 9, fresh Chrome profiles on the same Apple M4 loaded the standard reef-fresh layout and five default inhabitants. Both profiles requested 26 GLBs totaling 38,118,568 encoded bytes (36.35 MiB) against the 40 MiB scene cap. Both median frame intervals exceeded the 16.7 ms target. Each run used the full-scene preset, DPR 1, seed 2026, time 1.25 s, hidden labels and a settled 120-frame window after the test runner exited. The phone result measures a CSS viewport on the Mac. The change in reef and inhabitant count limits comparisons with December 3. [Laptop statistics](asset-evidence/aq70-3/laptop-20261209.json) · [Phone viewport statistics](asset-evidence/aq70-3/phone-20261209.json)
+
+The December 3 laptop load requested 34 GLBs totaling 53,660,028 encoded bytes (51.17 MiB), **11.17 MiB over the 40 MiB scene GLB budget**. The remaining encoded bytes came from other assets. Median CPU render-call time was 3.0 ms. The 33.4 ms median presentation interval exceeded the 16.7 ms target in this fixed-quality run. The phone figures describe the earlier scene. [December laptop statistics and GLB requests](asset-evidence/aq70-3/laptop-20261203.json) · [Earlier laptop capture](asset-evidence/aq70-2/baseline-before/laptop-full-scene-run1.json) · [Earlier phone capture](asset-evidence/aq70-2/baseline-before/phone-full-scene-run1.json)
 
 ## 6. How the automated check works
 

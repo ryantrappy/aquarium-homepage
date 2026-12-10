@@ -18,6 +18,10 @@ Downstream: Current implementation and review work
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
 
+## Reef-fresh delivery and timing — 2026-12-09
+
+AQ-70.3 now records the procedural sand limits and checks the complete sand bed at both texture resolutions. The standard five-inhabitant scene loaded 36.35 MiB of GLBs at both viewports. Fixed-quality median frame intervals were 50.1 ms on the laptop viewport and 33.4 ms on the phone viewport. Both exceeded the 16.7 ms target. Custom-manifest budget enforcement remains open. [Measurements](docs/photorealism-budgets.md#full-scene-look-dev-measurements)
+
 ## Pocillopora source recovery — 2026-12-09
 
 AQ-70.11 recovered the registered native source from `5b68aaa`. The [three-light review scene](src/rendering/assets/splat-fish/blend/lookdev/reef-pocillopora-cauliflower-bush.blend) preserves the previous file. Blender inspection matched mesh positions, faces, UVs, masks and all three packed images. The canonical coral sync reproduces the checked-in package. Integrated coral art and frame-time review remain open.

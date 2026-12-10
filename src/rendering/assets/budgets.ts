@@ -139,6 +139,14 @@ export const ASSET_CLASS_BUDGETS: Readonly<Record<AssetBudgetClass, AssetClassBu
   }),
 })
 
+/** Procedurally generated substrate, including the front edge and instanced scatter. */
+export const SAND_BUDGET = {
+  maxTriangles: 30_000,
+  maxMaps: 3,
+  standard: { maxDimensionPx: 512, maxGpuTextureBytes: 4 * MIB },
+  elevated: { maxDimensionPx: 1024, maxGpuTextureBytes: 16 * MIB },
+} as const
+
 export interface DownloadBudgets {
   /** Blocking fish GLB bytes before first paint (Phase 0, AQ-76).
    * Measured 2,786,052 B with the default 5-service configuration. */

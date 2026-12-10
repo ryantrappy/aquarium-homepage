@@ -10,6 +10,7 @@ import {
   evaluateRockBaseContactFactor,
   getRockFootprintsForViewport,
 } from './aragonite-sand'
+import { SAND_BUDGET } from '../assets/budgets'
 import { glassEnclosureLayout } from './glass-enclosure'
 
 function expandShaderIncludes(source: string, depth = 0): string {
@@ -41,6 +42,44 @@ function compileSandShader(bed: ReturnType<typeof createAragoniteSandBed>) {
 }
 
 describe('photoreal aragonite sand bed (AQ-70.12)', () => {
+  it.each([
+    ['standard', undefined],
+    ['elevated', 1024],
+  ] as const)('fits the %s sand geometry and GPU texture budgets', (tier, textureSize) => {
+    const bed = createAragoniteSandBed({ textureSize })
+    try {
+      const maps = new Set<THREE.Texture>()
+      let triangles = 0
+      bed.group.traverse(mesh => {
+        if (!(mesh instanceof THREE.Mesh)) return
+        const geometry = mesh.geometry
+        const vertices = geometry.index?.count ?? geometry.getAttribute('position').count
+        triangles += vertices / 3 * (mesh instanceof THREE.InstancedMesh ? mesh.count : 1)
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+        for (const material of materials) {
+          for (const value of Object.values(material)) {
+            if (value instanceof THREE.Texture) maps.add(value)
+          }
+        }
+      })
+      expect(triangles).toBeLessThanOrEqual(SAND_BUDGET.maxTriangles)
+      expect(maps.size).toBe(SAND_BUDGET.maxMaps)
+      let gpuBytes = 0
+      for (const map of maps) {
+        expect(map).toBeInstanceOf(THREE.DataTexture)
+        const { width, height } = map.image as THREE.DataTexture['image']
+        expect(Math.max(width, height)).toBeLessThanOrEqual(SAND_BUDGET[tier].maxDimensionPx)
+        expect(map.format).toBe(THREE.RGBAFormat)
+        expect(map.type).toBe(THREE.UnsignedByteType)
+        expect(map.generateMipmaps).toBe(true)
+        gpuBytes += width * height * 4 * (4 / 3)
+      }
+      expect(gpuBytes).toBeLessThanOrEqual(SAND_BUDGET[tier].maxGpuTextureBytes)
+    } finally {
+      bed.dispose()
+    }
+  })
+
   it('generates warm cream/ivory aragonite PBR textures with correct color spaces and unit normals (AC #1 & #4)', () => {
     const { albedoTexture, normalTexture, roughnessTexture } = createAragoniteSandPbrTextures(128)
 

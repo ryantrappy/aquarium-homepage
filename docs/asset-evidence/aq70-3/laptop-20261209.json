@@ -1,0 +1,235 @@
+{
+  "ready": true,
+  "pendingAssetCount": 0,
+  "failedAssets": [],
+  "unresolvedFishIds": [],
+  "commit": "66cb589ee0d755c5403c20d24e5951942f2e3a7e",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "devicePixelRatio": 1
+  },
+  "preset": "full-scene",
+  "seed": 2026,
+  "timeSeconds": 1.25,
+  "labelsVisible": false,
+  "inhabitants": [
+    {
+      "id": "google",
+      "speciesId": "yellow-tang",
+      "schoolmate": false,
+      "position": {
+        "x": -2.179333147204935,
+        "y": -0.04123540991283914,
+        "z": -0.5859028244305398
+      },
+      "heightRange": [
+        -0.7349999999999999,
+        1.6889999999999998
+      ]
+    },
+    {
+      "id": "wikipedia",
+      "speciesId": "banggai-cardinalfish",
+      "schoolmate": false,
+      "position": {
+        "x": 2.3216180042490357,
+        "y": 1.1805064175431614,
+        "z": -0.5228011714220044
+      },
+      "heightRange": [
+        -0.129,
+        1.7899999999999998
+      ]
+    },
+    {
+      "id": "github",
+      "speciesId": "royal-gramma",
+      "schoolmate": false,
+      "position": {
+        "x": -3.7748028085433836,
+        "y": -1.4047081513032316,
+        "z": 1.4830862976312638
+      },
+      "heightRange": [
+        -1.6440000000000001,
+        0.3759999999999999
+      ]
+    },
+    {
+      "id": "youtube",
+      "speciesId": "ocellaris-clownfish",
+      "schoolmate": false,
+      "position": {
+        "x": 3.9202066049553776,
+        "y": 1.5981713590304365,
+        "z": 1.1723595231175423
+      },
+      "heightRange": [
+        0.07299999999999995,
+        1.891
+      ]
+    },
+    {
+      "id": "internet-archive",
+      "speciesId": "blue-tang",
+      "schoolmate": false,
+      "position": {
+        "x": 0.07993116476610318,
+        "y": 0.6528490262022242,
+        "z": -0.7519999999999998
+      },
+      "heightRange": [
+        -0.33099999999999996,
+        1.6889999999999998
+      ]
+    }
+  ],
+  "renderer": {
+    "render": {
+      "calls": 181,
+      "triangles": 7277218,
+      "points": 80,
+      "lines": 0
+    },
+    "memory": {
+      "geometries": 59,
+      "textures": 64
+    }
+  },
+  "timing": {
+    "rafInterval": {
+      "sampleCount": 120,
+      "p50Ms": 50.099999999999,
+      "p95Ms": 83.39999999999964
+    },
+    "cpuRenderCall": {
+      "sampleCount": 120,
+      "p50Ms": 2.4500000178813934,
+      "p95Ms": 5.204999989271164
+    },
+    "frozenPoseRenderCall": {
+      "sampleCount": 1,
+      "p50Ms": 1.199999988079071,
+      "p95Ms": 1.199999988079071
+    },
+    "windowFrames": 120
+  },
+  "assets": {
+    "assetResourceCount": 34,
+    "encodedAssetBytes": 38693036,
+    "transferBytes": 38647608,
+    "encodedBytesUnavailableCount": 0,
+    "transferBytesUnavailableCount": 0,
+    "encodedZeroByteCount": 0,
+    "transferZeroByteCount": 0
+  },
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "glRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "glbResources": [
+    {
+      "path": "/src/rendering/proof/candidate-real-tang.glb",
+      "encodedBytes": 1316848
+    },
+    {
+      "path": "/src/rendering/assets/splat-fish/banggai-cardinalfish.glb",
+      "encodedBytes": 886908
+    },
+    {
+      "path": "/src/rendering/assets/splat-fish/royal-gramma.glb",
+      "encodedBytes": 925256
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_01_Acropora_Staghorn_Left.glb",
+      "encodedBytes": 2173664
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_03_Montipora_Plate_Left.glb",
+      "encodedBytes": 546256
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_02_Acropora_FarLeft_Rose.glb",
+      "encodedBytes": 1777904
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_04_Torch_Euphyllia_Left.glb",
+      "encodedBytes": 1203168
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_05_Hammer_LPS_LeftFront.glb",
+      "encodedBytes": 3225988
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_06_Acanthastrea_Cluster.glb",
+      "encodedBytes": 2644704
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_07_Acropora_SmallGreen_LeftMid.glb",
+      "encodedBytes": 929436
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_08_Zoanthids_UpperLeft.glb",
+      "encodedBytes": 779796
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_09_Zoanthids_LeftArchShoulder.glb",
+      "encodedBytes": 511836
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_10_SmallBranching_BackLeftArch.glb",
+      "encodedBytes": 897500
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_11_Zoanthids_ArchCrest.glb",
+      "encodedBytes": 1004356
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_12_Acropora_Purple_MidRight.glb",
+      "encodedBytes": 1343212
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_16_Zoanthids_RightLow.glb",
+      "encodedBytes": 930924
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_14_Anemone_Goniopora_RightFront.glb",
+      "encodedBytes": 1518960
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_13_Green_Cushion_RightMid.glb",
+      "encodedBytes": 2292848
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_15_Acropora_Bush_RightTop.glb",
+      "encodedBytes": 2116484
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_19_Zoanthids_FarLeftMid.glb",
+      "encodedBytes": 317548
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_18_Acropora_FarRight_Violet.glb",
+      "encodedBytes": 1501912
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/corals/Coral_17_Tridacna_Clam_RightFront.glb",
+      "encodedBytes": 2921216
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/reef-fresh-rubble.glb",
+      "encodedBytes": 779616
+    },
+    {
+      "path": "/src/rendering/assets/reef-fresh/reef-fresh-liverock.glb",
+      "encodedBytes": 2974016
+    },
+    {
+      "path": "/src/rendering/assets/fish/download_testing_copies/clownfish-copy.glb",
+      "encodedBytes": 1003312
+    },
+    {
+      "path": "/src/rendering/assets/splat-fish/blue-tang.glb",
+      "encodedBytes": 1594900
+    }
+  ]
+}
