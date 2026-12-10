@@ -6,7 +6,7 @@ Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
 Backlog: AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
-Updated: 2026-12-03
+Updated: 2026-12-09
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
 Downstream: Current implementation and review work
 -->
@@ -17,6 +17,10 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Pocillopora source recovery — 2026-12-09
+
+AQ-70.11 recovered the registered native source from `5b68aaa`. The [three-light review scene](src/rendering/assets/splat-fish/blend/lookdev/reef-pocillopora-cauliflower-bush.blend) preserves the previous file. Blender inspection matched mesh positions, faces, UVs, masks and all three packed images. The canonical coral sync reproduces the checked-in package. Integrated coral art and frame-time review remain open.
 
 ## Asset delivery and adaptive quality — 2026-12-03
 
