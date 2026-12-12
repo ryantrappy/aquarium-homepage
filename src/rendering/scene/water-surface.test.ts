@@ -196,7 +196,7 @@ describe('underwater water-surface interface', () => {
     const fragmentShader = (surface.mesh.material as THREE.ShaderMaterial).fragmentShader
     expect(fragmentShader).toContain('vec3 tirRadianceSource = mix(analyticTirRadiance, reflectedCoral, uUseRadianceProbe)')
     expect(fragmentShader).toContain('float tirCoralWeight = rearMidCoralWeight * grazingCoralWeight')
-    expect(fragmentShader).toContain('vec3 tirBase = mix(vec3(0.007, 0.052, 0.158), tirRadianceSource * 1.32, tirCoralWeight')
+    expect(fragmentShader).toContain('vec3 tirBase = mix(vec3(0.007, 0.052, 0.158), tirRadianceSource * 1.18, tirCoralWeight')
     surface.dispose()
   })
 

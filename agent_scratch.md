@@ -385,3 +385,7 @@ Root review 2026-12-12. AQ-126 actioned. Reused the bundled CC0 Coral Ground 02 
 Root review 2026-12-12. AQ-127 actioned. Rebaked the assembled reef after correcting inward tube winding and coupling cap motion. Both tiers rendered cleanly. Typecheck and 21 checks passed including real Max ring radii and stopped sway.
 
 Root review 2026-12-12. AQ-128 actioned. Four fans share one obstacle. Six patches passed rock-contact checks. Max and Standard spawned all five fish with the updated bake. Typecheck, 120 focused tests and a 14-test recheck passed.
+
+Root resume review 2026-12-12. All retained entries reviewed. Earlier dispositions stand. Local Max-first review and native asset preservation are current policy. AQ-125 through AQ-128 are actioned. Lighting, fish depth, rock color and hardware profiling are pending.
+
+Root review 2026-12-12. AQ-129 actioned. Max shows broader light pools and filtered shadows. Standard browser frames matched exactly during Pause and reduced motion and changed on Resume. Both dialogs opened. Typecheck and 119 tests passed.

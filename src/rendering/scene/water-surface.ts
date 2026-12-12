@@ -243,7 +243,7 @@ export function createWaterSurface(initialLayout: WaterSurfaceLayout) {
         float tirCoralWeight = rearMidCoralWeight * grazingCoralWeight;
         // Rippled TIR breaks coral reflections into organic shimmering pools over deep sapphire water.
         float coralRippleMask = smoothstep(-0.14, 0.18, totalSlope.y + max(focus, 0.0) * 0.20);
-        vec3 tirBase = mix(vec3(0.007, 0.052, 0.158), tirRadianceSource * 1.32, tirCoralWeight * (0.10 + 0.58 * coralRippleMask * coralRippleMask));
+        vec3 tirBase = mix(vec3(0.007, 0.052, 0.158), tirRadianceSource * 1.18, tirCoralWeight * (0.08 + 0.46 * coralRippleMask * coralRippleMask));
 
         // Trace the view ray back through the interface only when water-to-air
         // refraction is valid. Outside the tank is a dark indoor room lit only by
@@ -270,9 +270,8 @@ export function createWaterSurface(initialLayout: WaterSurfaceLayout) {
         vec3 col = mix(tirBase, transmitted, transmissionWindow);
         // Crisp overhead aquarium LED glints & actinic capillary micro-sparkles strictly on sharp wave crests
         // under the light bar (no broad swimming-pool daylight wash).
-        float ledBandX = exp(-pow((p.x + 2.25) / 1.35, 2.0))
-                       + exp(-pow(p.x / 1.55, 2.0))
-                       + exp(-pow((p.x - 2.25) / 1.35, 2.0));
+        vec3 lampDX = (p.xxx - vec3(-2.25, 0.0, 2.25)) / vec3(1.35, 1.55, 1.35);
+        float ledBandX = dot(exp(-lampDX * lampDX), vec3(1.0));
         float ledFootprint = clamp(ledBandX * 0.72 + 0.12, 0.12, 1.0);
         vec3 ledDownDir = normalize(vec3(0.06, 0.96, 0.24));
         vec3 crestHalf = normalize(V + ledDownDir);

@@ -1364,6 +1364,9 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(renderer.shadowMap.enabled).toBe(true)
     expect(renderer.shadowMap.type).toBe(THREE.VSMShadowMap)
     expect(renderer.shadowMap.type).not.toBe(THREE.PCFSoftShadowMap)
+    const key = state.renderer!.scene!.children.find(object => object instanceof THREE.DirectionalLight && object.castShadow) as THREE.DirectionalLight
+    expect(key.shadow.radius).toBe(15)
+    expect(key.shadow.blurSamples).toBe(12)
   })
   it('reduces render cost after sustained slow animation frames', async () => {
     vi.stubGlobal('devicePixelRatio', 2)

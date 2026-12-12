@@ -296,8 +296,8 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   scene.add(keyLight.target)
   keyLight.castShadow = true
   keyLight.shadow.mapSize.set(2048, 2048)
-  keyLight.shadow.radius = 8
-  keyLight.shadow.blurSamples = 8
+  keyLight.shadow.radius = 15
+  keyLight.shadow.blurSamples = 12
   keyLight.shadow.camera.near = 4.5
   keyLight.shadow.camera.far = 14.0
   keyLight.shadow.camera.left = -6.2
@@ -342,9 +342,10 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // both wave layers but spread the main cells farther across the bed.
   applyCaustics(sand.material as THREE.MeshStandardMaterial, caustics, {
     threshold: optics.causticSandThreshold,
-    scaleA: 0.32,
-    maxAdd: 2.25,
-    darkening: 0.66,
+    scaleA: 0.235,
+    scaleB: 0.49,
+    maxAdd: 2.35,
+    darkening: 0.72,
   })
   scene.add(sandBed.group)
 
@@ -372,13 +373,18 @@ float hNorm = clamp((vRearWorldPos.y + 2.8) / ${(WATER_SURFACE_Y + 2.8).toFixed(
 // Luminous sunlit reef water gradient: deep cobalt at sand base -> vibrant cerulean mid-water -> bright turquoise under surface LEDs
 vec3 cBottom = vec3(0.004, 0.024, 0.072);
 vec3 cMid = vec3(0.012, 0.088, 0.215);
-vec3 cTop = vec3(0.009, 0.067, 0.165);
+vec3 cTop = vec3(0.010, 0.103, 0.238);
 vec3 waterCol = mix(cBottom, cMid, smoothstep(0.0, 0.54, hNorm));
 waterCol = mix(waterCol, cTop, smoothstep(0.46, 1.0, hNorm));
 
 // Subtle aqua water-scatter window behind the central reef arch so the arch opening glows cleanly
-float archWindow = exp(-pow((vRearWorldPos.x - 0.15) / 2.3, 2.0) - pow((vRearWorldPos.y + 1.55) / 1.35, 2.0));
-waterCol += vec3(0.018, 0.145, 0.264) * archWindow;
+vec2 archOffset = (vRearWorldPos.xy - vec2(0.15, -1.55)) / vec2(2.3, 1.35);
+float archWindow = exp(-dot(archOffset, archOffset));
+waterCol += vec3(0.014, 0.123, 0.224) * archWindow;
+// Broad fixture falloff behind the fish, independent of the animated shafts.
+float fixtureX = (vRearWorldPos.x + 0.42) / 3.8;
+float skylight = exp(-fixtureX * fixtureX) * smoothstep(0.14, 0.98, hNorm);
+waterCol += vec3(0.008, 0.108, 0.138) * skylight;
 
 // Natural lateral depth falloff toward the tank flanks so the central reef pops cleanly
 float sideFalloff = smoothstep(2.4, 9.6, abs(vRearWorldPos.x));
@@ -391,7 +397,7 @@ vec3 cCorallineGlass = vec3(0.014, 0.018, 0.052);
 waterCol = mix(waterCol, cCorallineGlass, patinaMask);
 
 // Deep shadowed rear-sand horizon transition (no bright beige band)
-waterCol = mix(vec3(0.004, 0.018, 0.048), waterCol, smoothstep(0.0, 0.12, hNorm));
+waterCol = mix(vec3(0.006, 0.052, 0.123), waterCol, smoothstep(0.0, 0.24, hNorm));
 
 diffuseColor.rgb = waterCol;
 `,
@@ -417,7 +423,7 @@ diffuseColor.rgb = waterCol;
       varying vec2 vHazeUv;
       void main() {
         float vertical = 1.0 - vHazeUv.y;
-        float edgeFade = smoothstep(0.0, 0.10, vHazeUv.x) * smoothstep(1.0, 0.90, vHazeUv.x);
+        float edgeFade = smoothstep(0.0, 0.10, vHazeUv.x) * (1.0 - smoothstep(0.90, 1.0, vHazeUv.x));
         vec3 hazeColor = mix(vec3(0.012, 0.048, 0.12), vec3(0.004, 0.016, 0.052), vertical);
         float alpha = uHazeAlpha * (0.45 + 0.55 * vertical) * edgeFade;
         gl_FragColor = vec4(hazeColor, alpha);
