@@ -369,3 +369,5 @@ Root reviewed the retained entries. Prior verified fixes are actioned, historica
 Root resume review 2026-12-12. Prior dispositions stand. Standalone art and mounting are actioned. Max now takes priority for showcase quality. Delivery measurements and regression checks remain pending.
 
 Root review 2026-12-12. AQ-122 is actioned. Four packed standalone colonies passed render, registry and rock-contact checks before the final desktop and phone review. The placement and five-link interaction checks passed.
+
+Root review 2026-12-12. AQ-123 is actioned. Max-first review is current policy. Hardware validation on the 24 GB M3 Air and improved frame delivery are pending under AQ-70.3 and AQ-76.

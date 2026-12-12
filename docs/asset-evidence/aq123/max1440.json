@@ -1,0 +1,185 @@
+{
+  "ready": true,
+  "pendingAssetCount": 0,
+  "failedAssets": [],
+  "unresolvedFishIds": [],
+  "commit": null,
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "devicePixelRatio": 1
+  },
+  "preset": "full-scene",
+  "seed": 2026,
+  "timeSeconds": 1.25,
+  "labelsVisible": false,
+  "renderer": {
+    "render": {
+      "calls": 132,
+      "triangles": 7670785,
+      "points": 80,
+      "lines": 0
+    },
+    "memory": {
+      "geometries": 63,
+      "textures": 76
+    }
+  },
+  "timing": {
+    "rafInterval": {
+      "sampleCount": 120,
+      "p50Ms": 83.30000000000018,
+      "p95Ms": 116.60000000000045
+    },
+    "cpuRenderCall": {
+      "sampleCount": 120,
+      "p50Ms": 3.5999999940395355,
+      "p95Ms": 5.520000001788138
+    },
+    "frozenPoseRenderCall": null,
+    "windowFrames": 120
+  },
+  "assets": {
+    "assetResourceCount": 39,
+    "encodedAssetBytes": 358468668,
+    "transferBytes": 358453636,
+    "encodedBytesUnavailableCount": 0,
+    "transferBytesUnavailableCount": 0,
+    "encodedZeroByteCount": 0,
+    "transferZeroByteCount": 0
+  },
+  "buffer": [
+    1440,
+    900
+  ],
+  "inhabitantCount": 5,
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "glRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "glbResources": [
+    {
+      "path": "/src/rendering/proof/candidate-real-tang.glb",
+      "encodedBytes": 1538224
+    },
+    {
+      "path": "/src/rendering/assets/splat-fish/banggai-cardinalfish.glb",
+      "encodedBytes": 863948
+    },
+    {
+      "path": "/src/rendering/assets/splat-fish/royal-gramma.glb",
+      "encodedBytes": 1099700
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-turbinaria-honeycomb.glb",
+      "encodedBytes": 28585308
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-caulastraea-mint.glb",
+      "encodedBytes": 27567356
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-echinophyllia-lagoon.glb",
+      "encodedBytes": 30643744
+    },
+    {
+      "path": "/src/rendering/assets/corals/custom-colonies/reef-acropora-citrine.glb",
+      "encodedBytes": 29510120
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_01_Acropora_Staghorn_Left.glb",
+      "encodedBytes": 15912684
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_02_Acropora_FarLeft_Rose.glb",
+      "encodedBytes": 12213880
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_03_Montipora_Plate_Left.glb",
+      "encodedBytes": 2985188
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_04_Torch_Euphyllia_Left.glb",
+      "encodedBytes": 16366088
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_05_Hammer_LPS_LeftFront.glb",
+      "encodedBytes": 19083652
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_06_Acanthastrea_Cluster.glb",
+      "encodedBytes": 16133840
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_07_Acropora_SmallGreen_LeftMid.glb",
+      "encodedBytes": 3818856
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_09_Zoanthids_LeftArchShoulder.glb",
+      "encodedBytes": 2844376
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_08_Zoanthids_UpperLeft.glb",
+      "encodedBytes": 4552152
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_10_SmallBranching_BackLeftArch.glb",
+      "encodedBytes": 3784360
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_11_Zoanthids_ArchCrest.glb",
+      "encodedBytes": 6074292
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_12_Acropora_Purple_MidRight.glb",
+      "encodedBytes": 6418864
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_13_Green_Cushion_RightMid.glb",
+      "encodedBytes": 10748552
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_14_Anemone_Goniopora_RightFront.glb",
+      "encodedBytes": 17591728
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_15_Acropora_Bush_RightTop.glb",
+      "encodedBytes": 15715640
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_16_Zoanthids_RightLow.glb",
+      "encodedBytes": 5541772
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_17_Tridacna_Clam_RightFront.glb",
+      "encodedBytes": 26623296
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_18_Acropora_FarRight_Violet.glb",
+      "encodedBytes": 10207452
+    },
+    {
+      "path": "/reef-fresh-hq/corals/Coral_19_Zoanthids_FarLeftMid.glb",
+      "encodedBytes": 1681436
+    },
+    {
+      "path": "/reef-fresh-hq/reef-fresh-liverock-hq.glb",
+      "encodedBytes": 26473888
+    },
+    {
+      "path": "/reef-fresh-hq/reef-fresh-rubble-hq.glb",
+      "encodedBytes": 9890092
+    },
+    {
+      "path": "/src/rendering/assets/fish/download_testing_copies/clownfish-copy.glb",
+      "encodedBytes": 1763564
+    },
+    {
+      "path": "/src/rendering/assets/splat-fish/blue-tang.glb",
+      "encodedBytes": 1633416
+    }
+  ],
+  "glbBytes": 357867468,
+  "favicon": "/fish/ocellaris-clownfish.webp",
+  "errors": [],
+  "quality": "max",
+  "readyMs": 9320.5
+}

@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { reefFreshAssetUrls } from '../scene/reef-fresh'
 import {
   ADAPTIVE_STEP_DOWN_EMA_MS,
   ADAPTIVE_STEP_DOWN_P95_MS,
@@ -12,6 +13,7 @@ import {
   ASSET_CLASS_BUDGETS,
   DOWNLOAD_BUDGETS,
   FRAME_TIME_BUDGET,
+  REEF_DOWNLOAD_BUDGETS,
   GRANDFATHERED_UNCOMPRESSED_ASSET_IDS,
   SUPPLIED_UNCOMPRESSED_ASSET_EXCEPTIONS,
   estimateGpuTextureBytes,
@@ -200,6 +202,21 @@ function pngDimensions(chunk: Buffer): { widthPx: number; heightPx: number } | n
   return { widthPx: chunk.readUInt32BE(16), heightPx: chunk.readUInt32BE(20) }
 }
 
+function webpDimensions(chunk: Buffer) {
+  if (chunk.length < 30 || chunk.toString('ascii', 0, 4) !== 'RIFF' || chunk.toString('ascii', 8, 12) !== 'WEBP') return null
+  switch (chunk.toString('ascii', 12, 16)) {
+    case 'VP8 ':
+      return { widthPx: chunk.readUInt16LE(26) & 0x3fff, heightPx: chunk.readUInt16LE(28) & 0x3fff }
+    case 'VP8L': {
+      const bits = chunk.readUInt32LE(21)
+      return { widthPx: (bits & 0x3fff) + 1, heightPx: ((bits >>> 14) & 0x3fff) + 1 }
+    }
+    case 'VP8X':
+      return { widthPx: chunk.readUIntLE(24, 3) + 1, heightPx: chunk.readUIntLE(27, 3) + 1 }
+    default: return null
+  }
+}
+
 function jpegDimensions(chunk: Buffer): { widthPx: number; heightPx: number } | null {
   // Walk JPEG markers to the first baseline/extended SOF segment.
   let i = 2
@@ -269,7 +286,7 @@ function glbTextures(doc: any, binary: Buffer): BudgetTexture[] {
           ? jpegDimensions(chunk)
           : mimeType === 'image/ktx2'
             ? ktx2Dimensions(chunk)
-            : null
+            : mimeType === 'image/webp' ? webpDimensions(chunk) : null
     expect(dims, `${label} (${mimeType}) must have parseable dimensions`).not.toBeNull()
     return { mimeType, widthPx: dims!.widthPx, heightPx: dims!.heightPx, bytes: length }
   })
@@ -544,5 +561,41 @@ describe('frame-time budget matches the runtime tier mechanism (AQ-70.3 AC #3)',
     expect(FRAME_TIME_BUDGET.stepDownEmaMs).toBeGreaterThan(FRAME_TIME_BUDGET.targetMs)
     expect(FRAME_TIME_BUDGET.stepUpEmaMs).toBeGreaterThan(1000 / 60)
     expect(FRAME_TIME_BUDGET.stepUpEmaMs).toBeLessThan(FRAME_TIME_BUDGET.stepDownEmaMs)
+  })
+})
+
+
+describe('reef-fresh delivery budgets', () => {
+  it.each(['standard', 'medium', 'max'] as const)('checks %s with the five homepage service fish', quality => {
+    const urls = reefFreshAssetUrls(quality)
+    const reef = [urls.liverock, urls.rubble, ...Object.values(urls.corals)]
+    expect(new Set(reef).size).toBe(25)
+    const files = [
+      'src/rendering/proof/candidate-real-tang.glb',
+      'src/rendering/assets/splat-fish/banggai-cardinalfish.glb',
+      'src/rendering/assets/splat-fish/royal-gramma.glb',
+      'src/rendering/assets/fish/download_testing_copies/clownfish-copy.glb',
+      'src/rendering/assets/splat-fish/blue-tang.glb',
+    ].map(file => path.join(REPO_ROOT, file))
+    for (const url of reef) {
+      files.push(url.startsWith('file:') ? fileURLToPath(url) : path.join(REPO_ROOT, 'public', url))
+    }
+    let runtimeGpuTextureBytes = 0
+    const sizes = files.map(file => {
+      const bytes = fs.readFileSync(file)
+      const { doc, binary } = parseGlb(bytes)
+      for (const texture of glbTextures(doc, binary)) runtimeGpuTextureBytes += estimateGpuTextureBytes(texture)
+      return bytes.length
+    })
+    const sum = (length: number) => sizes.slice(0, length).reduce((a, b) => a + b, 0)
+    const measured = { phase0FishBytes: sum(3), totalFishGlbBytes: sum(5), totalSceneGlbBytes: sum(files.length), runtimeGpuTextureBytes }
+    if (process.env.REPORT_REEF_BUDGETS) console.info(quality, measured)
+    expect(evaluateSceneBudgets(measured, quality)).toEqual([])
+    const limits = REEF_DOWNLOAD_BUDGETS[quality]
+    expect(evaluateSceneBudgets({
+      ...measured,
+      totalSceneGlbBytes: limits.totalSceneGlbMaxBytes + 1,
+      runtimeGpuTextureBytes: limits.runtimeGpuTextureMaxBytes + 1,
+    }, quality).map(issue => issue.path)).toEqual(['totalSceneGlbBytes', 'runtimeGpuTextureBytes'])
   })
 })

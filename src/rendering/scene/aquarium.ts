@@ -217,7 +217,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.06
   renderer.shadowMap.enabled = true
-  // Explicit VSM shadow cadence (AQ-118): the 72k-tri rock and 19 coral colonies are static,
+  // Explicit VSM shadow cadence (AQ-118): the rock and coral mounts are static,
   // and fish cast soft VSM-blurred penumbras. Driving needsUpdate explicitly avoids redundant
   // 2048x2048 shadow + blur passes every frame while refreshing immediately on reef/layout/pause changes.
   renderer.shadowMap.autoUpdate = false
@@ -917,7 +917,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     },
   } : undefined
   if (devPerfHandle && typeof window !== 'undefined') window.__AQUARIUM_PERF__ = devPerfHandle
-  const qualityController = new AdaptiveQualityController()
+  // Explicit showcase presets are already locked to High at startup. An
+  // adaptive controller would request a lower tier on every slow tick,
+  // forcing another resize and full render just to restore the same tier.
+  const qualityController = elevatedReefQuality ? undefined : new AdaptiveQualityController()
   // AQ-76 lazy-load queue state lives with the other scene state (not beside
   // initialize): resize() -> render() can pump the queue during setup, before
   // the initialize() block below has run, so these must be initialized here.
@@ -2192,16 +2195,6 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // cap and shadow toggle, then re-apply the stored size via resize().
   let lastTickTimestamp: number | undefined
   function applyQualityTier(tier: QualityTier) {
-    // When the user explicitly opted into ?reefQuality=medium|high|max, stay locked on High
-    // (1.5x Retina DPR for medium/high, full 2x DPR for max).
-    if (elevatedReefQuality) {
-      qualityTier = 'high'
-      renderer.setPixelRatio(Math.min(devicePixelRatio, elevatedPixelRatioCap))
-      keyLight.castShadow = true
-      shadowRefreshRequired = true
-      resize()
-      return
-    }
     qualityTier = tier
     const spec = QUALITY_TIERS[tier]
     renderer.setPixelRatio(Math.min(devicePixelRatio, spec.pixelRatioCap))
@@ -2227,7 +2220,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (lastTickTimestamp !== undefined && now > lastTickTimestamp) {
       const intervalMs = now - lastTickTimestamp
       const excluded = document.hidden || paused || Boolean(reducedMotionQuery?.matches)
-      qualityController.recordFrameInterval(intervalMs, now, excluded)
+      qualityController?.recordFrameInterval(intervalMs, now, excluded)
       frameRateSampler.record(intervalMs, excluded)
       if (devPerf && !excluded) {
         devPerf.intervalCount++
@@ -2239,7 +2232,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         lastFrameRatePushMs = now
         onFrameRate(frameRateSampler.sample())
       }
-      const nextTier = qualityController.evaluate(now)
+      const nextTier = qualityController?.evaluate(now) ?? qualityTier
       if (nextTier !== qualityTier) applyQualityTier(nextTier)
     }
     lastTickTimestamp = now
@@ -2269,7 +2262,6 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (lookDevConfig && sizeChanged) { lookDevReady = false; lookDevNeedsStaging = true; lookDevResetTiming() }
     if (sizeChanged) {
       particleBuffersDirty = true
-    shadowRefreshRequired = true
       uiObstaclesDirty = true
       shadowRefreshRequired = true
     }

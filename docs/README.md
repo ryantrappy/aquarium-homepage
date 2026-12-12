@@ -4,7 +4,7 @@
 Category: Governance / Hub
 Status: Canonical / Active
 Authority: Binding Single Source of Documentation Truth
-Backlog: AQ-122, AQ-61, AQ-63, AQ-65, AQ-66, AQ-64, AQ-53, AQ-60, AQ-70.11, AQ-106
+Backlog: AQ-123, AQ-122, AQ-61, AQ-63, AQ-65, AQ-66, AQ-64, AQ-53, AQ-60, AQ-70.11, AQ-106
 Owner: @documentation
 Updated: 2026-12-12
 Upstream: AGENTS.md, AGENT_TASKS.md, docs/requirements.md, docs/framework/DOCUMENTATION_FRAMEWORK.md
@@ -108,6 +108,7 @@ Directory of project documentation and verification evidence:
 | [Reachable quality recovery](asset-evidence/aq76/recovery-20261114/README.md) | **Active** | Evidentiary | `AQ-76`, `AQ-70.3` | Healthy60Hz recovery regressions, explicit17.5ms recovery/16.7ms target distinction and unchanged overload/asset gates; full task remains open. |
 | [Caption source review](asset-evidence/aq89/source-review-20261114/README.md) | **Active** | Evidentiary | `AQ-89` | Posed-mesh/DOM anchoring,902tests and CPU diagnostics; [final Root native acceptance](asset-evidence/aq89/native-e0def59/README.md) completes AQ-89. |
 | [Deterministic before baseline](asset-evidence/aq70-2/baseline-before/review.json) | **Complete** | Evidentiary | `AQ-70.2` | Four presets, both viewports,16 native PNGs/sidecars,8 byte-identical pairs; fixed High inspection stats do not certify normal performance or final art. |
+| [Max showcase measurements](asset-evidence/aq123/README.md) | **Active** | Evidentiary | `AQ-123` | Preset-specific loading and memory budgets, 2× production timing and remaining hardware validation. |
 | [Four Blender colonies](asset-evidence/aq122/README.md) | **Active** | Evidentiary | `AQ-122` | Standalone Cycles portraits, packed source checks, wall and crest mounts, and viewport review. |
 | [Reference match and homepage review](asset-evidence/aq70-13/reference-20261211/README.md) | **Active** | Evidentiary | `AQ-70.13`, `AQ-70.6` | Matched homepage framing, arch clearance, coral mounts, water and substrate lighting. |
 | [Live-rock base with livestock](asset-evidence/aq70-13/live-rock-base-20261202/README.md) | **Active** | Evidentiary | `AQ-70.13` | Matched overview and close-up of the lower islands, limestone surface and sand contact. |

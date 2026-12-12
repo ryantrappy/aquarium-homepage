@@ -1666,6 +1666,18 @@ describe('camera zoom (AQ-62)', () => {
     expect(controller.isZoomed()).toBe(false)
   })
 
+  it.each(['max', 'medium'])('does not resize the pinned %s renderer on every slow frame', async quality => {
+    window.history.replaceState({}, '', '/?reefQuality=' + quality)
+    vi.stubGlobal('devicePixelRatio', 2)
+    await start()
+    const renderer = state.renderer!
+    const resize = vi.spyOn(renderer as unknown as THREE.WebGLRenderer, 'setSize')
+    expect(renderer.pixelRatio).toBe(quality === 'max' ? 2 : 1.5)
+    expect(renderer.loop).not.toBeNull()
+    for (let i = 0; i < 110; i++) renderer.loop!(i * 80)
+    expect(resize).not.toHaveBeenCalled()
+  })
+
   it('loads the max-quality reef-fresh-hq pack only when ?reefQuality=max is present', async () => {
     window.history.replaceState({}, '', '/?reefQuality=max')
     await start()

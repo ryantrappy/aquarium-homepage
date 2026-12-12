@@ -165,6 +165,25 @@ export const DOWNLOAD_BUDGETS: Readonly<DownloadBudgets> = Object.freeze({
   runtimeGpuTextureMaxBytes: 512 * MIB,
 })
 
+// Loading a higher quality reef is an explicit visitor choice. Keep the
+// adaptive default and the legacy manifest budgets independent of it.
+// Max targets a 24 GiB Mac with headroom for CPU copies, staging, render
+// targets, geometry, the browser and other apps. These are policy limits.
+export const REEF_DOWNLOAD_BUDGETS = Object.freeze({
+  standard: DOWNLOAD_BUDGETS,
+  medium: Object.freeze({
+    ...DOWNLOAD_BUDGETS,
+    totalSceneGlbMaxBytes: 96 * MIB,
+    runtimeGpuTextureMaxBytes: 1024 * MIB,
+  }),
+  max: Object.freeze({
+    phase0FishMaxBytes: 32 * MIB,
+    totalFishGlbMaxBytes: 256 * MIB,
+    totalSceneGlbMaxBytes: 1024 * MIB,
+    runtimeGpuTextureMaxBytes: 3072 * MIB,
+  }),
+})
+
 export interface FrameTimeBudget {
   /** Frame-time target: 60 fps at both viewports. */
   targetMs: number
@@ -341,16 +360,20 @@ export interface SceneBudgetInput {
 }
 
 /** Check scene-wide download and GPU totals against the budgets. */
-export function evaluateSceneBudgets(input: SceneBudgetInput): BudgetViolation[] {
+export function evaluateSceneBudgets(
+  input: SceneBudgetInput,
+  quality: keyof typeof REEF_DOWNLOAD_BUDGETS = 'standard',
+): BudgetViolation[] {
+  const limits = REEF_DOWNLOAD_BUDGETS[quality]
   const violations: BudgetViolation[] = []
   const fail = (path: string, message: string) => violations.push({ path, message })
   const check = (path: string, value: number, max: number, label: string) => {
     if (!Number.isSafeInteger(value) || value < 0) fail(path, `${label} must be a non-negative integer byte count`)
     else if (value > max) fail(path, `${label} is ${value} B, over the budget of ${max} B`)
   }
-  check('phase0FishBytes', input.phase0FishBytes, DOWNLOAD_BUDGETS.phase0FishMaxBytes, 'Phase 0 blocking fish bytes')
-  check('totalFishGlbBytes', input.totalFishGlbBytes, DOWNLOAD_BUDGETS.totalFishGlbMaxBytes, 'Total runtime fish GLB bytes')
-  check('totalSceneGlbBytes', input.totalSceneGlbBytes, DOWNLOAD_BUDGETS.totalSceneGlbMaxBytes, 'Total scene GLB bytes')
-  check('runtimeGpuTextureBytes', input.runtimeGpuTextureBytes, DOWNLOAD_BUDGETS.runtimeGpuTextureMaxBytes, 'Runtime GPU texture memory')
+  check('phase0FishBytes', input.phase0FishBytes, limits.phase0FishMaxBytes, 'Phase 0 blocking fish bytes')
+  check('totalFishGlbBytes', input.totalFishGlbBytes, limits.totalFishGlbMaxBytes, 'Total runtime fish GLB bytes')
+  check('totalSceneGlbBytes', input.totalSceneGlbBytes, limits.totalSceneGlbMaxBytes, 'Total scene GLB bytes')
+  check('runtimeGpuTextureBytes', input.runtimeGpuTextureBytes, limits.runtimeGpuTextureMaxBytes, 'Runtime GPU texture memory')
   return violations
 }

@@ -4,15 +4,15 @@
 Category: Specification / Budgets
 Status: Active
 Authority: Active Specification
-Backlog: AQ-70.3, AQ-76, AQ-106
+Backlog: AQ-70.3, AQ-76, AQ-106, AQ-123
 Owner: @Sol
-Updated: 2026-12-11
+Updated: 2026-12-12
 Upstream: docs/requirements.md, docs/asset-contract.md, docs/rendering.md
 Downstream: src/rendering/assets/budgets.ts, src/rendering/assets/budgets.test.ts
 -->
 
 > [!NOTE]
-> **Agent Context & Authority** — Active budget policy. The 2026-11-14 update corrects reachable quality recovery, while retaining every frame, asset and scene cap. AQ-106 adds one separate supplied-fish class with a hash-scoped PNG exception; historical totals below remain dated measurements, not current frame-performance certification.
+> **Agent Context & Authority** — Active budget policy. AQ-123 separates Max and Medium from the Standard scene allowance. The 2026-11-14 update corrects reachable quality recovery, while retaining every frame, asset and scene cap. AQ-106 adds one separate supplied-fish class with a hash-scoped PNG exception; historical totals below remain dated measurements, not current frame-performance certification.
 
 Photorealism raises texture resolution, geometry density and shading cost.
 These budgets exist so each photoreal task can prove it fits — before the
@@ -66,6 +66,22 @@ the separate one-asset class. The file's SHA-256 is
 `810e641d69159d4b97db42cc48e7392e1861381777984721368ed5d18a450d5d`.
 
 ## 2. Download budgets
+
+### Reef-fresh presets, December 12
+
+Max is the full-quality authoring and showcase target for a 24 GB M3 MacBook Air. Review the uncompressed mesh and PNG masters there first. Build the lighter derivatives from that approved art. Visitors opt into Max with `?reefQuality=max` or Medium with `?reefQuality=medium` (alias `high`). Standard remains the adaptive default.
+
+| Preset | Scene GLBs | All fish within scene | First three fish | Decoded model textures | Measured GLBs | Estimated textures |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Max | 1,024 MiB | 256 MiB | 32 MiB | 3,072 MiB | 341.29 MiB | 698.67 MiB |
+| Medium | 96 MiB | 24 MiB | 3.5 MiB | 1,024 MiB | 57.05 MiB | 405.33 MiB |
+| Standard | 40 MiB | 24 MiB | 3.5 MiB | 512 MiB | 39.66 MiB | 225.33 MiB |
+
+These are engineering allowances for each complete scene. The first three fish count toward the fish total and all fish count toward the scene. The Max allowance reserves approximately 8 GiB in a planning scenario with two copies of up to 1 GiB of encoded assets and two copies of up to 3 GiB of model textures. The rest accommodates geometry, render targets, process overhead, OS and other applications. Actual lifetimes and copies depend on the browser. [MDN's WebGL memory guidance](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices#budget_vram_conservatively) explains why a portable GPU memory ceiling cannot be queried. This planning allowance still needs native M3 Air validation at higher loads. Avoid adding bytes solely to fill the allowance.
+
+The automated check in `budgets.test.ts` resolves the current URLs for the 23 colonies, rock and rubble, then adds the five default service fish. It reads the embedded image dimensions and estimates RGBA8 plus mipmaps. This excludes procedural textures, multisample buffers and other render targets. Run `REPORT_REEF_BUDGETS=1 npx vitest run src/rendering/assets/budgets.test.ts --reporter=verbose` to print bytes. The original manifest asset limits and Standard regression fixture below remain in force. The 16.7 ms target also remains in force. See [preset measurements](asset-evidence/aq123/README.md) for the frame-time gap.
+
+### Earlier manifest fixture
 
 | Budget | Cap | Measured at `c38674f` |
 | --- | ---: | ---: |

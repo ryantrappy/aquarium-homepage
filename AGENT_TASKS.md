@@ -4,7 +4,7 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
 Updated: 2026-12-12
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
@@ -17,6 +17,12 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Max showcase priority — 2026-12-12
+
+AQ-123 sets a provisional Max allowance of 1 GiB of GLBs and 3 GiB of decoded model textures. Review Max artwork first and derive smaller deliveries afterwards. [Measured Max](docs/asset-evidence/aq123/README.md) loads 341.29 MiB. The fixed presets no longer resize repeatedly under sustained load. Typecheck, production build and all 1,139 tests passed.
+
+Continue AQ-70.3 and AQ-76 with the cost of drawing the full-detail reef. The production Max median was 116.6 ms at 2× in headless Chrome on a 24 GB M4. The 24 GB M3 Air and upper memory envelope remain unverified.
 
 ## Coral expansion — 2026-12-12
 
