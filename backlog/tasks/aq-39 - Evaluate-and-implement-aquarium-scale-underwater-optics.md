@@ -1,11 +1,11 @@
 ---
 id: AQ-39
 title: Evaluate and implement aquarium-scale underwater optics
-status: To Do
+status: Done
 assignee:
-  - '@Sol'
+  - '@root'
 created_date: '2026-11-03 12:33'
-updated_date: '2026-12-03 22:17'
+updated_date: '2026-12-12 04:42'
 labels: []
 dependencies:
   - AQ-5
@@ -22,6 +22,7 @@ references:
   - >-
     https://research.engr.oregonstate.edu/parrish/index-refraction-seawater-and-freshwater-function-wavelength-and-temperature
   - AQ-103
+  - docs/asset-evidence/aq70-13/reference-20261211/README.md
 documentation:
   - docs/modular-coral-and-live-rock-spec.md
   - docs/open-source-asset-and-motion-research.md
@@ -40,7 +41,7 @@ The Gemini reference suggests wavelength-dependent attenuation, fluorescence and
 <!-- AC:BEGIN -->
 - [x] #1 Research and document which attenuation, fluorescence and glass effects are visually justified at aquarium scale, including sources and approximations.
 - [x] #2 Implement selected effects with tunable parameters in the chosen renderer without obscuring fish or adding an artificial blue veil.
-- [ ] #3 Verify visual behavior and performance at 402x874 and 1440x900, including paused and reduced-motion modes.
+- [x] #3 Verify visual behavior and performance at 402x874 and 1440x900, including paused and reduced-motion modes.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -74,6 +75,8 @@ Per `docs/open-source-asset-and-motion-research.md` §6.2:
   - Frame times remain smooth with zero console errors or WebGL warnings.
 
 2026-11-12 AQ-80 decision update: retain the §1.3 omission of heavy front-pane reflections, screen-space distortion, and chromatic aberration. Clarify that this does not prohibit an optically clear physical enclosure, edge/grazing Fresnel highlight, or faint diagonal sheen. AQ-102 may add only those restrained front cues plus faint genuine mirrored outer-reef/sand content on side panes; no full-frame blur/refraction/color veil or scene-blocking glare. Glass raycasts stay disabled and glass/caustic motion follows the existing pause/reduced-motion/page-hidden clock. This update supersedes the 2026-11-08 conflict note's unresolved go/no-go; AQ-80 records GO and AQ-102 owns implementation.
+
+Root will review the current reef in an isolated local browser. Verify the remaining acceptance checks against captured frames and tests, retaining any unsupported claim as pending.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -92,6 +95,8 @@ Per `docs/open-source-asset-and-motion-research.md` §6.2:
 2026-11-12 AQ-80 conflict resolved GO with restrained enclosure cues; heavy front-pane reflections remain prohibited. Searched docs and Backlog references for a canonical standalone tracker item #13 file and found none; no such tracker record was edited or inferred. The decision is recorded here and in AQ-80; AQ-102 carries implementation.
 
 2026-12-01 consolidation: verify optics against the existing live 3D habitat. Scene composition and future routing acceptance are governed by AQ-70.13 and AQ-58.
+
+Root verified active, paused and reduced-motion optics on Chrome at DPR 1. In both views the sand retained detail in the shade and the rear water stayed deep blue with no opaque veil. Five links moved during each 6.8 s active sample. Frame intervals averaged 42.8 ms on 1440x900 and 30.4 ms on 402x874 at adaptive low. Pause and reduced motion submitted zero further frames during settled 1.6 s windows. These results document performance, with further optimization in AQ-76 and AQ-70.3. See modes.json and the six native captures.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -133,3 +138,9 @@ AQ-103 supersedes only this task’s water-surface-interface proposal: the surfa
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Verified the selected optics in live, paused and reduced-motion modes on both approved viewports. The remaining surface and glass refinements have dedicated tasks.
+<!-- SECTION:FINAL_SUMMARY:END -->
