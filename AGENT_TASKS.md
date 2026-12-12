@@ -4,9 +4,9 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
-Updated: 2026-12-11
+Updated: 2026-12-12
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
 Downstream: Current implementation and review work
 -->
@@ -17,6 +17,10 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Coral expansion — 2026-12-12
+
+AQ-122 adds [four standalone Blender colonies](docs/asset-evidence/aq122/README.md) to the active reef. All 23 mounts preserve the arch. Standard and Medium share 1536 × 768 derivatives while Max uses the synced 4096 × 2048 maps. Each source reopened with both images packed. The five-service Standard scene loads 41,588,816 GLB bytes.
 
 ## Reef reference review and backlog — 2026-12-11
 

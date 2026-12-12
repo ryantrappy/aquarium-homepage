@@ -90,6 +90,15 @@ export function syncCoralOverride(repoRoot, id) {
   const count = parts.reduce((sum, part) => sum + part.count, 0)
   const metadata = { schema: 'reef-asset-v1', id, kind: 'coral', units: 'meter', upAxis: '+Y', origin: 'local', dimensionsM, maskSchema: 'coral-raw-masks-v1',
     provenance: { license: 'original', creator: 'Aquarium project', sourceSha256: sha(raw), recipe: `Blender background --python ${generatorPath}; node scripts/sync-blender-override.mjs --coral ${id} --learn-guide`, attribution: dual ? 'Original custom soft-tissue crown and rigid skeleton with procedural PBR maps and raw flex/tip/phase/contact-AO masks; no imported visual assets.' : 'Original custom branching colony with baked surface maps and raw rigidity/tip/phase/contact-AO masks; no imported visual assets.' } }
+  // Terrace masters share the tissue and mesh builder. Bind the implementation
+  // alongside the per-colony entry point so either source change is detectable.
+  const builderPath = 'src/rendering/modeling/terrace_colony.py'
+  const builder = generator.includes('from terrace_colony import build')
+    ? { builderPath, builderSha256: sha(fs.readFileSync(path.join(repoRoot, builderPath))) }
+    : undefined
+  if (builder) {
+    metadata.provenance.attribution = 'Original aquarium colony with procedural pigment, microrelief and growth masks. All artwork was created in Blender.'
+  }
   root.extras = { ...root.extras, reefAsset: metadata }
   if (!dual) root.extras.reefPrimitive = parts[0].role
   else delete root.extras.reefPrimitive
@@ -100,7 +109,7 @@ export function syncCoralOverride(repoRoot, id) {
   const packaged = buildGlb(doc, bin), manifestPath = path.join(repoRoot, dir, 'manifest.json')
   const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : { schema: 'custom-coral-colonies-v1', assets: [] }
   if (manifest.schema !== 'custom-coral-colonies-v1' || !Array.isArray(manifest.assets)) throw new Error('Invalid custom coral registry')
-  const entry = { id, kind: 'coral', path: `${dir}/${id}.glb`, inspection: `${dir}/${id}-inspection.json`, nativePath, nativeSha256: sha(native), overridePath, overrideSha256: sha(raw), generatorPath, generatorSha256: sha(generator), sha256: sha(packaged), bytes: packaged.length, triangles: count / 3, dimensionsM }
+  const entry = { id, kind: 'coral', path: `${dir}/${id}.glb`, inspection: `${dir}/${id}-inspection.json`, nativePath, nativeSha256: sha(native), overridePath, overrideSha256: sha(raw), generatorPath, generatorSha256: sha(generator), ...builder, sha256: sha(packaged), bytes: packaged.length, triangles: count / 3, dimensionsM }
   manifest.assets = [...manifest.assets.filter(item => item.id !== id), entry].sort((a, b) => a.id.localeCompare(b.id))
   fs.mkdirSync(path.join(repoRoot, dir), { recursive: true })
   fs.writeFileSync(path.join(repoRoot, entry.path), packaged)

@@ -4,6 +4,7 @@ import { getSpeciesBehaviorProfile, SPECIES_BEHAVIOR_IDS, type HabitatAnchor } f
 import type { AxisAlignedBox, HabitatAnchorLocation, MaxAbsXAtDepth, Vec3 } from '../../simulation/habitat-navigation'
 import type { CapsuleClearanceQuery } from '../../simulation/mesh-navigation'
 import { evaluateAragoniteSandWorldY, type RockFootprint } from './aragonite-sand'
+import { applyCoralRawMaskMaterial } from './coral-material'
 import { applyCaustics, type Caustics } from './caustics'
 import { evaluateTieredVerticalDepthRange, isSafeFishPosition } from './fish-spawn'
 import { SAND_BURROW_WORLD_Y_M, type AssembledCoralBinding } from './reef-assembly'
@@ -16,9 +17,9 @@ export type ReefFreshQuality = 'standard' | 'medium' | 'max'
 
 /**
  * Resolves the `?reefQuality=` opt-in query parameter (works in both dev and production):
- * - `standard` (default): ~31 MB Draco+WebP pack
- * - `medium` (alias `high`): 72k-tri 4K WebP rock + 100% zero-decimation Draco+WebP corals (~45 MB loaded)
- * - `max`: 72k-tri 4K lossless PNG rock + 100% uncompressed float32/PNG master corals (~225 MB)
+ * - `standard` (default): Draco+WebP pack
+ * - `medium` (alias `high`): 72k-tri 4K WebP rock + 100% zero-decimation Draco+WebP corals
+ * - `max`: 72k-tri 4K lossless PNG rock + 100% uncompressed float32/PNG master corals
  */
 export function resolveReefFreshQuality(search: string | undefined): ReefFreshQuality {
   if (!search) return 'standard'
@@ -84,7 +85,38 @@ export type ReefFreshAssetUrlSet = Readonly<{
   corals: Readonly<Record<string, string>>
 }>
 
+// The independent Blender colonies have packed PBR maps and raw COLOR_0
+// masks. Keep the original supplier manifest and its UV1 motion data intact.
+// Pivots are in unraised rock coordinates. Positive tilt faces the glass.
+export const TERRACE_COLONIES = [
+  {
+    id: 'reef-turbinaria-honeycomb', reef_local_pivot_three: [0.68, 0.349, 0.222],
+    tilt: 0.91, yaw: -0.29, scale: 1.05, tint: '#ffb453',
+    web: new URL('../assets/reef-fresh/corals/reef-turbinaria-honeycomb.glb', import.meta.url).href,
+    master: new URL('../assets/corals/custom-colonies/reef-turbinaria-honeycomb.glb', import.meta.url).href,
+  },
+  {
+    id: 'reef-caulastraea-mint', reef_local_pivot_three: [-1.10, 0.353, 0.213],
+    tilt: 0.91, yaw: -0.07, scale: 0.97, tint: '#99ffd2',
+    web: new URL('../assets/reef-fresh/corals/reef-caulastraea-mint.glb', import.meta.url).href,
+    master: new URL('../assets/corals/custom-colonies/reef-caulastraea-mint.glb', import.meta.url).href,
+  },
+  {
+    id: 'reef-echinophyllia-lagoon', reef_local_pivot_three: [-0.66, 0.156, 0.422],
+    tilt: 1.31, yaw: 0.03, scale: 0.83, tint: '#6cddff',
+    web: new URL('../assets/reef-fresh/corals/reef-echinophyllia-lagoon.glb', import.meta.url).href,
+    master: new URL('../assets/corals/custom-colonies/reef-echinophyllia-lagoon.glb', import.meta.url).href,
+  },
+  {
+    id: 'reef-acropora-citrine', reef_local_pivot_three: [-0.04, 0.573, -0.16],
+    tilt: 0.04, yaw: -0.27, scale: 1.28, tint: '#dbff95',
+    web: new URL('../assets/reef-fresh/corals/reef-acropora-citrine.glb', import.meta.url).href,
+    master: new URL('../assets/corals/custom-colonies/reef-acropora-citrine.glb', import.meta.url).href,
+  },
+] as const
+
 export const REEF_FRESH_CORAL_URLS: Readonly<Record<string, string>> = Object.freeze({
+  ...Object.fromEntries(TERRACE_COLONIES.map(c => [c.id, c.web])),
   coral_01_acropora_staghorn_left: new URL('../assets/reef-fresh/corals/Coral_01_Acropora_Staghorn_Left.glb', import.meta.url).href,
   coral_02_acropora_farleft_rose: new URL('../assets/reef-fresh/corals/Coral_02_Acropora_FarLeft_Rose.glb', import.meta.url).href,
   coral_03_montipora_plate_left: new URL('../assets/reef-fresh/corals/Coral_03_Montipora_Plate_Left.glb', import.meta.url).href,
@@ -113,9 +145,9 @@ export const REEF_FRESH_MEDIUM_UPGRADED_CORAL_IDS: ReadonlySet<string> = new Set
 
 /**
  * Resolves the asset URLs for the requested quality tier.
- * - `standard` uses the Vite-bundled Draco+WebP pack (~31 MB).
+ * - `standard` uses the Vite-bundled Draco+WebP pack.
  * - `medium` (alias `high`) serves the 4K WebP live rock + 10 zero-decimation Draco+WebP coral upgrades
- *   from `public/reef-fresh-medium/` while reusing the 9 already-100%-geometry standard corals.
+ *   from `public/reef-fresh-medium/` while reusing the other full-geometry standard corals.
  * - `max` serves the lossless zero-decimation PNG + 4K live-rock pack from `public/reef-fresh-hq/`.
  * Normal visitors never download medium or max assets unless `?reefQuality=` is explicitly passed.
  */
@@ -130,7 +162,7 @@ export function reefFreshAssetUrls(quality: ReefFreshQuality, baseUrl = '/'): Re
   const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
   if (quality === 'medium') {
     const medRoot = `${normalizedBase}reef-fresh-medium/`
-    const corals: Record<string, string> = {}
+    const corals: Record<string, string> = { ...REEF_FRESH_CORAL_URLS }
     for (const entry of REEF_FRESH_CORAL_ENTRIES) {
       corals[entry.id] = REEF_FRESH_MEDIUM_UPGRADED_CORAL_IDS.has(entry.id)
         ? `${medRoot}corals/${entry.name}.glb`
@@ -143,7 +175,7 @@ export function reefFreshAssetUrls(quality: ReefFreshQuality, baseUrl = '/'): Re
     })
   }
   const hqRoot = `${normalizedBase}reef-fresh-hq/`
-  const corals: Record<string, string> = {}
+  const corals: Record<string, string> = Object.fromEntries(TERRACE_COLONIES.map(c => [c.id, c.master]))
   for (const entry of REEF_FRESH_CORAL_ENTRIES) {
     corals[entry.id] = `${hqRoot}corals/${entry.name}.glb`
   }
@@ -571,7 +603,7 @@ const COLONY_SCALE: Readonly<Record<string, number>> = {
 
 /**
  * Instantiates the scaled watertight reef-fresh arch live rock, decorative rubble apron,
- * and all 19 standalone corals with GPU vertex-shader sway and world-space caustics.
+ * and all standalone corals with GPU vertex-shader sway and world-space caustics.
  */
 export function assembleReefFreshScene(options: {
   liverockSource: THREE.Object3D
@@ -617,8 +649,9 @@ export function assembleReefFreshScene(options: {
   })
   reefGroup.add(rockClone.root)
 
-  // 2. All 19 standalone corals follow the new heights at their authored mounts
-  for (const entry of REEF_FRESH_CORAL_ENTRIES) {
+  // 2. Both catalogs follow the same raised rock and collision transforms.
+  for (const entry of [...REEF_FRESH_CORAL_ENTRIES, ...TERRACE_COLONIES]) {
+    const motion: ReefFreshCoralMotionSpec = 'motion' in entry ? entry.motion : { type: 'static', enabled: false }
     const source = coralSources.get(entry.id)
     if (!source) continue
     const coralRoot = new THREE.Group()
@@ -637,9 +670,17 @@ export function assembleReefFreshScene(options: {
       py = (sandY - layout.origin.y) / layout.scale - 0.091
     }
     coralRoot.position.set(px, py + (MOUNT_LIFT[entry.id] ?? 0), pz)
-    coralRoot.scale.setScalar(COLONY_SCALE[entry.id] ?? 1)
+    if ('tilt' in entry) {
+      coralRoot.rotation.set(entry.tilt, entry.yaw, 0, 'YXZ')
+      coralRoot.scale.setScalar(entry.scale)
+    } else {
+      coralRoot.scale.setScalar(COLONY_SCALE[entry.id] ?? 1)
+    }
 
     const coralClone = cloneObjectWithUniqueMaterials(source)
+    // Extend the chalice's buried foot along its growth axis. The lip
+    // clears the overhanging ridge while the base still crosses the rock.
+    if (entry.id === 'reef-echinophyllia-lagoon') coralClone.root.position.y += 0.052
     ownedMaterials.push(...coralClone.ownedMaterials)
     const isHostAnemone = entry.id === REEF_FRESH_HOST_ANEMONE_ID
     // Tall projecting SPS corals (Acropora, Montipora plates) cast distinct overhang shadows
@@ -647,7 +688,7 @@ export function assembleReefFreshScene(options: {
     // low LPS/tentacle beds) sit directly over live rock/sand that already casts the shadow
     // and writes depth, so excluding their ~1.7M micro-polyp triangles from VSM & shaft depth
     // pre-passes keeps shadows/occlusion visually identical while cutting depth/shadow load (AQ-118).
-    const isTallShadowCaster = entry.id.includes('acropora') || entry.id.includes('montipora') || entry.id.includes('smallbranching')
+    const isTallShadowCaster = entry.id.includes('acropora') || entry.id.includes('montipora') || entry.id.includes('smallbranching') || entry.id.includes('turbinaria')
 
     coralClone.root.traverse(node => {
       if (!(node instanceof THREE.Mesh)) return
@@ -662,21 +703,30 @@ export function assembleReefFreshScene(options: {
       } else {
         node.userData.reefPrimitive = {
           id: entry.id,
-          role: entry.motion.enabled ? 'coral-soft' : 'coral-rigid',
+          role: motion.enabled ? 'coral-soft' : 'coral-rigid',
         }
       }
 
-      const controller = applyReefFreshCoralMotion(node, entry.motion)
+      const controller = applyReefFreshCoralMotion(node, motion)
       if (controller) {
         controller.update(0, paused, reducedMotion)
         motionControllers.push(controller)
       }
 
-      const grading = coralGradingProfile(entry)
       for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
         if (mat instanceof THREE.MeshStandardMaterial) {
           applyMaterialAnisotropy(mat, maxAnisotropy)
-          applyReefFreshVisualGrading(mat, grading)
+          if ('tint' in entry) {
+            // COLOR_0 holds growth and occlusion, never tint or opacity.
+            const { depthMaterial } = applyCoralRawMaskMaterial(mat, {
+              role: 'coral-rigid', subsurfaceStrength: 0.14, fluorescenceStrength: 0.07,
+              paletteOverride: { surfaceMode: 'baked-pbr', regradeStrength: 0, baseColor: '#ffffff', tipColor: entry.tint },
+            })
+            ownedMaterials.push(depthMaterial)
+            node.customDepthMaterial = depthMaterial
+          } else {
+            applyReefFreshVisualGrading(mat, coralGradingProfile(entry))
+          }
           applyCaustics(mat, caustics, { maxAdd: 0.44, darkening: 0.14 })
         }
       }

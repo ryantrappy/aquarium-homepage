@@ -16,6 +16,7 @@ import {
   REEF_FRESH_MANIFEST,
   REEF_FRESH_RUBBLE_URL,
   REEF_FRESH_WIDE_LAYOUT,
+  TERRACE_COLONIES,
   applyReefFreshCoralMotion,
   applyReefFreshVisualGrading,
   assembleReefFreshScene,
@@ -78,7 +79,7 @@ function readGlbWorldTriangles(glbPath: string, scale: number, origin: { x: numb
 describe('reef-fresh web-runtime assets and integration', () => {
   it('ships all 19 corals, watertight live rock, and rubble matching manifest.json', () => {
     expect(REEF_FRESH_CORAL_ENTRIES).toHaveLength(19)
-    expect(Object.keys(REEF_FRESH_CORAL_URLS)).toHaveLength(19)
+    expect(Object.keys(REEF_FRESH_CORAL_URLS)).toHaveLength(23)
 
     const rockPath = path.join(ASSETS_ROOT, REEF_FRESH_MANIFEST.liverock.path)
     const rubblePath = path.join(ASSETS_ROOT, REEF_FRESH_MANIFEST.rubble.path)
@@ -185,6 +186,10 @@ describe('reef-fresh web-runtime assets and integration', () => {
       coralSources.set(entry.id, group)
     }
 
+    for (const { id } of TERRACE_COLONIES) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true }))
+      coralSources.set(id, mesh)
+    }
     const caustics = createCaustics(32)
     const assembled = assembleReefFreshScene({
       liverockSource: rockSource,
@@ -199,7 +204,7 @@ describe('reef-fresh web-runtime assets and integration', () => {
     expect(terrace.geometry).not.toBe(rockMesh.geometry)
     expect(terrace.geometry.boundingBox!.max.y).toBeGreaterThan(0.5)
     expect(rockMesh.geometry.getAttribute('position').getY(0)).toBeCloseTo(0.4)
-    expect(assembled.mountedCorals).toHaveLength(19)
+    expect(assembled.mountedCorals).toHaveLength(23)
     const triangles = readGlbWorldTriangles(path.join(ASSETS_ROOT, REEF_FRESH_MANIFEST.liverock.path),
       1, { x: 0, y: 0, z: 0 })
     const rock = new THREE.BufferGeometry()
@@ -209,6 +214,24 @@ describe('reef-fresh web-runtime assets and integration', () => {
     for (const mount of assembled.mountedCorals) {
       if (mount.coralAssetId.includes('tridacna')) continue // shell rests on sand
       const { x, y, z } = mount.root.position
+      const colony = TERRACE_COLONIES.find(c => c.id === mount.coralAssetId)
+      if (colony) {
+        const [px, py, pz] = colony.reef_local_pivot_three
+        expect(y).toBeCloseTo(reefFreshTerraceY(px, py))
+        const mesh = mount.root.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+        expect(mesh.material.vertexColors).toBe(false)
+        expect(mesh.material.userData.coralRawMasks.role).toBe('coral-rigid')
+        expect(mesh.userData.reefFreshTightBounds).toBe(true)
+        // Wall colonies anchor from the front. The Acropora grows from above.
+        const axis = colony.tilt > 0.5 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0)
+        const pivot = new THREE.Vector3(px, y, pz)
+        const ray = new THREE.Raycaster(pivot.clone().add(axis), axis.clone().negate())
+        const [hit] = ray.intersectObject(surface)
+        const burial = 1 - hit!.distance
+        expect(burial, colony.id).toBeGreaterThanOrEqual(0)
+        expect(burial, colony.id).toBeLessThan(0.045)
+        continue
+      }
       const ray = new THREE.Raycaster(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0))
       const [hit] = ray.intersectObject(surface)
       expect(hit?.point.y, mount.coralAssetId).toBeGreaterThanOrEqual(y)
@@ -257,7 +280,7 @@ describe('reef-fresh web-runtime assets and integration', () => {
     const stdUrls = reefFreshAssetUrls('standard', '/')
     expect(stdUrls.liverock).toBe(REEF_FRESH_LIVEROCK_URL)
     expect(stdUrls.rubble).toBe(REEF_FRESH_RUBBLE_URL)
-    expect(Object.keys(stdUrls.corals)).toHaveLength(19)
+    expect(Object.keys(stdUrls.corals)).toHaveLength(23)
 
     const medUrls = reefFreshAssetUrls('medium', '/sub/')
     expect(medUrls.liverock).toBe('/sub/reef-fresh-medium/reef-fresh-liverock-medium.glb')
@@ -299,6 +322,21 @@ describe('reef-fresh web-runtime assets and integration', () => {
     }
 
     const hqUrls = reefFreshAssetUrls('max', '/sub/')
+    for (const { id, web, master } of TERRACE_COLONIES) {
+      expect(stdUrls.corals[id]).toBe(web)
+      expect(medUrls.corals[id]).toBe(web)
+      expect(hqUrls.corals[id]).toBe(master)
+      expect(master).not.toBe(web)
+      const readMesh = (dir: string) => {
+        const bytes = fs.readFileSync(path.join(dir, id + '.glb'))
+        const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)))
+        const primitive = gltf.meshes[0].primitives[0]
+        expect(primitive.attributes.COLOR_0).toBeDefined()
+        expect(gltf.materials[0].normalTexture).toBeDefined()
+        return gltf.accessors[primitive.indices].count
+      }
+      expect(readMesh(path.join(ASSETS_ROOT, 'corals'))).toBe(readMesh(path.join(ASSETS_ROOT, '../corals/custom-colonies')))
+    }
     expect(hqUrls.liverock).toBe('/sub/reef-fresh-hq/reef-fresh-liverock-hq.glb')
     expect(hqUrls.rubble).toBe('/sub/reef-fresh-hq/reef-fresh-rubble-hq.glb')
     expect(hqUrls.corals.coral_17_tridacna_clam_rightfront).toBe('/sub/reef-fresh-hq/corals/Coral_17_Tridacna_Clam_RightFront.glb')

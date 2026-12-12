@@ -42,6 +42,28 @@
       ]
     },
     {
+      "id": "reef-acropora-citrine",
+      "kind": "coral",
+      "path": "src/rendering/assets/corals/custom-colonies/reef-acropora-citrine.glb",
+      "inspection": "src/rendering/assets/corals/custom-colonies/reef-acropora-citrine-inspection.json",
+      "nativePath": "src/rendering/assets/splat-fish/blend/reef-acropora-citrine.blend",
+      "nativeSha256": "5163a09eeceac240215fe457248ea0278247128f2cbf86d6b3f3d1ef32e8ad45",
+      "overridePath": "src/rendering/assets/splat-fish/overrides/reef-acropora-citrine.glb",
+      "overrideSha256": "dde9ed8109de3b255874d831c84842cdaa33f3602007e9e8201e622d39fe2f84",
+      "generatorPath": "src/rendering/modeling/build_reef_acropora_citrine.py",
+      "generatorSha256": "0d93acfafd86b5a0527526badb6a9f3e9dd278e7b40311e95a8522f3e0b8d48c",
+      "builderPath": "src/rendering/modeling/terrace_colony.py",
+      "builderSha256": "e4b835b2ef44586b6eb0fc82e985200f2a6cb63be1812714dade6bde65ee06ea",
+      "sha256": "44b548e8354882da200227ae514b6ad10a5d901c0b9fdc01bcc50baebe68e829",
+      "bytes": 29510120,
+      "triangles": 93542,
+      "dimensionsM": [
+        0.3725889027118683,
+        0.3433556407690048,
+        0.289527490735054
+      ]
+    },
+    {
       "id": "reef-acropora-corymbose",
       "kind": "coral",
       "path": "src/rendering/assets/corals/custom-colonies/reef-acropora-corymbose.glb",
@@ -199,6 +221,50 @@
         0.1554836928844452,
         0.10098829348589788,
         0.14355065673589706
+      ]
+    },
+    {
+      "id": "reef-caulastraea-mint",
+      "kind": "coral",
+      "path": "src/rendering/assets/corals/custom-colonies/reef-caulastraea-mint.glb",
+      "inspection": "src/rendering/assets/corals/custom-colonies/reef-caulastraea-mint-inspection.json",
+      "nativePath": "src/rendering/assets/splat-fish/blend/reef-caulastraea-mint.blend",
+      "nativeSha256": "b5006cf815b03c47c54e6c311c383155428e9a2933b9054dd427467a0b601b68",
+      "overridePath": "src/rendering/assets/splat-fish/overrides/reef-caulastraea-mint.glb",
+      "overrideSha256": "be346c035642ec291d52745f1f50901f86423a23aca15e6ca7f80c0cdffcd076",
+      "generatorPath": "src/rendering/modeling/build_reef_caulastraea_mint.py",
+      "generatorSha256": "3e088d50d84c41d1caa0b600548115dc1ed6c9943a9ba1e89fe2afbbcde9b671",
+      "builderPath": "src/rendering/modeling/terrace_colony.py",
+      "builderSha256": "e4b835b2ef44586b6eb0fc82e985200f2a6cb63be1812714dade6bde65ee06ea",
+      "sha256": "a1d9adcfac44efe73f539987dc5de6b9b65b0b51bcc933a7289e0dbd2ec45828",
+      "bytes": 27567356,
+      "triangles": 59664,
+      "dimensionsM": [
+        0.4932737797498703,
+        0.26977183669805527,
+        0.38996636867523193
+      ]
+    },
+    {
+      "id": "reef-echinophyllia-lagoon",
+      "kind": "coral",
+      "path": "src/rendering/assets/corals/custom-colonies/reef-echinophyllia-lagoon.glb",
+      "inspection": "src/rendering/assets/corals/custom-colonies/reef-echinophyllia-lagoon-inspection.json",
+      "nativePath": "src/rendering/assets/splat-fish/blend/reef-echinophyllia-lagoon.blend",
+      "nativeSha256": "8897f9e36a05b4ecabfa37851a6d335955f8dd67546593ec2b933dc363df5ea8",
+      "overridePath": "src/rendering/assets/splat-fish/overrides/reef-echinophyllia-lagoon.glb",
+      "overrideSha256": "4b2c1be82c1c7c9ada795447d67bbafe50dfdf8b3542e583cdc5d6e009e147b7",
+      "generatorPath": "src/rendering/modeling/build_reef_echinophyllia_lagoon.py",
+      "generatorSha256": "dd4ac4cd049c56f278b846a5b254645913a571a9e040be1356b4aa53d6090495",
+      "builderPath": "src/rendering/modeling/terrace_colony.py",
+      "builderSha256": "e4b835b2ef44586b6eb0fc82e985200f2a6cb63be1812714dade6bde65ee06ea",
+      "sha256": "71bdd21475d89e99f19f179fa9d7cf007d06a849636593e78f2901ff635fbe79",
+      "bytes": 30643744,
+      "triangles": 24528,
+      "dimensionsM": [
+        0.5590791702270508,
+        0.1828293725848198,
+        0.3875265270471573
       ]
     },
     {
@@ -499,6 +565,28 @@
         0.16599999368190765,
         0.17599564790725708,
         0.1541581004858017
+      ]
+    },
+    {
+      "id": "reef-turbinaria-honeycomb",
+      "kind": "coral",
+      "path": "src/rendering/assets/corals/custom-colonies/reef-turbinaria-honeycomb.glb",
+      "inspection": "src/rendering/assets/corals/custom-colonies/reef-turbinaria-honeycomb-inspection.json",
+      "nativePath": "src/rendering/assets/splat-fish/blend/reef-turbinaria-honeycomb.blend",
+      "nativeSha256": "e8a3a9c3290e99954b75d85c93c98d2154a9c2c3a32945a7c58fd334eca88079",
+      "overridePath": "src/rendering/assets/splat-fish/overrides/reef-turbinaria-honeycomb.glb",
+      "overrideSha256": "280e1dfa8e30628730550c01ca91f5ac5697264b65e4394cce43346fe2c1e75f",
+      "generatorPath": "src/rendering/modeling/build_reef_turbinaria_honeycomb.py",
+      "generatorSha256": "0d1df326ba75167f9bfc6be7b034f309ff201c6e053204d17390327e899279d5",
+      "builderPath": "src/rendering/modeling/terrace_colony.py",
+      "builderSha256": "e4b835b2ef44586b6eb0fc82e985200f2a6cb63be1812714dade6bde65ee06ea",
+      "sha256": "eef1533db153672b2a1ae8b36342036b8373b31f0354e304ea6966d35734747d",
+      "bytes": 28585308,
+      "triangles": 49020,
+      "dimensionsM": [
+        0.5553576350212097,
+        0.2876820042729378,
+        0.42291365563869476
       ]
     },
     {

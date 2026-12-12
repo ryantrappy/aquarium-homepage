@@ -361,3 +361,11 @@ Root review 2026-12-11. AQ-121 is actioned. The packed Pocillopora source and re
 Root reviewed the retained entries. Recorded model, lighting and export work is actioned. Local delivery, preservation of supplied assets and packed Blender persistence remain current policy. Historical work orders are superseded. Matching the reference and reviewing the open backlog are pending.
 
 Root review 2026-12-11. The reference comparison and open queue audit are actioned. AQ-39, AQ-43, AQ-74, AQ-103 and AQ-109 passed. AQ-59, AQ-110 and AQ-111 are superseded. Current rock checks remain on AQ-70.13. The active queue retains 43 items, including performance, articulated clearance and species reviews. Local delivery and model preservation remain current policy.
+
+### 2026-12-11 — Coral expansion review
+
+Root reviewed the retained entries. Prior verified fixes are actioned, historical sequencing is superseded and packed source, local delivery and fish interaction policies remain current. Separate high-detail coral artwork, mounting and performance checks are pending.
+
+Root resume review 2026-12-12. Prior dispositions stand. Standalone art and mounting are actioned. Max now takes priority for showcase quality. Delivery measurements and regression checks remain pending.
+
+Root review 2026-12-12. AQ-122 is actioned. Four packed standalone colonies passed render, registry and rock-contact checks before the final desktop and phone review. The placement and five-link interaction checks passed.
