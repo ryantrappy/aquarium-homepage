@@ -1,3 +1,4 @@
+import { DEFAULT_CAMERA_ZOOM_STATE } from './camera-zoom'
 import { describe, expect, it } from 'vitest'
 import {
   LOOKDEV_PRESETS,
@@ -31,7 +32,7 @@ describe('look-dev capture helpers', () => {
   })
 
   it('provides stable front-on camera targets and centers the fish macro on its selected subject', () => {
-    expect(lookDevCameraState('full-scene')).toEqual({ targetX: 0, targetY: 0.15, targetZ: 0, distance: 9 })
+    expect(lookDevCameraState('full-scene')).toEqual({ ...DEFAULT_CAMERA_ZOOM_STATE })
     expect(lookDevCameraState('fish-macro', { x: 1, y: 0.7, z: 0.4 })).toEqual({
       targetX: 1, targetY: 0.7, targetZ: 0.4, distance: 5.2,
     })

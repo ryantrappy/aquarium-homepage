@@ -21,6 +21,7 @@ import {
   reefFreshAssetUrls,
   reefFreshLocalToWorld,
   reefFreshSwayMarginM,
+  reefFreshTerraceY,
   resolveReefFreshQuality,
 } from './reef-fresh'
 
@@ -49,7 +50,7 @@ function readGlbWorldTriangles(glbPath: string, scale: number, origin: { x: numb
         const o = posOffset + idx * 12
         return {
           x: origin.x + buf.readFloatLE(o) * scale,
-          y: origin.y + buf.readFloatLE(o + 4) * scale,
+          y: origin.y + reefFreshTerraceY(buf.readFloatLE(o), buf.readFloatLE(o + 4)) * scale,
           z: origin.z + buf.readFloatLE(o + 8) * scale,
         }
       }
@@ -143,6 +144,13 @@ describe('reef-fresh web-runtime assets and integration', () => {
     expect(backWallCheck.status).toBe('blocked')
   })
 
+  it('leaves the bottom and cave intact and gives the left crest more height than the arch', () => {
+    expect(reefFreshTerraceY(-1.25, 0)).toBe(0)
+    expect(reefFreshTerraceY(1.90, 0.185)).toBe(0.185)
+    expect(reefFreshTerraceY(-1.25, 0.69)).toBeGreaterThan(reefFreshTerraceY(1.22, 0.47))
+    expect(reefFreshTerraceY(0, 0.40)).toBeGreaterThan(0.54)
+  })
+
   it('records GPU sway bounds and mounts Coral_14 as a clownfish host anemone', () => {
     expect(isHostAnemoneCoralAsset(REEF_FRESH_HOST_ANEMONE_ID)).toBe(true)
 
@@ -172,7 +180,27 @@ describe('reef-fresh web-runtime assets and integration', () => {
       reducedMotion: false,
     })
 
+    const terrace = assembled.reefGroup.getObjectByName('reef_fresh_live_rock') as THREE.Mesh
+    expect(terrace.geometry).not.toBe(rockMesh.geometry)
+    expect(terrace.geometry.boundingBox!.max.y).toBeGreaterThan(0.5)
+    expect(rockMesh.geometry.getAttribute('position').getY(0)).toBeCloseTo(0.4)
     expect(assembled.mountedCorals).toHaveLength(19)
+    const triangles = readGlbWorldTriangles(path.join(ASSETS_ROOT, REEF_FRESH_MANIFEST.liverock.path),
+      1, { x: 0, y: 0, z: 0 })
+    const rock = new THREE.BufferGeometry()
+    rock.setAttribute('position', new THREE.Float32BufferAttribute(triangles.flatMap(({ a, b, c }) =>
+      [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]), 3))
+    const surface = new THREE.Mesh(rock, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
+    for (const mount of assembled.mountedCorals) {
+      if (mount.coralAssetId.includes('tridacna')) continue // shell rests on sand
+      const { x, y, z } = mount.root.position
+      const ray = new THREE.Raycaster(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0))
+      const [hit] = ray.intersectObject(surface)
+      expect(hit?.point.y, mount.coralAssetId).toBeGreaterThanOrEqual(y)
+      expect(hit!.point.y - y, mount.coralAssetId).toBeLessThan(0.16)
+    }
+    surface.material.dispose()
+    rock.dispose()
     const anemone = assembled.mountedCorals.find(c => c.coralAssetId === REEF_FRESH_HOST_ANEMONE_ID)
     expect(anemone).toBeDefined()
     const hosts = mountedAnemoneHosts(assembled.mountedCorals, REEF_FRESH_ISLAND_ID)

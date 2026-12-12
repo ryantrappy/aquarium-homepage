@@ -1,3 +1,4 @@
+import { DEFAULT_CAMERA_ZOOM_STATE } from './camera-zoom'
 export const LOOKDEV_PRESETS = [
   'full-scene',
   'fish-macro',
@@ -36,7 +37,7 @@ export function lookDevCameraState(
     case 'rock-sand-contact':
       return { targetX: narrow ? -0.15 : -1.2, targetY: narrow ? -2.0 : -1.65, targetZ: -1.2, distance: 5.8 }
     case 'full-scene':
-      return { targetX: 0, targetY: 0.15, targetZ: 0, distance: 9 }
+      return { ...DEFAULT_CAMERA_ZOOM_STATE }
   }
 }
 

@@ -355,3 +355,7 @@ Root review 2026-12-11. AQ-119 is actioned. Four rebuilt pelvic tips and five fi
 Root resume review 2026-12-11. Prior dispositions stand. AQ-120 is actioned. The six additional packed exports changed only fin texture coordinates in the runtime files. All 12 pectoral checks and both refreshed route checks pass. Full-tank visual and performance review remain pending.
 
 Root review 2026-12-11. AQ-121 is actioned. The packed Pocillopora source and registry agree. The existing runtime coral is byte-identical. All four previously failing checks now pass.
+
+### 2026-12-11 — Reference and backlog review
+
+Root reviewed the retained entries. Recorded model, lighting and export work is actioned. Local delivery, preservation of supplied assets and packed Blender persistence remain current policy. Historical work orders are superseded. Matching the reference and reviewing the open backlog are pending.

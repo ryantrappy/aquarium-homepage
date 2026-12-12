@@ -3,7 +3,7 @@ import reefFreshManifest from '../assets/reef-fresh/manifest.json'
 import { getSpeciesBehaviorProfile, SPECIES_BEHAVIOR_IDS, type HabitatAnchor } from '../../lib/fish-behavior'
 import type { AxisAlignedBox, HabitatAnchorLocation, MaxAbsXAtDepth, Vec3 } from '../../simulation/habitat-navigation'
 import type { CapsuleClearanceQuery } from '../../simulation/mesh-navigation'
-import type { RockFootprint } from './aragonite-sand'
+import { evaluateAragoniteSandWorldY, type RockFootprint } from './aragonite-sand'
 import { applyCaustics, type Caustics } from './caustics'
 import { evaluateTieredVerticalDepthRange, isSafeFishPosition } from './fish-spawn'
 import { SAND_BURROW_WORLD_Y_M, type AssembledCoralBinding } from './reef-assembly'
@@ -155,13 +155,13 @@ export function reefFreshAssetUrls(quality: ReefFreshQuality, baseUrl = '/'): Re
 }
 
 export const REEF_FRESH_WIDE_LAYOUT: ReefFreshLayoutTransform = Object.freeze({
-  scale: 2.60,
+  scale: 2.43,
   origin: Object.freeze({ x: 0.0, y: -2.76, z: -1.55 }),
 })
 
 /** Narrow (portrait phone, halfWidth=2.3) fits cleanly inside the glass enclosure with zero side clipping. */
 export const REEF_FRESH_NARROW_LAYOUT: ReefFreshLayoutTransform = Object.freeze({
-  scale: 0.88,
+  scale: 0.77,
   origin: Object.freeze({ x: 0.0, y: -2.76, z: -1.85 }),
 })
 
@@ -169,11 +169,49 @@ export function reefFreshLayoutForViewport(narrow: boolean): ReefFreshLayoutTran
   return narrow ? REEF_FRESH_NARROW_LAYOUT : REEF_FRESH_WIDE_LAYOUT
 }
 
+// The guide has a high left pinnacle, a lower right shoulder and daylight
+// under the bridge. Ease the lift to zero at the substrate and before the
+// carved moray tunnel. A monotone Y mapping keeps the rock watertight.
+export function reefFreshTerraceY(x: number, y: number): number {
+  const shoulder = 1 - THREE.MathUtils.smoothstep(x, 1.36, 1.82)
+  const crest = 1 - THREE.MathUtils.smoothstep(x, -1.26, -0.32)
+  const right = THREE.MathUtils.smoothstep(x, 0.44, 1.12)
+  const lift = 0.22 + 0.16 * crest + 0.11 * right
+  return y + shoulder * lift * THREE.MathUtils.smoothstep(y, 0.02, 0.52)
+}
+
+// Operate on the loaded geometry once per assembly, before navigation reads
+// its triangles. Preserve authored split normals at UV seams by applying the
+// inverse transpose of the local height transform to each normal.
+function terraceRock(source: THREE.BufferGeometry): THREE.BufferGeometry {
+  const geometry = source.clone()
+  const position = geometry.getAttribute('position')
+  const normal = geometry.getAttribute('normal')
+  const n = new THREE.Vector3()
+  const h = 0.001
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getY(i)
+    position.setY(i, reefFreshTerraceY(x, y))
+    if (normal) {
+      const dx = (reefFreshTerraceY(x + h, y) - reefFreshTerraceY(x - h, y)) / (2 * h)
+      const dy = (reefFreshTerraceY(x, y + h) - reefFreshTerraceY(x, y - h)) / (2 * h)
+      n.fromBufferAttribute(normal, i)
+      n.y /= dy
+      n.x -= dx * n.y
+      n.normalize()
+      normal.setXYZ(i, n.x, n.y, n.z)
+    }
+  }
+  geometry.computeBoundingBox()
+  geometry.computeBoundingSphere()
+  return geometry
+}
+
 export function reefFreshLocalToWorld(local: Vec3, narrow: boolean): Vec3 {
   const { scale, origin } = reefFreshLayoutForViewport(narrow)
   return {
     x: origin.x + local.x * scale,
-    y: origin.y + local.y * scale,
+    y: origin.y + reefFreshTerraceY(local.x, local.y) * scale,
     z: origin.z + local.z * scale,
   }
 }
@@ -470,6 +508,31 @@ if (uRfSubsurfaceRim > 0.001) {
   material.needsUpdate = true
 }
 
+// Local offsets retain a buried root on each measured rock shelf, without
+// swallowing low polyp crowns as the slope steepens. Keep colonies uniform.
+const MOUNT_LIFT: Readonly<Record<string, number>> = {
+  coral_05_hammer_lps_leftfront: 0.11,
+  coral_06_acanthastrea_cluster: 0.09,
+  coral_07_acropora_smallgreen_leftmid: 0.035,
+  coral_08_zoanthids_upperleft: 0.048,
+  coral_09_zoanthids_leftarchshoulder: 0.032,
+  coral_11_zoanthids_archcrest: 0.026,
+  coral_13_green_cushion_rightmid: 0.03,
+  coral_15_acropora_bush_righttop: 0.055,
+  coral_16_zoanthids_rightlow: 0.11,
+  coral_18_acropora_farright_violet: 0.045,
+  coral_19_zoanthids_farleftmid: 0.13,
+}
+
+const COLONY_SCALE: Readonly<Record<string, number>> = {
+  coral_01_acropora_staghorn_left: 1.18,
+  coral_05_hammer_lps_leftfront: 1.18,
+  coral_07_acropora_smallgreen_leftmid: 1.24,
+  coral_13_green_cushion_rightmid: 1.13,
+  coral_15_acropora_bush_righttop: 1.13,
+  coral_16_zoanthids_rightlow: 1.12,
+}
+
 /**
  * Instantiates the scaled watertight reef-fresh arch live rock, decorative rubble apron,
  * and all 19 standalone corals with GPU vertex-shader sway and world-space caustics.
@@ -496,10 +559,13 @@ export function assembleReefFreshScene(options: {
   reefGroup.scale.setScalar(layout.scale)
 
   // 1. Watertight live rock arch + carved right-side eel cave
+  const ownedGeometry: THREE.BufferGeometry[] = []
   const rockClone = cloneObjectWithUniqueMaterials(liverockSource)
   ownedMaterials.push(...rockClone.ownedMaterials)
   rockClone.root.traverse(node => {
     if (!(node instanceof THREE.Mesh)) return
+    node.geometry = terraceRock(node.geometry)
+    ownedGeometry.push(node.geometry)
     node.name = 'reef_fresh_live_rock'
     node.userData.reefPrimitive = { id: 'reef_fresh_live_rock', role: 'rock' }
     node.castShadow = true
@@ -515,21 +581,27 @@ export function assembleReefFreshScene(options: {
   })
   reefGroup.add(rockClone.root)
 
-  // 2. All 19 standalone corals positioned at exact authored reef_local_pivot_three
+  // 2. All 19 standalone corals follow the new heights at their authored mounts
   for (const entry of REEF_FRESH_CORAL_ENTRIES) {
     const source = coralSources.get(entry.id)
     if (!source) continue
     const coralRoot = new THREE.Group()
     coralRoot.name = `reef_fresh_mount_${entry.id}`
     const [rawPx, rawPy, rawPz] = entry.reef_local_pivot_three
-    // Gently tuck the Tridacna clam slightly left & back toward the anemone apron so the
-    // carved right-side snowflake moray eel cave stays 100% unobstructed from the front overview.
-    const [px, py, pz] = entry.id === 'coral_17_tridacna_clam_rightfront'
-      ? [rawPx - 0.10, rawPy, rawPz - 0.05]
-      : entry.id === 'coral_18_acropora_farright_violet'
-        ? [rawPx, rawPy + 0.025, rawPz]
-        : [rawPx, rawPy, rawPz]
-    coralRoot.position.set(px, py, pz)
+    // The torch pivot landed off the cliff. Seat it on the sloping shelf.
+    const torch = entry.id === 'coral_04_torch_euphyllia_left'
+    const clam = entry.id === 'coral_17_tridacna_clam_rightfront'
+    const px = clam ? rawPx - 0.10 : torch ? -1.55 : rawPx
+    const pz = clam ? rawPz - 0.05 : torch ? 0.32 : entry.id === 'coral_16_zoanthids_rightlow' ? 0.34 : rawPz
+    let py = reefFreshTerraceY(px, torch ? 0.20 : rawPy)
+    if (clam) {
+      // The narrow tank has the same sand depth but a much smaller shell.
+      const sandY = evaluateAragoniteSandWorldY(layout.origin.x + px * layout.scale,
+        layout.origin.z + pz * layout.scale, narrow, reefFreshContactFootprints(narrow))
+      py = (sandY - layout.origin.y) / layout.scale - 0.078
+    }
+    coralRoot.position.set(px, py + (MOUNT_LIFT[entry.id] ?? 0), pz)
+    coralRoot.scale.setScalar(COLONY_SCALE[entry.id] ?? 1)
 
     const coralClone = cloneObjectWithUniqueMaterials(source)
     ownedMaterials.push(...coralClone.ownedMaterials)
@@ -625,6 +697,8 @@ export function assembleReefFreshScene(options: {
       }
     },
     dispose() {
+      for (const geometry of ownedGeometry) geometry.dispose()
+      ownedGeometry.length = 0
       for (const mat of ownedMaterials) mat.dispose()
       ownedMaterials.length = 0
       motionControllers.length = 0
