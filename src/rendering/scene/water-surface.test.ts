@@ -86,6 +86,8 @@ describe('underwater water-surface interface', () => {
     expect(material.fragmentShader).toContain('transmissionWindow = snellWindow * refractionValid * criticalFade')
     expect(material.fragmentShader).toContain('transmittedRay / max(transmittedRayLength, 0.0001)')
     expect(material.fragmentShader).toContain('reflect(-V, N)')
+    expect(material.fragmentShader).toContain('fwidth(alignment)')
+    expect(material.fragmentShader).toContain('glintCoverage * crestFocus * ledFootprint')
     expect(material.fragmentShader).toContain('lateralRadianceRow')
     expect(material.fragmentShader).toContain('textureCube(uRadianceProbe, reflectedRay)')
     expect(material.fragmentShader).toContain('mix(analyticTirRadiance, reflectedCoral, uUseRadianceProbe)')

@@ -277,11 +277,19 @@ export function createWaterSurface(initialLayout: WaterSurfaceLayout) {
         vec3 ledDownDir = normalize(vec3(0.06, 0.96, 0.24));
         vec3 crestHalf = normalize(V + ledDownDir);
         float microCrest = max(dot(-N, crestHalf), 0.0);
-        float crispRippleRing = pow(smoothstep(0.06, 0.20, length(totalSlope) + max(focus, 0.0) * 0.19), 2.8) * ledFootprint;
+        // A strip of LEDs lights a narrow range of facet slopes. Integrate
+        // across the pixel footprint so distant glints fade instead of
+        // becoming white plates or flashing between neighboring pixels.
+        float alignment = totalSlope.y - (0.09 + 0.05 * V.x * V.x);
+        float facetWidth = 0.015 + 0.45 * fwidth(alignment);
+        float slopeOffset = alignment / facetWidth;
+        float glintCoverage = exp(-slopeOffset * slopeOffset) * (0.015 / facetWidth);
+        float crestFocus = smoothstep(0.12, 0.77, focus + 2.5 * ripSlope.x);
+        float crispRippleRing = glintCoverage * crestFocus * ledFootprint;
         float pinpointSparkle = pow(microCrest, 48.0) * smoothstep(0.05, 0.24, length(ripSlope) * 1.85 + max(focus, 0.0) * 0.22) * ledFootprint;
         float actinicRim = pow(smoothstep(0.14, 0.30, totalSlope.y + length(ripSlope) * 1.4), 2.6) * (0.30 + 0.70 * ledFootprint);
         col += vec3(0.16, 0.30, 0.74) * actinicRim * 0.18;
-        col += vec3(0.60, 0.88, 1.08) * crispRippleRing * 0.78;
+        col += vec3(0.39, 0.77, 1.08) * crispRippleRing * 1.65;
         col += vec3(0.98, 1.00, 1.08) * pinpointSparkle * 1.45;
         float troughCrease = 1.0 - smoothstep(0.02, 0.22, abs(totalSlope.y + 0.07));
         col = mix(col, vec3(0.004, 0.026, 0.095), troughCrease * tirFactor * 0.42);
