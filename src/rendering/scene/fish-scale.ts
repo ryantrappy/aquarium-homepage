@@ -6,7 +6,11 @@
 // total-length reference is recorded separately below.
 
 /** World units (three.js scene units) per real-world inch of fish length. */
-export const TANK_UNITS_PER_INCH = .16
+export const TANK_UNITS_PER_INCH = .12
+
+// Keep the original maneuvering room and authored cave measurements when
+// resizing the visible animals. A presentation change must not tighten routes.
+export const HABITAT_UNITS_PER_INCH = .16
 
 /** Render length in inches, mirrored from the "Render length" column of docs/fish-scale-reference.md. */
 export const FISH_RENDER_LENGTH_INCHES: Readonly<Record<string, number>> = Object.freeze({
@@ -113,6 +117,11 @@ export function fishRenderLength(speciesId: string): number {
   return (FISH_RENDER_LENGTH_INCHES[speciesId] ?? FALLBACK_LENGTH_INCHES) * TANK_UNITS_PER_INCH
 }
 
+function fishClearanceLength(speciesId: string): number {
+  return (FISH_RENDER_LENGTH_INCHES[speciesId] ?? FALLBACK_LENGTH_INCHES)
+    * Math.max(HABITAT_UNITS_PER_INCH, TANK_UNITS_PER_INCH)
+}
+
 /** Uniform scale for a GLB model so its swim-axis extent equals the target length. */
 export function fishModelScale(speciesId: string): number {
   const measured = MODEL_SWIM_AXIS_LENGTH[speciesId]
@@ -129,7 +138,7 @@ export function fishSpriteScale(speciesId: string): number {
 /** Collision radius never smaller than the pre-AQ-60 envelope, and always covering half the body length. */
 export const MIN_FISH_CLEARANCE = .5
 export function fishClearanceRadius(speciesId: string): number {
-  return Math.max(MIN_FISH_CLEARANCE, fishRenderLength(speciesId) / 2 + .05)
+  return Math.max(MIN_FISH_CLEARANCE, fishClearanceLength(speciesId) / 2 + .05)
 }
 
 /**
@@ -137,10 +146,10 @@ export function fishClearanceRadius(speciesId: string): number {
  *
  * This is deliberately NOT `fishClearanceRadius`: clearance is the legacy
  * habitat-obstacle envelope (>= 0.5) and must stay that way for rocks and
- * tank walls, while two fish only need each other's actual body radius plus
+ * tank walls, while two fish only need each other's navigation radius plus
  * a small buffer. The radius is species-proportional: the body half-width
- * estimate is 15% of the rendered nose-to-tail length, clamped into the
- * AQ-85 body-radius envelope [0.04, 0.08] so the largest species (blue tang,
+ * estimate is 15% of the clearance length, clamped into the
+ * AQ-85 body-radius envelope [0.04, 0.08] so a large species (blue tang,
  * 1.44 units long, raw 0.216) cannot reintroduce an oversized separation
  * bubble, and the smallest species stay above the 0.04 floor. Resulting
  * pairwise minimum separations (two radii + the 0.06 AQ-85 buffer) run
@@ -152,6 +161,6 @@ export const MAX_FISH_BODY_RADIUS_M = .08
 export const ANCHOR_APPROACH_MARGIN_M = 0.03
 export const FISH_BODY_RADIUS_LENGTH_FRACTION = .15
 export function fishBodyRadiusM(speciesId: string): number {
-  const raw = fishRenderLength(speciesId) * FISH_BODY_RADIUS_LENGTH_FRACTION
+  const raw = fishClearanceLength(speciesId) * FISH_BODY_RADIUS_LENGTH_FRACTION
   return Math.min(MAX_FISH_BODY_RADIUS_M, Math.max(MIN_FISH_BODY_RADIUS_M, raw))
 }

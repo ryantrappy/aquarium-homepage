@@ -193,6 +193,18 @@ describe('safe aquarium fish spawning', () => {
     expect(Math.max(...pixels)).toBeLessThan(Number(width))
   })
 
+  it('keeps a schoolmate near its deep lead when another fish blocks its preferred point', () => {
+    const lead = { x: 0, y: 1.2, z: -3.8 }
+    const bounds = waterBounds(1440, 900)
+    const mate = findSafeFishSpawn(lead, bounds, obstaclesFor(false), 0.5,
+      [{ position: lead, clearance: 0.5, bodyRadiusM: 0.072 }], undefined, 0.072,
+      [0.1, 1.5], maxAbsXAtDepth(1440, 900), false)!
+    expect(mate.z).toBeLessThan(-3)
+    expect(mate.y).toBeGreaterThanOrEqual(0.1)
+    expect(mate.y).toBeLessThanOrEqual(1.5)
+    expect(Math.hypot(mate.x, mate.y - lead.y, mate.z - lead.z)).toBeGreaterThanOrEqual(0.204)
+  })
+
   it('assigns order-independent horizontal identity slots and independent ecological height strata', () => {
     const bounds = waterBounds(1440, 900), clearance = .3
     const slots = fishSpawnSlotsForServices(EXAMPLE_SERVICES)

@@ -1,3 +1,4 @@
+import { getSpeciesBehaviorProfile } from '../../lib/fish-behavior'
 import { loadReefVisibility } from './reef-visibility'
 import * as THREE from 'three'
 import { applyLiveRockMaterial } from './coral-material'
@@ -57,6 +58,7 @@ import {
   createReefFreshHabitatAnchors,
   reefFreshAssetUrls,
   reefFreshContactFootprints,
+  reefFreshLocalToWorld,
   resolveReefFreshQuality,
   type ReefFreshAssemblyResult,
 } from './reef-fresh'
@@ -78,7 +80,7 @@ import { projectFishBodyBounds, projectFishLinkBounds } from './fish-link-projec
 import { createFishClipPlayer, type FishClipPlayer } from './fish-animation'
 import { bindFishFlexToModel, updateFishFlex, type FishFlexBinding } from './fish-flex-material'
 import { reconcileFishInhabitants, refreshFishLink } from './fish-inhabitants'
-import { SCHOOL_TOTAL_COUNT, resolveSchoolPopulation, schoolmateSpawnOffset } from './school-population'
+import { SCHOOL_TOTAL_COUNT, isSchoolSpecies, resolveSchoolPopulation, schoolmateSpawnOffset } from './school-population'
 import { applyCaustics, createCaustics } from './caustics'
 import { AdaptiveQualityController, LAZY_MAX_CONCURRENT_LOADS, QUALITY_TIERS, consumeLodAnimationDelta, createLodAnimationDeltaState, orderLazyLoadQueue, phase0SpeciesIds, projectedFishLengthPx, selectFishLod, shaftModeForTier, type FishLod, type QualityTier } from './runtime-quality'
 import { FRAME_RATE_PUSH_INTERVAL_MS, FrameRateSampler, type FrameRateSample } from './frame-rate'
@@ -1095,6 +1097,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     reefs.forEach(reef => { scene.remove(reef) }); reefs.length = 0; hitMeshes.length = 0; reefMeshes.length = 0; fishMeshes.length = 0
     reefControllers = []; habitat.obstacles = []; habitat.anchors = []
     const isReefFresh = activeReefLayout === 'reef-fresh'
+    // The portrait layout has a different scale, with no navigable lower opening.
+    habitat.archOpening = isReefFresh && width >= 600
+      ? reefFreshLocalToWorld({ x: 0.06, y: 0.36, z: 0 }, false)
+      : undefined
     const kit = activeReefLayout === 'nsa' ? nsaKitBase : undefined
     const wideLegacy = activeReefLayout === 'legacy-wide'
     if (isReefFresh) {
@@ -1629,7 +1635,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const clearance = fishClearanceRadius(mate.speciesId)
       const offset = schoolmateSpawnOffset(mate.id, mate.speciesId, tankWidth, mate.index, SCHOOL_TOTAL_COUNT[mate.speciesId] - 1)
       const preferred = { x: lead.x + offset.x, y: lead.y + offset.y, z: lead.z + offset.z }
-      const position = findSafeFishSpawn(preferred, habitat.bounds, habitat.obstacles, clearance, occupied, meshSpawnCheck, fishBodyRadiusM(mate.speciesId), evaluateTieredVerticalDepthRange(mate.speciesId, habitat.bounds, clearance)?.worldYRange, habitat.maxAbsXAtDepth)
+      const position = findSafeFishSpawn(preferred, habitat.bounds, habitat.obstacles, clearance, occupied, meshSpawnCheck, fishBodyRadiusM(mate.speciesId), evaluateTieredVerticalDepthRange(mate.speciesId, habitat.bounds, clearance)?.worldYRange, habitat.maxAbsXAtDepth, !habitat.archOpening)
       if (!position) continue
       const yaw = findSafeFishHeading(position, Math.atan2(offset.x, offset.z), habitat.bounds, habitat.obstacles, clearance, habitat.maxAbsXAtDepth)
       if (yaw === undefined) continue
@@ -1692,9 +1698,24 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       // The tall portrait reef fills the rear water column. Start the two
       // broad cruisers in front water, still subject to every clearance test.
       const foregroundCruiser = width < 600 && (service.fishId === 'blue-tang' || service.fishId === 'yellow-tang')
-      const preferredPosition = preference && foregroundCruiser
+      let preferredPosition = preference && foregroundCruiser
         ? { ...preference.position, z: habitat.bounds.max.z - clearance - (service.fishId === 'blue-tang' ? 0.65 : 0.25) }
         : preference?.position
+      const arch = habitat.archOpening
+      const schoolOverArch = arch && isSchoolSpecies(service.fishId)
+      if (arch && preferredPosition && schoolOverArch) {
+        // Offset each species to one shoulder, high enough to see the lead
+        // through the clear upper window. The regular safety search still runs.
+        const chromis = service.fishId === 'blue-green-chromis'
+        preferredPosition = {
+          x: arch.x + (chromis ? -1.25 : 1.25) + preferredPosition.x * 0.11,
+          y: Math.max(chromis ? 1.18 : 0.91, preferredPosition.y),
+          z: arch.z + (chromis ? -2.25 : 1.9),
+        }
+      } else if (arch && preferredPosition && getSpeciesBehaviorProfile(service.fishId)?.habitatMode === 'open-reef-cruise') {
+        // Let the plate and branching colonies read below broad-bodied fish.
+        preferredPosition = { ...preferredPosition, y: Math.max(0.24, preferredPosition.y) }
+      }
       const spawnWaterBounds = isInvertebrateSpecies(service.fishId)
         ? {
             min: habitat.bounds.min,
@@ -1704,7 +1725,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
             },
           }
         : habitat.bounds
-      const position = preference && preferredPosition && findSafeFishSpawn(preferredPosition, spawnWaterBounds, habitat.obstacles, clearance, occupied, meshSpawnCheck, fishBodyRadiusM(service.fishId), evaluateTieredVerticalDepthRange(service.fishId, spawnWaterBounds, clearance)?.worldYRange, habitat.maxAbsXAtDepth)
+      const position = preference && preferredPosition && findSafeFishSpawn(preferredPosition, spawnWaterBounds, habitat.obstacles, clearance, occupied, meshSpawnCheck, fishBodyRadiusM(service.fishId), evaluateTieredVerticalDepthRange(service.fishId, spawnWaterBounds, clearance)?.worldYRange, habitat.maxAbsXAtDepth, !schoolOverArch)
       if (!position || !preference) {
         // Keep existing instances intact during the truthful full-native fallback.
         // A later fitting configuration can reuse their exact poses and clocks.

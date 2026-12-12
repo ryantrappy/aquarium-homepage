@@ -330,6 +330,8 @@ export function findSafeFishSpawn(
   /** Additional world-Y restriction (inclusive), intersected with the clearance-safe water interval. */
   safeHeightRange?: readonly [number, number],
   maxAbsXAtDepth?: MaxAbsXAtDepth,
+  // Schools over an open arch can use an unobstructed rear lane.
+  preferForeReef = true,
 ): Vec3 | undefined {
   const coordinates = [preferred.x, preferred.y, preferred.z,
     waterBounds.min.x, waterBounds.min.y, waterBounds.min.z,
@@ -421,7 +423,9 @@ export function findSafeFishSpawn(
     // canopy merely because that is the shorter Euclidean displacement, and
     // prefer remaining in the assigned lateral lane in visible fore-reef water
     // over jumping across the tank or hiding behind the rear rock wall.
-    if (safeHeightRange) {
+    // For schools in the upper window, rank by proximity to the group
+    // within the same safe height band, even when a slight climb is needed.
+    if (safeHeightRange && preferForeReef) {
       const heightDifference = Math.abs(a.y - clamped.y) - Math.abs(b.y - clamped.y)
       if (heightDifference) return heightDifference
       if (obstacles.length > 0) {

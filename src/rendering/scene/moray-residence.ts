@@ -1,5 +1,5 @@
 import type { Vec3 } from '../../simulation/habitat-navigation'
-import { fishBodyRadiusM, fishModelScale, SNOWFLAKE_MORAY_FOREBODY_BOUNDS, SNOWFLAKE_MORAY_HEAD_BONE_BIND_POSITION } from './fish-scale'
+import { fishBodyRadiusM, fishModelScale, HABITAT_UNITS_PER_INCH, TANK_UNITS_PER_INCH, SNOWFLAKE_MORAY_FOREBODY_BOUNDS, SNOWFLAKE_MORAY_HEAD_BONE_BIND_POSITION } from './fish-scale'
 import { REEF_FRESH_ISLAND_ID, REEF_FRESH_MANIFEST, reefFreshLocalToWorld } from './reef-fresh'
 import type { ReefPlacement } from './reef-layout'
 
@@ -23,9 +23,14 @@ export type MorayResidence = Readonly<{
   headAxisEnd: Vec3
 }>
 
-function residenceFromRootPose(position: Vec3, yaw: number): MorayResidence {
+// The authored placements locate the root of the original forebody. Scale
+// around the exposed head so that the eye and click target stay at the mouth.
+const authoredScale = fishModelScale('snowflake-moray-eel') * HABITAT_UNITS_PER_INCH / TANK_UNITS_PER_INCH
+function residenceFromRootPose(authoredRoot: Vec3, yaw: number): MorayResidence {
   const scale = fishModelScale('snowflake-moray-eel')
   const c = Math.cos(yaw), s = Math.sin(yaw)
+  const shift = (authoredScale - scale) * SNOWFLAKE_MORAY_HEAD_BONE_BIND_POSITION.z
+  const position = { x: authoredRoot.x + s * shift, y: authoredRoot.y, z: authoredRoot.z + c * shift }
   const modelPoint = (point: Vec3): Vec3 => ({
     x: position.x + (point.x * c + point.z * s) * scale,
     y: position.y + point.y * scale,
@@ -96,7 +101,6 @@ export function resolveSnowflakeMorayResidence(placements: readonly ReefPlacemen
   const placement = rightIslands[0]!
   if (!finitePlacement(placement)) return undefined
 
-  const scale = fishModelScale('snowflake-moray-eel')
   const modelCenter = {
     x: (SNOWFLAKE_MORAY_FOREBODY_BOUNDS.min.x + SNOWFLAKE_MORAY_FOREBODY_BOUNDS.max.x) / 2,
     y: (SNOWFLAKE_MORAY_FOREBODY_BOUNDS.min.y + SNOWFLAKE_MORAY_FOREBODY_BOUNDS.max.y) / 2,
@@ -108,9 +112,9 @@ export function resolveSnowflakeMorayResidence(placements: readonly ReefPlacemen
     z: SNOWFLAKE_MORAY_CAVE_CENTER_LOCAL.z,
   }
   const rootLocal = {
-    x: caveCenter.x - modelCenter.x * scale / placement.uniformScale,
-    y: caveCenter.y - modelCenter.y * scale / placement.uniformScale,
-    z: caveCenter.z - modelCenter.z * scale / placement.uniformScale,
+    x: caveCenter.x - modelCenter.x * authoredScale / placement.uniformScale,
+    y: caveCenter.y - modelCenter.y * authoredScale / placement.uniformScale,
+    z: caveCenter.z - modelCenter.z * authoredScale / placement.uniformScale,
   }
   return residenceFromRootPose(islandLocalToWorld(placement, rootLocal), placement.yaw)
 }

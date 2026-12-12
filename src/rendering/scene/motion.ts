@@ -122,7 +122,7 @@ export type MeshNavigationConfig = {
 export function meshQueryForSpecies(config: MeshNavigationConfig, speciesId: string): CapsuleClearanceQuery | undefined {
   return config.queryCapsuleForSpecies?.[speciesId] ?? config.queryCapsule
 }
-export type WaterHabitat = { bounds: AxisAlignedBox; maxAbsXAtDepth?: MaxAbsXAtDepth; obstacles: SolidObstacleVolume[]; anchors: HabitatAnchorLocation[]; meshNavigation?: MeshNavigationConfig }
+export type WaterHabitat = { bounds: AxisAlignedBox; archOpening?: Vec3; maxAbsXAtDepth?: MaxAbsXAtDepth; obstacles: SolidObstacleVolume[]; anchors: HabitatAnchorLocation[]; meshNavigation?: MeshNavigationConfig }
 export type SwimmingFish = {
   id: string; speciesId: string; behavior: FishBehaviorInstance; position: Vec3
   yaw: number; pitch: number; bank: number; speed: number; clearance: number
@@ -691,7 +691,30 @@ function selectFreeWaterAttemptTarget(
       z,
     }
   } else {
-    target = sampleFreeWaterTarget(fish, habitat, clearance, depthRange, targetSector, effectiveLoiter)
+    const arch = habitat.archOpening
+    const epoch = Math.floor((fish.simulationSeconds ?? 0) / SCHOOL_STATION_EPOCH_SECONDS)
+    const upperSchool = fish.speciesId === 'blue-green-chromis' || fish.speciesId === 'lyretail-anthias'
+    // Give groups separate turns behind the bridge, returning to their usual
+    // flank stations between crossings. A blocked route falls back normally.
+    const rearPass = (epoch + (fish.speciesId === 'blue-green-chromis' ? 0 : 2)) % 4 === 0
+    if (arch && upperSchool && rearPass && attempt < 4) {
+      const station = schoolStationState(fish)
+      const height = max.y - min.y
+      const depth = depthRange[0] + (depthRange[1] - depthRange[0]) * (0.2 + 0.3 * random(fish))
+      target = {
+        x: arch.x + station.side * (0.45 + 1.15 * random(fish)),
+        y: clamp(max.y - height * depth, min.y + clearance, max.y - clearance),
+        z: arch.z - 0.75 - 0.95 * random(fish),
+      }
+    } else if (arch && fish.speciesId === 'royal-gramma' && !localLoiter && epoch % 3 === 1 && attempt < 2) {
+      // Approach the mouth before crossing the sill. Never steer an upper
+      // water school down to the gramma's crevice depth.
+      const nearMouth = Math.abs(fish.position.x - arch.x) < 0.55 && fish.position.y < arch.y + 0.4
+      const through = nearMouth && fish.position.z > arch.z
+      target = { x: arch.x + (random(fish) - 0.5) * 0.32, y: arch.y, z: arch.z + (through ? -1.55 : 1.85) }
+    } else {
+      target = sampleFreeWaterTarget(fish, habitat, clearance, depthRange, targetSector, effectiveLoiter)
+    }
   }
   if (!target || distance(fish.position, target) < minTargetDistance) return undefined
   const forwardCheckAttempts = isSchool ? 2 : 6

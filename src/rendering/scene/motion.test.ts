@@ -1324,6 +1324,40 @@ describe('flank school stations and whole-tank distribution (AQ-104)', () => {
     anchors: [],
   })
 
+  it.each([['blue-green-chromis', 0], ['lyretail-anthias', 50]] as const)(
+    'routes %s into the upper rear water and back to the front flank', (species, seconds) => {
+      const archOpening = { x: 0.14, y: -1.48, z: -1.55 }
+      const water = { ...laptopReefHabitat(), obstacles: [], archOpening }
+      const fish = createSwimmingFish('school', species, { x: 0, y: 0.8, z: 1.4 }, fishClearanceRadius(species))
+      fish.simulationSeconds = seconds
+      stepSwimmingFish(fish, water, 1 / 30)
+      const rear = fish.route.at(-1)!
+      const band = evaluateTieredVerticalDepthRange(species, water.bounds, fish.clearance)!.worldYRange
+      expect(rear.z).toBeLessThan(archOpening.z)
+      expect(rear.y).toBeGreaterThanOrEqual(band[0])
+      expect(rear.y).toBeLessThanOrEqual(band[1])
+      const returning = createSwimmingFish('school', species, rear, fish.clearance)
+      returning.simulationSeconds = seconds + 25
+      stepSwimmingFish(returning, water, 1 / 30)
+      expect(returning.route.at(-1)!.z).toBeGreaterThan(0)
+    },
+  )
+
+  it('lets the gramma pass between the pillars when the opening is clear', () => {
+    const archOpening = { x: 0.14, y: -1.48, z: -1.55 }
+    const water = { ...laptopReefHabitat(), archOpening, obstacles: [
+      { id: 'bridge', bounds: { min: { x: -2, y: -0.7, z: -2 }, max: { x: 2, y: 0, z: -1 } } },
+    ] }
+    const fish = createSwimmingFish('gramma', 'royal-gramma', { ...archOpening, z: 0.3 }, 0.5)
+    fish.simulationSeconds = 25
+    fish.behavior = { ...fish.behavior, state: 'swim' }
+    stepSwimmingFish(fish, water, 1 / 30)
+    const target = fish.route.at(-1)!
+    expect(target.z).toBeLessThan(archOpening.z)
+    expect(target.y).toBeCloseTo(archOpening.y)
+    expect(isWaterSegmentSafe({ start: fish.position, target, waterBounds: water.bounds, obstacles: water.obstacles, fishClearanceRadius: fish.clearance })).toBe(true)
+  })
+
   it('keeps schooling anthias and chromis groups on fore-reef tank flanks instead of collapsing into x ≈ 0', () => {
     const water = laptopReefHabitat()
     for (const [leadId, speciesId, count] of [

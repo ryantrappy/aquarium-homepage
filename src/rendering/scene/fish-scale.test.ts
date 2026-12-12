@@ -165,6 +165,7 @@ describe('true relative fish sizing', () => {
       : SPRITE_PLANE_WIDTH * (SPRITE_ARTWORK_LENGTH_FRACTION[id] ?? 1) * fishSpriteScale(id)
     const clown = rendered('ocellaris-clownfish')
     expect(clown).toBeCloseTo(3 * TANK_UNITS_PER_INCH, 6)
+    expect(rendered('blue-tang')).toBeCloseTo(1.08, 6)
     for (const fish of fishData) {
       const ratio = rendered(fish.id) / clown, expected = FISH_RENDER_LENGTH_INCHES[fish.id] / FISH_RENDER_LENGTH_INCHES['ocellaris-clownfish']
       expect(Math.abs(ratio / expected - 1), fish.id).toBeLessThan(.1)
@@ -241,7 +242,7 @@ describe('true relative fish sizing', () => {
       expect(radius, fish.id).toBeLessThanOrEqual(0.08)
     }
     // Largest species clamps at the envelope ceiling; smallest sits near
-    // the floor; a mid-size clownfish is 15% of its 0.48-unit length.
+    // the floor; a mid-size clownfish is 15% of its 0.48-unit clearance length.
     expect(fishBodyRadiusM('blue-tang')).toBe(0.08)
     expect(fishBodyRadiusM('tailspot-blenny')).toBeCloseTo(0.054, 6)
     expect(fishBodyRadiusM('ocellaris-clownfish')).toBeCloseTo(0.072, 6)

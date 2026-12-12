@@ -389,3 +389,5 @@ Root review 2026-12-12. AQ-128 actioned. Four fans share one obstacle. Six patch
 Root resume review 2026-12-12. All retained entries reviewed. Earlier dispositions stand. Local Max-first review and native asset preservation are current policy. AQ-125 through AQ-128 are actioned. Lighting, fish depth, rock color and hardware profiling are pending.
 
 Root review 2026-12-12. AQ-129 actioned. Max shows broader light pools and filtered shadows. Standard browser frames matched exactly during Pause and reduced motion and changed on Resume. Both dialogs opened. Typecheck and 119 tests passed.
+
+Root review 2026-12-12. AQ-130 actioned. All species share 0.12 visible units per inch with original navigation margins and the moray head fixed at its cave. Max showed 13 fish and five links in the temporary school configuration. Standard links, Pause and dialogs worked. Typecheck, 217 focused tests and 162 checks after refining school spacing passed.
