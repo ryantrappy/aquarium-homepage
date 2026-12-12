@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@gemini'
 created_date: '2026-11-05 03:13'
-updated_date: '2026-12-02 05:12'
+updated_date: '2026-12-12 04:43'
 labels:
   - modeling
 dependencies: []
@@ -94,6 +94,8 @@ Corrected study figures from direct GLB inspection: 92,160 indices produce 30,72
 Root asset audit 2026-11-20. The rock study environment named felsen_labyrinth_1k.hdr is 512×256 Radiance RGBE, SHA-256 9cd39f9fcaef7b03bcaf3fc5794da378260f45217680fd04c14006ae8d549dc8. The study generator synthesizes sky, ground and sun pixels locally and packs the result into its Blender World. No runtime caller was found. The name does not establish an external photo source. Retain the generated HDR as study evidence and keep the aquarium’s existing generated PMREM. The study rock still needs mounting, contact and cave-clearance evidence before promotion.
 
 2026-12-01 consolidation: owns remaining foundation authoring, material and socket validation from AQ-14.3. AQ-58 covers collision and AQ-70.13 covers assembly and live composition.
+
+Root retired the old left/right foundation promotion path. Its specific exports and program no longer drive the default reef-fresh scene. Retained current rock provenance, visual quality, cave and mount verification on AQ-70.13, and exact assembled collision on AQ-58. This is supersession, not acceptance of the old assets.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

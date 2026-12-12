@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@gemini'
 created_date: '2026-11-11 04:55'
-updated_date: '2026-11-21 19:10'
+updated_date: '2026-12-12 04:43'
 labels:
   - modeling
   - blender
@@ -18,7 +18,6 @@ references:
   - src/rendering/assets/corals/
   - src/rendering/modeling/build_live_rock_islands.py
   - AQ-70.13
-  - AQ-59
 documentation:
   - docs/modular-coral-and-live-rock-spec.md
 priority: high
