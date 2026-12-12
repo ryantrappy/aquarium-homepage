@@ -4,7 +4,7 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-70.13, AQ-70.6, AQ-103
+Backlog: AQ-70.13, AQ-70.6, AQ-103, AQ-74
 Owner: @root
 Updated: 2026-12-11
 Upstream: docs/photorealism-reference.md, docs/requirements.md
@@ -16,7 +16,7 @@ Downstream: src/rendering/scene/reef-fresh.ts, src/rendering/scene/aquarium.ts
 > - **Category** Evidence
 > - **Status** Active
 > - **Authority** Evidentiary
-> - **Backlog Reference** AQ-70.13, AQ-70.6, AQ-103
+> - **Backlog Reference** AQ-70.13, AQ-70.6, AQ-103, AQ-74
 > - **Summary** Comparison with the upper aquarium panel of the [project guide](../../../more-realistic-reef-guide.png).
 
 ## What changed
@@ -41,3 +41,12 @@ The original bright cyan shafts flattened depth and ended in a horizontal line u
 Run the five example services locally in Chrome at DPR 1 using `/?lookdev=1&seed=24301&time=0.25&preset=full-scene&labels=off`. The before images use e26dd0e with the full-scene camera corrected to the homepage reset view. The camera stays front-on at (0, −0.45, 8), 39° vertical field of view. Both configurations resolved all five examples. Habitat changes can move fish even with the same seed. The stills hide link captions for comparison. The live page retains them.
 
 The current guide has denser livestock and finer, more irregular coral silhouettes. Some low colonies still show their bases up close. The photos do not establish frame rate, species behavior or full reef clearance. The active homepage test moved all five links, held their positions under Pause, opened Settings and listed all five Services. A click on the Yellow Tang opened the configured URL in a new tab with the remote request intercepted locally.
+
+## Blue Tang face and hit target
+
+The eye has a separate bright reflection and dark pupil. The gill line sits behind the cheek and the jaw follows the body in both poses. The opening is subtle at the homepage scale. The phase tests cover the small gill and jaw displacements that are hard to judge from a still. Clicking the center of the fish in each second pose opened the Internet Archive example in a new tab. The browser intercepted both requests locally.
+
+| 0.25 s | 0.61 s |
+| --- | --- |
+| ![Laptop eye and cheek](blue1440.jpg) | ![Laptop second pose](blue-later1440.jpg) |
+| ![Phone eye and cheek](blue402.jpg) | ![Phone second pose](blue-later402.jpg) |

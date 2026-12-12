@@ -1,11 +1,11 @@
 ---
 id: AQ-74
 title: 'Add eye, gill, and mouth articulation to fish'
-status: To Do
+status: Done
 assignee:
-  - '@Sol'
+  - '@root'
 created_date: '2026-11-08 00:30'
-updated_date: '2026-12-03 22:17'
+updated_date: '2026-12-12 04:40'
 labels:
   - modeling
   - photorealism
@@ -22,6 +22,7 @@ references:
   - AQ-49.1
   - AQ-70.8
   - docs/asset-evidence/aq74/blend-freshness-review.json
+  - docs/asset-evidence/aq70-13/reference-20261211/README.md
 documentation:
   - docs/rendering.md
   - docs/fish-assets.md
@@ -41,13 +42,13 @@ Add anatomical head detail and subtle respiratory/buccal articulation to fish mo
 - [x] #1 The blue tang alone has convex cornea eyes with shine and pupil, verified in renders; remaining species articulation is tracked in AQ-91.
 - [x] #2 Operculum (gill cover) relief is present and gill movement is subtly tied to the swim cycle
 - [x] #3 Mouth movement is present and does not look like a separate animated sprite
-- [ ] #4 Eye, gill, and mouth work is verified at 1440x900 and 402x874 without breaking click targets
+- [x] #4 Eye, gill, and mouth work is verified at 1440x900 and 402x874 without breaking click targets
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Root agent reviews the completed work before the task is marked Done.
-- [ ] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
+- [x] #1 Root agent reviews the completed work before the task is marked Done.
+- [x] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -58,6 +59,8 @@ Add anatomical head detail and subtle respiratory/buccal articulation to fish mo
 3. Add buccal-opercular respiratory articulation synchronized to the swim cycle in src/rendering/scene/fish-body-flex.ts and src/rendering/scene/fish-flex-material.ts (mouth opening leads operculum lateral flare by 90 deg, scaling with swim frequency and freezing under pause / prefers-reduced-motion) plus unit tests in fish-flex-material.test.ts and fish-body-flex.test.ts.
 4. Save the updated Blender workfile (src/rendering/assets/splat-fish/blend/blue-tang.blend), export overrides/blue-tang.glb, sync and propagate the learned shape guide via node scripts/sync-blender-override.mjs --learn-guide, and verify studio macro renders in Blender (.output/blue-tang-aq74-head-closeup.png and .output/blue-tang-aq74-3q.png).
 5. Track extending manual Blender eye, gill, and mouth sculpting to the remaining 14 species in a dedicated follow-up task gated on AQ-78.
+
+Root will review the current reef in an isolated local browser. Verify the remaining acceptance checks against captured frames and tests, retaining any unsupported claim as pending.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -70,6 +73,8 @@ Implemented AQ-74 for the Regal Blue Tang (blue-tang) across both the procedural
 - Saved src/rendering/assets/splat-fish/blend/blue-tang.blend (packed textures), exported src/rendering/assets/splat-fish/overrides/blue-tang.glb, synced src/rendering/assets/splat-fish/blue-tang.glb + learned-shape-guide.json + manifest.json, and rendered close-up verification previews (.output/blue-tang-aq74-head-closeup.png and .output/blue-tang-aq74-3q.png).
 
 Root2026-11-12 reconciled the apparent newer-.blend export gap with direct background-Blender comparison of68ffe2c and its parent. Model vertices/topology/UVs/weights, rig hierarchy/rest transforms, action tracks/keys/handles, material image/scalar/link graph and retained packed image pixels are identical. Newer file only removes duplicate unused images plus Render Result; no newer fish appearance is stranded. Evidence docs/asset-evidence/aq74/blend-freshness-review.json. Live Blender reef file is dirty and was left untouched. No model edits/export/sync were performed or required for this non-model cleanup. Native articulation/click review remains.
+
+Root inspected the Blue Tang at 0.25 s and 0.61 s in 1440x900 and 402x874 captures. Pupil, glint, recessed gill edge and joined mouth are visible. Ventilation is subtle and covered by the swim phase tests. Clicking the second pose opened the correct intercepted example destination at each size. Root performed this review without subagents. Other species remain under AQ-91.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -87,3 +92,9 @@ created: 2026-11-12 05:43
 User clarification 2026-11-11 supersedes the corresponding earlier criterion: {1: 'The blue tang alone has convex cornea eyes with shine and pupil, verified in renders; remaining species articulation is tracked in AQ-91.'}. Root follow-up: AC4 still needs two-viewport articulation/click-target verification; referenced close-up evidence was absent in the prior review.
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Verified the Blue Tang facial sculpt, movement implementation and live click target at both approved dimensions. Captures are saved with the reef review.
+<!-- SECTION:FINAL_SUMMARY:END -->
