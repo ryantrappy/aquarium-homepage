@@ -4,7 +4,7 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-119
+Backlog: AQ-119, AQ-120
 Owner: @root
 Updated: 2026-12-11
 Upstream: docs/requirements.md, docs/photorealism-budgets.md, AQ-115
@@ -16,7 +16,7 @@ Downstream: src/rendering/scene/aquarium.ts, src/rendering/modeling/fish_head_sc
 > - **Category** Evidence
 > - **Status** Active
 > - **Authority** Evidentiary
-> - **Backlog Reference** AQ-119
+> - **Backlog Reference** AQ-119, AQ-120
 > - **Summary** Root reviewed the exported fish in Cycles and compared both Yellow Tangs in the same laptop aquarium.
 
 ## Keep the current Yellow Tang
@@ -64,3 +64,15 @@ The old margins still carried narrow hooks or detached points after smoothing. E
 ![Banggai cardinalfish](banggai-cardinalfish.jpg)
 
 Root reopened the five packed files and matched all 15 image payloads to disk, override and runtime GLBs. The four geometry tests failed on the previous exports and passed after repair. The seven focused suites passed 106 tests including scale, contract, turning, budgets, flex and lifecycle. The local tank moved all five example links, held them during Pause, opened Settings and listed five Services. Clicking the tang body opened the configured Google URL in a new tab with a local response intercept. No user configuration or remote service was changed.
+
+## Remaining pectoral fins and swimming bounds
+
+Six more species sampled body pigment at the base of the pectoral fin. Each had 60 vertices outside the membrane texture. After correcting the mapping, every indexed pectoral vertex on all 12 sculpted species falls inside the intended patch. On the six exports below, the GLB structure and all binary data outside the texture coordinates match 7106dcd byte for byte. Blender reopened the six sources with all 18 texture payloads matching the source images, overrides and runtime exports.
+
+| Copperband butterflyfish | Flame angelfish | Lyretail anthias |
+| --- | --- | --- |
+| ![Copperband](copperband-butterflyfish.jpg) | ![Flame angelfish](flame-angelfish.jpg) | ![Anthias](lyretail-anthias.jpg) |
+| **Mandarin dragonet** | **McCosker’s flasher wrasse** | **Six-line wrasse** |
+| ![Dragonet](mandarin-dragonet.jpg) | ![Flasher wrasse](mccoskers-flasher-wrasse.jpg) | ![Six-line wrasse](six-line-wrasse.jpg) |
+
+The [updated swimming measurements](../aq58/runtime-fish-envelopes.json) bound the animated bodies of 15 of 16 fish. The analysis checks both material draws when they share positions, skin weights, joints and a coordinate frame. The Yellow Tang uses several independent meshes and remains outside that calculation. These measurements alone cannot prove that a route clears the reef. The separate Blue Tang and clownfish route tests pass against the current files with unchanged clearance thresholds.

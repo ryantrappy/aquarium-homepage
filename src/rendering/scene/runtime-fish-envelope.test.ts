@@ -85,8 +85,13 @@ it('measures source-pinned clip, turn and post-skinning flex budgets for the liv
       const { scene } = await loader.parseAsync(Uint8Array.from(bytes).buffer, '')
       const meshes: SkinnedMesh[] = []
       scene.traverse(node => { if (node instanceof SkinnedMesh) meshes.push(node) })
-      if (meshes.length !== 1) throw new Error('Envelope requires exactly one skinned mesh frame')
       const [mesh] = meshes
+      // GLTFLoader splits a material pair into siblings sharing one skin.
+      if (!mesh || meshes.length > 2 || meshes.some(part =>
+        part.parent !== mesh.parent || !part.matrix.equals(mesh.matrix) ||
+        part.skeleton !== mesh.skeleton || !part.bindMatrix.equals(mesh.bindMatrix) ||
+        part.geometry.getAttribute('position') !== mesh.geometry.getAttribute('position')
+      )) throw new Error('Envelope requires exactly one skinned mesh frame')
       mesh.geometry.computeBoundingBox()
       const box = mesh.geometry.boundingBox
       const bindLength = box ? box.max.z - box.min.z : NaN
@@ -146,9 +151,11 @@ it('measures source-pinned clip, turn and post-skinning flex budgets for the liv
       measurements,
     }, null, 2) + '\n')
   }
-  for (const id of ['blue-tang', 'ocellaris-clownfish']) {
-    const body = measurements.find(entry => entry.id === id)
-    if (body?.status !== 'bounded') throw new Error(JSON.stringify(body))
+  // Only the proof Yellow Tang still uses independent mesh frames.
+  expect(measurements.filter(body => body.status === 'unavailable').map(body => body.id)).toEqual(['yellow-tang'])
+  for (const body of measurements) {
+    if (body.id === 'yellow-tang') continue
+    if (body.status !== 'bounded') throw new Error(JSON.stringify(body))
     expect(body.combinedRadiusM).toBeGreaterThan(body.clipRadiusM)
   }
 }, 30_000)

@@ -115,6 +115,29 @@ function ready(input: ReturnType<typeof fixture>) {
   return result.clipOnly
 }
 
+it('counts both body and fin triangles only with a single shared skin frame', () => {
+  const split = (change: (fin: any) => void) => fixture({ mutate(doc) {
+    const parts = doc.meshes[0].primitives
+    const fin = structuredClone(parts[0])
+    change(fin)
+    parts.push(fin)
+  } })
+  const valid = split(() => {})
+  expect(analyzeFishClipEnvelope(valid.bytes, valid.options)).toMatchObject({
+    status: 'ready', clipOnly: { geometry: { vertices: 3, triangles: 2 } },
+  })
+  for (const change of [
+    (fin: any) => { fin.attributes.POSITION = 1 },
+    (fin: any) => { fin.attributes.JOINTS_0 = 0 },
+    (fin: any) => { fin.attributes.WEIGHTS_0 = 0 },
+    (fin: any) => { fin.targets = [{ POSITION: 0 }] },
+    (fin: any) => { fin.indices = 999 },
+  ]) {
+    const invalid = split(change)
+    expect(analyzeFishClipEnvelope(invalid.bytes, invalid.options).status).toBe('unavailable')
+  }
+})
+
 describe('analytic clip-only fish sphere', () => {
   it('covers hierarchical weighted vertices and triangle interiors over complete interpolated motion', () => {
     const input = fixture(), certificate = ready(input)

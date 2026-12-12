@@ -177,7 +177,7 @@
       "kind": "fish",
       "rigArchetype": "benthic_percher_dragonet",
       "species": "Synchiropus splendidus (Mandarin Dragonet)",
-      "sha256": "e4324a60d40296b02e51493b7faa167ad19725b2c652f4c33cb17fcdb824c1b8",
+      "sha256": "4eeb6ee7e93c6adcdd0b838a66e5ad81847b0e02bbbe11c02603c84b504cd14e",
       "bytes": 1142036,
       "triangles": 9230,
       "dimensionsM": [
@@ -452,7 +452,7 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Pseudocheilinus hexataenia (Six-Line Wrasse)",
-      "sha256": "c006f0fe50cb07f2cc2faa3a68e5fb28121c0a44f99fafeb1f7aab80bb1a7af0",
+      "sha256": "9d8d613726ce4bc668a9a15d360c4da735eaedcdcbe4f1a80fbaa6a9bf00e77f",
       "bytes": 1068740,
       "triangles": 12074,
       "dimensionsM": [
@@ -507,7 +507,7 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Paracheilinus mccoskeri (McCosker's Flasher Wrasse)",
-      "sha256": "d0ae74d238ead7724c738e1f6d74ee3481b6aabfe0623c9b1420ea7607870a4d",
+      "sha256": "c276d0f2d9286214cf7c137324148c4c8fdbdadc90522f4a31b6249c5b0111ba",
       "bytes": 1062944,
       "triangles": 9555,
       "dimensionsM": [
@@ -562,7 +562,7 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Pseudanthias squamipinnis (Lyretail Anthias)",
-      "sha256": "9a64dc9c7d5cf1c960e34fbe06f5b271ea5a2bd61af494eea233170299eb43c1",
+      "sha256": "9a03f312d7b67db9b736b6470fa452bc973783c13e28cd4c267aeee7733397b8",
       "bytes": 954952,
       "triangles": 9701,
       "dimensionsM": [
@@ -617,7 +617,7 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Centropyge loricula (Flame Angelfish)",
-      "sha256": "cb3eec4bcd87d0cdfd84a62a5a544850342f0546866b41d9ae5d5bcc487cd9b8",
+      "sha256": "1278f62ae7edb2e8114ce996825868e18e556a39c97331b2d7ae9cbd3f26d512",
       "bytes": 1217708,
       "triangles": 11628,
       "dimensionsM": [
@@ -672,7 +672,7 @@
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Chelmon rostratus (Copperband Butterflyfish)",
-      "sha256": "348a4d545ae93937412d4e6676e79e3e7d7aaa1174998ef89312d53440ff9b77",
+      "sha256": "0bde728e6a446651effbb94c8547fcca2d366d852f2c92d7911e23d89d8031cc",
       "bytes": 1148180,
       "triangles": 10281,
       "dimensionsM": [

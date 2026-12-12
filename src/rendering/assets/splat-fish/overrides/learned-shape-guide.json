@@ -1,12 +1,12 @@
 {
   "schema": "splat-fish-learned-shape-guide-v1",
   "note": "Extracted from hand-edited Blender .glb overrides in src/rendering/assets/splat-fish/overrides/ to guide procedural fish generation across species.",
-  "updatedAt": "2026-12-12T03:56:02.251Z",
+  "updatedAt": "2026-12-12T04:03:06.350Z",
   "guidesBySpecies": {
     "banggai-cardinalfish": {
       "sourceSpeciesId": "banggai-cardinalfish",
       "archetypeGroup": "laterally_compressed_disc",
-      "extractedAt": "2026-12-12T03:56:02.230Z",
+      "extractedAt": "2026-12-12T04:03:06.331Z",
       "measuredMaxHalfWidthM": 0.1634,
       "nS": 16,
       "nV": 10,
@@ -50,7 +50,7 @@
     "blue-green-chromis": {
       "sourceSpeciesId": "blue-green-chromis",
       "archetypeGroup": "fusiform_reef_swimmer",
-      "extractedAt": "2026-12-12T03:56:02.234Z",
+      "extractedAt": "2026-12-12T04:03:06.334Z",
       "measuredMaxHalfWidthM": 0.14179,
       "nS": 16,
       "nV": 10,
@@ -94,7 +94,7 @@
     "blue-tang": {
       "sourceSpeciesId": "blue-tang",
       "archetypeGroup": "laterally_compressed_disc",
-      "extractedAt": "2026-12-12T03:56:02.236Z",
+      "extractedAt": "2026-12-12T04:03:06.335Z",
       "measuredMaxHalfWidthM": 0.13911,
       "nS": 16,
       "nV": 10,
@@ -138,7 +138,7 @@
     "copperband-butterflyfish": {
       "sourceSpeciesId": "copperband-butterflyfish",
       "archetypeGroup": "laterally_compressed_disc",
-      "extractedAt": "2026-12-12T03:56:02.238Z",
+      "extractedAt": "2026-12-12T04:03:06.336Z",
       "measuredMaxHalfWidthM": 0.12393,
       "nS": 16,
       "nV": 10,
@@ -182,7 +182,7 @@
     "desjardins-sailfin-tang": {
       "sourceSpeciesId": "desjardins-sailfin-tang",
       "archetypeGroup": "fusiform_reef_swimmer",
-      "extractedAt": "2026-12-12T03:56:02.241Z",
+      "extractedAt": "2026-12-12T04:03:06.337Z",
       "measuredMaxHalfWidthM": 0.15677,
       "nS": 16,
       "nV": 10,
@@ -226,7 +226,7 @@
     "firefish": {
       "sourceSpeciesId": "firefish",
       "archetypeGroup": "fusiform_reef_swimmer",
-      "extractedAt": "2026-12-12T03:56:02.242Z",
+      "extractedAt": "2026-12-12T04:03:06.338Z",
       "measuredMaxHalfWidthM": 0.1315,
       "nS": 16,
       "nV": 10,
@@ -270,7 +270,7 @@
     "flame-angelfish": {
       "sourceSpeciesId": "flame-angelfish",
       "archetypeGroup": "laterally_compressed_disc",
-      "extractedAt": "2026-12-12T03:56:02.243Z",
+      "extractedAt": "2026-12-12T04:03:06.339Z",
       "measuredMaxHalfWidthM": 0.16586,
       "nS": 16,
       "nV": 10,
@@ -314,7 +314,7 @@
     "lyretail-anthias": {
       "sourceSpeciesId": "lyretail-anthias",
       "archetypeGroup": "fusiform_reef_swimmer",
-      "extractedAt": "2026-12-12T03:56:02.244Z",
+      "extractedAt": "2026-12-12T04:03:06.340Z",
       "measuredMaxHalfWidthM": 0.15889,
       "nS": 16,
       "nV": 10,
@@ -358,7 +358,7 @@
     "mandarin-dragonet": {
       "sourceSpeciesId": "mandarin-dragonet",
       "archetypeGroup": "benthic_percher",
-      "extractedAt": "2026-12-12T03:56:02.245Z",
+      "extractedAt": "2026-12-12T04:03:06.341Z",
       "measuredMaxHalfWidthM": 0.18256,
       "nS": 16,
       "nV": 10,
@@ -402,7 +402,7 @@
     "mccoskers-flasher-wrasse": {
       "sourceSpeciesId": "mccoskers-flasher-wrasse",
       "archetypeGroup": "fusiform_reef_swimmer",
-      "extractedAt": "2026-12-12T03:56:02.246Z",
+      "extractedAt": "2026-12-12T04:03:06.342Z",
       "measuredMaxHalfWidthM": 0.14599,
       "nS": 16,
       "nV": 10,
@@ -446,7 +446,7 @@
     "ocellaris-clownfish": {
       "sourceSpeciesId": "ocellaris-clownfish",
       "archetypeGroup": "fusiform_reef_swimmer",
-      "extractedAt": "2026-12-12T03:56:02.247Z",
+      "extractedAt": "2026-12-12T04:03:06.344Z",
       "measuredMaxHalfWidthM": 0.19937,
       "nS": 16,
       "nV": 10,
@@ -490,7 +490,7 @@
     "royal-gramma": {
       "sourceSpeciesId": "royal-gramma",
       "archetypeGroup": "fusiform_reef_swimmer",
-      "extractedAt": "2026-12-12T03:56:02.248Z",
+      "extractedAt": "2026-12-12T04:03:06.345Z",
       "measuredMaxHalfWidthM": 0.17055,
       "nS": 16,
       "nV": 10,
@@ -534,7 +534,7 @@
     "six-line-wrasse": {
       "sourceSpeciesId": "six-line-wrasse",
       "archetypeGroup": "fusiform_reef_swimmer",
-      "extractedAt": "2026-12-12T03:56:02.249Z",
+      "extractedAt": "2026-12-12T04:03:06.346Z",
       "measuredMaxHalfWidthM": 0.15811,
       "nS": 16,
       "nV": 10,
@@ -578,7 +578,7 @@
     "tailspot-blenny": {
       "sourceSpeciesId": "tailspot-blenny",
       "archetypeGroup": "benthic_percher",
-      "extractedAt": "2026-12-12T03:56:02.249Z",
+      "extractedAt": "2026-12-12T04:03:06.347Z",
       "measuredMaxHalfWidthM": 0.14785,
       "nS": 16,
       "nV": 10,
@@ -622,7 +622,7 @@
     "yellow-tang": {
       "sourceSpeciesId": "yellow-tang",
       "archetypeGroup": "fusiform_reef_swimmer",
-      "extractedAt": "2026-12-12T03:56:02.250Z",
+      "extractedAt": "2026-12-12T04:03:06.348Z",
       "measuredMaxHalfWidthM": 0.16442,
       "nS": 16,
       "nV": 10,
@@ -666,7 +666,7 @@
     "yellow-watchman-goby": {
       "sourceSpeciesId": "yellow-watchman-goby",
       "archetypeGroup": "benthic_percher",
-      "extractedAt": "2026-12-12T03:56:02.251Z",
+      "extractedAt": "2026-12-12T04:03:06.350Z",
       "measuredMaxHalfWidthM": 0.16357,
       "nS": 16,
       "nV": 10,
@@ -712,7 +712,7 @@
     "laterally_compressed_disc": {
       "sourceSpeciesId": "flame-angelfish",
       "archetypeGroup": "laterally_compressed_disc",
-      "extractedAt": "2026-12-12T03:56:02.243Z",
+      "extractedAt": "2026-12-12T04:03:06.339Z",
       "measuredMaxHalfWidthM": 0.16586,
       "nS": 16,
       "nV": 10,
@@ -756,7 +756,7 @@
     "fusiform_reef_swimmer": {
       "sourceSpeciesId": "yellow-tang",
       "archetypeGroup": "fusiform_reef_swimmer",
-      "extractedAt": "2026-12-12T03:56:02.250Z",
+      "extractedAt": "2026-12-12T04:03:06.348Z",
       "measuredMaxHalfWidthM": 0.16442,
       "nS": 16,
       "nV": 10,
@@ -800,7 +800,7 @@
     "benthic_percher": {
       "sourceSpeciesId": "yellow-watchman-goby",
       "archetypeGroup": "benthic_percher",
-      "extractedAt": "2026-12-12T03:56:02.251Z",
+      "extractedAt": "2026-12-12T04:03:06.350Z",
       "measuredMaxHalfWidthM": 0.16357,
       "nS": 16,
       "nV": 10,

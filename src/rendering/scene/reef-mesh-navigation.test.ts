@@ -921,7 +921,7 @@ async function loadActualGlb(bytes: Uint8Array) {
     // Use the continuous skeletal clip envelope for the scaled blue tang.
     const halfAxis = .5
     const radius = certifiedClipRadius(new URL('../assets/splat-fish/blue-tang.glb', import.meta.url),
-      'blue-tang', 'de1aaf4fcbc72b82749190e4047d26a226cd2d987bee8ef06f50849aac36fc9e', 'blue_tang_labriform_swim', halfAxis)
+      'blue-tang', '6192214ee8a76e6e0609de1653aabbf818ec677112b8ebd2d2e5709f4b94c34b', 'blue_tang_labriform_swim', halfAxis)
     expect(radius).toBeGreaterThan(MESH_NAVIGATION_COLLISION_RADIUS_M)
     const halfAxisLocal = halfAxis / placement.uniformScale
     const pose = (x: number, height: number, z: number) => ({
@@ -947,7 +947,7 @@ async function loadActualGlb(bytes: Uint8Array) {
     const blueBody = measuredBodies.find((body: { id: string }) => body.id === 'blue-tang')
     expect(blueBody).toMatchObject({
       status: 'bounded', capsuleHalfAxisM: halfAxis, clipRadiusM: radius,
-      sourceSha256: 'de1aaf4fcbc72b82749190e4047d26a226cd2d987bee8ef06f50849aac36fc9e',
+      sourceSha256: '6192214ee8a76e6e0609de1653aabbf818ec677112b8ebd2d2e5709f4b94c34b',
     })
     const fullFrontTurn = querySweptRigidBodyCapsule(
       query,
@@ -961,7 +961,7 @@ async function loadActualGlb(bytes: Uint8Array) {
     const clownUrl = new URL('../assets/fish/download_testing_copies/clownfish-copy.glb', import.meta.url)
     const clownRadius = await measureClipBodyRadius(clownUrl, fishModelScale('ocellaris-clownfish'), clownHalfAxis)
     const clownClipRadius = certifiedClipRadius(clownUrl, 'ocellaris-clownfish',
-      'be6e9cbd2b5b6a76d5204f3a140ae7538a0115e6a067dcbabd0dfd1a273db7ac', 'clownfish_subcarangiform_swim', clownHalfAxis)
+      'f7d29b7bdbfa751f59b8607bbc4b42ef340e0efbc586264f4644e0b44046d4db', 'clownfish_subcarangiform_swim', clownHalfAxis)
     expect(clownRadius).toBeGreaterThan(MESH_NAVIGATION_COLLISION_RADIUS_M)
     const [host] = mountedAnemoneHosts(assembled.mountedCorals, 'reef-left')
     expect(host).toBeDefined()
@@ -977,7 +977,7 @@ async function loadActualGlb(bytes: Uint8Array) {
     const clownBody = measuredBodies.find((body: { id: string }) => body.id === 'ocellaris-clownfish')
     expect(clownBody).toMatchObject({
       status: 'bounded', capsuleHalfAxisM: clownHalfAxis, clipRadiusM: clownClipRadius,
-      sourceSha256: 'be6e9cbd2b5b6a76d5204f3a140ae7538a0115e6a067dcbabd0dfd1a273db7ac',
+      sourceSha256: 'f7d29b7bdbfa751f59b8607bbc4b42ef340e0efbc586264f4644e0b44046d4db',
     })
     const fullHostApproach = querySweptBodyCapsule(
       residentQuery, approachPose(0, .4), approachPose(0, 0), clownBody.combinedRadiusM, budget,

@@ -203,14 +203,23 @@ export function analyzeFishClipEnvelope(bytes: Uint8Array, options: FishClipEnve
     }
     const Q = nodes.map(n => unitQ(n.rotation ?? identityQ))
     check(same(T[rootId], zero) && same(S[rootId], identityS) && distanceQ(Q[rootId], identityQ) === 0, 'Root transform must be identity')
-    check(Array.isArray(doc.meshes) && doc.meshes.length === 1 && !doc.meshes[0].weights && doc.meshes[0].primitives?.length === 1
-      && Array.isArray(doc.skins) && doc.skins.length === 1 && Array.isArray(doc.animations) && doc.animations.length === 1, 'Require one mesh/primitive/skin/clip')
+    check(Array.isArray(doc.meshes) && doc.meshes.length === 1 && !doc.meshes[0].weights && Array.isArray(doc.meshes[0].primitives)
+      && [1, 2].includes(doc.meshes[0].primitives.length)
+      && Array.isArray(doc.skins) && doc.skins.length === 1 && Array.isArray(doc.animations) && doc.animations.length === 1, 'Require one mesh/skin/clip and one or two primitives')
     const meshIds = nodes.flatMap((n, i) => n.mesh === undefined ? [] : [i])
     check(meshIds.length === 1, 'Require one active mesh instance')
     const meshId = meshIds[0], meshNode = nodes[meshId], primitive = doc.meshes[0].primitives[0], skin = doc.skins[0]
     check(meshNode.mesh === 0 && meshNode.skin === 0 && parents.get(meshId) === rootId && !meshNode.children?.length
       && same(T[meshId], zero) && same(S[meshId], identityS) && distanceQ(Q[meshId], identityQ) === 0, 'Mesh must be identity directly under root')
-    check((primitive.mode ?? 4) === 4 && !primitive.targets?.length && primitive.attributes && Object.keys(primitive.attributes).every(k => ['POSITION', 'NORMAL', 'TEXCOORD_0', 'JOINTS_0', 'WEIGHTS_0'].includes(k)), 'Unsupported topology/attributes/morph targets')
+    // The fin material has its own index stream. The bound below covers every
+    // vertex once, so both draws must use the exact same position and skin data.
+    for (const part of doc.meshes[0].primitives) {
+      check((part.mode ?? 4) === 4 && !part.targets?.length && part.attributes &&
+        Object.keys(part.attributes).every(k => ['POSITION', 'NORMAL', 'TEXCOORD_0', 'JOINTS_0', 'WEIGHTS_0'].includes(k)),
+        'Unsupported topology/attributes/morph targets')
+      check(['POSITION', 'JOINTS_0', 'WEIGHTS_0'].every(k => part.attributes[k] === primitive.attributes[k]),
+        'Primitives must share position and skin accessors')
+    }
     const jointIds: number[] = skin.joints
     check(Array.isArray(jointIds) && jointIds.length > 0 && jointIds.length <= 32 && new Set(jointIds).size === jointIds.length
       && jointIds.every(id => visited.has(id) && id !== rootId && id !== meshId), 'Invalid skin joints')
@@ -238,9 +247,14 @@ export function analyzeFishClipEnvelope(bytes: Uint8Array, options: FishClipEnve
     const positions = access(primitive.attributes.POSITION, 'VEC3', 3, [5126], 50_000)
     const weights = access(primitive.attributes.WEIGHTS_0, 'VEC4', 4, [5126], 50_000)
     const joints = access(primitive.attributes.JOINTS_0, 'VEC4', 4, [5121, 5123], 50_000)
-    const indices = access(primitive.indices, 'SCALAR', 1, [5123, 5125], 300_000)
-    check(weights.length === positions.length && joints.length === positions.length && positions.every(p => p.every(x => Math.abs(x) <= 2))
-      && indices.length % 3 === 0 && indices.every(([i]) => i < positions.length), 'Geometry count/index/coordinate mismatch')
+    check(weights.length === positions.length && joints.length === positions.length && positions.every(p => p.every(x => Math.abs(x) <= 2)),
+      'Geometry count/index/coordinate mismatch')
+    let indexCount = 0
+    for (const part of doc.meshes[0].primitives) {
+      const indices = access(part.indices, 'SCALAR', 1, [5123, 5125], 300_000 - indexCount)
+      check(indices.length % 3 === 0 && indices.every(([i]) => i < positions.length), 'Geometry count/index/coordinate mismatch')
+      indexCount += indices.length
+    }
     const lows = [Infinity, Infinity, Infinity], highs = [-Infinity, -Infinity, -Infinity]
     for (const p of positions) for (let c = 0; c < 3; c++) { lows[c] = Math.min(lows[c], p[c]); highs[c] = Math.max(highs[c], p[c]) }
     const sourceLength = highs[2] - lows[2]
@@ -341,7 +355,7 @@ export function analyzeFishClipEnvelope(bytes: Uint8Array, options: FishClipEnve
         ...(capsuleHalfAxisM === undefined ? {} : {
           capsule: { halfAxisM: capsuleHalfAxisM, radiusM: Math.min(radiusM, capsuleReferenceRadius * uniformScale + paddingM) },
         }),
-        geometry: { vertices: positions.length, triangles: indices.length / 3, joints: jointIds.length, maxJointDepth: maxDepth },
+        geometry: { vertices: positions.length, triangles: indexCount / 3, joints: jointIds.length, maxJointDepth: maxDepth },
         proof: { method: 'joint-product-telescope-and-whole-slerp-chord-bounds', sourceRadiusM: sourceRadius,
           referenceDisplacementRadiusM: referenceRadius, allRotationRadiusM: allRotationRadius,
           maxLocalRotationDifferenceNorm: Math.max(...localDeltas), coversTriangleInteriors: true, sampledPosesUsedAsProof: false, work },

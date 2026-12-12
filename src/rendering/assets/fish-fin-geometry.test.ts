@@ -43,3 +43,26 @@ it.each([
   expect(lowest).toBeCloseTo(tip, 3)
   expect([...edges.values()].filter(count => count !== 2)).toEqual([])
 })
+
+// Fin triangles include low-weight wrist vertices. One stray UV can stretch
+// opaque flank pigment across the otherwise transparent membrane.
+it.each([
+  'banggai-cardinalfish', 'blue-green-chromis', 'copperband-butterflyfish',
+  'firefish', 'flame-angelfish', 'lyretail-anthias', 'mandarin-dragonet',
+  'mccoskers-flasher-wrasse', 'royal-gramma', 'six-line-wrasse',
+  'tailspot-blenny', 'yellow-watchman-goby',
+])('%s keeps the complete pectoral fan inside its texture patch', async species => {
+  const [, fin] = await loadFish(species)
+  const index = fin.geometry.index!
+  const uv = fin.geometry.getAttribute('uv')
+  const right = species === 'flame-angelfish' || species === 'copperband-butterflyfish'
+  const outside = new Set<number>()
+  expect(index.count).toBeGreaterThan(0)
+  for (let i = 0; i < index.count; i++) {
+    const vertex = index.getX(i)
+    const u = right ? 1 - uv.getX(vertex) : uv.getX(vertex)
+    const v = uv.getY(vertex)
+    if (!(u >= 0.01 && u <= 0.165 && v >= 0.01 && v <= 0.165)) outside.add(vertex)
+  }
+  expect(outside.size).toBe(0)
+})
