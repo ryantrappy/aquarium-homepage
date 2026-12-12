@@ -6,7 +6,7 @@ Status: Active
 Authority: Active Specification
 Backlog: AQ-70.3, AQ-76, AQ-106
 Owner: @Sol
-Updated: 2026-12-03
+Updated: 2026-12-11
 Upstream: docs/requirements.md, docs/asset-contract.md, docs/rendering.md
 Downstream: src/rendering/assets/budgets.ts, src/rendering/assets/budgets.test.ts
 -->
@@ -229,6 +229,15 @@ so starter-fish replacements in AQ-70.9 can be judged against it. The proof tang
 hero-fish caps.
 
 ### Full-scene look-dev measurements
+
+The December 11 baseline uses the current five example services on the reef-fresh layout, renderer revision `6b10677`, and the existing clownfish thumbnail as the browser icon. Use a fresh Chrome session on Apple M4 at DPR 1 and `/?lookdev=1&seed=2026&time=1.25&preset=full-scene&labels=off`. Wait for bridge readiness and 130 animation frames, then read the rolling 120-frame summary. Each run resolved five inhabitants without browser errors or missing assets.
+
+| CSS viewport and raw data | rAF p50 / p95 | Draw calls | Submitted triangles | GLB bytes |
+| --- | ---: | ---: | ---: | ---: |
+| [1440×900](asset-evidence/aq70-3/reef-fresh-1440-20261211.json) | 50.0 / 83.3 ms | 122 | 4,373,269 | 38,961,336 |
+| [402×874](asset-evidence/aq70-3/reef-fresh-402-20261211.json) | 33.3 / 50.0 ms | 124 | 4,373,293 | 38,961,336 |
+
+Each viewport loaded 26 GLBs totaling 37.16 MiB, under the 40 MiB scene limit for this configuration. Both median intervals exceed the 16.7 ms target. See the [adaptive homepage samples](asset-evidence/aq70-13/reference-20261211/README.md#native-homepage-modes) for ordinary playback. The following historical measurements use different populations and reef assets. They cannot establish a performance improvement or certify a full roster.
 
 The December 3 laptop run used a fresh Chrome profile on Apple M4, DPR 1, the default 29 inhabitants, seed 2026 and scene time 1.25 s. The bridge reported all assets ready. The table shows presentation intervals and aggregate draw work across rendering passes. Look-dev fixes quality at High and freezes the pose. Normal adaptive performance requires its own measurement.
 

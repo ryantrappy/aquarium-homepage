@@ -4,7 +4,7 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
 Updated: 2026-12-11
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
@@ -18,9 +18,15 @@ Downstream: Current implementation and review work
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
 
+## Reef reference review and backlog — 2026-12-11
+
+[Matched captures](docs/asset-evidence/aq70-13/reference-20261211/README.md) cover the reef-fresh arch, 19 colonies, surface, lighting, Blue Tang, four sand residents and native service links. The reset view and full-scene camera now agree. The left peak remains lower than the guide. The live reduced-motion startup favors a side profile. AQ-39, AQ-43, AQ-74, AQ-103 and AQ-109 passed Root review. AQ-59, AQ-110 and AQ-111 are archived. Retained foundation and support checks moved to AQ-70.13 for the current rock. The live queue has 22 To Do and 21 In Progress items.
+
+Resume with AQ-76 and AQ-70.3. Both active runs dropped to low quality and both [fixed-quality measurements](docs/photorealism-budgets.md#full-scene-look-dev-measurements) missed the 16.7 ms frame target. Check dense coral draw cost and quality recovery before increasing the population. AQ-58 and AQ-87 still require animated clearance and occlusion evidence. The Yellow Tang still needs a multi-mesh movement bound.
+
 ## Blender review and Yellow Tang selection — 2026-12-11
 
-AQ-119 retains the current Yellow Tang, reduces excessive scale relief and keeps translucent fins from casting solid shadows. Four lower fins have new continuous margins. AQ-120 extends the fin texture corrections to six more fish. All 12 sculpted species now sample the membrane texture across the entire pectoral fin. [Studio profiles and in-tank comparison](docs/asset-evidence/aq119/README.md) include the initial 88-file Blender inventory. The [swimming measurements](docs/asset-evidence/aq58/runtime-fish-envelopes.json) cover 15 fish. The multi-mesh Yellow Tang still needs its own movement bounds. The whole aquarium still needs visual review against the goal image.
+AQ-119 retains the current Yellow Tang, reduces excessive scale relief and keeps translucent fins from casting solid shadows. Four lower fins have new continuous margins. AQ-120 extends the fin texture corrections to six more fish. All 12 sculpted species now sample the membrane texture across the entire pectoral fin. [Studio profiles and in-tank comparison](docs/asset-evidence/aq119/README.md) include the initial 88-file Blender inventory. The [swimming measurements](docs/asset-evidence/aq58/runtime-fish-envelopes.json) cover 15 fish. The multi-mesh Yellow Tang still needs its own movement bounds. The December 11 comparison above records the next full-tank review.
 
 AQ-121 restores the packed Pocillopora source to the uncompressed colony format. The exported geometry and texture payloads match the existing override. The runtime coral is unchanged. All 1,131 tests pass with the fish and coral repairs.
 
@@ -46,7 +52,7 @@ Root reviewed the 66 tasks that were open at the start of the cleanup. The hybri
 
 The user accepted the shipped display-only fish implementation. AQ-93 is completed after 74 focused tests passed. Direct reef zoom, the six-candidate promotion review, the splat bake experiment, and the separate blue tang and schooling tickets are retired. Fish inspection zoom remains available under AQ-100.
 
-The board now has 30 To Do and 21 In Progress tasks. AQ-59 owns the remaining foundation and socket checks, AQ-70.13 owns the scene composition and focal rock, and AQ-58 and AQ-82 own clearance, occlusion and mounted habitat anchors. Coral motion, palette and performance review moved to AQ-70.11. Sand appearance and the matched performance comparison moved to AQ-70.12. The superseded tickets remain in `backlog/archive/tasks/`. The November 15 execution limit below applied to that earlier implementation request.
+At that checkpoint the board had 30 To Do and 21 In Progress tasks. AQ-59 owned the remaining foundation and socket checks, AQ-70.13 owns the scene composition and focal rock, and AQ-58 and AQ-82 own clearance, occlusion and mounted habitat anchors. Coral motion, palette and performance review moved to AQ-70.11. Sand appearance and the matched performance comparison moved to AQ-70.12. The superseded tickets remain in `backlog/archive/tasks/`. The November 15 execution limit below applied to that earlier implementation request.
 
 ## Current composition after PR 60 — 2026-11-21
 

@@ -72,7 +72,7 @@ A random heading could leave the stationary Blue Tang almost invisible from the 
 
 [Raw controller readings](modes.json) come from separate local Chrome sessions at DPR 1, with five example services and no look-dev mode. After loading, reset the development performance counters, wait 6.8 seconds during motion or 1.6 seconds at rest, and compare native link transforms over the same interval. All five transforms changed during motion. Pause and a fresh load with reduced motion each held all five still and submitted zero additional frames during the sample.
 
-The adaptive controller reached low quality in both active runs. The laptop averaged 42.8 ms between renders and the phone-sized viewport averaged 30.4 ms. These are short development measurements on the same Mac. The smaller viewport does not measure phone hardware. Neither run establishes a 60 FPS result. The console also reported a missing default browser favicon on the first cold load. All scene assets resolved.
+The adaptive controller reached low quality in both active runs. The laptop averaged 42.8 ms between renders and the phone-sized viewport averaged 30.4 ms. These are short development measurements on the same Mac. The smaller viewport does not measure phone hardware. Neither run establishes a 60 FPS result. The first cold load requested a missing favicon. Reusing the project’s existing clownfish thumbnail fixed that request. Both [follow-up sessions](../../../photorealism-budgets.md#full-scene-look-dev-measurements) resolved all assets without browser errors.
 
 ## Front glass and surface
 
