@@ -4,7 +4,7 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-70.13, AQ-70.6, AQ-103, AQ-74, AQ-109
+Backlog: AQ-70.13, AQ-70.6, AQ-103, AQ-74, AQ-109, AQ-87, AQ-39, AQ-43
 Owner: @root
 Updated: 2026-12-11
 Upstream: docs/photorealism-reference.md, docs/requirements.md
@@ -16,7 +16,7 @@ Downstream: src/rendering/scene/reef-fresh.ts, src/rendering/scene/aquarium.ts
 > - **Category** Evidence
 > - **Status** Active
 > - **Authority** Evidentiary
-> - **Backlog Reference** AQ-70.13, AQ-70.6, AQ-103, AQ-74, AQ-109
+> - **Backlog Reference** AQ-70.13, AQ-70.6, AQ-103, AQ-74, AQ-109, AQ-87, AQ-39, AQ-43
 > - **Summary** Comparison with the upper aquarium panel of the [project guide](../../../more-realistic-reef-guide.png).
 
 ## What changed
@@ -60,3 +60,16 @@ A separate temporary configuration assigned one service to each species. The fou
 | Banded trochus snail and emerald crab | Scarlet hermit and cleaner shrimp |
 | --- | --- |
 | ![Left residents](invert0.jpg) | ![Right residents](invert1.jpg) |
+
+## Native homepage modes
+
+| Running | Paused | Reduced motion at load |
+| --- | --- | --- |
+| ![Laptop active](active1440.jpg) | ![Laptop paused](paused1440.jpg) | ![Laptop reduced](reduced1440.jpg) |
+| ![Phone active](active402.jpg) | ![Phone paused](paused402.jpg) | ![Phone reduced](reduced402.jpg) |
+
+A random heading could leave the stationary Blue Tang almost invisible from the front. On reduced-motion startup, each free-swimming service fish now tries a lateral heading toward the tank center before the usual clearance checks. Turning on reduced motion during swimming retains the current pose. The Blue Tang accepted keyboard focus and Enter opened the configured, locally intercepted destination at both sizes. The focused targets measured 313×212 and 247×168 CSS pixels. A moving fish can still turn end-on, as the phone capture shows.
+
+[Raw controller readings](modes.json) come from separate local Chrome sessions at DPR 1, with five example services and no look-dev mode. After loading, reset the development performance counters, wait 6.8 seconds during motion or 1.6 seconds at rest, and compare native link transforms over the same interval. All five transforms changed during motion. Pause and a fresh load with reduced motion each held all five still and submitted zero additional frames during the sample.
+
+The adaptive controller reached low quality in both active runs. The laptop averaged 42.8 ms between renders and the phone-sized viewport averaged 30.4 ms. These are short development measurements on the same Mac. The smaller viewport does not measure phone hardware. Neither run establishes a 60 FPS result. The console also reported a missing default browser favicon on the first cold load. All scene assets resolved.

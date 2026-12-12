@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@root'
 created_date: '2026-11-08'
-updated_date: '2026-12-03 22:17'
+updated_date: '2026-12-12 04:41'
 labels:
   - behavior
   - photorealism
@@ -21,6 +21,7 @@ references:
   - src/rendering/scene/motion.ts
   - AQ-60
   - AQ-12
+  - docs/asset-evidence/aq70-13/reference-20261211/README.md
 documentation:
   - docs/rendering.md
 priority: '2'
@@ -59,6 +60,8 @@ Native diagnostic showed a second cause: height strata reused horizontal ID orde
 Next iteration: clamp the free-water startle target Y to the same clearance-safe species depth band as cruise, while preserving horizontal escape and startle FSM behavior. Reproduce at the upper band edge, then run fish-spawn and motion suites.
 
 Measure actual mounted anchor depths against free-water bands, then keep general shelter and forage targets inside species depth preferences while preserving anatomy-bound hosts and burrows. Verify both route adapters, in-band alternatives, automatic fallback, and the current modeled habitat.
+
+Prefer a lateral swim heading on reduced-motion startup. Keep existing heading clearance checks and preserve active-to-reduced transitions and the moray and bottom dwellers. Check focus and visibility on both views.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -75,6 +78,10 @@ Additional validation for this iteration: `npm run typecheck` passed, syntax-che
 Root review 2026-11-20. The current laptop exports placed some generic shelters at normalized depth 0.022 and some forage patches as low as 0.911. Both mesh and fallback planners now select in-band anchors for ordinary anchoring behavior or resume free-water planning when none qualify. Held pose targets use the same band. The firefish band extends to 0.98 to include the authored sand burrow at 0.976. The clownfish cruise band extends to 0.54 to reach below midpoint. Both built-in anemone hosts are in band at 0.344 and 0.348. A host remains usable when a custom layout places it beyond the cruise band. The moray keeps its separate fixed residence. All three new regressions fail before the change and pass after it. Current actual GLB assembly confirms every mobile profile reaches below midpoint and has an in-band alternative for each anchor type the reef emits for it. Seven focused suites passed 181 tests, including live asset host/collision and all-species free-water motion, plus typecheck and 17 script checks. The 1440×900 DPR 1 working-tree capture at docs/asset-evidence/aq87/anchor-depth-review/laptop.png staged 12 inhabitants with zero band misses among those with a band, zero asset failures, and no console warnings or errors. The capture includes concurrent sand and enclosure styling. AC1 checked for shipped depth bands and route destinations. Animated-body clearance, labels and hit-target verification remain open under AC3.
 
 2026-12-01 consolidation: use AQ-58 for the remaining depth, solid-geometry clearance and picking review previously tied to AQ-34.
+
+Root found that a fresh reduced-motion page can hold the Blue Tang nearly edge-on indefinitely at either viewport, leaving a thin service target.
+
+Root verified the reduced-motion startup fix in the real homepage at 1440x900 and 402x874. All five example links held still. Blue Tang focus and Enter worked in both, with a 313x212 and 247x168 target respectively. The 97 focused tests include a new stationary profile regression and the existing live-toggle freeze check. Full occlusion and clearance at all depths remain open.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

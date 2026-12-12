@@ -1011,6 +1011,14 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(sampledSeconds.reduce((sum, delta) => sum + delta, 0)).toBeCloseTo(0.1)
   })
 
+  it('starts a stationary service fish in profile when reduced motion is already enabled', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    await start([service('tang', 'blue-tang')])
+    const fish = state.created[0]!
+    expect(fish.yaw).toBeCloseTo(fish.position.x > 0 ? -Math.PI / 2 : Math.PI / 2)
+    expect(rootFor('tang').rotation.y).toBeCloseTo(fish.yaw)
+  })
+
   it('freezes fish motion, swim clips and turn poses under a live reduced-motion toggle without catch-up', async () => {
     let reducedMotion = false
     vi.stubGlobal('matchMedia', () => ({

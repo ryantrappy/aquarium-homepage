@@ -1698,7 +1698,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         refreshRetainedLinks()
         spawnUnavailable = true; syncLoop(); return false
       }
-      const yaw = findSafeFishHeading(position, preference.yaw, habitat.bounds, habitat.obstacles, clearance, habitat.maxAbsXAtDepth)
+      // A random end-on spawn can hide a stationary link indefinitely.
+      // Prefer a profile toward the center only at first placement. A live
+      // reduced-motion toggle still holds the exact current heading.
+      const showProfile = reducedMotionQuery?.matches && !isInvertebrateSpecies(service.fishId)
+      const preferredYaw = showProfile ? (position.x > 0 ? -Math.PI / 2 : Math.PI / 2) : preference.yaw
+      const yaw = findSafeFishHeading(position, preferredYaw, habitat.bounds, habitat.obstacles, clearance, habitat.maxAbsXAtDepth)
       if (yaw === undefined) {
         refreshRetainedLinks()
         spawnUnavailable = true; syncLoop(); return false
