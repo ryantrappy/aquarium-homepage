@@ -379,3 +379,5 @@ Root review 2026-12-12. AQ-124 is actioned on perf/reef-rendering. Repeated Max 
 2026-12-12 Root review of all retained entries. Local delivery, laptop review and asset preservation remain current policy. Earlier work orders are superseded. Recorded model and Reef Fresh integration milestones are actioned. Visual acceptance and unresolved Backlog checks remain pending. Reviewed the linked aquarium_redux renders and source for advice only.
 
 Root review 2026-12-12. AQ-125 actioned. Two 36-direction bakes matched byte for byte. Max and Standard loaded cleanly with brighter crowns and shaded mounts. Typecheck and 75 focused tests passed.
+
+Root review 2026-12-12. AQ-126 actioned. Reused the bundled CC0 Coral Ground 02 channels on live rock and rubble. Max and Standard rendered cleanly with intact arch and eel geometry. Typecheck and 67 focused tests passed.

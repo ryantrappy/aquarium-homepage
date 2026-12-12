@@ -1113,6 +1113,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         ? renderer.capabilities.getMaxAnisotropy()
         : 1
       const assembled = assembleReefFreshScene({
+        rockDetailMap,
         visibility: reefVisibility,
         liverockSource: reefFreshLiverockBase!.scene,
         rubbleSource: reefFreshRubbleBase?.scene,
@@ -2635,6 +2636,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           coralTemplates.set(id, model.scene)
         })
         await Promise.all([
+          loadRockDetail(),
           loadReefVisibility().then(grid => {
             if (disposed) grid?.dispose()
             else reefVisibility = grid

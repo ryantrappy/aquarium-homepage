@@ -473,6 +473,7 @@ export type ReefFreshGradingOptions = Readonly<{
   kind: 'rock' | 'coral'
   fluorescence?: number
   subsurfaceRim?: number
+  stoneMap?: THREE.Texture
   branchHeight?: number
 }>
 
@@ -527,21 +528,57 @@ export function applyReefFreshVisualGrading(
       'varying vec3 vRfLocal;\nuniform float uRfBranchHeight;\nuniform float uRfFluorescence;\nuniform float uRfSubsurfaceRim;\nvarying vec3 vRfWorldNormal;\n' +
       shader.fragmentShader
     if (options.kind === 'rock') {
-      shader.fragmentShader = ROCK_RELIEF_GLSL + shader.fragmentShader
+      if (options.stoneMap) {
+        shader.uniforms.uRfStone = { value: options.stoneMap }
+        shader.fragmentShader = '#define RF_STONE_MAP\nuniform sampler2D uRfStone;\n' + shader.fragmentShader
+      }
+      shader.fragmentShader = ROCK_RELIEF_GLSL + '\n' + shader.fragmentShader
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
 vec3 rfRockN = vRfWorldNormal / max(length(vRfWorldNormal), 1e-4);
 float rfRockUp = clamp(rfRockN.y, -1.0, 1.0);
-float reefPatch = reefStoneNoise(vRfLocal * 16.0);
-float reefFine = reefStoneNoise(vRfLocal * 68.0 + 7.7);
-float poreFade = 1.0 - smoothstep(0.5, 1.5, length(fwidth(vRfLocal * 122.0)));
-float pores = mix(0.5, reefStoneNoise(vRfLocal * 122.0), poreFade);
-float crust = smoothstep(0.36, 0.70, reefPatch * 0.64 + reefFine * 0.36);
-vec3 rfRockTint = mix(vec3(0.75, 0.70, 0.82), vec3(0.95, 0.89, 0.95), smoothstep(-0.35, 0.58, rfRockUp));
-rfRockTint *= mix(vec3(0.68, 0.72, 0.78), vec3(1.28, 0.65, 0.96), crust);
-float stoneRelief = 0.54 + 0.65 * reefFine + 0.44 * (pores - 0.5);
-diffuseColor.rgb *= rfRockTint * stoneRelief;`,
+// Fold the growth boundary around the ledge relief. Use the same coordinates
+// on adjacent faces so the crust continues around the corners of the arch.
+float fold = reefStoneNoise(vRfLocal * 5.3 + 7.9);
+vec3 stoneP = vRfLocal + vec3(0.033, 0.042, -0.024) * (fold - 0.5);
+float reefPatch = reefStoneNoise(stoneP * 13.7);
+float reefFine = reefStoneNoise(stoneP * 46.0 + 7.7);
+float poreFade = 1.0 - smoothstep(0.36, 1.0, length(fwidth(vRfLocal * 93.0)));
+float pores = mix(0.5, reefStoneNoise(stoneP * 93.0), poreFade);
+vec3 stone = vec3(0.50, 0.85, 0.5);
+#ifdef RF_STONE_MAP
+  // CC0 Coral Ground 02 data channels: intensity, cavity AO, height.
+  vec3 w = pow(abs(rfRockN), vec3(4.0));
+  w /= max(dot(w, vec3(1.0)), 0.001);
+  vec3 uvw = stoneP * 1.33;
+  stone = texture2D(uRfStone, uvw.zy).rgb * w.x
+        + texture2D(uRfStone, uvw.xz + vec2(0.35, 0.13)).rgb * w.y
+        + texture2D(uRfStone, uvw.xy + vec2(0.57, 0.42)).rgb * w.z;
+#endif
+float crust = smoothstep(0.44, 0.62, fold * 0.31 + reefPatch * 0.42 + reefFine * 0.17 + stone.r * 0.10);
+float pits = 1.0 - smoothstep(0.26, 0.46, reefFine * 0.55 + pores * 0.30 + stone.r * 0.15);
+float ledge = smoothstep(-0.25, 0.65, rfRockUp);
+vec3 carbonate = mix(vec3(0.72, 0.83, 0.94), vec3(1.08, 1.04, 0.93), ledge);
+vec3 coralline = mix(vec3(0.63, 0.38, 0.65), vec3(1.44, 0.48, 0.83), reefPatch);
+float relief = mix(0.54, 1.32, smoothstep(0.20, 0.76, stone.r)) * (0.48 + 0.60 * stone.g);
+float stoneHeight = 0.029 * stone.b + 0.009 * reefFine + 0.007 * crust - 0.010 * pits;
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.30, 0.49, 0.21))), 0.53 * (1.0 - crust));
+diffuseColor.rgb *= mix(carbonate, coralline, crust) * relief * (1.0 - 0.59 * pits);`,
+      )
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+// View-space surface gradient superimposed on the authored tangent normal.
+vec3 stoneDx = dFdx(-vViewPosition), stoneDy = dFdy(-vViewPosition);
+vec3 stoneU = cross(stoneDy, normal), stoneV = cross(normal, stoneDx);
+float stoneDet = dot(stoneDx, stoneU) * faceDirection;
+vec3 slope = dFdx(stoneHeight) * stoneU + dFdy(stoneHeight) * stoneV;
+if (abs(stoneDet) > 1e-10) {
+  vec3 grad = slope / stoneDet;
+  normal = normalize(normal - grad / max(1.0, length(grad) * 1.25));
+}
+`,
       )
     } else {
       shader.fragmentShader = shader.fragmentShader.replace(
@@ -572,7 +609,7 @@ if (uRfSubsurfaceRim > 0.001) {
     }
   }
   material.customProgramCacheKey = () =>
-    `${typeof prevKey === 'function' ? prevKey.call(material) : 'default'}:reef-fresh-grade-${options.kind}-v2`
+    `${typeof prevKey === 'function' ? prevKey.call(material) : 'default'}:reef-fresh-grade-${options.kind}-${Boolean(options.stoneMap)}-v3`
   material.userData.reefFreshGradeApplied = true
   material.needsUpdate = true
 }
@@ -607,6 +644,7 @@ const COLONY_SCALE: Readonly<Record<string, number>> = {
  * and all standalone corals with GPU vertex-shader sway and world-space caustics.
  */
 export function assembleReefFreshScene(options: {
+  rockDetailMap?: THREE.Texture
   visibility?: THREE.Data3DTexture
   liverockSource: THREE.Object3D
   rubbleSource?: THREE.Object3D
@@ -645,7 +683,7 @@ export function assembleReefFreshScene(options: {
       if (mat instanceof THREE.MeshStandardMaterial) {
         mat.roughness = Math.max(mat.roughness, 0.68)
         applyMaterialAnisotropy(mat, maxAnisotropy)
-        applyReefFreshVisualGrading(mat, { kind: 'rock' })
+        applyReefFreshVisualGrading(mat, { kind: 'rock', stoneMap: options.rockDetailMap })
         applyCaustics(mat, caustics, { maxAdd: 0.62, darkening: 0.16 })
       }
     }
@@ -766,7 +804,7 @@ export function assembleReefFreshScene(options: {
         if (mat instanceof THREE.MeshStandardMaterial) {
           mat.roughness = Math.max(mat.roughness, 0.74)
           applyMaterialAnisotropy(mat, maxAnisotropy)
-          applyReefFreshVisualGrading(mat, { kind: 'rock' })
+          applyReefFreshVisualGrading(mat, { kind: 'rock', stoneMap: options.rockDetailMap })
           applyCaustics(mat, caustics, { maxAdd: 0.56, darkening: 0.16 })
         }
       }

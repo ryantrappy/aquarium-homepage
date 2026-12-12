@@ -167,6 +167,23 @@ describe('reef-fresh web-runtime assets and integration', () => {
     }
   })
 
+  it('uses the packed relief data on rock and keeps a separate procedural fallback', () => {
+    const keys = new Set<string>()
+    for (const stoneMap of [undefined, new THREE.Texture()]) {
+      const mat = new THREE.MeshStandardMaterial()
+      applyReefFreshVisualGrading(mat, { kind: 'rock', stoneMap })
+      const shader = { ...THREE.ShaderLib.standard, uniforms: {} } as Parameters<typeof mat.onBeforeCompile>[0]
+      mat.onBeforeCompile(shader, {} as THREE.WebGLRenderer)
+      expect(shader.uniforms.uRfStone?.value).toBe(stoneMap)
+      expect(shader.fragmentShader.includes('\n#define RF_STONE_MAP')).toBe(!!stoneMap)
+      expect(shader.fragmentShader).toContain('dFdx(stoneHeight)')
+      keys.add(mat.customProgramCacheKey())
+      mat.dispose()
+      stoneMap?.dispose()
+    }
+    expect(keys.size).toBe(2)
+  })
+
   it('records GPU sway bounds and mounts Coral_14 as a clownfish host anemone', () => {
     expect(isHostAnemoneCoralAsset(REEF_FRESH_HOST_ANEMONE_ID)).toBe(true)
 
