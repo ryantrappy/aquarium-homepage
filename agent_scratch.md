@@ -375,3 +375,7 @@ Root review 2026-12-12. AQ-123 is actioned. Max-first review is current policy. 
 Root review 2026-12-12. Earlier accepted artwork and budget changes are actioned. Max-first quality and native asset preservation are current policy. Frame cost and M3 Air verification are pending on the new performance workstream.
 
 Root review 2026-12-12. AQ-124 is actioned on perf/reef-rendering. Repeated Max frames submit 1,329,078 fewer triangles with identical matched images. All 1,141 tests passed. Profiling the remaining main render, reflection and shadow costs is pending.
+
+2026-12-12 Root review of all retained entries. Local delivery, laptop review and asset preservation remain current policy. Earlier work orders are superseded. Recorded model and Reef Fresh integration milestones are actioned. Visual acceptance and unresolved Backlog checks remain pending. Reviewed the linked aquarium_redux renders and source for advice only.
+
+Root review 2026-12-12. AQ-125 actioned. Two 36-direction bakes matched byte for byte. Max and Standard loaded cleanly with brighter crowns and shaded mounts. Typecheck and 75 focused tests passed.

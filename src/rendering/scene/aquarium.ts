@@ -1,3 +1,4 @@
+import { loadReefVisibility } from './reef-visibility'
 import * as THREE from 'three'
 import { applyLiveRockMaterial } from './coral-material'
 import { mountedAnemoneHosts } from './anemone-host'
@@ -597,6 +598,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let rockIslandLeftBase: GLTF | undefined, rockIslandRightBase: GLTF | undefined
   let centerArchBase: GLTF | undefined
   let nsaKitBase: GLTF | undefined
+  let reefVisibility: THREE.Data3DTexture | undefined
   let reefFreshLiverockBase: GLTF | undefined
   let reefFreshRubbleBase: GLTF | undefined
   let reefFreshAssembly: ReefFreshAssemblyResult | undefined
@@ -1111,6 +1113,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         ? renderer.capabilities.getMaxAnisotropy()
         : 1
       const assembled = assembleReefFreshScene({
+        visibility: reefVisibility,
         liverockSource: reefFreshLiverockBase!.scene,
         rubbleSource: reefFreshRubbleBase?.scene,
         coralSources: coralTemplates,
@@ -2632,6 +2635,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           coralTemplates.set(id, model.scene)
         })
         await Promise.all([
+          loadReefVisibility().then(grid => {
+            if (disposed) grid?.dispose()
+            else reefVisibility = grid
+          }),
           loadWithFallback(urls.liverock, REEF_FRESH_LIVEROCK_URL).then(model => { reefFreshLiverockBase = model }),
           loadWithFallback(urls.rubble, REEF_FRESH_RUBBLE_URL).then(model => { reefFreshRubbleBase = model }),
           ...coralLoads,
@@ -2798,6 +2805,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       authoredReefPlacements.splice(0).forEach(disposeCenterArchMaterials)
       if (rubbleTalusPlacement) { disposeRubbleTalusMaterials(rubbleTalusPlacement); rubbleTalusPlacement = undefined }
       if (reefFreshAssembly) { reefFreshAssembly.dispose(); reefFreshAssembly = undefined }
+      reefVisibility?.dispose()
       dracoLoader?.dispose()
       if (import.meta.env.DEV && lookDevBridge && window.__AQUARIUM_LOOKDEV__ === lookDevBridge) delete window.__AQUARIUM_LOOKDEV__
       if (devPerfHandle && typeof window !== 'undefined' && window.__AQUARIUM_PERF__ === devPerfHandle) delete window.__AQUARIUM_PERF__

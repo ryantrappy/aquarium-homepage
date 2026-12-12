@@ -1,3 +1,4 @@
+import { applyReefVisibility } from './reef-visibility'
 import * as THREE from 'three'
 import reefFreshManifest from '../assets/reef-fresh/manifest.json'
 import { getSpeciesBehaviorProfile, SPECIES_BEHAVIOR_IDS, type HabitatAnchor } from '../../lib/fish-behavior'
@@ -606,6 +607,7 @@ const COLONY_SCALE: Readonly<Record<string, number>> = {
  * and all standalone corals with GPU vertex-shader sway and world-space caustics.
  */
 export function assembleReefFreshScene(options: {
+  visibility?: THREE.Data3DTexture
   liverockSource: THREE.Object3D
   rubbleSource?: THREE.Object3D
   coralSources: ReadonlyMap<string, THREE.Object3D>
@@ -772,6 +774,13 @@ export function assembleReefFreshScene(options: {
     rubbleGroup.add(rubbleClone.root)
   }
 
+  if (options.visibility) {
+    for (const material of ownedMaterials) {
+      if (material instanceof THREE.MeshStandardMaterial && material.userData.causticsApplied) {
+        applyReefVisibility(material, options.visibility, layout)
+      }
+    }
+  }
   reefGroup.updateWorldMatrix(true, true)
   rubbleGroup?.updateWorldMatrix(true, true)
 

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import * as THREE from 'three'
+import { loadReefVisibility } from './reef-visibility'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceConfig } from '../../lib/services'
 import { getFishById } from '../../lib/fish'
@@ -39,6 +40,10 @@ const state = vi.hoisted(() => ({
   standardFishMaterials: false,
   blockedSpawn: false, throwCreateForId: '', beforeCreateFailure: undefined as (() => void) | undefined,
   forceLabelExposure: false,
+}))
+vi.mock('./reef-visibility', async importOriginal => ({
+  ...await importOriginal<typeof import('./reef-visibility')>(),
+  loadReefVisibility: vi.fn(async () => undefined),
 }))
 vi.mock('three', async importOriginal => {
   const real = await importOriginal<typeof import('three')>()
@@ -1676,6 +1681,16 @@ describe('camera zoom (AQ-62)', () => {
     expect(renderer.loop).not.toBeNull()
     for (let i = 0; i < 110; i++) renderer.loop!(i * 80)
     expect(resize).not.toHaveBeenCalled()
+  })
+
+  it('releases the shared light grid once on shutdown', async () => {
+    const grid = new THREE.Data3DTexture()
+    const release = vi.spyOn(grid, 'dispose')
+    vi.mocked(loadReefVisibility).mockResolvedValueOnce(grid)
+    await start()
+    expect(release).not.toHaveBeenCalled()
+    controller.dispose()
+    expect(release).toHaveBeenCalledTimes(1)
   })
 
   it('loads the max-quality reef-fresh-hq pack only when ?reefQuality=max is present', async () => {
