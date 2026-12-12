@@ -1,3 +1,4 @@
+import { shapeTentacles } from './reef-growth'
 import { applyReefVisibility } from './reef-visibility'
 import * as THREE from 'three'
 import reefFreshManifest from '../assets/reef-fresh/manifest.json'
@@ -357,7 +358,9 @@ if (rfWeight > 0.0005 && uReefFreshAmp > 0.0) {
   float rfGust  = 0.72 + 0.28 * sin(rfT * 0.38 + transformed.x * 1.4);
   vec3 rfDelta = vec3(0.0);
   if (uReefFreshMode < 0.5) {
-    float dx = (rfWaveA * 0.80 + rfWaveB * 0.35) * rfGust;
+    // A shared surge with a short tip lag keeps adjacent polyps in the same flow.
+    float current = sin(rfT * 0.83 + transformed.z * 2.3 - rfWeight * 0.95);
+    float dx = (current * 0.55 + rfWaveA * 0.45 + rfWaveB * 0.15) * rfGust;
     float dz = (rfWaveB * 0.65 - rfWaveA * 0.25) * rfGust;
     float dy = sin(rfT * 0.85 + rfPhase * 1.3) * uReefFreshVertRatio - 0.22 * (dx * dx + dz * dz) * rfFlex;
     rfDelta = vec3(dx, dy, dz) * (uReefFreshAmp * rfFlex);
@@ -733,6 +736,10 @@ export function assembleReefFreshScene(options: {
 
     coralClone.root.traverse(node => {
       if (!(node instanceof THREE.Mesh)) return
+      if (motion.type === 'tentacle_sway' && node.geometry.hasAttribute('uv1')) {
+        node.geometry = shapeTentacles(node.geometry, torch)
+        ownedGeometry.push(node.geometry)
+      }
       node.castShadow = isTallShadowCaster
       node.receiveShadow = true
       if (!isTallShadowCaster) node.userData.shaftNonOccluder = true
