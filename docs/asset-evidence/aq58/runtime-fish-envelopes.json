@@ -7,7 +7,7 @@
     "reef route clearance"
   ],
   "sourceSha256": {
-    "scene/aquarium.ts": "29d539e70f471141d0207a0e43adbffb8f2c048a8fd556094c57a9d1195e22eb",
+    "scene/aquarium.ts": "25eba72f3b3b8192fdff111aaf4c542314bd56b90718eaf305012422b0531abb",
     "scene/fish-animation.ts": "252acbe4caf8213db98af0c0db98b367dce8acc5643d71e41a50c2f84b2f82b4",
     "scene/fish-turning.ts": "aa5b0e7ed3e0b40998e8025c833d62b4ba33c429e1cca0f5065a1e406d1a26c6",
     "scene/fish-scale.ts": "cf9e2d55040ecc2f3235cd16a7fdc03086abb541b6c39f51bf8bd4a8c6d5a565",

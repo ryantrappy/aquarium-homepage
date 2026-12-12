@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@root'
 created_date: '2026-11-05 03:13'
-updated_date: '2026-12-02 05:12'
+updated_date: '2026-12-12 04:43'
 labels:
   - modeling
   - validation
@@ -94,6 +94,8 @@ Correct swept-envelope subdivision to bound endpoint motion rather than fish len
 Add a shared-budget rigid-body arc sweep for known center translation and shortest-axis rotation. Verify an off-axis rock contact that linear endpoint interpolation misses, and keep unsupported or ambiguous rotations unavailable.
 
 Derive the post-skinning displacement bound from the existing flex producer and shader. Run the pinned analyzer on the mapped swimming assets with reviewed turning caps and the current clean clip reset, then combine those bounds at render scale. Record unsupported sources and whether the combined shapes fit the measured reef; keep live clearance unchanged until that evidence supports it.
+
+Refresh the source-pinned fish movement report after the renderer and initial reduced-motion heading change and verify that no measured swimming bounds shifted.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -136,6 +138,8 @@ Root continuous-sweep review 2026-11-21. Linear subdivision now uses the longest
 Root review 2026-11-21: verified the clean clip reset on all 16 mapped swimmers, and measured render-scale clip, turn and analytic flex envelopes for 15. The yellow tang needs multi-mesh support. The exact wide-left reef reports coral-envelope overlap for the blue tang front quarter-turn and clownfish host approach with the combined radii, so live routing retains its existing probes. Source hashes, radii and reproduction are in docs/asset-evidence/aq58/runtime-fish-envelopes.json and 3d-collision-review.md. All 1,073 tests, typecheck and production build pass. AC1 and AC3 remain open.
 
 2026-12-01 consolidation: owns the exact-geometry clearance and occlusion work from AQ-14.3, AQ-14.4 and AQ-34. Keep the known under-coverage fixture and whole-body navigation review.
+
+Root verified the current AQ58_ENVELOPE_REPORT after the new reef composition and stationary spawn logic. Only the aquarium.ts digest changed. All 15 analytic measurements were identical and the multi-mesh Yellow Tang remains unsupported. This does not certify route clearance against the new rock.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
