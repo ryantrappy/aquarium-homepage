@@ -1,11 +1,11 @@
 ---
 id: AQ-43
 title: Evaluate restrained suspended particles and microbubbles
-status: To Do
+status: Done
 assignee:
-  - '@Sol'
+  - '@root'
 created_date: '2026-11-03 12:34'
-updated_date: '2026-12-03 22:25'
+updated_date: '2026-12-12 04:42'
 labels:
   - good-for-parallel-work
 dependencies:
@@ -16,6 +16,7 @@ references:
   - docs/open-source-asset-and-motion-research.md
   - src/rendering/scene/aquarium.ts
   - src/rendering/scene/underwater-optics.ts
+  - docs/asset-evidence/aq70-13/reference-20261211/README.md
 documentation:
   - docs/open-source-asset-and-motion-research.md
 priority: '34'
@@ -33,7 +34,7 @@ The planning reference suggests marine snow and microbubbles carried by water fl
 <!-- AC:BEGIN -->
 - [x] #1 Evaluate reference observations and select appropriate particle types, density, motion and visibility or document why the effect is omitted. **Amended 2026-11-08 (approved by Ryan):** two sparse emitter-anchored bubble streams (≤16 per stream, ≤32 total) and 48 depth-graded motes are selected; the original >30-particle and bubble-column omissions below are struck with reasons, not silently deleted.
 - [x] #2 Implement any selected effect with bounded resource use and working pause and reduced-motion behavior.
-- [ ] #3 Review fish visibility and performance at 402x874 and 1440x900.
+- [x] #3 Review fish visibility and performance at 402x874 and 1440x900.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -70,6 +71,8 @@ Per `docs/open-source-asset-and-motion-research.md` §6.4 and our front-on tank 
   - CPU update cost for 80 points is negligible (3 draw calls) and fish picking remains 100% responsive.
 
 2026-12-03 verification: use the current full default reef at 1440×900 per the standing user direction to stop phone checks. Compare the same rendered pose with point systems visible and suppressed, capture moving and stopped positions, measure the particle update and frame behavior, and verify live fish picking. Preserve the historical two-viewport plan and document actual verification coverage.
+
+Root will review the current reef in an isolated local browser. Verify the remaining acceptance checks against captured frames and tests, retaining any unsupported claim as pending.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -92,6 +95,8 @@ Per `docs/open-source-asset-and-motion-research.md` §6.4 and our front-on tank 
 - Verification (main tip 517c363): `npm run typecheck` pass, `npm run build` pass, `npm test` 632/632 (60 files; +3 new tests vs the 629 at the PR #40 base). Live visual check at 1440×900 / 402×874 still owed — stills cannot settle whether the streams now read, so a Ryan/Root live look is needed before AC #3 can close.
 
 2026-12-01 consolidation: use the existing live 3D scene for the pending particle review. General reef acceptance is governed by AQ-70.13.
+
+Root inspected 402x874 and 1440x900 DPR 1 scenes. The two small bubble streams remain separated and leave fish contours and link labels legible. The capture reported 80 points total. During motion the five links moved at each size. During Pause and reduced-motion samples their positions did not change. Measured mean frame intervals were 30.4 ms and 42.8 ms respectively, with 0 frames during each stopped window. These are whole-scene readings, not the cost of particles alone.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -109,3 +114,9 @@ created: 2026-11-12 05:37
 Root review 2026-11-11: Returned to To Do. AC3 remains unverified: current two-viewport fish visibility and particle/bubble performance evidence is incomplete. Focused tests pass, including sprite/lifecycle behavior, but no accepted live motion/performance comparison closes the visual gate.
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Accepted visibility of the restrained motes and bubble streams. Recorded both live performance samples and stopped-frame checks.
+<!-- SECTION:FINAL_SUMMARY:END -->
