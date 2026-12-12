@@ -1408,7 +1408,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     applyEnvironmentMapIntensity(model, ENVIRONMENT_MAP_INTENSITY.fish, environmentMap?.texture)
     // Only service fish get a serviceId on their meshes (AQ-41 AC #4 / AQ-13):
     // schoolmates must never be pickable, so their meshes stay anonymous.
-    if (!item.schoolmate) model.traverse(object => { if (object instanceof THREE.Mesh) object.userData.serviceId = item.service.id })
+    model.traverse(object => {
+      if (!(object instanceof THREE.Mesh)) return
+      if (!item.schoolmate) object.userData.serviceId = item.service.id
+      // Flex binding below opts translucent fin meshes out of opaque shadows.
+      object.castShadow = true
+    })
     item.root.add(model); item.lodModel = model; item.lod = 0
     const caveResident = item.service.fishId === SNOWFLAKE_MORAY_EEL_ID
     if (caveResident) {
@@ -1446,7 +1451,6 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     // Fish also cast shadows onto the sand and rock now.
     model.traverse(object => {
       if (!(object instanceof THREE.Mesh)) return
-      object.castShadow = true
       for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {
         if (mat instanceof THREE.MeshStandardMaterial) applyCaustics(mat, caustics, { skinned: true })
       }

@@ -18,8 +18,8 @@
       "source": "FishBase Gramma loreto & project-original public/fish/royal-gramma.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Gramma-loreto",
       "referenceHeightToLength": 0.4765,
-      "measuredHeightToLength": 0.449342,
-      "relativeDeviationPct": 5.7
+      "measuredHeightToLength": 0.450705,
+      "relativeDeviationPct": 5.41
     },
     {
       "id": "fish-banggai-cardinalfish",
@@ -63,8 +63,8 @@
       "source": "FishBase Cryptocentrus cinctus & project-original public/fish/yellow-watchman-goby.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Cryptocentrus-cinctus",
       "referenceHeightToLength": 0.3542,
-      "measuredHeightToLength": 0.346701,
-      "relativeDeviationPct": 2.12
+      "measuredHeightToLength": 0.346959,
+      "relativeDeviationPct": 2.04
     },
     {
       "id": "fish-tailspot-blenny",
@@ -72,8 +72,8 @@
       "source": "FishBase Ecsenius stigmatura lateral body-depth proportion",
       "sourceUrl": "https://www.fishbase.se/summary/Ecsenius-stigmatura",
       "referenceHeightToLength": 0.2564,
-      "measuredHeightToLength": 0.252587,
-      "relativeDeviationPct": 1.49
+      "measuredHeightToLength": 0.252797,
+      "relativeDeviationPct": 1.41
     },
     {
       "id": "fish-six-line-wrasse",

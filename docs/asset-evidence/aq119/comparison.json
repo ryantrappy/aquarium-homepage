@@ -1,0 +1,360 @@
+{
+  "proof": {
+    "snap": {
+      "ready": true,
+      "pendingAssetCount": 0,
+      "failedAssets": [],
+      "unresolvedFishIds": [],
+      "commit": "7106dcd1f6998d0dedc9b280001a805fbf13b516",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1
+      },
+      "preset": "fish-macro",
+      "seed": 24301,
+      "timeSeconds": 0.25,
+      "subjectId": "google",
+      "labelsVisible": false,
+      "inhabitants": [
+        {
+          "id": "google",
+          "speciesId": "yellow-tang",
+          "schoolmate": false,
+          "position": {
+            "x": -1.9296701444329356,
+            "y": -0.22706568055897902,
+            "z": 0.665
+          },
+          "heightRange": [
+            -0.8699999999999997,
+            1.338
+          ]
+        },
+        {
+          "id": "wikipedia",
+          "speciesId": "banggai-cardinalfish",
+          "schoolmate": false,
+          "position": {
+            "x": 2.0416100756983244,
+            "y": 0.7523537680303678,
+            "z": -0.6030658728778362
+          },
+          "heightRange": [
+            -0.3179999999999996,
+            1.4300000000000002
+          ]
+        },
+        {
+          "id": "github",
+          "speciesId": "royal-gramma",
+          "schoolmate": false,
+          "position": {
+            "x": -2.900686141587978,
+            "y": -1.3913395028710362,
+            "z": 1.5256868778467174
+          },
+          "heightRange": [
+            -1.698,
+            0.14200000000000035
+          ]
+        },
+        {
+          "id": "youtube",
+          "speciesId": "ocellaris-clownfish",
+          "schoolmate": false,
+          "position": {
+            "x": 3.0909968205986185,
+            "y": 1.2466031255245211,
+            "z": 1.1612250867187974
+          },
+          "heightRange": [
+            -0.1339999999999999,
+            1.5220000000000002
+          ]
+        },
+        {
+          "id": "internet-archive",
+          "speciesId": "blue-tang",
+          "schoolmate": false,
+          "position": {
+            "x": -0.05224135652764339,
+            "y": 0.5891651054359974,
+            "z": -0.606764867203589
+          },
+          "heightRange": [
+            -0.5019999999999998,
+            1.338
+          ]
+        }
+      ],
+      "renderer": {
+        "render": {
+          "calls": 114,
+          "triangles": 4027606,
+          "points": 80,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 57,
+          "textures": 63
+        }
+      },
+      "timing": {
+        "rafInterval": null,
+        "cpuRenderCall": {
+          "sampleCount": 1,
+          "p50Ms": 2.800000011920929,
+          "p95Ms": 2.800000011920929
+        },
+        "frozenPoseRenderCall": null,
+        "windowFrames": 120
+      },
+      "assets": {
+        "assetResourceCount": 34,
+        "encodedAssetBytes": 39510676,
+        "transferBytes": 39520876,
+        "encodedBytesUnavailableCount": 0,
+        "transferBytesUnavailableCount": 0,
+        "encodedZeroByteCount": 0,
+        "transferZeroByteCount": 0
+      }
+    },
+    "measurements": {
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "frames": [
+        72.69999998807907,
+        51.10000002384186,
+        58.69999998807907,
+        66,
+        55.200000047683716,
+        73.59999996423721,
+        64.39999997615814,
+        51.69999998807907,
+        67.80000001192093,
+        70,
+        68.30000001192093,
+        64.10000002384186,
+        80.29999995231628,
+        66.10000002384186,
+        64.69999998807907,
+        61.700000047683716,
+        65.39999997615814,
+        74.79999995231628,
+        67.5,
+        61.39999997615814,
+        69.30000001192093,
+        72.89999997615814,
+        62.80000001192093,
+        61.89999997615814,
+        72.10000002384186,
+        66.09999996423721,
+        89.10000002384186,
+        70.09999996423721,
+        83,
+        87.19999998807907,
+        62.39999997615814,
+        84.09999996423721,
+        75.69999998807907,
+        64.30000001192093,
+        66.60000002384186,
+        62.200000047683716,
+        91.60000002384186,
+        45.60000002384186,
+        61.19999998807907,
+        57.19999998807907,
+        70.59999996423721,
+        44.59999996423721,
+        72.5,
+        59.19999998807907,
+        51.39999997615814,
+        63.39999997615814,
+        44.700000047683716,
+        69,
+        60.89999997615814,
+        62
+      ]
+    },
+    "errors": [
+      "Failed to load resource: the server responded with a status of 404 ()"
+    ]
+  },
+  "alternate": {
+    "snap": {
+      "ready": true,
+      "pendingAssetCount": 0,
+      "failedAssets": [],
+      "unresolvedFishIds": [],
+      "commit": "7106dcd1f6998d0dedc9b280001a805fbf13b516",
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1
+      },
+      "preset": "fish-macro",
+      "seed": 24301,
+      "timeSeconds": 0.25,
+      "subjectId": "google",
+      "labelsVisible": false,
+      "inhabitants": [
+        {
+          "id": "google",
+          "speciesId": "yellow-tang",
+          "schoolmate": false,
+          "position": {
+            "x": -1.9296701444329356,
+            "y": -0.22706568055897902,
+            "z": 0.665
+          },
+          "heightRange": [
+            -0.8699999999999997,
+            1.338
+          ]
+        },
+        {
+          "id": "wikipedia",
+          "speciesId": "banggai-cardinalfish",
+          "schoolmate": false,
+          "position": {
+            "x": 2.0416100756983244,
+            "y": 0.7523537680303678,
+            "z": -0.6030658728778362
+          },
+          "heightRange": [
+            -0.3179999999999996,
+            1.4300000000000002
+          ]
+        },
+        {
+          "id": "github",
+          "speciesId": "royal-gramma",
+          "schoolmate": false,
+          "position": {
+            "x": -2.900686141587978,
+            "y": -1.3913395028710362,
+            "z": 1.5256868778467174
+          },
+          "heightRange": [
+            -1.698,
+            0.14200000000000035
+          ]
+        },
+        {
+          "id": "youtube",
+          "speciesId": "ocellaris-clownfish",
+          "schoolmate": false,
+          "position": {
+            "x": 3.0909968205986185,
+            "y": 1.2466031255245211,
+            "z": 1.1612250867187974
+          },
+          "heightRange": [
+            -0.1339999999999999,
+            1.5220000000000002
+          ]
+        },
+        {
+          "id": "internet-archive",
+          "speciesId": "blue-tang",
+          "schoolmate": false,
+          "position": {
+            "x": -0.05224135652764339,
+            "y": 0.5891651054359974,
+            "z": -0.606764867203589
+          },
+          "heightRange": [
+            -0.5019999999999998,
+            1.338
+          ]
+        }
+      ],
+      "renderer": {
+        "render": {
+          "calls": 96,
+          "triangles": 4053136,
+          "points": 80,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 51,
+          "textures": 57
+        }
+      },
+      "timing": {
+        "rafInterval": null,
+        "cpuRenderCall": {
+          "sampleCount": 1,
+          "p50Ms": 3.600000023841858,
+          "p95Ms": 3.600000023841858
+        },
+        "frozenPoseRenderCall": null,
+        "windowFrames": 120
+      },
+      "assets": {
+        "assetResourceCount": 34,
+        "encodedAssetBytes": 39292916,
+        "transferBytes": 39303116,
+        "encodedBytesUnavailableCount": 0,
+        "transferBytesUnavailableCount": 0,
+        "encodedZeroByteCount": 0,
+        "transferZeroByteCount": 0
+      }
+    },
+    "measurements": {
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "frames": [
+        52.80000001192093,
+        74.19999998807907,
+        79.5,
+        80.89999997615814,
+        69.80000001192093,
+        51.89999997615814,
+        70,
+        54.60000002384186,
+        69.80000001192093,
+        76.19999998807907,
+        52.5,
+        69.89999997615814,
+        66.5,
+        57.89999997615814,
+        71.30000001192093,
+        75.30000001192093,
+        50.799999952316284,
+        69.90000003576279,
+        59.10000002384186,
+        63.90000003576279,
+        72,
+        66.69999998807907,
+        60.89999997615814,
+        89.09999996423721,
+        69.59999996423721,
+        60.10000002384186,
+        72.40000003576279,
+        73.90000003576279,
+        62.60000002384186,
+        78.5,
+        67.89999997615814,
+        89.30000001192093,
+        113.30000001192093,
+        85.39999997615814,
+        73.10000002384186,
+        93,
+        83.29999995231628,
+        57.30000001192093,
+        63.30000001192093,
+        65,
+        61.80000001192093,
+        74.10000002384186,
+        71.30000001192093,
+        54.60000002384186,
+        76.80000001192093,
+        67.60000002384186,
+        75.69999998807907,
+        86.69999998807907,
+        55.200000047683716,
+        95.89999997615814
+      ]
+    },
+    "errors": []
+  }
+}

@@ -6,7 +6,7 @@ Status: Canonical / Active
 Authority: Binding Single Source of Documentation Truth
 Backlog: AQ-61, AQ-63, AQ-65, AQ-66, AQ-64, AQ-53, AQ-60, AQ-70.11, AQ-106
 Owner: @documentation
-Updated: 2026-12-02
+Updated: 2026-12-11
 Upstream: AGENTS.md, AGENT_TASKS.md, docs/requirements.md, docs/framework/DOCUMENTATION_FRAMEWORK.md
 Downstream: All repository documentation and active agent workflows
 -->
@@ -37,7 +37,7 @@ Find the authoritative documents for your task area:
 | **Fish Behavior & AI Runtime** | [`behavior-runtime-contract.md`](behavior-runtime-contract.md) | [`fish-behavior-design.md`](fish-behavior-design.md), [`reef-fish-roster.md`](reef-fish-roster.md) | [AQ-41 controller CPU samples](asset-evidence/aq41/current-controller-benchmark.json), `src/simulation/behavior-runtime.test.ts`, [AQ-105 mounted hosting](asset-evidence/aq105/README.md), [final two-size review](asset-evidence/aq105/final-4df19de/README.md)  [AQ-64 state preservation](asset-evidence/aq64/review.json) |
 | **Reef Navigation & Habitat** | [`habitat-navigation-core-contract.md`](habitat-navigation-core-contract.md) | [`modular-coral-and-live-rock-spec.md`](modular-coral-and-live-rock-spec.md) | `src/simulation/habitat-navigation.test.ts`, [AQ-104 final distribution review](asset-evidence/aq104/current-604c8aa/README.md) |
 | **3D Collision & Geometry** | [`asset-evidence/aq58/3d-collision-review.md`](asset-evidence/aq58/3d-collision-review.md) | [`asset-evidence/aq58/README.md`](asset-evidence/aq58/README.md) | [`asset-evidence/aq58/`](asset-evidence/aq58/) |
-| **Biological Asset Pipeline** | [`asset-contract.md`](asset-contract.md) | [`open-source-asset-and-motion-research.md`](open-source-asset-and-motion-research.md) | [`asset-pipeline-proof.md`](asset-pipeline-proof.md), [`asset-evidence/aq57/`](asset-evidence/aq57/) |
+| **Biological Asset Pipeline** | [`asset-contract.md`](asset-contract.md) | [`open-source-asset-and-motion-research.md`](open-source-asset-and-motion-research.md) | [`asset-pipeline-proof.md`](asset-pipeline-proof.md), [`asset-evidence/aq57/`](asset-evidence/aq57/), [Fin repair and Yellow Tang comparison](asset-evidence/aq119/README.md) |
 | **Fish Roster & Adult Scaling** | [`fish-scale-reference.md`](fish-scale-reference.md) | [`reef-fish-roster.md`](reef-fish-roster.md) | `src/rendering/scene/fish-scale.test.ts`, [AQ-60 initial spread proof](asset-evidence/aq60/spawn-review.json) |
 | **Modular Corals & Rock Sockets**| [`modular-coral-and-live-rock-spec.md`](modular-coral-and-live-rock-spec.md)| [Blender coral modeling plan](coral-blender-modeling-plan.md), [`socket-verification.md`](socket-verification.md) | [Montipora comparison](asset-evidence/aq70-11/montipora-shelves-20261202/README.md), [Torch and Acropora comparison](asset-evidence/aq70-11/torch-and-crests-20261202/README.md), [`asset-evidence/aq52-left-socket-report.json`](asset-evidence/aq52-left-socket-report.json), [AQ-53 mask runtime proof](asset-evidence/aq53/review.json), [AQ-42 displaced bounds](asset-evidence/aq42/displacement-bounds-review.json) |
 | **2D Thumbnails & Cutouts** | [`fish-assets.md`](fish-assets.md) | [`fish-art-provenance.json`](fish-art-provenance.json) | `public/fish-art-provenance.json`  [AQ-66 thumbnail proof](asset-evidence/aq66/review.json) |
@@ -91,6 +91,7 @@ Directory of project documentation and verification evidence:
 ### Tier 4: Audits & Verification Evidence (Evidentiary)
 | Document | Status | Authority | Backlog | Scope / Purpose |
 |---|---|---|---|---|
+| [Fin repair and Yellow Tang comparison](asset-evidence/aq119/README.md) | **Active** | Evidentiary | `AQ-119` | Blender inventory, five fish profiles and two size-matched tangs in the reef. |
 | [Torch and Acropora Blender revisions](asset-evidence/aq70-11/torch-and-crests-20261202/README.md) | **Active** | Evidentiary | `AQ-70.11` | Three installed colonies, neutral comparisons and matched laptop captures. |
 | [Foreground and soft coral revisions](asset-evidence/aq70-11/foreground-and-soft-corals-20261202/README.md) | **Active** | Evidentiary | `AQ-70.11` | Twelve installed colonies with matched studio and aquarium views. |
 | [Montipora shelf revisions](asset-evidence/aq70-11/montipora-shelves-20261202/README.md) | **Active** | Evidentiary | `AQ-70.11` | Two installed colonies in matched studio and aquarium views. |
@@ -124,7 +125,7 @@ Directory of project documentation and verification evidence:
 | [Current runtime rig reset check](asset-evidence/aq12-1/current-runtime-clip-check.json) | **Complete** | Evidentiary | `AQ-12.1` | All16 actual runtime URL mappings pass clip/overlay reset and pause checks after continuous-turn changes; excludes material, license and clearance acceptance. |
 | [Ambient lighting Root review](asset-evidence/aq14-2/root-visual-review.json) | **Active** | Evidentiary | `AQ-14.2`, `AQ-70.6` | Native DPR1 captures at both required CSS sizes after surface/caustic refinement; art, freeze and performance limits explicitly remain open. |
 | [Nine fish candidate provenance](asset-evidence/aq12/splat-candidate-provenance.json) | **Active** | Evidentiary | `AQ-12`, `AQ-70.10` | Exact candidate/donor hashes, retained payload proof, owner confirmation and derivative credit; no asset promotion. |
-| [Fish silhouette proportion audit](asset-evidence/aq70-10/silhouette-proportion-audit.json) | **Active** | Evidentiary | `AQ-70.10` | Cited FishBase & project-original reference silhouette height-to-length ratios vs. measured GLB proportions (`<= 3.64%` deviation, well within the `<= 8%` AC #2 cap) across all 13 `splat-fish` species. |
+| [Fish silhouette proportion audit](asset-evidence/aq70-10/silhouette-proportion-audit.json) | **Active** | Evidentiary | `AQ-70.10` | Cited FishBase & project-original reference silhouette height-to-length ratios vs. measured GLB proportions against the 8% cap across all 13 `splat-fish` species. |
 | [AQ-70.12 sand functional review](asset-evidence/aq70-12/functional-review.json) | **Active** | Evidentiary | `AQ-70.12` | Real WebGL shader/phase comparisons; final sand art, physical grain and budgets remain open. |
 | [AQ-70.14 caption/access review](asset-evidence/aq70-14/review.json) | **Complete** | Evidentiary | `AQ-70.14` | Both-viewport compact captions, native intercepted-label routing, keyboard/touch/modal access and exact PNGs. |
 | [`code-review-findings.md`](code-review-findings.md) | **Active** | Evidentiary | `AQ-61` | Comprehensive codebase audit: runtime picking desync, mobile memory allocations, narrow-viewport navigation locks. |

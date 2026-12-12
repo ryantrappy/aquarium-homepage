@@ -4,9 +4,9 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
-Updated: 2026-12-03
+Updated: 2026-12-11
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
 Downstream: Current implementation and review work
 -->
@@ -17,6 +17,10 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Blender review and Yellow Tang selection — 2026-12-11
+
+AQ-119 retains the current Yellow Tang, reduces excessive scale relief and preserves translucent fin shadows correctly. Four lower fins have new continuous margins. The five reviewed exports use the fin texture at the wrist. [Studio profiles and in-tank comparison](docs/asset-evidence/aq119/README.md) include the initial 88-file Blender inventory. The whole aquarium still needs visual review against the goal image.
 
 ## Asset delivery and adaptive quality — 2026-12-03
 

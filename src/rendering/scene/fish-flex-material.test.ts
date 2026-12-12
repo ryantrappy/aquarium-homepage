@@ -48,6 +48,31 @@ const swimInput = {
 }
 
 describe('fish flex material (AQ-12 / AQ-49 / AQ-74)', () => {
+  it('softens the yellow tang scale grid and preserves tangent handedness without changing shared maps', () => {
+    const source = new THREE.MeshStandardMaterial({ normalMap: new THREE.Texture() })
+    source.normalScale.set(0.72, -0.72)
+    const tang = upgradeFishMaterialForPhotorealism(source, 'yellow-tang')
+    expect(tang.normalScale.x).toBeCloseTo(0.1584)
+    expect(tang.normalScale.y).toBeCloseTo(-0.1584)
+    expect(tang.clearcoatNormalScale.y).toBeCloseTo(-0.1188)
+    expect(tang.clearcoatNormalMap).toBe(source.normalMap)
+    expect(source.normalScale.toArray()).toEqual([0.72, -0.72])
+    expect(upgradeFishMaterialForPhotorealism(source, 'firefish').normalScale).toEqual(source.normalScale)
+  })
+
+  it('keeps shadows on the body while excluding the translucent pectoral mesh', () => {
+    const { root, mesh } = makeSkinnedFish()
+    const fin = makeSkinnedFish()
+    fin.material.name = 'pectoral_fin'
+    fin.material.transparent = true
+    root.add(fin.root)
+    mesh.castShadow = fin.mesh.castShadow = true
+    const binding = bindFishFlexToModel(root, 'firefish', 42)!
+    expect(mesh.castShadow).toBe(true)
+    expect(fin.mesh.castShadow).toBe(false)
+    binding.dispose()
+  })
+
   it('projects the live GPU wave, fin, gill and mouth offsets on CPU, including stopped/disposed bindings', () => {
     const {root,mesh}=makeSkinnedFish(), binding=bindFishFlexToModel(root,'ocellaris-clownfish',42)!
     updateFishFlex(binding,'ocellaris-clownfish',swimInput,1,false)

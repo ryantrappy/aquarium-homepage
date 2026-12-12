@@ -9,7 +9,7 @@
       "origin": "local",
       "dimensionsM": [
         0.341106,
-        0.898683,
+        0.901409,
         1.999999
       ],
       "provenance": {
@@ -42,7 +42,7 @@
   "boundsM": {
     "min": [
       -0.170553,
-      -0.431274,
+      -0.434,
       -0.999999
     ],
     "max": [
@@ -55,11 +55,11 @@
     {
       "id": "royal_gramma_body",
       "role": "fish",
-      "vertexCount": 5341,
+      "vertexCount": 5675,
       "boundsM": {
         "min": [
           -0.170553,
-          -0.431274,
+          -0.434,
           -0.999999
         ],
         "max": [
@@ -81,7 +81,7 @@
     "source": "FishBase Gramma loreto & project-original public/fish/royal-gramma.webp silhouette",
     "sourceUrl": "https://www.fishbase.se/summary/Gramma-loreto",
     "referenceHeightToLength": 0.4765,
-    "measuredHeightToLength": 0.449342,
-    "relativeDeviationPct": 5.7
+    "measuredHeightToLength": 0.450705,
+    "relativeDeviationPct": 5.41
   }
 }

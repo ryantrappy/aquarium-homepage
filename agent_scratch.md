@@ -345,3 +345,9 @@ Root reviewed the retained entries. Local delivery, laptop review and asset pres
 ### 2026-12-09 — Local Max screenshot
 
 Root startup review: the recorded implementation and verification steps in the December 7–8 entries are actioned. Local delivery, asset preservation, laptop capture and Blender persistence remain current policy. Older execution orders are superseded and open acceptance work remains pending. Captured the local 1440×900 Max overview for the user after all 21 HQ reef GLBs returned HTTP 200.
+
+### 2026-12-11 — AQ-119 startup review
+
+Root reviewed the retained entries. Local laptop review, preserving supplied work and packed Blender persistence remain current policy. Earlier branch and work-order instructions are superseded. Recorded reef, lighting, fish and capture milestones are actioned. Open visual and performance criteria remain pending. The current request covers the neon_investigations label, with AQ-119 pending review of the five saved revisions and both Yellow Tangs.
+
+Root review 2026-12-11. AQ-119 is actioned. Four rebuilt pelvic tips and five fin texture corrections are packed and synced. The proof Yellow Tang remains selected with softer scale relief. The 106 focused checks, build, typecheck, link and Pause review passed. Four full-suite failures reproduced separately at 7106dcd. Two concern the legacy Pocillopora source and two use stale Blue Tang and clownfish hashes. Six other fin UV corrections remain pending.

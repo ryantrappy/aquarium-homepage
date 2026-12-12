@@ -68,6 +68,7 @@ const FLEX_PROGRAM_CACHE_KEY = 'fish-flex-v1'
 export type FishMaterialPartRole = 'body' | 'fin' | 'eye'
 
 export type SpeciesOpticalProfile = Readonly<{
+  normalStrength?: number
   iridescence: number
   iridescenceIOR: number
   iridescenceThicknessRange: readonly [number, number]
@@ -188,6 +189,9 @@ export const SPECIES_OPTICAL_PROFILES: Readonly<Record<string, SpeciesOpticalPro
     sheenColorHex: 0xe898a8,
   },
   'yellow-tang': {
+    // The proof tang's 256 px normal map has barely two texels per scale.
+    // Keep the relief subtle so the regular grid doesn't overpower the pigment.
+    normalStrength: 0.22,
     iridescence: 0.06,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [180, 290],
@@ -331,8 +335,9 @@ export function upgradeFishMaterialForPhotorealism(
     physical.clearcoatRoughnessMap = source.roughnessMap
   }
   if (source.normalMap) {
+    if (profile.normalStrength !== undefined) physical.normalScale.multiplyScalar(profile.normalStrength)
     physical.clearcoatNormalMap = source.normalMap
-    physical.clearcoatNormalScale.set(0.75, 0.75)
+    physical.clearcoatNormalScale.copy(physical.normalScale).multiplyScalar(0.75)
   }
   physical.iridescence = profile.iridescence
   physical.iridescenceIOR = profile.iridescenceIOR

@@ -42,17 +42,15 @@ TIGHT_PECTORAL_TUCK_SPECIES = {
     "mandarin-dragonet",
 }
 
-# Ventral pelvic fin anatomical smoothing windows `(y_min, y_max, z_belly, y_peak, z_tip, u0, u1, v0, v1)`
-# plus clean fin-membrane colors `(root_rgb, tip_rgb, ray_rgb, replace_all)` to eliminate 2D cutout notches
-# and baked dark underside shadows on benthic splat-fish (AQ-119).
+# Horizontal section (Z, aft Y limit) below each intact fin root, plus distal
+# contour and pigment controls in top-down image UVs (AQ-119).
 VENTRAL_PELVIC_SPECS: dict[str, dict] = {
     "yellow-watchman-goby": {
-        "y_min": -0.57,
-        "y_max": -0.15,
-        "z_belly": -0.155,
-        "y_peak": -0.35,
-        "z_tip": -0.340,
-        "uv_box": (0.55, 0.74, 0.72, 0.995),
+        "section": (-0.221, -0.125),
+        "taper": 0.03,
+        "y_peak": -0.321,
+        "z_tip": -0.34,
+        "uv_box": (0.574, 0.735, 0.746, 0.984),
         "root_rgb": (0.86, 0.76, 0.22),
         "tip_rgb": (0.94, 0.86, 0.34),
         "ray_rgb": (0.96, 0.90, 0.48),
@@ -60,12 +58,11 @@ VENTRAL_PELVIC_SPECS: dict[str, dict] = {
         "dark_luma": 0.54,
     },
     "tailspot-blenny": {
-        "y_min": -0.62,
-        "y_max": -0.37,
-        "z_belly": -0.168,
-        "y_peak": -0.50,
-        "z_tip": -0.272,
-        "uv_box": (0.65, 0.80, 0.73, 0.96),
+        "section": (-0.198, -0.18),
+        "taper": 0.61,
+        "y_peak": -0.478,
+        "z_tip": -0.275,
+        "uv_box": (0.609, 0.79, 0.74, 0.925),
         "root_rgb": (0.72, 0.63, 0.52),
         "tip_rgb": (0.82, 0.75, 0.64),
         "ray_rgb": (0.88, 0.82, 0.72),
@@ -73,12 +70,11 @@ VENTRAL_PELVIC_SPECS: dict[str, dict] = {
         "dark_luma": 0.55,
     },
     "royal-gramma": {
-        "y_min": -0.45,
-        "y_max": -0.04,
-        "z_belly": -0.215,
-        "y_peak": -0.21,
-        "z_tip": -0.435,
-        "uv_box": (0.51, 0.72, 0.70, 0.97),
+        "section": (-0.265, -0.07),
+        "taper": 0.24,
+        "y_peak": -0.186,
+        "z_tip": -0.434,
+        "uv_box": (0.559, 0.697, 0.733, 0.95),
         "root_rgb": (0.50, 0.14, 0.68),
         "tip_rgb": (0.64, 0.22, 0.78),
         "ray_rgb": (0.74, 0.34, 0.86),
@@ -86,12 +82,11 @@ VENTRAL_PELVIC_SPECS: dict[str, dict] = {
         "dark_luma": 0.26,
     },
     "firefish": {
-        "y_min": -0.62,
-        "y_max": -0.31,
-        "z_belly": -0.195,
-        "y_peak": -0.46,
-        "z_tip": -0.345,
-        "uv_box": (0.61, 0.76, 0.75, 0.98),
+        "section": (-0.231, -0.3),
+        "taper": 0.5,
+        "y_peak": -0.445,
+        "z_tip": -0.333,
+        "uv_box": (0.647, 0.739, 0.751, 0.96),
         "root_rgb": (0.88, 0.86, 0.84),
         "tip_rgb": (0.88, 0.72, 0.64),
         "ray_rgb": (0.95, 0.90, 0.86),
@@ -161,7 +156,10 @@ def remap_pectoral_uvs_to_corner(
     if uv_layer is None:
         return (u0, v0, u1, v1)
 
-    pect_indices = [vi for vi, flag in enumerate(is_pectoral) if flag]
+    # Include the wrist loops on fin triangles even when their own skin weight
+    # is mostly spine. A single flank UV here stretches unrelated pixels across the fin.
+    fin_faces = [p for p in mesh.polygons if sum(is_pectoral[i] for i in p.vertices) >= 2]
+    pect_indices = sorted({i for p in fin_faces for i in p.vertices})
     if not pect_indices:
         return (u0, v0, u1, v1)
 
@@ -195,9 +193,7 @@ def remap_pectoral_uvs_to_corner(
             cv_top = v0 + (v1 - v0) * (0.08 + 0.84 * ang_t)
             vert_uv_remap[vi] = (cu, 1.0 - cv_top)
 
-    for poly in mesh.polygons:
-        if sum(1 for vi in poly.vertices if is_pectoral[vi]) < 2:
-            continue
+    for poly in fin_faces:
         for li in poly.loop_indices:
             vi = mesh.loops[li].vertex_index
             if vi in vert_uv_remap:
@@ -531,7 +527,10 @@ def _smoothstep(edge0: float, edge1: float, x: float) -> float:
 
 
 def _np_smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
-    t = np.clip((x - edge0) / max(1e-8, edge1 - edge0), 0.0, 1.0)
+    # Falling edges close the right and bottom of texture masks.
+    if edge0 == edge1:
+        raise ValueError("smoothstep needs distinct edges")
+    t = np.clip((x - edge0) / (edge1 - edge0), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
 
 
@@ -836,112 +835,90 @@ def _sculpt_head_geometry(
     mesh.update()
 
 
-def _smooth_ventral_pelvic_fin(
-    mesh: bpy.types.Mesh,
-    v_uvs: list[tuple[float, float]],
-    is_pectoral: list[bool],
-    species_id: str,
-) -> None:
-    """Smooth jagged/forked 2D-cutout notches on benthic ventral pelvic fins into clean rounded anatomical lobes (AQ-119)."""
+def _rebuild_pelvic_tip(mesh: bpy.types.Mesh, species_id: str) -> None:
+    """Continue the intact pelvic root with a tapered, swept fin (Blender -Y forward, +Z up)."""
     cfg = VENTRAL_PELVIC_SPECS.get(species_id)
-    if cfg is None:
+    if not cfg:
         return
+    cut, aft = cfg["section"]
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    # Only cut the body primitive. The paired animated pectorals overlap it in profile.
+    distal = [v for v in bm.verts if v.co.y < aft and v.co.z < cut - 1e-6
+              and any(f.material_index == 0 for f in v.link_faces)]
+    faces = {f for v in distal for f in v.link_faces}
+    if not faces or any(f.material_index != 0 for f in faces):
+        raise ValueError(f"{species_id}: pelvic section no longer isolated")
+    region = [*faces, *{e for f in faces for e in f.edges}, *{v for f in faces for v in f.verts}]
+    bmesh.ops.bisect_plane(
+        bm, geom=region, plane_co=(0, 0, cut), plane_no=(0, 0, 1), dist=1e-6,
+    )
+    bmesh.ops.delete(bm, geom=distal, context="VERTS")
+    # The imported sagittal seam can split coincident end points (royal gramma).
+    seam = [v for v in bm.verts if v.is_boundary and v.co.y < aft and abs(v.co.z - cut) < 1e-6]
+    bmesh.ops.remove_doubles(bm, verts=seam, dist=1e-6)
+    edges = {e for e in bm.edges if e.is_boundary and all(
+        v.co.y < aft and abs(v.co.z - cut) < 1e-6 for v in e.verts)}
+    # Walk against existing face winding so each new quad shares a consistently oriented edge.
+    links = {e.link_loops[0].link_loop_next.vert: e.link_loops[0].vert for e in edges}
+    if not links:
+        raise ValueError(f"{species_id}: missing pelvic root")
+    root = [min(links, key=lambda v: v.co.y)]
+    while links.get(root[-1]) not in root:
+        if root[-1] not in links:
+            raise ValueError(f"{species_id}: open pelvic seam")
+        root.append(links[root[-1]])
+    if len(root) != len(edges) or links[root[-1]] != root[0]:
+        raise ValueError(f"{species_id}: expected one pelvic loop")
 
-    y_min = float(cfg["y_min"])
-    y_max = float(cfg["y_max"])
-    z_belly = float(cfg["z_belly"])
-    y_peak = float(cfg["y_peak"])
-    z_tip = float(cfg["z_tip"])
-    y_span = max(1e-4, y_max - y_min)
+    # Continue the flank UV projection across the new surface. Keep all socket weights.
+    uv = bm.loops.layers.uv.active
+    skin = bm.verts.layers.deform.active
+    samples = [(l.vert.co.y, l.vert.co.z, *l[uv].uv)
+               for f in bm.faces if f.material_index == 0 for l in f.loops]
+    y, z, u, v = np.asarray(samples).T
+    uy, u0 = np.polyfit(y, u, 1)
+    vz, v0 = np.polyfit(z, v, 1)
 
-    # Fit linear (y, z) -> (u, v_top) projection from non-pectoral body vertices so shifted vertices keep distortion-free UVs
-    body_vs = [vi for vi in range(len(mesh.vertices)) if not is_pectoral[vi]]
-    ys_b = np.array([mesh.vertices[vi].co.y for vi in body_vs], dtype=np.float64)
-    zs_b = np.array([mesh.vertices[vi].co.z for vi in body_vs], dtype=np.float64)
-    us_b = np.array([v_uvs[vi][0] for vi in body_vs], dtype=np.float64)
-    vs_b = np.array([v_uvs[vi][1] for vi in body_vs], dtype=np.float64)
-    u_slope, u_intercept = np.polyfit(ys_b, us_b, 1)
-    v_slope, v_intercept = np.polyfit(zs_b, vs_b, 1)
+    def face(verts):
+        f = bm.faces.new(verts)
+        f.smooth = True
+        for loop in f.loops:
+            co = loop.vert.co
+            loop[uv].uv = (uy * co.y + u0, vz * co.z + v0)
 
-    n_verts = len(mesh.vertices)
-    adj: list[list[int]] = [[] for _ in range(n_verts)]
-    for e in mesh.edges:
-        a, b = e.vertices[0], e.vertices[1]
-        adj[a].append(b)
-        adj[b].append(a)
-
-    pelvic_mask = [False] * n_verts
-    for vi, v in enumerate(mesh.vertices):
-        if is_pectoral[vi]:
-            continue
-        if y_min <= v.co.y <= y_max and v.co.z < z_belly - 0.008:
-            pelvic_mask[vi] = True
-
-    pelvic_indices = [vi for vi, flag in enumerate(pelvic_mask) if flag]
-    if not pelvic_indices:
-        return
-
-    # 1. Pull sharp concave notch/fork vertices cleanly toward a smooth asymmetric teardrop pelvic lobe
-    peak_t = _clamp((y_peak - y_min) / y_span, 0.15, 0.85)
-    for vi in pelvic_indices:
-        v = mesh.vertices[vi]
-        t = _clamp((v.co.y - y_min) / y_span, 0.0, 1.0)
-        # Skewed phase so maximum fin depth sits smoothly at y_peak
-        if t <= peak_t:
-            s = 0.5 * (t / peak_t)
-        else:
-            s = 0.5 + 0.5 * ((t - peak_t) / max(1e-4, 1.0 - peak_t))
-        lobe_depth = (math.sin(s * math.pi) ** 0.78) * (z_belly - z_tip)
-        z_env = z_belly - lobe_depth
-        # For outer silhouette rim vertices (thin X edge), pull notched/protruding points toward smooth envelope
-        is_rim = abs(v.co.x) <= 0.014
-        if is_rim:
-            # Softly blend jagged notch/fork silhouette toward the smooth rounded envelope
-            blend = 0.72 if species_id in ("royal-gramma", "firefish") else 0.58
-            v.co.z = v.co.z * (1.0 - blend) + z_env * blend
-            # Gently pull split fork prongs together horizontally toward lobe center on firefish / royal-gramma
-            if species_id in ("firefish", "royal-gramma") and v.co.z < z_belly - 0.35 * (z_belly - z_tip):
-                v.co.y = v.co.y * 0.86 + y_peak * 0.14
-        else:
-            # Keep interior fin vertices safely above the smoothed lower rim (no folds/inversions)
-            if v.co.z < z_env + 0.006:
-                v.co.z = z_env + 0.006
-
-    # 2. Iterative Laplacian fairing in (y, z) across the pelvic fin to erase any stair-stepped or forked edges
-    for _pass in range(6):
-        new_yz: dict[int, tuple[float, float]] = {}
-        for vi in pelvic_indices:
-            v = mesh.vertices[vi]
-            nbs = [nb for nb in adj[vi] if not is_pectoral[nb]]
-            if not nbs:
-                continue
-            avg_y = sum(mesh.vertices[nb].co.y for nb in nbs) / len(nbs)
-            avg_z = sum(mesh.vertices[nb].co.z for nb in nbs) / len(nbs)
-            # Fade smoothing smoothly to zero right at the belly attachment line
-            attach_fade = _smoothstep(z_belly - 0.008, z_belly - 0.055, v.co.z)
-            w = (0.48 if abs(v.co.x) <= 0.014 else 0.36) * attach_fade
-            new_yz[vi] = (v.co.y * (1.0 - w) + avg_y * w, v.co.z * (1.0 - w) + avg_z * w)
-        for vi, (ny, nz) in new_yz.items():
-            mesh.vertices[vi].co.y = ny
-            mesh.vertices[vi].co.z = nz
-
-    # 3. Sync loop UVs & cached v_uvs for modified pelvic vertices so texture maps without stretching
-    uv_layer = mesh.uv_layers.active
-    updated_uv: dict[int, tuple[float, float]] = {}
-    for vi in pelvic_indices:
-        v = mesh.vertices[vi]
-        nu = _clamp(float(u_slope * v.co.y + u_intercept), 0.01, 0.99)
-        nv_top = _clamp(float(v_slope * v.co.z + v_intercept), 0.01, 0.99)
-        updated_uv[vi] = (nu, nv_top)
-        v_uvs[vi] = (nu, nv_top)
-    if uv_layer is not None:
-        for poly in mesh.polygons:
-            for li in poly.loop_indices:
-                vi = mesh.loops[li].vertex_index
-                if vi in updated_uv:
-                    nu, nv_top = updated_uv[vi]
-                    uv_layer.data[li].uv = (nu, 1.0 - nv_top)
+    front = root[0].co.y
+    back = max(v.co.y for v in root)
+    middle = (front + back) / 2
+    depth = cut - cfg["z_tip"]
+    previous = root
+    for step in range(1, 11):
+        angle = step * math.pi / 22
+        t = math.sin(angle)
+        # Sweep toward the tip. A cosine end cap keeps the margin rounded in profile.
+        width = math.cos(angle) * (1 - cfg["taper"] * t ** 1.5)
+        mid = middle + (cfg["y_peak"] - middle) * t
+        ring = []
+        for base in root:
+            x = base.co.x * width * (1 - 0.64 * t)
+            point = bm.verts.new((x, mid + (base.co.y - middle) * width, cut - depth * t))
+            point[skin] = base[skin]
+            ring.append(point)
+        for i in range(len(root)):
+            face([previous[i-1], previous[i], ring[i], ring[i-1]])
+        previous = ring
+    tip = bm.verts.new((0, cfg["y_peak"], cfg["z_tip"]))
+    tip[skin] = min(root, key=lambda v: abs(v.co.y - middle))[skin]
+    for i in range(len(root)):
+        face([previous[i-1], previous[i], tip])
+    if any(not e.is_contiguous for v in [*previous, tip] for e in v.link_edges):
+        raise ValueError(f"{species_id}: invalid pelvic tip")
+    bm.to_mesh(mesh)
+    bm.free()
     mesh.update()
+    mesh.calc_loop_triangles()
+    if len(mesh.loop_triangles) > 24000 or any(t.area <= 1e-10 for t in mesh.loop_triangles):
+        raise ValueError(f"{species_id}: invalid rebuilt pelvic geometry")
 
 
 def _clean_ventral_pelvic_texture(
@@ -972,13 +949,13 @@ def _clean_ventral_pelvic_texture(
     u_root = 0.5 * (u0 + u1) + 0.02
     v_root = v0 - 0.02
     ang = np.arctan2(v - v_root, u - u_root)
-    ray_wave = (0.5 + 0.5 * np.sin(ang * 95.0)) ** 1.6
+    ray_wave = (0.5 + 0.5 * np.sin(ang * 34.0 + 1.4 * (v - v_root))) ** 1.6
     t_tip = np.clip((v - v0) / max(1e-4, v1 - v0), 0.0, 1.0)
 
     clean_rgb = np.empty_like(base_out[:, :, :3])
     for ch in range(3):
         grad = root_rgb[ch] * (1.0 - t_tip) + tip_rgb[ch] * t_tip
-        clean_rgb[:, :, ch] = grad * (1.0 - 0.24 * ray_wave) + ray_rgb[ch] * (0.24 * ray_wave)
+        clean_rgb[:, :, ch] = grad * (1.0 - 0.52 * ray_wave) + ray_rgb[ch] * (0.52 * ray_wave)
 
     if replace_all:
         # Fully replace dark-shadowed black fin cutouts (tailspot-blenny, firefish)
@@ -1495,7 +1472,6 @@ def sculpt_and_export_fish_species(spec: dict) -> dict:
 
     _sculpt_head_geometry(mesh, v_uvs, is_pectoral, u_eye, v_eye, spec)
     _tuck_pectoral_fins(mesh, is_pectoral, species_id)
-    _smooth_ventral_pelvic_fin(mesh, v_uvs, is_pectoral, species_id)
     if species_id == "yellow-watchman-goby":
         _smooth_dorsal_transition_creases(mesh, v_uvs, is_pectoral, iterations=4)
 
@@ -1556,6 +1532,7 @@ def sculpt_and_export_fish_species(spec: dict) -> dict:
     )
     _wire_packed_material(mesh_obj, base_path, norm_path, orm_path, is_pectoral=is_pectoral, species_id=species_id)
 
+    _rebuild_pelvic_tip(mesh, species_id)
     BLEND_DIR.mkdir(parents=True, exist_ok=True)
     OVERRIDES_DIR.mkdir(parents=True, exist_ok=True)
     blend_path = BLEND_DIR / f"{species_id}.blend"
