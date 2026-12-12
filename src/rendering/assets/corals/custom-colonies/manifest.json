@@ -407,7 +407,7 @@
       "path": "src/rendering/assets/corals/custom-colonies/reef-pocillopora-cauliflower-bush.glb",
       "inspection": "src/rendering/assets/corals/custom-colonies/reef-pocillopora-cauliflower-bush-inspection.json",
       "nativePath": "src/rendering/assets/splat-fish/blend/reef-pocillopora-cauliflower-bush.blend",
-      "nativeSha256": "f740827968d5a769397c8632848fb911b2c65e8e43c9505c969820f9b807ed98",
+      "nativeSha256": "c834049edfa77ede4160e24c7475f7101c2e5022604414cc64eec82a4cd0f141",
       "overridePath": "src/rendering/assets/splat-fish/overrides/reef-pocillopora-cauliflower-bush.glb",
       "overrideSha256": "dce5f5d148625a042c8bd449e479af00cae4ad65346ee41b449fd9ee3779a2b1",
       "generatorPath": "src/rendering/modeling/build_reef_pocillopora_cauliflower_bush.py",

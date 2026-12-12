@@ -353,3 +353,5 @@ Root reviewed the retained entries. Local laptop review, preserving supplied wor
 Root review 2026-12-11. AQ-119 is actioned. Four rebuilt pelvic tips and five fin texture corrections are packed and synced. The proof Yellow Tang remains selected with softer scale relief. The 106 focused checks, build, typecheck, link and Pause review passed. Four full-suite failures reproduced separately at 7106dcd. Two concern the legacy Pocillopora source and two use stale Blue Tang and clownfish hashes. Six other fin UV corrections remain pending.
 
 Root resume review 2026-12-11. Prior dispositions stand. AQ-120 is actioned. The six additional packed exports changed only fin texture coordinates in the runtime files. All 12 pectoral checks and both refreshed route checks pass. Full-tank visual and performance review remain pending.
+
+Root review 2026-12-11. AQ-121 is actioned. The packed Pocillopora source and registry agree. The existing runtime coral is byte-identical. All four previously failing checks now pass.

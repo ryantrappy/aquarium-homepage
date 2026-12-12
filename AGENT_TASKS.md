@@ -4,7 +4,7 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
 Updated: 2026-12-11
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
@@ -21,6 +21,8 @@ Downstream: Current implementation and review work
 ## Blender review and Yellow Tang selection — 2026-12-11
 
 AQ-119 retains the current Yellow Tang, reduces excessive scale relief and keeps translucent fins from casting solid shadows. Four lower fins have new continuous margins. AQ-120 extends the fin texture corrections to six more fish. All 12 sculpted species now sample the membrane texture across the entire pectoral fin. [Studio profiles and in-tank comparison](docs/asset-evidence/aq119/README.md) include the initial 88-file Blender inventory. The [swimming measurements](docs/asset-evidence/aq58/runtime-fish-envelopes.json) cover 15 fish. The multi-mesh Yellow Tang still needs its own movement bounds. The whole aquarium still needs visual review against the goal image.
+
+AQ-121 restores the packed Pocillopora source to the uncompressed colony format. The exported geometry and texture payloads match the existing override. The runtime coral is unchanged. All 1,131 tests pass with the fish and coral repairs.
 
 ## Asset delivery and adaptive quality — 2026-12-03
 
