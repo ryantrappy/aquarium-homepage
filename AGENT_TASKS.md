@@ -4,7 +4,7 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
 Updated: 2026-12-12
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
@@ -17,6 +17,12 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Performance branch — 2026-12-12
+
+The visual checkpoint is `a4c9319` on `fresh_reef_visuals_v2`. Performance work starts on `perf/reef-rendering`. AQ-124 [reuses rigid reef depth](docs/asset-evidence/aq124/README.md) at a settled camera. The matched images agree byte for byte at both review sizes. Max submits 1,329,078 fewer triangles on repeat frames. Paired production medians were essentially unchanged on the 24 GB M4.
+
+Continue AQ-70.3 and AQ-76 by measuring the main pass, shadow and reflection costs independently. Preserve full Retina resolution for Max and keep the current visual checkpoint available. Native M3 Air testing remains open.
 
 ## Max showcase priority — 2026-12-12
 

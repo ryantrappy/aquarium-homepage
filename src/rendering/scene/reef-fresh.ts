@@ -635,6 +635,7 @@ export function assembleReefFreshScene(options: {
     node.geometry = terraceRock(node.geometry)
     ownedGeometry.push(node.geometry)
     node.name = 'reef_fresh_live_rock'
+    node.userData.shaftStaticOccluder = true
     node.userData.reefPrimitive = { id: 'reef_fresh_live_rock', role: 'rock' }
     node.castShadow = true
     node.receiveShadow = true
@@ -695,6 +696,7 @@ export function assembleReefFreshScene(options: {
       node.castShadow = isTallShadowCaster
       node.receiveShadow = true
       if (!isTallShadowCaster) node.userData.shaftNonOccluder = true
+      else if (!motion.enabled) node.userData.shaftStaticOccluder = true
       // Enable tight local-box collision bounds in reef-mesh-navigation.ts so sphere cubes
       // never encroach on the carved eel cave mouth or central arch swim-through tunnel!
       node.userData.reefFreshTightBounds = true

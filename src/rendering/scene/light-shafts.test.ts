@@ -51,6 +51,87 @@ describe('shaft render pass compositing and recovery', () => {
     originalTarget.dispose()
   })
 
+  it('caches only rigid silhouettes and refreshes them after changes to the camera, reef or target', () => {
+    const { renderer, draws, originalTarget } = passFixture()
+    const pass = new RaymarchedShaftPass(renderer as unknown as THREE.WebGLRenderer)
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera()
+    const rock = new THREE.Mesh(new THREE.BoxGeometry()), fish = new THREE.Mesh(new THREE.BoxGeometry())
+    rock.userData.shaftStaticOccluder = true
+    const mount = new THREE.Group()
+    mount.add(rock)
+    scene.add(mount, fish)
+    const samples: boolean[] = []
+    const draw = renderer.render.getMockImplementation()!
+    renderer.render.mockImplementation(s => {
+      if (s === scene) {
+        samples.push(rock.visible)
+        expect(fish.visible).toBe(true)
+      }
+      draw(s)
+    })
+    const frame = () => {
+      const prior = draws.length
+      pass.renderDepth(scene, camera)
+      expect(renderer.getRenderTarget()).toBe(originalTarget)
+      return draws.length - prior
+    }
+    expect(frame()).toBe(1) // First frame uses combined depth.
+    expect(frame()).toBe(2) // Stationary camera, build the cache once.
+    const cached = draws[1].target!
+    expect(cached.depthTexture).not.toBe(draws[2].target!.depthTexture)
+    expect(draws[1].scene.children).toHaveLength(1)
+    expect((draws[1].scene.children[0] as THREE.Mesh).geometry).toBe(rock.geometry)
+    fish.position.x++
+    expect(frame()).toBe(1)
+    expect(samples).toEqual([true, false, false])
+    expect(rock.visible).toBe(true)
+    mount.position.x++
+    expect(frame()).toBe(2)
+    camera.position.z++
+    expect(frame()).toBe(1)
+    expect(samples.at(-1)).toBe(true)
+    expect(frame()).toBe(2)
+    camera.fov = 38
+    camera.updateProjectionMatrix()
+    expect(frame()).toBe(1)
+    expect(frame()).toBe(2)
+    pass.setSize(402, 874)
+    expect(frame()).toBe(2)
+    expect(cached.width).toBe(402)
+    pass.invalidateDepth()
+    expect(frame()).toBe(2)
+    mount.visible = false
+    expect(frame()).toBe(1)
+    expect(draws[1].scene.children).toHaveLength(0)
+    mount.visible = true
+    expect(frame()).toBe(2)
+    const dispose = vi.spyOn(cached, 'dispose')
+    const geometryDispose = vi.spyOn(rock.geometry, 'dispose')
+    pass.dispose()
+    expect(dispose).toHaveBeenCalledOnce()
+    expect(geometryDispose).not.toHaveBeenCalled()
+    originalTarget.dispose()
+  })
+
+  it('restores the original mesh and retries if building static depth fails', () => {
+    const { renderer, originalTarget } = passFixture()
+    const pass = new RaymarchedShaftPass(renderer as unknown as THREE.WebGLRenderer)
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera()
+    const rock = new THREE.Mesh()
+    rock.userData.shaftStaticOccluder = true
+    scene.add(rock)
+    pass.renderDepth(scene, camera)
+    renderer.render.mockImplementationOnce(() => { throw new Error('cache unavailable') })
+    expect(() => pass.renderDepth(scene, camera)).toThrow('cache unavailable')
+    expect(rock.visible).toBe(true)
+    expect(renderer.getRenderTarget()).toBe(originalTarget)
+    expect(scene.overrideMaterial).toBeNull()
+    pass.renderDepth(scene, camera)
+    expect(renderer.render).toHaveBeenCalledTimes(4)
+    pass.dispose()
+    originalTarget.dispose()
+  })
+
   it('restores scene visibility, override material and render target when depth rendering fails', () => {
     const { renderer, originalTarget } = passFixture()
     const visible = new THREE.Object3D(), alreadyHidden = new THREE.Object3D()

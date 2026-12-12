@@ -2441,6 +2441,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   canvas.addEventListener('webglcontextrestored', () => {
     if (!lookDevConfig || disposed) return
     glassEnclosure.invalidate()
+    shaftPass?.invalidateDepth()
     lookDevContextLost = false
     lookDevReady = false
     lookDevResetTiming()

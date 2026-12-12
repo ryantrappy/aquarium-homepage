@@ -206,6 +206,11 @@ export class RaymarchedShaftPass {
   private depthMaterial: THREE.MeshDepthMaterial
   private depthTarget: THREE.WebGLRenderTarget
   private shaftTarget: THREE.WebGLRenderTarget
+  private reefDepth?: THREE.WebGLRenderTarget
+  private reefScene = new THREE.Scene()
+  private previousView = new THREE.Matrix4()
+  private currentView = new THREE.Matrix4()
+  private reefDepthValid = false
   private quadScene = new THREE.Scene()
   private quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private copyScene = new THREE.Scene()
@@ -246,6 +251,7 @@ export class RaymarchedShaftPass {
     })
     this.uniforms = {
       tDepth: { value: this.depthTarget.depthTexture },
+      tReefDepth: { value: this.depthTarget.depthTexture },
       uDepthTexelSize: { value: new THREE.Vector2(1 / this.width, 1 / this.height) },
       uTime: { value: 0 },
       uSteps: { value: this.steps },
@@ -267,6 +273,12 @@ export class RaymarchedShaftPass {
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `
         uniform sampler2D tDepth;
+        uniform sampler2D tReefDepth;
+        // Standard perspective depth increases away from the camera. Take
+        // the nearer surface at each tap before the existing border filter.
+        float sceneDepth(vec2 uv) {
+          return min(texture2D(tDepth, uv).x, texture2D(tReefDepth, uv).x);
+        }
         uniform vec2 uDepthTexelSize;
         uniform float uTime;
         uniform int uSteps;
@@ -282,10 +294,10 @@ export class RaymarchedShaftPass {
         ${SHAFT_BEAM_GLSL}
         void main() {
           vec2 halfPx = uDepthTexelSize * 0.5;
-          float d00 = texture2D(tDepth, vUv - halfPx).x;
-          float d10 = texture2D(tDepth, vUv + vec2(halfPx.x, -halfPx.y)).x;
-          float d01 = texture2D(tDepth, vUv + vec2(-halfPx.x, halfPx.y)).x;
-          float d11 = texture2D(tDepth, vUv + halfPx).x;
+          float d00 = sceneDepth(vUv - halfPx);
+          float d10 = sceneDepth(vUv + vec2(halfPx.x, -halfPx.y));
+          float d01 = sceneDepth(vUv + vec2(-halfPx.x, halfPx.y));
+          float d11 = sceneDepth(vUv + halfPx);
           // Conservative minimum depth over the 2x2 neighborhood stops shafts AT foreground fish borders.
           float depth = min(min(d00, d10), min(d01, d11));
           if (depth >= 1.0) { gl_FragColor = vec4(0.0); return; }
@@ -372,6 +384,8 @@ export class RaymarchedShaftPass {
     this.height = dh
     const sw = Math.max(1, Math.floor(this.width * this.renderScale))
     const sh = Math.max(1, Math.floor(this.height * this.renderScale))
+    if (dw !== this.depthTarget.width || dh !== this.depthTarget.height) this.invalidateDepth()
+    this.reefDepth?.setSize(dw, dh)
     this.depthTarget.setSize(this.width, this.height)
     this.shaftTarget.setSize(sw, sh)
     ;(this.uniforms.uDepthTexelSize.value as THREE.Vector2).set(1 / this.width, 1 / this.height)
@@ -384,6 +398,60 @@ export class RaymarchedShaftPass {
     this.uniforms.uProjInv.value.copy(camera.projectionMatrixInverse)
     this.uniforms.uViewInv.value.copy(camera.matrixWorld)
     this.uniforms.uCameraPos.value.setFromMatrixPosition(camera.matrixWorld)
+  }
+
+  invalidateDepth(): void {
+    this.reefDepthValid = false
+  }
+
+  // Reuse only the unlit silhouettes of explicitly rigid reef meshes. The
+  // original meshes still receive animated light and shadows in the main pass.
+  // A moving camera uses the original combined pass until the view settles.
+  private prepareReefDepth(scene: THREE.Scene, camera: THREE.Camera, hide: (object: THREE.Object3D) => void): void {
+    this.uniforms.tReefDepth.value = this.depthTarget.depthTexture
+    camera.updateWorldMatrix(true, false)
+    this.currentView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    if (!this.previousView.equals(this.currentView)) {
+      this.previousView.copy(this.currentView)
+      this.invalidateDepth()
+      return
+    }
+
+    let count = 0
+    scene.traverseVisible(object => {
+      if (!(object instanceof THREE.Mesh) || !object.userData.shaftStaticOccluder
+        || object.children.length || !object.layers.test(camera.layers)) return
+      object.updateWorldMatrix(true, false)
+      // Lightweight depth proxies share the original geometry. The background
+      // stays empty so uncovered pixels clear to the far plane.
+      let proxy = this.reefScene.children[count++] as THREE.Mesh | undefined
+      if (!proxy) {
+        proxy = new THREE.Mesh(object.geometry, this.depthMaterial)
+        proxy.matrixAutoUpdate = false
+        this.reefScene.add(proxy)
+        this.invalidateDepth()
+      }
+      if (proxy.geometry !== object.geometry || !proxy.matrix.equals(object.matrixWorld)) {
+        proxy.geometry = object.geometry
+        proxy.matrix.copy(object.matrixWorld)
+        proxy.matrixWorldNeedsUpdate = true
+        this.invalidateDepth()
+      }
+      proxy.layers.mask = object.layers.mask
+      hide(object)
+    })
+    while (this.reefScene.children.length > count) {
+      this.reefScene.remove(this.reefScene.children[count]!)
+      this.invalidateDepth()
+    }
+    if (!count) return
+    this.reefDepth ??= this.depthTarget.clone()
+    if (!this.reefDepthValid) {
+      this.renderer.setRenderTarget(this.reefDepth)
+      this.renderer.render(this.reefScene, camera)
+      this.reefDepthValid = true
+    }
+    this.uniforms.tReefDepth.value = this.reefDepth.depthTexture
   }
 
   /** Depth-only pre-pass: occluders only, colour discarded. */
@@ -423,6 +491,7 @@ export class RaymarchedShaftPass {
         shadowMap.autoUpdate = false
         shadowMap.needsUpdate = false
       }
+      this.prepareReefDepth(scene, camera, hide)
       scene.overrideMaterial = this.depthMaterial
       this.renderer.setRenderTarget(this.depthTarget)
       this.renderer.render(scene, camera)
@@ -467,6 +536,8 @@ export class RaymarchedShaftPass {
   dispose(): void {
     if (this.disposed) return
     this.disposed = true
+    this.reefScene.clear()
+    this.reefDepth?.dispose()
     this.depthTarget.dispose()
     this.shaftTarget.dispose()
     this.depthMaterial.dispose()

@@ -371,3 +371,7 @@ Root resume review 2026-12-12. Prior dispositions stand. Standalone art and moun
 Root review 2026-12-12. AQ-122 is actioned. Four packed standalone colonies passed render, registry and rock-contact checks before the final desktop and phone review. The placement and five-link interaction checks passed.
 
 Root review 2026-12-12. AQ-123 is actioned. Max-first review is current policy. Hardware validation on the 24 GB M3 Air and improved frame delivery are pending under AQ-70.3 and AQ-76.
+
+Root review 2026-12-12. Earlier accepted artwork and budget changes are actioned. Max-first quality and native asset preservation are current policy. Frame cost and M3 Air verification are pending on the new performance workstream.
+
+Root review 2026-12-12. AQ-124 is actioned on perf/reef-rendering. Repeated Max frames submit 1,329,078 fewer triangles with identical matched images. All 1,141 tests passed. Profiling the remaining main render, reflection and shadow costs is pending.

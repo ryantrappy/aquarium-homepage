@@ -1,0 +1,74 @@
+[
+  {
+    "build": "parent",
+    "visibleMs": 11823,
+    "errors": [],
+    "allLinksMs": 11866.800000011921,
+    "bytes": 357867468,
+    "glbs": 30,
+    "contextLost": false,
+    "buffer": [
+      2880,
+      1800
+    ],
+    "links": 5,
+    "p50": 133.29999999999927,
+    "p95": 183.3000000000029,
+    "samples": 120,
+    "mean": 132.21666666666667
+  },
+  {
+    "build": "cached",
+    "visibleMs": 9280.399999976158,
+    "errors": [],
+    "allLinksMs": 9286.5,
+    "bytes": 357867468,
+    "glbs": 30,
+    "contextLost": false,
+    "buffer": [
+      2880,
+      1800
+    ],
+    "links": 5,
+    "p50": 133.29999999999927,
+    "p95": 183.29999999999927,
+    "samples": 120,
+    "mean": 130.96750000000003
+  },
+  {
+    "build": "cached",
+    "visibleMs": 8955.300000011921,
+    "errors": [],
+    "allLinksMs": 8958.600000023842,
+    "bytes": 357867468,
+    "glbs": 30,
+    "contextLost": false,
+    "buffer": [
+      2880,
+      1800
+    ],
+    "links": 5,
+    "p50": 116.59999999999854,
+    "p95": 150,
+    "samples": 120,
+    "mean": 110.96749999999999
+  },
+  {
+    "build": "parent",
+    "visibleMs": 8019.899999976158,
+    "errors": [],
+    "allLinksMs": 8024.899999976158,
+    "bytes": 357867468,
+    "glbs": 30,
+    "contextLost": false,
+    "buffer": [
+      2880,
+      1800
+    ],
+    "links": 5,
+    "p50": 116.70000000000073,
+    "p95": 183.29999999999927,
+    "samples": 120,
+    "mean": 122.63416666666669
+  }
+]
