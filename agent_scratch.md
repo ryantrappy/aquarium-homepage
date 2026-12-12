@@ -383,3 +383,5 @@ Root review 2026-12-12. AQ-125 actioned. Two 36-direction bakes matched byte for
 Root review 2026-12-12. AQ-126 actioned. Reused the bundled CC0 Coral Ground 02 channels on live rock and rubble. Max and Standard rendered cleanly with intact arch and eel geometry. Typecheck and 67 focused tests passed.
 
 Root review 2026-12-12. AQ-127 actioned. Rebaked the assembled reef after correcting inward tube winding and coupling cap motion. Both tiers rendered cleanly. Typecheck and 21 checks passed including real Max ring radii and stopped sway.
+
+Root review 2026-12-12. AQ-128 actioned. Four fans share one obstacle. Six patches passed rock-contact checks. Max and Standard spawned all five fish with the updated bake. Typecheck, 120 focused tests and a 14-test recheck passed.

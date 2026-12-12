@@ -475,14 +475,17 @@ function populateScatterInstances(
     const { wx, wy, wz, nearRock } = sampleScatterPoint(i, rubbleMesh.count)
     dummy.position.set(wx, wy, wz)
     dummy.rotation.set(rand() * 0.5 - 0.25, rand() * Math.PI * 2, rand() * 0.5 - 0.25)
-    const sx = sampleFragmentScale(nearRock)
-    const sy = sx * 0.55
-    const sz = sx * 0.9
+    const fragment = visibleFragments && nearRock
+    const sx = sampleFragmentScale(nearRock) + (fragment ? 0.009 + 0.044 * rand() ** 2 : 0)
+    const sy = sx * (fragment ? 0.41 + rand() * 0.35 : 0.55)
+    const sz = sx * (fragment ? 0.53 + rand() * 0.5 : 0.9)
+    if (fragment) dummy.position.y -= 0.20 * sy
     dummy.scale.set(sx, sy, sz)
     dummy.updateMatrix()
     rubbleMesh.setMatrixAt(i, dummy.matrix)
     const shade = 0.80 + rand() * 0.16
     color.setRGB(shade * 0.95, shade * 0.90, shade * 0.80)
+    if (fragment) color.multiplyScalar(0.31 + 0.60 * rand())
     rubbleMesh.setColorAt(i, color)
   }
   rubbleMesh.instanceMatrix.needsUpdate = true

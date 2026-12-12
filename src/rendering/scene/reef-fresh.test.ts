@@ -1,3 +1,5 @@
+import { createMountedCoralFallbackObstacles } from './reef-mesh-navigation'
+import { polypPlacements, POLYP_SITES } from './reef-growth'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as THREE from 'three'
@@ -188,7 +190,7 @@ describe('reef-fresh web-runtime assets and integration', () => {
     expect(isHostAnemoneCoralAsset(REEF_FRESH_HOST_ANEMONE_ID)).toBe(true)
 
     const rockSource = new THREE.Group()
-    const rockMesh = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.8, 1.3), new THREE.MeshStandardMaterial())
+    const rockMesh = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.2, 1.3), new THREE.MeshStandardMaterial())
     rockSource.add(rockMesh)
 
     const coralSources = new Map<string, THREE.Object3D>()
@@ -220,15 +222,32 @@ describe('reef-fresh web-runtime assets and integration', () => {
     const terrace = assembled.reefGroup.getObjectByName('reef_fresh_live_rock') as THREE.Mesh
     expect(terrace.geometry).not.toBe(rockMesh.geometry)
     expect(terrace.geometry.boundingBox!.max.y).toBeGreaterThan(0.5)
-    expect(rockMesh.geometry.getAttribute('position').getY(0)).toBeCloseTo(0.4)
-    expect(assembled.mountedCorals).toHaveLength(23)
+    expect(rockMesh.geometry.getAttribute('position').getY(0)).toBeCloseTo(0.6)
+    const parents = assembled.mountedCorals.filter(m => m.socketName === m.coralAssetId)
+    expect(parents).toHaveLength(23)
+    const satellites = assembled.mountedCorals.filter(m => m.socketName.startsWith('reef_fresh_polyp_patch_'))
+    expect(satellites).toHaveLength(POLYP_SITES.length)
+    const plate = parents.find(m => m.socketName.includes('montipora'))!
+    const fans = plate.root.children[0].children[0] as THREE.Mesh
+    expect(fans.geometry.index!.count).toBe(4 * 36)
+    const fallback = createMountedCoralFallbackObstacles(assembled.mountedCorals, REEF_FRESH_ISLAND_ID)
+    expect(fallback.status).toBe('ready')
+    if (fallback.status === 'ready') expect(fallback.obstacles.length + 1).toBeLessThanOrEqual(32)
     const triangles = readGlbWorldTriangles(path.join(ASSETS_ROOT, REEF_FRESH_MANIFEST.liverock.path),
       1, { x: 0, y: 0, z: 0 })
     const rock = new THREE.BufferGeometry()
     rock.setAttribute('position', new THREE.Float32BufferAttribute(triangles.flatMap(({ a, b, c }) =>
       [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]), 3))
     const surface = new THREE.Mesh(rock, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
-    for (const mount of assembled.mountedCorals) {
+    const patches = polypPlacements(surface)
+    expect(patches).toHaveLength(POLYP_SITES.length)
+    for (const patch of patches) {
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(patch.quaternion)
+      const ray = new THREE.Raycaster(patch.position.clone().addScaledVector(up, 0.1), up.negate())
+      const [hit] = ray.intersectObject(surface)
+      expect(hit?.distance, patch.name).toBeCloseTo(0.1 - patch.scale.x * 0.05, 3)
+    }
+    for (const mount of parents) {
       if (mount.coralAssetId.includes('tridacna')) continue // shell rests on sand
       const { x, y, z } = mount.root.position
       const colony = TERRACE_COLONIES.find(c => c.id === mount.coralAssetId)

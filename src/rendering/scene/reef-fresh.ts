@@ -1,4 +1,4 @@
-import { shapeTentacles } from './reef-growth'
+import { layerMontipora, polypPlacements, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { applyReefVisibility } from './reef-visibility'
 import * as THREE from 'three'
 import reefFreshManifest from '../assets/reef-fresh/manifest.json'
@@ -691,6 +691,7 @@ export function assembleReefFreshScene(options: {
       }
     }
   })
+  const patches = polypPlacements(rockClone.root)
   reefGroup.add(rockClone.root)
 
   // 2. Both catalogs follow the same raised rock and collision transforms.
@@ -736,6 +737,14 @@ export function assembleReefFreshScene(options: {
 
     coralClone.root.traverse(node => {
       if (!(node instanceof THREE.Mesh)) return
+      if (entry.id === 'coral_03_montipora_plate_left') {
+        node.geometry = layerMontipora(node.geometry)
+        ownedGeometry.push(node.geometry)
+      }
+      if ('dimensions_three' in entry && REEF_FRESH_BRANCH_CORAL_IDS.has(entry.id)) {
+        node.geometry = shapeBranchCrown(node.geometry, Math.sign(px), entry.dimensions_three[1])
+        ownedGeometry.push(node.geometry)
+      }
       if (motion.type === 'tentacle_sway' && node.geometry.hasAttribute('uv1')) {
         node.geometry = shapeTentacles(node.geometry, torch)
         ownedGeometry.push(node.geometry)
@@ -782,6 +791,16 @@ export function assembleReefFreshScene(options: {
     })
 
     coralRoot.add(coralClone.root)
+    if (entry.id === 'coral_19_zoanthids_farleftmid' || entry.id === 'coral_09_zoanthids_leftarchshoulder') {
+      for (const [i, patch] of patches.entries()) {
+        if ((i % 2 === 0) !== (entry.id === 'coral_09_zoanthids_leftarchshoulder')) continue
+        patch.add(coralClone.root.clone())
+        reefGroup.add(patch)
+        mountedCorals.push({
+          socketName: patch.name, coralAssetId: entry.id, root: patch, materialControllers: [],
+        })
+      }
+    }
     reefGroup.add(coralRoot)
     mountedCorals.push({
       socketName: entry.id,

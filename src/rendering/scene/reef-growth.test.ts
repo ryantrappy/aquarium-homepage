@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { expect, it } from 'vitest'
 import { applyReefFreshCoralMotion, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
-import { shapeTentacles } from './reef-growth'
+import { shapeBranchCrown, shapeTentacles } from './reef-growth'
 
 it.each([true, false])('reshapes a planted strand and preserves phase and the supplied asset (torch %s)', torch => {
   const src = new THREE.PlaneGeometry(0.01, 0.2, 1, 3)
@@ -67,4 +67,22 @@ it.each([3, 13])('expands the actual Max strand rings and orients them outward f
   }
   expect(signedRadius(source)).toBeLessThan(0)
   expect(signedRadius(grown)).toBeGreaterThan(Math.abs(signedRadius(source)))
+})
+
+it('extends each upper crown outward without relocating the basal attachment', () => {
+  const source = new THREE.BoxGeometry(0.6, 1, 0.3).translate(0, 0.5, 0)
+  const left = shapeBranchCrown(source, -1, 1)
+  const right = shapeBranchCrown(source, 1, 1)
+  const p = source.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    const a = left.getAttribute('position')
+    const b = right.getAttribute('position')
+    if (p.getY(i) === 0) {
+      expect(a.getY(i)).toBe(0)
+      expect(b.getX(i)).toBe(p.getX(i))
+    } else {
+      expect(a.getX(i)).toBeLessThan(p.getX(i))
+      expect(b.getX(i)).toBeGreaterThan(p.getX(i))
+    }
+  }
 })
