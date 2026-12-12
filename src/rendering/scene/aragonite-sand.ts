@@ -611,7 +611,7 @@ float crestHighlight = smoothstep(0.58, 0.88, rippleWave) * 0.08;
 float detritusMask = clamp((1.0 - smoothstep(0.70, 1.60, rockContactRadius)) * 0.52 + troughMask, 0.0, 0.70);
 vec3 warmDetritus = vec3(0.60, 0.62, 0.64);
 diffuseColor.rgb = mix(diffuseColor.rgb, warmDetritus, detritusMask);
-vec3 underwaterSandGrade = mix(vec3(0.56, 0.68, 0.84), vec3(0.76, 0.80, 0.84), smoothstep(0.20, 0.85, rippleWave));
+vec3 underwaterSandGrade = mix(vec3(0.46, 0.55, 0.93), vec3(0.84, 0.78, 0.84), smoothstep(0.20, 0.85, rippleWave));
 diffuseColor.rgb *= underwaterSandGrade * (1.0 + crestHighlight * 1.4);
 
 ${customContacts ? '' : `// Deep under-arch & cave-mouth contact shadow pockets framing the swim-through channels
@@ -637,6 +637,13 @@ diffuseColor.rgb *= rearWallContact;
 // the field reads flat white. Modulate luminance by the same macro signal
 // so broad warm patches (±10%, zero mean change) survive at any distance.
 diffuseColor.rgb *= 0.90 + 0.20 * sandMacroBlend;
+// A coarse, rotated pass over the shell flakes survives minification at
+// grazing angles. Keep the same grain size at either texture resolution.
+#ifdef USE_MAP
+vec2 gritUv = rot37 * (vSandWorldPos.xz * vec2(118.0, 56.0)) / float(textureSize(map, 0).x);
+vec3 grit = texture2D(map, gritUv).rgb;
+diffuseColor.rgb *= clamp(1.0 + (grit - vec3(0.76, 0.71, 0.62)) * 1.40, 0.60, 1.23);
+#endif
 diffuseColor.rgb *= rockContactAo;
 ${customContacts ? '' : `
 // Preserve the existing broad ambient shadow beneath the legacy center arch.

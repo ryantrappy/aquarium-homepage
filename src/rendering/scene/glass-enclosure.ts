@@ -62,7 +62,7 @@ function clearPaneMaterial(): THREE.ShaderMaterial {
       varying vec3 vPaneNormal;
       void main() {
         float grazing = 1.0 - abs(dot(normalize(cameraPosition - vPaneWorld), normalize(vPaneNormal)));
-        float edgeDistance = min(min(vPaneUv.x, 1.0 - vPaneUv.x), min(vPaneUv.y, 1.0 - vPaneUv.y));
+        float edgeDistance = min(min(vPaneUv.x, 1.0 - vPaneUv.x), vPaneUv.y);
         float edge = 1.0 - smoothstep(0.0, 0.018, edgeDistance);
         float bottomLip = 1.0 - smoothstep(0.0, 0.014, vPaneUv.y);
         float diagonal = exp(-pow((vPaneUv.x + vPaneUv.y * 0.75 - 1.05) / 0.045, 2.0))

@@ -187,18 +187,11 @@ export type ApplyCausticsOptions = {
   scaleA?: number
   /** World-space UV scale (UV per metre) of layer B; default from the optics config. */
   scaleB?: number
-  /** Maximum added direct diffuse; default from the optics config (0.35). */
+  /** Peak gain on directly lit albedo before depth, focus and shadow attenuation. */
   maxAdd?: number
-  /**
-   * Lower edge of the ridge smoothstep; default 0.35. Lowering it widens
-   * the visible ridge network on that material without raising the peak
-   * (the +0.35 cap is untouched): the sand uses 0.22 because it is both
-   * the deepest surface (the depth envelope gives it ×0.65 vs ×0.89 on
-   * the rock) and the brightest (the same absolute add is a smaller
-   * relative change), so its dapple reads faint at overview distance.
-   */
+  /** Lower edge of the ridge smoothstep. Lower values widen the ribbons. */
   threshold?: number
-  /** Inter-ridge shadow darkening factor (0..0.5); deepens cool troughs between bright caustic webs. */
+  /** Inter-ridge shadow darkening factor (0..1). */
   darkening?: number
   /**
    * Skinned meshes (AQ-70.6 AC #1: fish): hook the world position and normal

@@ -295,8 +295,8 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   scene.add(keyLight.target)
   keyLight.castShadow = true
   keyLight.shadow.mapSize.set(2048, 2048)
-  keyLight.shadow.radius = 1.6
-  keyLight.shadow.blurSamples = 5
+  keyLight.shadow.radius = 8
+  keyLight.shadow.blurSamples = 8
   keyLight.shadow.camera.near = 4.5
   keyLight.shadow.camera.far = 14.0
   keyLight.shadow.camera.left = -6.2
@@ -337,15 +337,13 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   const sandBed = createAragoniteSandBed(elevatedReefQuality ? { textureSize: 1024 } : undefined)
   applyEnvironmentMapIntensity(sandBed.group, ENVIRONMENT_MAP_INTENSITY.sand, environmentMap?.texture)
   const sand = sandBed.sandMesh
-  // Surface-driven lighting (AQ-96 / AQ-70.6): the sand threshold is
-  // re-tuned from the 0.22 visual-check workaround back toward the 0.35
-  // default (now `causticSandThreshold: 0.30` in the optics config) now
-  // that the wave-field focus term does the work of making the dapple
-  // strong — same +0.35 cap, same texture, no brighter peak.
+  // The floor sees the broad, high-contrast focus of the fixture. Keep
+  // both wave layers but spread the main cells farther across the bed.
   applyCaustics(sand.material as THREE.MeshStandardMaterial, caustics, {
     threshold: optics.causticSandThreshold,
-    maxAdd: 0.72,
-    darkening: 0.36,
+    scaleA: 0.32,
+    maxAdd: 2.25,
+    darkening: 0.66,
   })
   scene.add(sandBed.group)
 
@@ -373,13 +371,13 @@ float hNorm = clamp((vRearWorldPos.y + 2.8) / ${(WATER_SURFACE_Y + 2.8).toFixed(
 // Luminous sunlit reef water gradient: deep cobalt at sand base -> vibrant cerulean mid-water -> bright turquoise under surface LEDs
 vec3 cBottom = vec3(0.004, 0.024, 0.072);
 vec3 cMid = vec3(0.012, 0.088, 0.215);
-vec3 cTop = vec3(0.020, 0.145, 0.305);
+vec3 cTop = vec3(0.009, 0.067, 0.165);
 vec3 waterCol = mix(cBottom, cMid, smoothstep(0.0, 0.54, hNorm));
 waterCol = mix(waterCol, cTop, smoothstep(0.46, 1.0, hNorm));
 
 // Subtle aqua water-scatter window behind the central reef arch so the arch opening glows cleanly
 float archWindow = exp(-pow((vRearWorldPos.x - 0.15) / 2.3, 2.0) - pow((vRearWorldPos.y + 1.55) / 1.35, 2.0));
-waterCol += vec3(0.016, 0.088, 0.165) * archWindow;
+waterCol += vec3(0.018, 0.145, 0.264) * archWindow;
 
 // Natural lateral depth falloff toward the tank flanks so the central reef pops cleanly
 float sideFalloff = smoothstep(2.4, 9.6, abs(vRearWorldPos.x));
@@ -398,7 +396,9 @@ diffuseColor.rgb = waterCol;
 `,
     )
   }
-  const rear = new THREE.Mesh(new THREE.PlaneGeometry(12, 5.4), rearMaterial); rear.position.set(0, -0.1, -5.5); scene.add(rear)
+  const rear = new THREE.Mesh(new THREE.PlaneGeometry(16, WATER_SURFACE_Y + 2.8), rearMaterial)
+  rear.position.set(0, (WATER_SURFACE_Y - 2.8) / 2, -5.5)
+  scene.add(rear)
 
   // Restrained aquarium-scale depth haze (AQ-86 AC #1): one translucent
   // plane midway between the fish volume and the rear wall, deepening the
@@ -471,7 +471,7 @@ diffuseColor.rgb = waterCol;
       void main() {
         float depthFromTop = clamp((2.85 - vShaftWorldPos.y) / 5.6, 0.0, 1.0);
         float depthEnvelope = pow(1.0 - 0.78 * depthFromTop, 1.35);
-        float edgeFade = smoothstep(0.0, 0.06, vShaftUv.x) * smoothstep(1.0, 0.94, vShaftUv.x);
+        float edgeFade = smoothstep(0.0, 0.06, vShaftUv.x) * (1.0 - smoothstep(0.94, 1.0, vShaftUv.x));
         float shaft = 0.0;
 ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const reach = lightShaftBandReach(center)
@@ -491,7 +491,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         vec3 shaftViewDir = normalize(vShaftWorldPos - cameraPosition);
         float axisFade = 1.0 - smoothstep(0.75, 0.95, abs(dot(shaftViewDir, uSunDir)));
         float alpha = min(shaft, 1.15) * depthEnvelope * edgeFade * breakup * axisFade * uShaftAlpha;
-        gl_FragColor = vec4(vec3(0.36, 0.86, 1.12) * alpha * 1.35, alpha);
+        gl_FragColor = vec4(vec3(0.22, 0.79, 1.08) * alpha * 1.35, alpha);
       }`,
   })
   const shaftPlane = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), shaftMaterial)

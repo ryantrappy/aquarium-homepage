@@ -243,7 +243,7 @@ export function createWaterSurface(initialLayout: WaterSurfaceLayout) {
         float tirCoralWeight = rearMidCoralWeight * grazingCoralWeight;
         // Rippled TIR breaks coral reflections into organic shimmering pools over deep sapphire water.
         float coralRippleMask = smoothstep(-0.14, 0.18, totalSlope.y + max(focus, 0.0) * 0.20);
-        vec3 tirBase = mix(vec3(0.007, 0.052, 0.158), tirRadianceSource * 1.32, tirCoralWeight * (0.50 + 0.50 * coralRippleMask));
+        vec3 tirBase = mix(vec3(0.007, 0.052, 0.158), tirRadianceSource * 1.32, tirCoralWeight * (0.10 + 0.58 * coralRippleMask * coralRippleMask));
 
         // Trace the view ray back through the interface only when water-to-air
         // refraction is valid. Outside the tank is a dark indoor room lit only by
@@ -277,11 +277,11 @@ export function createWaterSurface(initialLayout: WaterSurfaceLayout) {
         vec3 ledDownDir = normalize(vec3(0.06, 0.96, 0.24));
         vec3 crestHalf = normalize(V + ledDownDir);
         float microCrest = max(dot(-N, crestHalf), 0.0);
-        float crispRippleRing = pow(smoothstep(0.18, 0.36, length(totalSlope) + max(focus, 0.0) * 0.14), 2.8) * ledFootprint;
+        float crispRippleRing = pow(smoothstep(0.06, 0.20, length(totalSlope) + max(focus, 0.0) * 0.19), 2.8) * ledFootprint;
         float pinpointSparkle = pow(microCrest, 48.0) * smoothstep(0.05, 0.24, length(ripSlope) * 1.85 + max(focus, 0.0) * 0.22) * ledFootprint;
         float actinicRim = pow(smoothstep(0.14, 0.30, totalSlope.y + length(ripSlope) * 1.4), 2.6) * (0.30 + 0.70 * ledFootprint);
         col += vec3(0.16, 0.30, 0.74) * actinicRim * 0.18;
-        col += vec3(0.60, 0.88, 1.08) * crispRippleRing * 0.32;
+        col += vec3(0.60, 0.88, 1.08) * crispRippleRing * 0.78;
         col += vec3(0.98, 1.00, 1.08) * pinpointSparkle * 1.45;
         float troughCrease = 1.0 - smoothstep(0.02, 0.22, abs(totalSlope.y + 0.07));
         col = mix(col, vec3(0.004, 0.026, 0.095), troughCrease * tirFactor * 0.42);
@@ -300,7 +300,7 @@ export function createWaterSurface(initialLayout: WaterSurfaceLayout) {
         float rearFade = rearBase * smoothstep(uBackZ + 0.15, uBackZ + 3.25, p.y);
         float sideFade = 1.0 - smoothstep(uHalfWidth - 0.12, uHalfWidth, abs(p.x));
         // Match the top of aquarium.ts's deep sapphire-marine rear-water backdrop gradient (cTop).
-        col = mix(vec3(0.016, 0.118, 0.255), col, rearFade);
+        col = mix(vec3(0.009, 0.067, 0.165), col, rearFade);
 
         float baseAlpha = mix(0.88, 0.82, transmissionWindow);
         float alpha = clamp(baseAlpha * rearFade * frontClip * sideFade + clippedFrontMeniscus * 0.88, 0.0, 0.95);

@@ -82,19 +82,12 @@ export type AquariumOpticsConfig = Readonly<{
    * `1 + surfaceFocusGain * focus`, so the sand dapple breathes with
    * the surface instead of scrolling on an independent clock. */
   surfaceFocusGain: number
-  /** Ridge smoothstep threshold for the sand caustic layer (AQ-70.12):
-   * re-tuned from the 0.22 visual-check workaround back toward the
-   * 0.35 default now that the focus term does the work; the +0.35 cap
-   * (causticMaxAdd) is untouched. */
+  /** Lower threshold broadens the illuminated ribbons at the substrate. */
   causticSandThreshold: number
   /** Raymarched shaft pass (AQ-98, High tier only): steps per pixel
    * along the view ray at `shaftRenderScale` resolution. */
   shaftRaymarchSteps: number
-  /** Peak additive alpha of the raymarched shaft pass (High tier).
-   * Higher than the shaft plane's 0.16 cap: the raymarch is
-   * depth-occluded light, not a flat overlay, so the same alpha reads
-   * weaker — look-dev (2026-11-11) set 0.28 so the columns read as
-   * volumetric shafts against the mid-water, not a faint haze. */
+  /** Upper limit for depth-integrated shaft radiance in the high tier. */
   shaftRaymarchAlpha: number
   /** Render scale of the raymarched shaft buffer (0.5 = half resolution;
    * shafts are low-frequency light, so half-res is visually lossless). */
@@ -164,9 +157,9 @@ export const DEFAULT_AQUARIUM_OPTICS_CONFIG: AquariumOpticsConfig = Object.freez
   surfaceY: WATER_SURFACE_Y,
   sunDirection: SUN_DIRECTION,
   surfaceFocusGain: 0.72,
-  causticSandThreshold: 0.24,
+  causticSandThreshold: 0.14,
   shaftRaymarchSteps: 16,
-  shaftRaymarchAlpha: 0.46,
+  shaftRaymarchAlpha: 0.24,
   shaftRenderScale: 0.5,
   shaftSoftClamp: 1.9,
 })

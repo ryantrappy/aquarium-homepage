@@ -301,7 +301,9 @@ export class RaymarchedShaftPass {
           float exitT = min(length(worldPos - uCameraPos), (-5.5 - uCameraPos.z) / rayZ);
           // Stop marching at the underside water surface plane so additive rays never wash out surface ripples/reflections.
           float surfaceHitT = rayDir.y > 0.001 ? (uSurfaceY - uCameraPos.y) / rayDir.y : 1e6;
-          bool hitsWaterSurface = surfaceHitT > entryT && surfaceHitT < exitT;
+          // Fade across the waterline instead of switching the entire column
+          // abruptly when the last depth sample crosses the surface.
+          float surfaceBlend = smoothstep(-1.35, 1.35, exitT - surfaceHitT);
           exitT = min(exitT, surfaceHitT);
           if (exitT <= entryT) { gl_FragColor = vec4(0.0); return; }
           float rayLen = exitT - entryT;
@@ -325,13 +327,13 @@ export class RaymarchedShaftPass {
             float curtainStriation = 0.45 + 0.55 * shaftValueNoise(vec2(surf.x * 4.8 + uTime * 0.06, p.y * 0.28));
             float rippleGate = smoothstep(-0.22, 0.68, focus) * curtainStriation;
             // Keep shafts emerging smoothly below the surface meniscus so the dark-room water ceiling stays crisp.
-            float belowSurfaceFade = smoothstep(uSurfaceY - 0.04, uSurfaceY - 0.72, p.y);
+            float belowSurfaceFade = smoothstep(0.04, 0.72, uSurfaceY - p.y);
             float depthFade = exp(-max(uSurfaceY - p.y, 0.0) * 0.26) * smoothstep(-2.35, 1.35, p.y) * belowSurfaceFade;
-            accum += beam * (0.28 + 0.72 * rippleGate) * depthFade * stepLen * 1.48;
+            accum += beam * (0.08 + 0.92 * rippleGate) * depthFade * stepLen * 0.85;
           }
-          float surfaceAtten = hitsWaterSurface ? smoothstep(entryT, entryT + 2.8, exitT) * 0.35 : 1.0;
-          float light = (1.0 - exp(-accum * uSoftClamp)) * axisFade * surfaceAtten * uAlpha * 1.18;
-          gl_FragColor = vec4(vec3(0.36, 0.86, 1.12) * light, light);
+          float surfaceAtten = mix(1.0, smoothstep(entryT, entryT + 2.8, exitT) * 0.35, surfaceBlend);
+          float light = (1.0 - exp(-accum * uSoftClamp)) * axisFade * surfaceAtten * uAlpha;
+          gl_FragColor = vec4(vec3(0.18, 0.72, 1.0) * light, light);
         }`,
     })
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shaftMaterial)

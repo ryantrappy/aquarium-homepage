@@ -346,10 +346,10 @@ describe('aquarium-scale underwater optics, restrained caustics, and suspended p
     expect(cfg.sunDirection).toEqual(SUN_DIRECTION)
     expect(cfg.sunDirection.y).toBeGreaterThan(0.8)
     expect(cfg.surfaceFocusGain).toBe(0.72)
-    expect(cfg.causticSandThreshold).toBe(0.24)
+    expect(cfg.causticSandThreshold).toBe(0.14)
     expect(cfg.causticMaxAdd).toBe(0.56)
     expect(cfg.shaftRaymarchSteps).toBe(16)
-    expect(cfg.shaftRaymarchAlpha).toBe(0.46)
+    expect(cfg.shaftRaymarchAlpha).toBe(0.24)
     expect(cfg.shaftRenderScale).toBe(0.5)
     expect(cfg.shaftSoftClamp).toBe(1.9)
     // Every existing default is untouched by the extension.

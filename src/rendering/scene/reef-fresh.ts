@@ -222,7 +222,7 @@ export function reefFreshContactFootprints(narrow: boolean): readonly RockFootpr
   const localFootprints = [
     { x: -1.28, z: 0.02, radiusX: 0.96, radiusZ: 0.56 },
     { x: 1.24, z: -0.04, radiusX: 0.94, radiusZ: 0.58 },
-    { x: 1.32, z: 0.56, radiusX: 0.34, radiusZ: 0.28 },
+    { x: 1.23, z: 0.56, radiusX: 0.30, radiusZ: 0.23 },
   ]
   return Object.freeze(localFootprints.map(fp => Object.freeze({
     x: origin.x + fp.x * scale,
@@ -420,13 +420,33 @@ function applyMaterialAnisotropy(mat: THREE.MeshStandardMaterial, anisotropy: nu
   }
 }
 
+// Object-space noise keeps small coralline patches continuous across UV seams.
+// Interpolate eight corners together and fade small pores before they alias.
+const ROCK_RELIEF_GLSL = `
+float reefStoneNoise(vec3 p) {
+  vec3 cell = floor(p);
+  vec3 f = smoothstep(vec3(0.0), vec3(1.0), fract(p));
+  vec4 corners = dot(cell, vec3(1.0, 57.0, 113.0)) + vec4(0.0, 1.0, 57.0, 58.0);
+  vec4 a = fract(corners * 0.1031);
+  vec4 b = fract((corners + 113.0) * 0.1031);
+  a *= a + 33.33;
+  b *= b + 33.33;
+  vec4 values = mix(fract(a * (a + a)), fract(b * (b + b)), f.z);
+  vec2 rows = mix(values.xz, values.yw, f.x);
+  return mix(rows.x, rows.y, f.y);
+}`
+
 export type ReefFreshGradingOptions = Readonly<{
   kind: 'rock' | 'coral'
   fluorescence?: number
   subsurfaceRim?: number
+  branchHeight?: number
 }>
 
 function coralGradingProfile(entry: ReefFreshCoralManifestEntry): ReefFreshGradingOptions {
+  if (REEF_FRESH_BRANCH_CORAL_IDS.has(entry.id)) {
+    return { kind: 'coral', fluorescence: 0.24, subsurfaceRim: 0.18, branchHeight: entry.dimensions_three[1] }
+  }
   switch (entry.motion.type) {
     case 'tentacle_sway':
       return { kind: 'coral', fluorescence: 0.24, subsurfaceRim: 0.30 }
@@ -456,6 +476,7 @@ export function applyReefFreshVisualGrading(
 ): void {
   if (material.userData.reefFreshGradeApplied) return
   const uniforms = {
+    uRfBranchHeight: { value: options.branchHeight ?? 0 },
     uRfFluorescence: { value: options.fluorescence ?? 0 },
     uRfSubsurfaceRim: { value: options.subsurfaceRim ?? 0 },
   }
@@ -464,22 +485,30 @@ export function applyReefFreshVisualGrading(
   material.onBeforeCompile = (shader, renderer) => {
     prevCompile.call(material, shader, renderer)
     Object.assign(shader.uniforms, uniforms)
-    shader.vertexShader = 'varying vec3 vRfWorldNormal;\n' + shader.vertexShader
+    shader.vertexShader = 'varying vec3 vRfLocal;\nvarying vec3 vRfWorldNormal;\n' + shader.vertexShader
     shader.vertexShader = shader.vertexShader.replace(
       '#include <defaultnormal_vertex>',
-      '#include <defaultnormal_vertex>\nvec3 rfWnRaw = transformDirectionByInverseViewMatrix(transformedNormal, viewMatrix);\nvRfWorldNormal = rfWnRaw / max(length(rfWnRaw), 1e-4);',
+      '#include <defaultnormal_vertex>\nvRfLocal = position;\nvec3 rfWnRaw = transformDirectionByInverseViewMatrix(transformedNormal, viewMatrix);\nvRfWorldNormal = rfWnRaw / max(length(rfWnRaw), 1e-4);',
     )
     shader.fragmentShader =
-      'uniform float uRfFluorescence;\nuniform float uRfSubsurfaceRim;\nvarying vec3 vRfWorldNormal;\n' +
+      'varying vec3 vRfLocal;\nuniform float uRfBranchHeight;\nuniform float uRfFluorescence;\nuniform float uRfSubsurfaceRim;\nvarying vec3 vRfWorldNormal;\n' +
       shader.fragmentShader
     if (options.kind === 'rock') {
+      shader.fragmentShader = ROCK_RELIEF_GLSL + shader.fragmentShader
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
 vec3 rfRockN = vRfWorldNormal / max(length(vRfWorldNormal), 1e-4);
 float rfRockUp = clamp(rfRockN.y, -1.0, 1.0);
-vec3 rfRockTint = mix(vec3(0.76, 0.74, 0.80), vec3(1.12, 1.08, 1.10), smoothstep(-0.35, 0.58, rfRockUp));
-diffuseColor.rgb = diffuseColor.rgb * rfRockTint;`,
+float reefPatch = reefStoneNoise(vRfLocal * 16.0);
+float reefFine = reefStoneNoise(vRfLocal * 68.0 + 7.7);
+float poreFade = 1.0 - smoothstep(0.5, 1.5, length(fwidth(vRfLocal * 122.0)));
+float pores = mix(0.5, reefStoneNoise(vRfLocal * 122.0), poreFade);
+float crust = smoothstep(0.36, 0.70, reefPatch * 0.64 + reefFine * 0.36);
+vec3 rfRockTint = mix(vec3(0.75, 0.70, 0.82), vec3(0.95, 0.89, 0.95), smoothstep(-0.35, 0.58, rfRockUp));
+rfRockTint *= mix(vec3(0.68, 0.72, 0.78), vec3(1.28, 0.65, 0.96), crust);
+float stoneRelief = 0.54 + 0.65 * reefFine + 0.44 * (pores - 0.5);
+diffuseColor.rgb *= rfRockTint * stoneRelief;`,
       )
     } else {
       shader.fragmentShader = shader.fragmentShader.replace(
@@ -490,7 +519,14 @@ float rfMaxC = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
 float rfMinC = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
 float rfChroma = clamp((rfMaxC - rfMinC) / max(rfMaxC, 0.05), 0.0, 1.0);
 float rfSunUp = smoothstep(-0.22, 0.58, rfWorldN.y);
-float rfFluoMask = smoothstep(0.22, 0.78, rfChroma) * (0.12 + 0.88 * rfSunUp);
+// Bright growing tips receive more overhead light than the shaded
+// stem. Use the authored local height so sway never slides the pigment.
+if (uRfBranchHeight > 0.0) {
+  float tip = smoothstep(0.52, 0.98, vRfLocal.y / uRfBranchHeight);
+  vec3 litTissue = diffuseColor.rgb * vec3(1.65, 1.75, 1.50) + vec3(0.09, 0.10, 0.18);
+  diffuseColor.rgb = mix(diffuseColor.rgb, litTissue, tip * (0.50 + 0.50 * rfSunUp));
+}
+float rfFluoMask = smoothstep(0.22, 0.78, rfChroma) * (0.28 + 0.72 * rfSunUp);
 totalEmissiveRadiance += diffuseColor.rgb * (uRfFluorescence * rfFluoMask);
 if (uRfSubsurfaceRim > 0.001) {
   vec3 rfV = vViewPosition / max(length(vViewPosition), 1e-4);
@@ -503,7 +539,7 @@ if (uRfSubsurfaceRim > 0.001) {
     }
   }
   material.customProgramCacheKey = () =>
-    `${typeof prevKey === 'function' ? prevKey.call(material) : 'default'}:reef-fresh-grade-${options.kind}-v1`
+    `${typeof prevKey === 'function' ? prevKey.call(material) : 'default'}:reef-fresh-grade-${options.kind}-v2`
   material.userData.reefFreshGradeApplied = true
   material.needsUpdate = true
 }
@@ -598,7 +634,7 @@ export function assembleReefFreshScene(options: {
       // The narrow tank has the same sand depth but a much smaller shell.
       const sandY = evaluateAragoniteSandWorldY(layout.origin.x + px * layout.scale,
         layout.origin.z + pz * layout.scale, narrow, reefFreshContactFootprints(narrow))
-      py = (sandY - layout.origin.y) / layout.scale - 0.078
+      py = (sandY - layout.origin.y) / layout.scale - 0.091
     }
     coralRoot.position.set(px, py + (MOUNT_LIFT[entry.id] ?? 0), pz)
     coralRoot.scale.setScalar(COLONY_SCALE[entry.id] ?? 1)

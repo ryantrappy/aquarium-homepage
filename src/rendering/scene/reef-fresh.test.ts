@@ -17,6 +17,7 @@ import {
   REEF_FRESH_RUBBLE_URL,
   REEF_FRESH_WIDE_LAYOUT,
   applyReefFreshCoralMotion,
+  applyReefFreshVisualGrading,
   assembleReefFreshScene,
   reefFreshAssetUrls,
   reefFreshLocalToWorld,
@@ -149,6 +150,20 @@ describe('reef-fresh web-runtime assets and integration', () => {
     expect(reefFreshTerraceY(1.90, 0.185)).toBe(0.185)
     expect(reefFreshTerraceY(-1.25, 0.69)).toBeGreaterThan(reefFreshTerraceY(1.22, 0.47))
     expect(reefFreshTerraceY(0, 0.40)).toBeGreaterThan(0.54)
+  })
+
+  it('keeps rock detail and branch highlights attached to the mesh across shader compilation', () => {
+    for (const kind of ['rock', 'coral'] as const) {
+      const material = new THREE.MeshStandardMaterial()
+      applyReefFreshVisualGrading(material, { kind, branchHeight: kind === 'coral' ? 0.62 : undefined })
+      const shader = { ...THREE.ShaderLib.standard, uniforms: {} } as Parameters<typeof material.onBeforeCompile>[0]
+      material.onBeforeCompile(shader, {} as THREE.WebGLRenderer)
+      expect(shader.vertexShader).toContain('vRfLocal = position')
+      expect(shader.uniforms.uRfBranchHeight.value).toBe(kind === 'rock' ? 0 : 0.62)
+      expect(shader.fragmentShader.includes('reefStoneNoise')).toBe(kind === 'rock')
+      expect(shader.fragmentShader.includes('vRfLocal.y / uRfBranchHeight')).toBe(kind === 'coral')
+      material.dispose()
+    }
   })
 
   it('records GPU sway bounds and mounts Coral_14 as a clownfish host anemone', () => {
