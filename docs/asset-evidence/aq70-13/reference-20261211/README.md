@@ -4,7 +4,7 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-70.13, AQ-70.6, AQ-103, AQ-74
+Backlog: AQ-70.13, AQ-70.6, AQ-103, AQ-74, AQ-109
 Owner: @root
 Updated: 2026-12-11
 Upstream: docs/photorealism-reference.md, docs/requirements.md
@@ -16,7 +16,7 @@ Downstream: src/rendering/scene/reef-fresh.ts, src/rendering/scene/aquarium.ts
 > - **Category** Evidence
 > - **Status** Active
 > - **Authority** Evidentiary
-> - **Backlog Reference** AQ-70.13, AQ-70.6, AQ-103, AQ-74
+> - **Backlog Reference** AQ-70.13, AQ-70.6, AQ-103, AQ-74, AQ-109
 > - **Summary** Comparison with the upper aquarium panel of the [project guide](../../../more-realistic-reef-guide.png).
 
 ## What changed
@@ -50,3 +50,13 @@ The eye has a separate bright reflection and dark pupil. The gill line sits behi
 | --- | --- |
 | ![Laptop eye and cheek](blue1440.jpg) | ![Laptop second pose](blue-later1440.jpg) |
 | ![Phone eye and cheek](blue402.jpg) | ![Phone second pose](blue-later402.jpg) |
+
+## Sand residents
+
+A separate temporary configuration assigned one service to each species. The four models resolved on the sand at 1440×900. They are small at this scale. The close views show the snail and emerald crab at the left front, with the hermit and cleaner shrimp on the right. The test used the same seed and time as the overview and left the personal configuration untouched.
+
+![Four residents at the sand edge](inverts.jpg)
+
+| Banded trochus snail and emerald crab | Scarlet hermit and cleaner shrimp |
+| --- | --- |
+| ![Left residents](invert0.jpg) | ![Right residents](invert1.jpg) |

@@ -1,13 +1,15 @@
 ---
 id: AQ-109
 title: 'Add snails, crabs and shrimp as selectable species'
-status: In Progress
+status: Done
 assignee:
-  - '@Sol'
+  - '@root'
 created_date: '2026-11-18 04:36'
-updated_date: '2026-12-03 22:17'
+updated_date: '2026-12-12 04:40'
 labels: []
 dependencies: []
+references:
+  - docs/asset-evidence/aq70-13/reference-20261211/README.md
 priority: '22'
 ordinal: 146000
 ---
@@ -25,7 +27,7 @@ Phase 1 builds, inspects via Blender MCP, persists, syncs, and generates studio 
 - [x] #1 Author 4 original rigged & animated invertebrate GLBs (banded-trochus-snail, scarlet-reef-hermit-crab, emerald-mithrax-crab, scarlet-skunk-cleaner-shrimp) in Blender 5.2.3 LTS with Cycles PBR materials, substrate grounding, and multi-angle + animation inspection via Blender MCP.
 - [x] #2 Persist packed .blend sources + PNG textures, export overrides, sync via sync-blender-override.mjs --invertebrate into src/rendering/assets/invertebrates/manifest.json, generate 600x400 WebP thumbnails in public/fish/, document zsh provenance in ASSET_NOTICES.md, and pass unit/contract/typecheck/build verification.
 - [x] #3 Integrate the 4 invertebrate species into the selectable species catalog, benthic reef locomotion/scale system, and service picker UI (Phase 2).
-- [ ] #4 Pass full test suite, typecheck, build, and 1440x900 visual review by Root before marking Done.
+- [x] #4 Pass full test suite, typecheck, build, and 1440x900 visual review by Root before marking Done.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -35,6 +37,8 @@ Phase 1 builds, inspects via Blender MCP, persists, syncs, and generates studio 
 2. Author 4 original rigged & animated invertebrate builders in src/rendering/modeling/, run via Blender MCP, inspect multi-angle rendered views and animation frames, save packed .blend + textures, export overrides, sync to src/rendering/assets/invertebrates/, and render 600x400 transparent WebP thumbnails to public/fish/.
 3. Add src/rendering/assets/invertebrate-assets.test.ts, README.md, and ASSET_NOTICES.md provenance.
 4. Run targeted vitest suites, check-reef-asset-manifests.mjs, typecheck, and build; record evidence on AQ-109 (check AC #1 and AC #2, leave Done/AC #3-4 for Phase 2 & Root) and commit scoped files.
+
+Root will review the current reef in an isolated local browser. Verify the remaining acceptance checks against captured frames and tests, retaining any unsupported claim as pending.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -59,4 +63,12 @@ Phase 1 builds, inspects via Blender MCP, persists, syncs, and generates studio 
 - Updated documentation and provenance (`docs/fish-scale-reference.md`, `docs/reef-fish-roster.md`, `docs/fish-assets.md`, `docs/fish-art-provenance.json`) and tests (`fish.test.ts`, `fish-scale.test.ts`, `fish-spawn.test.ts`, `fish-body-flex.test.ts`, `aragonite-sand.test.ts`, `ServiceManager.test.tsx`).
 - Verified after final edits: `npx vitest run` (**80/80 test files passed, 1003/1003 tests passed**), `node scripts/check-reef-asset-manifests.mjs` (32 files verified), `npm run typecheck` (18 scripts checked), and `npm run build` (client + SSR + Nitro) all exited 0.
 - AC #4 and Root 1440x900 live visual review remain pending; `AQ-109` stays `In Progress`.
+
+Root verified 1440x900 default and four individual close views with an isolated four-service configuration. The snail, hermit, emerald crab and shrimp loaded on the foreground substrate with no missing assets or unresolved links. Small at full scale but identifiable in close views. All 1,133 tests passed in isolation, typecheck and production build passed.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Verified all four selectable invertebrates in the running reef and retained the overview and two paired close views.
+<!-- SECTION:FINAL_SUMMARY:END -->
