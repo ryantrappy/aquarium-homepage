@@ -4,7 +4,7 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-134, AQ-135, AQ-136, AQ-137, AQ-138, AQ-139, AQ-140, AQ-141, AQ-142
+Backlog: AQ-134, AQ-135, AQ-136, AQ-137, AQ-138, AQ-139, AQ-140, AQ-141, AQ-142, AQ-143
 Owner: @root
 Updated: 2026-12-13
 Upstream: docs/requirements.md, docs/photorealism-reference.md
@@ -71,3 +71,9 @@ The final production build, typecheck, 21 script checks and all 1,181 tests pass
 [Compare the wrasse, angelfish and anthias](width.png). In Max at 1440×900, a test harness held previews head-on while delaying the three GLBs. To reproduce the earlier behavior the harness omitted the X reset in its browser response. The three service fish and three anthias schoolmates all inherited 0.28 in that run. They all loaded at 1 with the reset. The camera followed side, 35°, front and rear poses at the same clip time and location.
 
 The supplied bodies have distinct full-width profiles. Maximum body widths excluding separate pectorals were about 15%, 17% and 16% of model length respectively. The narrow heads in the first column came from the preview. Kept those original proportions and extended the lifecycle test to each species, including signed oblique previews. All 63 lifecycle checks and typecheck passed.
+
+## Clownfish fin attachment · AQ-143
+
+[Compare the stroke from the side and front](clownfish-fins.png). Both runs use the restored body width. With the supplied clip alone, the left pectoral tip crossed the centerline at 0.25 seconds. Its bone pivot is near the snout. The corrected stroke rotates about the membrane attachment on each flank and bounds the inward sweep even during steering.
+
+The regression sampled both free edges of the shipped skin in the parent joint frame at 60 Hz for two seconds each of straight swimming and full turns in both directions. The edges remained more than 0.22 model units from the centerline on their own side. Typecheck and 80 focused checks passed. In a separate 12.2-second live Max recording, the fish turned both ways within 0.26 world units of the host across 733 sampled frames. No Blender or GLB edits.

@@ -78,6 +78,7 @@ import { consumeFrameSteps, createFrameClock, SIMULATION_STEP_SECONDS, suspendFr
 import { handleArtworkTextureFailure, nearestVisibleIntersection, readArtworkAlpha, type SpriteMasks } from './alpha-picking'
 import { applyFishLinkVisibility, isLabelSampleExposed } from './fish-link-focus'
 import { projectFishBodyBounds, projectFishLinkBounds } from './fish-link-projection'
+import { bindPectoralStroke } from './fish-pectoral'
 import { createFishClipPlayer, type FishClipPlayer } from './fish-animation'
 import { bindFishFlexToModel, updateFishFlex, type FishFlexBinding } from './fish-flex-material'
 import { reconcileFishInhabitants, refreshFishLink } from './fish-inhabitants'
@@ -1464,9 +1465,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const initialClipTime = lookDevConfig
           ? (clip.duration > 0 ? lookDevTimeSeconds % clip.duration : 0)
           : (seedForId(item.service.id) % 1500) / 1000
+        const rig = !caveResident && !isInvertebrateSpecies(item.service.fishId)
+          ? bindFishTurningRig(model, item.service.fishId) : undefined
+        if (rig) rig.pectoralStroke = bindPectoralStroke(item.service.fishId, rig.pectoralLeft, rig.pectoralRight)
         item.clipPlayer = createFishClipPlayer(model, clip, initialClipTime)
-        if (!caveResident && !isInvertebrateSpecies(item.service.fishId)) {
-          item.turningRig = bindFishTurningRig(model, item.service.fishId)
+        if (rig) {
+          item.turningRig = rig
+          rig.pectoralStroke?.seek(lookDevConfig ? lookDevTimeSeconds : initialClipTime)
           try {
             const flexSeed = lookDevConfig ? `${lookDevConfig.seed}:${item.service.id}` : item.service.id
             item.flex = bindFishFlexToModel(model, item.service.fishId, seedForId(flexSeed))
@@ -2062,7 +2067,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
             }, animationDt, reducedMotion)
           }
         }
-        if (animateThisStep && item.turningRig) applyFishTurningRigOverlay(item.turningRig, item.motion.turnKinematics, stopped)
+        if (animateThisStep && item.turningRig) applyFishTurningRigOverlay(item.turningRig, item.motion.turnKinematics, stopped, animationDt)
         }
       })
     }
@@ -2539,6 +2544,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         lookDevTimeSeconds = timeSeconds
         for (const item of [...fish, ...schoolmates]) {
           item.clipPlayer?.seek(timeSeconds)
+          item.turningRig?.pectoralStroke?.seek(timeSeconds)
           item.flex?.seek(timeSeconds)
         }
         lookDevReady = false

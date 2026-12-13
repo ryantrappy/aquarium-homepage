@@ -573,3 +573,5 @@ Root resume review 2026-12-13. Reviewed retained entries. Previous dispositions 
 Root resume review 2026-12-13. Reviewed retained entries. Previous dispositions and laptop-only policy stand. Added the clownfish pectoral clipping report to pending work.
 
 Root review 2026-12-13. AQ-142 actioned. Verified the shared preview fix on the wrasse, flame angelfish and lyretail. Added regression cases and retained original body proportions.
+
+Root review 2026-12-13. AQ-143 actioned. Recentered the clownfish stroke at the membrane attachment, retained steering and limited the inward sweep.
