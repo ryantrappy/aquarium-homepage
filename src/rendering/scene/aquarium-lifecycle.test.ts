@@ -1230,16 +1230,22 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     const fish = state.created.slice().reverse().find(fish => fish.id === 'capture')!
     const startPosition = { ...fish.position }
     const startBone = meshFor('capture').skeleton.bones[0]!.quaternion.clone()
-    expect(fish.yaw).toBeCloseTo(Math.PI / 2)
+    const swimYaw = fish.yaw
+    expect(rootFor('capture').rotation.y).toBeCloseTo(Math.PI / 2)
+    expect(ready.inhabitants[0].yaw).toBeCloseTo(Math.PI / 2)
     advance()
     expect(fish.position).toEqual(startPosition)
-    expect(fish.yaw).toBeCloseTo(Math.PI / 2)
+    expect(fish.yaw).toBe(swimYaw)
+    expect(rootFor('capture').rotation.y).toBeCloseTo(Math.PI / 2)
 
     expect(bridge.setTime(0.6)).toBe(true)
     expect(bridge.state().ready).toBe(true)
     expect(bridge.state().timing.rafInterval).toBeNull()
     expect(meshFor('capture').skeleton.bones[0]!.quaternion.angleTo(startBone)).toBeGreaterThan(0.01)
     const fishMacro = controller.getCameraZoom()
+    expect(bridge.setPreset('full-scene').inhabitants[0].yaw).toBe(swimYaw)
+    bridge.renderFrozen()
+    expect(rootFor('capture').rotation.y).toBeCloseTo(swimYaw)
     expect(bridge.setPreset('coral-macro').preset).toBe('coral-macro')
     expect(controller.getCameraZoom().targetX).not.toBe(fishMacro.targetX)
     expect(bridge.state().timing.rafInterval).toBeNull()

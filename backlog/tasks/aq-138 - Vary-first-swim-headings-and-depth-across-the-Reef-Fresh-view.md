@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@root'
 created_date: '2026-12-13 15:31'
-updated_date: '2026-12-13 15:33'
+updated_date: '2026-12-13 15:37'
 labels:
   - rendering
   - photorealism
@@ -37,6 +37,8 @@ Trace the frozen pose override, integrate seeded headings and depth preferences,
 
 <!-- SECTION:NOTES:BEGIN -->
 Root review. Max showed three rightward and two leftward headings. A camera round trip preserved all five poses. Live controls, typecheck and 133 focused tests passed.
+
+Full suite follow-up. A lifecycle assertion still required the old fixed heading in simulation state. Verified the actual root rotation and reported heading in macro, preserved swim heading through an advance and restored that heading in the wide view. All 58 lifecycle checks passed.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

@@ -557,3 +557,5 @@ Root review 2026-12-13. AQ-136 actioned. Verified six Acropora crowns and checke
 Root review 2026-12-13. AQ-137 actioned. Verified the torch at 0.25 and 2.75 seconds and rebuilt visibility. Typecheck and 21 reef tests passed, including Pause and reduced motion.
 
 Root review 2026-12-13. AQ-138 actioned. Max showed three rightward and two leftward headings. A camera round trip preserved all five poses. Live controls, typecheck and 133 focused tests passed.
+
+Root review 2026-12-13. AQ-138 test follow-up actioned. All 58 lifecycle tests passed with separate checks for the displayed profile and preserved swimmer heading.
