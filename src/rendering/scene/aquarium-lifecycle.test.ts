@@ -1526,6 +1526,9 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(status).toHaveBeenLastCalledWith('ready'); expect(pending.texture.dispose).toHaveBeenCalledTimes(1)
   })
   it.each([
+    { id: 'wrasse', species: 'mccoskers-flasher-wrasse', yaw: Math.PI, previewWidth: 0.28, paused: false },
+    { id: 'angel', species: 'flame-angelfish', yaw: Math.PI / 6, previewWidth: 0.64, paused: true },
+    { id: 'anthias', species: 'lyretail-anthias', yaw: -Math.PI / 6, previewWidth: -0.64, paused: false },
     { id: 'goby', species: 'yellow-watchman-goby', yaw: 0, previewWidth: 0.28, paused: true },
     { id: 'clown', species: 'ocellaris-clownfish', yaw: -Math.PI / 2, previewWidth: -1, paused: false },
   ])('discards the signed preview width on the loaded $species through a turn', async ({ id, species, yaw, previewWidth, paused }) => {

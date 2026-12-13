@@ -4,7 +4,7 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-134, AQ-135, AQ-136, AQ-137, AQ-138, AQ-139, AQ-140, AQ-141
+Backlog: AQ-134, AQ-135, AQ-136, AQ-137, AQ-138, AQ-139, AQ-140, AQ-141, AQ-142
 Owner: @root
 Updated: 2026-12-13
 Upstream: docs/requirements.md, docs/photorealism-reference.md
@@ -65,3 +65,9 @@ The lifecycle regression forces the paused preview to face the viewer, then chec
 For a separate live check, the fourth and fifth example fish were the clownfish and goby. The harness delayed their GLB responses, sampled 1,004 animation frames and left the swim routes and headings under simulation control. All three root scale components stayed at 1 throughout. Across 709 samples within 0.36 units of the host, the clownfish turned to within one degree of both the forward and rear headings. Five links remained present.
 
 The final production build, typecheck, 21 script checks and all 1,181 tests passed. On the production build the two fish loaded with working links, Pause and reduced motion held a stable frame, Resume restored motion and both dialogs opened. No source geometry or Blender files changed.
+
+## Three more fish through turns · AQ-142
+
+[Compare the wrasse, angelfish and anthias](width.png). In Max at 1440×900, a test harness held previews head-on while delaying the three GLBs. To reproduce the earlier behavior the harness omitted the X reset in its browser response. The three service fish and three anthias schoolmates all inherited 0.28 in that run. They all loaded at 1 with the reset. The camera followed side, 35°, front and rear poses at the same clip time and location.
+
+The supplied bodies have distinct full-width profiles. Maximum body widths excluding separate pectorals were about 15%, 17% and 16% of model length respectively. The narrow heads in the first column came from the preview. Kept those original proportions and extended the lifecycle test to each species, including signed oblique previews. All 63 lifecycle checks and typecheck passed.

@@ -567,3 +567,9 @@ Root resume review 2026-12-13. Reviewed retained entries. Earlier dispositions s
 Root review 2026-12-13. AQ-140 actioned. The live goby retained only 28% width after a head-on preview. Restore unit X on the shared root when the model loads. Four Max views, typecheck and 89 focused checks passed.
 
 Root review 2026-12-13. AQ-141 actioned. The clownfish retained unit scale through 709 observed frames at the host. Mirrored preview and turn coverage, typecheck, 1,181 tests, production build and controls passed. Blender sources unchanged.
+
+Root resume review 2026-12-13. Reviewed retained entries. Previous dispositions stand. AQ-140 and AQ-141 are actioned. Laptop-only Max review, local verification and source preservation remain current policy. Width checks on the wrasse, flame angelfish and lyretail, cardinalfish fins and hammer coral tissue are pending.
+
+Root resume review 2026-12-13. Reviewed retained entries. Previous dispositions and laptop-only policy stand. Added the clownfish pectoral clipping report to pending work.
+
+Root review 2026-12-13. AQ-142 actioned. Verified the shared preview fix on the wrasse, flame angelfish and lyretail. Added regression cases and retained original body proportions.
