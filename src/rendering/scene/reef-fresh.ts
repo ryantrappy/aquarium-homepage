@@ -504,8 +504,8 @@ function coralGradingProfile(entry: ReefFreshCoralManifestEntry): ReefFreshGradi
  * (chained cleanly before caustics):
  * - Corals: actinic royal-blue fluorescence driven by natural pigment chroma + gentle
  *   backlit Fresnel subsurface translucency on fleshy LPS, tentacles, and clam mantle.
- * - Live rock: deeper burgundy-indigo crevice shadow contrast so upper coralline plates
- *   pop against shadowed overhangs instead of reading flat mauve.
+ * - Live rock and rubble share a limestone palette with patchy coralline algae.
+ *   Retain the source texture detail under the blue tank lighting.
  */
 export function applyReefFreshVisualGrading(
   material: THREE.MeshStandardMaterial,
@@ -559,15 +559,32 @@ vec3 stone = vec3(0.50, 0.85, 0.5);
         + texture2D(uRfStone, uvw.xz + vec2(0.35, 0.13)).rgb * w.y
         + texture2D(uRfStone, uvw.xy + vec2(0.57, 0.42)).rgb * w.z;
 #endif
-float crust = smoothstep(0.44, 0.62, fold * 0.31 + reefPatch * 0.42 + reefFine * 0.17 + stone.r * 0.10);
+float crust = smoothstep(0.603, 0.72, fold * 0.31 + reefPatch * 0.42 + reefFine * 0.17 + stone.r * 0.10);
 float pits = 1.0 - smoothstep(0.26, 0.46, reefFine * 0.55 + pores * 0.30 + stone.r * 0.15);
 float ledge = smoothstep(-0.25, 0.65, rfRockUp);
-vec3 carbonate = mix(vec3(0.72, 0.83, 0.94), vec3(1.08, 1.04, 0.93), ledge);
-vec3 coralline = mix(vec3(0.63, 0.38, 0.65), vec3(1.44, 0.48, 0.83), reefPatch);
+// Use the baked albedo for surface detail only. Its magenta pigment would
+// otherwise bleed through every mineral layer, particularly under blue LEDs.
+float stoneValue = dot(diffuseColor.rgb, vec3(0.32, 0.48, 0.20));
+float strata = reefStoneNoise(stoneP * vec3(2.4, 4.3, 2.9) + 2.7);
+float mineral = 0.53 * strata + 0.28 * reefPatch + 0.19 * reefFine;
+vec3 umber = vec3(1.18, 0.58, 0.33);
+vec3 ochre = vec3(2.22, 1.31, 0.55);
+vec3 taupe = vec3(1.24, 1.04, 0.83);
+vec3 carbonate = mix(umber, ochre, smoothstep(0.34, 0.62, mineral));
+carbonate = mix(carbonate, taupe, smoothstep(0.43, 0.73, fold * 0.6 + reefFine * 0.4));
+float exposed = smoothstep(0.58, 0.82, 0.45 * mineral + 0.35 * stone.r + 0.20 * ledge);
+carbonate = mix(carbonate, vec3(2.09, 1.85, 1.49), exposed);
+vec3 coralline = mix(vec3(1.13, 0.42, 0.48), vec3(1.85, 0.61, 0.77), reefPatch);
 float relief = mix(0.54, 1.32, smoothstep(0.20, 0.76, stone.r)) * (0.48 + 0.60 * stone.g);
 float stoneHeight = 0.029 * stone.b + 0.009 * reefFine + 0.007 * crust - 0.010 * pits;
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.30, 0.49, 0.21))), 0.53 * (1.0 - crust));
-diffuseColor.rgb *= mix(carbonate, coralline, crust) * relief * (1.0 - 0.59 * pits);`,
+diffuseColor.rgb = mix(carbonate, coralline, crust) * (0.022 + 0.90 * stoneValue) * relief * (1.0 - 0.59 * pits);`,
+      )
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <lights_fragment_end>',
+        `// Warm return from the sand on the side walls. Apply before the
+// visibility field and material AO so deep recesses stay shaded.
+reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.32, 0.205, 0.12) * (1.0 - 0.80 * ledge);
+#include <lights_fragment_end>`,
       )
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <normal_fragment_maps>',
@@ -612,7 +629,7 @@ if (uRfSubsurfaceRim > 0.001) {
     }
   }
   material.customProgramCacheKey = () =>
-    `${typeof prevKey === 'function' ? prevKey.call(material) : 'default'}:reef-fresh-grade-${options.kind}-${Boolean(options.stoneMap)}-v3`
+    `${typeof prevKey === 'function' ? prevKey.call(material) : 'default'}:reef-fresh-grade-${options.kind}-${Boolean(options.stoneMap)}-v4`
   material.userData.reefFreshGradeApplied = true
   material.needsUpdate = true
 }

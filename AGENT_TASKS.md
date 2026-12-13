@@ -4,7 +4,7 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
 Updated: 2026-12-12
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
@@ -17,6 +17,12 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Reef realism branch — 2026-12-12
+
+`codex/reef-realism` builds on `perf/reef-rendering` at `e1d761b`. AQ-125 through AQ-131 cover baked reef visibility, porous limestone, tentacles, layered colonies, water lighting, fish scale and the final brown live rock palette. See the [matched review and reproduction steps](docs/asset-evidence/reef-realism-20261212/README.md) before judging the color or changing geometry. Regenerate the visibility grid after assembly changes. Blender sources remain unchanged.
+
+Local verification passed 1,155 tests, typecheck, production build and the 1440 × 900 Max and Standard review. Continue AQ-70.3 and AQ-76 profiling from the updated geometry. The static captures establish no frame rate gain. Keep deployment with the user.
 
 ## Performance branch — 2026-12-12
 

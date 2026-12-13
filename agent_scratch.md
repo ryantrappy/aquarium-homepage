@@ -393,3 +393,5 @@ Root review 2026-12-12. AQ-129 actioned. Max shows broader light pools and filte
 Root review 2026-12-12. AQ-130 actioned. All species share 0.12 visible units per inch with original navigation margins and the moray head fixed at its cave. Max showed 13 fish and five links in the temporary school configuration. Standard links, Pause and dialogs worked. Typecheck, 217 focused tests and 162 checks after refining school spacing passed.
 
 Root review 2026-12-12. AQ-130 scale follow-up actioned. Historical and current tang collision checks passed. The modular shelter hides the cut rear of the eel. All 1,155 tests passed.
+
+Root review 2026-12-12. AQ-131 actioned. Rock and rubble retain textured relief with localized coralline patches. Arch sample changed from RGB (3, 10, 22) to (43, 33, 23) in Max and measured (44, 33, 23) in Standard. The sampled tang and sand were unchanged. All 1,155 tests, typecheck, build and Max browser controls passed.
