@@ -59,19 +59,74 @@ export function shapeTentacles(source: THREE.BufferGeometry, torch: boolean): TH
   return geometry
 }
 
+// Average the surface direction over the width of a twig. Retracting each
+// individual normal would turn the much smaller corallites inside out.
+// Trilinear scatter and gather give UV seams the same displacement and
+// keep adjacent branches independent without an all-pairs search.
+function branchDirections(source: THREE.BufferGeometry, height: number) {
+  const p = source.getAttribute('position'), n = source.getAttribute('normal')
+  const bounds = new THREE.Box3().setFromBufferAttribute(p as THREE.BufferAttribute)
+  const extent = bounds.getSize(new THREE.Vector3())
+  const cell = Math.max(0.012, height * 0.031, extent.length() / 96)
+  const width = 2 + Math.ceil(extent.x / cell)
+  const area = width * (2 + Math.ceil(extent.y / cell))
+  const grid = new Float32Array(area * (2 + Math.ceil(extent.z / cell)) * 4)
+  const result = new THREE.Vector3()
+  function sample(i: number, write: boolean) {
+    const x = (p.getX(i) - bounds.min.x) / cell
+    const y = (p.getY(i) - bounds.min.y) / cell
+    const z = (p.getZ(i) - bounds.min.z) / cell
+    const a = Math.floor(x), b = Math.floor(y), c = Math.floor(z)
+    const fx = x - a, fy = y - b, fz = z - c
+    result.set(0, 0, 0)
+    for (let k = 0; k < 8; k++) {
+      const j = 4 * (a + (k & 1) + width * (b + (k >> 1 & 1)) + area * (c + (k >> 2)))
+      const w = (k & 1 ? fx : 1 - fx) * (k & 2 ? fy : 1 - fy) * (k & 4 ? fz : 1 - fz)
+      if (write) {
+        grid[j] += w * n.getX(i)
+        grid[j + 1] += w * n.getY(i)
+        grid[j + 2] += w * n.getZ(i)
+        grid[j + 3] += w
+      } else if (grid[j + 3]) {
+        const s = w / grid[j + 3]
+        result.x += grid[j] * s
+        result.y += grid[j + 1] * s
+        result.z += grid[j + 2] * s
+      }
+    }
+    return result
+  }
+  for (let i = 0; i < p.count; i++) sample(i, true)
+  return (i: number) => sample(i, false)
+}
+
 // Lean the crowns away from the arch and vary extension across the canopy.
 // The basal fifth stays fixed at its authored attachment.
 export function shapeBranchCrown(source: THREE.BufferGeometry, side: number, height: number) {
   const geometry = source.clone()
   const p = geometry.getAttribute('position')
+  const direction = branchDirections(source, height)
+  const normal = source.getAttribute('normal'), color = geometry.getAttribute('color')
+  const n = new THREE.Vector3()
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
     const top = THREE.MathUtils.smoothstep(y / height, 0.20, 1)
+    if (!top) continue
     const lobe = Math.sin(11 * x + 6 * z + side) * Math.cos(8 * z - 1.6 * y)
+    const twig = Math.sin(34 * x - 19 * z + 12 * y) * Math.cos(27 * z + 13 * y)
+    const outward = direction(i)
+    const taper = top * (0.0028 + 0.007 * height) * (0.91 + 0.18 * twig)
     p.setXYZ(i,
-      x + top * height * (side * 0.074 + lobe * 0.046),
-      y + top * height * (0.105 + 0.102 * lobe - side * 0.06 * x),
-      z + top * height * 0.055 * Math.sin(8 * x + 4 * y))
+      x + top * height * (side * 0.074 + lobe * 0.046 + 0.016 * twig) - taper * outward.x,
+      y + top * height * (0.105 + 0.102 * lobe - side * 0.06 * x + 0.024 * twig) - taper * outward.y,
+      z + top * height * 0.055 * Math.sin(8 * x + 4 * y + 0.26 * twig) - taper * outward.z)
+    if (color) {
+      // Pick out raised cup rims where normals turn away from the stem.
+      n.fromBufferAttribute(normal, i)
+      const rim = THREE.MathUtils.smoothstep(1 - n.dot(outward.normalize()), 0.18, 0.83)
+      const lift = rim * (0.32 + 0.47 * top) * (0.72 + 0.28 * n.y)
+      color.setXYZ(i, color.getX(i) + lift * 0.39, color.getY(i) + lift * 0.34, color.getZ(i) + lift * 0.29)
+    }
   }
   geometry.computeVertexNormals()
   geometry.computeBoundingBox()

@@ -111,3 +111,15 @@ it('extends each upper crown outward without relocating the basal attachment', (
     }
   }
 })
+
+it('tapers a branch progressively without splitting its duplicated seam or moving its foot', () => {
+  const stem = new THREE.CylinderGeometry(0.016, 0.016, 0.55, 16, 10, true).translate(0, 0.275, 0)
+  const shaped = shapeBranchCrown(stem, 1, 0.55)
+  const p = shaped.getAttribute('position')
+  const vertex = (i: number) => new THREE.Vector3().fromBufferAttribute(p, i)
+  const width = (ring: number) => vertex(17 * ring).distanceTo(vertex(17 * ring + 8))
+  expect(width(0)).toBeLessThan(width(5))
+  expect(width(5)).toBeLessThan(width(10))
+  expect(width(10)).toBeCloseTo(0.032, 6)
+  for (let i = 0; i < p.count; i += 17) expect(vertex(i).distanceTo(vertex(i + 16))).toBeLessThan(1e-6)
+})

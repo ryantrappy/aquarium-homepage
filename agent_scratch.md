@@ -551,3 +551,5 @@ Root resume review 2026-12-13. Reviewed all retained entries. Earlier dispositio
 Root review 2026-12-13. AQ-134 actioned. Max loaded all five fish. The yellow belly, blue stripe and clownfish bars retain pigment. Typecheck and 21 focused tests passed.
 
 Root review 2026-12-13. AQ-135 actioned. Rebuilt the visibility grid. Max and Standard show curled tips above the retained foot. Typecheck and 20 reef tests passed.
+
+Root review 2026-12-13. AQ-136 actioned. Verified six Acropora crowns and checked both tiers. The regenerated Max masks skip 651,643 triangles. Typecheck and 21 reef tests passed.

@@ -4,7 +4,7 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-134, AQ-135
+Backlog: AQ-134, AQ-136, AQ-135
 Owner: @root
 Updated: 2026-12-13
 Upstream: docs/requirements.md, docs/photorealism-reference.md
@@ -27,3 +27,7 @@ Use the five example links and a 1440 × 900 viewport at 1×. Append `?lookdev=1
 ## 2. Hammer coral · AQ-135
 
 [View this pass](2.png). The [hammer reference](https://commons.wikimedia.org/wiki/File:Euphyllia_ancora,_tent%C3%A1culos.jpg) shows bends at the ends of separate, inflated tentacles. The ten heads now have continuous stems that widen into curved caps. Each head follows the axis between its original base and lip. The pedestal and lower walls remain in place. The new tissue uses its own vertex colors and the existing motion shader. Both Max and Standard show separate green and golden folds.
+
+## 3. Acropora · AQ-136
+
+[View this pass](3.png). The [staghorn photo](https://commons.wikimedia.org/wiki/File:Staghorn-coral-1.jpg) shows tapered branches and rows of raised cups. Across six Acropora colonies, the renderer estimates the stem surface over a twig-width neighborhood, draws the sides inward farther up each branch and highlights the existing cup rims. The bottom fifth stays fixed. An earlier test narrowed the outermost twigs too far. The revised shape keeps these tips visible. Standard retains more grain than Max. The regenerated Max overview skips 651,643 triangles at the wide camera.

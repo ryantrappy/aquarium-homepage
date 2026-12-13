@@ -137,6 +137,6 @@ it('matches every checked-in mask to its Max GLB and assembled world transform',
     assembly.restoreOverviewIndices?.()
     expect(mesh.geometry.index).toBe(source)
   })
-  expect(skipped).toBe(666037)
+  expect(skipped).toBe(651643)
   assembly.dispose()
 })

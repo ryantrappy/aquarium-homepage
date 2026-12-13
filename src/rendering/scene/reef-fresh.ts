@@ -484,7 +484,7 @@ export type ReefFreshGradingOptions = Readonly<{
 }>
 
 function coralGradingProfile(entry: ReefFreshCoralManifestEntry): ReefFreshGradingOptions {
-  if (REEF_FRESH_BRANCH_CORAL_IDS.has(entry.id)) {
+  if (entry.id.includes('_acropora_')) {
     return { kind: 'coral', fluorescence: 0.24, subsurfaceRim: 0.18, branchHeight: entry.dimensions_three[1] }
   }
   switch (entry.motion.type) {
@@ -773,7 +773,7 @@ export function assembleReefFreshScene(options: {
         node.geometry = layerMontipora(node.geometry)
         ownedGeometry.push(node.geometry)
       }
-      if ('dimensions_three' in entry && REEF_FRESH_BRANCH_CORAL_IDS.has(entry.id)) {
+      if ('dimensions_three' in entry && entry.id.includes('_acropora_')) {
         node.geometry = shapeBranchCrown(node.geometry, Math.sign(px), entry.dimensions_three[1])
         ownedGeometry.push(node.geometry)
       }
