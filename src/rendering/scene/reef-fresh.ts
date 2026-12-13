@@ -1,4 +1,5 @@
 import { layerMontipora, polypPlacements, shapeBranchCrown, shapeTentacles } from './reef-growth'
+import { installOverviewIndex, type OverviewFaces } from './reef-overview'
 import { applyReefVisibility } from './reef-visibility'
 import * as THREE from 'three'
 import reefFreshManifest from '../assets/reef-fresh/manifest.json'
@@ -421,6 +422,7 @@ export type ReefFreshAssemblyResult = {
   reefGroup: THREE.Group
   rubbleGroup?: THREE.Group
   mountedCorals: AssembledCoralBinding[]
+  restoreOverviewIndices?(): void
   update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean): void
   dispose(): void
 }
@@ -666,6 +668,7 @@ const COLONY_SCALE: Readonly<Record<string, number>> = {
 export function assembleReefFreshScene(options: {
   rockDetailMap?: THREE.Texture
   visibility?: THREE.Data3DTexture
+  overviewFaces?: OverviewFaces
   liverockSource: THREE.Object3D
   rubbleSource?: THREE.Object3D
   coralSources: ReadonlyMap<string, THREE.Object3D>
@@ -865,10 +868,30 @@ export function assembleReefFreshScene(options: {
   reefGroup.updateWorldMatrix(true, true)
   rubbleGroup?.updateWorldMatrix(true, true)
 
+  const restoreIndices: Array<() => void> = []
+  const masks = options.overviewFaces
+  if (!narrow && masks) {
+    reefGroup.traverse(mesh => {
+      if (!(mesh instanceof THREE.Mesh) || !mesh.userData.shaftStaticOccluder) return
+      const record = masks[mesh.userData.reefPrimitive?.id]
+      if (!record) return
+      // Never swap indices on a shared GLTF template.
+      if (!ownedGeometry.includes(mesh.geometry)) {
+        mesh.geometry = mesh.geometry.clone()
+        ownedGeometry.push(mesh.geometry)
+      }
+      const restore = installOverviewIndex(mesh, record)
+      if (restore) restoreIndices.push(restore)
+    })
+  }
+
   return {
     reefGroup,
     rubbleGroup,
     mountedCorals,
+    restoreOverviewIndices() {
+      for (const restore of restoreIndices) restore()
+    },
     update(elapsedSeconds: number, isPaused: boolean, isReducedMotion: boolean) {
       for (const controller of motionControllers) {
         controller.update(elapsedSeconds, isPaused, isReducedMotion)

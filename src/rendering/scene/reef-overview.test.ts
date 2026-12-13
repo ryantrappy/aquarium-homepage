@@ -1,0 +1,142 @@
+import { readFileSync } from 'node:fs'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import * as THREE from 'three'
+import { describe, expect, it } from 'vitest'
+// @ts-expect-error Run the offline baker directly without a declaration file.
+import { visibleFaces } from '../../../scripts/reef-overview.mjs'
+import masks from '../assets/reef-fresh/overview.json'
+import { createCaustics } from './caustics'
+import { assembleReefFreshScene, reefFreshAssetUrls } from './reef-fresh'
+import { OVERVIEW_CAMERA_FOV_DEGREES } from './camera-zoom'
+import { installOverviewIndex, overviewEye, overviewSignature } from './reef-overview'
+
+describe('conservative colony visibility bake', () => {
+  // Two triangles meet along the diagonal, with separate vertices at a UV seam.
+  // A small third triangle crosses that seam behind them.
+  function bake(depth = 2, corner = [0, 1], tip = 0.56) {
+    const projected = new Float64Array([
+      0, 0, 1, 1, 0, 1, 1, 1, 1,
+      0, 0, 1, ...corner, 1, 1, 1, 1,
+      0.45, 0.45, depth, 0.55, 0.45, depth, 0.5, tip, depth,
+    ])
+    const mask = visibleFaces(projected, [0, 1, 2, 3, 4, 5, 6, 7, 8], 64)
+    return mask[0]
+  }
+
+  it('joins opposite sides of a seam even with reversed winding', () => {
+    expect(bake()).toBe(0b011)
+  })
+
+  it('retains near-depth ties, exposed tips and gaps at a fold', () => {
+    expect(bake(1.0001)).toBe(0b111)
+    expect(bake(2, [0, 1], 1.001)).toBe(0b111)
+    expect(bake(2, [0.7, 0.3])).toBe(0b111)
+  })
+})
+
+function fixture() {
+  const geometry = new THREE.PlaneGeometry()
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }))
+  mesh.userData.shaftStaticOccluder = true
+  const source = geometry.index!
+  const bits = String.fromCharCode(2)
+  const record = { faces: btoa(bits), signature: overviewSignature(mesh, bits) }
+  const camera = new THREE.PerspectiveCamera(OVERVIEW_CAMERA_FOV_DEGREES)
+  camera.position.copy(overviewEye)
+  const scene = new THREE.Scene()
+  const renderer = { domElement: { height: 1800 }, getRenderTarget: (): unknown => null }
+  const args = [renderer as unknown as THREE.WebGLRenderer, scene, camera, geometry, mesh.material, new THREE.Group()] as const
+  const before = () => mesh.onBeforeRender(...args)
+  const after = () => mesh.onAfterRender(...args)
+  return { mesh, geometry, source, record, camera, scene, renderer, before, after }
+}
+
+describe('Max overview index', () => {
+  it('draws the selected faces only during a main pass and restores the original index even on interruption', () => {
+    const { mesh, geometry, source, record, before, after } = fixture()
+    const restore = installOverviewIndex(mesh, record)!
+    expect(geometry.index).toBe(source)
+    before()
+    expect(geometry.index!.array).toEqual(source.array.slice(3))
+    after()
+    expect(geometry.index).toBe(source)
+    before()
+    restore()
+    expect(geometry.index).toBe(source)
+  })
+
+  it('keeps the original order for reflections, depth overrides, small buffers, zoom and moved geometry', () => {
+    const { mesh, geometry, source, record, camera, scene, renderer, before } = fixture()
+    expect(installOverviewIndex(mesh, record)).toBeDefined()
+    const expectFull = () => {
+      before()
+      expect(geometry.index).toBe(source)
+    }
+    renderer.getRenderTarget = () => ({})
+    expectFull()
+    renderer.getRenderTarget = () => null
+    scene.overrideMaterial = new THREE.MeshDepthMaterial()
+    expectFull()
+    scene.overrideMaterial = null
+    renderer.domElement.height = 600
+    expectFull()
+    renderer.domElement.height = 1800
+    camera.position.z -= 0.01
+    expectFull()
+    camera.position.copy(overviewEye)
+    mesh.material.transparent = true
+    expectFull()
+    mesh.material.transparent = false
+    mesh.matrixWorld.makeTranslation(0, 1, 0)
+    expectFull()
+    mesh.matrixWorld.identity()
+    geometry.attributes.position.needsUpdate = true
+    expectFull()
+  })
+
+  it('rejects moving colonies, invalid mask data and stale geometry or placement', () => {
+    const { mesh, geometry, record } = fixture()
+    mesh.userData.shaftStaticOccluder = false
+    expect(installOverviewIndex(mesh, record)).toBeUndefined()
+    mesh.userData.shaftStaticOccluder = true
+    expect(installOverviewIndex(mesh, { ...record, faces: '?' })).toBeUndefined()
+    expect(installOverviewIndex(mesh, { ...record, faces: btoa(String.fromCharCode(1)) })).toBeUndefined()
+    mesh.matrixWorld.makeTranslation(1, 0, 0)
+    expect(installOverviewIndex(mesh, record)).toBeUndefined()
+    mesh.matrixWorld.identity()
+    geometry.attributes.position.setX(0, 3)
+    expect(installOverviewIndex(mesh, record)).toBeUndefined()
+  })
+})
+
+it('matches every checked-in mask to its Max GLB and assembled world transform', async () => {
+  const loader = new GLTFLoader().register(parser => ({
+    name: 'overview-test-skip-images',
+    loadMaterial: async (index: number) => new THREE.MeshStandardMaterial({
+      side: parser.json.materials[index].doubleSided ? THREE.DoubleSide : THREE.FrontSide,
+    }),
+  }))
+  const sources = new Map<string, THREE.Object3D>()
+  const urls = reefFreshAssetUrls('max', 'public/')
+  for (const id of Object.keys(masks)) {
+    const bytes = readFileSync(urls.corals[id])
+    sources.set(id, (await loader.parseAsync(Uint8Array.from(bytes).buffer, '')).scene)
+  }
+  const assembly = assembleReefFreshScene({
+    liverockSource: new THREE.Group(), coralSources: sources, overviewFaces: masks,
+    narrow: false, caustics: createCaustics(8), paused: false, reducedMotion: false,
+  })
+  const { camera, renderer, scene } = fixture()
+  let skipped = 0
+  assembly.reefGroup.traverse(mesh => {
+    if (!(mesh instanceof THREE.Mesh)) return
+    const source = mesh.geometry.index
+    mesh.onBeforeRender(renderer as unknown as THREE.WebGLRenderer, scene, camera, mesh.geometry, mesh.material, new THREE.Group())
+    expect(mesh.geometry.index.count, mesh.name).toBeLessThan(source.count)
+    skipped += (source.count - mesh.geometry.index.count) / 3
+    assembly.restoreOverviewIndices?.()
+    expect(mesh.geometry.index).toBe(source)
+  })
+  expect(skipped).toBe(666037)
+  assembly.dispose()
+})

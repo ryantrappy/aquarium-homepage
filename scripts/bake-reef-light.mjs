@@ -1,5 +1,6 @@
 // Run from the repo root with Node and uv. Export actual Max placements, including
 // runtime terracing, without opening Blender or relying on a saved camera.
+import { overviewMasks } from './reef-overview.mjs'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -33,6 +34,9 @@ try {
     liverockSource: await readMesh(urls.liverock), rubbleSource: await readMesh(urls.rubble),
     coralSources, narrow: false, caustics: createCaustics(8), paused: true, reducedMotion: false,
   })
+  const overview = await vite.ssrLoadModule('/src/rendering/scene/reef-overview.ts')
+  const masks = overviewMasks(reefGroup, overview)
+  writeFileSync('src/rendering/assets/reef-fresh/overview.json', JSON.stringify(masks, null, 2) + '\n')
   let offset = 0
   const positions = [], indices = []
   for (const group of [reefGroup, rubbleGroup]) {

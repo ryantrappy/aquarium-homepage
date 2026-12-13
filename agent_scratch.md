@@ -395,3 +395,7 @@ Root review 2026-12-12. AQ-130 actioned. All species share 0.12 visible units pe
 Root review 2026-12-12. AQ-130 scale follow-up actioned. Historical and current tang collision checks passed. The modular shelter hides the cut rear of the eel. All 1,155 tests passed.
 
 Root review 2026-12-12. AQ-131 actioned. Rock and rubble retain textured relief with localized coralline patches. Arch sample changed from RGB (3, 10, 22) to (43, 33, 23) in Max and measured (44, 33, 23) in Standard. The sampled tang and sand were unchanged. All 1,155 tests, typecheck, build and Max browser controls passed.
+
+Root resume review 2026-12-12. Reviewed retained entries. AQ-125 through AQ-131 are actioned, prior sequencing is superseded, Max-first visual quality, laptop-only verification and source preservation remain current policy. Frame profiling and native M3 Air checks are pending.
+
+Root review 2026-12-12. Reviewed all retained entries again at resume. Earlier dispositions stand. Laptop-only checks, Max-first review and preserving native sources remain current policy. AQ-132 actioned. Max submits 666,037 fewer main triangles at the default wide camera. Matched reef images passed at 1× and 2×. Typecheck, build and 1,161 tests passed. Frame budget and native M3 Air verification are pending under AQ-70.3 and AQ-76.

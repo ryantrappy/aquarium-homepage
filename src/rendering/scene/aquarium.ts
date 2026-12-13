@@ -1,4 +1,5 @@
 import { getSpeciesBehaviorProfile } from '../../lib/fish-behavior'
+import type { OverviewFaces } from './reef-overview'
 import { loadReefVisibility } from './reef-visibility'
 import * as THREE from 'three'
 import { applyLiveRockMaterial } from './coral-material'
@@ -606,6 +607,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let rockIslandLeftBase: GLTF | undefined, rockIslandRightBase: GLTF | undefined
   let centerArchBase: GLTF | undefined
   let nsaKitBase: GLTF | undefined
+  let reefOverview: OverviewFaces | undefined
   let reefVisibility: THREE.Data3DTexture | undefined
   let reefFreshLiverockBase: GLTF | undefined
   let reefFreshRubbleBase: GLTF | undefined
@@ -1127,6 +1129,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const assembled = assembleReefFreshScene({
         rockDetailMap,
         visibility: reefVisibility,
+        overviewFaces: reefOverview,
         liverockSource: reefFreshLiverockBase!.scene,
         rubbleSource: reefFreshRubbleBase?.scene,
         coralSources: coralTemplates,
@@ -2146,6 +2149,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (devPerf) shaftPassMs = Math.max(0, performance.now() - shaftT0)
     }
     } finally {
+      // A failed draw can skip the mesh’s onAfterRender callback.
+      reefFreshAssembly?.restoreOverviewIndices?.()
       if (devPerf) {
         const simMs = Math.max(0, renderStartedAt - frameStartMs)
         devPerf.frames++
@@ -2664,6 +2669,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         })
         await Promise.all([
           loadRockDetail(),
+          reefQuality === 'max' && import('../assets/reef-fresh/overview.json')
+            .then(({ default: masks }) => { reefOverview = masks })
+            .catch(() => { /* The full mesh works without the optional masks. */ }),
           loadReefVisibility().then(grid => {
             if (disposed) grid?.dispose()
             else reefVisibility = grid
