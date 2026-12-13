@@ -2167,7 +2167,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (shaftMode === 'raymarch' && shaftPass) {
       const shaftT0 = devPerf ? performance.now() : 0
       try {
-        shaftPass.renderShafts()
+        shaftPass.renderShafts(retinaAA?.render)
       } catch (error) {
         console.warn('Raymarched shaft pass failed; falling back to the shaft plane', error)
         shaftPassFailed = true
@@ -2177,7 +2177,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       }
       if (devPerf) shaftPassMs = Math.max(0, performance.now() - shaftT0)
     }
-    retinaAA?.render(renderer)
+    if (!shaftPass || shaftMode !== 'raymarch') retinaAA?.render(renderer)
     } finally {
       // A failed draw can skip the mesh’s onAfterRender callback.
       reefFreshAssembly?.restoreOverviewIndices?.()

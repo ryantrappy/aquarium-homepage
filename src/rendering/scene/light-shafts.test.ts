@@ -151,6 +151,32 @@ describe('shaft render pass compositing and recovery', () => {
     previousMaterial.dispose()
   })
 
+  it.each([true, false])('uses a single final composite when the screen filter succeeds (%s)', accepted => {
+    const { renderer, originalTarget, draws } = passFixture()
+    renderer.setRenderTarget(null)
+    const pass = new RaymarchedShaftPass(renderer as unknown as THREE.WebGLRenderer)
+    const filter = vi.fn(() => accepted)
+    pass.renderShafts(filter)
+    expect(filter).toHaveBeenCalledExactlyOnceWith(renderer, draws[0].target!.texture)
+    expect(draws).toHaveLength(accepted ? 1 : 2)
+    if (!accepted) expect(draws[1]).toMatchObject({ target: null, autoClear: false })
+    expect(renderer.getRenderTarget()).toBeNull()
+    expect(renderer.autoClear).toBe(true)
+    pass.dispose()
+    originalTarget.dispose()
+  })
+
+  it('keeps the independent shaft copy for offscreen targets', () => {
+    const { renderer, originalTarget, draws } = passFixture()
+    const pass = new RaymarchedShaftPass(renderer as unknown as THREE.WebGLRenderer)
+    const filter = vi.fn(() => true)
+    pass.renderShafts(filter)
+    expect(filter).not.toHaveBeenCalled()
+    expect(draws[1].target).toBe(originalTarget)
+    pass.dispose()
+    originalTarget.dispose()
+  })
+
   it.each([1, 2])('restores render target and clearing policy after shaft draw failure %i', failedDraw => {
     const { renderer, originalTarget } = passFixture()
     const pass = new RaymarchedShaftPass(renderer as unknown as THREE.WebGLRenderer)

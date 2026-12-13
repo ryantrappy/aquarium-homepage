@@ -583,3 +583,5 @@ Root review 2026-12-13. AQ-145 actioned. Raised and separated the hammer heads, 
 Root resume review 2026-12-13. Reviewed retained entries. Previous dispositions stand. PR 66 merged at 3f0978d. Max-first laptop checks, no deployment and Blender preservation remain current policy. Renderer optimization pending.
 
 Root review 2026-12-13. AQ-146 actioned. Selected WebGL edge filtering for Max at 2x after measuring hardware sampling, raw single sampling and FXAA.
+
+Root review 2026-12-13. AQ-147 actioned. Combined the WebGL shaft and edge draws at full resolution and retained the additive fallback.

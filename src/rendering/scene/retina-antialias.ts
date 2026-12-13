@@ -1,12 +1,18 @@
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 
-// The canvas already contains the final tone-mapped, sRGB image (including
-// light shafts). Filter those pixels once without encoding the output again.
+// The canvas already contains the final tone-mapped, sRGB image.
+// Add the same low-resolution shaft radiance in this pass so the renderer
+// only reads and writes the full-size image once after the scene draw.
 export function createRetinaAntialias() {
   const material = new THREE.ShaderMaterial({
     name: 'RetinaEdgeFilter',
-    uniforms: { tDiffuse: { value: null }, texelSize: { value: new THREE.Vector2() } },
+    uniforms: {
+      tDiffuse: { value: null },
+      texelSize: { value: new THREE.Vector2() },
+      tShaft: { value: null },
+      hasShaft: { value: false },
+    },
     vertexShader: `
       varying vec2 vUv;
       void main() {
@@ -16,6 +22,8 @@ export function createRetinaAntialias() {
     fragmentShader: `
       uniform sampler2D tDiffuse;
       uniform vec2 texelSize;
+      uniform sampler2D tShaft;
+      uniform bool hasShaft;
       varying vec2 vUv;
       const vec3 luma = vec3(.299, .587, .114);
       void main() {
@@ -29,7 +37,9 @@ export function createRetinaAntialias() {
         vec3 dx = west + east - 2.0 * c;
         vec3 dy = north + south - 2.0 * c;
         float corner = smoothstep(.003, .048, dot(dx, luma) * dot(dy, luma));
-        gl_FragColor = vec4(c + (dx + dy) * (.12 * corner), 1.0);
+        vec3 filtered = c + (dx + dy) * (.12 * corner);
+        if (hasShaft) filtered += texture2D(tShaft, vUv).rgb;
+        gl_FragColor = vec4(filtered, 1.0);
       }`,
     depthTest: false, depthWrite: false, toneMapped: false,
   })
@@ -38,10 +48,10 @@ export function createRetinaAntialias() {
   let pixels: THREE.FramebufferTexture | undefined
   let disabled = false
   return {
-    render(renderer: THREE.WebGLRenderer) {
-      if (disabled) return
+    render(renderer: THREE.WebGLRenderer, shafts?: THREE.Texture): boolean {
+      if (disabled) return false
       renderer.getDrawingBufferSize(size)
-      if (size.x < 1 || size.y < 1) return
+      if (size.x < 1 || size.y < 1) return false
       if (!pixels || pixels.image.width !== size.x || pixels.image.height !== size.y) {
         pixels?.dispose()
         pixels = new THREE.FramebufferTexture(size.x, size.y)
@@ -52,7 +62,10 @@ export function createRetinaAntialias() {
       try {
         renderer.copyFramebufferToTexture(pixels)
         renderer.autoClear = false
+        material.uniforms.hasShaft.value = !!shafts
+        material.uniforms.tShaft.value = shafts ?? null
         quad.render(renderer)
+        return true
       } catch (error) {
         // The main pass is already on screen. Keep it if an optional copy fails.
         disabled = true
@@ -60,6 +73,7 @@ export function createRetinaAntialias() {
         pixels = undefined
         material.uniforms.tDiffuse.value = null
         console.warn('Retina edge filter unavailable, retaining the native frame', error)
+        return false
       } finally {
         renderer.autoClear = clear
       }

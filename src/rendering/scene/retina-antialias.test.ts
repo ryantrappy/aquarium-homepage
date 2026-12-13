@@ -62,3 +62,18 @@ it('preserves the original frame and stops retrying on a failed filter draw', ()
     pass.dispose()
   }
 })
+
+it('adds the current shaft radiance once and clears it when raymarching stops', () => {
+  const { pass, renderer, draw } = fixture()
+  const shafts = new THREE.Texture()
+  expect(pass.render(renderer, shafts)).toBe(true)
+  const material = draw.mock.calls[0][0].material as THREE.ShaderMaterial
+  expect(material.uniforms.hasShaft.value).toBe(true)
+  expect(material.uniforms.tShaft.value).toBe(shafts)
+  expect(material.transparent).toBe(false)
+  expect(pass.render(renderer)).toBe(true)
+  expect(material.uniforms.hasShaft.value).toBe(false)
+  expect(material.uniforms.tShaft.value).toBeNull()
+  pass.dispose()
+  shafts.dispose()
+})

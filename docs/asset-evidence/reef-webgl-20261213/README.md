@@ -4,7 +4,7 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-146
+Backlog: AQ-146, AQ-147
 Owner: @root
 Updated: 2026-12-13
 Upstream: docs/requirements.md, docs/rendering.md, docs/photorealism-budgets.md
@@ -40,3 +40,9 @@ Run `npm run build` then serve the build locally with the five example services.
 The [recorded intervals](frames.json) include browser scheduling. Mean interval fell 24% and the slowest frames improved. The median still exceeds the 16.7 ms target.
 
 For the separate visual check use reduced motion and read the preserved drawing buffer at full size after settling. Against main the mean absolute RGB difference was 1.11 of 255 at overview and 1.24 after one zoom step. Typecheck, build, 78 focused tests, five example links, Pause, Resume, reduced motion and both dialogs passed.
+
+## Combined light and edge pass · AQ-147
+
+At 2× Max the raymarch supplies the same 720 × 450 radiance texture to the edge filter. The shader adds the RGB contribution directly. It avoids a separate blended draw over all 5,184,000 canvas pixels. Offscreen targets and the other quality paths keep the original copy. If the filter fails the additive copy still runs. A WebGL trace confirmed one screen triangle after the shaft draw.
+
+Repeated the timing method with the combined version first and last. In [run order](frames.json), mean intervals were 28.24 ms (fuse1), 28.33 ms (pass1), 29.54 ms (pass2) and 27.50 ms (fuse2). The difference between means was small. All four runs measured 33.3 ms median and 33.4 ms p95. The full-size overview and zoom differed by less than 0.004 of 255 mean absolute RGB from AQ-146. Typecheck, production build, 82 focused tests and the live controls in both Max and Standard passed.
