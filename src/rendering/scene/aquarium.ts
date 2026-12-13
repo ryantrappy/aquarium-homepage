@@ -72,7 +72,7 @@ import { meshQueryForSpecies, createSwimmingFish, seedForId, startleFish, stepSw
 import { measureRockPerches, createReefMeshNavigation, createRockFallbackObstacles, createMountedCoralFallbackObstacles, createSurfaceCoralObstacles, MESH_NAVIGATION_COLLISION_RADIUS_M, type ReefMeshIslandInput } from './reef-mesh-navigation'
 import { applyFishTurningRigOverlay, bindFishTurningRig, evaluateSpriteTurnScaleX, type FishTurningRig } from './fish-turning'
 import { SPRITE_PLANE_WIDTH, fishBodyRadiusM, fishClearanceRadius, fishModelScale, fishRenderLength, fishSpriteScale } from './fish-scale'
-import { canRunFishSceneLoop, evaluateTieredVerticalDepthRange, findSafeFishHeading, findSafeFishSpawn, fishSceneStatus, fishSpawnPreference, fishSpawnSlotsForServices, isSafeFishPosition } from './fish-spawn'
+import { canRunFishSceneLoop, evaluateTieredVerticalDepthRange, findSafeFishHeading, findSafeFishSpawn, fishSceneStatus, fishSpawnPreference, fishSpawnSlotsForServices, initialSwimYaw, isSafeFishPosition } from './fish-spawn'
 import { EMPTY_FISH_EXTENSIONS, type FishExtensionConfig } from '../../simulation/fish-extensions'
 import { consumeFrameSteps, createFrameClock, SIMULATION_STEP_SECONDS, suspendFrameClock } from './clock'
 import { handleArtworkTextureFailure, nearestVisibleIntersection, readArtworkAlpha, type SpriteMasks } from './alpha-picking'
@@ -714,6 +714,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         speciesId: item.service.fishId,
         schoolmate: Boolean(item.schoolmate),
         position: { ...item.motion.position },
+        yaw: inspectionYaw(item) ?? item.motion.yaw,
         heightRange: evaluateTieredVerticalDepthRange(item.service.fishId, habitat.bounds, item.motion.clearance)?.worldYRange ?? null,
       })),
       renderer: {
@@ -760,7 +761,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     cameraZoomCurrent = { ...cameraZoomDesired }
     applyCameraZoom()
   }
-  function applyInhabitantRootTransform(item: Inhabitant, presentationYaw?: number) {
+  // Only the inspection camera needs a fixed broadside. Never write that
+  // angle back into the swimmer when switching between camera presets.
+  function inspectionYaw(item: Inhabitant) {
+    return lookDevConfig && lookDevPreset === 'fish-macro' && item.service.fishId !== SNOWFLAKE_MORAY_EEL_ID
+      ? Math.PI / 2 : undefined
+  }
+  function applyInhabitantRootTransform(item: Inhabitant) {
+    const presentationYaw = inspectionYaw(item)
     const pose = item.motion
     const yaw = presentationYaw ?? pose.yaw
     if (isInvertebrateSpecies(item.service.fishId)) {
@@ -790,11 +798,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   function applyLookDevPresentation() {
     if (!lookDevConfig) return
     for (const item of [...fish, ...schoolmates]) {
-      if (item.service.fishId !== SNOWFLAKE_MORAY_EEL_ID) item.motion.yaw = Math.PI / 2
       item.motion.pitch = 0
       item.motion.bank = 0
       item.motion.speed = 0
-      applyInhabitantRootTransform(item, item.motion.yaw)
+      applyInhabitantRootTransform(item)
       item.root.updateMatrix()
       item.root.updateMatrixWorld()
     }
@@ -1746,7 +1753,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       // Prefer a profile toward the center only at first placement. A live
       // reduced-motion toggle still holds the exact current heading.
       const showProfile = reducedMotionQuery?.matches && !isInvertebrateSpecies(service.fishId)
-      const preferredYaw = showProfile ? (position.x > 0 ? -Math.PI / 2 : Math.PI / 2) : preference.yaw
+      const preferredYaw = showProfile ? (position.x > 0 ? -Math.PI / 2 : Math.PI / 2)
+        : isInvertebrateSpecies(service.fishId) ? preference.yaw : initialSwimYaw(position.x, preference.yaw)
       const yaw = findSafeFishHeading(position, preferredYaw, habitat.bounds, habitat.obstacles, clearance, habitat.maxAbsXAtDepth)
       if (yaw === undefined) {
         refreshRetainedLinks()

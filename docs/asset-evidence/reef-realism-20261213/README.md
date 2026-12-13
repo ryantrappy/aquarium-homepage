@@ -4,7 +4,7 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-134, AQ-137, AQ-136, AQ-135
+Backlog: AQ-134, AQ-138, AQ-137, AQ-136, AQ-135
 Owner: @root
 Updated: 2026-12-13
 Upstream: docs/requirements.md, docs/photorealism-reference.md
@@ -35,3 +35,7 @@ Use the five example links and a 1440 × 900 viewport at 1×. Append `?lookdev=1
 ## 4. Torch coral · AQ-137
 
 [View this pass](4.png). Compare the canopy at [0.25 seconds](4.png) and [2.75 seconds](4move.png). The [green torch photograph](https://commons.wikimedia.org/wiki/File:Green_Torch_Coral_(Euphyllia_glabrescens)_(8454197308).jpg) shows overlapping stems with pale beads. The stems now rise and bend together with smaller individual curls. The tips lag the shared current. Both the colony base and the separate host anemone retain their earlier placement and motion settings.
+
+## 5. Swim headings and depth · AQ-138
+
+[View this pass](5.png). The wide view uses the swimmers’ checked headings. Only the fish inspection camera forces a broadside. At the reference seed, the yellow tang, cardinalfish, gramma, clownfish and blue tang start at 119°, 279°, 87°, 245° and 111°. Their depths span 0.665 to 1.526 world units. The blue tang moved forward from 0.565 to 1.151. Switching to fish macro and back preserved all five poses exactly. Live checks covered five links, both dialogs, pause, resume and reduced motion.

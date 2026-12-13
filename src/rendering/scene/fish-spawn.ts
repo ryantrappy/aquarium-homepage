@@ -192,6 +192,13 @@ export function findSafeFishHeading(
   return preferredYaw
 }
 
+// Keep both flanks visible at first placement. Outer swimmers head toward
+// open water, while swimmers at center can cross the tank either way.
+export function initialSwimYaw(x: number, seedYaw: number) {
+  const right = Math.abs(x) < 0.35 ? Math.sin(seedYaw) >= 0 : x < 0
+  return (right ? 0.5 : 1.5) * Math.PI + Math.cos(seedYaw) * 0.52
+}
+
 function spawnSeed(instanceId: string, speciesId: string): number {
   let seed = 2166136261
   for (const char of `${speciesId}\0${instanceId}`) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619)
@@ -278,7 +285,12 @@ export function fishSpawnPreference(
       return undefined
     }
   }
-  const planeIndex = isOuterLane
+  // Reserve a closer pass for the central swimmer on a wide reef. Rear
+  // candidates for this lane often collapse onto the same ledge as its
+  // neighbors during the collision search. Keep the other lanes seeded.
+  const centerPass = horizontalSlot && horizontalSlot.count >= 3 &&
+    horizontalSlot.index * 2 === horizontalSlot.count - 1 && !narrowFrustum && !isInvertebrateSpecies(speciesId)
+  const planeIndex = isOuterLane || centerPass
     ? (narrowFrustum ? 1 : FISH_SPAWN_DEPTH_PLANES.length - 1)
     : Math.min(FISH_SPAWN_DEPTH_PLANES.length - 1, Math.floor(zNoise * FISH_SPAWN_DEPTH_PLANES.length))
   const zFraction = FISH_SPAWN_DEPTH_PLANES[planeIndex]! + (zNoise * 2 - 1) * FISH_SPAWN_DEPTH_PLANE_JITTER

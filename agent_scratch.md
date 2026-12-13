@@ -555,3 +555,5 @@ Root review 2026-12-13. AQ-135 actioned. Rebuilt the visibility grid. Max and St
 Root review 2026-12-13. AQ-136 actioned. Verified six Acropora crowns and checked both tiers. The regenerated Max masks skip 651,643 triangles. Typecheck and 21 reef tests passed.
 
 Root review 2026-12-13. AQ-137 actioned. Verified the torch at 0.25 and 2.75 seconds and rebuilt visibility. Typecheck and 21 reef tests passed, including Pause and reduced motion.
+
+Root review 2026-12-13. AQ-138 actioned. Max showed three rightward and two leftward headings. A camera round trip preserved all five poses. Live controls, typecheck and 133 focused tests passed.
