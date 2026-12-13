@@ -1,4 +1,5 @@
 import { getSpeciesBehaviorProfile } from '../../lib/fish-behavior'
+import { createRetinaAntialias } from './retina-antialias'
 import type { OverviewFaces } from './reef-overview'
 import { loadReefVisibility } from './reef-visibility'
 import * as THREE from 'three'
@@ -216,8 +217,13 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
     if (reefOverride === 'legacy') return width < 600 ? 'legacy-narrow' : 'legacy-wide'
     return 'reef-fresh'
   }
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(lookDevConfig ? 1 : Math.min(devicePixelRatio, elevatedReefQuality ? elevatedPixelRatioCap : 1.5))
+  const pixelRatio = lookDevConfig ? 1 : Math.min(devicePixelRatio, elevatedReefQuality ? elevatedPixelRatioCap : 1.5)
+  // Max already renders four pixels per CSS pixel on Retina displays.
+  // Resolve edges on the finished image instead of multisampling the whole tank.
+  const useRetinaAA = reefQuality === 'max' && pixelRatio >= 2
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !useRetinaAA, alpha: false, powerPreference: 'high-performance' })
+  const retinaAA = useRetinaAA ? createRetinaAntialias() : undefined
+  renderer.setPixelRatio(pixelRatio)
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.06
@@ -2171,6 +2177,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       }
       if (devPerf) shaftPassMs = Math.max(0, performance.now() - shaftT0)
     }
+    retinaAA?.render(renderer)
     } finally {
       // A failed draw can skip the mesh’s onAfterRender callback.
       reefFreshAssembly?.restoreOverviewIndices?.()
@@ -2871,6 +2878,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       dracoLoader?.dispose()
       if (import.meta.env.DEV && lookDevBridge && window.__AQUARIUM_LOOKDEV__ === lookDevBridge) delete window.__AQUARIUM_LOOKDEV__
       if (devPerfHandle && typeof window !== 'undefined' && window.__AQUARIUM_PERF__ === devPerfHandle) delete window.__AQUARIUM_PERF__
+      retinaAA?.dispose()
       removeFish(); waterRadianceProbe.dispose(); loadedAssets.forEach(model => disposeTree(model.scene, environmentMap?.texture)); loadedAssets.clear(); sandBed.dispose(); rear.geometry.dispose(); rear.material.dispose(); hazePlane.geometry.dispose(); hazeMaterial.dispose(); shaftPlane.geometry.dispose(); shaftMaterial.dispose(); waterSurfaceController.dispose(); shaftPass?.dispose(); shaftPass = null; foregroundParticleGeometry.dispose(); foregroundParticleMaterial.dispose(); backgroundParticleGeometry.dispose(); backgroundParticleMaterial.dispose(); bubbleGeometry.dispose(); bubbleMaterial.dispose(); caustics.dispose(); environmentMap?.dispose(); renderer.dispose(); renderer.forceContextLoss()
     },
   }

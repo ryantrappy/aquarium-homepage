@@ -579,3 +579,7 @@ Root review 2026-12-13. AQ-143 actioned. Recentered the clownfish stroke at the 
 Root review 2026-12-13. AQ-144 actioned. Restored the visible cardinalfish pectoral stroke at hover and kept the silver rays translucent.
 
 Root review 2026-12-13. AQ-145 actioned. Raised and separated the hammer heads, rounded translucent edges and kept the foot fixed during sway.
+
+Root resume review 2026-12-13. Reviewed retained entries. Previous dispositions stand. PR 66 merged at 3f0978d. Max-first laptop checks, no deployment and Blender preservation remain current policy. Renderer optimization pending.
+
+Root review 2026-12-13. AQ-146 actioned. Selected WebGL edge filtering for Max at 2x after measuring hardware sampling, raw single sampling and FXAA.
