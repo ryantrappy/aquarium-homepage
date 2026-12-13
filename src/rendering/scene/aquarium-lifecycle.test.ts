@@ -396,7 +396,7 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { constructor(callback: () => void) { state.resizeCallback = callback } observe() {} disconnect() {} })
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => documentHidden)
   vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((_url, _loaded, _progress, error) => {
-    if (_url.includes('coral-ground-detail.jpg')) {
+    if (_url.includes('coral-ground-detail.jpg') || _url.includes('ground052-')) {
       const detail = new THREE.Texture(document.createElement('img'))
       queueMicrotask(() => _loaded?.(detail))
       return detail

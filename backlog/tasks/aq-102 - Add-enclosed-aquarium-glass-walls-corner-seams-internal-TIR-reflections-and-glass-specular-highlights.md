@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@root'
 created_date: '2026-11-12 05:15'
-updated_date: '2026-11-21 01:37'
+updated_date: '2026-11-29 21:15'
 labels:
   - rendering
   - optics
@@ -26,6 +26,7 @@ documentation:
   - docs/photorealism-rubric.md
   - docs/rendering.md
   - docs/requirements.md
+  - docs/asset-evidence/aq102/current-enclosure-20261127/README.md
 priority: high
 type: enhancement
 ordinal: 108000
@@ -43,10 +44,10 @@ Comparison between the photorealism reference images and the live WebGL build sh
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Front, left, right, and back glass planes visibly bound the aragonite sand bed and water volume with subtle vertical corner seams and a bottom glass lip framing the sand edge so neither sand nor dark backdrop extends infinitely
+- [x] #1 Front, left, right, and back glass planes visibly bound the aragonite sand bed and water volume with subtle vertical corner seams and a bottom glass lip framing the sand edge so neither sand nor dark backdrop extends infinitely
 - [ ] #2 Interior left and right glass panels render faint mirrored total-internal-reflection (TIR) reflections of outer corals and sand caustics
-- [ ] #3 Front and side glass walls layer subtle Fresnel grazing reflections and a faint diagonal glass sheen without obscuring fish, coral readability, or service pills/labels
-- [ ] #4 Glass enclosure meshes disable pointer raycasting (`raycast = () => {}`) so fish hover, click-to-focus, and link activation are unaffected, and caustic/reflection motion freezes cleanly when paused or under `prefers-reduced-motion`
+- [x] #3 Front and side glass walls layer subtle Fresnel grazing reflections and a faint diagonal glass sheen without obscuring fish, coral readability, or service pills/labels
+- [x] #4 Glass enclosure meshes disable pointer raycasting (`raycast = () => {}`) so fish hover, click-to-focus, and link activation are unaffected, and caustic/reflection motion freezes cleanly when paused or under `prefers-reduced-motion`
 - [ ] #5 Verified visually at `402x874` and `1440x900` (DPR 1) alongside passing unit tests, typecheck, and production build
 <!-- AC:END -->
 
@@ -58,6 +59,10 @@ Implement the Root-approved GO as restrained tank enclosure only: (1) bound the 
 Root next visual iteration after reviewed PR47: build a separate glass-enclosure scene module with clear front/back/side boundaries, corner seams and sand lip. Prototype real side-plane reflected scene content using the established Three reflector path at bounded resolution/tier/update cadence; compare against a no-reflection baseline before accepting costs or appearance. Exclude enclosure from reflection recursion, shaft depth occluders and picking; use shared paused/reduced/hidden scene clocks. Preserve all supplied models/Blender work. Verify both exact viewports and native link/focus controls; keep scene readability and overall reference fidelity as the acceptance gate, not mere mesh presence.
 
 Exercise the real aquarium-to-enclosure clock across pause and reduced-motion transitions. Keep the side reflections on the held scene phase so toggling motion does not invalidate the cached frames.
+
+Verify the enclosure at 1440×900 on the current default reef. Compare the true side reflection passes against a captured clear-glass-only control, and exercise a real click and paused reflection state.
+
+Compare an aspect-appropriate side reflection target of the same area and an incidence-based reflection falloff. Keep exact side planes and main optics. Verify the genuine mirrored scene at the visible edge, unchanged glass picking and a fixed laptop A/B before retaining the adjustment.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -72,4 +77,8 @@ Exact-source native enclosure/taller-colony handoff images at both target viewpo
 2026-11-15 active-backlog review: the focused combined runtime-quality, aquarium-lifecycle, and glass-enclosure suites pass 83/83. `glass-enclosure.test.ts` directly verifies enclosure meshes produce no raycast hits and reflection updates reuse the last capture at a frozen scene time; no two-viewport live visual review or direct reduced-motion enclosure integration review was available. No acceptance criteria were checked; retain In Progress pending 1440x900/402x874 Root review of bounds, interior reflections, Fresnel visibility, fish picking, and reduced-motion behavior.
 
 Root review 2026-11-20. The aquarium previously passed zero to the glass controller when paused or under reduced motion, invalidating its timed reflection cache. It now passes the held scene phase. New real-controller regression reproduced the 0 versus 0.1 second reset and passes with the change. The focused runtime, enclosure and caustic suites pass 94 tests in the working tree. Live 1440×900 DPR 1 preview produced identical consecutive screenshots while paused and separately under system reduced motion. A canvas click through the glass focused the Copperband butterflyfish and exposed the configured radarr link in its inspect card. The external service was not opened. Native preview includes concurrent sand/enclosure styling. Evidence is under docs/asset-evidence/aq102/reflection-clock-review/. Keep AQ-102 open for full containment, reflections and sheen review.
+
+Root 2026-11-27 reviewed the current source at 1440×900. The rear seams, bottom lip, clear center and grazing/diagonal pane shader meet the containment and clarity checks. A physical click through the pane opened the moray inspect card and native service link. Settled paused and independent system reduced-motion frames each matched byte-for-byte. Each side reflects floor and rock, but individually identifiable coral shapes remain difficult to see, so AC 2 remains open. 97 focused tests passed; prior same runtime source passed 1,100 tests, typecheck and build. No new phone matrix was run per current visual scope.
+
+Root 2026-11-29. The laptop side targets now use 384×256 at the same pixel area. The shader blends the mirrored view around the shared critical incidence cosine. Matched 1440×900 frames keep x=250–1189 pixel-identical and show reflected rock and floor at both edges. A coral-only removal control measures 176 changed pixels above two RGB levels at the left edge and none at the right. The projected landmark test passes on both panes. Full suite passed 1,119 tests in 84 files, along with typecheck and production build. AC 2 and AC 5 remain open. Evidence was appended to the existing enclosure report.
 <!-- SECTION:NOTES:END -->

@@ -4,7 +4,7 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-125, AQ-126, AQ-127, AQ-128, AQ-129, AQ-130, AQ-131, AQ-132
+Backlog: AQ-125, AQ-126, AQ-127, AQ-128, AQ-129, AQ-130, AQ-131, AQ-132, AQ-133
 Owner: @root
 Updated: 2026-12-12
 Upstream: docs/requirements.md, docs/photorealism-reference.md, docs/fish-scale-reference.md
@@ -71,6 +71,19 @@ Main geometry fell by 666,037 triangles per frame (19.8%). Mean frame interval f
 
 The frozen Max and Standard PNGs matched byte for byte at 1×. In production at 2× with reduced motion, the reef matched with service labels hidden. Full screenshots matched after Zoom in and Reset view. At startup some label offsets varied by up to 2.5 CSS pixels depending on load order. Reversing build order reversed which frame had the offset. All five links remained available.
 
+## Blender backups
+
+AQ-133 merged `main` at `c4a9530` into the Reef Fresh branch. The active Blender sources, override GLBs, runtime models and registries match `0f05921`. These four copies in [the Blender source directory](../../../src/rendering/assets/splat-fish/blend/) preserve the files from `main` under new names. Each Git blob matched its original. A separate Blender process reopened each file with one mesh and all listed textures packed. The branches had identical Sinularia sources.
+
+| Archived source | Packed images | Original Git blob |
+| --- | ---: | --- |
+| `lyretail-anthias_bak.blend` | 3 | `92daad70bb7f97169967d118194f8073a9476318` |
+| `reef-pocillopora-cauliflower-bush_bak.blend` | 3 | `f87c5ac9dc3406704c7ffd93d88578745f123f2a` |
+| `reef-seriatopora-pink-birdsnest_bak.blend` | 3 | `f5ed8813773992a019de8c61dc2da2109714c186` |
+| `reef-xenia-pulsing-plume_bak.blend` | 6 | `82a5df942d5e0db6c8bc8514012dbadbf873058c` |
+
+The default renderer retains the newer lighting, camera, rock and coral work. The legacy development view (`?reef=legacy`) uses the scanned sand and measured blenny perches from `main`. The animation bounds combine the shortest-arc calculation with support for multiple mesh primitives. After integration, the 1× Max and Standard captures, the 2× reef without labels and the 2× zoom and reset captures matched the AQ-132 hashes above.
+
 ## Reproduction and limits
 
 Use the example configuration in Chrome at 1440 × 900 CSS pixels and device pixel ratio 1. Open `/?lookdev=1&seed=24301&time=0.25&preset=full-scene&labels=off&reefQuality=max`, await `window.__AQUARIUM_LOOKDEV__.ready()`, then call `renderFrozen()` on the same bridge. Switch to `reefQuality=standard` for the lighter delivery. The camera and seed remain fixed. Fish can move to a different starting position when the nearest safe water changes.
@@ -79,4 +92,4 @@ The user's standalone Blender study informed the scene. The web renderer shapes 
 
 The [resized body measurements](runtime-fish-envelopes.json) were generated with `AQ58_ENVELOPE_REPORT="$PWD/docs/asset-evidence/reef-realism-20261212/runtime-fish-envelopes.json" npx vitest run src/rendering/scene/runtime-fish-envelope.test.ts`. The fitted blue tang still contacts the modular cave wall. The full turn required 16 shorter intervals to confirm clearance offline. The full clownfish flex envelope remains blocked in the modular host test. These cases do not certify all swimming paths.
 
-Local checks passed for 1,161 tests, typecheck and production build. Pause and system reduced motion held identical frames, Resume advanced the scene, and both Services and Settings opened. Review covered the laptop browser view. Native M3 Air performance, phone appearance and full animated body clearance still require separate verification.
+Local checks passed for 1,169 tests, typecheck and production build. Pause and system reduced motion held identical frames, Resume advanced the scene, and both Services and Settings opened. Review covered the laptop browser view. Native M3 Air performance, phone appearance and full animated body clearance still require separate verification.

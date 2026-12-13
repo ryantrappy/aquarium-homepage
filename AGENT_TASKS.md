@@ -4,7 +4,7 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
 Updated: 2026-12-12
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
@@ -23,6 +23,8 @@ Downstream: Current implementation and review work
 `codex/reef-realism` builds on `perf/reef-rendering` at `e1d761b`. AQ-125 through AQ-131 cover baked reef visibility, porous limestone, tentacles, layered colonies, water lighting, fish scale and the final brown live rock palette. See the [matched review and reproduction steps](docs/asset-evidence/reef-realism-20261212/README.md) before judging the color or changing geometry. Regenerate the visibility grid and overview masks after assembly changes. Blender sources remain unchanged.
 
 AQ-132 [profiled Max and removed hidden faces from the default wide draw](docs/asset-evidence/reef-realism-20261212/README.md#max-overview-performance). On the 24 GB M4 at 1440 × 900 and 2×, the main pass submits 666,037 fewer triangles. The mean fell from 41.1 to 38.0 ms and the median stayed at 33.4 ms. All 1,161 tests, typecheck, production build and the Max and Standard image comparisons passed. Continue AQ-70.3 and AQ-76 with animated coral cost and native M3 Air measurement. Keep deployment with the user.
+
+AQ-133 reconciled [PR 65](https://github.com/ryantrappy/aquarium-homepage/pull/65) with `main` at `c4a9530`. Keep the active Reef Fresh sources. Four [archival Blender copies](docs/asset-evidence/reef-realism-20261212/README.md#blender-backups) have the suffix `_bak.blend`. The current measurements include the tighter clip bounds from main. The merged branch passed all 1,169 tests, typecheck, production build and matched laptop views.
 
 ## Performance branch — 2026-12-12
 

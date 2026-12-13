@@ -234,6 +234,22 @@ The [runtime measurements](runtime-fish-envelopes.json) include asset, producer,
 AQ58_ENVELOPE_REPORT=/tmp/aq58-runtime-envelopes.json npm test -- src/rendering/scene/runtime-fish-envelope.test.ts
 npm test -- src/rendering/scene/reef-mesh-navigation.test.ts -t 'raised laptop assembly'
 ```
+## Shortest-arc bound and assembled opening — 2026-11-29
+
+For the shortest unit-quaternion arc, the signed projection on the bind rotation is a sine curve. Its minimum absolute value is at an endpoint or an interior sign crossing. The revised analyzer bounds the worst relative rotation from that minimum, with slack for floating-point error and a full bound for ambiguous shortest arcs. It sums the clip and ordered overlay caps as rotation angles before converting to the matrix norm needed by the existing joint-product displacement proof. Regression fixtures cover both a sign-flipped key and a true interior crossing.
+
+| Fish | Prior combined radius | Current combined radius |
+| --- | ---: | ---: |
+| Blue tang | 1.4409 | 1.4327 |
+| Ocellaris clownfish | 0.5194 | 0.5164 |
+| Tailspot blenny | 0.3944 | 0.3921 |
+
+All values are in aquarium scene units. The regenerated [runtime measurements](runtime-fish-envelopes.json) cover the same exact 15 fish and record current source hashes. The yellow tang remains outside the multi-mesh geometry scope.
+
+The assembled wide-reef test pins the actual left foundation GLB to `8d04c4fce1e6e1bf3c2e021968c205b4c9e4af9041a23d9304a7e291fcf6414f`. The nearest exported vertex to the earlier missed point is `[-0.1345572, 0.0426948, 0.2448299]`, 0.04424 local units from the historical point. After the production rise and island transform, exact collision reports surface contact at this vertex with all default corals and the arch present.
+
+The combined reef also clears a straight tailspot blenny swim at arch-local x 0.14, y 0.17, with the center moving from z −0.22 to +0.22. The +Z capsule half-axis is 0.12, with radius 0.16383 including the continuous swim clip and analytic flex allowance. The full 0.39206 radius including worst-case turning overlaps coral at this passage. The blue tang and clownfish full turning envelopes still overlap coral on their earlier test routes. This is offline clearance evidence for a straight pose path. Live routing and motion parameters stay on their current path.
+
 ## Remaining acceptance
 
 The deterministic [3D planner](../../../src/simulation/mesh-navigation.ts) and [shared-budget adapter](../../../src/simulation/mesh-habitat.ts) are now implemented and tested. `createMeshClearanceQuery` clamps each query to 4,096 node visits / 8,192 triangle tests while accounting cumulative work. Planner hard ceilings are 16,384 lattice/expanded nodes, 100,000 queries, 2,000,000 node visits and 10,000,000 triangle tests. Only clear points/edges are usable; indeterminate work is not presented as proven disconnection.

@@ -47,7 +47,7 @@ import { RaymarchedShaftPass, SHAFT_BEAM_GLSL } from './light-shafts'
 import { createAragoniteSandBed, evaluateAragoniteSandTilt, evaluateAragoniteSandWorldY, getRockFootprintsForViewport, INVERTEBRATE_MAX_SAND_Z, type RockFootprint } from './aragonite-sand'
 import { reefPlacementsForViewport } from './reef-layout'
 import { hasReadyRightIslandCollider, resolveAvailableSnowflakeMorayResidence, resolveNsaMorayResidence, resolveReefFreshMorayResidence, SNOWFLAKE_MORAY_CAVE_COLLISION_RADIUS_M, SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M, type MorayResidence } from './moray-residence'
-import { CENTER_ARCH_URL, CENTER_ARCH_MOUNTS, createCenterArch, disposeCenterArchMaterials } from './reef-arch'
+import { CENTER_ARCH_URL, CENTER_ARCH_MOUNTS, centerArchPerchHints, createCenterArch, disposeCenterArchMaterials } from './reef-arch'
 import { NSA_ENCRUSTING_FACE_SITES, NSA_KIT_URL, NSA_REVIEW_CORAL_LAYOUTS, NSA_SUBSTRATE_CONTACTS, RUBBLE_TALUS_URL, createNsaReviewReef, createRubbleTalusGroundingAprons, disposeRubbleTalusMaterials } from './reef-nsa'
 import { createNsaHabitatAnchors } from './reef-nsa-habitat'
 import {
@@ -69,7 +69,7 @@ import { WaterRadianceProbeManager } from './water-radiance-probe'
 import { estimateCaptionRect, resolveLabelDeconflicts, type LabelRect } from './fish-label-layout'
 import { ENVIRONMENT_MAP_INTENSITY, applyEnvironmentMapIntensity, createAquariumEnvironmentMap } from './environment-map'
 import { meshQueryForSpecies, createSwimmingFish, seedForId, startleFish, stepSwimmingSchool, type SwimmingFish, type WaterHabitat } from './motion'
-import { createReefMeshNavigation, createRockFallbackObstacles, createMountedCoralFallbackObstacles, createSurfaceCoralObstacles, MESH_NAVIGATION_COLLISION_RADIUS_M, type ReefMeshIslandInput } from './reef-mesh-navigation'
+import { measureRockPerches, createReefMeshNavigation, createRockFallbackObstacles, createMountedCoralFallbackObstacles, createSurfaceCoralObstacles, MESH_NAVIGATION_COLLISION_RADIUS_M, type ReefMeshIslandInput } from './reef-mesh-navigation'
 import { applyFishTurningRigOverlay, bindFishTurningRig, evaluateSpriteTurnScaleX, type FishTurningRig } from './fish-turning'
 import { SPRITE_PLANE_WIDTH, fishBodyRadiusM, fishClearanceRadius, fishModelScale, fishRenderLength, fishSpriteScale } from './fish-scale'
 import { canRunFishSceneLoop, evaluateTieredVerticalDepthRange, findSafeFishHeading, findSafeFishSpawn, fishSceneStatus, fishSpawnPreference, fishSpawnSlotsForServices, isSafeFishPosition } from './fish-spawn'
@@ -1118,6 +1118,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     }
     const reducedMotion = Boolean(reducedMotionQuery?.matches)
     const meshIslands: ReefMeshIslandInput[] = []
+    const legacyPerches = new Map<THREE.Object3D, WaterHabitat['anchors']>()
     if (isReefFresh) {
       const isNarrow = width < 600
       const rfFootprints = reefFreshContactFootprints(isNarrow)
@@ -1251,7 +1252,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       // Keep the calcified coral bases; historical hand-authored rock bands
       // are replaced by bounds of the same current meshes used for rendering.
       habitat.obstacles.push(...fallback.obstacles, ...result.obstacles.filter(obstacle => obstacle.id.startsWith(`reef-${i}-coral-base-`)))
-      habitat.anchors.push(...result.anchors.filter(anchor => anchor.anchor !== 'hostAnemone'), ...hostAnchors)
+      legacyPerches.set(reef, result.anchors.filter(anchor => anchor.anchor === 'rockPerch'))
+      habitat.anchors.push(...result.anchors.filter(anchor => anchor.anchor !== 'hostAnemone' && anchor.anchor !== 'rockPerch'), ...hostAnchors)
       reef.traverse(object => { if (object instanceof THREE.Mesh) hitMeshes.push(object) })
       meshIslands.push({ reef, islandId: `reef-${i}`, mountedCorals: assembled.mountedCorals, surfaceCoralObstacles })
     }
@@ -1260,6 +1262,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     for (const { reef, islandId, mounts } of authoredReefs) {
       authoredReefPlacements.push(reef)
       const encrustingFaceSites = kit ? NSA_ENCRUSTING_FACE_SITES[islandId] : undefined
+      if (!kit) legacyPerches.set(reef, centerArchPerchHints(reef))
       const controller = assembleCoralsOnRockSockets(reef, coralTemplates, mounts, {
         paused: paused || document.hidden,
         reducedMotion,
@@ -1332,6 +1335,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           habitat.anchors.push(...createReefFreshHabitatAnchors(meshIslands, habitat.bounds, habitat.maxAbsXAtDepth, result.meshNavigation.queryCapsule, width < 600))
         } else if (kit && result.meshNavigation.queryCapsule) {
           habitat.anchors.push(...createNsaHabitatAnchors(meshIslands, habitat.bounds, habitat.maxAbsXAtDepth, result.meshNavigation.queryCapsule))
+        } else if (result.meshNavigation.queryCapsule) {
+          for (const [reef, hints] of legacyPerches) {
+            habitat.anchors.push(...measureRockPerches(reef, hints, habitat.bounds, habitat.maxAbsXAtDepth, result.meshNavigation.queryCapsule))
+          }
         }
         // Relocate any fish or schoolmate that drifted into a coral envelope
         // during the brief AABB window before the async mesh collider resolved.
@@ -2710,6 +2717,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       await Promise.all([
         ...coralLoads,
         ...(layout === 'nsa' ? [loadSceneAsset(NSA_KIT_URL).then(model => { nsaKitBase = model })] : [
+          sandBed.loadSurfaceMaps(),
           loadSceneAsset(LIVE_ROCK_ISLAND_URLS.left).then(model => { rockIslandLeftBase = model }),
           loadSceneAsset(RUBBLE_TALUS_URL).then(model => { rubbleTalusBase = model }),
           loadRockDetail(),

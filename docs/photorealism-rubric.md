@@ -6,7 +6,7 @@ Status: Active
 Authority: Informational
 Backlog: AQ-70.1
 Owner: @gemini
-Updated: 2026-11-21
+Updated: 2026-11-29
 Upstream: docs/requirements.md, docs/photorealism-reference.md, backlog/tasks/aq-70.1 - Research-a-photoreal-reef-tank-reference-set-and-define-a-measurable-realism-rubric.md
 Downstream: docs/baked-lighting-spike.md, docs/photorealism-budgets.md
 -->
@@ -162,14 +162,14 @@ not the whole frame):
 | W-3 | Surface | Underside-of-surface reflection and Snell window visible from below; no flat opaque band at the top | "Flat band at the top" (baseline water-surface plane) |
 | W-4 | Shadows | Soft multi-emitter shadows under LED fixtures (diffuse edges) | Sharp single-sun silhouettes from one shadow map (baseline) |
 | W-5 | Image-based lighting | Surfaces show specular reflections from an environment map (AQ-71) | Matte/plastic: "no scene.environment / PMREM, so MeshStandardMaterial surfaces have no specular reflections" (baseline) |
-| W-6 | Glass | Edges, silicone seams, faint reflections present (or a documented go/no-go per AQ-80) | No glass at all with no decision recorded |
+| W-6 | Glass | Edges, silicone seams, faint reflections present (ref 45 or a documented go/no-go per AQ-80) | No glass at all with no decision recorded |
 | W-7 | Background | Reads as water depth, not a solid color or a gradient with drawn sunbeams | Solid #183654 + shader-gradient "sunbeams" (baseline) |
 
 ### L — Lighting and composition
 
 | # | Criterion | Pass | Fail (baseline behavior) |
 |---|---|---|---|
-| L-1 | Fixture | 14,000–20,000 K LED look: white + royal-blue/actinic balance, fluorescence localized under actinic | Single-color key light |
+| L-1 | Fixture | 14,000–20,000 K LED look: white + royal-blue/actinic balance, fluorescence localized under actinic (ref 46) | Single-color key light |
 | L-2 | Exposure | No crushed blacks (p10 ≥ 0.08) and no blown highlights (p90 ≤ 0.85) — see §2 | — |
 | L-3 | Composition | Reef occupies the frame with depth layering; fish distributed through the water, not only at the top | "Two near-symmetric mounds on an empty sand plain; reef occupies only the lower half; large empty upper water" (baseline) |
 | L-4 | Labels | Service labels unobtrusive (AQ-70.14); no game-HUD pill dominating the frame | "Always-on dark pill labels read as a game HUD" (baseline) |
