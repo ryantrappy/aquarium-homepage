@@ -4,7 +4,7 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-134, AQ-135, AQ-136, AQ-137, AQ-138, AQ-139
+Backlog: AQ-134, AQ-135, AQ-136, AQ-137, AQ-138, AQ-139, AQ-140
 Owner: @root
 Updated: 2026-12-13
 Upstream: docs/requirements.md, docs/photorealism-reference.md
@@ -49,3 +49,11 @@ Use the five example links and a 1440 × 900 viewport at 1×. Append `?lookdev=1
 The production build, typecheck, 21 script syntax checks and all 1,179 tests across 90 files passed. The Max build displayed five links, opened both dialogs and held the frame through Pause and reduced motion. Motion resumed on request. Regenerate the reef visibility and overview files with `node scripts/bake-reef-light.mjs` after changing geometry.
 
 On the local M4, headless Chrome rendered Max at 1440 × 900 CSS pixels and a 2880 × 1800 buffer. After 24 warmup frames, 120 animation frame intervals averaged 35.3 ms with a median of 33.3 ms and a 95th percentile of 50.0 ms. This single run still exceeds the 16.7 ms goal. It does not establish a speedup or measure native M3 Air performance.
+
+## Goby turning through the burrow view · AQ-140
+
+[Compare the goby from four angles](goby-turn.png). In the live aquarium the fourth and later distinct species start as temporary flat artwork. The preview turns by scaling the root along X, with a minimum magnitude of 0.28. The 3D fish uses that same axis for thickness. Previously the preview scale survived the switch to a skinned model. Turning toward the camera made this particularly visible.
+
+For the comparison, a local browser harness delayed the final two model responses and held their previews head-on. It then paused the live aquarium and staged the fish at the registered anchors. At 1440 × 900 and Max the harness captured side, oblique, front and rear views. The goby root changed from 0.28 to 1 after the fix. The camera and poses were controlled for review. The ordinary frozen screenshot path rebuilds the roster after loading and misses this transition.
+
+The lifecycle regression forces the paused preview to face the viewer, then checks the same root, swim heading, unit scale and service identity after loading. The test failed before the fix and passed afterward. Typecheck and 89 focused checks passed.

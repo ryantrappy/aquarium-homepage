@@ -561,3 +561,7 @@ Root review 2026-12-13. AQ-138 actioned. Max showed three rightward and two left
 Root review 2026-12-13. AQ-138 test follow-up actioned. All 58 lifecycle tests passed with separate checks for the displayed profile and preserved swimmer heading.
 
 Root review 2026-12-13. AQ-139 actioned. Both quality tiers showed the final five colonies and six patches. Regenerated visibility. All 1,179 tests, typecheck, production build and Max live checks passed. M4 median 33.3 ms, frame budget and native M3 Air review pending.
+
+Root resume review 2026-12-13. Reviewed retained entries. Earlier dispositions stand. AQ-134 through AQ-139 are actioned. Max-first laptop checks and source preservation remain current policy. The reported goby turn and clownfish host silhouettes are pending.
+
+Root review 2026-12-13. AQ-140 actioned. The live goby retained only 28% width after a head-on preview. Restore unit X on the shared root when the model loads. Four Max views, typecheck and 89 focused checks passed.

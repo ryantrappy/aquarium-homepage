@@ -1525,6 +1525,22 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     state.blockedSpawn = false; update([{ ...next, name: 'Fitting replacement' }])
     expect(status).toHaveBeenLastCalledWith('ready'); expect(pending.texture.dispose).toHaveBeenCalledTimes(1)
   })
+  it('discards the narrow preview scale when a head-on goby loads, including while paused', async () => {
+    const services = [service('one', 'blue-tang'), service('two', 'yellow-tang'),
+      service('three', 'royal-gramma'), service('goby', 'yellow-watchman-goby')]
+    await start(services)
+    const fish = state.created.find(f => f.id === 'goby')!
+    const root = rootFor('goby')
+    fish.yaw = 0
+    controller.update(services, true)
+    expect(meshFor('goby')).toBeUndefined()
+    expect(root.scale.x).toBeCloseTo(0.28)
+    await vi.waitFor(() => expect(meshFor('goby')).toBeDefined())
+    expect(rootFor('goby')).toBe(root)
+    expect(root.scale.toArray()).toEqual([1, 1, 1])
+    expect(fish.yaw).toBe(0)
+    expect(meshFor('goby').userData.serviceId).toBe('goby')
+  })
   it('lazy-loads species beyond the first three and swaps sprites to GLBs in place (AQ-76 AC #2)', async () => {
     const services = [service('one', 'ocellaris-clownfish'), service('two', 'yellow-tang'), service('three', 'royal-gramma'), service('four', 'blue-tang'), service('five', 'firefish')]
     await start(services)

@@ -1559,6 +1559,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         item.artwork = undefined
       }
       bindGlbToInhabitant(item, base)
+      // The preview compresses and mirrors X to fake yaw. On a 3D fish X
+      // is body thickness, and the model already has its own uniform scale.
+      item.root.scale.x = 1
       item.fallback = false
       refreshFishLink(item, item.service, item.anchor)
       rebuildHitMeshes()
