@@ -8,6 +8,7 @@ import { applyFishTurningRigOverlay, bindFishTurningRig } from './fish-turning'
 
 // Exercise the shipped skin weights, including the free edges of both fins.
 it.each([
+  { species: 'banggai-cardinalfish', asset: 'splat-fish/banggai-cardinalfish', edgeZ: .225, radius: .132 },
   { species: 'ocellaris-clownfish', asset: 'fish/download_testing_copies/clownfish-copy', edgeZ: .25, radius: .22 },
 ])('keeps $species fin edges outside the trunk during steering and recovery', async ({ species, asset, edgeZ, radius }) => {
   const loader = new GLTFLoader().register(() => ({

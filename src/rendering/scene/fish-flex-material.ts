@@ -316,7 +316,8 @@ export function upgradeFishMaterialForPhotorealism(
       // Translucent hyaline pectoral/rayed fin sub-primitive: soft backlit sheen, zero depth-buffer blockout
       physical.transparent = true
       physical.depthWrite = false
-      physical.opacity *= 0.78
+      if (speciesId === 'banggai-cardinalfish') physical.defines.CARDINAL_FIN = 1
+      else physical.opacity *= 0.78
       physical.clearcoat = 0.14
       physical.clearcoatRoughness = 0.24
     } else {
@@ -491,6 +492,12 @@ export function patchFishFlexShader(
     float fishSkin = 0.0;
   #else
     float fishSkin = smoothstep(0.09, 0.23, roughnessFactor);
+  #endif
+  #ifdef CARDINAL_FIN
+    // The atlas has very faint rays. Keep its clear gaps and limit opacity
+    // even where the silver ribs face the camera.
+    diffuseColor.a = min(0.78, diffuseColor.a * 2.15);
+    reflectedLight.indirectDiffuse += vec3(0.24, 0.28, 0.32) * diffuseColor.a;
   #endif
   #ifdef FISH_FIN
     float membrane = 1.0;

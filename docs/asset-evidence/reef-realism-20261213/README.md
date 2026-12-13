@@ -4,7 +4,7 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-134, AQ-135, AQ-136, AQ-137, AQ-138, AQ-139, AQ-140, AQ-141, AQ-142, AQ-143
+Backlog: AQ-134, AQ-135, AQ-136, AQ-137, AQ-138, AQ-139, AQ-140, AQ-141, AQ-142, AQ-143, AQ-144
 Owner: @root
 Updated: 2026-12-13
 Upstream: docs/requirements.md, docs/photorealism-reference.md
@@ -77,3 +77,9 @@ The supplied bodies have distinct full-width profiles. Maximum body widths exclu
 [Compare the stroke from the side and front](clownfish-fins.png). Both runs use the restored body width. With the supplied clip alone, the left pectoral tip crossed the centerline at 0.25 seconds. Its bone pivot is near the snout. The corrected stroke rotates about the membrane attachment on each flank and bounds the inward sweep even during steering.
 
 The regression sampled both free edges of the shipped skin in the parent joint frame at 60 Hz for two seconds each of straight swimming and full turns in both directions. The edges remained more than 0.22 model units from the centerline on their own side. Typecheck and 80 focused checks passed. In a separate 12.2-second live Max recording, the fish turned both ways within 0.26 world units of the host across 733 sampled frames. No Blender or GLB edits.
+
+## Banggai cardinalfish at hover · AQ-144
+
+[Compare the fin beats](cardinalfish-fins.png). The pectoral bones already moved, but the inward beat was hidden inside the body and the ray texture was faint. A 1.5 Hz sweep follows active simulation time, allowing the torso to keep its slow hover. Only the transparent Banggai fin material gets stronger rays. The gaps remain clear.
+
+Both free edges of the real skin stayed outside a 0.132-unit lateral radius in the same 360 poses as the clownfish test. An 8.5-second live camera check sampled 511 frames including slow swimming at 0.040 world units per second. The left fin rotated during the run and held an identical position and orientation while paused for 15 browser frames. Typecheck and 91 focused checks passed.

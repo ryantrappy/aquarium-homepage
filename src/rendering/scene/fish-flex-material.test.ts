@@ -141,6 +141,11 @@ describe('fish flex material (AQ-12 / AQ-49 / AQ-74)', () => {
     expect(fin.defines).toMatchObject({ PHYSICAL: '', FISH_FIN: 1 })
     expect(eye.defines).toMatchObject({ PHYSICAL: '', FISH_EYE: 1 })
     expect(fin.opacity).toBeCloseTo(0.624)
+    const cardinalFin = upgradeFishMaterialForPhotorealism(source, 'banggai-cardinalfish', 'fin')
+    expect(cardinalFin.defines?.CARDINAL_FIN).toBe(1)
+    expect(cardinalFin.depthWrite).toBe(false)
+    expect(cardinalFin.opacity).toBe(source.opacity)
+    expect(upgradeFishMaterialForPhotorealism(source, 'banggai-cardinalfish', 'body').defines?.CARDINAL_FIN).toBeUndefined()
     expect(fin.depthWrite).toBe(false)
     expect(source.opacity).toBe(0.8)
     const shader = { ...THREE.ShaderLib.physical, uniforms: {} }
