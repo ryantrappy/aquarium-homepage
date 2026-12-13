@@ -16,76 +16,101 @@ export function hammerTissue(source: THREE.BufferGeometry): THREE.BufferGeometry
     if (uv.getX(i) > 0.99) head.lip.expandByPoint(point.fromBufferAttribute(p, i))
   }
   const vertices: number[] = [], colors: number[] = [], motion: number[] = [], indices: number[] = []
-  const umber = new THREE.Color('#513d30')
-  const olive = new THREE.Color('#877037')
-  const gold = new THREE.Color('#f9c768')
+  const polyps: { depth: number, faces: number[] }[] = []
+  const umber = new THREE.Color('#553421')
+  const amber = new THREE.Color('#b37437')
+  const gold = new THREE.Color('#ffb725')
   const tip = new THREE.Color()
   const color = new THREE.Color()
-  const sides = 20
+  const sides = 18
+  const up = new THREE.Vector3(0, 1, 0)
+  const growth = new THREE.Vector3()
+  const rim = new THREE.Color('#abf9c4')
+  const pigment = new THREE.Color()
   const x = new THREE.Vector3(), z = new THREE.Vector3()
   const center = new THREE.Vector3()
   // Join the round stem to a wide, curved, folded end in one continuous
   // skin. Each row gives distance, half span, thickness and edge curl.
   const rings = [
-    [0, .010, .010, 0], [.22, .011, .011, 0], [.46, .010, .010, 0],
-    [.66, .009, .009, 0], [.77, .011, .009, .002], [.84, .017, .009, .006],
-    [.90, .022, .009, .011], [.96, .023, .0085, .015], [1, .021, .005, .012],
-    [1.02, .015, .0025, .005],
+    [0, .008, .008, 0], [.24, .008, .008, 0], [.49, .007, .007, 0],
+    [.69, .006, .006, .001], [.77, .007, .006, .002], [.82, .012, .0065, .004],
+    [.86, .0175, .007, .006], [.91, .020, .007, .007], [.96, .018, .006, .008],
+    [.99, .015, .004, .006], [1, .008, .0016, .004],
   ]
   for (const [phase, { base, lip }] of heads) {
     if (base.isEmpty() || lip.isEmpty()) continue
     const foot = base.getCenter(new THREE.Vector3())
     const crown = lip.getCenter(new THREE.Vector3())
+    // Low heads on the front of the skeleton point almost horizontally.
+    // Let their polyps grow up into the flow before they spread apart.
+    crown.y += .023 + .013 * Math.sin(phase * 39)
+    const low = 1 - THREE.MathUtils.smoothstep(foot.y, .075, .13)
+    crown.z += .036 * low
     const axis = crown.clone().sub(foot).normalize()
     const u = new THREE.Vector3(1, 0, 0).cross(axis).normalize()
     const v = new THREE.Vector3().crossVectors(axis, u)
     const radial = new THREE.Vector3()
     const tangent = new THREE.Vector3()
-    const count = 23 + Math.floor(phase * 6)
+    const count = 21 + Math.floor(phase * 4)
     for (let j = 0; j < count; j++) {
       const a = j * 2.399963 + phase * 17
       const r = Math.sqrt((j + 0.45) / count)
       const seed = (phase + j * 0.75487766) % 1
-      const scale = 0.85 + 0.23 * Math.cos(a * 5.1) + 0.15 * r
+      const scale = 0.88 + 0.16 * Math.cos(a * 5.1) + 0.09 * r
       const twist = a * 1.7 + phase
       radial.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a))
-      tangent.copy(axis).multiplyScalar(1 - 0.56 * r).addScaledVector(radial, 0.74 * r).normalize()
+      growth.copy(crown).sub(foot).multiplyScalar(.93 - .39 * r * r + seed * .37)
+        .addScaledVector(radial, .061 * r)
+      growth.y += Math.min(0, radial.y) * .036 * r * low
+      tangent.copy(growth).addScaledVector(up, .016).normalize()
       x.copy(u).multiplyScalar(Math.sin(twist)).addScaledVector(v, Math.cos(twist))
       z.crossVectors(tangent, x).normalize()
       x.crossVectors(z, tangent)
-      tip.set('#94da59').lerp(gold, seed)
+      tip.set('#8ad344').lerp(gold, .04 + .76 * seed)
+      const faces: number[] = []
       const start = vertices.length / 3
       for (const [row, [t, span, thickness, curl]] of rings.entries()) {
-        center.copy(foot).lerp(crown, 0.14 + (0.98 - 0.31 * r * r + seed * 0.24) * t)
-          .addScaledVector(radial, r * (0.019 + 0.063 * t))
-          .addScaledVector(z, 0.014 * Math.sin(Math.PI * t) * Math.sin(a * 3))
-        color.copy(umber).lerp(olive, t).lerp(tip, THREE.MathUtils.smoothstep(t, 0.76, 1))
+        center.copy(foot).addScaledVector(radial, r * .018).addScaledVector(growth, t)
+          .addScaledVector(up, .012 * t * t)
+          .addScaledVector(z, .009 * Math.sin(Math.PI * t) * Math.sin(a * 3))
+        const cap = THREE.MathUtils.smoothstep(t, .69, .87)
+        const bend = .001 + cap * (1.17 + .32 * Math.sin(twist))
+        const radius = span / Math.sin(bend)
+        color.copy(umber).lerp(amber, t).lerp(tip, cap)
         for (let k = 0; k < sides; k++) {
           const c = Math.cos(k * 2 * Math.PI / sides), s = Math.sin(k * 2 * Math.PI / sides)
-          point.copy(center).addScaledVector(x, c * span * scale)
-            .addScaledVector(z, (s * thickness * (1 + 0.64 * c * c * t) + c * c * curl) * scale)
-            .addScaledVector(tangent, curl * (0.34 * c * c + (seed - 0.5) * c))
+          // Wrap the membrane around a circular arc. Keeping thickness
+          // normal to the arc gives both ends a round return.
+          const angle = bend * c
+          const depth = s * thickness
+          point.copy(center).addScaledVector(x, (radius - depth) * Math.sin(angle) * scale)
+            .addScaledVector(z, (radius * (1 - Math.cos(angle)) + depth * Math.cos(angle)) * scale)
+            .addScaledVector(tangent, curl * (.24 * c * c + (seed - .5) * c))
           // Bend downward-facing tissue away from the foot plane without
           // flattening the terminal folds against it.
           if (point.y < 0.04) point.y = 0.04 * Math.exp(point.y / 0.04 - 1)
           vertices.push(point.x, point.y, point.z)
-          colors.push(color.r, color.g, color.b)
-          motion.push(Math.min(1, t), seed)
+          const edge = cap * (.44 * c * c + .56 * THREE.MathUtils.smoothstep(t, .91, 1))
+          pigment.copy(color).lerp(rim, edge * edge * .87)
+          const alpha = 1 - .36 * THREE.MathUtils.smoothstep(t, .08, .66) + .26 * cap - .24 * edge
+          colors.push(pigment.r, pigment.g, pigment.b, alpha)
+          motion.push(t, seed)
           if (row === 0) continue
           const b = start + row * sides, i = b + k, next = b + (k + 1) % sides
-          indices.push(i - sides, next - sides, i, i, next - sides, next)
+          faces.push(i - sides, next - sides, i, i, next - sides, next)
         }
       }
       // Close across the short dimension so the cap follows the crescent.
       const last = vertices.length / 3 - sides
       for (let k = 0; k < sides / 2; k++) {
         const l = last + k, h = last + (sides - k) % sides
-        if (k) indices.push(l, last + sides - k - 1, h)
-        if (k + 1 < sides / 2) indices.push(l, l + 1, last + sides - k - 1)
+        if (k) faces.push(l, last + sides - k - 1, h)
+        if (k + 1 < sides / 2) faces.push(l, l + 1, last + sides - k - 1)
       }
+      polyps.push({ depth: center.z, faces })
     }
   }
-  if (!indices.length) return
+  if (!polyps.length) return
 
   // Retain the supplied pedestal and lower walls, including the original
   // contact outline. The upper cups are now covered by individual polyps.
@@ -98,20 +123,44 @@ export function hammerTissue(source: THREE.BufferGeometry): THREE.BufferGeometry
       if (!remap.has(id)) {
         remap.set(id, vertices.length / 3)
         vertices.push(p.getX(id), p.getY(id), p.getZ(id))
-        motion.push(uv.getX(id), uv.getY(id))
-        color.copy(umber).lerp(olive, uv.getX(id))
-        colors.push(color.r, color.g, color.b)
+        motion.push(0, uv.getY(id))
+        color.copy(umber).lerp(amber, uv.getX(id))
+        colors.push(color.r, color.g, color.b, 1)
       }
       indices.push(remap.get(id)!)
     }
   }
+  // The front glass looks along -Z. Draw the pedestal and deeper polyps
+  // first so overlapping translucent stems blend against their neighbors.
+  polyps.sort((a, b) => a.depth - b.depth)
+  for (const polyp of polyps) indices.push(...polyp.faces)
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4))
   g.setAttribute('uv1', new THREE.Float32BufferAttribute(motion, 2))
   g.setIndex(indices)
   g.computeVertexNormals()
   g.computeBoundingBox()
   g.computeBoundingSphere()
   return g
+}
+
+// Let light through the thin margins, while the sturdy foot stays opaque.
+// This shares the reef lighting pass and requires no refraction target.
+export function hammerMaterial(): THREE.MeshStandardMaterial {
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: .39, transparent: true,
+  })
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+float thin = 1.0 - diffuseColor.a;
+float rim = 1.0 - abs(dot(geometryNormal, geometryViewDir));
+reflectedLight.indirectDiffuse += diffuseColor.rgb * (0.06 + 0.87 * thin);
+reflectedLight.indirectDiffuse += vec3(0.06, 0.41, 0.44) * rim * rim * rim * smoothstep(0.0, 0.3, thin);`,
+    )
+  }
+  material.customProgramCacheKey = () => 'hammer-tissue'
+  return material
 }

@@ -577,3 +577,5 @@ Root review 2026-12-13. AQ-142 actioned. Verified the shared preview fix on the 
 Root review 2026-12-13. AQ-143 actioned. Recentered the clownfish stroke at the membrane attachment, retained steering and limited the inward sweep.
 
 Root review 2026-12-13. AQ-144 actioned. Restored the visible cardinalfish pectoral stroke at hover and kept the silver rays translucent.
+
+Root review 2026-12-13. AQ-145 actioned. Raised and separated the hammer heads, rounded translucent edges and kept the foot fixed during sway.

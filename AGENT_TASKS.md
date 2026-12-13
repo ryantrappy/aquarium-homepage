@@ -4,7 +4,7 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
 Updated: 2026-12-13
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
@@ -17,6 +17,12 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Fish fins and hammer coral — 2026-12-13
+
+AQ-142 through AQ-145 on [draft PR 66](https://github.com/ryantrappy/aquarium-homepage/pull/66) confirm the shared preview fix on the wrasse, flame angelfish and lyretail. The clownfish and cardinalfish have separate runtime pectoral strokes. Hammer tissue now has translucent margins and sways together. Review [the comparisons](docs/asset-evidence/reef-realism-20261213/README.md#three-more-fish-through-turns--aq-142) and [the current Max scene](docs/asset-evidence/reef-realism-20261213/reef.png).
+
+All 1,186 tests, typecheck, the production build and local controls passed. The Max 2× frame median remains 33.3 ms. The performance target and native M3 Air review are still open. No changes to Blender sources or deployment.
 
 ## Fish turn follow-up — 2026-12-13
 

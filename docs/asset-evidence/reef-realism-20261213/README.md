@@ -4,7 +4,7 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-134, AQ-135, AQ-136, AQ-137, AQ-138, AQ-139, AQ-140, AQ-141, AQ-142, AQ-143, AQ-144
+Backlog: AQ-134, AQ-135, AQ-136, AQ-137, AQ-138, AQ-139, AQ-140, AQ-141, AQ-142, AQ-143, AQ-144, AQ-145
 Owner: @root
 Updated: 2026-12-13
 Upstream: docs/requirements.md, docs/photorealism-reference.md
@@ -83,3 +83,9 @@ The regression sampled both free edges of the shipped skin in the parent joint f
 [Compare the fin beats](cardinalfish-fins.png). The pectoral bones already moved, but the inward beat was hidden inside the body and the ray texture was faint. A 1.5 Hz sweep follows active simulation time, allowing the torso to keep its slow hover. Only the transparent Banggai fin material gets stronger rays. The gaps remain clear.
 
 Both free edges of the real skin stayed outside a 0.132-unit lateral radius in the same 360 poses as the clownfish test. An 8.5-second live camera check sampled 511 frames including slow swimming at 0.040 world units per second. The left fin rotated during the run and held an identical position and orientation while paused for 15 browser frames. Typecheck and 91 focused checks passed.
+
+## Foreground hammer tissue · AQ-145
+
+[Compare the hammer at the same magnification](hammer.png) and [see the Max tank](reef.png). The curved caps now turn back on rounded ends, with pale margins over amber stems. The [reference photo](https://commons.wikimedia.org/wiki/File:Euphyllia_ancora,_tent%C3%A1culos.jpg) shows a stronger glow along those edges. The renderer approximates the effect with graded vertex opacity and a soft rim. It draws the solid foot first and orders the polyps from back to front for the front glass. The stems and tips sway together, leaving the base anchored.
+
+The Max and Standard development cameras showed the folded ends with no asset failures. Also checked the full tank, cursor zoom and moving colony on the local production build. Regenerated visibility, verified the pedestal, tip heights and opacity, and passed 1,186 tests, typecheck, 21 script checks and the production build. Five example links, both dialogs, pause, resume and reduced motion passed. At 1440 × 900 and 2× resolution, 120 Max production frame intervals had a median of 33.3 ms and a 95th percentile of 50.0 ms. The 16.7 ms target remains open.

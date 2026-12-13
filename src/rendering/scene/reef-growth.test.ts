@@ -1,5 +1,5 @@
 import { expandZoanthids } from './zoanthids'
-import { hammerTissue } from './hammer-coral'
+import { hammerMaterial, hammerTissue } from './hammer-coral'
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { expect, it } from 'vitest'
@@ -66,11 +66,30 @@ it('keeps the hammer pedestal and grows distinct curved, capped tips from the mo
   expect(grown.boundingBox!.min.y).toBeCloseTo(source.boundingBox!.min.y, 4)
   const uv = grown.getAttribute('uv1')
   const p = grown.getAttribute('position')
+  const color = grown.getAttribute('color')
+  expect(color.itemSize).toBe(4)
+  expect(color.count).toBe(p.count)
+  const tipAlpha = [], baseAlpha = [], tipHeight = []
   const tipSeeds = new Set<number>()
   for (let i = 0; i < uv.count; i++) {
-    if (uv.getX(i) === 1) tipSeeds.add(uv.getY(i))
+    if (uv.getX(i) === 0) baseAlpha.push(color.getW(i))
+    if (uv.getX(i) === 1) {
+      tipSeeds.add(uv.getY(i))
+      tipAlpha.push(color.getW(i))
+      tipHeight.push(p.getY(i))
+    }
   }
   expect(tipSeeds.size).toBeGreaterThan(220)
+  expect(Math.min(...baseAlpha)).toBe(1)
+  expect(Math.min(...tipAlpha)).toBeLessThan(.7)
+  expect(Math.max(...tipAlpha)).toBeLessThan(.9)
+  expect(Math.max(...tipHeight) - Math.min(...tipHeight)).toBeGreaterThan(.18)
+  const tissue = hammerMaterial()
+  expect(tissue.vertexColors && tissue.transparent && tissue.depthWrite).toBe(true)
+  const shader = { ...THREE.ShaderLib.standard, uniforms: {} } as Parameters<typeof tissue.onBeforeCompile>[0]
+  tissue.onBeforeCompile(shader, {} as THREE.WebGLRenderer)
+  expect(shader.fragmentShader).toContain('1.0 - diffuseColor.a')
+  tissue.dispose()
   expect(grown.index!.count).toBeLessThan(source.index!.count)
   expect(uv.count).toBe(p.count)
   expect(grown.boundingSphere!.radius).toBeLessThan(0.36)

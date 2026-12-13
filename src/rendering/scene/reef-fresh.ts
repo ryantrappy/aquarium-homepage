@@ -1,5 +1,5 @@
 import { expandZoanthids } from './zoanthids'
-import { hammerTissue } from './hammer-coral'
+import { hammerMaterial, hammerTissue } from './hammer-coral'
 import { layerMontipora, polypPlacements, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { installOverviewIndex, type OverviewFaces } from './reef-overview'
 import { applyReefVisibility } from './reef-visibility'
@@ -775,13 +775,17 @@ export function assembleReefFreshScene(options: {
           ownedGeometry.push(expanded)
         }
       }
+      let tissueMotion = motion
       if (entry.id === 'coral_05_hammer_lps_leftfront') {
         const grown = hammerTissue(node.geometry)
         if (grown) {
           node.geometry = grown
           ownedGeometry.push(grown)
           // The old cup UV atlas does not describe individual tentacles.
-          const tissue = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.51, side: THREE.DoubleSide })
+          const tissue = hammerMaterial()
+          // Sway each thin fold together. Normal displacement would push
+          // opposite sides of the membrane through one another.
+          tissueMotion = { ...motion, type: 'tentacle_sway', amplitude_m: .006, speed: .86 }
           node.material = tissue
           ownedMaterials.push(tissue)
         }
@@ -814,7 +818,7 @@ export function assembleReefFreshScene(options: {
         }
       }
 
-      const controller = applyReefFreshCoralMotion(node, motion, torch)
+      const controller = applyReefFreshCoralMotion(node, tissueMotion, torch)
       if (controller) {
         controller.update(0, paused, reducedMotion)
         motionControllers.push(controller)
