@@ -28,6 +28,13 @@ type RigidCoralCase = {
 }
 const coralCases: readonly RigidCoralCase[] = [
   {
+    id: 'reef-ricordea-florida',
+    mounts: DEFAULT_RIGHT_ISLAND_MOUNTS,
+    socketName: 'socket_brain_apron_04',
+    archetype: 'zoanthid-mat',
+    defaultMounted: false,
+  },
+  {
     id: 'reef-acropora-antler',
     mounts: DEFAULT_LEFT_ISLAND_MOUNTS,
     socketName: 'socket_sps_crest_01',

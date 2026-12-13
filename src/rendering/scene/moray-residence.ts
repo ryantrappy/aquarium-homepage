@@ -1,10 +1,10 @@
-import * as THREE from 'three'
 import type { Vec3 } from '../../simulation/habitat-navigation'
-import { fishBodyRadiusM, fishModelScale, SNOWFLAKE_MORAY_FOREBODY_BOUNDS, SNOWFLAKE_MORAY_HEAD_BONE_BIND_POSITION } from './fish-scale'
+import { fishBodyRadiusM, fishModelScale, HABITAT_UNITS_PER_INCH, TANK_UNITS_PER_INCH, SNOWFLAKE_MORAY_FOREBODY_BOUNDS, SNOWFLAKE_MORAY_HEAD_BONE_BIND_POSITION } from './fish-scale'
+import { REEF_FRESH_ISLAND_ID, REEF_FRESH_MANIFEST, reefFreshLocalToWorld } from './reef-fresh'
 import type { ReefPlacement } from './reef-layout'
 
 /** Fixed body-center point in the measured right-cave passage; the head reaches its visible mouth. */
-export const SNOWFLAKE_MORAY_CAVE_CENTER_LOCAL = Object.freeze({ x: 0.02, y: 0.02, z: 0.18 })
+export const SNOWFLAKE_MORAY_CAVE_CENTER_LOCAL = Object.freeze({ x: 0.02, y: 0.028, z: 0.18 })
 const morayHalfWidth = (SNOWFLAKE_MORAY_FOREBODY_BOUNDS.max.x - SNOWFLAKE_MORAY_FOREBODY_BOUNDS.min.x) / 2
 const morayHalfHeight = (SNOWFLAKE_MORAY_FOREBODY_BOUNDS.max.y - SNOWFLAKE_MORAY_FOREBODY_BOUNDS.min.y) / 2
 export const SNOWFLAKE_MORAY_CAVE_COLLISION_RADIUS_M = Math.hypot(morayHalfWidth, morayHalfHeight)
@@ -23,9 +23,14 @@ export type MorayResidence = Readonly<{
   headAxisEnd: Vec3
 }>
 
-function residenceFromRootPose(position: Vec3, yaw: number): MorayResidence {
+// The authored placements locate the root of the original forebody. Scale
+// around the exposed head so that the eye and click target stay at the mouth.
+const authoredScale = fishModelScale('snowflake-moray-eel') * HABITAT_UNITS_PER_INCH / TANK_UNITS_PER_INCH
+function residenceFromRootPose(authoredRoot: Vec3, yaw: number, pivot: 'head' | 'root' = 'head'): MorayResidence {
   const scale = fishModelScale('snowflake-moray-eel')
   const c = Math.cos(yaw), s = Math.sin(yaw)
+  const shift = pivot === 'head' ? (authoredScale - scale) * SNOWFLAKE_MORAY_HEAD_BONE_BIND_POSITION.z : 0
+  const position = { x: authoredRoot.x + s * shift, y: authoredRoot.y, z: authoredRoot.z + c * shift }
   const modelPoint = (point: Vec3): Vec3 => ({
     x: position.x + (point.x * c + point.z * s) * scale,
     y: position.y + point.y * scale,
@@ -49,7 +54,16 @@ function residenceFromRootPose(position: Vec3, yaw: number): MorayResidence {
 /** Measured shelter between the right ledge and bommie in the modular layout. */
 export function resolveNsaMorayResidence(narrow: boolean, readyIslandIds: ReadonlySet<string>): MorayResidence | undefined {
   if (narrow || !readyIslandIds.has('reef-nsa-encrusting-ledge') || !readyIslandIds.has('reef-nsa-bommie-mound')) return undefined
-  return residenceFromRootPose({ x: 2.14, y: -2.41, z: -.33 }, -.72)
+  // This shallow shelter has an open front. Keep the cut rear behind the ledge.
+  return residenceFromRootPose({ x: 2.14, y: -2.41, z: -.33 }, -.72, 'root')
+}
+
+/** Carved blind right-cliff sea cave in the reef-fresh arch live rock (beside Tridacna clam, beneath violet Acropora). */
+export function resolveReefFreshMorayResidence(narrow: boolean, readyIslandIds: ReadonlySet<string>): MorayResidence | undefined {
+  if (narrow || !readyIslandIds.has(REEF_FRESH_ISLAND_ID)) return undefined
+  const [lx, ly, lz] = REEF_FRESH_MANIFEST.eel_cave.eel_root_three_local
+  const worldRoot = reefFreshLocalToWorld({ x: lx, y: ly, z: lz }, false)
+  return residenceFromRootPose(worldRoot, REEF_FRESH_MANIFEST.eel_cave.eel_yaw_three)
 }
 
 /** Runtime reef collider IDs are derived from the exact layout index. */
@@ -88,7 +102,6 @@ export function resolveSnowflakeMorayResidence(placements: readonly ReefPlacemen
   const placement = rightIslands[0]!
   if (!finitePlacement(placement)) return undefined
 
-  const scale = fishModelScale('snowflake-moray-eel')
   const modelCenter = {
     x: (SNOWFLAKE_MORAY_FOREBODY_BOUNDS.min.x + SNOWFLAKE_MORAY_FOREBODY_BOUNDS.max.x) / 2,
     y: (SNOWFLAKE_MORAY_FOREBODY_BOUNDS.min.y + SNOWFLAKE_MORAY_FOREBODY_BOUNDS.max.y) / 2,
@@ -100,9 +113,9 @@ export function resolveSnowflakeMorayResidence(placements: readonly ReefPlacemen
     z: SNOWFLAKE_MORAY_CAVE_CENTER_LOCAL.z,
   }
   const rootLocal = {
-    x: caveCenter.x - modelCenter.x * scale / placement.uniformScale,
-    y: caveCenter.y - modelCenter.y * scale / placement.uniformScale,
-    z: caveCenter.z - modelCenter.z * scale / placement.uniformScale,
+    x: caveCenter.x - modelCenter.x * authoredScale / placement.uniformScale,
+    y: caveCenter.y - modelCenter.y * authoredScale / placement.uniformScale,
+    z: caveCenter.z - modelCenter.z * authoredScale / placement.uniformScale,
   }
   return residenceFromRootPose(islandLocalToWorld(placement, rootLocal), placement.yaw)
 }
@@ -121,25 +134,4 @@ export function resolveAvailableSnowflakeMorayResidence(
     SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M,
   )) return undefined
   return residence
-}
-
-/** Seat the saved talus inside the rear of the wide legacy right cave. */
-export function createMorayCaveBacking(source: THREE.Object3D): THREE.Object3D {
-  const backing = source.clone(true)
-  backing.name = 'moray-cave-backing'
-  backing.position.set(3.16, -2.79, -1.48)
-  backing.rotation.y = -.08
-  backing.scale.set(3.5, 7.5, 1.2)
-  backing.traverse(node => {
-    if (!(node instanceof THREE.Mesh)) return
-    const cloneMaterial = (material: THREE.Material) => {
-      const clone = material.clone()
-      if (clone instanceof THREE.MeshStandardMaterial) clone.color.multiplyScalar(.38)
-      return clone
-    }
-    node.material = Array.isArray(node.material) ? node.material.map(cloneMaterial) : cloneMaterial(node.material)
-    node.castShadow = true
-    node.receiveShadow = true
-  })
-  return backing
 }

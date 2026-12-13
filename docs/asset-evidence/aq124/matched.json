@@ -1,0 +1,110 @@
+{
+  "402": {
+    "parent": {
+      "hash": "045703ec7ef30ac1e4665b45ed76132735980b148de2da18579d4eb3102a7a6c",
+      "renderer": {
+        "render": {
+          "calls": 134,
+          "triangles": 7670809,
+          "points": 80,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 76
+        }
+      },
+      "viewport": {
+        "width": 402,
+        "height": 874,
+        "devicePixelRatio": 1
+      },
+      "preset": "full-scene",
+      "seed": 24301,
+      "timeSeconds": 0.25,
+      "labelsVisible": false,
+      "failedAssets": [],
+      "unresolvedFishIds": []
+    },
+    "cached": {
+      "hash": "045703ec7ef30ac1e4665b45ed76132735980b148de2da18579d4eb3102a7a6c",
+      "renderer": {
+        "render": {
+          "calls": 123,
+          "triangles": 6341731,
+          "points": 80,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 65,
+          "textures": 78
+        }
+      },
+      "viewport": {
+        "width": 402,
+        "height": 874,
+        "devicePixelRatio": 1
+      },
+      "preset": "full-scene",
+      "seed": 24301,
+      "timeSeconds": 0.25,
+      "labelsVisible": false,
+      "failedAssets": [],
+      "unresolvedFishIds": []
+    }
+  },
+  "1440": {
+    "parent": {
+      "hash": "33ddc31b754c2ab5d38683f48ae63214cc68594e22ad02d11cfd47124cc7bde2",
+      "renderer": {
+        "render": {
+          "calls": 132,
+          "triangles": 7670785,
+          "points": 80,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 63,
+          "textures": 76
+        }
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1
+      },
+      "preset": "full-scene",
+      "seed": 24301,
+      "timeSeconds": 0.25,
+      "labelsVisible": false,
+      "failedAssets": [],
+      "unresolvedFishIds": []
+    },
+    "cached": {
+      "hash": "33ddc31b754c2ab5d38683f48ae63214cc68594e22ad02d11cfd47124cc7bde2",
+      "renderer": {
+        "render": {
+          "calls": 121,
+          "triangles": 6341707,
+          "points": 80,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 63,
+          "textures": 78
+        }
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1
+      },
+      "preset": "full-scene",
+      "seed": 24301,
+      "timeSeconds": 0.25,
+      "labelsVisible": false,
+      "failedAssets": [],
+      "unresolvedFishIds": []
+    }
+  }
+}

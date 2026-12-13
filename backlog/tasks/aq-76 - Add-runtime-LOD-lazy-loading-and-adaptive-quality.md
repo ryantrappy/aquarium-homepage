@@ -3,14 +3,13 @@ id: AQ-76
 title: 'Add runtime LOD, lazy loading, and adaptive quality'
 status: In Progress
 assignee:
-  - '@Luna'
+  - '@Sol'
 created_date: '2026-11-08 00:30'
-updated_date: '2026-11-15 16:05'
+updated_date: '2026-12-03 22:17'
 labels:
   - performance
   - rendering
 dependencies:
-  - AQ-41
   - AQ-38
   - AQ-70.3
 references:
@@ -44,7 +43,7 @@ Coordinate with AQ-70.3 (photoreal asset-delivery and frame-time budgets) to imp
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Root agent reviews the completed work before the task is marked Done.
-- [ ] #2 Implementation follows project policy: default to Luna with high reasoning effort for routine work; root may choose a stronger model for demanding tasks.
+- [ ] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -98,6 +97,8 @@ Root review2026-11-12 accepted elapsed-time adaptive windows: evaluate after120 
 2026-11-14 Root-reviewed budget metadata iteration (verified subset; no AC/DoD/status changes): synchronized FRAME_TIME_BUDGET.stepUpEmaMs to the 17.5 ms recovery-probe threshold while preserving the independent 16.7 ms frame target and unchanged 19 ms step-down EMA / 22 ms p95 overload gates. Replaced target>recovery assertion with explicit reachable steady-60-Hz RAF bound, recovery<slow hysteresis, and exact target/p95/step-down assertions; runtime constants remain cross-checked against metadata. Existing asset, scene, and performance budget checks are untouched. Focused reproduction before fix: runtime-quality + budgets tests had 41 pass / 1 expected stale-metadata failure. After final assertions: `npm test -- src/rendering/scene/runtime-quality.test.ts src/rendering/assets/budgets.test.ts` passed 42/42; `git diff --check` passed. Fail/pass logs and updated SHA256/Git blob pins (all four policy/runtime-quality files) are in `/tmp/aq76-recovery-review/`. No performance-budget pass is inferred from recovery at 17.5 ms; no AC/Done/task status change.
 
 2026-11-15 active-backlog review: verified AC #2 only. `npm test -- src/rendering/scene/runtime-quality.test.ts src/rendering/scene/aquarium-lifecycle.test.ts src/rendering/scene/glass-enclosure.test.ts --maxWorkers=1` passes 83/83. Aquarium lifecycle tests cover a species staying queued off-screen while a later visible species loads, plus lazy loading beyond the first three configured species. AC #1 remains open: runtime LOD retains full GLBs and only changes animation cadence, so the required geometry/texture reduction is not implemented; no sprite/asset simplification was introduced. AC #3 is not checked: unit tests cover controller thresholds/tier settings, but renderer-level pixel-ratio/shadow transitions and visual quality remain pending Root verification.
+
+2026-12-01 consolidation: removed the retired standalone schooling task AQ-41 from prerequisites. Keep realistic school populations in the existing AQ-76 runtime performance measurements.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

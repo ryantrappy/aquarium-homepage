@@ -25,9 +25,7 @@ describe('self-contained procedural 3D reef fish assets (src/rendering/assets/sp
     expect(manifest.assets).toHaveLength(13)
 
     for (const entry of manifest.assets) {
-      const expectedGenerator = entry.id === 'fish-blue-green-chromis'
-        ? 'scripts/refine-chromis-contour.mjs'
-        : 'scripts/build-splat-fish-glbs.mjs'
+      const expectedGenerator = 'scripts/build-splat-fish-glbs.mjs'
       expect(entry.generator, entry.id).toBe(expectedGenerator)
       const generatorBytes = fs.readFileSync(path.join(REPO_ROOT, expectedGenerator))
       const expectedGeneratorSha = crypto.createHash('sha256').update(generatorBytes).digest('hex')
@@ -47,10 +45,8 @@ describe('self-contained procedural 3D reef fish assets (src/rendering/assets/sp
       expect(contractRes.valid, `${entry.id} contract issues: ${JSON.stringify('issues' in contractRes ? contractRes.issues : [])}`).toBe(true)
       expect(report.extras.reefAsset.provenance.license).toBe('original')
       expect(report.extras.reefAsset.provenance.sourceSha256).toBe(expectedGeneratorSha)
-      if (entry.id !== 'fish-blue-green-chromis') {
-        expect(report.silhouetteReference, `${entry.id} silhouetteReference`).toBeDefined()
-        expect(report.silhouetteReference.relativeDeviationPct, `${entry.id} silhouette deviation %`).toBeLessThanOrEqual(8)
-      }
+      expect(report.silhouetteReference, `${entry.id} silhouetteReference`).toBeDefined()
+      expect(report.silhouetteReference.relativeDeviationPct, `${entry.id} silhouette deviation %`).toBeLessThanOrEqual(8)
 
       // Parse GLB JSON and verify in-band extras + zero unreferenced accessors or bufferViews
       const doc = parseGlbJson(glbBytes)
@@ -86,11 +82,12 @@ describe('self-contained procedural 3D reef fish assets (src/rendering/assets/sp
         expect(['rotation', 'translation', 'scale']).toContain(ch.target.path)
       }
 
-      // Verify every accessor and bufferView is referenced
+      // Verify every accessor and bufferView is referenced across all mesh primitives (body + translucent pectoral fins)
       const usedAccessors = new Set<number>()
-      const prim = doc.meshes[0].primitives[0]
-      for (const accIdx of Object.values(prim.attributes) as number[]) usedAccessors.add(accIdx)
-      usedAccessors.add(prim.indices)
+      for (const prim of doc.meshes[0].primitives) {
+        for (const accIdx of Object.values(prim.attributes) as number[]) usedAccessors.add(accIdx)
+        usedAccessors.add(prim.indices)
+      }
       usedAccessors.add(doc.skins[0].inverseBindMatrices)
       for (const sampler of doc.animations[0].samplers) {
         usedAccessors.add(sampler.input)

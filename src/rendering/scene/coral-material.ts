@@ -219,15 +219,15 @@ export function evaluateLiveRockSurfaceSample(
   const corallineField = 0.55 * ridge + 0.45 * upwardExposure
   const corallineMask = smoothstep(0.52, 0.74, corallineField) * upwardExposure * smoothstep(0.3, 0.65, cavityAo)
 
-  // Weathered cream-tan cured Fiji/Marco carbonate aragonite
-  const carbR = (0.365 + 0.26 * ridge) * cavityAo
-  const carbG = (0.335 + 0.24 * ridge) * cavityAo
-  const carbB = (0.285 + 0.21 * ridge) * cavityAo
+  // Shaded carbonate and exposed buff limestone across the ridge.
+  const carbR = (0.065 + 0.155 * ridge) * cavityAo
+  const carbG = (0.051 + 0.118 * ridge) * cavityAo
+  const carbB = (0.045 + 0.073 * ridge) * cavityAo
 
   // Encrusting crustose coralline algae (Porolithon & Lithothamnion)
-  const corR = (0.515 + 0.17 * ridge) * (0.6 + 0.4 * cavityAo)
-  const corG = (0.175 + 0.17 * ridge) * (0.6 + 0.4 * cavityAo)
-  const corB = (0.405 + 0.16 * ridge) * (0.6 + 0.4 * cavityAo)
+  const corR = (0.074 + 0.116 * ridge) * (0.6 + 0.4 * cavityAo)
+  const corG = (0.029 + 0.028 * ridge) * (0.6 + 0.4 * cavityAo)
+  const corB = (0.055 + 0.051 * ridge) * (0.6 + 0.4 * cavityAo)
 
   const r = Math.min(1, Math.max(0, carbR * (1 - corallineMask) + corR * corallineMask))
   const g = Math.min(1, Math.max(0, carbG * (1 - corallineMask) + corG * corallineMask))
@@ -549,6 +549,7 @@ totalEmissiveRadiance += coralSss + coralGlow;
  */
 export function applyLiveRockMaterial(
   material: THREE.MeshStandardMaterial,
+  detailMap?: THREE.Texture,
 ): THREE.MeshStandardMaterial {
   material.vertexColors = false
   material.transparent = false
@@ -557,14 +558,15 @@ export function applyLiveRockMaterial(
   material.roughness = 0.90
   material.metalness = 0.0
 
-  material.map = null
+  material.map = detailMap ?? null
   material.normalMap = null
   material.roughnessMap = null
   material.metalnessMap = null
-  material.aoMap = null
+  // The foundation GLBs carry baked pore occlusion in the ORM red channel.
+  material.aoMapIntensity = 0.85
   material.color.set('#ffffff')
 
-  const cacheKey = 'live-rock-3d-aragonite-v3'
+  const cacheKey = 'live-rock-3d-aragonite-v2'
   material.customProgramCacheKey = () => cacheKey
   material.onBeforeCompile = shader => {
     shader.vertexShader =
@@ -625,9 +627,7 @@ float rockRidged3D(vec3 p) {
     n = n * n * w;
     w = clamp(n * 1.45, 0.2, 1.0);
     v += a * n;
-    // Rotate the octave lattice so crags do not share grid-aligned edges.
-    p = mat3(0.80, 0.36, -0.48, -0.60, 0.48, -0.64, 0.0, 0.80, 0.60)
-      * p * 2.12 + vec3(13.7, -19.3, 27.1);
+    p = p * 2.12 + vec3(13.7, -19.3, 27.1);
     a *= 0.5;
   }
   return v / 0.96;
@@ -637,7 +637,7 @@ float rockRidged3D(vec3 p) {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
       `#include <color_fragment>
-vec3 rPos = vRockWorldPos * 0.30;
+vec3 rPos = vRockWorldPos * 0.24;
 vec3 rNorm = normalize(vRockWorldNormal);
 vec3 warp = vec3(
   rockNoise3D(rPos * 14.0 + vec3(1.3, 4.7, -2.1)) - 0.5,
@@ -645,8 +645,11 @@ vec3 warp = vec3(
   rockNoise3D(rPos * 14.0 + vec3(6.1, -1.9, 3.3)) - 0.5
 ) * 0.020;
 vec3 wPos = rPos + warp;
+vec3 strataPos = vec3(wPos.x, wPos.y * 2.35, wPos.z);
+float strataBand = rockRidged3D(strataPos * 14.0);
+float ledgeLip = smoothstep(0.46, 0.82, strataBand);
+float undercutBand = 1.0 - smoothstep(0.14, 0.42, strataBand);
 
-float weathering = smoothstep(0.22, 0.76, rockNoise3D(wPos * 7.0 + vec3(10.8, 6.1, -6.4)));
 float cragRidge = rockRidged3D(wPos * 18.0);
 float medCrag = rockRidged3D(wPos * 44.0);
 float finePores = rockNoise3D(rPos * 115.0);
@@ -657,60 +660,85 @@ float poreOpen = 1.0 - smoothstep(0.26, 0.42, holeField);
 float poreLip = smoothstep(0.27, 0.37, holeField) * (1.0 - smoothstep(0.40, 0.53, holeField));
 float vugPit = smoothstep(0.24, 0.53, holeField);
 float fissure = smoothstep(0.04, 0.22, abs(rockNoise3D(wPos * 26.0) - 0.5));
-float overhangShade = smoothstep(-0.45, 0.58, rNorm.y);
-float rockCavityAo = clamp(vugPit * (0.48 + 0.52 * fissure) * (0.28 + 0.72 * overhangShade), 0.05, 1.0);
+float overhangShade = smoothstep(-0.62, 0.48, rNorm.y + max(rNorm.z, 0.0) * 0.22);
+float rockCavityAo = clamp(
+  mix(0.32, 1.0, vugPit) * (0.60 + 0.40 * fissure) * (0.40 + 0.60 * overhangShade) * (1.0 - 0.18 * undercutBand),
+  0.16,
+  1.0
+);
 
-// Neutral porous carbonate with restrained rose coralline patches.
-// Keep the substrate distinct from the brighter coral tissue above it.
-vec3 cPoreDeep = vec3(0.012, 0.010, 0.007);
-vec3 cCarbShaded = vec3(0.080, 0.069, 0.053);
-vec3 cCarbSunlit = vec3(0.16, 0.135, 0.095);
-vec3 cOliveFilm = vec3(0.045, 0.046, 0.032);
+// Cool blue-violet water-filled pore cavities (never dead neutral black)
+vec3 cPoreDeep = vec3(0.012, 0.015, 0.022);
+// Weathered cool-neutral shaded limestone -> warm sunlit cream-buff aragonite
+vec3 cCarbShaded = vec3(0.065, 0.051, 0.045);
+vec3 cCarbSunlit = vec3(0.22, 0.169, 0.118);
+vec3 cCarbRidge = vec3(0.34, 0.268, 0.195);
+// Natural mossy kelp/olive biofilm in lower & shaded ledges
+vec3 cOliveFilm = vec3(0.040, 0.050, 0.029);
 
 // Crustose coralline algae (Porolithon & Lithothamnion) — rich violet, plum, and magenta plaques
-vec3 cCorDeep = vec3(0.10, 0.035, 0.055);
-vec3 cCorMagenta = vec3(0.21, 0.07, 0.115);
-vec3 cCorLavender = vec3(0.30, 0.13, 0.19);
-vec3 cCorMargin = vec3(0.40, 0.21, 0.24);
+vec3 cCorDeep = vec3(0.074, 0.029, 0.055);
+vec3 cCorMagenta = vec3(0.19, 0.057, 0.106);
+vec3 cCorLavender = vec3(0.28, 0.11, 0.17);
+vec3 cCorMargin = vec3(0.37, 0.19, 0.21);
 
-vec3 carbColor = mix(cPoreDeep, cCarbShaded, smoothstep(0.10, 0.48, rockCavityAo));
-carbColor = mix(carbColor, cCarbSunlit, smoothstep(0.38, 0.78, rockCavityAo * (0.52 + 0.48 * cragRidge)));
-float ridgeHighlight = smoothstep(0.54, 0.84, cragRidge * 0.60 + medCrag * 0.40)
-  * smoothstep(0.27, 0.72, rockCavityAo) * (0.25 + 0.75 * smoothstep(0.0, 0.75, rNorm.y));
-carbColor = mix(carbColor, vec3(0.28, 0.24, 0.17), ridgeHighlight * 0.52);
-carbColor *= mix(0.78, 1.25, weathering);
+vec3 carbColor = mix(cPoreDeep, cCarbShaded, smoothstep(0.14, 0.46, rockCavityAo));
+carbColor = mix(carbColor, cCarbSunlit, smoothstep(0.34, 0.78, rockCavityAo * (0.48 + 0.32 * cragRidge + 0.20 * strataBand)));
+float ridgeHighlight = smoothstep(0.50, 0.84, cragRidge * 0.45 + medCrag * 0.25 + ledgeLip * 0.30)
+  * smoothstep(0.38, 0.78, rockCavityAo)
+  * smoothstep(-0.15, 0.65, rNorm.y + max(rNorm.z, 0.0) * 0.25);
+carbColor = mix(carbColor, cCarbRidge, ridgeHighlight * 0.56);
 
 // Deep underside & lower-apron shadow patina
-float oliveMask = (1.0 - smoothstep(0.04, 0.22, vRockWorldPos.y)) * smoothstep(0.25, 0.75, medCrag) * 0.45;
+float oliveMask = (1.0 - smoothstep(-1.95, 0.15, vRockWorldPos.y)) * smoothstep(0.28, 0.76, medCrag) * 0.36;
 carbColor = mix(carbColor, cOliveFilm, oliveMask);
 
-float upwardExp = smoothstep(-0.08, 0.62, rNorm.y);
-float corPatchField = rockNoise3D(wPos * 13.0 + vec3(4.2)) * 0.58 + medCrag * 0.42 + 0.12 * upwardExp;
-float corMask = smoothstep(0.48, 0.74, corPatchField) * (0.38 + 0.62 * upwardExp) * smoothstep(0.16, 0.58, rockCavityAo);
+float upwardExp = smoothstep(-0.22, 0.55, rNorm.y + max(rNorm.z, 0.0) * 0.28);
+float corPatchField = rockNoise3D(wPos * 4.3 + vec3(4.2)) * 0.76 + medCrag * 0.24 + 0.14 * upwardExp;
+float corMask = smoothstep(0.45, 0.72, corPatchField) * (0.42 + 0.58 * upwardExp) * smoothstep(0.18, 0.55, rockCavityAo);
 
-vec3 corColor = mix(cCorDeep, cCorMagenta, smoothstep(0.26, 0.64, medCrag));
-corColor = mix(corColor, cCorLavender, smoothstep(0.54, 0.84, cragRidge) * 0.68);
+vec3 corColor = mix(cCorDeep, cCorMagenta, smoothstep(0.24, 0.64, medCrag));
+corColor = mix(corColor, cCorLavender, smoothstep(0.50, 0.84, cragRidge) * 0.70);
 // Calcified rose-violet margin ring on coralline plaque edges
-float plaqueDistance = (corPatchField - 0.54) / 0.032;
+float plaqueDistance = (corPatchField - 0.52) / 0.036;
 float plaqueRim = exp(-plaqueDistance * plaqueDistance) * upwardExp;
-corColor = mix(corColor, cCorMargin, plaqueRim * 0.28);
+corColor = mix(corColor, cCorMargin, plaqueRim * 0.34);
 
-// Direct encrusting coral & Ricordea mushroom rock patches on sunlit mid-slope shelves (AQ-95 AC #2 & AQ-101 AC #2)
-float encCell = rockNoise3D(wPos * 22.0 + vec3(-3.1, 5.4, 1.8));
-float polypBead = smoothstep(0.42, 0.82, rockNoise3D(rPos * 165.0));
-float shelfZone = smoothstep(0.36, 0.78, rNorm.y) * smoothstep(0.32, 0.72, rockCavityAo);
-float encTealMask = smoothstep(0.65, 0.78, encCell) * shelfZone;
-float encGoldMask = smoothstep(0.67, 0.80, 1.0 - encCell) * shelfZone;
-vec3 cEncTeal = mix(vec3(0.06, 0.24, 0.22), vec3(0.14, 0.48, 0.40), polypBead);
-vec3 cEncGold = mix(vec3(0.28, 0.11, 0.06), vec3(0.54, 0.26, 0.10), polypBead);
+// Mossy macroalgae, warm ochre sponge patina, and settled aragonite sand-dusting
+float encCell = rockNoise3D(wPos * 11.0 + vec3(-3.1, 5.4, 1.8));
+float polypBead = smoothstep(0.38, 0.80, rockNoise3D(rPos * 145.0));
+float shelfZone = smoothstep(0.20, 0.72, rNorm.y + max(rNorm.z, 0.0) * 0.18) * smoothstep(0.30, 0.70, rockCavityAo);
+float encMossMask = smoothstep(0.64, 0.80, encCell) * shelfZone;
+float encSpongeMask = smoothstep(0.68, 0.82, 1.0 - encCell) * shelfZone;
+vec3 cEncMoss = mix(vec3(0.06, 0.16, 0.08), vec3(0.13, 0.28, 0.14), polypBead);
+vec3 cEncSponge = mix(vec3(0.24, 0.14, 0.07), vec3(0.40, 0.24, 0.11), polypBead);
 
-vec3 finalRockColor = mix(carbColor, corColor, corMask * 0.72);
-finalRockColor = mix(finalRockColor, cEncTeal, encTealMask * 0.65);
-finalRockColor = mix(finalRockColor, cEncGold, encGoldMask * 0.65);
-finalRockColor *= (0.78 + 0.28 * (0.6 * finePores + 0.4 * microGrain));
-finalRockColor *= mix(1.0, 0.55, poreOpen);
-finalRockColor += vec3(0.043, 0.036, 0.025) * poreLip * overhangShade;
+float basalSandMask = (1.0 - smoothstep(-2.45, -1.65, vRockWorldPos.y))
+  * smoothstep(0.12, 0.65, rNorm.y)
+  * smoothstep(0.35, 0.75, 1.0 - cragRidge * 0.5 + finePores * 0.5);
+vec3 cSandDust = vec3(0.52, 0.48, 0.41);
 
+vec3 finalRockColor = mix(carbColor, corColor, corMask * 0.80);
+finalRockColor = mix(finalRockColor, cEncMoss, encMossMask * 0.52);
+finalRockColor = mix(finalRockColor, cEncSponge, encSpongeMask * 0.42);
+finalRockColor = mix(finalRockColor, cSandDust, basalSandMask * 0.16);
+finalRockColor *= (0.86 + 0.20 * (0.6 * finePores + 0.4 * microGrain));
+finalRockColor *= mix(1.0, 0.72, poreOpen);
+finalRockColor += vec3(0.017, 0.013, 0.009) * poreLip * overhangShade;
+
+// Project the measured limestone shading onto each wall in world units.
+float measuredRelief = 0.0;
+#ifdef USE_MAP
+  vec3 weights = pow(abs(rNorm), vec3(6.0));
+  weights /= dot(weights, vec3(1.0));
+  vec3 p = vRockWorldPos * 0.83 + warp * 1.6;
+  vec3 stone = texture2D(map, p.zy).rgb * weights.x
+             + texture2D(map, p.xz + vec2(0.31, 0.17)).rgb * weights.y
+             + texture2D(map, p.xy + vec2(0.13, 0.41)).rgb * weights.z;
+  finalRockColor *= mix(0.44, 1.48, smoothstep(0.16, 0.75, stone.r));
+  rockCavityAo *= mix(0.45, 1.0, stone.g);
+  measuredRelief = stone.b;
+#endif
 diffuseColor.rgb = finalRockColor;
 diffuseColor.a = 1.0;
 `,
@@ -729,21 +757,26 @@ roughnessFactor = mix(0.90, 0.65, corMask * 0.85);
 // Reuse the exact height field already sampled for color. A view-space
 // surface gradient avoids sixteen redundant noise-octave evaluations.
 // Unparametrized bump mapping, as in Three.js perturbNormalArb/Mikkelsen.
-// Fine grains stay in the albedo. Broader relief drives the lighting normals
-// so a screen-space derivative quad cannot emboss each speck as a square.
-float rockHeight = cragRidge * 0.30 + medCrag * 0.28 + holeField * 0.24 - poreOpen * 0.18;
+float rockHeight = strataBand * 0.38 + medCrag * 0.34 + finePores * 0.16 - poreOpen * 0.22 + measuredRelief * 1.15;
 vec3 rockSigmaX = dFdx(-vViewPosition);
 vec3 rockSigmaY = dFdy(-vViewPosition);
 vec3 rockR1 = cross(rockSigmaY, normal);
 vec3 rockR2 = cross(normal, rockSigmaX);
 float rockDet = dot(rockSigmaX, rockR1) * faceDirection;
 vec3 rockSurfaceGradient = sign(rockDet) * (dFdx(rockHeight) * rockR1 + dFdy(rockHeight) * rockR2);
-if (abs(rockDet) > 1e-10) {
-  vec3 rockSlope = rockSurfaceGradient * (0.018 / abs(rockDet));
-  // Limit perturbation at grazing angles where the projected area shrinks.
-  rockSlope *= 0.42 / max(0.42, length(rockSlope));
-  normal = normalize(normal - rockSlope);
-}
+if (abs(rockDet) > 1e-10) normal = normalize(abs(rockDet) * normal - rockSurfaceGradient * 0.034);
+`,
+    )
+
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+float sandProximity = 1.0 - smoothstep(-2.65, 0.35, vRockWorldPos.y);
+float downwardBounce = smoothstep(-0.25, 0.85, -rNorm.y) * 0.72 + (1.0 - abs(rNorm.y)) * 0.28;
+reflectedLight.indirectDiffuse *= mix(0.35, 1.0, rockCavityAo);
+reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.36, 0.34, 0.30) * sandProximity * downwardBounce * 0.44;
+vec3 creviceWaterFill = mix(vec3(0.003, 0.005, 0.009), vec3(0.002, 0.004, 0.007), rockCavityAo);
+reflectedLight.indirectDiffuse += creviceWaterFill * (1.0 - rockCavityAo * 0.65);
 `,
     )
   }

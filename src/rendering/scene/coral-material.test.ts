@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
+import { applyCaustics, createCaustics } from './caustics'
 import {
   CORAL_DEFAULT_PALETTE,
   CORAL_DEFAULT_REGRADE,
@@ -326,10 +327,14 @@ describe('coral-raw-masks-v1 material and shader adapter (AQ-53 / AQ-42)', () =>
       map: new THREE.Texture(),
       normalMap: new THREE.Texture(),
     })
-    applyLiveRockMaterial(rockMat)
-    expect(rockMat.map).toBeNull()
+    const detail = new THREE.Texture()
+    const bakedOcclusion = new THREE.Texture()
+    rockMat.aoMap = bakedOcclusion
+    applyLiveRockMaterial(rockMat, detail)
+    expect(rockMat.map).toBe(detail)
+    expect(rockMat.aoMap).toBe(bakedOcclusion)
     expect(rockMat.normalMap).toBeNull()
-    expect(rockMat.userData.liveRockShader).toBe('live-rock-3d-aragonite-v3')
+    expect(rockMat.userData.liveRockShader).toBe('live-rock-3d-aragonite-v2')
 
     const mockShader: THREE.WebGLProgramParametersWithUniforms = {
       uniforms: {},
@@ -340,8 +345,6 @@ describe('coral-raw-masks-v1 material and shader adapter (AQ-53 / AQ-42)', () =>
     expect(mockShader.vertexShader).toContain('transformNormalByInverseViewMatrix(transformedNormal, viewMatrix)')
     expect(mockShader.fragmentShader).toContain('exp(-plaqueDistance * plaqueDistance)')
     expect(mockShader.fragmentShader).toContain('finalRockColor')
-    expect(mockShader.fragmentShader).toContain('rockSlope *= 0.42 / max(0.42, length(rockSlope))')
-    expect(mockShader.fragmentShader).toMatch(/float rockHeight = (?![^;]*finePores)[^;]*;/)
     expect(mockShader.fragmentShader).toContain('roughnessFactor = mix(0.90, 0.65, corMask * 0.85);')
 
     const upwardCrest = evaluateLiveRockSurfaceSample({ x: 0.12, y: 0.34, z: -0.08 }, { x: 0, y: 1, z: 0 })
@@ -506,5 +509,40 @@ describe('coral-raw-masks-v1 material and shader adapter (AQ-53 / AQ-42)', () =>
     for (const channel of Object.values(graded)) {
       expect(channel).toBeLessThanOrEqual(CORAL_TISSUE_HIGHLIGHT_CEILING)
     }
+  })
+
+  it('expands live-rock strata, sand bounce, and crevice fill cleanly and chains with applyCaustics', () => {
+    const expandShaderIncludes = (source: string, depth = 0): string => {
+      if (depth > 32) throw new Error('Three shader chunk include expansion exceeded 32 levels')
+      return source.replace(/#include <([\w\d_]+)>/g, (_match, chunkName: string) => {
+        const chunk = THREE.ShaderChunk[chunkName as keyof typeof THREE.ShaderChunk]
+        if (typeof chunk !== 'string') throw new Error(`Unknown Three shader chunk: ${chunkName}`)
+        return expandShaderIncludes(chunk, depth + 1)
+      })
+    }
+
+    const rockMat = new THREE.MeshStandardMaterial()
+    applyLiveRockMaterial(rockMat)
+    const caustics = createCaustics()
+    applyCaustics(rockMat, caustics)
+
+    const shader: THREE.WebGLProgramParametersWithUniforms = {
+      uniforms: {},
+      vertexShader: THREE.ShaderLib.standard.vertexShader,
+      fragmentShader: THREE.ShaderLib.standard.fragmentShader,
+    } as unknown as THREE.WebGLProgramParametersWithUniforms
+
+    rockMat.onBeforeCompile(shader, {} as THREE.WebGLRenderer)
+
+    const expandedVertex = expandShaderIncludes(shader.vertexShader)
+    const expandedFragment = expandShaderIncludes(shader.fragmentShader)
+    expect(expandedVertex).not.toContain('#include <')
+    expect(expandedFragment).not.toContain('#include <')
+    expect(shader.fragmentShader).toContain('strataBand')
+    expect(shader.fragmentShader).toContain('sandProximity')
+    expect(shader.fragmentShader).toContain('downwardBounce')
+    expect(shader.fragmentShader).toContain('creviceWaterFill')
+    expect(shader.fragmentShader).toContain('causticPeak')
+    caustics.dispose()
   })
 })

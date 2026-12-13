@@ -145,6 +145,8 @@ export function getRigArchetypeForSpecies(speciesId: string): FishRigArchetype {
     case 'desjardins-sailfin-tang':
       return 'labriform_rigid_disc'
     case 'blue-tang':
+    case 'flame-angelfish':
+    case 'copperband-butterflyfish':
       return 'labriform_cruiser'
     case 'banggai-cardinalfish':
       return 'banner_hoverer'

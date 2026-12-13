@@ -4,9 +4,9 @@
 Category: Specification / Asset Design
 Status: Canonical / Active
 Authority: Binding Asset Authoring Specification
-Backlog: AQ-14, AQ-14.2, AQ-14.3, AQ-34, AQ-39, AQ-42
+Backlog: AQ-14.2, AQ-39, AQ-58, AQ-59, AQ-70.11, AQ-70.13, AQ-82
 Owner: @gemini
-Updated: 2026-11-05
+Updated: 2026-12-01
 Upstream: docs/requirements.md, docs/asset-contract.md
 Downstream: src/rendering/modeling/build_*.py, src/rendering/assets/corals/*
 -->
@@ -16,11 +16,11 @@ Downstream: src/rendering/modeling/build_*.py, src/rendering/assets/corals/*
 > - **Category**: Asset Specification & Biological Design
 > - **Status**: Canonical / Active
 > - **Authority**: Binding Specification
-> - **Backlog Reference**: `AQ-14.3`, `AQ-42`
+> - **Backlog Reference**: `AQ-59`, `AQ-70.11`, `AQ-70.13`
 > - **Summary**: Detailed geometric, material, shader, and socket authoring instructions for 8 modular coral archetypes and 2 live-rock base foundations (left pass-through cave, right tiered shelf).
 
 _Date: 2026-11-03_  
-_Scope: Concrete geometric, material, shader, and placement instructions for replacing the monolithic stretched reef scan (`candidate-reef.glb`) with separate live-rock structures and modular, biologically accurate coral colonies (`AQ-14`, `AQ-14.2`, `AQ-14.3`, `AQ-34`, `AQ-39`, `AQ-42`)._
+_Scope: Concrete geometric, material, shader, and placement instructions for replacing the monolithic stretched reef scan (`candidate-reef.glb`) with separate live-rock structures and modular, biologically accurate coral colonies (`AQ-59`, `AQ-70.11`, `AQ-70.13`)._
 
 Implementation clarifications are recorded in [asset-contract.md](asset-contract.md): canonical meters and Y-up export, raw flexibility height with one runtime exponent, mask handling separate from display color/opacity, and cave-preserving collision parts. Numerical colors, lighting, dimensions and motion parameters below are art/engineering starting proposals, not universal biological measurements. Socket names alone do not establish fish habitat; actual geometry and reference review remain required.
 
@@ -138,15 +138,15 @@ This is the highest-impact coral for making the tank feel alive, and it **must**
 ## 5. Scene Integration & Runtime Performance Budget (`src/rendering/scene/aquarium.ts`)
 
 1. **Remove Non-Uniform Reef Scaling**:
-   - In `rebuildHabitat()` ([`src/rendering/scene/aquarium.ts`](../src/rendering/scene/aquarium.ts)), replace the stretched `{ x: 4.6, y: 6.2, z: 1.8 }` transforms with **uniformly scaled (`1.0`)** left and right live-rock island assemblies.
+   - In `rebuildHabitat()` ([`src/rendering/scene/aquarium.ts`](../src/rendering/scene/aquarium.ts)), replace the stretched `{ x: 4.6, y: 6.2, z: 1.8 }` transforms with uniformly scaled left and right live-rock island assemblies.
 2. **Triangle & Draw-Call Budget (`1440×900` Desktop & `402×874` Mobile)**:
    - **Live Rock Islands (Left + Right)**: `25k–35k` triangles total, `2` draw calls (`1` shared 2K PBR + coralline atlas).
    - **Rigid SPS & Mounded LPS Colonies**: Merge static colonies sharing the same material atlas or use `THREE.InstancedMesh` for repeated *Acropora* / *Montipora* / *Zoanthid* clusters (`40k–60k` triangles total across `6–10` colonies, `<= 6` draw calls).
    - **Swaying LPS (*Euphyllia*) & Host Anemone**: `15k–25k` triangles total across `3–5` colonies + `1` host anemone (`<= 4` draw calls), deformed in the vertex shader via `vColor.r` (`flexibilityMask`) and `vColor.b` (`phaseSeed`) with zero CPU skinning overhead.
-3. **Lighting & Shader Upgrades (`AQ-39`, `AQ-42`)**:
+3. **Lighting & Shader Upgrades (`AQ-39`, `AQ-70.11`)**:
    - Replace the flat white `DirectionalLight` setup in `aquarium.ts` with:
      - **Primary Overhead Reef LED Light (`14,000K` crisp blue-white, `#D8ECFF`, intensity `2.8`)**: Casts top-down normal-masked caustics (`max(0, dot(N, L))`) across upper rock shelves, coral tips, and the sandbed.
      - **Actinic Royal-Blue Fill (`450 nm` accent, `#2B5BFF`, intensity `0.9`)**: Drives the `vColor.g` fluorescent emission term on coral tips, acrospheres, and brain valleys so corals pop with authentic reef-tank luminescence even in shadowed overhangs.
      - **Subtle Sandbed Bounce (`HemisphereLight`, sky `#1E6B8C`, ground `#8C7D65`, intensity `0.55`)**: Prevents coral undersides from turning pitch-black while preserving deep cave contrast.
-4. **Habitat Navigation & Occlusion Sync (`AQ-14.3`, `AQ-34`)**:
-   - Whenever the modular rock + coral assembly is updated, run `deriveReefHabitat()` ([`src/rendering/scene/habitat.ts`](../src/rendering/scene/habitat.ts)) offline to regenerate [`src/rendering/scene/reef-habitat.json`](../src/rendering/scene/reef-habitat.json) with exact obstacle boxes, grazing surfaces (`yellow-tang`, `flame-angelfish`), cave overhangs (`royal-gramma`, `banggai-cardinalfish`), and the host anemone tether (`ocellaris-clownfish`), and register all rock and stony coral meshes in `hitMeshes` for accurate fish label and click occlusion.
+4. **Habitat navigation and occlusion (AQ-58, AQ-82)**
+   - After changing the assembly, validate collision and occlusion against the exact live rock and rigid coral geometry. Derive grazing surfaces, shelter and host-anemone anchors from measured island features and mounted colonies. Verify that fish can approach each compatible anchor and that rock and coral occlusion apply to fish labels and click targets.

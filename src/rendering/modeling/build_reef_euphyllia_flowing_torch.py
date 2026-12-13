@@ -29,21 +29,29 @@ def frame(tangent):
     tangent.normalize();seed=Vector((0,0,1)) if abs(tangent.z)<.90 else Vector((1,0,0))
     n=seed.cross(tangent).normalized();return n,tangent.cross(n).normalized()
 
-def tube(points,radii,mask_fn,material,sides=7,phase=0):
+def tube(points,radii,mask_fn,material,sides=7,phase=0,arc=None,atlas_width=1):
     rings=[]
+    arc = arc if arc is not None else [k / (len(points) - 1) for k in range(len(points))]
+    previous_normal = None
     for k,(p,radius) in enumerate(zip(points,radii)):
-        n,b=frame(points[min(k+1,len(points)-1)]-points[max(k-1,0)])
+        tangent = (points[min(k+1,len(points)-1)] - points[max(k-1,0)]).normalized()
+        if previous_normal is None:
+            n, b = frame(tangent)
+        else:
+            n = (previous_normal - tangent * previous_normal.dot(tangent)).normalized()
+            b = tangent.cross(n)
+        previous_normal = n
         ring=[]
         for j in range(sides):
-            phi=j*2*math.pi/sides;ring.append(vertex(p+(math.cos(phi)*n+math.sin(phi)*b)*radius,mask_fn(k/(len(points)-1))))
+            phi=j*2*math.pi/sides;ring.append(vertex(p+(math.cos(phi)*n+math.sin(phi)*b)*radius,mask_fn(arc[k])))
         rings.append(ring)
     for k in range(len(rings)-1):
-        v0=k/(len(rings)-1);v1=(k+1)/(len(rings)-1)
+        v0, v1 = arc[k:k+2]
         for j in range(sides):
-            nxt=(j+1)%sides;u0=j/sides+phase;u1=(j+1)/sides+phase
+            nxt=(j+1)%sides;u0=phase+atlas_width*j/sides;u1=phase+atlas_width*(j+1)/sides
             face((rings[k][j],rings[k][nxt],rings[k+1][nxt],rings[k+1][j]),[(u0,v0),(u1,v0),(u1,v1),(u0,v1)],material)
-    face(tuple(reversed(rings[0])),[(phase+.5+.10*math.cos(j*2*math.pi/sides),.015+.012*math.sin(j*2*math.pi/sides)) for j in reversed(range(sides))],material)
-    face(rings[-1],[(phase+.5+.10*math.cos(j*2*math.pi/sides),.985+.012*math.sin(j*2*math.pi/sides)) for j in range(sides)],material)
+    face(tuple(reversed(rings[0])),[(phase+atlas_width*(.5+.10*math.cos(j*2*math.pi/sides)),.015+.012*math.sin(j*2*math.pi/sides)) for j in reversed(range(sides))],material)
+    face(rings[-1],[(phase+atlas_width*(.5+.10*math.cos(j*2*math.pi/sides)),.985+.012*math.sin(j*2*math.pi/sides)) for j in range(sides)],material)
 
 def disc(center,radius,material,mask):
     pole=vertex(center,mask);prev=None;sides=24
@@ -58,9 +66,18 @@ def disc(center,radius,material,mask):
             else:face((prev[j],ring[j],ring[nxt],prev[nxt]),[(u0,(k-1)/4),(u0,k/4),(u1,k/4),(u1,(k-1)/4)],material)
         prev=ring
 
-heads=[Vector(p) for p in [(0,0,.060),(-.043,-.010,.047),(.039,-.020,.044),(.024,.037,.054),(-.027,.039,.042)]]
-# Calcified branching stalks and flared ribbed calyces remain a rigid primitive.
-for hi,center in enumerate(heads):
+# Position, polyp count, downstream reach and crown lift for each oral disc.
+# The forward and leading heads spill over the calyx; the back heads rise into
+# the current. Keep the same basal junction and socket footprint.
+heads = [
+    ((-.010, .003, .055), 38, .031, .060),
+    ((-.035, -.009, .039), 41, .042, .049),
+    (( .031, -.019, .037), 30, .024, .041),
+    (( .028,  .028, .047), 26, .025, .057),
+    ((-.022,  .033, .044), 19, .032, .067),
+]
+for hi, (position, count, drift, lift) in enumerate(heads):
+    center = Vector(position)
     a=Vector((0,0,.002));b=Vector((center.x*.45,center.y*.45,.018));c=center-Vector((0,0,.010))
     pts=[(1-t)**2*a+2*(1-t)*t*b+t*t*c for t in [i/7 for i in range(8)]]
     tube(pts,[.008*(1-i/7)+.006*i/7 for i in range(8)],lambda t:(0,0,.5,.42+.38*t),1,12,hi*.13)
@@ -76,25 +93,34 @@ for hi,center in enumerate(heads):
         for j in range(sides):
             n=(j+1)%sides;face((rings[k][j],rings[k][n],rings[k+1][n],rings[k+1][j]),[(j/sides,k/5),((j+1)/sides,k/5),((j+1)/sides,(k+1)/5),(j/sides,(k+1)/5)],1)
     disc(center+Vector((0,0,.005)),.0165,0,(0,0,(hi+.25)/5,.40))
-    for ti in range(33):
-        phi=ti*2.399963+hi*.83+rng.uniform(-.10,.10);radial=Vector((math.cos(phi),math.sin(phi),0));side=Vector((-math.sin(phi),math.cos(phi),0))
-        r=.003+.0125*math.sqrt((ti+.5)/33);phase=rng.random();p0=center+radial*r+Vector((0,0,.005))
-        reach=.018+.025*(r/.016)+rng.uniform(-.004,.006)
-        height=.052+.027*(1-r/.016)+rng.uniform(-.009,.009)
-        flow=Vector((.013,-.005,0))*rng.uniform(.35,1.20)+side*rng.uniform(-.012,.012)
-        p3=p0+radial*reach+flow+Vector((0,0,height))
-        p1=p0-radial*rng.uniform(.002,.010)+side*rng.uniform(-.009,.009)+Vector((0,0,.036))
-        p2=p3-radial*rng.uniform(.002,.015)-flow*.15+Vector((0,0,rng.uniform(-.010,.028)))+side*rng.uniform(-.014,.014)
-        ts=[0,.13,.26,.40,.54,.68,.81,.91,.965,.990,1]
-        points=[cubic(p0,p1,p2,p3,t) for t in ts]
-        base=rng.uniform(.0020,.0028)
-        radii=[base*(.86+.14*math.sin(math.pi*t))*(1+.18*smooth(.82,.93,t))*math.sqrt(max(.012,1-smooth(.955,1,t)**2)) for t in ts]
-        def raw(t,phase=phase):return (t**1.8,smooth(.85,.98,t),phase,.40+.60*smooth(0,.50,t))
-        tube(points,radii,raw,0,7,phase)
+    for ti in range(count):
+        edge = math.sqrt((ti + .5) / count)
+        angle = ti * 2.399963 + hi * .83 + rng.uniform(-.18, .18)
+        radial = Vector((math.cos(angle), math.sin(angle), 0))
+        tangent = Vector((-radial.y, radial.x, 0))
+        phase = rng.uniform(.001, .999)
+        sweep = Vector((-1, -.22, 0)) * drift * rng.uniform(.60, 1.35)
+        reach = (.009 + .054 * edge ** 1.7) * rng.uniform(.76, 1.16)
+        droop = .055 * edge ** 3.8 * rng.uniform(.7, 1.25)
+        base = center + radial * (.002 + .016 * edge) + Vector((0, 0, .004))
+        tip = base + radial * reach + sweep + Vector((0, 0, lift - droop + rng.uniform(-.009, .009)))
+        shoulder = base + radial * (.004 + .012 * edge) + Vector((0, 0, .042 + .014 * (1 - edge)))
+        bend = tip - sweep * .48 - radial * .013 + tangent * rng.uniform(-.018, .018)
+        bend.z += .010 + .040 * edge
+        samples = [0, .12, .24, .37, .50, .63, .76, .85, .895, .94, .975, 1]
+        points = [cubic(base, shoulder, bend, tip, t) for t in samples]
+        width = rng.uniform(.0026, .0039) * (1 - .13 * edge)
+        # A muscular base narrows into the shaft and swells just before the rounded end.
+        radii = [width * (1.10 - .56 * t + .87 * smooth(.85, .946, t))
+                 * math.sqrt(max(.012, 1 - smooth(.94, 1, t) ** 2)) for t in samples]
+        tip_mask = 1.0 if ti % 7 == 0 else rng.uniform(.26, .87)
+        def raw(t):
+            return (t, tip_mask * smooth(.82, .95, t), phase, .42 + .58 * smooth(0, .56, t))
+        tube(points, radii, raw, 0, 7, rng.randrange(8) / 8, arc=samples, atlas_width=1/8)
 # Small holdfast is a rigid attachment, placed at the origin for socket seating.
 pts=[Vector((0,0,z)) for z in [0,.002,.006]]
 tube(pts,[.018,.0185,.011],lambda t:(0,0,.5,.40+.30*t),1,24)
-z0=min(p[2] for p in verts);z1=max(p[2] for p in verts);scale=.177/(z1-z0)
+z0=min(p[2] for p in verts);z1=max(p[2] for p in verts);scale=1.198661065759181  # Original fixed authoring scale keeps the holdfast independent of crown height.
 verts=[(x*scale,y*scale,(z-z0)*scale) for x,y,z in verts]
 mesh=bpy.data.meshes.new('Flowing_Torch_Tissue_And_Skeleton');mesh.from_pydata(verts,[],faces);mesh.update()
 if mesh.validate(verbose=True):raise RuntimeError('Construction needs correction before UV/masks')
@@ -113,9 +139,15 @@ def image(name,size,fn,noncolor):
     im.pixels.foreach_set(pixels);im.filepath_raw=str(image_dir/(im.name+'.png'));im.file_format='PNG';im.save();im.pack();return im
 
 def tissue(u,v):
-    streak=.5+.25*math.sin(2*math.pi*u*9)+.12*math.cos(2*math.pi*(u*23+v*3))
-    tip=smooth(.86,.98,v);shade=.78+.22*streak;body=(.30*shade,.43*shade,.20*shade);end=(.74,.74,.50)
-    return tuple(body[i]*(1-tip)+end[i]*tip for i in range(3))
+    # Eight seamless longitudinal strips vary the amber/olive balance per tentacle.
+    band = min(7, int(u * 8))
+    around = 2 * math.pi * (u * 8 - band)
+    warmth = (.06, .48, .83, .18, .38, .62, .24, .92)[band]
+    grain = .97 + .025 * math.cos(3 * around + v * 5) + .015 * math.sin(8 * around - v * 9)
+    tip = smooth(.79 + .035 * warmth, .935, v)
+    shaft = ((.29 + .22 * warmth) * grain, (.52 - .10 * warmth) * grain, (.17 + .065 * warmth) * grain)
+    pearl = (.68 + .20 * warmth, .94, .68 + .19 * (1 - warmth))
+    return tuple(shaft[i] * (1 - tip) + pearl[i] * tip for i in range(3))
 
 def skeleton(u,v):
     rib=.5+.5*math.cos(24*math.pi*u);patch=.5+.5*math.sin(2*math.pi*(3*u+v));collar=smooth(.78,.98,v);stone=(.38+.08*rib+.04*patch,.34+.07*rib-.04*patch,.29+.06*rib+.03*patch);return tuple(stone[i]*(1-collar)+(.25,.16,.13)[i]*collar for i in range(3))
@@ -125,7 +157,7 @@ def normal(u,v,strength):
 for label,material_id,size in [('tissue',0,512),('skeleton',1,256)]:
     base=image(label+'-albedo',size,tissue if material_id==0 else skeleton,False)
     n=image(label+'-normal',size,lambda u,v:normal(u,v,.05 if material_id==0 else .08),True)
-    rough=image(label+'-roughness',size,lambda u,v:((.38 if material_id==0 else .78)+.08*(.5+.5*math.sin(2*math.pi*(u*5+v*3))),)*3,True)
+    rough=image(label+'-roughness',size,lambda u,v:((.46-.12*smooth(.52,.97,v) if material_id==0 else .78)+.08*(.5+.5*math.sin(2*math.pi*(u*5+v*3))),)*3,True)
     mat=bpy.data.materials.new('Flowing_Torch_'+label.title());mat.use_nodes=True;nodes,links=mat.node_tree.nodes,mat.node_tree.links
     bsdf=nodes.get('Principled BSDF');bsdf.inputs['Metallic'].default_value=0
     tex=nodes.new('ShaderNodeTexImage');tex.image=base;links.new(tex.outputs['Color'],bsdf.inputs['Base Color'])
@@ -135,14 +167,14 @@ for label,material_id,size in [('tissue',0,512),('skeleton',1,256)]:
         bsdf.inputs['Transmission Weight'].default_value=.12;bsdf.inputs['IOR'].default_value=1.36;bsdf.inputs['Coat Weight'].default_value=.12;bsdf.inputs['Coat Roughness'].default_value=.30
     mat['reefPrimitive']={'id':'flowing_torch_crown' if material_id==0 else 'flowing_torch_skeleton','role':'coral-soft' if material_id==0 else 'coral-rigid','maskSchema':'coral-raw-masks-v1'}
     mesh.materials.append(mat)
-obj['authoring_notes']='Original five-head flowing torch,165slender irregular tentacles,smallroundedtips,flutedcalyces. RawRarcflex onsofttissue only; rigidR0, Gtips, Bphase, Aanalyticcontact. Chosen0.177m comparisonheight, no measuredspecimen/scene calibration. Originalproceduralmaps and restrainedtransmission; noexternalvisuals.'
+obj['authoring_notes']='Original five-head flowing torch, 154 tapered tentacles, staggered oral discs, swept and draping outer tissue, fluted calyces. RawRarcflex onsofttissue only; rigidR0, Gtips, Bphase, Aanalyticcontact. Socket-scale art study; no measured specimen calibration. Originalproceduralmaps and restrainedtransmission; noexternalvisuals.'
 triangulate=obj.modifiers.new('Stable_Export_Triangles','TRIANGULATE');bpy.ops.object.modifier_apply(modifier=triangulate.name);mesh=obj.data
 if mesh.validate(verbose=True):raise RuntimeError('Final native mesh changed after assigning masks')
 mesh.calc_loop_triangles();triangles=len(mesh.loop_triangles)
 blend=OUT/'blend'/f'{ID}.blend';override=OUT/'overrides'/f'{ID}.glb';override.parent.mkdir(parents=True,exist_ok=True)
 bpy.context.preferences.filepaths.save_version=0;bpy.ops.wm.save_as_mainfile(filepath=str(blend),compress=False)
 bpy.ops.export_scene.gltf(filepath=str(override),export_format='GLB',use_selection=True,export_yup=True,export_extras=True,export_animations=False,export_tangents=True,export_vertex_color='ACTIVE',export_active_vertex_color_when_no_material=True)
-print('FLOWING_TORCH_SAVED_EXPORTED',json.dumps({'triangles':triangles,'vertices':len(mesh.vertices),'tentacles':165,'heads':5,'dimensions':list(obj.dimensions)}),flush=True)
+print('FLOWING_TORCH_SAVED_EXPORTED',json.dumps({'triangles':triangles,'vertices':len(mesh.vertices),'tentacles':sum(head[1] for head in heads),'heads':len(heads),'dimensions':list(obj.dimensions)}),flush=True)
 # Review-only scene edits after source/export persistence. Never save these.
 before=set(bpy.data.objects);bpy.ops.import_scene.gltf(filepath=str(ROOT/'src/rendering/assets/corals/coral-euphyllia-torch.glb'));old=[o for o in bpy.data.objects if o not in before]
 for o in old:

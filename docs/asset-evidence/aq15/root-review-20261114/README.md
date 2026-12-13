@@ -6,8 +6,8 @@ Status: Active
 Authority: Evidentiary
 Backlog: AQ-15
 Owner: @root
-Updated: 2026-11-15
-Upstream: AGENTS.md, docs/requirements.md, backlog/tasks/aq-15 - Add-a-real-CPU-temperature-heater-indicator.md
+Updated: 2026-12-01
+Upstream: AGENTS.md, docs/requirements.md, backlog/completed/aq-15 - Add-a-real-CPU-temperature-heater-indicator.md
 Downstream: src/server/cpu-temperature.ts, src/routes/api/telemetry/cpu-temperature.ts, Root AQ-15 review
 -->
 

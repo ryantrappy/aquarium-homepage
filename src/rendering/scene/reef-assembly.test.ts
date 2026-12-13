@@ -197,7 +197,7 @@ describe('modular coral socket assembly on live-rock foundations (AQ-14.4)', () 
 
     const leftRockMesh = leftRock.getObjectByName('Live_Rock_Island') as THREE.Mesh
     expect(leftRockMesh.material).not.toBe(originalLeftRockMaterial)
-    expect((leftRockMesh.material as THREE.MeshStandardMaterial).userData.liveRockShader).toBe('live-rock-3d-aragonite-v3')
+    expect((leftRockMesh.material as THREE.MeshStandardMaterial).userData.liveRockShader).toBe('live-rock-3d-aragonite-v2')
     expect((leftRockMesh.material as THREE.MeshStandardMaterial).map).toBeNull()
 
     for (const mounted of [...leftAssembly.mountedCorals, ...rightAssembly.mountedCorals]) {
@@ -395,7 +395,7 @@ describe('modular coral socket assembly on live-rock foundations (AQ-14.4)', () 
     expect(assembly.instancedMeshes).toEqual([])
     expect(rockRoot.children.some(child => child instanceof THREE.InstancedMesh)).toBe(false)
     const rockMesh = rockRoot.getObjectByName('Live_Rock_Island') as THREE.Mesh
-    expect((rockMesh.material as THREE.MeshStandardMaterial).userData.liveRockShader).toBe('live-rock-3d-aragonite-v3')
+    expect((rockMesh.material as THREE.MeshStandardMaterial).userData.liveRockShader).toBe('live-rock-3d-aragonite-v2')
   })
 
   it('keeps the custom baked-PBR primary palette separate from its legacy violet scatter palette', () => {
@@ -665,20 +665,20 @@ describe('modular coral socket assembly on live-rock foundations (AQ-14.4)', () 
     expect(scatterMaterial.customProgramCacheKey()).not.toContain(':baked-pbr')
   })
 
-  it('mounts coral-anemone-bta on default island sockets while keeping custom bubble-tip anemone variants registered (AQ-70.11)', () => {
+  it('mounts the rose and peach bubble-tip anemones on their respective default sockets (AQ-70.11)', () => {
     expect(MODULAR_CORAL_ASSET_URLS['reef-anemone-rose-bta']).toContain('/custom-colonies/reef-anemone-rose-bta.glb')
     expect(MODULAR_CORAL_ASSET_URLS['reef-anemone-sunburst-bta']).toContain('/custom-colonies/reef-anemone-sunburst-bta.glb')
 
     const cases = [
       {
-        id: 'coral-anemone-bta',
+        id: 'reef-anemone-rose-bta',
         island: 'left' as const,
         report: 'live-rock-island-left-socket-report.json',
         mounts: DEFAULT_LEFT_ISLAND_MOUNTS,
         socketName: 'socket_anemone_crevice_01',
       },
       {
-        id: 'coral-anemone-bta',
+        id: 'reef-anemone-sunburst-bta',
         island: 'right' as const,
         report: 'live-rock-island-right-socket-report.json',
         mounts: DEFAULT_RIGHT_ISLAND_MOUNTS,
@@ -791,7 +791,6 @@ describe('modular coral socket assembly on live-rock foundations (AQ-14.4)', () 
     const rightAssembly = assembleCoralsOnRockSockets(rightRock, buildMockCoralTemplates(), DEFAULT_RIGHT_ISLAND_MOUNTS)
 
     for (const mount of [...DEFAULT_LEFT_ISLAND_MOUNTS, ...DEFAULT_RIGHT_ISLAND_MOUNTS]) {
-      if (mount.coralAssetId === 'coral-anemone-bta') continue
       expect(mount.coralAssetId.startsWith('reef-')).toBe(true)
       expect(MODULAR_CORAL_ASSET_URLS[mount.coralAssetId]).toContain(`/custom-colonies/${mount.coralAssetId}.glb`)
       expect(mount.paletteOverride?.surfaceMode).toBe('baked-pbr')

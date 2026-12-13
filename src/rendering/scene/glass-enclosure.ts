@@ -1,12 +1,11 @@
 import * as THREE from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import type { QualityTier } from './runtime-quality'
-import { WATER_TO_AIR_CRITICAL_COSINE } from './underwater-optics'
 
 // These are the existing scene's display units, not a new metric scale.
 // AQ-70.13 owns the remaining physical-tank/unit correspondence.
 export function glassEnclosureLayout(narrow: boolean, surfaceY: number) {
-  return { halfWidth: narrow ? 2.3 : 6.0, frontZ: 2.84, backZ: -5.48, bottomY: -2.8, surfaceY }
+  return { halfWidth: narrow ? 2.3 : 7.8, frontZ: 2.84, backZ: -5.48, bottomY: -2.8, surfaceY }
 }
 
 const reflectionShader = {
@@ -33,12 +32,9 @@ const reflectionShader = {
     varying vec3 vPaneNormal;
     void main() {
       vec3 viewDir = normalize(cameraPosition - vPaneWorld);
-      float incidence = abs(dot(viewDir, normalize(vPaneNormal)));
+      float grazing = 1.0 - abs(dot(viewDir, normalize(vPaneNormal)));
       float edge = smoothstep(0.0, 0.025, vPaneUv.y) * (1.0 - smoothstep(0.975, 1.0, vPaneUv.y));
-      float criticalCosine = ${WATER_TO_AIR_CRITICAL_COSINE.toFixed(7)};
-      float internalReflection = 1.0 - smoothstep(criticalCosine - 0.06, criticalCosine + 0.06, incidence);
-      float grazing = 1.0 - incidence;
-      float alpha = (0.035 + 0.07 * pow(grazing, 4.0) + 0.24 * internalReflection) * edge;
+      float alpha = (0.14 + 0.24 * pow(grazing, 2.2)) * edge;
       vec3 reflected = texture2DProj(tDiffuse, vReflectionUv).rgb * (1.05 + 0.25 * grazing);
       gl_FragColor = vec4(reflected, alpha);
       #include <tonemapping_fragment>
@@ -66,7 +62,7 @@ function clearPaneMaterial(): THREE.ShaderMaterial {
       varying vec3 vPaneNormal;
       void main() {
         float grazing = 1.0 - abs(dot(normalize(cameraPosition - vPaneWorld), normalize(vPaneNormal)));
-        float edgeDistance = min(min(vPaneUv.x, 1.0 - vPaneUv.x), min(vPaneUv.y, 1.0 - vPaneUv.y));
+        float edgeDistance = min(min(vPaneUv.x, 1.0 - vPaneUv.x), vPaneUv.y);
         float edge = 1.0 - smoothstep(0.0, 0.018, edgeDistance);
         float bottomLip = 1.0 - smoothstep(0.0, 0.014, vPaneUv.y);
         float diagonal = exp(-pow((vPaneUv.x + vPaneUv.y * 0.75 - 1.05) / 0.045, 2.0))
@@ -119,12 +115,7 @@ export function createGlassEnclosure(options: {
     const centerY = (surfaceY + bottomY) / 2, centerZ = (frontZ + backZ) / 2
     for (const sign of [-1, 1]) {
       const geometry = new THREE.PlaneGeometry(depth, height); geometries.push(geometry)
-      // Keep the target area fixed while allocating more horizontal samples
-      // to the narrow visible slice of each pane in the landscape view.
-      const reflector = new Reflector(geometry, {
-        shader: reflectionShader, textureWidth: narrow ? 256 : 384, textureHeight: narrow ? 384 : 256,
-        multisample: 0, clipBias: 0.003,
-      })
+      const reflector = new Reflector(geometry, { shader: reflectionShader, textureWidth: 256, textureHeight: 384, multisample: 0, clipBias: 0.003 })
       reflector.position.set(sign * halfWidth, centerY, centerZ)
       reflector.rotation.y = sign < 0 ? Math.PI / 2 : -Math.PI / 2
       const material = reflector.material as THREE.ShaderMaterial

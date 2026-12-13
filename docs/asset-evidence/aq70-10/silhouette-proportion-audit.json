@@ -18,8 +18,8 @@
       "source": "FishBase Gramma loreto & project-original public/fish/royal-gramma.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Gramma-loreto",
       "referenceHeightToLength": 0.4765,
-      "measuredHeightToLength": 0.45918,
-      "relativeDeviationPct": 3.63
+      "measuredHeightToLength": 0.450705,
+      "relativeDeviationPct": 5.41
     },
     {
       "id": "fish-banggai-cardinalfish",
@@ -27,8 +27,8 @@
       "source": "FishBase Pterapogon kauderni & project-original public/fish/banggai-cardinalfish.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Pterapogon-kauderni",
       "referenceHeightToLength": 0.7005,
-      "measuredHeightToLength": 0.700804,
-      "relativeDeviationPct": 0.04
+      "measuredHeightToLength": 0.690839,
+      "relativeDeviationPct": 1.38
     },
     {
       "id": "fish-mandarin-dragonet",
@@ -36,8 +36,8 @@
       "source": "FishBase Synchiropus splendidus & project-original public/fish/mandarin-dragonet.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Synchiropus-splendidus",
       "referenceHeightToLength": 0.4498,
-      "measuredHeightToLength": 0.447118,
-      "relativeDeviationPct": 0.6
+      "measuredHeightToLength": 0.443578,
+      "relativeDeviationPct": 1.38
     },
     {
       "id": "fish-blue-green-chromis",
@@ -45,8 +45,8 @@
       "source": "FishBase Chromis viridis & project-original public/fish/blue-green-chromis.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Chromis-viridis",
       "referenceHeightToLength": 0.4653,
-      "measuredHeightToLength": 0.460074,
-      "relativeDeviationPct": 1.12
+      "measuredHeightToLength": 0.460463,
+      "relativeDeviationPct": 1.04
     },
     {
       "id": "fish-firefish",
@@ -54,8 +54,8 @@
       "source": "FishBase Nemateleotris magnifica & project-original public/fish/firefish.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Nemateleotris-magnifica",
       "referenceHeightToLength": 0.388,
-      "measuredHeightToLength": 0.3793,
-      "relativeDeviationPct": 2.24
+      "measuredHeightToLength": 0.365426,
+      "relativeDeviationPct": 5.82
     },
     {
       "id": "fish-yellow-watchman-goby",
@@ -63,8 +63,8 @@
       "source": "FishBase Cryptocentrus cinctus & project-original public/fish/yellow-watchman-goby.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Cryptocentrus-cinctus",
       "referenceHeightToLength": 0.3542,
-      "measuredHeightToLength": 0.353882,
-      "relativeDeviationPct": 0.09
+      "measuredHeightToLength": 0.346959,
+      "relativeDeviationPct": 2.04
     },
     {
       "id": "fish-tailspot-blenny",
@@ -72,7 +72,7 @@
       "source": "FishBase Ecsenius stigmatura lateral body-depth proportion",
       "sourceUrl": "https://www.fishbase.se/summary/Ecsenius-stigmatura",
       "referenceHeightToLength": 0.2564,
-      "measuredHeightToLength": 0.260007,
+      "measuredHeightToLength": 0.252797,
       "relativeDeviationPct": 1.41
     },
     {
@@ -81,7 +81,7 @@
       "source": "FishBase Pseudocheilinus hexataenia & project-original public/fish/six-line-wrasse.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Pseudocheilinus-hexataenia",
       "referenceHeightToLength": 0.3683,
-      "measuredHeightToLength": 0.368777,
+      "measuredHeightToLength": 0.368778,
       "relativeDeviationPct": 0.13
     },
     {
@@ -90,8 +90,8 @@
       "source": "FishBase Paracheilinus mccoskeri & project-original public/fish/mccoskers-flasher-wrasse.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Paracheilinus-mccoskeri",
       "referenceHeightToLength": 0.4699,
-      "measuredHeightToLength": 0.463139,
-      "relativeDeviationPct": 1.44
+      "measuredHeightToLength": 0.461769,
+      "relativeDeviationPct": 1.73
     },
     {
       "id": "fish-lyretail-anthias",
@@ -99,8 +99,8 @@
       "source": "FishBase Pseudanthias squamipinnis & project-original public/fish/lyretail-anthias.webp silhouette",
       "sourceUrl": "https://www.fishbase.se/summary/Pseudanthias-squamipinnis",
       "referenceHeightToLength": 0.4053,
-      "measuredHeightToLength": 0.402421,
-      "relativeDeviationPct": 0.71
+      "measuredHeightToLength": 0.400997,
+      "relativeDeviationPct": 1.06
     },
     {
       "id": "fish-flame-angelfish",

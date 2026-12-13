@@ -293,6 +293,19 @@ const NSA_REVIEW_PLACEMENTS = [
   { id: 'reef-nsa-encrusting-ledge', x: 3.34, y: -2.75, z: -.17, yaw: .24, scale: 4.95 },
 ] as const satisfies readonly ({ id: Exclude<NsaRockId, 'reef-nsa-rubble-talus'> } & RubbleTalusPlacement & { y: number })[]
 
+export const NSA_REVIEW_CORAL_LAYOUTS = NSA_REVIEW_PLACEMENTS.map(({ id, x }) => {
+  const secondarySpire = id === 'reef-nsa-pinnacle-spire' && x > 0
+  return {
+    islandId: secondarySpire ? `${id}-right` : id,
+    mounts: NSA_MODULE_MOUNTS[id].map(mount => ({
+      ...mount,
+      coralAssetId: secondarySpire && mount.archetype === 'branching-sps' ? 'reef-acropora-corymbose' : mount.coralAssetId,
+      // The cap at the arch mouth needs clearance for the measured swim lane.
+      scale: mount.scale * (mount.socketName === 'socket_plate_ledge_23' ? 1 : 1.8),
+    })),
+  }
+})
+
 // Fitted to the mounted mesh sections below y = -2.55. Keep the two arch
 // piers separate so the sand berm and contact shadow leave the canyon open.
 export const NSA_SUBSTRATE_CONTACTS: readonly RockFootprint[] = [
@@ -305,7 +318,7 @@ export const NSA_SUBSTRATE_CONTACTS: readonly RockFootprint[] = [
 
 /** Assembles the saved modules at the calibration poses used in the full-tank review. */
 export function createNsaReviewReef(source: THREE.Object3D) {
-  return NSA_REVIEW_PLACEMENTS.map(({ id, x, y, z, yaw, scale }) => {
+  return NSA_REVIEW_PLACEMENTS.map(({ id, x, y, z, yaw, scale }, index) => {
     const template = source.children.find(node => node.name === id)
     if (!template) throw new Error(`Missing reef kit module ${id}`)
     const reef = template.clone(true)
@@ -331,23 +344,17 @@ export function createNsaReviewReef(source: THREE.Object3D) {
       node.castShadow = true
       node.receiveShadow = true
     })
-    const secondarySpire = id === 'reef-nsa-pinnacle-spire' && x > 0
-    const mounts = NSA_MODULE_MOUNTS[id].map(mount => ({
-      ...mount,
-      coralAssetId: secondarySpire && mount.archetype === 'branching-sps' ? 'reef-acropora-corymbose' : mount.coralAssetId,
-      // The cap at the arch mouth needs clearance for the measured swim lane.
-      scale: mount.scale * (mount.socketName === 'socket_plate_ledge_23' ? 1 : 1.8),
-    }))
-    return { reef, islandId: secondarySpire ? `${id}-right` : id, mounts }
+    return { reef, ...NSA_REVIEW_CORAL_LAYOUTS[index]! }
   })
 }
 
 const LAPTOP_RUBBLE_PLACEMENTS: readonly RubbleTalusPlacement[] = Object.freeze([
-  // Overlap the foundation feet and leave a gap in front of each cave.
-  Object.freeze({ x: -3.73, z: 0.14, yaw: 0.32, scale: 2.35 }),
-  Object.freeze({ x: -1.23, z: 0.10, yaw: -0.60, scale: 1.75 }),
-  Object.freeze({ x: 1.68, z: 0.07, yaw: 0.92, scale: 2.05 }),
-  Object.freeze({ x: 4.18, z: 0.13, yaw: -0.45, scale: 1.65 }),
+  // Frame left island rock-to-sand edges cleanly while keeping the front cave clear
+  Object.freeze({ x: -4.10, z: -0.02, yaw: 0.42, scale: 2.80 }),
+  Object.freeze({ x: -1.38, z: -0.07, yaw: -0.58, scale: 2.45 }),
+  // Frame right island rock-to-sand edges cleanly while keeping the moray crevice clear
+  Object.freeze({ x: 1.90, z: -0.19, yaw: 0.65, scale: 2.50 }),
+  Object.freeze({ x: 4.31, z: -0.15, yaw: -0.48, scale: 2.75 }),
   // Anchor background center arch piers into sand slope
   Object.freeze({ x: -1.80, z: -2.75, yaw: 0.25, scale: 2.10 }),
   Object.freeze({ x: 2.20, z: -2.75, yaw: -0.30, scale: 2.10 }),
@@ -389,19 +396,9 @@ export function createRubbleTalusGroundingAprons(source: THREE.Object3D, narrow:
     apron.name = `reef-nsa-rubble-talus-${i}`
     apron.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return
-      const materials = (Array.isArray(node.material) ? node.material : [node.material]).map(material => {
-        const graded = material.clone()
-        if (!narrow && !modular && graded instanceof THREE.MeshStandardMaterial) {
-          // Blend the supplied violet atlas into the weathered carbonate of the exposed feet.
-          graded.onBeforeCompile = shader => {
-            shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-float talusLuma = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-diffuseColor.rgb = mix(diffuseColor.rgb, talusLuma * vec3(1.08, 1.02, 0.94), 0.72);`)
-          }
-          graded.customProgramCacheKey = () => 'wide-reef-talus-color'
-        }
-        return graded
-      })
+      const materials = (Array.isArray(node.material) ? node.material : [node.material]).map((material) =>
+        material.clone(),
+      )
       node.material = Array.isArray(node.material) ? materials : materials[0]
       node.castShadow = true
       node.receiveShadow = true

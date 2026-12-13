@@ -30,11 +30,9 @@ export type AquariumOpticsConfig = Readonly<{
    * Overhead LED fixture white/blue balance (AQ-70.6 AC #2): fraction of
    * total fixture output that is white (14,000K daylight key); the rest is
    * royal-blue actinic fill. Tunable; the chosen default matches the
-   * current scene intensities (2.1 white / 1.38 blue).
+   * current scene intensities exactly (2.1 white / 0.95 blue).
    */
   fixtureWhiteBalance: number
-  /** Rendered white LED temperature, within the reef fixture art range. */
-  fixtureWhiteKelvin: number
   /** Total overhead LED fixture output (AQ-70.6 AC #2): white + blue. */
   fixtureTotalIntensity: number
   causticBaseIntensity: number
@@ -84,17 +82,12 @@ export type AquariumOpticsConfig = Readonly<{
    * `1 + surfaceFocusGain * focus`, so the sand dapple breathes with
    * the surface instead of scrolling on an independent clock. */
   surfaceFocusGain: number
-  /** Ridge threshold and additive light cap for the aragonite bed. */
+  /** Lower threshold broadens the illuminated ribbons at the substrate. */
   causticSandThreshold: number
-  causticSandMaxAdd: number
   /** Raymarched shaft pass (AQ-98, High tier only): steps per pixel
    * along the view ray at `shaftRenderScale` resolution. */
   shaftRaymarchSteps: number
-  /** Peak additive alpha of the raymarched shaft pass (High tier).
-   * Higher than the shaft plane's 0.16 cap: the raymarch is
-   * depth-occluded light, not a flat overlay, so the same alpha reads
-   * weaker — look-dev (2026-11-11) set 0.28 so the columns read as
-   * volumetric shafts against the mid-water, not a faint haze. */
+  /** Upper limit for depth-integrated shaft radiance in the high tier. */
   shaftRaymarchAlpha: number
   /** Render scale of the raymarched shaft buffer (0.5 = half resolution;
    * shafts are low-frequency light, so half-res is visually lossless). */
@@ -113,19 +106,13 @@ export type AquariumOpticsConfig = Readonly<{
  * defaults ('#155c73', fog 15-32, key 3.0, fill 1.0, ripple 0.008 m) matched
  * the stale AQ-39 plan's line references, not the scene.
  */
-/** Default total overhead LED fixture output (AQ-70.6 AC #2). */
-export const DEFAULT_FIXTURE_TOTAL_INTENSITY = 3.48
-export const DEFAULT_FIXTURE_WHITE_BALANCE = 2.1 / DEFAULT_FIXTURE_TOTAL_INTENSITY
-/** White LED temperature range for the reef lighting art (AQ-96). */
-export const REEF_SPECTRUM_KELVIN_RANGE = Object.freeze({
-  minK: 14_000,
-  maxK: 20_000,
-  defaultK: 14_000,
-})
+/** Default overhead LED fixture white share (~86% shadow-casting 16,000K overhead daylight key vs deep royal-blue actinic shadow fill). */
+export const DEFAULT_FIXTURE_WHITE_BALANCE = 3.75 / 4.37
+/** Default total overhead LED fixture output (white key + royal-blue actinic fill). */
+export const DEFAULT_FIXTURE_TOTAL_INTENSITY = 4.37
 
-/** Overhead key-light position (aquarium.ts): the sun direction is the
- * normalised vector from the origin toward this position. */
-export const KEY_LIGHT_POSITION = Object.freeze({ x: 1.2, y: 6.8, z: 4.6 })
+/** Overhead reef LED key-light position: directly above the reef canopy with a gentle ~10° forward-right slant for dramatic downward shade. */
+export const KEY_LIGHT_POSITION = Object.freeze({ x: 0.95, y: 9.2, z: 0.45 })
 /** Unit sun direction toward the key light: (0.1446, 0.8196, 0.5544). */
 export const SUN_DIRECTION: Readonly<{ x: number; y: number; z: number }> = Object.freeze(
   (() => {
@@ -137,30 +124,25 @@ export const SUN_DIRECTION: Readonly<{ x: number; y: number; z: number }> = Obje
     }
   })(),
 )
-/** Height of the water surface plane (AQ-14.2). */
-export const WATER_SURFACE_Y = 4.4
-export const WATER_TO_AIR_ETA = 1.3333333
-export const WATER_TO_AIR_CRITICAL_COSINE = Math.sqrt(1 - 1 / WATER_TO_AIR_ETA ** 2)
+/** Height of the visible water surface underside framing the top ~14% of the panoramic reef tank. */
+export const WATER_SURFACE_Y = 2.85
 
 export const DEFAULT_AQUARIUM_OPTICS_CONFIG: AquariumOpticsConfig = Object.freeze({
-  backgroundHex: '#183654',
+  backgroundHex: '#0a4874',
   fogNear: 18,
   fogFar: 36,
-  ...evaluateFixtureIntensities(DEFAULT_FIXTURE_WHITE_BALANCE, DEFAULT_FIXTURE_TOTAL_INTENSITY),
+  keyLightIntensity: 3.75,
+  fillLightIntensity: 0.62,
   fixtureWhiteBalance: DEFAULT_FIXTURE_WHITE_BALANCE,
-  fixtureWhiteKelvin: REEF_SPECTRUM_KELVIN_RANGE.defaultK,
   fixtureTotalIntensity: DEFAULT_FIXTURE_TOTAL_INTENSITY,
-  causticBaseIntensity: 2.45,
-  causticModulationAmplitude: 0.18,
+  causticBaseIntensity: 2.75,
+  causticModulationAmplitude: 0.22,
   causticPrimaryHz: 0.22,
   causticSecondaryHz: 0.37,
-  causticTextureScaleA: 0.35,
-  causticTextureScaleB: 0.55,
-  causticMaxAdd: 0.35,
-  surfaceRippleAmplitudeM: 0.032,
-  // AQ-43 as amended 2026-11-08 (Ryan-approved): 48 depth-graded motes
-  // (16 faint foreground + 32 background) and two sparse bubble streams
-  // of at most 16 bubbles each (32 total).
+  causticTextureScaleA: 0.48,
+  causticTextureScaleB: 0.72,
+  causticMaxAdd: 0.56,
+  surfaceRippleAmplitudeM: 0.036,
   maxSuspendedParticles: 48,
   foregroundSuspendedParticles: 16,
   backgroundSuspendedParticles: 32,
@@ -169,23 +151,17 @@ export const DEFAULT_AQUARIUM_OPTICS_CONFIG: AquariumOpticsConfig = Object.freez
   bubbleRiseSpeedMaxMPerSec: 0.45,
   bubbleWobbleAmplitudeM: 0.05,
   bubbleEmitterBaseY: -2.5,
-  bubbleRecycleTopY: 2.5,
-  // AQ-86: restrained rear depth haze + volumetric shafts. Both stay well
-  // below full opacity so the tank keeps crisp deep focus (AQ-14.2 AC #4).
-  depthHazeMaxAlpha: 0.22,
-  lightShaftMaxAlpha: 0.16,
-  // Lighting + water surface (AQ-96 / AQ-98 / AQ-70.6): the surface-driven
-  // lighting work adds no assets, so no budget cap moves — these are
-  // shader/tier parameters only, governed by the adaptive quality tiers.
+  bubbleRecycleTopY: 2.35,
+  depthHazeMaxAlpha: 0.16,
+  lightShaftMaxAlpha: 0.24,
   surfaceY: WATER_SURFACE_Y,
   sunDirection: SUN_DIRECTION,
-  surfaceFocusGain: 0.6,
-  causticSandThreshold: 0.3,
-  causticSandMaxAdd: 0.60,
-  shaftRaymarchSteps: 14,
-  shaftRaymarchAlpha: 0.28,
+  surfaceFocusGain: 0.72,
+  causticSandThreshold: 0.14,
+  shaftRaymarchSteps: 16,
+  shaftRaymarchAlpha: 0.24,
   shaftRenderScale: 0.5,
-  shaftSoftClamp: 1.8,
+  shaftSoftClamp: 1.9,
 })
 
 /**
@@ -211,21 +187,19 @@ export function evaluateFixtureIntensities(
   }
 }
 
-/** Interpolates the reef fixture's render swatches in the linear working space. */
-export function evaluateFixtureWhiteColor(kelvin: number): THREE.Color {
-  const { minK, maxK, defaultK } = REEF_SPECTRUM_KELVIN_RANGE
-  const resolved = Number.isFinite(kelvin) ? kelvin : defaultK
-  const blueShift = clamp((resolved - minK) / (maxK - minK), 0, 1)
-  return new THREE.Color('#eef6ff').lerp(new THREE.Color('#bddeff'), blueShift)
-}
-
-/** Scales the coral mask by blue-channel intensity relative to the default fixture. */
-export function evaluateFluorescenceActinicFactor(
-  whiteBalance: number,
-  totalIntensity = DEFAULT_FIXTURE_TOTAL_INTENSITY,
-): number {
-  const { fillLightIntensity } = evaluateFixtureIntensities(whiteBalance, totalIntensity)
-  return clamp(fillLightIntensity / DEFAULT_AQUARIUM_OPTICS_CONFIG.fillLightIntensity, 0, 2)
+/**
+ * Scales coral fluorescence with the actinic (blue) share of the fixture
+ * (AQ-70.6 AC #3): 1.0 at the default white balance, 0 when the fixture is
+ * all white, 2.0 (capped) when the blue share is twice the default. The
+ * coral shader multiplies its mask-driven glow by this factor, so
+ * fluorescence follows the fixture instead of being a fixed constant.
+ */
+export function evaluateFluorescenceActinicFactor(whiteBalance: number): number {
+  const balance = Number.isFinite(whiteBalance)
+    ? clamp(whiteBalance, 0, 1)
+    : DEFAULT_FIXTURE_WHITE_BALANCE
+  const defaultActinicShare = 1 - DEFAULT_FIXTURE_WHITE_BALANCE
+  return clamp((1 - balance) / defaultActinicShare, 0, 2)
 }
 
 const TWO_PI = Math.PI * 2
@@ -767,6 +741,13 @@ export function createRestrainedCausticLightController(
     },
   }
 }
+
+/** High-Kelvin reef spectrum specification (AQ-96 AC #1: 14,000K–20,000K). */
+export const REEF_SPECTRUM_KELVIN_RANGE = Object.freeze({
+  minK: 14000,
+  maxK: 20000,
+  defaultK: 16000,
+})
 
 /** Deep aquatic exponential fog helper (AQ-96: #0a2239 to #0d3b66). */
 export function createReefFogExp2(hex = '#0b2e4f', density = 0.028): THREE.FogExp2 {

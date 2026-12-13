@@ -3,9 +3,9 @@ id: AQ-20
 title: Animate Royal gramma (Gramma loreto) with species-specific reef behavior
 status: To Do
 assignee:
-  - '@Luna'
+  - '@Sol'
 created_date: '2026-11-03 04:37'
-updated_date: '2026-11-12 05:50'
+updated_date: '2026-12-03 22:17'
 labels: []
 dependencies:
   - AQ-12

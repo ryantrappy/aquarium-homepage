@@ -499,37 +499,95 @@ function inpaintBlueTangFlank(srcRgba, W, H) {
 function dilateRgbaInterior(rgba, distIn, width, height, paintBlueTangPectoral = false) {
   const out = new Uint8Array(rgba.length)
   const filled = new Uint8Array(width * height)
-  const queue = new Int32Array(width * height)
-  let head = 0, tail = 0
+  let seedMask = new Uint8Array(width * height)
 
   for (let i = 0; i < width * height; i++) {
-    if (rgba[i * 4 + 3] >= 235 && distIn[i] >= 2.8) {
-      out[i * 4 + 0] = rgba[i * 4 + 0]
-      out[i * 4 + 1] = rgba[i * 4 + 1]
-      out[i * 4 + 2] = rgba[i * 4 + 2]
+    const a = rgba[i * 4 + 3]
+    const r = rgba[i * 4 + 0], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2]
+    const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+    const mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255
+    const sat = (mx - mn) / Math.max(mx, 1e-4)
+    const isWhiteFringe = a < 230 && luma > 0.78 && sat < 0.14
+    if (a >= 170 && distIn[i] >= 1.2 && !isWhiteFringe) {
+      out[i * 4 + 0] = r
+      out[i * 4 + 1] = g
+      out[i * 4 + 2] = b
       out[i * 4 + 3] = 255
       filled[i] = 1
-      queue[tail++] = i
+      seedMask[i] = 1
     }
   }
 
+  // Smooth 8-neighbor dilation (~48 passes) prevents 1px diagonal streak lines on snout tips
+  const nextBuf = new Uint8Array(out.length)
+  const nextFilled = new Uint8Array(filled.length)
   const dirs = [-1, 1, -width, width, -width - 1, -width + 1, width - 1, width + 1]
-  while (head < tail) {
-    const curr = queue[head++]
-    const cx = curr % width
-    const cy = (curr / width) | 0
-    for (const d of dirs) {
-      const next = curr + d
-      if (next < 0 || next >= width * height || filled[next]) continue
-      const nx = next % width
-      const ny = (next / width) | 0
-      if (Math.abs(nx - cx) > 1 || Math.abs(ny - cy) > 1) continue
-      out[next * 4 + 0] = out[curr * 4 + 0]
-      out[next * 4 + 1] = out[curr * 4 + 1]
-      out[next * 4 + 2] = out[curr * 4 + 2]
-      out[next * 4 + 3] = 255
-      filled[next] = 1
-      queue[tail++] = next
+  const weights = [1, 1, 1, 1, 0.7071, 0.7071, 0.7071, 0.7071]
+  for (let pass = 0; pass < 48; pass++) {
+    let anyNew = false
+    nextBuf.set(out)
+    nextFilled.set(filled)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const idx = y * width + x
+        if (filled[idx]) continue
+        let sr = 0, sg = 0, sb = 0, sw = 0
+        for (let k = 0; k < 8; k++) {
+          const d = dirs[k]
+          const next = idx + d
+          if (next < 0 || next >= width * height || !filled[next]) continue
+          const nx = next % width
+          if (Math.abs(nx - x) > 1) continue
+          const w = weights[k]
+          sr += out[next * 4 + 0] * w
+          sg += out[next * 4 + 1] * w
+          sb += out[next * 4 + 2] * w
+          sw += w
+        }
+        if (sw > 0) {
+          nextBuf[idx * 4 + 0] = Math.round(sr / sw)
+          nextBuf[idx * 4 + 1] = Math.round(sg / sw)
+          nextBuf[idx * 4 + 2] = Math.round(sb / sw)
+          nextBuf[idx * 4 + 3] = 255
+          nextFilled[idx] = 1
+          anyNew = true
+        }
+      }
+    }
+    out.set(nextBuf)
+    filled.set(nextFilled)
+    if (!anyNew) break
+  }
+
+  // 4-sweep nearest fill for outer canvas padding
+  for (let y = 1; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x, prev = (y - 1) * width + x
+      if (!filled[i] && filled[prev]) {
+        out[i * 4] = out[prev * 4]; out[i * 4 + 1] = out[prev * 4 + 1]; out[i * 4 + 2] = out[prev * 4 + 2]; out[i * 4 + 3] = 255; filled[i] = 1
+      }
+    }
+  }
+  for (let y = height - 2; y >= 0; y--) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x, prev = (y + 1) * width + x
+      if (!filled[i] && filled[prev]) {
+        out[i * 4] = out[prev * 4]; out[i * 4 + 1] = out[prev * 4 + 1]; out[i * 4 + 2] = out[prev * 4 + 2]; out[i * 4 + 3] = 255; filled[i] = 1
+      }
+    }
+  }
+  for (let y = 0; y < height; y++) {
+    for (let x = 1; x < width; x++) {
+      const i = y * width + x, prev = y * width + (x - 1)
+      if (!filled[i] && filled[prev]) {
+        out[i * 4] = out[prev * 4]; out[i * 4 + 1] = out[prev * 4 + 1]; out[i * 4 + 2] = out[prev * 4 + 2]; out[i * 4 + 3] = 255; filled[i] = 1
+      }
+    }
+    for (let x = width - 2; x >= 0; x--) {
+      const i = y * width + x, prev = y * width + (x + 1)
+      if (!filled[i] && filled[prev]) {
+        out[i * 4] = out[prev * 4]; out[i * 4 + 1] = out[prev * 4 + 1]; out[i * 4 + 2] = out[prev * 4 + 2]; out[i * 4 + 3] = 255; filled[i] = 1
+      }
     }
   }
 
@@ -980,8 +1038,15 @@ function buildPhotoreal3DMesh(spec) {
       const seamBlend = smoothstep(0.0, 0.035, Math.abs(x))
       normals[i] *= seamBlend
     }
-    const len = Math.hypot(normals[i], normals[i + 1], normals[i + 2]) || 1.0
-    normals[i] /= len; normals[i + 1] /= len; normals[i + 2] /= len
+    let nx = normals[i], ny = normals[i + 1], nz = normals[i + 2]
+    let len = Math.hypot(nx, ny, nz)
+    if (len < 1e-5) {
+      nx = x >= 0 ? 1.0 : -1.0
+      ny = 0.0
+      nz = 0.0
+      len = 1.0
+    }
+    normals[i] = nx / len; normals[i + 1] = ny / len; normals[i + 2] = nz / len
   }
 
   const dilatedRgba = dilateRgbaInterior(rgba, distIn, width, height, spec.id === 'blue-tang')
@@ -1160,6 +1225,10 @@ function buildSelfContainedContractGlb(spec, meshData, sourceSha256) {
   const accJoints = addAccessor(addBufferView(meshData.joints, 34962), 5121, vertCount, 'VEC4')
   const accWeights = addAccessor(addBufferView(meshData.weights, 34962), 5126, vertCount, 'VEC4')
   const accIdx = addAccessor(addBufferView(meshData.indices, 34963), 5123, meshData.indices.length, 'SCALAR')
+  const hasFinPrim = Boolean(meshData.finIndices && meshData.finIndices.length > 0)
+  const accFinIdx = hasFinPrim
+    ? addAccessor(addBufferView(meshData.finIndices, 34963), 5123, meshData.finIndices.length, 'SCALAR')
+    : null
 
   const bvBasePng = addBufferView(meshData.basePng)
   const bvNormPng = addBufferView(meshData.normPng)
@@ -1247,6 +1316,21 @@ function buildSelfContainedContractGlb(spec, meshData, sourceSha256) {
             indices: accIdx,
             material: 0,
           },
+          ...(hasFinPrim
+            ? [
+                {
+                  attributes: {
+                    POSITION: accPos,
+                    NORMAL: accNorm,
+                    TEXCOORD_0: accUv,
+                    JOINTS_0: accJoints,
+                    WEIGHTS_0: accWeights,
+                  },
+                  indices: accFinIdx,
+                  material: 1,
+                },
+              ]
+            : []),
         ],
       },
     ],
@@ -1263,6 +1347,23 @@ function buildSelfContainedContractGlb(spec, meshData, sourceSha256) {
         normalTexture: { index: 1, scale: meshData.normalScale ?? 0.08 },
         occlusionTexture: { index: 2, strength: 1.0 },
       },
+      ...(hasFinPrim
+        ? [
+            {
+              name: `${spec.id}_pectoral_fin_Mat`,
+              alphaMode: 'BLEND',
+              doubleSided: true,
+              pbrMetallicRoughness: {
+                baseColorTexture: { index: 0 },
+                metallicRoughnessTexture: { index: 2 },
+                metallicFactor: 0.0,
+                roughnessFactor: 1.0,
+              },
+              normalTexture: { index: 1, scale: Math.min(0.72, meshData.normalScale ?? 0.72) },
+              occlusionTexture: { index: 2, strength: 1.0 },
+            },
+          ]
+        : []),
     ],
     textures: [
       { sampler: 0, source: 0 },
@@ -1346,7 +1447,7 @@ function buildSelfContainedContractGlb(spec, meshData, sourceSha256) {
     inspectionRecord,
     dimensionsM,
     vertCount,
-    triCount: meshData.indices.length / 3,
+    triCount: (meshData.indices.length + (meshData.finIndices?.length ?? 0)) / 3,
     joints: jointSpecs.map(j => j.name),
     animations: [spec.clipName],
     primitiveId,
@@ -1368,7 +1469,8 @@ function loadManualOverrideGlb(spec, overrideGlbPath, proceduralMeshData, source
   const binChunkLen = rawBuf.readUInt32LE(binHeaderOffset)
   const binBuf = rawBuf.subarray(binHeaderOffset + 8, binHeaderOffset + 8 + binChunkLen)
 
-  const prim = doc.meshes?.[0]?.primitives?.[0]
+  const prims = doc.meshes?.[0]?.primitives ?? []
+  const prim = prims[0]
   if (!prim) {
     throw new Error(`Manual override GLB contains no mesh primitive: ${overrideGlbPath}`)
   }
@@ -1441,12 +1543,73 @@ function loadManualOverrideGlb(spec, overrideGlbPath, proceduralMeshData, source
     return Buffer.from(binBuf.subarray(bv.byteOffset ?? 0, (bv.byteOffset ?? 0) + bv.byteLength))
   }
 
-  const positions = readFloatAccessor(prim.attributes.POSITION, 3) ?? proceduralMeshData.positions
-  const normals = readFloatAccessor(prim.attributes.NORMAL, 3) ?? proceduralMeshData.normals
-  const uvs = readFloatAccessor(prim.attributes.TEXCOORD_0, 2) ?? proceduralMeshData.uvs
-  const joints = readJointsAccessor(prim.attributes.JOINTS_0) ?? proceduralMeshData.joints
-  const weights = readFloatAccessor(prim.attributes.WEIGHTS_0, 4) ?? proceduralMeshData.weights
-  const indices = readIndicesAccessor(prim.indices) ?? proceduralMeshData.indices
+  let positions, normals, uvs, joints, weights, indices, finIndices = null
+  if (prims.length === 1) {
+    positions = readFloatAccessor(prim.attributes.POSITION, 3) ?? proceduralMeshData.positions
+    normals = readFloatAccessor(prim.attributes.NORMAL, 3) ?? proceduralMeshData.normals
+    uvs = readFloatAccessor(prim.attributes.TEXCOORD_0, 2) ?? proceduralMeshData.uvs
+    joints = readJointsAccessor(prim.attributes.JOINTS_0) ?? proceduralMeshData.joints
+    weights = readFloatAccessor(prim.attributes.WEIGHTS_0, 4) ?? proceduralMeshData.weights
+    indices = readIndicesAccessor(prim.indices) ?? proceduralMeshData.indices
+  } else {
+    const posChunks = []
+    const normChunks = []
+    const uvChunks = []
+    const jointChunks = []
+    const weightChunks = []
+    const bodyIdxList = []
+    const finIdxList = []
+    let vOffset = 0
+    for (const p of prims) {
+      const pPos = readFloatAccessor(p.attributes.POSITION, 3)
+      const pNorm = readFloatAccessor(p.attributes.NORMAL, 3)
+      const pUv = readFloatAccessor(p.attributes.TEXCOORD_0, 2)
+      const pJoints = readJointsAccessor(p.attributes.JOINTS_0)
+      const pWeights = readFloatAccessor(p.attributes.WEIGHTS_0, 4)
+      const pIdx = readIndicesAccessor(p.indices)
+      if (!pPos || !pNorm || !pUv || !pJoints || !pWeights || !pIdx) continue
+      posChunks.push(pPos)
+      normChunks.push(pNorm)
+      uvChunks.push(pUv)
+      jointChunks.push(pJoints)
+      weightChunks.push(pWeights)
+      const pMat = doc.materials?.[p.material ?? 0]
+      const matName = String(pMat?.name ?? '').toLowerCase()
+      const isFinPrim = pMat?.alphaMode === 'BLEND' || matName.includes('fin') || matName.includes('pectoral')
+      const targetList = isFinPrim ? finIdxList : bodyIdxList
+      for (let k = 0; k < pIdx.length; k++) {
+        targetList.push(pIdx[k] + vOffset)
+      }
+      vOffset += pPos.length / 3
+    }
+    const concatFloat = chunks => {
+      const total = chunks.reduce((s, a) => s + a.length, 0)
+      const out = new Float32Array(total)
+      let off = 0
+      for (const a of chunks) {
+        out.set(a, off)
+        off += a.length
+      }
+      return out
+    }
+    const concatUint8 = chunks => {
+      const total = chunks.reduce((s, a) => s + a.length, 0)
+      const out = new Uint8Array(total)
+      let off = 0
+      for (const a of chunks) {
+        out.set(a, off)
+        off += a.length
+      }
+      return out
+    }
+    positions = concatFloat(posChunks)
+    normals = concatFloat(normChunks)
+    uvs = concatFloat(uvChunks)
+    joints = concatUint8(jointChunks)
+    weights = concatFloat(weightChunks)
+    indices = new Uint16Array(bodyIdxList)
+    finIndices = finIdxList.length > 0 ? new Uint16Array(finIdxList) : null
+  }
 
   // Preserve custom textures embedded in the manual override GLB (e.g. dual-island 1024x1024 PBR maps)
   const mat = doc.materials?.[prim.material ?? 0]
@@ -1497,13 +1660,14 @@ function loadManualOverrideGlb(spec, overrideGlbPath, proceduralMeshData, source
     joints,
     weights,
     indices,
+    finIndices,
     rootFlankX,
     pectoralZ,
     pectoralY,
     basePng: overrideBasePng ?? proceduralMeshData.basePng,
     normPng: overrideNormPng ?? proceduralMeshData.normPng,
     ormPng: overrideOrmPng ?? proceduralMeshData.ormPng,
-    normalScale: overrideNormPng ? 0.65 : proceduralMeshData.normalScale,
+    normalScale: overrideNormPng ? (mat?.normalTexture?.scale ?? 0.85) : proceduralMeshData.normalScale,
   }
 
   const built = buildSelfContainedContractGlb(spec, overrideMeshData, sourceSha256)

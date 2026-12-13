@@ -4,20 +4,85 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
-Updated: 2026-11-29
+Updated: 2026-12-12
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
 Downstream: Current implementation and review work
 -->
 
-Root verified prior Root-checkpoint facts against the current checkout. The latest user request (2026-11-15) limits this execution to the 18 tasks that were already In Progress at request start; do not start To Do tasks or create new tasks. This request-specific boundary supersedes the older fixed-showcase execution scope below without changing the historical release record or Backlog acceptance criteria.
+> [!NOTE]
+> **Agent Context & Authority**
+> - **Category**: Governance / Checkpoint
+> - **Status**: Active
+> - **Authority**: Binding checkpoint. Backlog controls task acceptance.
+> - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Reef realism branch — 2026-12-12
+
+`codex/reef-realism` builds on `perf/reef-rendering` at `e1d761b`. AQ-125 through AQ-131 cover baked reef visibility, porous limestone, tentacles, layered colonies, water lighting, fish scale and the final brown live rock palette. See the [matched review and reproduction steps](docs/asset-evidence/reef-realism-20261212/README.md) before judging the color or changing geometry. Regenerate the visibility grid and overview masks after assembly changes. Blender sources remain unchanged.
+
+AQ-132 [profiled Max and removed hidden faces from the default wide draw](docs/asset-evidence/reef-realism-20261212/README.md#max-overview-performance). On the 24 GB M4 at 1440 × 900 and 2×, the main pass submits 666,037 fewer triangles. The mean fell from 41.1 to 38.0 ms and the median stayed at 33.4 ms. All 1,161 tests, typecheck, production build and the Max and Standard image comparisons passed. Continue AQ-70.3 and AQ-76 with animated coral cost and native M3 Air measurement. Keep deployment with the user.
+
+AQ-133 reconciled [PR 65](https://github.com/ryantrappy/aquarium-homepage/pull/65) with `main` at `c4a9530`. Keep the active Reef Fresh sources. Four [archival Blender copies](docs/asset-evidence/reef-realism-20261212/README.md#blender-backups) have the suffix `_bak.blend`. The current measurements include the tighter clip bounds from main. The merged branch passed all 1,169 tests, typecheck, production build and matched laptop views.
+
+## Performance branch — 2026-12-12
+
+The visual checkpoint is `a4c9319` on `fresh_reef_visuals_v2`. Performance work starts on `perf/reef-rendering`. AQ-124 [reuses rigid reef depth](docs/asset-evidence/aq124/README.md) at a settled camera. The matched images agree byte for byte at both review sizes. Max submits 1,329,078 fewer triangles on repeat frames. Paired production medians were essentially unchanged on the 24 GB M4.
+
+Continue AQ-70.3 and AQ-76 by measuring the main pass, shadow and reflection costs independently. Preserve full Retina resolution for Max and keep the current visual checkpoint available. Native M3 Air testing remains open.
+
+## Max showcase priority — 2026-12-12
+
+AQ-123 sets a provisional Max allowance of 1 GiB of GLBs and 3 GiB of decoded model textures. Review Max artwork first and derive smaller deliveries afterwards. [Measured Max](docs/asset-evidence/aq123/README.md) loads 341.29 MiB. The fixed presets no longer resize repeatedly under sustained load. Typecheck, production build and all 1,139 tests passed.
+
+Continue AQ-70.3 and AQ-76 with the cost of drawing the full-detail reef. The production Max median was 116.6 ms at 2× in headless Chrome on a 24 GB M4. The 24 GB M3 Air and upper memory envelope remain unverified.
+
+## Coral expansion — 2026-12-12
+
+AQ-122 adds [four standalone Blender colonies](docs/asset-evidence/aq122/README.md) to the active reef. All 23 mounts preserve the arch. Standard and Medium share 1536 × 768 derivatives while Max uses the synced 4096 × 2048 maps. Each source reopened with both images packed. The five-service Standard scene loads 41,588,816 GLB bytes.
+
+## Reef reference review and backlog — 2026-12-11
+
+[Matched captures](docs/asset-evidence/aq70-13/reference-20261211/README.md) cover the reef-fresh arch, 19 colonies, surface, lighting, Blue Tang, four sand residents and native service links. The reset view and full-scene camera now agree. The left peak remains lower than the guide. The live reduced-motion startup favors a side profile. AQ-39, AQ-43, AQ-74, AQ-103 and AQ-109 passed Root review. AQ-59, AQ-110 and AQ-111 are archived. Retained foundation and support checks moved to AQ-70.13 for the current rock. The live queue has 22 To Do and 21 In Progress items.
+
+Resume with AQ-76 and AQ-70.3. Both active runs dropped to low quality and both [fixed-quality measurements](docs/photorealism-budgets.md#full-scene-look-dev-measurements) missed the 16.7 ms frame target. Check dense coral draw cost and quality recovery before increasing the population. AQ-58 and AQ-87 still require animated clearance and occlusion evidence. The Yellow Tang still needs a multi-mesh movement bound.
+
+## Blender review and Yellow Tang selection — 2026-12-11
+
+AQ-119 retains the current Yellow Tang, reduces excessive scale relief and keeps translucent fins from casting solid shadows. Four lower fins have new continuous margins. AQ-120 extends the fin texture corrections to six more fish. All 12 sculpted species now sample the membrane texture across the entire pectoral fin. [Studio profiles and in-tank comparison](docs/asset-evidence/aq119/README.md) include the initial 88-file Blender inventory. The [swimming measurements](docs/asset-evidence/aq58/runtime-fish-envelopes.json) cover 15 fish. The multi-mesh Yellow Tang still needs its own movement bounds. The December 11 comparison above records the next full-tank review.
+
+AQ-121 restores the packed Pocillopora source to the uncompressed colony format. The exported geometry and texture payloads match the existing override. The runtime coral is unchanged. All 1,131 tests pass with the fish and coral repairs.
+
+## Asset delivery and adaptive quality — 2026-12-03
+
+AQ-70.3 now verifies triangle topology and Basis delivery metadata for the strict manifest assets, plus the renderer’s response to sustained slow frames. A fresh 1440×900 run loaded 51.17 MiB of GLBs for the default 29 inhabitants against the 40 MiB budget. Resume with coverage for the custom asset manifests and delivery size. [Measurements and historical phone baseline](docs/photorealism-budgets.md#full-scene-look-dev-measurements)
+
+## Codex delegation — 2026-12-03
+
+Use `gpt-6.2-sol` with medium reasoning for Codex subagents. Backlog assigns new tasks to `@Sol` by default. Root reviews completed work. AQ-112 records the migration.
+
+## Rock base review — 2026-12-02
+
+AQ-70.13 now has a lower right island and darker recesses in both foundations with photographic surface detail. Root reviewed the default tank with 29 inhabitants and verified both affected mushroom mounts, clownfish access and the moray’s clearance. Further visual review can use the matched laptop frames to distinguish exposed rock shape from fish scale and material highlights. [Before and after](docs/asset-evidence/aq70-13/live-rock-base-20261202/README.md)
+
+## Coral modeling restart — 2026-12-02
+
+Seventeen colonies have now been revised or created and reviewed on the default reef. The latest twelve include the foreground Acan and brains, colonial polyps, hammer, two anemones, birdsnest, Xenia and a new Ricordea. The remaining visual gap in the wide view is the expanse of bright rock beneath the ledges. Resume with colony-to-rock transitions and whole-reef composition on AQ-70.13, then review frame time on AQ-70.11. [Modeling plan](docs/coral-blender-modeling-plan.md) · [Latest comparison](docs/asset-evidence/aq70-11/foreground-and-soft-corals-20261202/README.md)
+
+## Backlog cleanup — 2026-12-01
+
+Root reviewed the 66 tasks that were open at the start of the cleanup. The hybrid-lighting research (AQ-70.7) met its research criteria. A temporary Blender 5.2.3 GLB loaded with two UV sets and intact socket metadata in Three.js. The [research report](docs/baked-lighting-spike.md) recommends a pilot. The board cleanup moved that task and 70 previously Done tasks to `backlog/completed/`.
+
+The user accepted the shipped display-only fish implementation. AQ-93 is completed after 74 focused tests passed. Direct reef zoom, the six-candidate promotion review, the splat bake experiment, and the separate blue tang and schooling tickets are retired. Fish inspection zoom remains available under AQ-100.
+
+At that checkpoint the board had 30 To Do and 21 In Progress tasks. AQ-59 owned the remaining foundation and socket checks, AQ-70.13 owns the scene composition and focal rock, and AQ-58 and AQ-82 own clearance, occlusion and mounted habitat anchors. Coral motion, palette and performance review moved to AQ-70.11. Sand appearance and the matched performance comparison moved to AQ-70.12. The superseded tickets remain in `backlog/archive/tasks/`. The November 15 execution limit below applied to that earlier implementation request.
 
 ## Current composition after PR 60 — 2026-11-21
 
 The merged default uses the earlier two islands and center arch following `92c72a2`. The modular layout and AQ-101 face-colony work remain available in the local development build at `/?reef=nsa` and on the modular review branch. The wide-default production check below applies to that review branch.
 
-The default wide reef now mounts five encrusting zoanthid mats on the left island and eight on the right. Individual instance bounds reach the exact query and are contained by the fallback foundation boxes. The current 1440×900 overview and exact-asset cave, host and moray checks pass at their documented clearance sizes. [Wide reef face review](docs/asset-evidence/aq101/wide-face-colonies-20261121/). The three newer right-face mats include two teal patches flanking the cave. An off-center capsule clears the opening against all assembled formations, and a laptop pointer click opens the eel inspect card. [Right cave review](docs/asset-evidence/aq101/right-cave-shoulders-20261128/).
+The default wide reef now also mounts five encrusting zoanthid mats on each of its two islands. Individual instance bounds reach the exact query and are contained by the fallback foundation boxes. The current 1440×900 overview and exact-asset cave, host and moray checks pass at their documented clearance sizes. [Wide reef face review](docs/asset-evidence/aq101/wide-face-colonies-20261121/).
 
 ## Caustic lighting — 2026-11-21
 
@@ -29,7 +94,7 @@ AQ-71 raises the reef material's indirect light from 0.35 to 0.70 using the exis
 
 AQ-70.11 now seats the green flowing torch and gold torch lower and farther into their existing ledges. The matched laptop macros show the crowns and upper skeleton cups above the rock with less of each support stem exposed. The default left formation still spans approximately 80% of the viewport height by visual estimate. The broader crest silhouette and coral coverage across the large bare faces remain open. [Laptop comparison](docs/asset-evidence/aq70-11/torch-seating-20261121/).
 
-The saved corymbose Acropora now broadens the left shoulder below the antler tip. The exact export fixture checks the stem-center seating, crown bounds and coral-envelope query. The native laptop shot retains the previous height. Branch lighting and full photographic acceptance remain open. [Crest comparison](docs/asset-evidence/aq70-11/left-crest-20261121/). The latest corymbose placement extends 0.54 scene units farther toward the outside, with measured stem and shoulder contact and the antler apex retained. [Broader crest comparison](docs/asset-evidence/aq70-11/broader-left-crest-20261129/). The tiered Montipora now projects from the upper shoulder below the branching crown. Its five support probes pass and the assembled clownfish approach retains clearance. [Terrace comparison](docs/asset-evidence/aq70-11/upper-montipora-20261129/).
+The saved corymbose Acropora now broadens the left shoulder below the antler tip. The exact export fixture checks the stem-center seating, crown bounds and coral-envelope query. The native laptop shot retains the previous height. Branch lighting and full photographic acceptance remain open. [Crest comparison](docs/asset-evidence/aq70-11/left-crest-20261121/).
 
 The left apron now has a green Lobophyllia below the orange Acanthastrea. The first trial contacted the cave clearance envelope. The accepted placement sits higher and away from the passage, and the exact reef retains its prior cave, host and front-water fixtures. [Apron comparison](docs/asset-evidence/aq70-11/left-apron-20261121/).
 
@@ -37,7 +102,7 @@ The left apron now has a green Lobophyllia below the orange Acanthastrea. The fi
 
 AQ-58 now bounds linear sweeps by endpoint travel and verifies rigid turns along the actual orientation arc. A source-pinned blue tang clip envelope still hits the left cave wall and clears a translating quarter-turn in front water. The renderer's turning overlay and shader deformation require a combined envelope before live routing uses these checks. [Collision evidence](docs/asset-evidence/aq58/3d-collision-review.md#translating-and-turning-bodies--2026-11-21).
 
-The combined envelope review covers 15 of the 16 mapped swimmers. The current yellow tang uses multiple skinned meshes and needs a different analyzer scope. At runtime scale the blue tang's combined radius is 1.441 and the clownfish's is 0.519 aquarium units. The wide-left fixture cannot establish coral clearance for the respective front turn and host approach. Live planner integration remains pending. [Combined bounds](docs/asset-evidence/aq58/3d-collision-review.md#combined-clip-turning-and-flex-bounds--2026-11-21). The tightened shortest-arc proof verifies the current 15 supported swimmers and a straight tailspot blenny route through the assembled arch with clip and flex. The broad turn envelope still overlaps coral. The current left rock is source-pinned and its vertex nearest the historical gap reports surface contact in the full scene. [Current collision proof](docs/asset-evidence/aq58/3d-collision-review.md#shortest-arc-bound-and-assembled-opening--2026-11-29).
+The combined envelope review covers 15 of the 16 mapped swimmers. The current yellow tang uses multiple skinned meshes and needs a different analyzer scope. At runtime scale the blue tang's combined radius is 1.441 and the clownfish's is 0.519 aquarium units. The wide-left fixture cannot establish coral clearance for the respective front turn and host approach. Live planner integration remains pending. [Combined bounds](docs/asset-evidence/aq58/3d-collision-review.md#combined-clip-turning-and-flex-bounds--2026-11-21).
 
 ## Default wide modular reef — 2026-11-21
 
@@ -76,98 +141,6 @@ AQ-59 records a preliminary review of the procedural porous rock study. Direct i
 ## Current user-requested execution scope — 2026-11-15
 
 The user clarified that “complete the whole backlog” means complete only tasks already marked In Progress, and “do not start anything new” excludes To Do tasks and newly created tasks. The 18-task execution set at clarification is AQ-58, AQ-59, AQ-71, AQ-82, AQ-86, AQ-87, AQ-88, AQ-76, AQ-106, AQ-70.1, AQ-70.6, AQ-70.11, AQ-70.12, AQ-70.13, AQ-94, AQ-101, AQ-102, and AQ-103. Root review remains required; no acceptance criteria may be weakened to close a task. Preserve user/concurrent work, verify visually only at 1440×900, and do not deploy.
-
-## Upper-water light shafts — 2026-11-28
-
-The raymarch uses the exact glass volume and opaque depth to bound each shaft. The revised 1440×900 view shows stronger light near the surface and pixel-identical lower arch and sand samples. The adjacent fixed phases have small pixel changes in the sampled upper water. Pause and reduced motion now hold the shared optical phase, with stable sampled shaft and sand lighting in the live preview. The test fixture verifies page hide and continuous resume. Broader temporal, haze and timing acceptance remain open under AQ-86. [Shaft comparison](docs/asset-evidence/aq86/bounded-shafts-20261128/).
-
-## Rubble at the foundation feet — 2026-11-27
-
-Four existing talus copies now reach the visible sand line on the wide reef. Their texture grade matches the surrounding carbonate more closely. Exact geometry keeps the rubble below swim water and clear of both cave probes. Sand slope, scattered shells and a live moray service click verify AQ-70.12 criterion 3. The substrate-art and budget criteria remain open. [Rubble review](docs/asset-evidence/aq70-12/rock-foot-rubble-20261127/).
-
-## Reef rock finish — 2026-11-27
-
-The two default foundations now use larger-scale lighting relief and keep the fine grain in their color layer. The 1440×900 comparison shows less square embossing and visible carbonate pores on both walls. Sampled open water and sand remain pixel-identical. Exported rock shape and broader art acceptance remain open under AQ-59. [Rock comparison](docs/asset-evidence/aq59/rock-surface-20261127/).
-
-## Tailspot blenny perch — 2026-11-27
-
-The default assembly publishes blenny perches after the rendered rock supports a small footprint and the assembled collider clears an approach. The laptop fixture confirms a head-up hold after swimming from the normal spawn. The live fish stayed on the arch shoulder and a pointer click opened its inspect card and the example service. Portrait perch availability and full animated clearance remain open under AQ-82. [Perch review](docs/asset-evidence/aq82/blenny-perch-20261127/).
-
-## Yellow tang eye material — 2026-11-27
-
-The current donor yellow tang keeps its texture and geometry. Its mapped iris now has a localized cornea reflection. On the matched laptop macros, all pixel changes greater than one level are within the eye region. Chromis and lyretail edges and watchman goby visual review remain pending. [Eye comparison](docs/asset-evidence/aq70-8/yellow-tang-eye-20261127/).
-
-## Watchman goby surface — 2026-11-27
-
-The goby uses its original maps and rig with a softer species-specific surface and clearer cheek and dorsal spots. The spot treatment uses the existing atlas pigment. The sampled tail remains pixel-identical at 1440×900. Fin silhouette fidelity and broader fish art acceptance remain open. [Goby comparison](docs/asset-evidence/aq70-8/watchman-goby-20261127/). The eye now shows a darker pupil with a small retained glint. At both fixed laptop poses, changes above one RGB level were confined to the eye. [Eye comparison](docs/asset-evidence/aq70-8/goby-eye-20261128/). The saved mesh already has a thin rear dorsal and both reference lobes. A local material adjustment now reduces hard dorsal reflections, with the eye sample unchanged at both poses. [Dorsal comparison](docs/asset-evidence/aq70-8/goby-dorsal-20261128/).
-
-## Center arch shoulder colony — 2026-11-27
-
-The existing orange-green zoanthid mat now seats on the default arch's front-right shoulder. The actual geometry accepts its footprint and the scene probe still clears the passage. The laptop comparison shows the added patch against the arch. [Arch review](docs/asset-evidence/aq101/wide-face-colonies-20261121/README.md#center-arch-shoulder--2026-11-27).
-
-## Xenia tissue colors — 2026-11-27
-
-Four Xenia companions use warmer rose, mauve and peach tissue grades. The matched laptop frames show clearer separation between adjacent colonies, with the baked maps and mounts preserved. [Polyp comparison](docs/asset-evidence/aq88/xenia-20261127/).
-
-## Reef and rear-water lighting — 2026-11-27
-
-The existing environment map gives the reef faces stronger fill and the backdrop a brighter mid-water blue. Matched laptop samples show brighter left and right rock faces and a pixel-identical sand sample. [Lighting comparison](docs/asset-evidence/aq71/reef-fill-20261121/README.md#current-reef-lighting--2026-11-27).
-
-## AQ-82 clownfish host approach — 2026-11-29
-
-The service clownfish now continues toward its selected host across idle and swim when the destination remains valid. The full reef fixture checks the exact probe along the approach and settled bob. The normal laptop run reached the left crown, and a body click opened its inspect card and configured service link. Full animated contact and other coral interactions remain open. [Hosting evidence](docs/asset-evidence/aq82/clownfish-host-20261129/README.md).
-
-## AQ-70.1 reference research — 2026-11-29
-
-The reference set has 35 exact visuals, including direct starter-fish, coral, grain, glass and fixture references. The published source ledger distinguishes the eligible proof donors from the current testing derivatives. The pinned runtime clownfish copy derives from a different source than the CC BY 4.0 study model and carries an upstream NC restriction. The catalogue, measured rubric and hybrid recommendation complete the research task. [Reference set and donor ledger](docs/photorealism-reference.md).
-
-## AQ-101 default and modular reef comparison — 2026-11-29
-
-The modular preview shows the lower right island and open layered shelves seen in the reference, with substantially sparser coral coverage than the current default. A supported teal mat fills part of the left default apron. Exact export checks retain the cave and arch routes at their tested sizes, and native watchman goby picking still works. The larger cave-side trial was rejected by the exact query. Full photographic and animated-lane acceptance remain open. [Layout and apron comparison](docs/asset-evidence/aq101/wide-face-colonies-20261121/README.md#left-apron-and-layout-comparison--2026-11-29).
-
-## AQ-102 side-pane reflections — 2026-11-29
-
-The laptop side mirrors now use a wider target at the same pixel count and blend on the water–air critical-angle band. Both show floor and rock. The controlled comparison isolates a small left coral reflection and no measurable right contribution. Projective landmark checks pass on both walls. Right coral visibility and final visual sign-off remain open. [Glass evidence](docs/asset-evidence/aq102/current-enclosure-20261127/README.md#side-pane-falloff-and-reflected-coral--2026-11-29).
-
-## AQ-102 current glass review — 2026-11-27
-
-The current tank view shows the corner seams and bottom glass lip. Reflection-only differences stay outside the sampled center strip, and the settled frames match during Pause and system reduced motion. A real click through the glass opens the moray inspect card and launches its service. Distinct coral silhouettes in the side mirrors remain open. [Glass review](docs/asset-evidence/aq102/current-enclosure-20261127/).
-
-## AQ-103 water interface complete — 2026-11-27
-
-The exact current production water and glass modules passed the 1440×900 overview, bounded meniscus, and transmitted-key diagnostic. The current unit suites verify layout, shader branches and lifecycle. AQ-103 is Done. [Water interface review](docs/asset-evidence/aq103/root-review-20261115/README.md#current-source-review--2026-11-27).
-
-## Foreground sand caustics — 2026-11-27
-
-The aragonite bed receives brighter caustic ridges with the existing pattern and shadow gate. The laptop comparison shows the brighter ridges over open foreground sand. Sampled rock, open water and shade beneath the right ledge are pixel-identical. [Sand comparison](docs/asset-evidence/aq70-6/shadowed-caustics-laptop/README.md#sand-ridge-brightness--2026-11-27).
-
-## Front reef fixture — 2026-11-29
-
-The 14,000 K white key stays at 2.1 and the front-biased blue fill reaches 1.38. Matched laptop frames show more visible detail on both rock faces and the orange coral. The development capture accepts bounded temperature, white share and total output. The exact controller test verifies light and coral mask response under the white-only override. [Fixture review](docs/asset-evidence/aq70-6/front-fixture-20261129/).
-
-## Photo-derived sand — 2026-11-29
-
-The runtime loads the verified CC0 Ground052 material for the aragonite bed. Its three 512 px textures total 536,998 bytes. A matched laptop overview and contact close-up show more visible grain with existing caustics, substrate shape and scatter. Load failure preserves the procedural fallback. Portrait art and frame-time gates remain open. [Sand texture review](docs/asset-evidence/aq70-12/ground052-20261129/).
-
-## Lower right reef — 2026-11-27
-
-The right foundation height factor is 2.9. A matched laptop capture shows more open water above the right crest and retains the tall left silhouette. The exact right-island fixture still seats five face mats and clears the moray head. The native service click passed. [Height comparison](docs/asset-evidence/aq70-13/lower-right-20261127/).
-
-## Coral companions on the default reef — 2026-11-27
-
-The two islands now mount the four supplied companion exports in 15 locations. The installed models include their packed Blender sources, texture maps and overrides. One Xenia moved to the outside of the lower left apron. The settled laptop view retains about 80% reef height and an open center arch. The exact left and right fixtures retain cave and host checks, including the moray head. [Coral comparison](docs/asset-evidence/aq70-11/companion-colonies-20261127/).
-
-## Lyretail dorsal contour — 2026-11-28
-
-The installed lyretail now uses a gentler dorsal curve from its packed Blender source. The runtime export preserves mesh topology, packed textures and the swim animation. Its measured combined envelope is unchanged. The laptop close-up and tank view show the new contour. Full roster acceptance remains open. [Contour review](docs/asset-evidence/aq70-10/lyretail-dorsal-20261128/).
-
-## Schooling fish fin lighting — 2026-11-27
-
-The chromis and lyretail membranes now use a broader, less glossy lighting response across the dorsal and tail edges. Two laptop poses and the tank overview show the revised materials. Both fish retain their GLBs, clips and maps. The subsequent lyretail dorsal edit is recorded above. Full roster material acceptance remains open. [Fin comparison](docs/asset-evidence/aq70-8/fin-membranes-20261128/). The later chromis-only directional membrane response softens the dorsal rim and retains the original ray pigment and skinned mesh. The current installed GLB matches the canonical no-write recipe output. [Chromis comparison](docs/asset-evidence/aq70-8/chromis-membrane-20261129/).
-
-## AQ-106 cave backing and head click — 2026-11-27
-
-The user kept the downloaded sailfin and prioritized the eel shelter, yellow tang eye, chromis and lyretail edges, and watchman goby art. The wide legacy cave now has a backing using the saved talus behind the eel's truncated rear. The default and inspection views show the eel against the recess. The exact scene fixture blocks the cave-center sightline and retains clear water around the head. The laptop review confirmed that clicking the visible head opens its inspect card and requests the configured URL in a new tab. AQ-106 is Done. [Cave review](docs/asset-evidence/aq106/cave-backing-20261122/).
 
 ## AQ-106 completed — 2026-11-17
 
@@ -349,7 +322,7 @@ This section supersedes older process, source and count checkpoints below; retai
 
 Work in `/Users/ryantrapp/Desktop/Code/aquarium-homepage`, branch `review`. Historical isolated-worktree/PR4 instructions are superseded. Preserve concurrent user changes and candidate assets; stage specific task files only. PR45 was externally merged into main (`34b7279`); current draft PR47 is https://github.com/ryantrappy/aquarium-homepage/pull/47. User handles deployment to `trappserv.er`; never deploy.
 
-User explicitly excludes CI follow-up and FPS-display work because both are done. Do not reopen those lanes from stale task statuses. Root may mark verified tasks Done. Use Luna/high for bounded routine implementation; Root owns review, demanding integration and visual decisions. Only one agent may use Blender; Root currently reserves it.
+User explicitly excludes CI follow-up and FPS-display work because both are done. Do not reopen those lanes from stale task statuses. Root may mark verified tasks Done. Use the Codex subagent settings in AGENTS.md for bounded routine implementation; Root owns review, demanding integration and visual decisions. Only one agent may use Blender; Root currently reserves it.
 
 ## Reviewed progress in this goal run
 

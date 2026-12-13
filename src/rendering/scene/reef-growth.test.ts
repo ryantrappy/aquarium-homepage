@@ -1,0 +1,88 @@
+import { readFileSync } from 'node:fs'
+import * as THREE from 'three'
+import { expect, it } from 'vitest'
+import { applyReefFreshCoralMotion, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
+import { shapeBranchCrown, shapeTentacles } from './reef-growth'
+
+it.each([true, false])('reshapes a planted strand and preserves phase and the supplied asset (torch %s)', torch => {
+  const src = new THREE.PlaneGeometry(0.01, 0.2, 1, 3)
+  const uv = src.getAttribute('uv').clone()
+  const colors = new THREE.Float32BufferAttribute(new Float32Array(24).fill(0.2), 3)
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, [0, 0.5, torch ? 0.92 : 0.94, 1][i >> 1], 0.21)
+  src.setAttribute('uv1', uv)
+  src.setAttribute('color', colors)
+  // Opposite sides of each ring share their sweep. Isolate the change in radius.
+  for (let i = 1; i < uv.count; i += 2) src.getAttribute('normal').setZ(i, -1)
+  const shaped = shapeTentacles(src, torch)
+  const p = shaped.getAttribute('position')
+  const before = src.getAttribute('position')
+  const vertex = (i: number) => new THREE.Vector3().fromBufferAttribute(p, i)
+  expect(vertex(0)).toEqual(new THREE.Vector3().fromBufferAttribute(before, 0))
+  expect(p.getX(2)).not.toBe(before.getX(2))
+  expect(p.getZ(2) - p.getZ(3)).toBeLessThan(-0.002)
+  expect((p.getZ(6) - p.getZ(7)) * (torch ? 1 : -1)).toBeGreaterThan(0.001)
+  expect(shaped.getAttribute('color').getY(6)).toBeGreaterThan(colors.getY(6))
+  expect(shaped.getAttribute('uv1').getY(6)).toBe(uv.getY(6))
+  expect(shaped.getAttribute('uv1').getX(4)).toBe(1)
+  expect(uv.getX(4)).toBeLessThan(1)
+  expect(shaped.boundingBox!.containsPoint(vertex(6))).toBe(true)
+  const mat = new THREE.MeshStandardMaterial()
+  const controller = applyReefFreshCoralMotion(new THREE.Mesh(shaped, mat), REEF_FRESH_CORAL_ENTRIES[torch ? 3 : 13].motion)!
+  const shader = { ...THREE.ShaderLib.standard, uniforms: {} } as Parameters<typeof mat.onBeforeCompile>[0]
+  mat.onBeforeCompile(shader, {} as THREE.WebGLRenderer)
+  controller.update(2, false, false)
+  controller.update(3, true, false)
+  expect(shader.uniforms.uReefFreshTime.value).toBe(2)
+  controller.update(4, false, true)
+  expect(shader.uniforms.uReefFreshTime.value).toBe(0)
+})
+
+it.each([3, 13])('expands the actual Max strand rings and orients them outward for colony index %i', id => {
+  const bytes = readFileSync('public/reef-fresh-hq/' + REEF_FRESH_CORAL_ENTRIES[id].glb_path)
+  const size = bytes.readUInt32LE(12)
+  const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + size))
+  const prim = gltf.meshes[0].primitives[0]
+  const source = new THREE.BufferGeometry()
+  for (const [name, key, width] of [['position', 'POSITION', 3], ['normal', 'NORMAL', 3], ['uv1', 'TEXCOORD_1', 2], ['index', '', 1]] as const) {
+    const a = gltf.accessors[key ? prim.attributes[key] : prim.indices]
+    const view = gltf.bufferViews[a.bufferView]
+    const ArrayType = a.componentType === 5126 ? Float32Array : Uint32Array
+    const data = new ArrayType(bytes.buffer, bytes.byteOffset + 28 + size + (view.byteOffset ?? 0) + (a.byteOffset ?? 0), a.count * width)
+    if (key) source.setAttribute(name, new THREE.BufferAttribute(data, width))
+    else source.setIndex(new THREE.BufferAttribute(data, 1))
+  }
+  const grown = shapeTentacles(source, id === 3)
+  const uv = source.getAttribute('uv1')
+  const ring: number[] = []
+  for (let i = 0; i < uv.count; i++) {
+    if (uv.getX(i) < 0.45 || uv.getX(i) > 0.48) continue
+    if (!ring.length || uv.getY(i) === uv.getY(ring[0])) ring.push(i)
+  }
+  expect(ring.length).toBeGreaterThanOrEqual(8)
+  function signedRadius(mesh: THREE.BufferGeometry) {
+    const points = ring.map(i => new THREE.Vector3().fromBufferAttribute(mesh.getAttribute('position'), i))
+    const center = points.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(points.length)
+    return points.reduce((sum, p, k) => sum + p.sub(center).dot(
+      new THREE.Vector3().fromBufferAttribute(mesh.getAttribute('normal'), ring[k])), 0) / points.length
+  }
+  expect(signedRadius(source)).toBeLessThan(0)
+  expect(signedRadius(grown)).toBeGreaterThan(Math.abs(signedRadius(source)))
+})
+
+it('extends each upper crown outward without relocating the basal attachment', () => {
+  const source = new THREE.BoxGeometry(0.6, 1, 0.3).translate(0, 0.5, 0)
+  const left = shapeBranchCrown(source, -1, 1)
+  const right = shapeBranchCrown(source, 1, 1)
+  const p = source.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    const a = left.getAttribute('position')
+    const b = right.getAttribute('position')
+    if (p.getY(i) === 0) {
+      expect(a.getY(i)).toBe(0)
+      expect(b.getX(i)).toBe(p.getX(i))
+    } else {
+      expect(a.getX(i)).toBeLessThan(p.getX(i))
+      expect(b.getX(i)).toBeGreaterThan(p.getX(i))
+    }
+  }
+})

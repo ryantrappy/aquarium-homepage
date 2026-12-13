@@ -4,9 +4,9 @@
 Category: Specification / Behavioral Contract
 Status: Canonical / Active
 Authority: Binding Behavioral State Machine Contract
-Backlog: AQ-44, AQ-35, AQ-34, AQ-13
+Backlog: AQ-44, AQ-35, AQ-58, AQ-82, AQ-13
 Owner: @behavior_profiles
-Updated: 2026-11-05
+Updated: 2026-12-01
 Upstream: docs/fish-behavior-design.md, docs/reef-fish-roster.md
 Downstream: src/simulation/behavior-runtime.ts, src/simulation/behavior-runtime.test.ts, src/lib/fish-behavior.ts
 -->
@@ -35,7 +35,7 @@ Current profile-state mapping to adapter intent is `idle` → hold, `swim` → t
 
 `getNavigationRequest` returns the current state cue, semantic anchor, and per-instance generation only when that state declares a target compatible with the species profile. `requestNavigation` forwards that request to a typed adapter. The adapter resolves anchors and paths, then reports `arrived`, `blocked`, or `unavailable` with the request generation and anchor; it must not teleport fish or route them through solid geometry. State transitions and explicit replans increment the generation. A blocked/unavailable target is cleared while the fish holds its current state; `replanNavigation` retries only that state's declared target. The runtime never substitutes another anchor with different semantics. Stale outcomes from a prior request are ignored even when they use the same anchor type. Arrival at the declared retreat destination may trigger the profile's declared `refuge-reached` transition; arrival at another anchor cannot.
 
-AQ-34 owns real anchor resolution, obstacle avoidance, and path movement. This module exposes the boundary for that integration but does not claim those scene behaviors are implemented.
+AQ-82 owns geometry-derived anchor resolution. AQ-58 owns collision and path-clearance verification. This module exposes the adapter boundary for that scene integration.
 
 ## Optional per-fish extension scaffold (AQ-55)
 

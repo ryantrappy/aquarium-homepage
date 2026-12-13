@@ -3,9 +3,9 @@ id: AQ-72
 title: Add translucent rayed fins with iridescence and clearcoat
 status: In Progress
 assignee:
-  - '@Luna'
+  - '@Sol'
 created_date: '2026-11-08 00:30'
-updated_date: '2026-11-21 18:47'
+updated_date: '2026-12-03 22:17'
 labels:
   - modeling
   - photorealism
@@ -45,7 +45,7 @@ Upgrade fish fin and body materials so pectoral, dorsal, anal, and caudal fins e
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Root agent reviews the completed work before the task is marked Done.
-- [ ] #2 Implementation follows project policy: default to Luna with high reasoning effort for routine work; root may choose a stronger model for demanding tasks.
+- [ ] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
 <!-- DOD:END -->
 
 ## Implementation Notes

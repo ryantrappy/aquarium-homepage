@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ZodError } from 'zod'
 import { REEF_FISH, getFishById } from '../lib/fish'
 import { hasServiceUrl, type ServiceConfig, type ServiceDraft } from '../lib/services'
@@ -16,6 +16,7 @@ import {
 } from '../lib/thermometer-settings'
 
 type ServiceManagerProps = {
+  equipmentSettings?: ReactNode
   services: ServiceConfig[]
   onClose: () => void
   onAdd: (draft: ServiceDraft) => Promise<void>
@@ -57,6 +58,7 @@ function readableError(error: unknown) {
 }
 
 export function ServiceManager({
+  equipmentSettings,
   services,
   onClose,
   onAdd,
@@ -313,6 +315,7 @@ export function ServiceManager({
           </fieldset>
           <div className="form-actions"><button type="button" className="quiet-button" onClick={() => { resetForm(); focusNameInput() }} disabled={busy !== null}>{editingId ? 'Cancel edit' : 'Clear'}</button><button className="save-button" type="submit" disabled={formDisabled}>{busy === 'save' ? 'Saving…' : editingId ? 'Save changes' : 'Add to the reef'}</button></div>
         </form>
+        {equipmentSettings}
         <section className="thermometer-settings" aria-labelledby="thermometer-settings-title">
           <h3 id="thermometer-settings-title">Aquarium thermometer</h3>
           <fieldset className="thermometer-settings-fieldset">

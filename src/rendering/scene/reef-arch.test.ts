@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
-import { CENTER_ARCH_MOUNTS, CENTER_ARCH_PLACEMENT, CENTER_ARCH_URL, createCenterArch, disposeCenterArchMaterials } from './reef-arch'
+import { overviewHalfWidthAtDepth } from './camera-zoom'
+import { centerArchPerchHints, CENTER_ARCH_MOUNTS, CENTER_ARCH_PLACEMENT, CENTER_ARCH_URL, createCenterArch, disposeCenterArchMaterials } from './reef-arch'
 import { MODULAR_CORAL_ASSET_URLS } from './reef-assembly'
-import { createReefMeshNavigation, MESH_NAVIGATION_COLLISION_RADIUS_M, MESH_NAVIGATION_MOVEMENT_BUDGET } from './reef-mesh-navigation'
+import { measureRockPerches, createReefMeshNavigation, MESH_NAVIGATION_COLLISION_RADIUS_M, MESH_NAVIGATION_MOVEMENT_BUDGET } from './reef-mesh-navigation'
 
 type Point = { x: number; y: number; z: number }
 type Triangle = { a: Point; b: Point; c: Point }
@@ -237,6 +238,28 @@ describe('createCenterArch', () => {
 })
 
 describe('center arch navigation from the packaged GLB', () => {
+  it('locates blenny perches on the rock and excludes them beyond the water bounds', async () => {
+    const arch = createCenterArch(sourceArch().root)
+    const result = await createReefMeshNavigation([{ reef: arch, islandId: 'reef-center-arch', mountedCorals: [] }])
+    expect(result.status).toBe('ready')
+    if (result.status !== 'ready') return
+    const query = result.meshNavigation.queryCapsule!
+    const halfWidth = overviewHalfWidthAtDepth(1440 / 900, -1.35)
+    const width = (z: number) => Math.min(halfWidth, overviewHalfWidthAtDepth(1440 / 900, z))
+    const water = { min: { x: -halfWidth, y: -2.25, z: -4.6 }, max: { x: halfWidth, y: 2.8, z: 2.8 } }
+    const hints = centerArchPerchHints(arch)
+    const perches = measureRockPerches(arch, hints, water, width, query)
+    expect(perches.some(perch => perch.id === 'reef-center-arch-center-shoulder-rockPerch')).toBe(true)
+    for (const { position, compatibleSpecies } of perches) {
+      expect(compatibleSpecies).toEqual(['tailspot-blenny'])
+      const ray = new THREE.Raycaster(new THREE.Vector3().copy(position), new THREE.Vector3(0, -1, 0), 0, .10)
+      expect(ray.intersectObject(arch)[0]?.distance).toBeCloseTo(.09)
+    }
+    expect(measureRockPerches(arch, hints, water, () => 0, query)).toEqual([])
+    disposeCenterArchMaterials(arch)
+  })
+
+
   it('keeps the center passage clear through the arch and blocks the cap and leg at the scene probe radius', async () => {
     const triangles = readGlbTriangles(readFileSync(new URL(CENTER_ARCH_URL)))
     const { root } = sourceArch()

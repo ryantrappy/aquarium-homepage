@@ -20,10 +20,10 @@ export type CameraZoomState = {
 }
 
 /** Default full-tank overview: the camera setup from createAquarium(). */
-export const DEFAULT_CAMERA_TARGET = { x: 0, y: 0.15, z: 0 }
-export const DEFAULT_CAMERA_DISTANCE_M = 9
-export const OVERVIEW_CAMERA_FOV_DEGREES = 42
-export const MAX_HABITAT_HALF_WIDTH_M = 5.2
+export const DEFAULT_CAMERA_TARGET = { x: 0, y: -0.45, z: 0 }
+export const DEFAULT_CAMERA_DISTANCE_M = 8.0
+export const OVERVIEW_CAMERA_FOV_DEGREES = 39
+export const MAX_HABITAT_HALF_WIDTH_M = 5.6
 const OVERVIEW_FRUSTUM_MARGIN = 0.96
 /** Closest the camera may come to its focal target. */
 export const MIN_CAMERA_DISTANCE_M = 4.5
@@ -109,9 +109,9 @@ export type FocalArea = {
  */
 export const FOCAL_AREAS: ReadonlyArray<FocalArea> = [
   { id: 'overview', label: 'Full tank overview', state: { ...DEFAULT_CAMERA_ZOOM_STATE } },
-  { id: 'left-reef', label: 'Left reef', state: { targetX: -2.35, targetY: -0.6, targetZ: -1.35, distance: 5.5 } },
-  { id: 'right-reef', label: 'Right reef', state: { targetX: 2.65, targetY: -0.6, targetZ: -1.2, distance: 5.5 } },
-  { id: 'sand-bed', label: 'Sand bed', state: { targetX: 0.15, targetY: -1.85, targetZ: -1.0, distance: 6 } },
+  { id: 'left-reef', label: 'Left reef', state: { targetX: -2.45, targetY: -0.88, targetZ: -1.4, distance: 4.9 } },
+  { id: 'right-reef', label: 'Right reef', state: { targetX: 2.65, targetY: -0.88, targetZ: -1.3, distance: 4.9 } },
+  { id: 'sand-bed', label: 'Sand bed', state: { targetX: 0.15, targetY: -1.85, targetZ: -1.0, distance: 5.2 } },
 ]
 
 export function zoomStateForFocalArea(id: FocalAreaId): CameraZoomState | undefined {

@@ -1,5 +1,4 @@
-import { REEF_SPECTRUM_KELVIN_RANGE } from './underwater-optics'
-
+import { DEFAULT_CAMERA_ZOOM_STATE } from './camera-zoom'
 export const LOOKDEV_PRESETS = [
   'full-scene',
   'fish-macro',
@@ -15,9 +14,6 @@ export type LookDevConfig = Readonly<{
   preset: LookDevPreset
   subjectId?: string
   labelsVisible: boolean
-  fixtureWhiteKelvin?: number
-  fixtureWhiteBalance?: number
-  fixtureTotalIntensity?: number
 }>
 
 export type LookDevCameraState = Readonly<{
@@ -41,7 +37,7 @@ export function lookDevCameraState(
     case 'rock-sand-contact':
       return { targetX: narrow ? -0.15 : -1.2, targetY: narrow ? -2.0 : -1.65, targetZ: -1.2, distance: 5.8 }
     case 'full-scene':
-      return { targetX: 0, targetY: 0.15, targetZ: 0, distance: 9 }
+      return { ...DEFAULT_CAMERA_ZOOM_STATE }
   }
 }
 
@@ -145,19 +141,6 @@ export function resolveLookDevConfig(search: string, isDevelopment: boolean): Lo
   const subjectId = query.get('subject') ?? undefined
   if (subjectId !== undefined && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(subjectId)) return undefined
 
-  const fixture: Partial<Pick<LookDevConfig, 'fixtureWhiteKelvin' | 'fixtureWhiteBalance' | 'fixtureTotalIntensity'>> = {}
-  for (const [param, key, min, max] of [
-    ['whiteKelvin', 'fixtureWhiteKelvin', REEF_SPECTRUM_KELVIN_RANGE.minK, REEF_SPECTRUM_KELVIN_RANGE.maxK],
-    ['whiteShare', 'fixtureWhiteBalance', 0, 1],
-    ['fixtureOutput', 'fixtureTotalIntensity', 0, 6],
-  ] as const) {
-    const text = query.get(param)
-    if (text === null) continue
-    const value = Number(text)
-    if (!text.trim() || !Number.isFinite(value) || value < min || value > max) return undefined
-    Object.assign(fixture, { [key]: value })
-  }
-
   return {
     enabled: true,
     seed,
@@ -165,7 +148,6 @@ export function resolveLookDevConfig(search: string, isDevelopment: boolean): Lo
     preset: presetText as LookDevPreset,
     ...(subjectId === undefined ? {} : { subjectId }),
     labelsVisible: labels === 'on',
-    ...fixture,
   }
 }
 

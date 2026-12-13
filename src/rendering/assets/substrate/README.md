@@ -1,6 +1,6 @@
 # Ground052 sand maps
 
-The aquarium uses three derivatives of ambientCG Ground052, a white beach sand surface captured using photogrammetry over approximately 2 × 2 m. The aquarium grades it to represent submerged aragonite.
+The legacy development view uses three derivatives of ambientCG Ground052, a white beach sand surface captured using photogrammetry over approximately 2 × 2 m. The aquarium grades it to represent submerged aragonite.
 
 [Ground052 asset](https://ambientcg.com/view?id=Ground052) · [ambientCG license](https://docs.ambientcg.com/license/) · [Original 1K PNG archive](https://ambientcg.com/get?file=Ground052_1K-PNG.zip)
 

@@ -1,3 +1,4 @@
+import { DEFAULT_CAMERA_ZOOM_STATE } from './camera-zoom'
 import { describe, expect, it } from 'vitest'
 import {
   LOOKDEV_PRESETS,
@@ -26,21 +27,12 @@ describe('look-dev capture helpers', () => {
     expect(resolveLookDevConfig(query, true)).toEqual(config)
   })
 
-  it('parses bounded fixture overrides for deterministic lighting comparisons', () => {
-    expect(resolveLookDevConfig('?lookdev=1&whiteKelvin=17000&whiteShare=0.5&fixtureOutput=4', true)).toMatchObject({
-      fixtureWhiteKelvin: 17000, fixtureWhiteBalance: 0.5, fixtureTotalIntensity: 4,
-    })
-    expect(resolveLookDevConfig('?lookdev=1&whiteKelvin=20000&whiteShare=0&fixtureOutput=0', true)).toMatchObject({
-      fixtureWhiteKelvin: 20000, fixtureWhiteBalance: 0, fixtureTotalIntensity: 0,
-    })
-  })
-
   it('declares full-scene plus all three close-up presets', () => {
     expect(LOOKDEV_PRESETS).toEqual(['full-scene', 'fish-macro', 'coral-macro', 'rock-sand-contact'])
   })
 
   it('provides stable front-on camera targets and centers the fish macro on its selected subject', () => {
-    expect(lookDevCameraState('full-scene')).toEqual({ targetX: 0, targetY: 0.15, targetZ: 0, distance: 9 })
+    expect(lookDevCameraState('full-scene')).toEqual({ ...DEFAULT_CAMERA_ZOOM_STATE })
     expect(lookDevCameraState('fish-macro', { x: 1, y: 0.7, z: 0.4 })).toEqual({
       targetX: 1, targetY: 0.7, targetZ: 0.4, distance: 5.2,
     })
@@ -72,10 +64,6 @@ describe('look-dev capture helpers', () => {
     '?lookdev=1&preset=underwater',
     '?lookdev=1&labels=maybe',
     '?lookdev=1&subject=not/a/service',
-    '?lookdev=1&whiteKelvin=13999',
-    '?lookdev=1&whiteShare=',
-    '?lookdev=1&whiteShare=1.01',
-    '?lookdev=1&fixtureOutput=Infinity',
   ])('rejects malformed opted-in configuration %s', search => {
     expect(resolveLookDevConfig(search, true)).toBeUndefined()
   })

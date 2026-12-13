@@ -6,7 +6,7 @@ Status: Active
 Authority: Evidentiary
 Backlog: AQ-70.11
 Owner: @root
-Updated: 2026-11-13
+Updated: 2026-12-02
 Upstream: docs/asset-contract.md, docs/modular-coral-and-live-rock-spec.md
 Downstream: manifest.json, src/rendering/scene/reef-assembly.ts
 -->
@@ -21,9 +21,10 @@ coral models and fixed ten-entry manifest remain unchanged. The separate registr
 pins the native Blender source, generator, raw export and installed GLB hashes.
 Its inspection validates actual POSITION/COLOR_0 buffers, bounds and rigid role.
 
-The native file retains the245319-triangle high source with1235small corallite
-cups, plus the28099-triangle runtime mesh with32growth tips and124small cup
-silhouettes. Three512px runtime images (tissue, normal, roughness) are packed.
+The current native file retains a 354,981-triangle high-resolution source with
+1,549 modeled radial cups. The 26,572-triangle export has 62 growth tips and
+155 radial cup silhouettes. The native source packs three 512 px tissue, normal
+and roughness maps.
 Contact AO is baked separately, sampled into raw mask A with a0.18floor, and its
 PNG is retained beside the source. Raw R=0 is rigid, G marks growth tips/polyp
 rims, B is the nearest-tip phase, and A is contact AO. Masks never become display
@@ -81,13 +82,12 @@ open. Root's bounded pre-promotion art gate is recorded in
 
 ## Flowing torch tissue and skeleton
 
-`reef-euphyllia-flowing-torch` is an original five-head colony with165curved,
-rounded-tip tentacles and rigid fluted calyces. It replaces the main left torch
-at `socket_lps_mid_01`; supplied canonical torch geometry remains preserved.
-Packed native, raw export, generator, six PNG maps and installed package use the
-same reserved persistence paths. The installed GLB is1,462,704bytes/27,870triangles.
-Native source contains six packed images: three512px tissue maps and three256px
-skeleton maps. Chosen0.177m height is comparison framing, not specimen calibration.
+`reef-euphyllia-flowing-torch` mounts at the left island’s `socket_lps_mid_01`.
+Its five heads carry 38, 41, 30, 26 and 19 tentacles. The low outer tentacles
+drape across neighboring calyces. Eight tissue color strips give each head
+a mix of olive and amber shafts with pale growing ends. Six packed images supply
+three 512 px tissue maps and three 256 px skeleton maps. The installed export
+is 1,446,588 bytes, 28,376 triangles and 0.166 m high at authoring scale.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --threads 4 --python src/rendering/modeling/build_reef_euphyllia_flowing_torch.py
@@ -126,7 +126,7 @@ self-intersection, metric scale and animated fish clearance remain open.
 `reef-euphyllia-anchor-hammer` is an original five-head *Euphyllia*-like hammer
 colony with 145 curved tentacles ending in bilobed T-shaped / crescent anchor
 tips and fluted phaceloid skeletal calyces. It mounts at `socket_lps_mid_03` on
-the left island (`28,116` triangles, `1,507,832` bytes), preserving the supplied
+the left island (`25,796` triangles, `1,518,216` bytes), preserving the supplied
 canonical `coral-euphyllia-hammer` GLB. Native packed `.blend` holds six packed
 images (three 512px tissue maps and three 256px skeleton maps), explicit
 `coral-soft` / `coral-rigid` primitive roles, `transmission=0.12`, `ior=1.36`,
@@ -140,10 +140,10 @@ node scripts/sync-blender-override.mjs --coral reef-euphyllia-anchor-hammer --le
 ## Whorled Montipora plate (`reef-montipora-whorled-plate`)
 
 `reef-montipora-whorled-plate` is an original three-tier scrolling *Montipora
-capricornis*-like plate colony with undulating ruffled lobes, 820 high-source
-verrucose corallites, and pale growing margins. It mounts at `socket_plate_ledge_01`
-on the left island (`21,950` triangles, `1,744,376` bytes), baked from a
-326,700-triangle high-poly source into three 512px PBR maps (`tissue`, `normal`,
+capricornis*-like plate colony with off-center terracotta whorls, narrow growing
+margins and 820 high-source verrucose corallites. It mounts at `socket_plate_ledge_01`
+on the left island (`21,950` triangles, `1,716,116` bytes), baked from a
+477,028-triangle high-poly source into three 512px PBR maps (`tissue`, `normal`,
 `roughness`) plus `contact-ao` PNG sampled into raw mask `A` (floored 0.18).
 Raw `R=0` (rigid), `G` marks growing margins and polyp rims, and `B` stores
 continuous whorl phase.
@@ -156,9 +156,9 @@ node scripts/sync-blender-override.mjs --coral reef-montipora-whorled-plate --le
 ## Meandroid brain coral (`reef-brain-meandroid-diploria`)
 
 `reef-brain-meandroid-diploria` is an original *Diploria*-like hemispherical
-meandroid labyrinth dome with isotropic meandering valleys, double-crested
+meandroid labyrinth dome with forked, winding valleys, double-crested
 ambulacral colline walls, and transverse septal costae. It mounts at
-`socket_brain_apron_01` on the left island (`24,000` triangles, `2,273,252` bytes),
+`socket_brain_apron_01` on the left island (`24,000` triangles, `2,354,480` bytes),
 baked from a 122,880-triangle high-poly source into three 512px PBR maps plus
 `contact-ao` PNG sampled into raw mask `A`. Raw `R=0` (rigid) and `G` masks
 only the recessed valley floors for actinic fluorescence (zero blanket emission).
@@ -173,7 +173,7 @@ node scripts/sync-blender-override.mjs --coral reef-brain-meandroid-diploria --l
 `reef-zoanthid-colonial-mat` is an original 26-polyp size-varied colonial
 zoanthid mat (`572` recurved marginal tentacles, patterned sunburst oral discs,
 and a rigid stoloniferous coenenchyme base) mounted at `socket_soft_mat_01` on
-the left island (`28,452` triangles, `1,851,136` bytes). Native packed `.blend`
+the left island (`28,452` triangles, `1,848,600` bytes). Native packed `.blend`
 holds six packed images (three 512px polyp crown maps and three 256px base
 maps) with explicit `coral-soft` / `coral-rigid` primitive roles, raw `R` flex
 pinned to `0` on the base mat and oral attachment center, and raw `G` marking
@@ -189,9 +189,9 @@ node scripts/sync-blender-override.mjs --coral reef-zoanthid-colonial-mat --lear
 - **Archetype / Socket**: `branching-sps` (`socket_sps_crest_04` on Right Island)
 - **Builder script**: `src/rendering/modeling/build_reef_acropora_tabular_plate.py`
 - **Source `.blend`**: `src/rendering/assets/splat-fish/blend/reef-acropora-tabular-plate.blend`
-- **Synced package**: `reef-acropora-tabular-plate.glb` (`24,821` triangles, `2,382,948` bytes, `dimensionsM: [0.1989, 0.1327, 0.1478]`)
+- **Synced package**: `reef-acropora-tabular-plate.glb` (`25,223` triangles, `2,444,660` bytes, `dimensionsM: [0.2025, 0.1135, 0.1478]`)
 - **Primitives**: `reef_acropora_tabular_plate` (`coral-rigid`)
-- **Morphology**: Horizontal *Acropora hyacinthus* anastomosing tabular coral lattice with stout central pedicel and pale upturned axial corallite tips.
+- **Morphology**: A lobed horizontal lattice rests on a short branching base. The asymmetric crown has 130 upturned tips, with the tallest clusters on the leading side.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --threads 4 --python src/rendering/modeling/build_reef_acropora_tabular_plate.py
@@ -203,9 +203,9 @@ node scripts/sync-blender-override.mjs --coral reef-acropora-tabular-plate --lea
 - **Archetype / Socket**: `plating-sps` Variant #2 (`socket_plate_ledge_04` on Right Island)
 - **Builder script**: `src/rendering/modeling/build_reef_montipora_tier_shelf.py`
 - **Source `.blend`**: `src/rendering/assets/splat-fish/blend/reef-montipora-tier-shelf.blend`
-- **Synced package**: `reef-montipora-tier-shelf.glb` (`21,324` triangles, `1,607,356` bytes, `dimensionsM: [0.2052, 0.0638, 0.1562]`)
+- **Synced package**: `reef-montipora-tier-shelf.glb` (`21,325` triangles, `1,647,600` bytes, `dimensionsM: [0.2050, 0.0594, 0.1730]`)
 - **Primitives**: `reef_montipora_tier_shelf` (`coral-rigid`)
-- **Morphology**: Four staggered plum-magenta cantilevered bracket shelves with scalloped ivory growth rims and pale carbonate undersides.
+- **Morphology**: Four offset dusty-plum fans with shallow flutes, narrow growth margins, pale undersides and a short shared attachment.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --threads 4 --python src/rendering/modeling/build_reef_montipora_tier_shelf.py
@@ -217,9 +217,9 @@ node scripts/sync-blender-override.mjs --coral reef-montipora-tier-shelf --learn
 - **Archetype / Socket**: `mounded-lps` Variant #2 (`socket_brain_apron_04` on Right Island)
 - **Builder script**: `src/rendering/modeling/build_reef_brain_fleshy_lobophyllia.py`
 - **Source `.blend`**: `src/rendering/assets/splat-fish/blend/reef-brain-fleshy-lobophyllia.blend`
-- **Synced package**: `reef-brain-fleshy-lobophyllia.glb` (`24,000` triangles, `2,218,308` bytes, `dimensionsM: [0.1997, 0.0780, 0.1669]`)
+- **Synced package**: `reef-brain-fleshy-lobophyllia.glb` (`24,000` triangles, `1,781,396` bytes, `dimensionsM: [0.19271060824394226, 0.07797713876698253, 0.17188942432403564]`)
 - **Primitives**: `reef_brain_fleshy_lobophyllia` (`coral-rigid`)
-- **Morphology**: Broad cobalt-slate fleshy *Lobophyllia* lobes with turquoise oral valleys and transverse septal costae (`0` non-manifold, `0` boundary edges).
+- **Morphology**: Wide, elongated oral valleys run between inflated lobes. Transverse folds cross the shared walls.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --threads 4 --python src/rendering/modeling/build_reef_brain_fleshy_lobophyllia.py
@@ -231,9 +231,9 @@ node scripts/sync-blender-override.mjs --coral reef-brain-fleshy-lobophyllia --l
 - **Archetype / Socket**: `zoanthid-mat` Variant #2 (`socket_soft_mat_02` on Right Island)
 - **Builder script**: `src/rendering/modeling/build_reef_zoanthid_palythoa_cluster.py`
 - **Source `.blend`**: `src/rendering/assets/splat-fish/blend/reef-zoanthid-palythoa-cluster.blend`
-- **Synced package**: `reef-zoanthid-palythoa-cluster.glb` (`27,812` triangles, `1,751,772` bytes, `dimensionsM: [0.1853, 0.0470, 0.1589]`)
+- **Synced package**: `reef-zoanthid-palythoa-cluster.glb` (`27,812` triangles, `1,751,636` bytes, `dimensionsM: [0.17260712385177612, 0.04785279929637909, 0.1537092700600624]`)
 - **Primitives**: `zoanthid_palythoa_polyp_crowns` (`coral-soft`) + `zoanthid_palythoa_mat_base` (`coral-rigid`)
-- **Morphology**: Eighteen tall-stalked varied-size *Palythoa* polyps with cupped emerald-teal oral discs, peach-gold mouths, `468` long wispy lime-tipped tentacles, and a rocky leathery coenenchyme mat base.
+- **Morphology**: Cupped teal oral discs have a short fringe and cluster at different stages of opening.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --threads 4 --python src/rendering/modeling/build_reef_zoanthid_palythoa_cluster.py
@@ -246,9 +246,9 @@ node scripts/sync-blender-override.mjs --coral reef-zoanthid-palythoa-cluster --
 - **Archetype / Socket**: `host-anemone` Variant #1 (`socket_anemone_crevice_01` on Left Island)
 - **Builder script**: `src/rendering/modeling/build_reef_anemone_rose_bta.py`
 - **Source `.blend`**: `src/rendering/assets/splat-fish/blend/reef-anemone-rose-bta.blend`
-- **Synced package**: `reef-anemone-rose-bta.glb` (`26,192` triangles, `1,679,172` bytes, `dimensionsM: [0.2894, 0.1565, 0.2771]`)
+- **Synced package**: `reef-anemone-rose-bta.glb` (`26,192` triangles, `1,671,892` bytes, `dimensionsM: [0.2865902781486511, 0.1475630570203066, 0.2725091725587845]`)
 - **Primitives**: `anemone_tentacle_crown` (`coral-soft`) + `anemone_column_disc` (`coral-rigid`)
-- **Morphology**: Rose Bubble-Tip Anemone (*Entacmaea quadricolor*) with pleated oral disc, `104` hydrostat bubble-tipped tentacles with sub-terminal bulbous vesicles, six packed PBR maps, and a compact five-lobed verrucose pedal column tucked inside the rock crevice.
+- **Morphology**: A rose crown mixes tapered shafts with swollen tips. A directional sweep opens gaps along its outer edge.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --threads 4 --python src/rendering/modeling/build_reef_anemone_rose_bta.py
@@ -260,9 +260,9 @@ node scripts/sync-blender-override.mjs --coral reef-anemone-rose-bta --learn-gui
 - **Archetype / Socket**: `host-anemone` / `tentaculate-lps` Variant #2 (`socket_lps_mid_05` on Right Island)
 - **Builder script**: `src/rendering/modeling/build_reef_anemone_sunburst_bta.py`
 - **Source `.blend`**: `src/rendering/assets/splat-fish/blend/reef-anemone-sunburst-bta.blend`
-- **Synced package**: `reef-anemone-sunburst-bta.glb` (`27,120` triangles, `1,742,476` bytes, `dimensionsM: [0.2357, 0.1344, 0.2397]`)
+- **Synced package**: `reef-anemone-sunburst-bta.glb` (`27,120` triangles, `1,738,864` bytes, `dimensionsM: [0.20726032555103302, 0.12504835613071918, 0.22933189570903778]`)
 - **Primitives**: `anemone_tentacle_crown` (`coral-soft`) + `anemone_column_disc` (`coral-rigid`)
-- **Morphology**: Colorado Sunburst Bubble-Tip Anemone (*Entacmaea quadricolor*) with lower cascading rosette, `108` asymmetrical flow-swept tentacles featuring double-pinched pear vesicles and warm amber-gold/copper PBR maps over an umber verrucose crevice column.
+- **Morphology**: Peach and amber tentacles sweep over a lower crown. Tip inflation varies from one tentacle to the next.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --threads 4 --python src/rendering/modeling/build_reef_anemone_sunburst_bta.py
@@ -317,9 +317,9 @@ node scripts/sync-blender-override.mjs --coral reef-acropora-staghorn-thicket --
 - **Archetype / Socket**: `mounded-lps` (`socket_brain_apron_02` on Left Island)
 - **Builder script**: `src/rendering/modeling/build_reef_acanthastrea_lordhowensis.py`
 - **Source `.blend`**: `src/rendering/assets/splat-fish/blend/reef-acanthastrea-lordhowensis.blend`
-- **Synced package**: `reef-acanthastrea-lordhowensis.glb` (`20,480` triangles, `1,503,816` bytes, `dimensionsM: [0.1967, 0.0689, 0.1790]`)
+- **Synced package**: `reef-acanthastrea-lordhowensis.glb` (`20,480` triangles, `1,557,736` bytes, `dimensionsM: [0.21231446415185928, 0.07562682032585144, 0.1922103837132454]`)
 - **Primitives**: `reef_acanthastrea_lordhowensis` (`coral-rigid`)
-- **Morphology**: Watertight geodesic cushion *Micromussa lordhowensis* colony featuring `30` equidistant-azimuthal Voronoi polyps, radially ribbed fiery crimson/gold septa, teal-slate interstitial troughs, and a dark coralline basal apron.
+- **Morphology**: Nineteen unequal, inflated heads with recessed mouths and pale radial folds. The older heads meet along compressed seams.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --threads 4 --python src/rendering/modeling/build_reef_acanthastrea_lordhowensis.py
@@ -369,9 +369,9 @@ node scripts/sync-blender-override.mjs --coral reef-acanthastrea-lordhowensis --
 - **Archetype / Socket**: `tentaculate-lps` (`socket_lps_mid_06` on Right Island)
 - **Builder script**: `src/rendering/modeling/build_reef_goniopora_flowerpot_lps.py`
 - **Source `.blend`**: `src/rendering/assets/splat-fish/blend/reef-goniopora-flowerpot-lps.blend`
-- **Synced package**: `reef-goniopora-flowerpot-lps.glb` (`20,536` triangles, `1,660,916` bytes, `dimensionsM: [0.1660, 0.0818, 0.1520]`)
+- **Synced package**: `reef-goniopora-flowerpot-lps.glb` (`27,728` triangles, `1,849,368` bytes, `dimensionsM: [0.1597742736339569, 0.0773661658167839, 0.15600000321865082]`)
 - **Primitives**: `goniopora_polyp_crown` (`coral-soft`) + `goniopora_skeleton_dome` (`coral-rigid`)
-- **Morphology**: Flowerpot Coral (*Goniopora stokesi*) featuring a corallite-dimpled limestone dome skeleton and `58` flexing tubular stalks topped by scalloped 12-petal rose-coral daisy rosettes with mint-aqua oral disks.
+- **Morphology**: Extended polyps reach different heights. Each open crown carries 24 rounded fingers around its oral disc.
 
 ### `reef-favia-war-coral`
 
@@ -381,3 +381,8 @@ node scripts/sync-blender-override.mjs --coral reef-acanthastrea-lordhowensis --
 - **Synced package**: `reef-favia-war-coral.glb` (`20,480` triangles, `1,500,424` bytes, `dimensionsM: [0.1820, 0.0621, 0.1668]`)
 - **Primitives**: `reef_favia_war_coral` (`coral-rigid`)
 - **Morphology**: Compact Dragon-Soul *Favites pentagona* War Coral dome (`20,480`-tri equidistant azimuthal mesh with `38` angular polygonal calyces, toothed crimson walls, and neon-emerald oral eyes) clearing the adjacent Right Island moray cave mouth.
+
+
+## Ricordea mushroom colony (`reef-ricordea-florida`)
+
+Four irregular vesicle-covered discs share a small attachment footprint. The default layout uses the colony on both island faces and as a companion at the right `socket_brain_apron_04`. The runtime mesh contains 28,416 triangles. [Packed Blender source](../../splat-fish/blend/reef-ricordea-florida.blend) · [Builder](../../../modeling/build_reef_ricordea_florida.py) · [Aquarium and studio comparison](../../../../../docs/asset-evidence/aq70-11/foreground-and-soft-corals-20261202/README.md)

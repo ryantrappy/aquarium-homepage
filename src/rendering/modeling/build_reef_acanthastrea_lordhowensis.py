@@ -1,5 +1,5 @@
 """Original Fiery Acan Lord (Micromussa lordhowensis) cushioned polyp colony (AQ-70.11).
-Closed 20,480-tri geodesic mound with 30 equidistant-azimuthal Voronoi polyps, radiating septal costae,
+Closed 20,480-tri geodesic mound with 19 unequal lobed polyps, radiating septal costae,
 recessed oral mouths, zero side-wall stretching, sub-pixel aligned 512px PBR maps, and raw rigid COLOR_0 masks.
 Safe for both live Blender MCP execution and background CLI Blender.
 """
@@ -47,43 +47,28 @@ scene.render.threads = 4
 
 
 def smooth(a, b, x):
-    t = max(0.0, min(1.0, (x - a) / max(1e-6, b - a)))
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
     return t * t * (3.0 - 2.0 * t)
 
 
 # Colony dome extents in Blender coordinates (Z up, -Y front): stays strictly inside [0.215, 0.195, 0.076]
-RX = 0.098
-RY = 0.086
-HZ = 0.065
+RX = 0.094
+RY = 0.081
+HZ = 0.064
 
-# 30 staggered Voronoi corallite polyp centers in equidistant azimuthal dome coordinates (rho in [0, 0.90]):
-# 20 upper dome sites + 10 staggered side-flank sites around rho ~ 0.78..0.86
+# Broad mature heads share tissue with smaller buds along the flanks.
 polyp_sites = [
-    ( 0.00,  0.02, 1.00, 0.0),
-    ( 0.28,  0.12, 0.96, 0.7),
-    (-0.24,  0.15, 0.98, 1.4),
-    ( 0.05, -0.27, 0.96, 2.1),
-    (-0.12,  0.34, 0.94, 0.3),
-    ( 0.39, -0.18, 0.92, 1.9),
-    (-0.41, -0.12, 0.94, 2.7),
-    ( 0.24,  0.40, 0.90, 1.1),
-    (-0.38,  0.35, 0.89, 2.2),
-    (-0.22, -0.40, 0.91, 0.5),
-    ( 0.26, -0.45, 0.88, 1.6),
-    ( 0.56,  0.06, 0.86, 2.4),
-    (-0.58,  0.08, 0.87, 0.9),
-    ( 0.46,  0.36, 0.84, 1.8),
-    (-0.50, -0.35, 0.85, 0.2),
-    ( 0.02,  0.56, 0.83, 2.9),
-    ( 0.02, -0.57, 0.84, 1.3),
-    ( 0.54, -0.31, 0.82, 0.6),
-    (-0.28,  0.55, 0.82, 2.5),
-    ( 0.34,  0.54, 0.81, 1.5),
+    (-0.13, -0.13, 1.16, 0.4), (0.25, -0.24, 1.06, 2.0),
+    (-0.40, 0.09, 0.92, 1.3), (0.04, 0.29, 1.08, 2.8),
+    (0.38, 0.19, 0.98, 0.2), (-0.39, -0.44, 1.14, 2.2),
+    (0.03, -0.55, 0.91, 1.5), (0.53, -0.47, 1.02, 0.7),
+    (-0.29, 0.54, 1.12, 0.8), (0.24, 0.57, 1.03, 2.6),
 ]
-for k_side in range(10):
-    a_side = (k_side + 0.35) * (2.0 * math.pi / 10.0)
-    r_side = 0.79 + 0.06 * math.sin(k_side * 2.1)
-    polyp_sites.append((r_side * math.cos(a_side), r_side * math.sin(a_side), 0.78, k_side * 0.63))
+for bud in range(9):
+    angle = (bud + 0.24) * math.tau / 9
+    radius = 0.82 + 0.04 * math.sin(bud * 2.1)
+    polyp_sites.append((radius * math.cos(angle), radius * math.sin(angle),
+                        0.80 + 0.14 * math.sin(bud), bud * 0.71))
 
 
 def evaluate_voronoi_polyp(nx, ny):
@@ -91,10 +76,10 @@ def evaluate_voronoi_polyp(nx, ny):
     d1, d2 = 1e9, 1e9
     i1 = 0
     dx1, dy1 = 0.0, 0.0
-    for idx, (sx, sy, _w, _rot) in enumerate(polyp_sites):
+    for idx, (sx, sy, width, _rot) in enumerate(polyp_sites):
         dx = nx - sx
         dy = ny - sy
-        d = math.hypot(dx, dy)
+        d = math.hypot(dx, dy) / width
         if d < d1:
             d2 = d1
             d1 = d
@@ -105,11 +90,16 @@ def evaluate_voronoi_polyp(nx, ny):
     wall_dist = max(0.0, d2 - d1)
     site = polyp_sites[i1]
     ang = math.atan2(dy1, dx1) + site[3]
-    septa = 0.5 + 0.5 * math.cos(ang * 16.0)
-    mouth = 1.0 - smooth(0.015, 0.095, d1)
-    puff = smooth(0.012, 0.082, wall_dist) * (1.0 - 0.60 * mouth)
-    septa_relief = septa * smooth(0.03, 0.16, d1) * smooth(0.008, 0.075, wall_dist)
-    trough = 1.0 - smooth(0.0, 0.055, wall_dist)
+    # Fold spacing drifts as the septa travel down the inflated wall.
+    bend = 0.63 * math.sin(3 * ang + 8 * d1) + 3.2 * d1
+    rib = 0.5 + 0.5 * math.cos((13 + i1 % 5) * ang + bend)
+    mouth_dist = math.hypot(dx1 + 0.45 * dy1, 1.85 * dy1)
+    mouth = 1.0 - smooth(0.009, 0.089, mouth_dist)
+    rim = math.exp(-((d1 - 0.14) / 0.096) ** 2)
+    seam_fade = smooth(0.002, 0.099, wall_dist)
+    puff = (0.30 + 0.70 * rim) * seam_fade * (1.0 - 0.56 * mouth)
+    septa_relief = rib ** 1.65 * smooth(0.026, 0.10, d1) * smooth(0.0, 0.058, wall_dist)
+    trough = 1.0 - smooth(0.0, 0.058, wall_dist)
     return i1, d1, wall_dist, mouth, puff, septa_relief, trough
 
 
@@ -146,12 +136,11 @@ for v in bm.verts:
     polyp_fade = (1.0 - coralline_base) if uz >= 0.0 else 0.0
 
     if uz >= 0.0:
-        dome_z = HZ * (1.0 - (r_horiz * 0.94) ** 2.1) ** 0.56 if r_horiz < 1.06 else 0.0
-        skirt_fade = smooth(0.02, 0.14, uz) * (1.0 - coralline_base * 0.85)
-        polyp_bump = (0.0074 * puff + 0.0016 * septa_rel - 0.0038 * mouth - 0.0024 * trough) * skirt_fade
-        px = ux * RX * perim
-        py = uy * RY * perim
-        pz = max(0.004, dome_z + polyp_bump)
+        dome_z = HZ * (0.08 + 0.86 * uz ** 0.85) * (1 + 0.10 * ux - 0.09 * uy)
+        polyp_bump = (0.012 * puff + 0.0033 * septa_rel - 0.0052 * mouth - 0.0025 * trough) * polyp_fade
+        px = ux * (RX * perim + polyp_bump)
+        py = uy * (RY * perim + polyp_bump)
+        pz = dome_z + polyp_bump * uz
         g_val = min(1.0, max(0.0, polyp_fade * (0.12 + 0.70 * puff + 0.18 * septa_rel - 0.35 * mouth)))
         ao_val = min(1.0, max(0.16, 0.22 + 0.30 * polyp_fade + 0.44 * puff - 0.18 * trough - 0.15 * mouth))
     else:
@@ -159,7 +148,7 @@ for v in bm.verts:
         inset = 1.0 - 0.12 * down
         px = ux * RX * perim * inset
         py = uy * RY * perim * inset
-        pz = max(0.0, 0.004 * (1.0 - smooth(0.0, -0.22, uz)))
+        pz = max(0.0, HZ * 0.08 * (1 + 0.10 * ux - 0.09 * uy) * (1.0 - smooth(0.0, -0.22, uz)))
         g_val = 0.0
         ao_val = 0.16 + 0.06 * (1.0 - down)
 
@@ -231,16 +220,16 @@ def acan_albedo(u, v):
     i1, d1, _wd, mouth, puff, septa_rel, trough = evaluate_voronoi_polyp(nx, ny)
     speck = 0.5 + 0.5 * math.sin(u * 85.0 + math.cos(v * 70.0) * 1.4) * math.cos(v * 92.0 - u * 54.0)
 
-    c_trough = (0.05, 0.13 + 0.05 * speck, 0.15 + 0.06 * speck)
+    c_trough = (0.19, 0.056 + 0.025 * speck, 0.036)
     c_crimson = (0.64 + 0.14 * speck, 0.10 + 0.05 * speck, 0.07)
-    c_fire = (0.92, 0.30 + 0.14 * septa_rel, 0.10 + 0.08 * speck)
-    c_stripe = (0.96, 0.68 + 0.14 * speck, 0.44)
+    c_fire = (0.92, 0.24 + 0.13 * septa_rel, 0.10 + 0.08 * speck)
+    c_stripe = (0.93, 0.86 + 0.09 * speck, 0.69 + 0.20 * speck)
     c_mouth = (0.26 + 0.08 * ((i1 % 3) / 2.0), 0.16, 0.15)
     c_coralline = (0.15 + 0.04 * speck, 0.12 + 0.03 * speck, 0.14 + 0.03 * speck)
 
     ring_band = smooth(0.06, 0.17, d1)
     col = [c_crimson[k] * (1.0 - ring_band) + c_fire[k] * ring_band for k in range(3)]
-    stripe_mix = septa_rel * smooth(0.05, 0.19, d1) * (1.0 - 0.7 * trough) * 0.52
+    stripe_mix = septa_rel * smooth(0.042, 0.11, d1) * (1.0 - 0.4 * trough) * 0.84
     col = [col[k] * (1.0 - stripe_mix) + c_stripe[k] * stripe_mix for k in range(3)]
     col = [col[k] * (1.0 - mouth * 0.85) + c_mouth[k] * (mouth * 0.85) for k in range(3)]
     col = [col[k] * (1.0 - trough * 0.90) + c_trough[k] * (trough * 0.90) for k in range(3)]
@@ -257,7 +246,7 @@ def acan_normal(u, v):
         rho = math.hypot(nx, ny)
         _i1, _d1, _wd, mouth, puff, septa_rel, trough = evaluate_voronoi_polyp(nx, ny)
         cor_fade = 1.0 - smooth(0.90, 0.99, rho)
-        grain = 0.14 * math.sin(uu * 150.0) * math.cos(vv * 150.0)
+        grain = 0.038 * math.sin(uu * 197 + math.sin(vv * 177)) * math.cos(vv * 211 - uu * 55)
         return (0.7 * puff + 0.30 * septa_rel - 0.45 * mouth - 0.40 * trough) * cor_fade + grain
 
     hx = (h_sample(u + eps, v) - h_sample(u - eps, v)) * 0.95
@@ -304,7 +293,7 @@ mesh.materials.append(mat)
 
 obj["authoring_notes"] = (
     "Original Fiery Acan Lord Micromussa lordhowensis cushioned polyp colony (AQ-70.11), 20,480-tri "
-    "watertight geodesic mound with 30 equidistant-azimuthal Voronoi polyps covering dome & flanks, "
+    "watertight geodesic mound with 19 unequal lobed polyps covering dome & flanks, "
     "mottled coralline basal apron, sub-pixel aligned 512px PBR maps, and raw rigid COLOR_0 masks."
 )
 

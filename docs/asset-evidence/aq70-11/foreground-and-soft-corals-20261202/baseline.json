@@ -1,0 +1,136 @@
+{
+  "full-scene": {
+    "ready": true,
+    "pendingAssetCount": 0,
+    "failedAssets": [],
+    "unresolvedFishIds": [],
+    "commit": null,
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "devicePixelRatio": 1
+    },
+    "preset": "full-scene",
+    "seed": 24301,
+    "timeSeconds": 7,
+    "labelsVisible": false,
+    "inhabitants": 29,
+    "renderer": {
+      "render": {
+        "calls": 641,
+        "triangles": 10407596,
+        "points": 80,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 95,
+        "textures": 238
+      }
+    },
+    "timing": {
+      "rafInterval": {
+        "sampleCount": 36,
+        "p50Ms": 183.3000000000029,
+        "p95Ms": 200.09999999999945
+      },
+      "cpuRenderCall": {
+        "sampleCount": 70,
+        "p50Ms": 3.4500000178813934,
+        "p95Ms": 4.655000036954879
+      },
+      "frozenPoseRenderCall": {
+        "sampleCount": 32,
+        "p50Ms": 3.550000011920929,
+        "p95Ms": 4.590000021457672
+      },
+      "windowFrames": 120
+    },
+    "assets": {
+      "assetResourceCount": 99,
+      "encodedAssetBytes": 85725402,
+      "transferBytes": 85755102,
+      "encodedBytesUnavailableCount": 0,
+      "transferBytesUnavailableCount": 0,
+      "encodedZeroByteCount": 0,
+      "transferZeroByteCount": 0
+    },
+    "digests": {
+      "reef-acanthastrea-lordhowensis": "8c6441490b2b0d48244b201da42b94d75e02a51cc6c22b79267084da04b851cd",
+      "reef-brain-fleshy-lobophyllia": "d25fee552a2ff93fbfa3142014471c53068abfbcfade0e553e019d319adfb1dd",
+      "reef-brain-meandroid-diploria": "fbc0315c5dbd3b40a36226481fa4ce0d931271ea5e9acac857603701bce58b04",
+      "reef-zoanthid-colonial-mat": "0466e66f817a97ba49d090c50900c7aa5ee1063d791a7dc48cad40430c6b840a",
+      "reef-zoanthid-palythoa-cluster": "6ab73c0fc5fa1bbfb75b25a91d825e7185621508f8c52303e9021d552ae8da04",
+      "reef-goniopora-flowerpot-lps": "1f966ed924136cc6d6dfba22d01ac87d69660f50f4cfa8c9ce33de8256fc521c",
+      "reef-euphyllia-anchor-hammer": "b7bfa60f46d7976b9ed4516d7efafb509aec91927221dc016622b46f7194fe83",
+      "reef-anemone-rose-bta": "feadb2ad98f7d4bb7d8694fb2e021ea45574fb66a766760ec364ea05e4b1ab13",
+      "reef-anemone-sunburst-bta": "5adf4bc5e02ee529fd6b7578f683b1051d8892b0f99b8cf5934e6c1a7683938b"
+    }
+  },
+  "coral-macro": {
+    "ready": true,
+    "pendingAssetCount": 0,
+    "failedAssets": [],
+    "unresolvedFishIds": [],
+    "commit": null,
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "devicePixelRatio": 1
+    },
+    "preset": "coral-macro",
+    "seed": 24301,
+    "timeSeconds": 7,
+    "labelsVisible": false,
+    "inhabitants": 29,
+    "renderer": {
+      "render": {
+        "calls": 467,
+        "triangles": 8248453,
+        "points": 80,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 95,
+        "textures": 238
+      }
+    },
+    "timing": {
+      "rafInterval": {
+        "sampleCount": 49,
+        "p50Ms": 49.900000000001455,
+        "p95Ms": 66.59999999999854
+      },
+      "cpuRenderCall": {
+        "sampleCount": 83,
+        "p50Ms": 2.899999976158142,
+        "p95Ms": 3.790000009536742
+      },
+      "frozenPoseRenderCall": {
+        "sampleCount": 32,
+        "p50Ms": 2.9500000178813934,
+        "p95Ms": 3.8449999958276746
+      },
+      "windowFrames": 120
+    },
+    "assets": {
+      "assetResourceCount": 108,
+      "encodedAssetBytes": 101914082,
+      "transferBytes": 101946482,
+      "encodedBytesUnavailableCount": 0,
+      "transferBytesUnavailableCount": 0,
+      "encodedZeroByteCount": 0,
+      "transferZeroByteCount": 0
+    },
+    "digests": {
+      "reef-acanthastrea-lordhowensis": "8c6441490b2b0d48244b201da42b94d75e02a51cc6c22b79267084da04b851cd",
+      "reef-brain-fleshy-lobophyllia": "d25fee552a2ff93fbfa3142014471c53068abfbcfade0e553e019d319adfb1dd",
+      "reef-brain-meandroid-diploria": "fbc0315c5dbd3b40a36226481fa4ce0d931271ea5e9acac857603701bce58b04",
+      "reef-zoanthid-colonial-mat": "0466e66f817a97ba49d090c50900c7aa5ee1063d791a7dc48cad40430c6b840a",
+      "reef-zoanthid-palythoa-cluster": "6ab73c0fc5fa1bbfb75b25a91d825e7185621508f8c52303e9021d552ae8da04",
+      "reef-goniopora-flowerpot-lps": "1f966ed924136cc6d6dfba22d01ac87d69660f50f4cfa8c9ce33de8256fc521c",
+      "reef-euphyllia-anchor-hammer": "b7bfa60f46d7976b9ed4516d7efafb509aec91927221dc016622b46f7194fe83",
+      "reef-anemone-rose-bta": "feadb2ad98f7d4bb7d8694fb2e021ea45574fb66a766760ec364ea05e4b1ab13",
+      "reef-anemone-sunburst-bta": "5adf4bc5e02ee529fd6b7578f683b1051d8892b0f99b8cf5934e6c1a7683938b"
+    }
+  }
+}

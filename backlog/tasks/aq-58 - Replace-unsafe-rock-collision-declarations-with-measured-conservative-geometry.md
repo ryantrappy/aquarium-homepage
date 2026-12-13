@@ -5,14 +5,13 @@ status: In Progress
 assignee:
   - '@root'
 created_date: '2026-11-05 03:13'
-updated_date: '2026-11-29 21:09'
+updated_date: '2026-12-12 04:43'
 labels:
   - modeling
   - validation
 dependencies: []
 references:
   - /tmp/aq-asset-review-20261104/independent-asset-report.json
-  - AQ-14.3
   - src/rendering/modeling/package_modular_corals.mjs
   - docs/asset-evidence/aq57/independent-asset-report.json
   - src/simulation/mesh-collision.ts
@@ -36,6 +35,7 @@ Independent exact-export audit of left rock SHA 2f90be064f3f5b15291dffd25a3ea00e
 - [ ] #1 Collision representation conservatively covers exact exported solid rock including sloped cave walls and exposes a measured safe passage with fish-radius clearance; tests include the known under-covered vertex.
 - [x] #2 Evidence pins source hash and documents method/resolution and both coverage and pass-through checks; metadata is absent/unavailable until validation passes.
 - [ ] #3 Root reviews collision and actual-mesh routing/occlusion evidence before modular scene promotion, with original visual geometry preserved unless a coordinated functional change is required.
+- [ ] #4 Pin runtime collision data to the actual assembled reef exports and verify natural animated routes through the cave and in front of and behind the rock and coral. In the live scene, solid geometry suppresses occluded fish labels and click targets while visible fish retain their correct native service links.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -95,7 +95,7 @@ Add a shared-budget rigid-body arc sweep for known center translation and shorte
 
 Derive the post-skinning displacement bound from the existing flex producer and shader. Run the pinned analyzer on the mapped swimming assets with reviewed turning caps and the current clean clip reset, then combine those bounds at render scale. Record unsupported sources and whether the combined shapes fit the measured reef; keep live clearance unchanged until that evidence supports it.
 
-Tighten the continuous fish body envelope using the exact maximum relative rotation along shortest quaternion arcs and an angular bound for ordered overlay rotations. Bound roundoff conservatively and cover sign crossings, then regenerate source-pinned runtime certificates and rerun the exact reef routes. Keep routing decisions tied to their verified envelope scope.
+Refresh the source-pinned fish movement report after the renderer and initial reduced-motion heading change and verify that no measured swimming bounds shifted.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -137,9 +137,9 @@ Root continuous-sweep review 2026-11-21. Linear subdivision now uses the longest
 
 Root review 2026-11-21: verified the clean clip reset on all 16 mapped swimmers, and measured render-scale clip, turn and analytic flex envelopes for 15. The yellow tang needs multi-mesh support. The exact wide-left reef reports coral-envelope overlap for the blue tang front quarter-turn and clownfish host approach with the combined radii, so live routing retains its existing probes. Source hashes, radii and reproduction are in docs/asset-evidence/aq58/runtime-fish-envelopes.json and 3d-collision-review.md. All 1,073 tests, typecheck and production build pass. AC1 and AC3 remain open.
 
-Root tightened the analytic continuous quaternion bound and ordered turning cap. The regenerated report covers 15 exact mapped swimmers. The source-pinned assembled left foundation blocks the current counterpart of the historical under-covered vertex. A straight tailspot blenny capsule with continuous clip and flex radius 0.16383 clears the full-reef arch. The 0.39206 combined turn envelope overlaps there; the blue tang and clownfish full turning fixtures still overlap coral. Live routing, multi-mesh yellow tang and full acceptance remain open. See the 2026-11-29 section of docs/asset-evidence/aq58/3d-collision-review.md.
+2026-12-01 consolidation: owns the exact-geometry clearance and occlusion work from AQ-14.3, AQ-14.4 and AQ-34. Keep the known under-coverage fixture and whole-body navigation review.
 
-The final 1,118 tests, typecheck and production build passed. Reproduced the committed source-pinned envelope report byte for byte and verified the near-orthogonal binary32 fallback in the unit suite.
+Root verified the current AQ58_ENVELOPE_REPORT after the new reef composition and stationary spawn logic. Only the aquarium.ts digest changed. All 15 analytic measurements were identical and the multi-mesh Yellow Tang remains unsupported. This does not certify route clearance against the new rock.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

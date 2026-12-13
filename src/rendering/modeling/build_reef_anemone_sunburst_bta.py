@@ -289,7 +289,10 @@ for r_idx, (count, r0_min, r0_max, l_min, l_max, elev_rng, out_gain, br_rng, b_p
                             -0.008 * (0.4 + 0.6 * smooth(0.0, 4.0, r_idx)),
                             0.0))
 
-        length = rng.uniform(l_min, l_max)
+        # A sheltered quadrant contracts toward the oral disc. The exposed
+        # rim sweeps downstream in one direction, rising and curling at its tips.
+        exposure = 0.5 + 0.5 * math.cos(ang - 0.65)
+        length = rng.uniform(l_min, l_max) * (0.72 + 0.29 * exposure)
         elev = math.radians(rng.uniform(*elev_rng))
         sway = rng.uniform(-0.018, 0.018)
 
@@ -297,6 +300,9 @@ for r_idx, (count, r0_min, r0_max, l_min, l_max, elev_rng, out_gain, br_rng, b_p
         p1 = p0 + radial_vec * (length * 0.22 * out_gain) + side_vec * (sway * 0.45) + Vector((0.0, 0.0, length * (0.36 if r_idx <= 2 else 0.22)))
         p2 = p3 - radial_vec * (length * 0.15) - side_vec * (sway * 0.35) + drift_vec * 0.35 + Vector((0.0, -0.003, rng.uniform(0.008, 0.022)))
 
+        flow = Vector((0.018, -0.008, 0)) * (0.40 + 0.60 * exposure)
+        p2 += flow * 0.67
+        p3 += flow + Vector((0, 0, 0.006 * math.cos(2 * ang + 0.4)))
         pts = []
         for t in ts:
             pt = cubic(p0, p1, p2, p3, t)
@@ -304,11 +310,11 @@ for r_idx, (count, r0_min, r0_max, l_min, l_max, elev_rng, out_gain, br_rng, b_p
             pt += side_vec * (0.0038 * math.sin(t * math.pi * 1.9 + tentacle_idx * 0.85) * smooth(0.08, 0.85, t))
             pts.append(pt)
 
-        has_bubble = rng.random() < b_prob
-        bubble_gain = rng.uniform(0.92, 1.48) if has_bubble else 0.0
+        has_bubble = rng.random() < b_prob * (0.47 + 0.30 * (1 - exposure))
+        bubble_gain = rng.uniform(0.65, 1.20) if has_bubble else 0.0
         phase = rng.uniform(0.05, 0.95)
         stiff = rng.uniform(0.84, 0.98)
-        base_r = rng.uniform(*br_rng)
+        base_r = rng.uniform(*br_rng) * (0.65 + 0.14 * (1 - exposure))
         sunburst_tentacle(pts, ts, base_r, has_bubble, bubble_gain, phase, stiff, material=0, sides=sides)
 
 # Keep strict glTF +Y-up target bounds well inside legacy coral-anemone-bta so Right Island moray clearance is preserved:
@@ -391,9 +397,9 @@ def tissue_albedo(u, v):
 
     # Dark olive-bronze speckled oral disc -> fiery tangerine-copper midshaft -> golden-apricot pear bubble -> rose-amber/chartreuse tip
     c_disc = (0.26 + 0.18 * stria + 0.08 * speckle, 0.25 + 0.16 * stria + 0.10 * speckle, 0.10 + 0.06 * stria)
-    c_shaft = (0.86 + 0.10 * vein, 0.28 + 0.14 * speckle, 0.06 + 0.05 * speckle)
-    c_bubble = (0.98, 0.62 + 0.18 * vein + 0.08 * speckle, 0.12 + 0.10 * speckle)
-    c_tip = (0.98, 0.44 + 0.22 * speckle, 0.28 + 0.14 * stria)
+    c_shaft = (0.69 + 0.10 * vein, 0.36 + 0.14 * speckle, 0.24 + 0.07 * speckle)
+    c_bubble = (0.88, 0.56 + 0.10 * vein + 0.07 * speckle, 0.43 + 0.09 * speckle)
+    c_tip = (0.92, 0.78 + 0.11 * speckle, 0.72 + 0.12 * stria)
 
     t1 = smooth(0.06, 0.26, v)
     t2 = smooth(0.58, 0.80, v)

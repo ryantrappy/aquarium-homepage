@@ -8,14 +8,14 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.252702,
-        0.758601,
-        2
+        0.26301,
+        0.730852,
+        1.999999
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "7e7a41d4ddb47f4d7b596b50880321dbd80c7ae1ae0016880649089047617fdd",
+        "sourceSha256": "c0e7d3e4b38eae7e54e2ecf783e610c2bcb15a3058f46f8c5e7a5d73eba482ee",
         "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
         "attribution": "Original photorealistic 3D rigged and animated fish asset (Nemateleotris magnifica (Firefish / Magnificent Dartfish)) reconstructed from project-original public/fish/firefish.webp with embedded PBR textures."
       }
@@ -41,13 +41,13 @@
   },
   "boundsM": {
     "min": [
-      -0.126351,
-      -0.369795,
-      -1
+      -0.131505,
+      -0.362291,
+      -0.999999
     ],
     "max": [
-      0.126351,
-      0.388806,
+      0.131505,
+      0.368561,
       1
     ]
   },
@@ -55,16 +55,16 @@
     {
       "id": "firefish_body",
       "role": "fish",
-      "vertexCount": 4428,
+      "vertexCount": 4450,
       "boundsM": {
         "min": [
-          -0.126351,
-          -0.369795,
-          -1
+          -0.131505,
+          -0.362291,
+          -0.999999
         ],
         "max": [
-          0.126351,
-          0.388806,
+          0.131505,
+          0.368561,
           1
         ]
       },
@@ -81,7 +81,7 @@
     "source": "FishBase Nemateleotris magnifica & project-original public/fish/firefish.webp silhouette",
     "sourceUrl": "https://www.fishbase.se/summary/Nemateleotris-magnifica",
     "referenceHeightToLength": 0.388,
-    "measuredHeightToLength": 0.3793,
-    "relativeDeviationPct": 2.24
+    "measuredHeightToLength": 0.365426,
+    "relativeDeviationPct": 5.82
   }
 }

@@ -143,4 +143,41 @@ describe('rendered fish body projection is separate from the native link target 
     expect(actual.y).toBeCloseTo((1-top.y)*450-1,7)
     expect(actual.width).toBeLessThan(200) // Padding99 is not a position value.
   })
+
+  it('matches exact all-vertex bounds within 0.5px on dense meshes using extremal vertex caching (AQ-118)', () => {
+    const { camera } = fixture()
+    // Build a dense 1,000-vertex ellipsoid + dorsal/tail fin spikes (>256 threshold)
+    const coords: number[] = []
+    for (let i = 0; i < 996; i++) {
+      const u = (i / 996) * Math.PI * 2
+      const v = ((i * 37) % 996) / 996 * Math.PI - Math.PI / 2
+      coords.push(Math.cos(v) * Math.cos(u) * 0.25, Math.sin(v) * 0.45, Math.cos(v) * Math.sin(u) * 0.9)
+    }
+    // Extreme dorsal, ventral, snout, and tail tips
+    coords.push(0, 0.82, -0.1, 0, -0.68, 0.05, 0, 0.02, 1.15, 0, -0.04, -1.2)
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new Float32BufferAttribute(coords, 3))
+    const mesh = new Mesh(geometry, new MeshBasicMaterial())
+    const root = new Group().add(mesh)
+    root.position.set(0.4, -0.1, 0.5)
+    root.rotation.set(0.15, 0.65, -0.1)
+    root.updateMatrixWorld(true)
+    const deformer = () => (v: Vector3) => { v.x += Math.sin(v.z * 3.1) * 0.08 }
+    const fast = projectFishBodyBounds(root, camera, 1440, 900, new Vector3(), deformer)!
+    // Ground-truth brute-force projection over all 1,000 vertices
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+    const p = new Vector3()
+    for (let i = 0; i < coords.length / 3; i++) {
+      p.set(coords[i * 3], coords[i * 3 + 1], coords[i * 3 + 2])
+      deformer()(p)
+      p.applyMatrix4(mesh.matrixWorld).project(camera)
+      const sx = (p.x + 1) * 720, sy = (1 - p.y) * 450
+      minX = Math.min(minX, sx); maxX = Math.max(maxX, sx)
+      minY = Math.min(minY, sy); maxY = Math.max(maxY, sy)
+    }
+    expect(Math.abs(fast.x - (minX - 1))).toBeLessThan(0.5)
+    expect(Math.abs(fast.y - (minY - 1))).toBeLessThan(0.5)
+    expect(Math.abs(fast.width - (maxX - minX + 2))).toBeLessThan(0.5)
+    expect(Math.abs(fast.height - (maxY - minY + 2))).toBeLessThan(0.5)
+  })
 })

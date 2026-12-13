@@ -1,0 +1,142 @@
+{
+  "full-scene": {
+    "ready": true,
+    "pendingAssetCount": 0,
+    "failedAssets": [],
+    "unresolvedFishIds": [],
+    "commit": null,
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "devicePixelRatio": 1
+    },
+    "preset": "full-scene",
+    "seed": 24301,
+    "timeSeconds": 7,
+    "labelsVisible": false,
+    "inhabitants": 29,
+    "renderer": {
+      "render": {
+        "calls": 656,
+        "triangles": 11044916,
+        "points": 80,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 98,
+        "textures": 247
+      }
+    },
+    "timing": {
+      "rafInterval": {
+        "sampleCount": 36,
+        "p50Ms": 166.6999999999971,
+        "p95Ms": 183.3000000000029
+      },
+      "cpuRenderCall": {
+        "sampleCount": 70,
+        "p50Ms": 3.2999999821186066,
+        "p95Ms": 4
+      },
+      "frozenPoseRenderCall": {
+        "sampleCount": 32,
+        "p50Ms": 3.399999976158142,
+        "p95Ms": 4
+      },
+      "windowFrames": 120
+    },
+    "assets": {
+      "assetResourceCount": 100,
+      "encodedAssetBytes": 88603062,
+      "transferBytes": 88633062,
+      "encodedBytesUnavailableCount": 0,
+      "transferBytesUnavailableCount": 0,
+      "encodedZeroByteCount": 0,
+      "transferZeroByteCount": 0
+    },
+    "digests": {
+      "reef-seriatopora-pink-birdsnest": "f71062c689a9fa69313e8ba8bc8d1ca4f3c1285788c7a6a66b9028913ca104ee",
+      "reef-xenia-pulsing-plume": "5fdb423583d874492d42d162a22cfd939075cf3f6f3e5dc6911bbeaf3a2c785e",
+      "reef-ricordea-florida": "b1962aaa38be748d41f131b82fae43d393f4a935c5877944ba73cc0d33b101d9",
+      "reef-acanthastrea-lordhowensis": "b050af69f17ca52a21da937763fa3c9188c5b700ada7adb7951a64cf397e89d6",
+      "reef-brain-fleshy-lobophyllia": "2c0cdb26167147e6bb1f8456af33281d11a7a6f7fc4dcaef68e8a4e3c83ad305",
+      "reef-brain-meandroid-diploria": "f72980feb106c52d09355f17e382d3cb3187e8b4330fb228c7cfa9ed2e34ec20",
+      "reef-zoanthid-colonial-mat": "7d44bd35b1e3c24096f43fa42f8a88159cd2b90d6654173b07e299dd3ec7696b",
+      "reef-zoanthid-palythoa-cluster": "2128a23f96f4ab34e16dc8435e566633625c61bf6de7251783dcef90e3615d29",
+      "reef-goniopora-flowerpot-lps": "7fd3debd66e23282f527a23e8f65fce2f4d975069483d3c4f4b93c4cf1e96f0e",
+      "reef-euphyllia-anchor-hammer": "905c3d90cb143b4313de0407531b6de20b7eed687eeceb9f058486259cf092fa",
+      "reef-anemone-rose-bta": "49f2259132200ab95b0367f6b8cd924aae0c72062d958eab70d7d2a0ca8b10b9",
+      "reef-anemone-sunburst-bta": "786fa62d7706f13994f00e792488d636b30457cf77372a29e355277b8000f6c5"
+    }
+  },
+  "coral-macro": {
+    "ready": true,
+    "pendingAssetCount": 0,
+    "failedAssets": [],
+    "unresolvedFishIds": [],
+    "commit": null,
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "devicePixelRatio": 1
+    },
+    "preset": "coral-macro",
+    "seed": 24301,
+    "timeSeconds": 7,
+    "labelsVisible": false,
+    "inhabitants": 29,
+    "renderer": {
+      "render": {
+        "calls": 476,
+        "triangles": 8729473,
+        "points": 80,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 98,
+        "textures": 247
+      }
+    },
+    "timing": {
+      "rafInterval": {
+        "sampleCount": 47,
+        "p50Ms": 49.900000000001455,
+        "p95Ms": 50.10000000000109
+      },
+      "cpuRenderCall": {
+        "sampleCount": 81,
+        "p50Ms": 2.699999988079071,
+        "p95Ms": 3.299999952316284
+      },
+      "frozenPoseRenderCall": {
+        "sampleCount": 32,
+        "p50Ms": 2.6500000059604645,
+        "p95Ms": 3
+      },
+      "windowFrames": 120
+    },
+    "assets": {
+      "assetResourceCount": 112,
+      "encodedAssetBytes": 109447846,
+      "transferBytes": 109481446,
+      "encodedBytesUnavailableCount": 0,
+      "transferBytesUnavailableCount": 0,
+      "encodedZeroByteCount": 0,
+      "transferZeroByteCount": 0
+    },
+    "digests": {
+      "reef-seriatopora-pink-birdsnest": "f71062c689a9fa69313e8ba8bc8d1ca4f3c1285788c7a6a66b9028913ca104ee",
+      "reef-xenia-pulsing-plume": "5fdb423583d874492d42d162a22cfd939075cf3f6f3e5dc6911bbeaf3a2c785e",
+      "reef-ricordea-florida": "b1962aaa38be748d41f131b82fae43d393f4a935c5877944ba73cc0d33b101d9",
+      "reef-acanthastrea-lordhowensis": "b050af69f17ca52a21da937763fa3c9188c5b700ada7adb7951a64cf397e89d6",
+      "reef-brain-fleshy-lobophyllia": "2c0cdb26167147e6bb1f8456af33281d11a7a6f7fc4dcaef68e8a4e3c83ad305",
+      "reef-brain-meandroid-diploria": "f72980feb106c52d09355f17e382d3cb3187e8b4330fb228c7cfa9ed2e34ec20",
+      "reef-zoanthid-colonial-mat": "7d44bd35b1e3c24096f43fa42f8a88159cd2b90d6654173b07e299dd3ec7696b",
+      "reef-zoanthid-palythoa-cluster": "2128a23f96f4ab34e16dc8435e566633625c61bf6de7251783dcef90e3615d29",
+      "reef-goniopora-flowerpot-lps": "7fd3debd66e23282f527a23e8f65fce2f4d975069483d3c4f4b93c4cf1e96f0e",
+      "reef-euphyllia-anchor-hammer": "905c3d90cb143b4313de0407531b6de20b7eed687eeceb9f058486259cf092fa",
+      "reef-anemone-rose-bta": "49f2259132200ab95b0367f6b8cd924aae0c72062d958eab70d7d2a0ca8b10b9",
+      "reef-anemone-sunburst-bta": "786fa62d7706f13994f00e792488d636b30457cf77372a29e355277b8000f6c5"
+    }
+  }
+}

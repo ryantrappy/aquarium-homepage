@@ -1,0 +1,120 @@
+{
+  "full-scene": {
+    "ready": true,
+    "pendingAssetCount": 0,
+    "failedAssets": [],
+    "unresolvedFishIds": [],
+    "commit": null,
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "devicePixelRatio": 1
+    },
+    "preset": "full-scene",
+    "seed": 24301,
+    "timeSeconds": 7,
+    "labelsVisible": false,
+    "inhabitants": 29,
+    "renderer": {
+      "render": {
+        "calls": 641,
+        "triangles": 10410681,
+        "points": 80,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 95,
+        "textures": 238
+      }
+    },
+    "timing": {
+      "rafInterval": {
+        "sampleCount": 37,
+        "p50Ms": 133.3000000000011,
+        "p95Ms": 150
+      },
+      "cpuRenderCall": {
+        "sampleCount": 71,
+        "p50Ms": 2.599999964237213,
+        "p95Ms": 2.899999976158142
+      },
+      "frozenPoseRenderCall": {
+        "sampleCount": 32,
+        "p50Ms": 2.5,
+        "p95Ms": 2.6450000077486036
+      },
+      "windowFrames": 120
+    },
+    "assets": {
+      "assetResourceCount": 99,
+      "encodedAssetBytes": 85600150,
+      "transferBytes": 85629850,
+      "encodedBytesUnavailableCount": 0,
+      "transferBytesUnavailableCount": 0,
+      "encodedZeroByteCount": 0,
+      "transferZeroByteCount": 0
+    },
+    "torchSha256": "26df54fed418b5b645d2b89840b429642bae7763dc9e2d40bd0002e541f62504",
+    "antlerSha256": "8a0ed7c40e012d48eabef55e37833cc5616c06ff50914cf2d963ea2e22443844",
+    "tableSha256": "e8bd44f1c39479aa197a3d86a32404f0947026b29e9e8970487b6eddbe2edf6e"
+  },
+  "coral-macro": {
+    "ready": true,
+    "pendingAssetCount": 0,
+    "failedAssets": [],
+    "unresolvedFishIds": [],
+    "commit": null,
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "devicePixelRatio": 1
+    },
+    "preset": "coral-macro",
+    "seed": 24301,
+    "timeSeconds": 7,
+    "labelsVisible": false,
+    "inhabitants": 29,
+    "renderer": {
+      "render": {
+        "calls": 467,
+        "triangles": 8252747,
+        "points": 80,
+        "lines": 0
+      },
+      "memory": {
+        "geometries": 95,
+        "textures": 238
+      }
+    },
+    "timing": {
+      "rafInterval": {
+        "sampleCount": 48,
+        "p50Ms": 33.30000000000291,
+        "p95Ms": 50
+      },
+      "cpuRenderCall": {
+        "sampleCount": 82,
+        "p50Ms": 1.800000011920929,
+        "p95Ms": 2.099999964237213
+      },
+      "frozenPoseRenderCall": {
+        "sampleCount": 32,
+        "p50Ms": 1.4000000357627869,
+        "p95Ms": 1.800000011920929
+      },
+      "windowFrames": 120
+    },
+    "assets": {
+      "assetResourceCount": 102,
+      "encodedAssetBytes": 91515070,
+      "transferBytes": 91545670,
+      "encodedBytesUnavailableCount": 0,
+      "transferBytesUnavailableCount": 0,
+      "encodedZeroByteCount": 0,
+      "transferZeroByteCount": 0
+    },
+    "torchSha256": "26df54fed418b5b645d2b89840b429642bae7763dc9e2d40bd0002e541f62504",
+    "antlerSha256": "8a0ed7c40e012d48eabef55e37833cc5616c06ff50914cf2d963ea2e22443844",
+    "tableSha256": "e8bd44f1c39479aa197a3d86a32404f0947026b29e9e8970487b6eddbe2edf6e"
+  }
+}

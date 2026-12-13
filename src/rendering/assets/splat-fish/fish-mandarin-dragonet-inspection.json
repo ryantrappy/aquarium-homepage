@@ -8,14 +8,14 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.336482,
-        0.894236,
-        2
+        0.365114,
+        0.887155,
+        1.999999
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "7e7a41d4ddb47f4d7b596b50880321dbd80c7ae1ae0016880649089047617fdd",
+        "sourceSha256": "c0e7d3e4b38eae7e54e2ecf783e610c2bcb15a3058f46f8c5e7a5d73eba482ee",
         "recipe": "node --experimental-strip-types scripts/build-splat-fish-glbs.mjs",
         "attribution": "Original photorealistic 3D rigged and animated fish asset (Synchiropus splendidus (Mandarin Dragonet)) reconstructed from project-original public/fish/mandarin-dragonet.webp with embedded PBR textures."
       }
@@ -41,13 +41,13 @@
   },
   "boundsM": {
     "min": [
-      -0.168241,
+      -0.182557,
       -0.450777,
-      -1
+      -0.999999
     ],
     "max": [
-      0.168241,
-      0.443459,
+      0.182557,
+      0.436378,
       1
     ]
   },
@@ -55,16 +55,16 @@
     {
       "id": "mandarin_dragonet_body",
       "role": "fish",
-      "vertexCount": 4870,
+      "vertexCount": 4879,
       "boundsM": {
         "min": [
-          -0.168241,
+          -0.182557,
           -0.450777,
-          -1
+          -0.999999
         ],
         "max": [
-          0.168241,
-          0.443459,
+          0.182557,
+          0.436378,
           1
         ]
       },
@@ -81,7 +81,7 @@
     "source": "FishBase Synchiropus splendidus & project-original public/fish/mandarin-dragonet.webp silhouette",
     "sourceUrl": "https://www.fishbase.se/summary/Synchiropus-splendidus",
     "referenceHeightToLength": 0.4498,
-    "measuredHeightToLength": 0.447118,
-    "relativeDeviationPct": 0.6
+    "measuredHeightToLength": 0.443578,
+    "relativeDeviationPct": 1.38
   }
 }

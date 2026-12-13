@@ -40,8 +40,8 @@ export type AragoniteSandBed = SandSurfaceMaps & Readonly<{
   dispose(): void
 }>
 
-const LEFT_CONTACT_AO_STRENGTH = 0.55
-const RIGHT_CONTACT_AO_STRENGTH = 0.52
+const LEFT_CONTACT_AO_STRENGTH = 0.68
+const RIGHT_CONTACT_AO_STRENGTH = 0.65
 export const FRONT_SAND_EDGE_Z = 1.22
 /** Maximum Z (with 0.14 m front margin) so benthic crawlers stay on the visible aragonite sand bed inside the front glass. */
 export const INVERTEBRATE_MAX_SAND_Z = FRONT_SAND_EDGE_Z - 0.14
@@ -485,14 +485,17 @@ function populateScatterInstances(
     const { wx, wy, wz, nearRock } = sampleScatterPoint(i, rubbleMesh.count)
     dummy.position.set(wx, wy, wz)
     dummy.rotation.set(rand() * 0.5 - 0.25, rand() * Math.PI * 2, rand() * 0.5 - 0.25)
-    const sx = sampleFragmentScale(nearRock)
-    const sy = sx * 0.55
-    const sz = sx * 0.9
+    const fragment = visibleFragments && nearRock
+    const sx = sampleFragmentScale(nearRock) + (fragment ? 0.009 + 0.044 * rand() ** 2 : 0)
+    const sy = sx * (fragment ? 0.41 + rand() * 0.35 : 0.55)
+    const sz = sx * (fragment ? 0.53 + rand() * 0.5 : 0.9)
+    if (fragment) dummy.position.y -= 0.20 * sy
     dummy.scale.set(sx, sy, sz)
     dummy.updateMatrix()
     rubbleMesh.setMatrixAt(i, dummy.matrix)
     const shade = 0.80 + rand() * 0.16
     color.setRGB(shade * 0.95, shade * 0.90, shade * 0.80)
+    if (fragment) color.multiplyScalar(0.31 + 0.60 * rand())
     rubbleMesh.setColorAt(i, color)
   }
   rubbleMesh.instanceMatrix.needsUpdate = true
@@ -616,11 +619,13 @@ float rippleWave = 0.5 + 0.34 * sin(vSandWorldPos.x * 2.45 + vSandWorldPos.z * 1
 float troughMask = (1.0 - smoothstep(0.24, 0.56, rippleWave)) * 0.12;
 float crestHighlight = smoothstep(0.58, 0.88, rippleWave) * 0.08;
 
-// Subtle warm detritus & dampened aragonite near rock bases and ripple troughs (never blue-grey or indigo)
-float detritusMask = clamp((1.0 - smoothstep(0.70, 1.60, rockContactRadius)) * 0.50 + troughMask, 0.0, 0.68);
-vec3 warmDetritus = vec3(0.76, 0.70, 0.58);
+// Subtle underwater Beer-Lambert cooling & ripple shadow depth so unlit sand reads as realistic
+// cool underwater slate-ivory while sunlit caustic webs blaze cleanly above it (never flat chalky white).
+float detritusMask = clamp((1.0 - smoothstep(0.70, 1.60, rockContactRadius)) * 0.52 + troughMask, 0.0, 0.70);
+vec3 warmDetritus = vec3(0.60, 0.62, 0.64);
 diffuseColor.rgb = mix(diffuseColor.rgb, warmDetritus, detritusMask);
-diffuseColor.rgb *= (1.0 + crestHighlight);
+vec3 underwaterSandGrade = mix(vec3(0.46, 0.55, 0.93), vec3(0.84, 0.78, 0.84), smoothstep(0.20, 0.85, rippleWave));
+diffuseColor.rgb *= underwaterSandGrade * (1.0 + crestHighlight * 1.4);
 
 ${customContacts ? '' : `// Deep under-arch & cave-mouth contact shadow pockets framing the swim-through channels
 float leftCaveShadow = exp(-pow((vSandWorldPos.x + 2.35) / 0.55, 2.0) - pow((vSandWorldPos.z + 1.15) / 0.50, 2.0)) * 0.28;
@@ -645,6 +650,13 @@ diffuseColor.rgb *= rearWallContact;
 // the field reads flat white. Modulate luminance by the same macro signal
 // so broad warm patches (±10%, zero mean change) survive at any distance.
 diffuseColor.rgb *= 0.90 + 0.20 * sandMacroBlend;
+// A coarse, rotated pass over the shell flakes survives minification at
+// grazing angles. Keep the same grain size at either texture resolution.
+#ifdef USE_MAP
+vec2 gritUv = rot37 * (vSandWorldPos.xz * vec2(118.0, 56.0)) / float(textureSize(map, 0).x);
+vec3 grit = texture2D(map, gritUv).rgb;
+diffuseColor.rgb *= clamp(1.0 + (grit - vec3(0.76, 0.71, 0.62)) * 1.40, 0.60, 1.23);
+#endif
 diffuseColor.rgb *= rockContactAo;
 ${customContacts ? '' : `
 // Preserve the existing broad ambient shadow beneath the legacy center arch.

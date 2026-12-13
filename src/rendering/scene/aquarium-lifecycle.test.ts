@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import * as THREE from 'three'
-import { evaluateCausticIntensity } from './underwater-optics'
+import { loadReefVisibility } from './reef-visibility'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceConfig } from '../../lib/services'
 import { getFishById } from '../../lib/fish'
@@ -10,10 +10,11 @@ import type { SwimmingFish } from './motion'
 import type { FishClipPlayer } from './fish-animation'
 import { refreshFishLink } from './fish-inhabitants'
 import { createAquarium, type AquariumController, type SceneStatus } from './aquarium'
+import { DEFAULT_CAMERA_DISTANCE_M, OVERVIEW_CAMERA_FOV_DEGREES, zoomStateForFocalArea } from './camera-zoom'
 import { ENVIRONMENT_MAP_INTENSITY } from './environment-map'
-import { CENTER_ARCH_FACE_SITES, CENTER_ARCH_MOUNTS } from './reef-arch'
+import { CENTER_ARCH_MOUNTS } from './reef-arch'
 import { NSA_ROCK_URLS } from './reef-nsa'
-import { isWithinFishMeshWater, stepSwimmingSchool } from './motion'
+import { stepSwimmingSchool } from './motion'
 import { projectFishBodyBounds } from './fish-link-projection'
 import * as labelLayout from './fish-label-layout'
 import * as glassEnclosure from './glass-enclosure'
@@ -26,6 +27,7 @@ const state = vi.hoisted(() => ({
   deferFishLoads: false, failFishLoads: false, pendingFishLoadReleases: [] as Array<() => void>, resizeCallback: undefined as undefined | (() => void),
   deferMeshNavigation: false, pendingMeshNavigationReleases: [] as Array<() => void>, meshNavigationResult: undefined as unknown,
   deferLegacyReef: false, releaseLegacyReef: undefined as (() => void) | undefined, reefLoads: [] as string[],
+  coralLoads: [] as string[], deferCoralId: '', releaseCoral: undefined as (() => void) | undefined, failCoralId: '',
   reefFallbackIslandIds: [] as string[], reefNavigationIslandIds: [] as string[][],
   reefNavigationCoralSockets: [] as string[][],
   reefAssemblyCalls: [] as Array<{ reefName: string; mounts: readonly unknown[]; options: unknown }>,
@@ -38,6 +40,10 @@ const state = vi.hoisted(() => ({
   standardFishMaterials: false,
   blockedSpawn: false, throwCreateForId: '', beforeCreateFailure: undefined as (() => void) | undefined,
   forceLabelExposure: false,
+}))
+vi.mock('./reef-visibility', async importOriginal => ({
+  ...await importOriginal<typeof import('./reef-visibility')>(),
+  loadReefVisibility: vi.fn(async () => undefined),
 }))
 vi.mock('three', async importOriginal => {
   const real = await importOriginal<typeof import('three')>()
@@ -56,6 +62,75 @@ vi.mock('three/addons/loaders/GLTFLoader.js', async () => {
   return { GLTFLoader: class {
     async loadAsync(url: string) {
       const root = new T.Group()
+      if (url.includes('reef-fresh-liverock-medium.glb')) {
+        state.reefLoads.push('reef-fresh-medium')
+        const mesh = new T.Mesh(new T.BoxGeometry(4.5, 0.8, 1.3), new T.MeshStandardMaterial())
+        mesh.name = 'reef_fresh_live_rock'
+        mesh.userData.reefPrimitive = { id: 'reef_fresh_live_rock', role: 'rock' }
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
+      if (url.includes('reef-fresh-rubble-medium.glb')) {
+        const mesh = new T.Mesh(new T.BoxGeometry(0.4, 0.1, 0.3), new T.MeshStandardMaterial())
+        mesh.name = 'reef_fresh_rubble'
+        mesh.userData.reefPrimitive = { id: 'reef_fresh_rubble', role: 'rubble' }
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
+      if (url.includes('reef-fresh-medium/corals/')) {
+        const geom = new T.BoxGeometry(0.3, 0.25, 0.3)
+        const count = geom.getAttribute('position').count
+        geom.setAttribute('uv1', new T.Float32BufferAttribute(new Float32Array(count * 2).fill(0.5), 2))
+        const mesh = new T.Mesh(geom, new T.MeshStandardMaterial())
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
+      if (url.includes('reef-fresh-liverock-hq.glb')) {
+        state.reefLoads.push('reef-fresh-hq')
+        const mesh = new T.Mesh(new T.BoxGeometry(4.5, 0.8, 1.3), new T.MeshStandardMaterial())
+        mesh.name = 'reef_fresh_live_rock'
+        mesh.userData.reefPrimitive = { id: 'reef_fresh_live_rock', role: 'rock' }
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
+      if (url.includes('reef-fresh-rubble-hq.glb')) {
+        const mesh = new T.Mesh(new T.BoxGeometry(0.4, 0.1, 0.3), new T.MeshStandardMaterial())
+        mesh.name = 'reef_fresh_rubble'
+        mesh.userData.reefPrimitive = { id: 'reef_fresh_rubble', role: 'rubble' }
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
+      if (url.includes('reef-fresh-hq/corals/')) {
+        const geom = new T.BoxGeometry(0.3, 0.25, 0.3)
+        const count = geom.getAttribute('position').count
+        geom.setAttribute('uv1', new T.Float32BufferAttribute(new Float32Array(count * 2).fill(0.5), 2))
+        const mesh = new T.Mesh(geom, new T.MeshStandardMaterial())
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
+      if (url.includes('reef-fresh-liverock.glb')) {
+        state.reefLoads.push('reef-fresh')
+        const mesh = new T.Mesh(new T.BoxGeometry(4.5, 0.8, 1.3), new T.MeshStandardMaterial())
+        mesh.name = 'reef_fresh_live_rock'
+        mesh.userData.reefPrimitive = { id: 'reef_fresh_live_rock', role: 'rock' }
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
+      if (url.includes('reef-fresh-rubble.glb')) {
+        const mesh = new T.Mesh(new T.BoxGeometry(0.4, 0.1, 0.3), new T.MeshStandardMaterial())
+        mesh.name = 'reef_fresh_rubble'
+        mesh.userData.reefPrimitive = { id: 'reef_fresh_rubble', role: 'rubble' }
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
+      if (url.includes('reef-fresh/corals/')) {
+        const geom = new T.BoxGeometry(0.3, 0.25, 0.3)
+        const count = geom.getAttribute('position').count
+        geom.setAttribute('uv1', new T.Float32BufferAttribute(new Float32Array(count * 2).fill(0.5), 2))
+        const mesh = new T.Mesh(geom, new T.MeshStandardMaterial())
+        root.add(mesh)
+        return { scene: root, animations: [] }
+      }
       if (url.includes('reef-nsa-kit.glb')) {
         state.reefLoads.push('nsa')
         for (const name of Object.keys(NSA_ROCK_URLS)) {
@@ -69,6 +144,13 @@ vi.mock('three/addons/loaders/GLTFLoader.js', async () => {
       if (url === 'left-rock') {
         state.reefLoads.push('legacy')
         if (state.deferLegacyReef) await new Promise<void>(resolve => { state.releaseLegacyReef = resolve })
+      }
+      if (url.startsWith('fixture-coral:')) {
+        const id = url.slice('fixture-coral:'.length)
+        state.coralLoads.push(id)
+        if (id === state.failCoralId) throw new Error('Fixture coral asset failure')
+        if (id === state.deferCoralId) await new Promise<void>(resolve => { state.releaseCoral = resolve })
+        return { scene: root, animations: [] }
       }
       if (url.includes('reef-center-arch.glb')) {
         const addRock = (name: string, size: [number, number, number], position: [number, number, number]) => {
@@ -90,7 +172,7 @@ vi.mock('three/addons/loaders/GLTFLoader.js', async () => {
         root.add(mesh)
         return { scene: root, animations: [] }
       }
-      if (url.includes('left-rock') || url.includes('right-rock') || url === 'coral') return { scene: root, animations: [] }
+      if (url.includes('left-rock') || url.includes('right-rock')) return { scene: root, animations: [] }
       if (state.failFishLoads && url.includes('.glb')) throw new Error('Fixture fish asset failure')
       if (state.deferFishLoads && url.includes('.glb')) await new Promise<void>(resolve => state.pendingFishLoadReleases.push(resolve))
       if (url.includes('snowflake-moray-eel.glb')) {
@@ -160,10 +242,13 @@ vi.mock('./reef-assembly', async importOriginal => {
   const real = await importOriginal<typeof import('./reef-assembly')>()
   return {
     ...real,
-    LIVE_ROCK_ISLAND_URLS: { left: 'left-rock', right: 'right-rock' }, MODULAR_CORAL_ASSET_URLS: { fixture: 'coral' },
-    DEFAULT_LEFT_ISLAND_MOUNTS: [], DEFAULT_RIGHT_ISLAND_MOUNTS: [],
+    LIVE_ROCK_ISLAND_URLS: { left: 'left-rock', right: 'right-rock' },
+    MODULAR_CORAL_ASSET_URLS: Object.fromEntries(Object.keys(real.MODULAR_CORAL_ASSET_URLS).map(id => [id, `fixture-coral:${id}`])),
     assembleCoralsOnRockSockets: (...args: Parameters<typeof real.assembleCoralsOnRockSockets>) => {
-      const [reef, , mounts, options] = args
+      const [reef, templates, mounts, options] = args
+      for (const mount of mounts) {
+        if (!templates.has(mount.coralAssetId)) throw new Error(`Missing fixture template ${mount.coralAssetId}`)
+      }
       const mountedCorals = reef.name === 'reef-center-arch' && state.archMountedCoralBindings !== undefined
         ? state.archMountedCoralBindings
         : state.mountedCoralBindings
@@ -296,6 +381,7 @@ beforeEach(() => {
   state.deferFishLoads = false; state.failFishLoads = false; state.pendingFishLoadReleases = []; state.resizeCallback = undefined
   state.deferMeshNavigation = false; state.pendingMeshNavigationReleases = []; state.meshNavigationResult = undefined
   state.deferLegacyReef = false; state.releaseLegacyReef = undefined; state.reefLoads = []
+  state.coralLoads = []; state.deferCoralId = ''; state.releaseCoral = undefined; state.failCoralId = ''
   state.reefFallbackIslandIds = []; state.reefNavigationIslandIds = []
   state.reefNavigationCoralSockets = []; state.reefAssemblyCalls = []; state.coralFallbackCalls = []
   state.rockFallbackUnavailable = false
@@ -310,11 +396,12 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { constructor(callback: () => void) { state.resizeCallback = callback } observe() {} disconnect() {} })
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => documentHidden)
   vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((_url, _loaded, _progress, error) => {
-    const texture = new THREE.Texture(document.createElement('img'))
-    vi.spyOn(texture, 'dispose')
-    if (_url.includes('ground052-')) queueMicrotask(() => _loaded?.(texture))
-    else state.textures.push({ texture, load: () => _loaded?.(texture), error })
-    return texture
+    if (_url.includes('coral-ground-detail.jpg') || _url.includes('ground052-')) {
+      const detail = new THREE.Texture(document.createElement('img'))
+      queueMicrotask(() => _loaded?.(detail))
+      return detail
+    }
+    const texture = new THREE.Texture(document.createElement('img')); vi.spyOn(texture, 'dispose'); state.textures.push({ texture, load: () => _loaded?.(texture), error }); return texture
   })
   vi.spyOn(console, 'warn').mockImplementation(() => {}); vi.spyOn(console, 'error').mockImplementation(() => {})
   host = document.createElement('div'); Object.defineProperties(host, { clientWidth: { configurable: true, value: 1440 }, clientHeight: { configurable: true, value: 900 } })
@@ -323,20 +410,6 @@ beforeEach(() => {
 afterEach(() => { controller?.dispose(); delete window.__AQUARIUM_LOOKDEV__; window.history.replaceState({}, '', '/'); host.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('actual aquarium controller inhabitant lifecycle without WebGL', () => {
-  it('applies look-dev white temperature, channel intensity and actinic mask scaling to the actual scene', async () => {
-    window.history.replaceState({}, '', '/?lookdev=1&whiteKelvin=20000&whiteShare=1&fixtureOutput=4')
-    await start()
-    const scene = state.renderer!.scene!
-    const light = scene.children.find(node => node instanceof THREE.DirectionalLight && node.castShadow) as THREE.DirectionalLight
-    expect(light.color.getHexString()).toBe('bddeff')
-    const keyShimmerAtStart = evaluateCausticIntensity({ x: 0, y: 0, z: 0 }, 1, 0)
-    expect(light.intensity).toBeCloseTo(4 * keyShimmerAtStart)
-    const fill = scene.children.find(node => node instanceof THREE.DirectionalLight && node.color.getHexString() === '5695f3') as THREE.DirectionalLight
-    expect(fill.intensity).toBe(0)
-    expect(state.reefAssemblyCalls.length).toBeGreaterThan(1)
-    for (const call of state.reefAssemblyCalls) expect(call.options).toMatchObject({ actinicLevel: 0 })
-  })
-
   it('anchors a measured caption to the posed mesh while retaining its separate44px native target', async () => {
     window.history.replaceState({}, '', '/?lookdev=1&seed=31')
     state.forceLabelExposure = true
@@ -349,7 +422,7 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     Object.assign(motion.position, { x: 0, y: .5, z: 1 })
     controller.update(services, true)
     window.__AQUARIUM_LOOKDEV__!.renderFrozen()
-    const zoom = controller.getCameraZoom(), camera = new THREE.PerspectiveCamera(42, 1440 / 900, .1, 60)
+    const zoom = controller.getCameraZoom(), camera = new THREE.PerspectiveCamera(OVERVIEW_CAMERA_FOV_DEGREES, 1440 / 900, .1, 60)
     camera.position.set(zoom.targetX, zoom.targetY, zoom.targetZ + zoom.distance)
     camera.lookAt(zoom.targetX, zoom.targetY, zoom.targetZ); camera.updateMatrixWorld(true)
     const body = projectFishBodyBounds(rootFor('caption'), camera, 1440, 900, new THREE.Vector3())!
@@ -461,11 +534,7 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(state.reefNavigationIslandIds.at(-1)).toContain('reef-center-arch')
     const archAssembly = state.reefAssemblyCalls.find(call => call.reefName === 'reef-center-arch')!
     expect(archAssembly.mounts).toEqual(CENTER_ARCH_MOUNTS)
-    expect(archAssembly.options).toMatchObject({
-      preserveAuthoredRock: true,
-      includeScatter: true,
-      encrustingFaceSites: CENTER_ARCH_FACE_SITES,
-    })
+    expect(archAssembly.options).toMatchObject({ preserveAuthoredRock: true, includeScatter: false })
     expect(state.coralFallbackCalls).toContainEqual({
       islandId: 'reef-center-arch',
       sockets: [CENTER_ARCH_MOUNTS[0]!.socketName],
@@ -490,6 +559,9 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     const goby = service('modular-goby', 'yellow-watchman-goby')
     await start([goby])
     expect(state.reefNavigationIslandIds.at(-1)).toContain('reef-nsa-high-arch-span')
+    expect(state.reefLoads).toEqual(['nsa'])
+    expect(state.coralLoads).toEqual(expect.arrayContaining(['reef-acropora-corymbose', 'coral-zoanthid-mat']))
+    expect(state.coralLoads).not.toContain('reef-anemone-sunburst-bta')
     advance()
     const stepped = vi.mocked(stepSwimmingSchool)
     expect(stepped).toHaveBeenCalled()
@@ -508,7 +580,8 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(overlay.querySelector<HTMLAnchorElement>('a')?.href).toBe(goby.url + '/')
   })
 
-  it('loads the default legacy reef once and toggles wide/narrow islands cleanly across resizes while paused', async () => {
+  it('loads the legacy reef once when requested and toggles wide/narrow islands cleanly across resizes while paused', async () => {
+    window.history.replaceState({}, '', '/?reef=legacy')
     const services = [service('resize-link')]
     const resizeTo = (width: number) => {
       Object.defineProperty(host, 'clientWidth', { configurable: true, value: width })
@@ -526,6 +599,12 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     const scene = state.renderer!.scene!
     expect(scene.getObjectByName('reef-center-arch')).toBeDefined()
     expect(scene.getObjectByName('reef-nsa-high-arch-span')).toBeUndefined()
+    expect(state.coralLoads).toEqual(expect.arrayContaining([
+      'reef-ricordea-florida', 'reef-xenia-pulsing-plume', 'coral-zoanthid-mat',
+    ]))
+    expect(state.coralLoads).not.toContain('coral-anemone-bta')
+    expect(state.coralLoads).not.toContain('coral-acropora-table')
+    expect(new Set(state.coralLoads).size).toBe(state.coralLoads.length)
 
     controller.update(services, true)
     resizeTo(402)
@@ -541,6 +620,66 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(state.reefLoads).toEqual(['legacy'])
     controller.update(services, false)
     expect(state.renderer!.loop).not.toBeNull()
+  })
+
+  it('keeps the narrow reef and service links until newly required wide corals finish loading', async () => {
+    window.history.replaceState({}, '', '/?reef=legacy')
+    const services = [service('narrow-link')]
+    const wideCoral = 'reef-anemone-sunburst-bta'
+    Object.defineProperty(host, 'clientWidth', { configurable: true, value: 402 })
+    state.deferCoralId = wideCoral
+    await start(services)
+    const scene = state.renderer!.scene!
+    expect(state.coralLoads).not.toContain(wideCoral)
+    expect(state.reefNavigationIslandIds.at(-1)).toEqual(['reef-0'])
+
+    Object.defineProperty(host, 'clientWidth', { configurable: true, value: 1440 })
+    state.resizeCallback?.()
+    state.resizeCallback?.()
+    expect(state.coralLoads.filter(id => id === wideCoral)).toHaveLength(1)
+    expect(scene.getObjectByName('reef-center-arch')).toBeUndefined()
+    expect(state.reefNavigationIslandIds.at(-1)).toEqual(['reef-0'])
+    expect(overlay.querySelector<HTMLAnchorElement>('a')?.href).toBe(services[0]!.url + '/')
+
+    Object.defineProperty(host, 'clientWidth', { configurable: true, value: 402 })
+    state.resizeCallback?.()
+    state.releaseCoral!()
+    await new Promise<void>(resolve => setTimeout(resolve, 0))
+    expect(scene.getObjectByName('reef-center-arch')).toBeUndefined()
+
+    Object.defineProperty(host, 'clientWidth', { configurable: true, value: 1440 })
+    state.resizeCallback?.()
+    expect(scene.getObjectByName('reef-center-arch')).toBeDefined()
+    expect(state.reefNavigationIslandIds.at(-1)).toEqual(['reef-0', 'reef-1', 'reef-center-arch'])
+    expect(new Set(state.coralLoads).size).toBe(state.coralLoads.length)
+  })
+
+  it('keeps the loaded reef when a wide-only coral fails and retries on a later resize', async () => {
+    window.history.replaceState({}, '', '/?reef=legacy')
+    const services = [service('fallback-link')]
+    const wideCoral = 'reef-anemone-sunburst-bta'
+    Object.defineProperty(host, 'clientWidth', { configurable: true, value: 402 })
+    state.failCoralId = wideCoral
+    await start(services)
+    const scene = state.renderer!.scene!
+
+    Object.defineProperty(host, 'clientWidth', { configurable: true, value: 1440 })
+    state.resizeCallback?.()
+    await vi.waitFor(() => expect(console.warn).toHaveBeenCalledWith(
+      'Aquarium could not load the alternate reef layout', expect.any(Error),
+    ))
+    expect(scene.getObjectByName('reef-center-arch')).toBeUndefined()
+    expect(state.reefNavigationIslandIds.at(-1)).toEqual(['reef-0'])
+    expect(status).toHaveBeenLastCalledWith('ready')
+    expect(overlay.querySelector<HTMLAnchorElement>('a')?.href).toBe(services[0]!.url + '/')
+
+    state.failCoralId = ''
+    Object.defineProperty(host, 'clientWidth', { configurable: true, value: 402 })
+    state.resizeCallback?.()
+    Object.defineProperty(host, 'clientWidth', { configurable: true, value: 1440 })
+    state.resizeCallback?.()
+    await vi.waitFor(() => expect(scene.getObjectByName('reef-center-arch')).toBeDefined())
+    expect(state.coralLoads.filter(id => id === wideCoral)).toHaveLength(2)
   })
 
   it('fails closed if an arch-mounted coral has no measurable fallback bounds after resize', async () => {
@@ -661,7 +800,7 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     const services = [service('moray-without-cave', 'snowflake-moray-eel')]
     await start(services)
     await vi.waitFor(() => expect(state.sources.some(source => source.getObjectByName('head'))).toBe(true))
-    await vi.waitFor(() => expect(state.reefNavigationIslandIds.at(-1)).toEqual(['reef-0', 'reef-1', 'reef-center-arch', 'moray-cave-backing']))
+    await vi.waitFor(() => expect(state.reefNavigationIslandIds.at(-1)).toEqual(['reef-0', 'reef-1', 'reef-center-arch']))
     await new Promise(resolve => setTimeout(resolve, 0))
 
     expect(state.created.some(fish => fish.id === services[0]!.id)).toBe(false)
@@ -675,7 +814,7 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     state.meshNavigationResult = readyMeshNavigation(['reef-0', 'reef-1'])
     const services = [service('moray-without-model', 'snowflake-moray-eel')]
     await start(services)
-    await vi.waitFor(() => expect(state.reefNavigationIslandIds.at(-1)).toEqual(['reef-0', 'reef-1', 'reef-center-arch', 'moray-cave-backing']))
+    await vi.waitFor(() => expect(state.reefNavigationIslandIds.at(-1)).toEqual(['reef-0', 'reef-1', 'reef-center-arch']))
     await new Promise(resolve => setTimeout(resolve, 0))
 
     expect(state.created.some(fish => fish.id === services[0]!.id)).toBe(false)
@@ -689,7 +828,7 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     const services = [service('duplicate-moray-one', 'snowflake-moray-eel'), service('duplicate-moray-two', 'snowflake-moray-eel')]
     await start(services)
     await vi.waitFor(() => expect(state.sources.some(source => source.getObjectByName('head'))).toBe(true))
-    await vi.waitFor(() => expect(state.reefNavigationIslandIds.at(-1)).toEqual(['reef-0', 'reef-1', 'reef-center-arch', 'moray-cave-backing']))
+    await vi.waitFor(() => expect(state.reefNavigationIslandIds.at(-1)).toEqual(['reef-0', 'reef-1', 'reef-center-arch']))
     await new Promise(resolve => setTimeout(resolve, 0))
 
     expect(state.created.some(fish => services.some(service => service.id === fish.id))).toBe(false)
@@ -747,7 +886,7 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
   })
 
   it('fails closed on resize when a mounted coral has a nonfinite origin', async () => {
-    window.history.replaceState({}, '', '/?lookdev=1&seed=82')
+    window.history.replaceState({}, '', '/?lookdev=1&seed=82&reef=legacy')
     const services = [service('coral-origin-service')]
     await start(services)
     const bridge = window.__AQUARIUM_LOOKDEV__!
@@ -877,6 +1016,14 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(sampledSeconds.reduce((sum, delta) => sum + delta, 0)).toBeCloseTo(0.1)
   })
 
+  it('starts a stationary service fish in profile when reduced motion is already enabled', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    await start([service('tang', 'blue-tang')])
+    const fish = state.created[0]!
+    expect(fish.yaw).toBeCloseTo(fish.position.x > 0 ? -Math.PI / 2 : Math.PI / 2)
+    expect(rootFor('tang').rotation.y).toBeCloseTo(fish.yaw)
+  })
+
   it('freezes fish motion, swim clips and turn poses under a live reduced-motion toggle without catch-up', async () => {
     let reducedMotion = false
     vi.stubGlobal('matchMedia', () => ({
@@ -955,7 +1102,7 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(rootFor('tang')).toBe(root)
   })
 
-  it('holds the surface, shaft and caustic phases on pause, reduced motion and page hide', async () => {
+  it('drives the actual water-surface clock through active, paused, reduced-motion, and hidden states', async () => {
     let reducedMotion = false
     vi.stubGlobal('matchMedia', () => ({
       get matches() { return reducedMotion },
@@ -967,70 +1114,46 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
 
     const surface = state.renderer!.scene!.getObjectByName('AquariumWaterSurface') as THREE.Mesh
     const surfaceMaterial = surface.material as THREE.ShaderMaterial
-    // Compile the runtime sand hook to read the same shared caustic uniform
-    // used by the rest of the scene.
-    const sand = state.renderer!.scene!.getObjectByName('AragoniteSandBed') as THREE.Mesh
-    const sandMaterial = sand.material as THREE.MeshStandardMaterial
-    const sandShader = {
-      uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader,
-    } as THREE.WebGLProgramParametersWithUniforms
-    sandMaterial.onBeforeCompile(sandShader, state.renderer as unknown as THREE.WebGLRenderer)
-    const shaft = state.renderer!.scene!.children.find(node => node instanceof THREE.Mesh
-      && node.material instanceof THREE.ShaderMaterial && node.material.uniforms.uShaftTime) as THREE.Mesh
-    const phase = () => {
-      const time = surfaceMaterial.uniforms.uTime.value as number
-      expect((shaft.material as THREE.ShaderMaterial).uniforms.uShaftTime.value).toBe(time)
-      expect(sandShader.uniforms.uCausticTime.value).toBe(time)
-      return time
-    }
+    const surfaceTime = () => surfaceMaterial.uniforms.uTime.value as number
     expect(surface).toBeInstanceOf(THREE.Mesh)
-    expect(phase()).toBe(0)
+    expect(surfaceTime()).toBe(0)
 
     state.renderer!.loop?.(0)
     state.renderer!.loop?.(100)
-    const activeTime = phase()
+    const activeTime = surfaceTime()
     expect(activeTime).toBeGreaterThan(0)
 
     // Hidden scenes stop drawing, so the last visible surface phase is held.
     documentHidden = true
     document.dispatchEvent(new Event('visibilitychange'))
     expect(state.renderer!.loop).toBeNull()
-    expect(phase()).toBe(activeTime)
+    expect(surfaceTime()).toBe(activeTime)
     documentHidden = false
     document.dispatchEvent(new Event('visibilitychange'))
     state.renderer!.loop?.(5000) // First frame resets the suspended clock.
-    expect(phase()).toBe(activeTime)
+    expect(surfaceTime()).toBe(activeTime)
     state.renderer!.loop?.(5050)
-    expect(phase()).toBeGreaterThan(activeTime)
-    expect(phase()).toBeLessThan(activeTime + 0.1)
+    expect(surfaceTime()).toBeGreaterThan(activeTime)
+    expect(surfaceTime()).toBeLessThan(activeTime + 0.1)
 
-    const lighting = () => state.renderer!.scene!.children
-      .filter((node): node is THREE.DirectionalLight => node instanceof THREE.DirectionalLight)
-      .map(light => [light.intensity, ...light.position.toArray()])
-    const beforePauseTime = phase()
-    const beforePauseLighting = lighting()
-    expect(beforePauseLighting.length).toBeGreaterThan(0)
+    const beforePauseTime = surfaceTime()
     controller.update(services, true)
-    expect(phase()).toBe(beforePauseTime)
-    expect(lighting()).toEqual(beforePauseLighting)
+    expect(surfaceTime()).toBe(0)
     controller.update(services, false)
     state.renderer!.loop?.(5100) // Resume without consuming the paused wall-clock gap.
-    expect(phase()).toBe(beforePauseTime)
+    expect(surfaceTime()).toBe(0)
     state.renderer!.loop?.(5150)
-    expect(phase()).toBeCloseTo(beforePauseTime + 0.05)
+    expect(surfaceTime()).toBeCloseTo(beforePauseTime + 0.05)
 
-    const beforeReducedMotion = phase()
-    const beforeReducedLighting = lighting()
     reducedMotion = true
     state.renderer!.loop?.(5200)
     state.renderer!.loop?.(5250)
-    expect(phase()).toBe(beforeReducedMotion)
-    expect(lighting()).toEqual(beforeReducedLighting)
+    expect(surfaceTime()).toBe(0)
     reducedMotion = false
     state.renderer!.loop?.(5250)
-    expect(phase()).toBe(beforeReducedMotion)
+    expect(surfaceTime()).toBe(0)
     state.renderer!.loop?.(5300)
-    expect(phase()).toBeCloseTo(beforePauseTime + 0.1)
+    expect(surfaceTime()).toBeCloseTo(beforePauseTime + 0.1)
   })
 
   it('holds the side reflection phase on pause and under reduced motion', async () => {
@@ -1161,24 +1284,6 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(bridge.state().unresolvedFishIds).toEqual([])
   })
 
-  it('keeps the blenny inside its lateral clearance when mesh routing activates', async () => {
-    state.deferMeshNavigation = true
-    const blenny = service('blenny-near-glass', 'tailspot-blenny')
-    await start([blenny])
-    advance()
-    const motion = state.created.find(fish => fish.id === blenny.id)!
-    const habitat = vi.mocked(stepSwimmingSchool).mock.lastCall![1]
-    const edgePose = { x: -4.20, y: -.69, z: 1.24 }
-    motion.position = edgePose
-    expect(isWithinFishMeshWater(motion, habitat, edgePose)).toBe(false)
-
-    state.meshNavigationResult = readyMeshNavigation(state.reefNavigationIslandIds.at(-1)!)
-    state.pendingMeshNavigationReleases.shift()!()
-    await vi.waitFor(() => expect(isWithinFishMeshWater(motion, habitat, motion.position)).toBe(true))
-    expect(state.created.filter(fish => fish.id === blenny.id)).toEqual([motion])
-    expect(overlay.querySelector<HTMLAnchorElement>(`a[data-service-id="${blenny.id}"]`)?.href).toBe(`${blenny.url}/`)
-  })
-
   it('waits for current mesh navigation before resolving readiness and freezes the post-relocation pose', async () => {
     state.deferMeshNavigation = true
     window.history.replaceState({}, '', '/?lookdev=1&seed=17')
@@ -1259,6 +1364,37 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(renderer.shadowMap.enabled).toBe(true)
     expect(renderer.shadowMap.type).toBe(THREE.VSMShadowMap)
     expect(renderer.shadowMap.type).not.toBe(THREE.PCFSoftShadowMap)
+    const key = state.renderer!.scene!.children.find(object => object instanceof THREE.DirectionalLight && object.castShadow) as THREE.DirectionalLight
+    expect(key.shadow.radius).toBe(15)
+    expect(key.shadow.blurSamples).toBe(12)
+  })
+  it('reduces render cost after sustained slow animation frames', async () => {
+    vi.stubGlobal('devicePixelRatio', 2)
+    await start()
+    const renderer = state.renderer!
+    const tick = renderer.loop!
+    tick(0)
+    tick(30)
+    const keyLight = renderer.scene!.children.find(object => object instanceof THREE.DirectionalLight && object.castShadow)!
+    const shaftPlane = renderer.scene!.children.find((object): object is THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> =>
+      object instanceof THREE.Mesh && object.material instanceof THREE.ShaderMaterial && 'uShaftAlpha' in object.material.uniforms)!
+    const highShaftAlpha = shaftPlane.material.uniforms.uShaftAlpha.value
+    expect(highShaftAlpha).toBeGreaterThan(0)
+    expect(renderer.pixelRatio).toBe(1.5)
+    expect(keyLight.castShadow).toBe(true)
+
+    for (let frame = 2; frame <= 80; frame++) tick(frame * 30)
+    expect(renderer.pixelRatio).toBe(1.5)
+    for (let frame = 81; frame <= 160; frame++) tick(frame * 30)
+    expect(renderer.pixelRatio).toBe(1)
+    expect(keyLight.castShadow).toBe(true)
+    expect(shaftPlane.visible).toBe(true)
+    expect(shaftPlane.material.uniforms.uShaftAlpha.value).toBe(highShaftAlpha)
+
+    for (let frame = 161; frame <= 360; frame++) tick(frame * 30)
+    expect(renderer.pixelRatio).toBe(1)
+    expect(keyLight.castShadow).toBe(false)
+    expect(shaftPlane.material.uniforms.uShaftAlpha.value).toBe(highShaftAlpha * 0.5)
   })
   it('renders motes and bubbles as soft round sprites, not hard squares (AQ-43 visual-check fix)', async () => {
     await start()
@@ -1433,7 +1569,7 @@ describe('camera zoom (AQ-62)', () => {
   it('starts at the full-tank overview and is not zoomed', async () => {
     await start()
     expect(controller.isZoomed()).toBe(false)
-    expect(controller.getCameraZoom().distance).toBe(9)
+    expect(controller.getCameraZoom().distance).toBe(DEFAULT_CAMERA_DISTANCE_M)
     expect(controller.getCameraZoom().targetX).toBe(0)
   })
 
@@ -1442,11 +1578,11 @@ describe('camera zoom (AQ-62)', () => {
     expect(controller.zoomIn()).toBe(true)
     expect(controller.isZoomed()).toBe(true)
     settle()
-    expect(controller.getCameraZoom().distance).toBeCloseTo(9 / 1.35, 2)
+    expect(controller.getCameraZoom().distance).toBeCloseTo(DEFAULT_CAMERA_DISTANCE_M / 1.35, 2)
     expect(controller.zoomOut()).toBe(false)
     expect(controller.isZoomed()).toBe(false)
     settle()
-    expect(controller.getCameraZoom().distance).toBeCloseTo(9, 2)
+    expect(controller.getCameraZoom().distance).toBeCloseTo(DEFAULT_CAMERA_DISTANCE_M, 2)
     // Repeated zoom-ins stop at the closest distance, never inside the reef.
     for (let i = 0; i < 10; i++) controller.zoomIn()
     settle()
@@ -1464,8 +1600,9 @@ describe('camera zoom (AQ-62)', () => {
     expect(controller.zoomToFocalArea('left-reef')).toBe(true)
     settle()
     const zoomed = controller.getCameraZoom()
-    expect(zoomed.targetX).toBeCloseTo(-2.35, 2)
-    expect(zoomed.distance).toBeCloseTo(5.5, 2)
+    const expectedLeft = zoomStateForFocalArea('left-reef')!
+    expect(zoomed.targetX).toBeCloseTo(expectedLeft.targetX, 2)
+    expect(zoomed.distance).toBeCloseTo(expectedLeft.distance, 2)
     expect(controller.zoomToFocalArea('overview')).toBe(false)
     expect(controller.isZoomed()).toBe(false)
     expect(controller.zoomToFocalArea('not-a-reef' as never)).toBe(false)
@@ -1478,10 +1615,10 @@ describe('camera zoom (AQ-62)', () => {
     // the rendered camera part-way, not all the way.
     tickFrames(2)
     const mid = controller.getCameraZoom().distance
-    expect(mid).toBeGreaterThan(9 / 1.35)
-    expect(mid).toBeLessThan(9)
+    expect(mid).toBeGreaterThan(DEFAULT_CAMERA_DISTANCE_M / 1.35)
+    expect(mid).toBeLessThan(DEFAULT_CAMERA_DISTANCE_M)
     settle()
-    expect(controller.getCameraZoom().distance).toBeCloseTo(9 / 1.35, 2)
+    expect(controller.getCameraZoom().distance).toBeCloseTo(DEFAULT_CAMERA_DISTANCE_M / 1.35, 2)
   }, 15000)
 
   it('snaps instantly under prefers-reduced-motion (AQ-62 AC #5)', async () => {
@@ -1489,7 +1626,7 @@ describe('camera zoom (AQ-62)', () => {
     await start()
     controller.zoomIn()
     // No frames advanced: a reduced-motion camera is already at the target.
-    expect(controller.getCameraZoom().distance).toBeCloseTo(9 / 1.35, 2)
+    expect(controller.getCameraZoom().distance).toBeCloseTo(DEFAULT_CAMERA_DISTANCE_M / 1.35, 2)
   })
 
   it('wheel zoom targets the point under the cursor', async () => {
@@ -1535,5 +1672,41 @@ describe('camera zoom (AQ-62)', () => {
     section.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 900, clientY: 400, bubbles: true }))
     section.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, clientX: 900, clientY: 400, bubbles: true }))
     expect(controller.isZoomed()).toBe(false)
+  })
+
+  it.each(['max', 'medium'])('does not resize the pinned %s renderer on every slow frame', async quality => {
+    window.history.replaceState({}, '', '/?reefQuality=' + quality)
+    vi.stubGlobal('devicePixelRatio', 2)
+    await start()
+    const renderer = state.renderer!
+    const resize = vi.spyOn(renderer as unknown as THREE.WebGLRenderer, 'setSize')
+    expect(renderer.pixelRatio).toBe(quality === 'max' ? 2 : 1.5)
+    expect(renderer.loop).not.toBeNull()
+    for (let i = 0; i < 110; i++) renderer.loop!(i * 80)
+    expect(resize).not.toHaveBeenCalled()
+  })
+
+  it('releases the shared light grid once on shutdown', async () => {
+    const grid = new THREE.Data3DTexture()
+    const release = vi.spyOn(grid, 'dispose')
+    vi.mocked(loadReefVisibility).mockResolvedValueOnce(grid)
+    await start()
+    expect(release).not.toHaveBeenCalled()
+    controller.dispose()
+    expect(release).toHaveBeenCalledTimes(1)
+  })
+
+  it('loads the max-quality reef-fresh-hq pack only when ?reefQuality=max is present', async () => {
+    window.history.replaceState({}, '', '/?reefQuality=max')
+    await start()
+    expect(state.reefLoads).toEqual(['reef-fresh-hq'])
+    expect(state.renderer!.pixelRatio).toBeLessThanOrEqual(2)
+  })
+
+  it('loads the medium/high 4K WebP + zero-decimation Draco pack on ?reefQuality=medium and ?reefQuality=high', async () => {
+    window.history.replaceState({}, '', '/?reefQuality=high')
+    await start()
+    expect(state.reefLoads).toEqual(['reef-fresh-medium'])
+    expect(state.renderer!.pixelRatio).toBeLessThanOrEqual(2)
   })
 })

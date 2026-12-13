@@ -4,7 +4,6 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { canonicalGlbFingerprint, pngRawScanlines } from './canonical-glb'
 
 const root = path.resolve(import.meta.dirname, '../../..')
 const dir = path.join(root, 'src/rendering/assets/splat-fish')
@@ -25,30 +24,29 @@ function indices(model: ReturnType<typeof parse>) {
   return Array.from({ length: data.length / 2 }, (_, i) => data.readUInt16LE(i * 2))
 }
 
-describe('chromis contour pipeline', () => {
-  it('preserves material, textures, rig and animation while meeting the budget', () => {
-    const base = parse('sources/blue-green-chromis-contour-base.glb'), result = parse('blue-green-chromis.glb')
-    expect(result.json.materials).toEqual(base.json.materials)
-    const images = (model: ReturnType<typeof parse>) => model.json.images.map((image: { bufferView: number }) => {
-      const view = model.json.bufferViews[image.bufferView], start = view.byteOffset ?? 0
-      // Compare texture pixels (inflated raw scanlines), not compressed PNG
-      // bytes: the PNG encoder's deflate output differs between bundled zlib
-      // versions while the pixels are identical.
-      return digest(pngRawScanlines(model.bin.subarray(start, start + view.byteLength)))
-    })
-    expect(images(result)).toEqual(images(base))
-    expect(result.json.skins[0].joints).toEqual(base.json.skins[0].joints)
-    expect(result.json.animations[0].channels).toEqual(base.json.animations[0].channels)
-    expect(accessor(result, result.json.skins[0].inverseBindMatrices)).toEqual(accessor(base, base.json.skins[0].inverseBindMatrices))
-    for (let i = 0; i < base.json.animations[0].samplers.length; i++) {
-      for (const key of ['input', 'output']) {
-        expect(accessor(result, result.json.animations[0].samplers[i][key])).toEqual(accessor(base, base.json.animations[0].samplers[i][key]))
-      }
-    }
-    expect(indices(result).length / 3).toBe(24220)
-    expect(indices(result).length / 3).toBeLessThanOrEqual(25000)
+describe('chromis sculpted override pipeline', () => {
+  it('enforces clean PBR textures, 8-joint rig, animation, zero-length normals = 0, and <= 8% FishBase silhouette deviation', () => {
+    const result = parse('blue-green-chromis.glb')
+    const prim = result.json.meshes[0].primitives[0]
+    expect(result.json.images).toHaveLength(3)
+    expect(result.json.skins[0].joints).toHaveLength(8)
+    expect(result.json.animations).toHaveLength(1)
+    expect(result.json.animations[0].name).toBe('chromis_subcarangiform_swim')
+    const triCount = indices(result).length / 3
+    expect(triCount).toBeGreaterThan(2000)
+    expect(triCount).toBeLessThanOrEqual(25000)
     expect(result.bytes.length).toBeLessThanOrEqual(4 * 1024 * 1024)
-    const prim = result.json.meshes[0].primitives[0], positions = accessor(result, prim.attributes.POSITION)
+
+    const positions = accessor(result, prim.attributes.POSITION)
+    const normals = accessor(result, prim.attributes.NORMAL)
+    const nCount = result.json.accessors[prim.attributes.NORMAL].count
+    for (let i = 0; i < nCount; i++) {
+      const nx = normals.readFloatLE(i * 12)
+      const ny = normals.readFloatLE(i * 12 + 4)
+      const nz = normals.readFloatLE(i * 12 + 8)
+      expect(Math.hypot(nx, ny, nz)).toBeGreaterThan(0.95)
+    }
+
     const point = (i: number) => [positions.readFloatLE(i * 12), positions.readFloatLE(i * 12 + 4), positions.readFloatLE(i * 12 + 8)]
     const triangles = indices(result)
     for (let i = 0; i < triangles.length; i += 3) {
@@ -56,6 +54,10 @@ describe('chromis contour pipeline', () => {
       const u = b.map((v, k) => v - a[k]), v = c.map((x, k) => x - a[k])
       expect(Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])).toBeGreaterThan(1e-11)
     }
+
+    const inspection = JSON.parse(fs.readFileSync(path.join(dir, 'fish-blue-green-chromis-inspection.json'), 'utf8'))
+    expect(inspection.silhouetteReference).toBeDefined()
+    expect(inspection.silhouetteReference.relativeDeviationPct).toBeLessThanOrEqual(8)
   })
   it('fails without creating the missing immutable base or modifying outputs in dry-run', () => {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'chromis-missing-base-'))
@@ -80,17 +82,14 @@ describe('chromis contour pipeline', () => {
       fs.rmSync(temp, { recursive: true, force: true })
     }
   })
-  it('reproduces the original base and visually reviewed selected recipe without workspace writes', () => {
-    const paths = ['blue-green-chromis.glb', 'fish-blue-green-chromis-inspection.json', 'manifest.json']
-    const before = paths.map(file => digest(fs.readFileSync(path.join(dir, file))))
-    const text = execFileSync(process.execPath, ['--experimental-strip-types', 'scripts/refine-chromis-contour.mjs', '--dry-run'], { cwd: root, encoding: 'utf8' })
-    const result = JSON.parse(text), glb = parse('blue-green-chromis.glb')
-    expect(paths.map(file => digest(fs.readFileSync(path.join(dir, file))))).toEqual(before)
-    expect(result.baseFingerprint).toBe(canonicalGlbFingerprint(parse('sources/blue-green-chromis-contour-base.glb').bytes))
-    expect(result.recipeOutputFingerprint).toBe('264db1365d24ae090d5891425aa69717e694bb1309ad5eb0e39e7a23d60f8c2a')
-    expect(result.outputFingerprint).toBe(canonicalGlbFingerprint(glb.bytes))
-    expect(result.sourceInputs.grid).toEqual([139, 83])
-    expect(result.triangles).toBe(24220)
-    expect(result.texturesUnchanged).toBe(true)
-  }, 30000)
+  it('matches its manifest byte count and sha256 and preserves source/blend artifacts', () => {
+    const glbBytes = fs.readFileSync(path.join(dir, 'blue-green-chromis.glb'))
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'))
+    const entry = manifest.assets.find((item: { id: string }) => item.id === 'fish-blue-green-chromis')
+    expect(entry).toBeDefined()
+    expect(glbBytes.length).toBe(entry.bytes)
+    expect(digest(glbBytes)).toBe(entry.sha256)
+    expect(fs.existsSync(path.join(dir, 'blend/blue-green-chromis.blend'))).toBe(true)
+    expect(fs.existsSync(path.join(dir, 'overrides/blue-green-chromis.glb'))).toBe(true)
+  })
 })

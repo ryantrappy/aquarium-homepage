@@ -65,126 +65,27 @@ export type FishFlexBinding = Readonly<{
 
 const FLEX_PROGRAM_CACHE_KEY = 'fish-flex-v1'
 
-// The runtime yellow tang donor maps both eyes to the same atlas island.
-// These coordinates describe its photographed iris and cornea footprint.
-const YELLOW_TANG_CORNEA = `
-#include <lights_physical_fragment>
-#if defined( USE_MAP ) && defined( USE_CLEARCOAT )
-  vec2 eyeUV = ( vMapUv - vec2( 0.206, 0.579 ) ) / vec2( 0.039, 0.042 );
-  float cornea = 1.0 - smoothstep( 0.55, 1.0, length( eyeUV ) );
-  material.roughness = mix( material.roughness, 0.24, cornea );
-  material.clearcoat = mix( material.clearcoat, 0.82, cornea );
-  material.clearcoatRoughness = mix( material.clearcoatRoughness, 0.06, cornea );
-#endif
-`
-
-// The goby atlas already contains the spots. Restore their cool pigment
-// contrast under the blue reef light while leaving the yellow flank alone.
-const WATCHMAN_GOBY_ATLAS = `
-#include <map_fragment>
-#ifdef USE_MAP
-  vec3 gobyPigment = diffuseColor.rgb;
-  float bluePigment = gobyPigment.b / max(gobyPigment.r, 0.08);
-  // The atlas places pale tail rays and the underside outside the spotted field.
-  float spottedField = smoothstep(0.24, 0.34, vMapUv.x) * (1.0 - smoothstep(0.54, 0.65, vMapUv.y));
-  float gobySpot = smoothstep(0.075, 0.29, bluePigment) * smoothstep(0.08, 0.22, gobyPigment.g) * spottedField;
-  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.53, 0.99, 1.38), gobySpot);
-  // The atlas places the dark pupil inside a narrow gold iris.
-  vec2 gobyEyeUV = (vMapUv - vec2(0.873, 0.247)) / vec2(0.019, 0.044);
-  float gobyEye = 1.0 - smoothstep(0.70, 1.0, length(gobyEyeUV));
-#endif
-`
-const WATCHMAN_GOBY_CORNEA = `
-#ifdef USE_MAP
-  // A broad, weak base reflection leaves the mapped pupil visible.
-  material.roughness = mix(material.roughness, 0.52, gobyEye);
-  material.specularColor *= 1.0 - 0.78 * gobyEye;
-  material.specularColorBlended *= 1.0 - 0.78 * gobyEye;
-  material.specularF90 *= 1.0 - 0.70 * gobyEye;
-#ifdef USE_CLEARCOAT
-  material.clearcoat = mix(material.clearcoat, 0.22, gobyEye);
-  material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.22, gobyEye);
-#endif
-#endif
-`
-
-// The normalized, unified meshes taper to thin membranes above and below
-// the trunk. Use rest coordinates so the light response moves with the fin.
-const FIN_REST_POSITION = 'varying vec3 vFishFinRestPosition;\n'
-const FIN_MEMBRANE_WEIGHT = `
-float fishFinMembraneWeight() {
-  float thin = 1.0 - smoothstep(0.013, 0.040, abs(vFishFinRestPosition.x));
-  float outsideTrunk = smoothstep(0.13, 0.255, abs(vFishFinRestPosition.y));
-  float behindHead = 1.0 - smoothstep(0.52, 0.67, vFishFinRestPosition.z);
-  float tailLobe = smoothstep(0.70, 0.92, -vFishFinRestPosition.z)
-    * smoothstep(0.06, 0.20, abs(vFishFinRestPosition.y));
-  return thin * max(outsideTrunk * behindHead, tailLobe);
-}
-`
-// Measured from the two dorsal lobes above the watchman goby's trunk.
-const GOBY_DORSAL_MEMBRANE_WEIGHT = `
-float fishFinMembraneWeight() {
-  float thin = 1.0 - smoothstep(0.009, 0.036, abs(vFishFinRestPosition.x));
-  float aboveTrunk = smoothstep(0.177, 0.254, vFishFinRestPosition.y);
-  float dorsalSpan = smoothstep(-0.54, -0.42, vFishFinRestPosition.z)
-    * (1.0 - smoothstep(0.44, 0.49, vFishFinRestPosition.z));
-  return thin * aboveTrunk * dorsalSpan;
-}
-`
-const finSurfaceLighting = (afterPhysicalMaterial: string) => `
-#include <lights_physical_fragment>${afterPhysicalMaterial}
-  float finMembrane = fishFinMembraneWeight();
-  material.roughness = mix(material.roughness, max(material.roughness, 0.62), finMembrane);
-#if defined( USE_CLEARCOAT )
-  material.clearcoat *= 1.0 - finMembrane * 0.86;
-#endif
-#if defined( USE_IRIDESCENCE )
-  material.iridescence *= 1.0 - finMembrane * 0.72;
-#endif
-#if defined( USE_SHEEN )
-  material.sheenColor *= 1.0 - finMembrane * 0.65;
-#endif
-`
-const finDiffuseLighting = (tint: string) => `
-  // Thin tissue retains the baked fin-ray pigment under transmitted light.
-  vec3 finDiffuse = diffuseColor.rgb * ${tint};
-  outgoingLight = mix(outgoingLight, finDiffuse, finMembrane * 0.85);
-  #include <opaque_fragment>
-`
-
-// The chromis atlas already contains rays. Keep their pigment at the rim
-// and let the thin membrane soften toward the key on a backlit turn.
-const CHROMIS_FIN_LIGHTING = `
-  vec3 finIlluminance = vec3(0.36, 0.43, 0.52);
-#if NUM_DIR_LIGHTS > 0
-  float throughFin = smoothstep(-0.25, 0.72, -dot(nonPerturbedNormal, directionalLights[0].direction));
-  finIlluminance += 0.24 * throughFin * min(directionalLights[0].color, vec3(2.5));
-#endif
-  outgoingLight = mix(outgoingLight, diffuseColor.rgb * finIlluminance, finMembrane * 0.78);
-  #include <opaque_fragment>
-`
-
 export type FishMaterialPartRole = 'body' | 'fin' | 'eye'
 
 export type SpeciesOpticalProfile = Readonly<{
+  normalStrength?: number
   iridescence: number
   iridescenceIOR: number
   iridescenceThicknessRange: readonly [number, number]
   clearcoat: number
   clearcoatRoughness: number
-  baseRoughnessScale?: number
   sheen: number
   sheenColorHex: number
 }>
 
 const DEFAULT_OPTICAL_PROFILE: SpeciesOpticalProfile = {
-  iridescence: 0.14,
+  iridescence: 0.12,
   iridescenceIOR: 1.83,
   iridescenceThicknessRange: [180, 320],
-  clearcoat: 0.36,
-  clearcoatRoughness: 0.12,
-  sheen: 0.24,
-  sheenColorHex: 0xd8f0ff,
+  clearcoat: 0.11,
+  clearcoatRoughness: 0.88,
+  sheen: 0.06,
+  sheenColorHex: 0x9ec8e0,
 }
 
 export const SPECIES_OPTICAL_PROFILES: Readonly<Record<string, SpeciesOpticalProfile>> = {
@@ -192,146 +93,148 @@ export const SPECIES_OPTICAL_PROFILES: Readonly<Record<string, SpeciesOpticalPro
     iridescence: 0.48,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [190, 340],
-    clearcoat: 0.42,
-    clearcoatRoughness: 0.1,
-    sheen: 0.34,
-    sheenColorHex: 0x7ef4ff,
+    clearcoat: 0.12,
+    clearcoatRoughness: 0.84,
+    sheen: 0.08,
+    sheenColorHex: 0x56c8d8,
   },
   'mandarin-dragonet': {
-    iridescence: 0.45,
+    iridescence: 0.34,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [210, 360],
-    clearcoat: 0.46,
-    clearcoatRoughness: 0.09,
-    sheen: 0.32,
-    sheenColorHex: 0x6cd8ff,
+    clearcoat: 0.14,
+    clearcoatRoughness: 0.82,
+    sheen: 0.07,
+    sheenColorHex: 0x4ca8e8,
   },
   'mccoskers-flasher-wrasse': {
-    iridescence: 0.44,
+    iridescence: 0.38,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [200, 355],
-    clearcoat: 0.38,
-    clearcoatRoughness: 0.11,
-    sheen: 0.38,
-    sheenColorHex: 0xffb8e0,
+    clearcoat: 0.12,
+    clearcoatRoughness: 0.86,
+    sheen: 0.08,
+    sheenColorHex: 0xe078a8,
   },
   'lyretail-anthias': {
-    iridescence: 0.42,
+    iridescence: 0.36,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [195, 340],
-    clearcoat: 0.38,
-    clearcoatRoughness: 0.11,
-    sheen: 0.36,
-    sheenColorHex: 0xffc6e8,
+    clearcoat: 0.11,
+    clearcoatRoughness: 0.88,
+    sheen: 0.08,
+    sheenColorHex: 0xf08c54,
   },
   'blue-tang': {
-    iridescence: 0.32,
+    iridescence: 0.16,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [185, 315],
-    clearcoat: 0.38,
-    clearcoatRoughness: 0.11,
-    sheen: 0.28,
-    sheenColorHex: 0x82c8ff,
+    clearcoat: 0.10,
+    clearcoatRoughness: 0.90,
+    sheen: 0.06,
+    sheenColorHex: 0x4890e8,
   },
   'flame-angelfish': {
-    iridescence: 0.3,
-    iridescenceIOR: 1.83,
-    iridescenceThicknessRange: [200, 345],
-    clearcoat: 0.38,
-    clearcoatRoughness: 0.11,
-    sheen: 0.3,
-    sheenColorHex: 0x9ab8ff,
-  },
-  'six-line-wrasse': {
-    iridescence: 0.28,
-    iridescenceIOR: 1.83,
-    iridescenceThicknessRange: [190, 330],
-    clearcoat: 0.38,
-    clearcoatRoughness: 0.11,
-    sheen: 0.26,
-    sheenColorHex: 0x9ce6ff,
-  },
-  'royal-gramma': {
-    iridescence: 0.26,
-    iridescenceIOR: 1.83,
-    iridescenceThicknessRange: [205, 340],
-    clearcoat: 0.36,
-    clearcoatRoughness: 0.12,
-    sheen: 0.28,
-    sheenColorHex: 0xd8a8ff,
-  },
-  'banggai-cardinalfish': {
-    iridescence: 0.28,
-    iridescenceIOR: 1.83,
-    iridescenceThicknessRange: [180, 310],
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.12,
-    sheen: 0.3,
-    sheenColorHex: 0xe4f2ff,
-  },
-  'copperband-butterflyfish': {
     iridescence: 0.24,
     iridescenceIOR: 1.83,
+    iridescenceThicknessRange: [200, 345],
+    clearcoat: 0.11,
+    clearcoatRoughness: 0.88,
+    sheen: 0.06,
+    sheenColorHex: 0xe86038,
+  },
+  'six-line-wrasse': {
+    iridescence: 0.24,
+    iridescenceIOR: 1.83,
+    iridescenceThicknessRange: [190, 330],
+    clearcoat: 0.11,
+    clearcoatRoughness: 0.86,
+    sheen: 0.06,
+    sheenColorHex: 0x62a8d8,
+  },
+  'royal-gramma': {
+    iridescence: 0.20,
+    iridescenceIOR: 1.83,
+    iridescenceThicknessRange: [205, 340],
+    clearcoat: 0.11,
+    clearcoatRoughness: 0.88,
+    sheen: 0.06,
+    sheenColorHex: 0xa458d0,
+  },
+  'banggai-cardinalfish': {
+    iridescence: 0.24,
+    iridescenceIOR: 1.83,
+    iridescenceThicknessRange: [180, 310],
+    clearcoat: 0.10,
+    clearcoatRoughness: 0.90,
+    sheen: 0.05,
+    sheenColorHex: 0x98b0c8,
+  },
+  'copperband-butterflyfish': {
+    iridescence: 0.20,
+    iridescenceIOR: 1.83,
     iridescenceThicknessRange: [185, 315],
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.12,
-    sheen: 0.28,
-    sheenColorHex: 0xfff0d4,
+    clearcoat: 0.10,
+    clearcoatRoughness: 0.90,
+    sheen: 0.05,
+    sheenColorHex: 0xd8c298,
   },
   firefish: {
-    iridescence: 0.22,
+    iridescence: 0.18,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [190, 325],
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.12,
-    sheen: 0.3,
-    sheenColorHex: 0xffd0e0,
+    clearcoat: 0.11,
+    clearcoatRoughness: 0.88,
+    sheen: 0.06,
+    sheenColorHex: 0xe898a8,
   },
   'yellow-tang': {
-    iridescence: 0.1,
+    // The proof tang's 256 px normal map has barely two texels per scale.
+    // Keep the relief subtle so the regular grid doesn't overpower the pigment.
+    normalStrength: 0.22,
+    iridescence: 0.06,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [180, 290],
-    clearcoat: 0.34,
-    clearcoatRoughness: 0.13,
-    sheen: 0.26,
-    sheenColorHex: 0xfff8b8,
+    clearcoat: 0.09,
+    clearcoatRoughness: 0.92,
+    sheen: 0.05,
+    sheenColorHex: 0xe6d458,
   },
   'desjardins-sailfin-tang': {
-    iridescence: 0.12,
-    iridescenceIOR: 1.83,
-    iridescenceThicknessRange: [185, 305],
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.12,
-    sheen: 0.28,
-    sheenColorHex: 0xffe8b0,
-  },
-  'ocellaris-clownfish': {
     iridescence: 0.08,
     iridescenceIOR: 1.83,
+    iridescenceThicknessRange: [185, 305],
+    clearcoat: 0.10,
+    clearcoatRoughness: 0.90,
+    sheen: 0.06,
+    sheenColorHex: 0xc8b478,
+  },
+  'ocellaris-clownfish': {
+    iridescence: 0.05,
+    iridescenceIOR: 1.83,
     iridescenceThicknessRange: [175, 275],
-    clearcoat: 0.36,
-    clearcoatRoughness: 0.12,
-    sheen: 0.24,
-    sheenColorHex: 0xffe2c4,
+    clearcoat: 0.14,
+    clearcoatRoughness: 0.84,
+    sheen: 0.05,
+    sheenColorHex: 0xd87a38,
   },
   'yellow-watchman-goby': {
-    iridescence: 0.07,
+    iridescence: 0.06,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [180, 295],
-    clearcoat: 0.16,
-    clearcoatRoughness: 0.34,
-    baseRoughnessScale: 1.55,
-    sheen: 0.12,
-    sheenColorHex: 0xfff2c0,
+    clearcoat: 0.10,
+    clearcoatRoughness: 0.92,
+    sheen: 0.04,
+    sheenColorHex: 0xd8c258,
   },
   'tailspot-blenny': {
-    iridescence: 0.1,
+    iridescence: 0.06,
     iridescenceIOR: 1.83,
     iridescenceThicknessRange: [180, 295],
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.12,
-    sheen: 0.2,
-    sheenColorHex: 0xe8d8c8,
+    clearcoat: 0.10,
+    clearcoatRoughness: 0.92,
+    sheen: 0.04,
+    sheenColorHex: 0xa89888,
   },
 }
 
@@ -404,8 +307,16 @@ export function upgradeFishMaterialForPhotorealism(
   if (partRole === 'fin') {
     physical.ior = 1.35
     physical.side = THREE.DoubleSide
-    physical.clearcoat = 0.24
-    physical.clearcoatRoughness = 0.16
+    if (source.transparent) {
+      // Translucent hyaline pectoral/rayed fin sub-primitive: soft backlit sheen, zero depth-buffer blockout
+      physical.transparent = true
+      physical.depthWrite = false
+      physical.clearcoat = 0.14
+      physical.clearcoatRoughness = 0.24
+    } else {
+      physical.clearcoat = 0.24
+      physical.clearcoatRoughness = 0.16
+    }
     physical.iridescence = Number((profile.iridescence * 0.65).toFixed(3))
     physical.iridescenceIOR = profile.iridescenceIOR
     setThicknessRange(profile.iridescenceThicknessRange[0], profile.iridescenceThicknessRange[1])
@@ -418,21 +329,21 @@ export function upgradeFishMaterialForPhotorealism(
   // Default 'body' role (including unified single-primitive <species>_body meshes where
   // packed ORM green channel encodes 0.035 cornea gloss, ~0.26 flank scale mucus, and ~0.38 fin membranes):
   physical.ior = 1.35
-  physical.roughness *= profile.baseRoughnessScale ?? 1
   physical.clearcoat = profile.clearcoat
   physical.clearcoatRoughness = profile.clearcoatRoughness
   if (source.roughnessMap) {
     physical.clearcoatRoughnessMap = source.roughnessMap
   }
   if (source.normalMap) {
+    if (profile.normalStrength !== undefined) physical.normalScale.multiplyScalar(profile.normalStrength)
     physical.clearcoatNormalMap = source.normalMap
-    physical.clearcoatNormalScale.set(0.35, 0.35)
+    physical.clearcoatNormalScale.copy(physical.normalScale).multiplyScalar(0.75)
   }
   physical.iridescence = profile.iridescence
   physical.iridescenceIOR = profile.iridescenceIOR
   setThicknessRange(profile.iridescenceThicknessRange[0], profile.iridescenceThicknessRange[1])
   physical.sheen = profile.sheen
-  physical.sheenRoughness = 0.35
+  physical.sheenRoughness = 0.62
   physical.sheenColor.setHex(profile.sheenColorHex)
   return physical
 }
@@ -521,7 +432,7 @@ const FLEX_VERTEX_DISPLACEMENT = `
 `
 
 export function patchFishFlexShader(
-  shader: { vertexShader: string; uniforms: Record<string, unknown> },
+  shader: { vertexShader: string; fragmentShader?: string; uniforms: Record<string, unknown> },
   uniforms: FishFlexUniforms,
 ): boolean {
   if (!shader.vertexShader.includes('#include <skinning_vertex>')) return false
@@ -531,6 +442,43 @@ export function patchFishFlexShader(
     '#include <skinning_vertex>',
     `#include <skinning_vertex>\n${FLEX_VERTEX_DISPLACEMENT}`,
   )
+  if (typeof shader.fragmentShader === 'string') {
+    if (shader.fragmentShader.includes('#include <lights_physical_fragment>')) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <lights_physical_fragment>',
+        `#include <lights_physical_fragment>
+{
+  vec3 fishNdx = dFdx(nonPerturbedNormal);
+  vec3 fishNdy = dFdy(nonPerturbedNormal);
+  float fishNVar = clamp(dot(fishNdx, fishNdx) + dot(fishNdy, fishNdy), 0.0, 1.0);
+  material.roughness = clamp(sqrt(material.roughness * material.roughness + fishNVar * 0.65), material.roughness, 0.96);
+  #ifdef USE_CLEARCOAT
+    material.clearcoatRoughness = clamp(sqrt(material.clearcoatRoughness * material.clearcoatRoughness + fishNVar * 0.85), material.clearcoatRoughness, 0.96);
+  #endif
+}`,
+      )
+    }
+    if (shader.fragmentShader.includes('#include <lights_fragment_end>')) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+{
+  float fishNdotV = clamp(abs(dot(normalize(geometryNormal), normalize(geometryViewDir))), 0.0, 1.0);
+  float fishRimSafe = smoothstep(0.08, 0.40, fishNdotV);
+  reflectedLight.indirectSpecular *= mix(0.18, 1.0, fishRimSafe);
+  reflectedLight.directSpecular *= mix(0.32, 1.0, fishRimSafe);
+  #ifdef USE_CLEARCOAT
+    clearcoatSpecularIndirect *= mix(0.15, 1.0, fishRimSafe);
+    clearcoatSpecularDirect *= mix(0.30, 1.0, fishRimSafe);
+  #endif
+  #ifdef USE_SHEEN
+    sheenSpecularDirect *= fishRimSafe;
+    sheenSpecularIndirect *= fishRimSafe;
+  #endif
+}`,
+      )
+    }
+  }
   return true
 }
 
@@ -606,48 +554,31 @@ export function bindFishFlexToModel(
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     const originalMaterial = mesh.material
     let didUpgradeAny = false
+    let allTranslucentFin = true
     const nextMaterials = materials.map(material => {
-      if (!(material instanceof THREE.MeshStandardMaterial)) return material
+      if (!(material instanceof THREE.MeshStandardMaterial)) {
+        allTranslucentFin = false
+        return material
+      }
       didUpgradeAny = true
       const partRole = classifyFishMaterialPartRole(mesh.name, material.name)
+      if (!(partRole === 'fin' && material.transparent)) {
+        allTranslucentFin = false
+      }
       const cloned = upgradeFishMaterialForPhotorealism(material, speciesId, partRole)
-      const hasTangEyeAtlas = speciesId === 'yellow-tang'
-        && mesh.name === 'Cube003_Material001_0' && material.name === 'Material.001' && material.map !== null
-      const hasUnifiedFinMembranes = (speciesId === 'lyretail-anthias' || speciesId === 'blue-green-chromis')
-        && material.name === `${speciesId}_Mat`
-      const hasGobyAtlas = speciesId === 'yellow-watchman-goby'
-        && material.name === 'yellow-watchman-goby_Mat' && material.map !== null
-      let programKey = FLEX_PROGRAM_CACHE_KEY
-      if (hasTangEyeAtlas) programKey += ':yellow-tang-cornea'
-      if (hasGobyAtlas) programKey += ':watchman-atlas'
-      const hasChromisMembrane = hasUnifiedFinMembranes && speciesId === 'blue-green-chromis'
-      if (hasUnifiedFinMembranes) programKey += hasChromisMembrane ? ':chromis-fin-membrane' : ':fin-membrane'
-      cloned.customProgramCacheKey = () => programKey
+      cloned.customProgramCacheKey = () => FLEX_PROGRAM_CACHE_KEY
       cloned.onBeforeCompile = shader => {
         patchFishFlexShader(shader, uniforms)
-        if (hasTangEyeAtlas) {
-          shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', YELLOW_TANG_CORNEA)
-        }
-        if (hasGobyAtlas) {
-          shader.fragmentShader = shader.fragmentShader
-            .replace('#include <map_fragment>', WATCHMAN_GOBY_ATLAS)
-        }
-        if (hasUnifiedFinMembranes || hasGobyAtlas) {
-          shader.vertexShader = FIN_REST_POSITION + shader.vertexShader.replace(
-            '#include <begin_vertex>', '#include <begin_vertex>\nvFishFinRestPosition = position;',
-          )
-          const membraneWeight = hasGobyAtlas ? GOBY_DORSAL_MEMBRANE_WEIGHT : FIN_MEMBRANE_WEIGHT
-          const diffuseTint = hasGobyAtlas ? 'vec3(0.73, 0.67, 0.55)' : 'vec3(0.50, 0.56, 0.64)'
-          shader.fragmentShader = FIN_REST_POSITION + membraneWeight + shader.fragmentShader
-            .replace('#include <lights_physical_fragment>', finSurfaceLighting(hasGobyAtlas ? WATCHMAN_GOBY_CORNEA : ''))
-            .replace('#include <opaque_fragment>', hasChromisMembrane ? CHROMIS_FIN_LIGHTING : finDiffuseLighting(diffuseTint))
-        }
       }
       records.push({ mesh, originalMaterial, clonedMaterial: cloned })
       return cloned
     })
     if (!didUpgradeAny) continue
     mesh.material = Array.isArray(mesh.material) ? nextMaterials : nextMaterials[0]
+    if (allTranslucentFin) {
+      // Prevent translucent hyaline pectoral membranes from casting opaque shadow flaps onto the flank
+      mesh.castShadow = false
+    }
   }
   if (records.length === 0) return undefined
   const boundMeshes = new Set<THREE.Mesh>(records.map(record => record.mesh))

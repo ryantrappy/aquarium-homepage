@@ -86,7 +86,7 @@ const RIG_ASSET_SNAPSHOTS: readonly RigAssetSnapshot[] = [
   {
     speciesId: 'yellow-tang',
     relativePath: '../proof/candidate-real-tang.glb',
-    sha256: '44d28509f62de1eec2a9644fea1a6ce5c79d642997b3487aa0e21d6069f76f5b',
+    sha256: 'feb6c78680ecd81fa34de35e9c9fcaf92f065a54d1081992509969edab20ccb9',
     spineNames: ['spine_0', 'spine_1', 'spine_2', 'spine_3', 'spine_4', 'spine_5'],
     pectoralLeftName: 'pectoral_L',
     pectoralRightName: 'pectoral_R',

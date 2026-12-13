@@ -1,0 +1,106 @@
+{
+  "before": {
+    "full-scene": {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1
+      },
+      "seed": 24301,
+      "timeSeconds": 7,
+      "inhabitants": 29,
+      "pendingAssetCount": 0,
+      "failedAssets": [],
+      "unresolvedFishIds": [],
+      "renderer": {
+        "render": {
+          "calls": 656,
+          "triangles": 11044916,
+          "points": 80,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 98,
+          "textures": 247
+        }
+      }
+    },
+    "coral-macro": {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1
+      },
+      "seed": 24301,
+      "timeSeconds": 7,
+      "inhabitants": 29,
+      "pendingAssetCount": 0,
+      "failedAssets": [],
+      "unresolvedFishIds": [],
+      "renderer": {
+        "render": {
+          "calls": 476,
+          "triangles": 8729473,
+          "points": 80,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 98,
+          "textures": 247
+        }
+      }
+    }
+  },
+  "final": {
+    "full-scene": {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1
+      },
+      "seed": 24301,
+      "timeSeconds": 7,
+      "inhabitants": 29,
+      "pendingAssetCount": 0,
+      "failedAssets": [],
+      "unresolvedFishIds": [],
+      "renderer": {
+        "render": {
+          "calls": 656,
+          "triangles": 11044916,
+          "points": 80,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 98,
+          "textures": 246
+        }
+      }
+    },
+    "coral-macro": {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "devicePixelRatio": 1
+      },
+      "seed": 24301,
+      "timeSeconds": 7,
+      "inhabitants": 29,
+      "pendingAssetCount": 0,
+      "failedAssets": [],
+      "unresolvedFishIds": [],
+      "renderer": {
+        "render": {
+          "calls": 476,
+          "triangles": 8729473,
+          "points": 80,
+          "lines": 0
+        },
+        "memory": {
+          "geometries": 98,
+          "textures": 246
+        }
+      }
+    }
+  }
+}

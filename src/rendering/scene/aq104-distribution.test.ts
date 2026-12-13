@@ -39,8 +39,10 @@ it('sustains a moving mixed roster across all three sectors with unchanged colli
   })
   const starts=fish.map(f=>({...f.position}));const traveled=fish.map(()=>0);let unsafe=0
   const rows=[]
+  // Scale the equal-third lateral sector threshold to the 8.0 m / 39 deg overview frustum (~0.8x width of 9.0 m / 42 deg).
+  const sectorEdgeX = 1.15
   for(let frame=0;frame<=3600;frame++){
-   if(frame%60===0){const sectors=[fish.filter(f=>f.position.x< -1.5).length,fish.filter(f=>Math.abs(f.position.x)<=1.5).length,fish.filter(f=>f.position.x>1.5).length];rows.push({second:frame/60,sectors,meanAbsX:fish.reduce((s,f)=>s+Math.abs(f.position.x),0)/fish.length,positions:fish.map(f=>({...f.position}))})}
+   if(frame%60===0){const sectors=[fish.filter(f=>f.position.x< -sectorEdgeX).length,fish.filter(f=>Math.abs(f.position.x)<=sectorEdgeX).length,fish.filter(f=>f.position.x>sectorEdgeX).length];rows.push({second:frame/60,sectors,meanAbsX:fish.reduce((s,f)=>s+Math.abs(f.position.x),0)/fish.length,positions:fish.map(f=>({...f.position}))})}
    if(frame===3600)break
    const previous=fish.map(f=>({...f.position}));stepSwimmingSchool(fish,habitat,1/60)
    for(let i=0;i<fish.length;i++){

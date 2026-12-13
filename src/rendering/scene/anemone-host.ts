@@ -6,6 +6,7 @@ export const HOST_ANEMONE_CORAL_ASSET_IDS: ReadonlySet<string> = new Set([
   'coral-anemone-bta',
   'reef-anemone-rose-bta',
   'reef-anemone-sunburst-bta',
+  'coral_14_anemone_goniopora_rightfront',
 ])
 
 export function isHostAnemoneCoralAsset(coralAssetId: string): boolean {

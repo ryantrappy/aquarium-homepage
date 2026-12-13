@@ -69,7 +69,7 @@ def add_shelf_ledge(
     theta_start = theta_center - 0.5 * theta_span
 
     for i in range(ang_steps + 1):
-        u = i / ang_steps
+        u = .5 - .5 * math.cos(math.pi * i / ang_steps)
         theta = theta_start + u * theta_span
         # Taper side wings cleanly into the root stem.
         edge_taper = math.sin(u * math.pi) ** 0.42
@@ -77,17 +77,19 @@ def add_shelf_ledge(
             scallop_amp * math.sin(scallop_freq * u * math.pi + 0.5)
             + 0.45 * scallop_amp * math.cos((scallop_freq * 2.0 + 1.0) * u * math.pi)
         )
-        r_max = r_inner + (r_outer - r_inner) * (0.35 + 0.65 * edge_taper) * (1.0 + scallop)
+        lobe = 1.0 + .19 * math.sin(theta - .80) + .08 * math.cos(3 * theta)
+        r_max = r_inner + lobe * (r_outer - r_inner) * (.12 + .88 * edge_taper) * (1.0 + scallop)
 
         t_row, b_row = [], []
         for j in range(rad_steps + 1):
             v = j / rad_steps
             vr = 1.0 - (1.0 - v) ** 1.12
             r = r_inner + vr * (r_max - r_inner)
-            flute = flute_amp * (vr ** 1.2) * math.sin(u * math.pi * 12.0)
+            flute = flute_amp * vr ** 1.6 * math.sin(9 * math.pi * u + 1.4 * vr + theta_center)
+            lifted_lip = .005 * vr ** 4 * math.cos(theta * 2.0 + .7)
             shelf_arch = z_rise * (vr ** 0.78) + 0.0022 * math.sin(vr * math.pi * 2.0)
-            z_mid = z_root + shelf_arch + flute
-            half_thick = 0.0026 * (1.0 - 0.52 * vr) + 0.0007 * (1.0 - vr)
+            z_mid = z_root + (.24 + .76 * edge_taper) * (shelf_arch + flute + lifted_lip)
+            half_thick = .00092 + .0029 * (1 - vr) ** 1.4 + .00020 * vr * (1 + math.sin(theta * 3))
 
             x = ox + r * math.cos(theta)
             y = oy + r * math.sin(theta)
@@ -122,24 +124,27 @@ def add_shelf_ledge(
 
 
 # Four staggered asymmetrical terraced shelf brackets stepping out from central/rear stem.
-add_shelf_ledge((0.000, -0.008), math.radians(15), math.radians(165), 0.010, 0.105, 0.012, 0.014, 5.0, 0.11, 0.0020)
-add_shelf_ledge((-0.010, 0.004), math.radians(155), math.radians(155), 0.010, 0.095, 0.025, 0.013, 4.0, 0.12, 0.0018)
-add_shelf_ledge((0.008, 0.010), math.radians(275), math.radians(145), 0.009, 0.086, 0.038, 0.012, 5.0, 0.10, 0.0016)
-add_shelf_ledge((-0.004, -0.004), math.radians(88), math.radians(140), 0.008, 0.068, 0.052, 0.011, 4.0, 0.10, 0.0015)
+add_shelf_ledge((0.000, -0.008), math.radians(-35), math.radians(200), 0.010, 0.105, 0.008, 0.012, 5.0, 0.11, 0.0020)
+add_shelf_ledge((-0.010, 0.004), math.radians(197), math.radians(179), 0.010, 0.095, 0.017, 0.012, 4.0, 0.12, 0.0018)
+add_shelf_ledge((0.008, 0.010), math.radians(275), math.radians(145), 0.009, 0.086, 0.028, 0.012, 5.0, 0.10, 0.0016)
+add_shelf_ledge((-0.004, -0.004), math.radians(88), math.radians(140), 0.008, 0.068, 0.041, 0.013, 4.0, 0.10, 0.0015)
 
 mesh = bpy.data.meshes.new("Montipora_Shelf_Construction")
-mesh.from_pydata(verts, [], faces)
+# Rows run around the colony before they run outward. Reverse the
+# resulting shell winding so the plate and its basal support enclose solids
+# with the same orientation during the voxel union.
+mesh.from_pydata(verts, [], [tuple(reversed(face)) for face in faces])
 mesh.update()
 body = bpy.data.objects.new("Montipora_Shelf_High_Source", mesh)
 bpy.context.collection.objects.link(body)
 bpy.context.view_layer.objects.active = body
 body.select_set(True)
 
-bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=0.026, radius2=0.016, depth=0.056, location=(0, 0, 0.028))
+bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=0.026, radius2=0.016, depth=0.045, location=(0, 0, 0.0225))
 stem_obj = bpy.context.active_object
 bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=10, radius=0.028, location=(0, 0, 0.003))
 foot = bpy.context.active_object
-foot.scale.z = 0.25
+foot.scale.z = 0.17
 bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 
 bpy.ops.object.select_all(action="DESELECT")
@@ -151,7 +156,7 @@ bpy.ops.object.join()
 
 remesh = body.modifiers.new("Organic_Shelf_Union", "REMESH")
 remesh.mode = "VOXEL"
-remesh.voxel_size = 0.00085
+remesh.voxel_size = 0.00062
 remesh.use_smooth_shade = True
 bpy.ops.object.modifier_apply(modifier=remesh.name)
 
@@ -289,7 +294,7 @@ rim_attr = low.data.attributes.get("__polyp_rim")
 for loop in low.data.loops:
     p = low.data.vertices[loop.vertex_index].co
     d_rim = min((p - rp).length for rp in scaled_rim_points)
-    t = max(0.0, min(1.0, (0.014 - d_rim) / 0.011))
+    t = max(0.0, min(1.0, (.0064 - d_rim) / .0049))
     rim_growth = t * t * (3.0 - 2.0 * t)
     polyp_val = rim_attr.data[loop.vertex_index].value if rim_attr else 0.0
     growth = max(rim_growth, polyp_val)
@@ -315,8 +320,8 @@ noise.inputs["Detail"].default_value = 4.0
 links.new(geom.outputs["Position"], noise.inputs["Vector"])
 
 ramp = nodes.new("ShaderNodeValToRGB")
-ramp.color_ramp.elements[0].color = (0.16, 0.05, 0.17, 1.0)
-ramp.color_ramp.elements[1].color = (0.34, 0.13, 0.36, 1.0)
+ramp.color_ramp.elements[0].color = (.14, .047, .086, 1.0)
+ramp.color_ramp.elements[1].color = (.36, .14, .23, 1.0)
 links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
 
 underside_map = nodes.new("ShaderNodeMapRange")
@@ -328,7 +333,22 @@ top_vs_under = nodes.new("ShaderNodeMix")
 top_vs_under.data_type = "RGBA"
 top_vs_under.inputs["A"].default_value = (0.30, 0.25, 0.26, 1.0)
 links.new(underside_map.outputs["Result"], top_vs_under.inputs["Factor"])
-links.new(ramp.outputs["Color"], top_vs_under.inputs["B"])
+# Bake scattered polyp centers into the upper tissue. Their low contrast
+# survives the overview while the baked normals carry relief at macro scale.
+pores = nodes.new("ShaderNodeTexVoronoi")
+pores.inputs["Scale"].default_value = 410
+links.new(geom.outputs["Position"], pores.inputs["Vector"])
+pore_tone = nodes.new("ShaderNodeValToRGB")
+pore_tone.color_ramp.elements[0].position = .15
+pore_tone.color_ramp.elements[0].color = (.38, .33, .32, 1)
+pore_tone.color_ramp.elements[1].position = .45
+links.new(pores.outputs["Distance"], pore_tone.inputs["Fac"])
+mottling = nodes.new("ShaderNodeMixRGB")
+mottling.blend_type = "MULTIPLY"
+mottling.inputs[0].default_value = .67
+links.new(ramp.outputs["Color"], mottling.inputs[1])
+links.new(pore_tone.outputs["Color"], mottling.inputs[2])
+links.new(mottling.outputs[0], top_vs_under.inputs["B"])
 
 vc = nodes.new("ShaderNodeVertexColor")
 vc.layer_name = "COLOR_0"
@@ -337,7 +357,7 @@ links.new(vc.outputs["Color"], sep.inputs["Color"])
 
 tissue = nodes.new("ShaderNodeMix")
 tissue.data_type = "RGBA"
-tissue.inputs["B"].default_value = (0.76, 0.64, 0.78, 1.0)
+tissue.inputs["B"].default_value = (.68, .45, .53, 1.0)
 links.new(sep.outputs["Green"], tissue.inputs["Factor"])
 links.new(top_vs_under.outputs["Result"], tissue.inputs["A"])
 links.new(tissue.outputs["Result"], bsdf.inputs["Base Color"])

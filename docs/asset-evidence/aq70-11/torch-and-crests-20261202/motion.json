@@ -1,0 +1,25 @@
+{
+  "clip": [
+    195,
+    310,
+    90,
+    38
+  ],
+  "normal": [
+    "2a81d3658dd477998d1b0e83380a02252a44a843b9f462b966a6b6ca4cb4e92a",
+    "47a2192d13051dee4776e452be83c66f4f345ff2462df4e0a6e4f992103f9253"
+  ],
+  "paused": [
+    "adbb356a26716796c4b8eaf32f8f6dacc62f4a368ffa93eb62e95a7b9d84cf48",
+    "adbb356a26716796c4b8eaf32f8f6dacc62f4a368ffa93eb62e95a7b9d84cf48"
+  ],
+  "resumed": [
+    "a60f69d95b3f22fdeed8931310a3b2accb72d91708e17047847cbe41cd6f9212",
+    "a20efe724146e9e10d7375dc324910f66e6f80db0901aeb38065070494b96cfb"
+  ],
+  "reduced": [
+    "87f6094af5eae871e485a418dff39887b59070ef6dfc4d66cf18e6528ef4de27",
+    "87f6094af5eae871e485a418dff39887b59070ef6dfc4d66cf18e6528ef4de27"
+  ],
+  "reducedButton": true
+}

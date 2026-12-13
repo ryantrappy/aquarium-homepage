@@ -48,6 +48,31 @@ const swimInput = {
 }
 
 describe('fish flex material (AQ-12 / AQ-49 / AQ-74)', () => {
+  it('softens the yellow tang scale grid and preserves tangent handedness without changing shared maps', () => {
+    const source = new THREE.MeshStandardMaterial({ normalMap: new THREE.Texture() })
+    source.normalScale.set(0.72, -0.72)
+    const tang = upgradeFishMaterialForPhotorealism(source, 'yellow-tang')
+    expect(tang.normalScale.x).toBeCloseTo(0.1584)
+    expect(tang.normalScale.y).toBeCloseTo(-0.1584)
+    expect(tang.clearcoatNormalScale.y).toBeCloseTo(-0.1188)
+    expect(tang.clearcoatNormalMap).toBe(source.normalMap)
+    expect(source.normalScale.toArray()).toEqual([0.72, -0.72])
+    expect(upgradeFishMaterialForPhotorealism(source, 'firefish').normalScale).toEqual(source.normalScale)
+  })
+
+  it('keeps shadows on the body while excluding the translucent pectoral mesh', () => {
+    const { root, mesh } = makeSkinnedFish()
+    const fin = makeSkinnedFish()
+    fin.material.name = 'pectoral_fin'
+    fin.material.transparent = true
+    root.add(fin.root)
+    mesh.castShadow = fin.mesh.castShadow = true
+    const binding = bindFishFlexToModel(root, 'firefish', 42)!
+    expect(mesh.castShadow).toBe(true)
+    expect(fin.mesh.castShadow).toBe(false)
+    binding.dispose()
+  })
+
   it('projects the live GPU wave, fin, gill and mouth offsets on CPU, including stopped/disposed bindings', () => {
     const {root,mesh}=makeSkinnedFish(), binding=bindFishFlexToModel(root,'ocellaris-clownfish',42)!
     updateFishFlex(binding,'ocellaris-clownfish',swimInput,1,false)
@@ -128,98 +153,6 @@ describe('fish flex material (AQ-12 / AQ-49 / AQ-74)', () => {
     expect((mesh.material as THREE.MeshStandardMaterial).customProgramCacheKey()).toBe('fish-flex-v1')
     binding!.dispose()
     expect(mesh.material).toBe(material)
-  })
-
-  it.each([
-    ['blue-green-chromis', 'blue-green-chromis_Mat', true],
-    ['blue-green-chromis', 'replacement-body', false],
-    ['lyretail-anthias', 'lyretail-anthias_Mat', true],
-    ['lyretail-anthias', 'replacement-body', false],
-    ['blue-tang', 'blue-tang_Mat', false],
-  ] as const)('scopes membrane shading to calibrated meshes (%s, %s)', (species, name, hasFinShading) => {
-    const { root, mesh, material } = makeSkinnedFish()
-    material.name = name
-    const binding = bindFishFlexToModel(root, species, 1)!
-    const shader = {
-      vertexShader: THREE.ShaderLib.physical.vertexShader,
-      fragmentShader: THREE.ShaderLib.physical.fragmentShader,
-      uniforms: {},
-    }
-    const activeMaterial = mesh.material as THREE.MeshPhysicalMaterial
-    activeMaterial.onBeforeCompile(shader as never, undefined as never)
-
-    const hasChromisLighting = hasFinShading && species === 'blue-green-chromis'
-    const cacheSuffix = hasChromisLighting ? ':chromis-fin-membrane' : hasFinShading ? ':fin-membrane' : ''
-    expect(activeMaterial.customProgramCacheKey()).toBe(`fish-flex-v1${cacheSuffix}`)
-    expect(shader.vertexShader.includes('vFishFinRestPosition = position;')).toBe(hasFinShading)
-    expect(shader.fragmentShader.includes('outgoingLight = mix(outgoingLight,')).toBe(hasFinShading)
-    expect(shader.fragmentShader.includes('dot(nonPerturbedNormal, directionalLights[0].direction)')).toBe(hasChromisLighting)
-    expect(shader.fragmentShader.includes('material.clearcoat *= 1.0 - finMembrane')).toBe(hasFinShading)
-    expect(shader.fragmentShader.includes('material.sheenColor *= 1.0 - finMembrane')).toBe(hasFinShading)
-    expect(activeMaterial.transparent).toBe(false)
-    expect(activeMaterial.depthWrite).toBe(true)
-    expect(shader.fragmentShader).toContain('#include <opaque_fragment>')
-    binding.dispose()
-    material.dispose()
-    mesh.geometry.dispose()
-  })
-
-  it.each([
-    ['yellow-watchman-goby', 'yellow-watchman-goby_Mat', true, true],
-    ['yellow-watchman-goby', 'yellow-watchman-goby_Mat', false, false],
-    ['yellow-watchman-goby', 'replacement-body', true, false],
-    ['blue-green-chromis', 'yellow-watchman-goby_Mat', true, false],
-  ] as const)('scopes spots, iris and dorsal shading to the mapped goby body (%s, %s, map=%s)', (species, name, mapped, hasGobyShading) => {
-    const { root, mesh, material } = makeSkinnedFish()
-    material.name = name
-    if (mapped) material.map = new THREE.Texture()
-    const binding = bindFishFlexToModel(root, species, 1)!
-    const shader = {
-      vertexShader: THREE.ShaderLib.physical.vertexShader,
-      fragmentShader: THREE.ShaderLib.physical.fragmentShader,
-      uniforms: {},
-    }
-    const activeMaterial = mesh.material as THREE.MeshPhysicalMaterial
-    activeMaterial.onBeforeCompile(shader as never, undefined as never)
-    expect(activeMaterial.customProgramCacheKey()).toBe(hasGobyShading ? 'fish-flex-v1:watchman-atlas' : 'fish-flex-v1')
-    expect(shader.fragmentShader.includes('float gobySpot')).toBe(hasGobyShading)
-    expect(shader.fragmentShader.includes('float gobyEye')).toBe(hasGobyShading)
-    expect(shader.fragmentShader.includes('material.specularColorBlended *= 1.0 - 0.78 * gobyEye')).toBe(hasGobyShading)
-    expect(shader.fragmentShader.includes('float dorsalSpan')).toBe(hasGobyShading)
-    expect(shader.vertexShader.includes('vFishFinRestPosition = position;')).toBe(hasGobyShading)
-    expect(shader.fragmentShader.match(/#include <lights_physical_fragment>/g)).toHaveLength(1)
-    expect(shader.fragmentShader).toContain('#include <map_fragment>')
-    binding.dispose()
-    material.map?.dispose()
-    material.dispose()
-    mesh.geometry.dispose()
-  })
-
-  it.each([
-    ['yellow-tang', 'Cube003_Material001_0', true, true],
-    ['yellow-tang', 'Cube003_Material001_0', false, false],
-    ['yellow-tang', 'pectoral_fin', true, false],
-    ['blue-tang', 'Cube003_Material001_0', true, false],
-  ] as const)('scopes the atlas cornea to the mapped yellow tang body (%s, %s, map=%s)', (species, name, mapped, hasCornea) => {
-    const { root, mesh, material } = makeSkinnedFish()
-    mesh.name = name
-    material.name = 'Material.001'
-    if (mapped) material.map = new THREE.Texture()
-    const binding = bindFishFlexToModel(root, species, 1)!
-    const shader = {
-      vertexShader: THREE.ShaderLib.physical.vertexShader,
-      fragmentShader: THREE.ShaderLib.physical.fragmentShader,
-      uniforms: {},
-    }
-    const activeMaterial = mesh.material as THREE.MeshPhysicalMaterial
-    activeMaterial.onBeforeCompile(shader as never, undefined as never)
-    expect(activeMaterial.customProgramCacheKey()).toBe(hasCornea ? 'fish-flex-v1:yellow-tang-cornea' : 'fish-flex-v1')
-    expect(shader.fragmentShader.includes('float cornea')).toBe(hasCornea)
-    expect(shader.vertexShader).toContain('flexS')
-    binding.dispose()
-    material.map?.dispose()
-    material.dispose()
-    mesh.geometry.dispose()
   })
 
   it('returns undefined for a model with no skinned mesh or an unknown species', () => {

@@ -51,23 +51,83 @@ describe('shaft render pass compositing and recovery', () => {
     originalTarget.dispose()
   })
 
-  it('clips the integration interval to the visible glass volume before taking samples', () => {
-    const { renderer, originalTarget, draws } = passFixture()
+  it('caches only rigid silhouettes and refreshes them after changes to the camera, reef or target', () => {
+    const { renderer, draws, originalTarget } = passFixture()
     const pass = new RaymarchedShaftPass(renderer as unknown as THREE.WebGLRenderer)
-    pass.renderShafts()
-    const march = (draws[0].scene.children[0] as THREE.Mesh).material as THREE.ShaderMaterial
-    const min = march.uniforms.uWaterMin.value as THREE.Vector3
-    const max = march.uniforms.uWaterMax.value as THREE.Vector3
-    expect(min.toArray()).toEqual([-6, -2.8, -5.48])
-    expect(max.toArray()).toEqual([6, 4.4, 2.84])
-    pass.setWaterLayout(true, 3.75)
-    expect(min.toArray()).toEqual([-2.3, -2.8, -5.48])
-    expect(max.toArray()).toEqual([2.3, 3.75, 2.84])
-    const shader = march.fragmentShader
-    expect(shader).toContain('max(nearT.x, max(nearT.y, nearT.z))')
-    expect(shader).toContain('min(length(worldPos - uCameraPos), min(farT.x, min(farT.y, farT.z)))')
-    expect(shader.indexOf('if (exitT <= entryT)')).toBeLessThan(shader.indexOf('float stepLen = rayLen'))
-    expect(shader).not.toContain('if (p.y >')
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera()
+    const rock = new THREE.Mesh(new THREE.BoxGeometry()), fish = new THREE.Mesh(new THREE.BoxGeometry())
+    rock.userData.shaftStaticOccluder = true
+    const mount = new THREE.Group()
+    mount.add(rock)
+    scene.add(mount, fish)
+    const samples: boolean[] = []
+    const draw = renderer.render.getMockImplementation()!
+    renderer.render.mockImplementation(s => {
+      if (s === scene) {
+        samples.push(rock.visible)
+        expect(fish.visible).toBe(true)
+      }
+      draw(s)
+    })
+    const frame = () => {
+      const prior = draws.length
+      pass.renderDepth(scene, camera)
+      expect(renderer.getRenderTarget()).toBe(originalTarget)
+      return draws.length - prior
+    }
+    expect(frame()).toBe(1) // First frame uses combined depth.
+    expect(frame()).toBe(2) // Stationary camera, build the cache once.
+    const cached = draws[1].target!
+    expect(cached.depthTexture).not.toBe(draws[2].target!.depthTexture)
+    expect(draws[1].scene.children).toHaveLength(1)
+    expect((draws[1].scene.children[0] as THREE.Mesh).geometry).toBe(rock.geometry)
+    fish.position.x++
+    expect(frame()).toBe(1)
+    expect(samples).toEqual([true, false, false])
+    expect(rock.visible).toBe(true)
+    mount.position.x++
+    expect(frame()).toBe(2)
+    camera.position.z++
+    expect(frame()).toBe(1)
+    expect(samples.at(-1)).toBe(true)
+    expect(frame()).toBe(2)
+    camera.fov = 38
+    camera.updateProjectionMatrix()
+    expect(frame()).toBe(1)
+    expect(frame()).toBe(2)
+    pass.setSize(402, 874)
+    expect(frame()).toBe(2)
+    expect(cached.width).toBe(402)
+    pass.invalidateDepth()
+    expect(frame()).toBe(2)
+    mount.visible = false
+    expect(frame()).toBe(1)
+    expect(draws[1].scene.children).toHaveLength(0)
+    mount.visible = true
+    expect(frame()).toBe(2)
+    const dispose = vi.spyOn(cached, 'dispose')
+    const geometryDispose = vi.spyOn(rock.geometry, 'dispose')
+    pass.dispose()
+    expect(dispose).toHaveBeenCalledOnce()
+    expect(geometryDispose).not.toHaveBeenCalled()
+    originalTarget.dispose()
+  })
+
+  it('restores the original mesh and retries if building static depth fails', () => {
+    const { renderer, originalTarget } = passFixture()
+    const pass = new RaymarchedShaftPass(renderer as unknown as THREE.WebGLRenderer)
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera()
+    const rock = new THREE.Mesh()
+    rock.userData.shaftStaticOccluder = true
+    scene.add(rock)
+    pass.renderDepth(scene, camera)
+    renderer.render.mockImplementationOnce(() => { throw new Error('cache unavailable') })
+    expect(() => pass.renderDepth(scene, camera)).toThrow('cache unavailable')
+    expect(rock.visible).toBe(true)
+    expect(renderer.getRenderTarget()).toBe(originalTarget)
+    expect(scene.overrideMaterial).toBeNull()
+    pass.renderDepth(scene, camera)
+    expect(renderer.render).toHaveBeenCalledTimes(4)
     pass.dispose()
     originalTarget.dispose()
   })
@@ -192,6 +252,67 @@ describe('raymarched shaft beam pattern (AQ-98 / AQ-86)', () => {
     rig.update(8.2, { hidden: true })
     expect(rig.uniforms.uTime.value).toBe(0)
     rig.dispose()
+  })
+
+  it('excludes shaftNonOccluder and transparent depthWrite=false meshes from RaymarchedShaftPass depth prepass (AQ-116)', async () => {
+    const { RaymarchedShaftPass } = await import('./light-shafts')
+    const scene = new THREE.Scene()
+    const opaqueFish = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial())
+    const fallbackSprite = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.2 }))
+    fallbackSprite.userData.shaftNonOccluder = true
+    const translucentFin = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false }))
+    scene.add(opaqueFish, fallbackSprite, translucentFin)
+
+    let seenDuringDepth: { opaque: boolean; sprite: boolean; fin: boolean } | undefined
+    const fakeRenderer = {
+      getDrawingBufferSize: (v: THREE.Vector2) => v.set(128, 128),
+      getRenderTarget: () => null,
+      setRenderTarget: () => {},
+      render: () => {
+        seenDuringDepth = {
+          opaque: opaqueFish.visible,
+          sprite: fallbackSprite.visible,
+          fin: translucentFin.visible,
+        }
+      },
+    } as unknown as THREE.WebGLRenderer
+
+    const pass = new RaymarchedShaftPass(fakeRenderer)
+    pass.renderDepth(scene, new THREE.PerspectiveCamera())
+    expect(seenDuringDepth).toEqual({ opaque: true, sprite: false, fin: false })
+    expect(opaqueFish.visible).toBe(true)
+    expect(fallbackSprite.visible).toBe(true)
+    expect(translucentFin.visible).toBe(true)
+    pass.dispose()
+  })
+
+  it('suppresses duplicate shadow map updates, disables colorWrite, and caps DPR=2 depth/shaft buffers (AQ-118)', () => {
+    const shadowMap = { autoUpdate: true, needsUpdate: true }
+    let seenShadowState: { autoUpdate: boolean; needsUpdate: boolean; colorWrite: boolean } | undefined
+    const scene = new THREE.Scene()
+    const fakeRenderer = {
+      shadowMap,
+      getDrawingBufferSize: (v: THREE.Vector2) => v.set(2880, 1800),
+      getRenderTarget: () => null,
+      setRenderTarget: () => {},
+      render: () => {
+        seenShadowState = {
+          autoUpdate: shadowMap.autoUpdate,
+          needsUpdate: shadowMap.needsUpdate,
+          colorWrite: (scene.overrideMaterial as THREE.Material).colorWrite,
+        }
+      },
+    } as unknown as THREE.WebGLRenderer
+
+    const pass = new RaymarchedShaftPass(fakeRenderer)
+    expect(pass.getBufferSizes()).toEqual({ depth: [1440, 900], shaft: [720, 450] })
+    pass.setSize(2880, 1800)
+    expect(pass.getBufferSizes()).toEqual({ depth: [1440, 900], shaft: [720, 450] })
+    pass.renderDepth(scene, new THREE.PerspectiveCamera())
+    expect(seenShadowState).toEqual({ autoUpdate: false, needsUpdate: false, colorWrite: false })
+    expect(shadowMap.autoUpdate).toBe(true)
+    expect(shadowMap.needsUpdate).toBe(true)
+    pass.dispose()
   })
 })
 

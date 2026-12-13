@@ -410,3 +410,138 @@
 
 ### 2026-11-29 — AQ-82 clownfish host route
 *Root reviewed retained entries. The host destination regression, exact approach fixture and native pick are actioned. Complete animated shape clearance and broader habitat interactions remain pending.*
+
+### 2026-11-27 — Sailfin source check
+*Root reviewed the retained backlog scope, asset persistence rules and sailfin preservation request as current. The sailfin source check is actioned. Existing fish and reef review remain pending.*
+- The current renderer points to the derivative introduced in `f238935`. Its 4,760 triangle indices match the downloaded Sketchfab file. Vertex positions, texture maps and animation differ. The standalone sailfin override is a separate asset.
+
+### 2026-12-01 — Piece 1: Lighting & live-rock value, stratification, and sand-bounce pass (`AQ-59` / `AQ-71`)
+*Actioned Piece 1 per user request ("start working on pieces, specifically 1 first"). Preserved all pre-existing untracked files, `.glb`/`.blend` assets, and layout.*
+- Upgraded `applyLiveRockMaterial` (`src/rendering/scene/coral-material.ts`) from dark charcoal basalt to sunlit, porous, horizontally stratified aragonite limestone (`strataBand`, `ledgeLip`, `undercutBand`), broader plum/magenta/lavender coralline plaques (`wPos * 12.0`), mossy/ochre reef micro-patina, basal sand dusting, cool blue-violet crevice water fill (`creviceWaterFill`), and upward aragonite sand-bounce indirect diffuse (`sandProximity` / `downwardBounce` in `#include <lights_fragment_end>`).
+- Boosted PMREM sand-bounce disc (`0.35 -> 1.05`) and `ENVIRONMENT_MAP_INTENSITY` (`reef: 0.70 -> 0.88`, `sand: 0.2 -> 0.36`) in `src/rendering/scene/environment-map.ts`, and lifted `toneMappingExposure` (`0.80 -> 0.85`) and `HemisphereLight` (`#62b0ec` / `#5e6f84`, `0.50`) in `src/rendering/scene/aquarium.ts`.
+- Verified `npm run typecheck` (19 scripts), `npm run build`, `sync-reef-override.test.ts` (24/24), `coral-material.test.ts` (16/16), `environment-map.test.ts` (7/7), `aragonite-sand.test.ts` (11/11), `reef-assembly.test.ts` (32/32), `caustics.test.ts` (9/9), `aquarium-lifecycle.test.ts` (49/49), and `1440×900` DPR 1 live browser render (50/50 HTTP 200, 0 console errors, 0 WebGL shader errors). Full Vitest run passed 82/84 files (1085/1088 tests; 2 pre-existing `reef-pocillopora-cauliflower-bush` failures from concurrent untracked files and 1 `sync-reef-override.test.ts` timeout under `--maxWorkers=3` that passed 24/24 isolated).
+
+### 2026-12-01 — Backlog cleanup review
+
+*Root reviewed the retained entries. Local delivery, asset preservation, Blender persistence, and laptop-only visual review are current policy. Prior branch, process and release execution details are superseded as current instructions and retained as history. The documented completed milestones, saved asset batches, sailfin source check, and Piece 1 lighting pass are actioned. Remaining art, promotion, performance, collision, optics, and Root visual gates are pending where their Backlog tasks remain open.*
+
+### 2026-12-01 — Coral modeling plan review
+
+Root reviewed the retained entries. Local asset preservation, Blender persistence and laptop review are current policy. Saved art, lighting and cleanup milestones are actioned as recorded. Earlier branch and work-order instructions are superseded. The AQ-70.11 plan is actioned. Blender revisions and outstanding visual, geometry and performance gates are pending. Start with the left flowing torch using the [modeling plan](docs/coral-blender-modeling-plan.md).
+
+### 2026-12-01 — Backlog consolidation review
+
+*Root reviewed the retained entries. Local delivery, asset preservation and laptop-only review remain current policy. The modeling plan and user cleanup decisions are actioned. The torch revision and consolidated acceptance checks remain pending on their successor tasks.*
+
+### 2026-12-02 — First coral revisions
+
+Root reviewed the retained handoff entries. Local delivery, laptop-only review and packed Blender persistence are current policy. The torch and two Acropora revisions are actioned. Historical work orders are superseded by the current coral request. Remaining colony families, broader art, clearance and frame-time gates are pending. Resume at the left Montipora shelf in the [modeling plan](docs/coral-blender-modeling-plan.md).
+
+### 2026-12-02 — Montipora shelf review
+
+Root reviewed the retained entries. Local delivery, packed Blender persistence and laptop review are current policy. Both Montipora revisions are actioned. Earlier shelf work orders are superseded. Foreground tissue, mount visibility and the wider performance gate are pending. Resume with the orange Acan in [row 4](docs/coral-blender-modeling-plan.md).
+
+### 2026-12-02 — Foreground and soft coral review
+
+Root reviewed the retained entries. Local delivery, asset preservation, packed Blender persistence and laptop review remain current policy. Historical batch instructions are superseded. The twelve foreground and soft colony models, their mounts and matched laptop review are actioned. Whole-reef composition, frame-time acceptance and the independent Pocillopora source mismatch remain pending. [Model comparison](docs/asset-evidence/aq70-11/foreground-and-soft-corals-20261202/README.md).
+
+### 2026-12-02 — Live-rock base review
+
+Root reviewed the retained entries. Local delivery, laptop review and asset preservation are current policy. The foundation proportions, surface detail, four rubble placements and two affected mushroom mounts are actioned. Earlier work orders are superseded. Whole-reef art acceptance and fish appearance remain pending. [Comparison](docs/asset-evidence/aq70-13/live-rock-base-20261202/README.md).
+
+2026-12-03 resume review of the retained entries: the live-rock base and its laptop comparisons are actioned in `c036e49`. Prior work orders are superseded. Local delivery and art preservation remain current policy. User visual acceptance and the separate Pocillopora source checks remain pending.
+
+2026-12-03 Root review of retained entries for AQ-112. Local delivery and asset preservation are current policy. Prior implementation orders and Luna/high routing are superseded. Recorded art milestones are actioned. Visual acceptance and Pocillopora source checks remain pending.
+
+2026-12-03 continuation review. Sol medium routing and local laptop verification are current policy. Previous model work orders are superseded for this non-modeling pass. Recorded asset revisions are actioned. Delivery, interaction and telemetry verification remain pending on their respective tasks.
+
+
+### 2026-12-07 — Reef-Fresh Website Integration (Live Rock + Carved Eel Cave + 19 Corals + GPU Sway)
+*Startup/handoff review 2026-12-07: inspected retained `agent_scratch.md` entries (standing local-only, canonical asset preservation, `$0` budget, and Blender persistence rules—current policy; earlier AQ-104/105/89/108/15/106/109/94/91/70.11 checkpoints—actioned; remaining showcase rubric/promotion gates and the 2 pre-existing `reef-pocillopora-cauliflower-bush` custom-colony test failures—pending/untouched; user explicitly requested replacing the default website reef with `reef-fresh` arch live rock + 19 standalone corals + right-side eel cave).*
+- Built and baked watertight 2-manifold web-runtime live rock (`src/rendering/assets/reef-fresh/reef-fresh-liverock.glb`, `31,988` tris, `1` closed component, `0` boundary/non-manifold/inconsistent/duplicate/degenerate faces; packed Blender source `reef-fresh/blend/web_liverock_eel_cave.blend`) with a carved blind right-side sea cave tailored to `snowflake-moray-eel.glb`, plus baked porous rubble (`reef-fresh-rubble.glb`), and exported all 19 standalone corals (`src/rendering/assets/reef-fresh/corals/*.glb`, Draco + WebP, `30.89 MB` total, preserving `TEXCOORD_1` / `MotionUV` on all 11 movable species) via `reef-fresh/scripts/export_web_runtime.py`.
+- Added `src/rendering/scene/reef-fresh.ts` (wide `2.48×` / narrow `0.90×` framing, 5-mode `TEXCOORD_1` GPU vertex-shader coral sway, tight local-box collision bounds, sand contact footprints, and habitat anchors), `public/draco/*`, `resolveReefFreshMorayResidence` in `moray-residence.ts`, `coral_14_anemone_goniopora_rightfront` host anemone wiring in `anemone-host.ts`, and wired `reef-fresh` as the default layout in `aquarium.ts` (retaining `?reef=legacy` / `?reef=nsa` dev overrides and leaving `reef-fresh/blend/reef_master.blend`, `reef-fresh/exports/`, and canonical `src/rendering/assets/corals/` & `fish/` untouched).
+- Verified `npm run typecheck` (19 scripts), `npm run build`, `node scripts/check-reef-asset-manifests.mjs` (32 files), `npx vitest run src/rendering/scene/reef-fresh.test.ts src/rendering/scene/aquarium-lifecycle.test.ts src/rendering/scene/moray-residence.test.ts src/rendering/scene/anemone-host.test.ts` (`68/68` passing, including real-GLB `buildMeshCollider` + eel head clear / back-wall blocked assertions), and live browser renders at `1440×900` (overview + right-reef/eel-cave/clam/anemone close-up) and `402×874` (`0` console errors, `0` failed network requests, Pause/Zoom/Services verified). Left uncommitted on disk pending user review; do not deploy.
+- Added opt-in `?reefQuality=max` maximum-resolution tier (`reef-fresh/scripts/export_web_runtime_hq.py`, `public/reef-fresh-hq/`, `resolveReefFreshQuality` + `reefFreshAssetUrls` in `src/rendering/scene/reef-fresh.ts`, wired in `src/rendering/scene/aquarium.ts` for both dev and prod): `71,968`-tri strictly watertight `4096×4096` lossless PNG live rock, full high-res `2048×2048` PNG rubble, all 19 zero-decimation float32 + lossless PNG master corals (`224.96 MB` total, 0 bytes loaded unless `?reefQuality=max` is present, with automatic per-file fallback to standard), plus `2048×2048` VSM shadows, `512` caustics, `1024` aragonite sand textures, max GPU anisotropy, and DPR cap `2.0`. Verified via `npm run typecheck`, `reef-fresh.test.ts` (`4/4`, including real `buildMeshCollider` + eel cave check on the 72k-tri HQ rock), `aquarium-lifecycle.test.ts` (`53/53`), `npm run build`, `check-reef-asset-manifests.mjs`, and live `1440×900` browser check (`21/21` HQ HTTP 200 on `?reefQuality=max`, `0` HQ fetches on default `/`, `0` console errors).
+
+### 2026-12-07 — Photorealism, Overhead Lighting & Shadow Pass (`fresh_reef_visuals`)
+*Actioned on branch `fresh_reef_visuals` (branched from `fresh_reef` at `e7e1621`); local only, not pushed or deployed.*
+- **Fixed giant dark square overlay & FPS drop:** Traced the dark rectangle with a 32px stair-stepped corner to `pow(1.0 - abs(dot(N, V)), 2.6)` emitting `NaN` on facing coral polygons in `applyReefFreshVisualGrading`, which `UnrealBloomPass`'s 5-mip Gaussian pyramid expanded into an 85%-screen black block underneath the additive `RaymarchedShaftPass`. Removed `ReefBloomPass` (eliminating the extra 4× MSAA HalfFloat pass and 11 bloom passes per frame), made all GLSL `pow`/`normalize` calls strictly NaN-safe, and sized `RaymarchedShaftPass.depthTarget` to match half-res `shaftTarget`.
+- **Fixed true overhead lighting & real cast shadows:** Aimed the shadow-casting `keyLight` directly down onto the reef canopy (`(0.95, 9.2, 0.45) → (0.0, -2.0, -1.55)`), shifted fixture power to ~86% shadowed overhead key (`3.75` key / `0.62` royal-blue fill, `hemiLight = 0.34`, `rimLight = 0.28`, `PMREM reef = 0.34, sand = 0.12`), tightened `2048×2048` VSM shadows (`radius = 1.6, blurSamples = 5`, frustum `±6.2 × ±4.2`) to eliminate overhang light-bleed, gated coral fluorescence/subsurface rim by upward world normal (`rfSunUp`), and tightened `caustics.ts` `fixtureVisibility` (`smoothstep(0.14, 0.42, shadowedIrradiance)`) so caustics extinguish cleanly inside cast shadows under the central arch, Montipora overhang, corals, eel cave, and fish.
+- **Tightened vertical framing & luminous liquid ceiling:** Lowered `WATER_SURFACE_Y` (`4.4 → 2.85`), zoomed overview framing (`distance = 8.0, fov = 39°, targetY = -0.45`, wide reef scale `2.60`, desktop `halfWidth = 7.8`), extended `rear` backdrop height upward to eliminate the dark navy top bar, and added grazing wave-facet overhead refraction glints in `water-surface.ts` with a softer `2.15 m` rear waterline blend.
+- **Verification:** `npm run typecheck` (19 scripts), `node scripts/check-reef-asset-manifests.mjs`, `npm run build`, and `14/14` Vitest suites (`245/245` tests) passed. Live browser verified at `1440×900` (`?reefQuality=high` and default `/`) and `402×874` (`0` console errors, `0` failed requests, crisp overhead cast shadows, zero dark square artifact).
+
+### 2026-12-08 — Fish Edge Borders, Sculpted Chromis & Moray, Clownfish/Firefish Motion, Live Rock & God Rays (`fresh_reef_visuals`)
+*Actioned on branch `fresh_reef_visuals` (local only, not pushed or deployed).*
+- **Eliminated white pixely fish borders:** Tuned body sheen/clearcoat and injected `dFdx/dFdy(nonPerturbedNormal)` specular AA + grazing silhouette damping in `src/rendering/scene/fish-flex-material.ts`; restored full-resolution `RaymarchedShaftPass.depthTarget` + `2×2` conservative `min(depth)` sampling in `src/rendering/scene/light-shafts.ts`; lowered interior edge dilation core threshold (`min_core_dist=1.0`) and cleaned white alpha-border fringes across all 12 sculpted splat-fish overrides + `clownfish-copy.glb` (keeping `blue-tang.glb` & `zebrasoma_desjardinii-copy.glb` intact).
+- **Rebuilt poor models:** Created sculpted Blender 5.2.3 `blue-green-chromis.glb` (`15,732` tris) and procedural *Echidna nebulosa* forebody `snowflake-moray-eel.glb` (`8,620` tris, `1,457,832` B, `768×768` packed PNG PBR maps, saved `.blend` + updated `fish-scale.ts`, `budgets.ts`, `manifest.json`).
+- **Smoothed clownfish & firefish motion:** Slowed anemone symbiosis to a continuous `0.095 Hz` figure-8 loop (`habitat-anchor-interactions.ts`) with biomechanical yaw/banking + approach chord smoothing (`motion.ts`), split goby/firefish sand burrows (`>= 1.4 m` apart in `reef-fresh.ts`), and freed non-clownfish/non-goby anchored reef swimmers during `'swim'`.
+- **Lightened live rock & restored diagonal god rays:** Re-shaded live rock toward warm taupe-tan aragonite limestone with patchy orchid coralline (`build_liverock.py`), fixed `margin=16` UV bake gap filling across all 3 tiers (`standard`, `medium`, `high/max`), boosted rock/rubble caustics (`reef-fresh.ts`), and added diagonal upper-right-to-lower-left turquoise god rays (`light-shafts.ts`, `aquarium.ts`).
+- **Verification:** `npm run typecheck` (`19` scripts), `node scripts/check-reef-asset-manifests.mjs` (`32` files), `npm run build`, and `15/15` targeted Vitest suites (`162/162` tests) passed; `motion.test.ts` passed `62/63` (only pre-existing `648c91d` narrow-FOV left-sector failure at line 213). Live browser verified at `1440×900` (`?reefQuality=high` and default `/`) and `402×874` (`0` console errors, `0` failed requests).
+
+### 2026-12-08 — Wet/Fishy PBR Pass, Splat-Fish Geometry Cleanup & Dark-Room LED Water Surface (`fresh_reef_visuals`)
+*Actioned on branch `fresh_reef_visuals` (local only, not pushed or deployed).*
+- **Eliminated shiny plastic fish look (`fish-flex-material.ts`):** Fixed double-multiplied clearcoat roughness (`clearcoat` `0.09–0.14`, `clearcoatRoughness` `0.82–0.92`, `clearcoatNormalScale = 0.75`) so body scales/skin evaluate as soft wet mucus while eye corneas (`roughnessMap.g ≈ 0.035`) stay mirror-glossy.
+- **Upgraded all 12 sculpted splat-fish (`fish_head_sculpt_common.py`, `fish_from_reference_common.py`, `build-splat-fish-glbs.mjs`):** Pruned disconnected floating fin-tip islands (e.g., firefish & flasher wrasse), tucked flared opaque pectoral flaps closer to the flank, smoothed yellow watchman goby dorsal-root creases, replaced flat checker dimples with overlapping imbricated scales (scaled swimmers) or mottled wet mucus dermal pores (benthic/goby species), boosted fin-ray relief & membrane roughness (`0.56–0.68`), and synced all 13 overrides/manifests/inspections (`fish-scale.ts` extents updated for `banggai-cardinalfish` & `lyretail-anthias`).
+- **Upgraded Yellow Tang, Clownfish, Blue Tang, Sailfin Tang & Moray PBR (`scripts/upgrade-supplied-fish-pbr.py`, `build_snowflake_moray_eel.py`):** Added matched velvety *Zebrasoma* Normal + ORM maps to `candidate-real-tang.glb` (`1,538,224` B, `fish-turning.test.ts` hash updated); regenerated velvety wet-mucus Normal + ORM maps on `clownfish-copy.glb`; lifted flat ORM roughness to organic mucus-mottled `0.42–0.54` on `zebrasoma_desjardinii-copy.glb` & `blue-tang.glb` (preserving their meshes & normals); upgraded `snowflake-moray-eel.glb` (`1,352,128` B, `768×768` BaseColor + `512×512` Normal/ORM, updated `budgets.ts` & `manifest.json`).
+- **Fixed water surface regression (`water-surface.ts`, `light-shafts.ts`, `aquarium.ts`):** Removed outdoor swimming-pool daylight whitewash, darkened outside-the-tank ceiling inside Snell's window with discrete overhead reef LED fixture clusters + crisp capillary glints, restored vibrant zero-cost static coral TIR reflections from `uRadianceProbe` over deep sapphire-cobalt troughs, matched upper rear backdrop `cTop`, and stopped `RaymarchedShaftPass` marching at the water surface plane so `?reefQuality=high` no longer washes out the water ceiling.
+- **Verification:** `npm run typecheck` (`19` scripts), `node scripts/check-reef-asset-manifests.mjs` (`32` files), `npm run build`, and `18/18` targeted Vitest suites (`183/183` tests, including `water-surface`, `water-radiance-probe`, `surface-waves`, `light-shafts`, `fish-flex-material`, `fish-turning`, `fish-scale`, `budgets`, `splat-fish-contract`, `chromis-contour`, `aquarium-lifecycle`) passed. Live browser verified at `1440×900` (`?reefQuality=high` and default `/`, `38 FPS`) and `402×874` (`60 FPS`) with `0` console errors and `0` failed requests.
+
+### 2026-12-09 — Local Max screenshot
+
+Root startup review: the recorded implementation and verification steps in the December 7–8 entries are actioned. Local delivery, asset preservation, laptop capture and Blender persistence remain current policy. Older execution orders are superseded and open acceptance work remains pending. Captured the local 1440×900 Max overview for the user after all 21 HQ reef GLBs returned HTTP 200.
+
+### 2026-12-11 — AQ-119 startup review
+
+Root reviewed the retained entries. Local laptop review, preserving supplied work and packed Blender persistence remain current policy. Earlier branch and work-order instructions are superseded. Recorded reef, lighting, fish and capture milestones are actioned. Open visual and performance criteria remain pending. The current request covers the neon_investigations label, with AQ-119 pending review of the five saved revisions and both Yellow Tangs.
+
+Root review 2026-12-11. AQ-119 is actioned. Four rebuilt pelvic tips and five fin texture corrections are packed and synced. The proof Yellow Tang remains selected with softer scale relief. The 106 focused checks, build, typecheck, link and Pause review passed. Four full-suite failures reproduced separately at 7106dcd. Two concern the legacy Pocillopora source and two use stale Blue Tang and clownfish hashes. Six other fin UV corrections remain pending.
+
+Root resume review 2026-12-11. Prior dispositions stand. AQ-120 is actioned. The six additional packed exports changed only fin texture coordinates in the runtime files. All 12 pectoral checks and both refreshed route checks pass. Full-tank visual and performance review remain pending.
+
+Root review 2026-12-11. AQ-121 is actioned. The packed Pocillopora source and registry agree. The existing runtime coral is byte-identical. All four previously failing checks now pass.
+
+### 2026-12-11 — Reference and backlog review
+
+Root reviewed the retained entries. Recorded model, lighting and export work is actioned. Local delivery, preservation of supplied assets and packed Blender persistence remain current policy. Historical work orders are superseded. Matching the reference and reviewing the open backlog are pending.
+
+Root review 2026-12-11. The reference comparison and open queue audit are actioned. AQ-39, AQ-43, AQ-74, AQ-103 and AQ-109 passed. AQ-59, AQ-110 and AQ-111 are superseded. Current rock checks remain on AQ-70.13. The active queue retains 43 items, including performance, articulated clearance and species reviews. Local delivery and model preservation remain current policy.
+
+### 2026-12-11 — Coral expansion review
+
+Root reviewed the retained entries. Prior verified fixes are actioned, historical sequencing is superseded and packed source, local delivery and fish interaction policies remain current. Separate high-detail coral artwork, mounting and performance checks are pending.
+
+Root resume review 2026-12-12. Prior dispositions stand. Standalone art and mounting are actioned. Max now takes priority for showcase quality. Delivery measurements and regression checks remain pending.
+
+Root review 2026-12-12. AQ-122 is actioned. Four packed standalone colonies passed render, registry and rock-contact checks before the final desktop and phone review. The placement and five-link interaction checks passed.
+
+Root review 2026-12-12. AQ-123 is actioned. Max-first review is current policy. Hardware validation on the 24 GB M3 Air and improved frame delivery are pending under AQ-70.3 and AQ-76.
+
+Root review 2026-12-12. Earlier accepted artwork and budget changes are actioned. Max-first quality and native asset preservation are current policy. Frame cost and M3 Air verification are pending on the new performance workstream.
+
+Root review 2026-12-12. AQ-124 is actioned on perf/reef-rendering. Repeated Max frames submit 1,329,078 fewer triangles with identical matched images. All 1,141 tests passed. Profiling the remaining main render, reflection and shadow costs is pending.
+
+2026-12-12 Root review of all retained entries. Local delivery, laptop review and asset preservation remain current policy. Earlier work orders are superseded. Recorded model and Reef Fresh integration milestones are actioned. Visual acceptance and unresolved Backlog checks remain pending. Reviewed the linked aquarium_redux renders and source for advice only.
+
+Root review 2026-12-12. AQ-125 actioned. Two 36-direction bakes matched byte for byte. Max and Standard loaded cleanly with brighter crowns and shaded mounts. Typecheck and 75 focused tests passed.
+
+Root review 2026-12-12. AQ-126 actioned. Reused the bundled CC0 Coral Ground 02 channels on live rock and rubble. Max and Standard rendered cleanly with intact arch and eel geometry. Typecheck and 67 focused tests passed.
+
+Root review 2026-12-12. AQ-127 actioned. Rebaked the assembled reef after correcting inward tube winding and coupling cap motion. Both tiers rendered cleanly. Typecheck and 21 checks passed including real Max ring radii and stopped sway.
+
+Root review 2026-12-12. AQ-128 actioned. Four fans share one obstacle. Six patches passed rock-contact checks. Max and Standard spawned all five fish with the updated bake. Typecheck, 120 focused tests and a 14-test recheck passed.
+
+Root resume review 2026-12-12. All retained entries reviewed. Earlier dispositions stand. Local Max-first review and native asset preservation are current policy. AQ-125 through AQ-128 are actioned. Lighting, fish depth, rock color and hardware profiling are pending.
+
+Root review 2026-12-12. AQ-129 actioned. Max shows broader light pools and filtered shadows. Standard browser frames matched exactly during Pause and reduced motion and changed on Resume. Both dialogs opened. Typecheck and 119 tests passed.
+
+Root review 2026-12-12. AQ-130 actioned. All species share 0.12 visible units per inch with original navigation margins and the moray head fixed at its cave. Max showed 13 fish and five links in the temporary school configuration. Standard links, Pause and dialogs worked. Typecheck, 217 focused tests and 162 checks after refining school spacing passed.
+
+Root review 2026-12-12. AQ-130 scale follow-up actioned. Historical and current tang collision checks passed. The modular shelter hides the cut rear of the eel. All 1,155 tests passed.
+
+Root review 2026-12-12. AQ-131 actioned. Rock and rubble retain textured relief with localized coralline patches. Arch sample changed from RGB (3, 10, 22) to (43, 33, 23) in Max and measured (44, 33, 23) in Standard. The sampled tang and sand were unchanged. All 1,155 tests, typecheck, build and Max browser controls passed.
+
+Root resume review 2026-12-12. Reviewed retained entries. AQ-125 through AQ-131 are actioned, prior sequencing is superseded, Max-first visual quality, laptop-only verification and source preservation remain current policy. Frame profiling and native M3 Air checks are pending.
+
+Root review 2026-12-12. Reviewed all retained entries again at resume. Earlier dispositions stand. Laptop-only checks, Max-first review and preserving native sources remain current policy. AQ-132 actioned. Max submits 666,037 fewer main triangles at the default wide camera. Matched reef images passed at 1× and 2×. Typecheck, build and 1,161 tests passed. Frame budget and native M3 Air verification are pending under AQ-70.3 and AQ-76.
+
+Root review 2026-12-12. AQ-133 actioned. Reviewed the incoming November 22 through 29 notes from main as historical evidence. Their prior dispositions stand. The December Reef Fresh visual and model decisions supersede earlier conflicting presentation choices. The four original main sources are packed, verified _bak.blend copies. All 1,169 tests passed, and the current reef images matched the pre-merge frames. Laptop-only review and source preservation remain current policy.

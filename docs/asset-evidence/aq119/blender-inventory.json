@@ -1,0 +1,1128 @@
+{
+  "revision": "7106dcd",
+  "blender": "5.2.3 LTS",
+  "sources": [
+    {
+      "source": "public/test-assets/procedural-coral-rock.blend",
+      "meshes": 4,
+      "vertices": 731,
+      "triangles": 1412,
+      "bones": 0,
+      "actions": [],
+      "packed": 1,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_01_Acropora_Staghorn_Left.blend",
+      "meshes": 1,
+      "vertices": 142694,
+      "triangles": 268604,
+      "bones": 0,
+      "actions": [],
+      "packed": 0,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_02_Acropora_FarLeft_Rose.blend",
+      "meshes": 1,
+      "vertices": 104808,
+      "triangles": 197652,
+      "bones": 0,
+      "actions": [],
+      "packed": 0,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_03_Montipora_Plate_Left.blend",
+      "meshes": 1,
+      "vertices": 7170,
+      "triangles": 14336,
+      "bones": 0,
+      "actions": [],
+      "packed": 2,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_04_Torch_Euphyllia_Left.blend",
+      "meshes": 1,
+      "vertices": 192282,
+      "triangles": 374480,
+      "bones": 0,
+      "actions": [],
+      "packed": 0,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_05_Hammer_LPS_LeftFront.blend",
+      "meshes": 1,
+      "vertices": 81814,
+      "triangles": 163584,
+      "bones": 0,
+      "actions": [],
+      "packed": 2,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_06_Acanthastrea_Cluster.blend",
+      "meshes": 1,
+      "vertices": 57134,
+      "triangles": 114240,
+      "bones": 0,
+      "actions": [],
+      "packed": 2,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_07_Acropora_SmallGreen_LeftMid.blend",
+      "meshes": 1,
+      "vertices": 32816,
+      "triangles": 60048,
+      "bones": 0,
+      "actions": [],
+      "packed": 0,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_08_Zoanthids_UpperLeft.blend",
+      "meshes": 1,
+      "vertices": 33212,
+      "triangles": 52624,
+      "bones": 0,
+      "actions": [],
+      "packed": 0,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_09_Zoanthids_LeftArchShoulder.blend",
+      "meshes": 1,
+      "vertices": 24187,
+      "triangles": 38324,
+      "bones": 0,
+      "actions": [],
+      "packed": 0,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_10_SmallBranching_BackLeftArch.blend",
+      "meshes": 1,
+      "vertices": 32582,
+      "triangles": 62636,
+      "bones": 0,
+      "actions": [],
+      "packed": 0,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_11_Zoanthids_ArchCrest.blend",
+      "meshes": 1,
+      "vertices": 48374,
+      "triangles": 76648,
+      "bones": 0,
+      "actions": [],
+      "packed": 0,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_12_Acropora_Purple_MidRight.blend",
+      "meshes": 1,
+      "vertices": 53734,
+      "triangles": 100280,
+      "bones": 0,
+      "actions": [],
+      "packed": 0,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_13_Green_Cushion_RightMid.blend",
+      "meshes": 1,
+      "vertices": 71558,
+      "triangles": 105912,
+      "bones": 0,
+      "actions": [],
+      "packed": 2,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_14_Anemone_Goniopora_RightFront.blend",
+      "meshes": 1,
+      "vertices": 203542,
+      "triangles": 396080,
+      "bones": 0,
+      "actions": [],
+      "packed": 0,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_15_Acropora_Bush_RightTop.blend",
+      "meshes": 1,
+      "vertices": 133556,
+      "triangles": 249544,
+      "bones": 0,
+      "actions": [],
+      "packed": 0,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_16_Zoanthids_RightLow.blend",
+      "meshes": 1,
+      "vertices": 41515,
+      "triangles": 65780,
+      "bones": 0,
+      "actions": [],
+      "packed": 0,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_17_Tridacna_Clam_RightFront.blend",
+      "meshes": 1,
+      "vertices": 112416,
+      "triangles": 224602,
+      "bones": 0,
+      "actions": [],
+      "packed": 4,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_18_Acropora_FarRight_Violet.blend",
+      "meshes": 1,
+      "vertices": 85518,
+      "triangles": 161448,
+      "bones": 0,
+      "actions": [],
+      "packed": 0,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/corals/Coral_19_Zoanthids_FarLeftMid.blend",
+      "meshes": 1,
+      "vertices": 11552,
+      "triangles": 18304,
+      "bones": 0,
+      "actions": [],
+      "packed": 0,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/reef_master 2.blend",
+      "meshes": 23,
+      "vertices": 1632566,
+      "triangles": 3067914,
+      "bones": 0,
+      "actions": [],
+      "packed": 9,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/reef_master.blend",
+      "meshes": 23,
+      "vertices": 1667538,
+      "triangles": 3138786,
+      "bones": 0,
+      "actions": [],
+      "packed": 15,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "reef-fresh/blend/web_liverock_eel_cave.blend",
+      "meshes": 4,
+      "vertices": 193511,
+      "triangles": 386986,
+      "bones": 0,
+      "actions": [],
+      "packed": 8,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/corals/blend/coral-anemone-bta.blend",
+      "meshes": 2,
+      "vertices": 19850,
+      "triangles": 38976,
+      "bones": 0,
+      "actions": [],
+      "packed": 7,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/corals/blend/coral-brain-diploria.blend",
+      "meshes": 4,
+      "vertices": 37091,
+      "triangles": 73976,
+      "bones": 0,
+      "actions": [],
+      "packed": 4,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/corals/blend/live-rock-island-left.blend",
+      "meshes": 2,
+      "vertices": 14433,
+      "triangles": 28668,
+      "bones": 0,
+      "actions": [],
+      "packed": 15,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/corals/blend/live-rock-island-right.blend",
+      "meshes": 3,
+      "vertices": 26721,
+      "triangles": 53240,
+      "bones": 0,
+      "actions": [],
+      "packed": 18,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/corals/blend/reef-full-model.blend",
+      "meshes": 40,
+      "vertices": 466574,
+      "triangles": 706210,
+      "bones": 0,
+      "actions": [],
+      "packed": 41,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/corals/blend/reef-rock-layout.blend",
+      "meshes": 40,
+      "vertices": 466574,
+      "triangles": 706210,
+      "bones": 0,
+      "actions": [],
+      "packed": 53,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/Desjardini Sailfin Tang.blend",
+      "meshes": 3,
+      "vertices": 2868,
+      "triangles": 4852,
+      "bones": 11,
+      "actions": [
+        "Take 001"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/banggai-cardinalfish.blend",
+      "meshes": 1,
+      "vertices": 3631,
+      "triangles": 6911,
+      "bones": 8,
+      "actions": [
+        "banggai_banner_hover_swim"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/blue-green-chromis.blend",
+      "meshes": 1,
+      "vertices": 7870,
+      "triangles": 15732,
+      "bones": 8,
+      "actions": [
+        "chromis_subcarangiform_swim"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/blue-tang.blend",
+      "meshes": 2,
+      "vertices": 6910,
+      "triangles": 12960,
+      "bones": 8,
+      "actions": [
+        "blue_tang_labriform_swim"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/blue_crab.blend",
+      "meshes": 1,
+      "vertices": 2277,
+      "triangles": 2904,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/copperband-butterflyfish.blend",
+      "meshes": 1,
+      "vertices": 5304,
+      "triangles": 10281,
+      "bones": 8,
+      "actions": [
+        "copperband_butterflyfish_glide_swim"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/desjardins-sailfin-tang.blend",
+      "meshes": 1,
+      "vertices": 6598,
+      "triangles": 13184,
+      "bones": 8,
+      "actions": [
+        "zebrasoma_labriform_swim"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/firefish.blend",
+      "meshes": 1,
+      "vertices": 4302,
+      "triangles": 8259,
+      "bones": 8,
+      "actions": [
+        "firefish_hover_dart_swim"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/flame-angelfish.blend",
+      "meshes": 1,
+      "vertices": 5961,
+      "triangles": 11628,
+      "bones": 8,
+      "actions": [
+        "flame_angelfish_reef_swim"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/invertebrate-banded-trochus-snail.blend",
+      "meshes": 1,
+      "vertices": 4236,
+      "triangles": 8268,
+      "bones": 9,
+      "actions": [
+        "trochus_snail_glide"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/invertebrate-emerald-mithrax-crab.blend",
+      "meshes": 1,
+      "vertices": 2274,
+      "triangles": 4192,
+      "bones": 13,
+      "actions": [
+        "emerald_crab_forage"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/invertebrate-scarlet-reef-hermit-crab.blend",
+      "meshes": 1,
+      "vertices": 3636,
+      "triangles": 7104,
+      "bones": 12,
+      "actions": [
+        "hermit_crab_scurry"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/invertebrate-scarlet-skunk-cleaner-shrimp.blend",
+      "meshes": 1,
+      "vertices": 2054,
+      "triangles": 3880,
+      "bones": 13,
+      "actions": [
+        "cleaner_shrimp_rock"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/lyretail-anthias.blend",
+      "meshes": 1,
+      "vertices": 5009,
+      "triangles": 9701,
+      "bones": 8,
+      "actions": [
+        "lyretail_anthias_school_swim"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/mandarin-dragonet.blend",
+      "meshes": 1,
+      "vertices": 4759,
+      "triangles": 9230,
+      "bones": 8,
+      "actions": [
+        "mandarin_dragonet_hover_swim"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/mccoskers-flasher-wrasse.blend",
+      "meshes": 1,
+      "vertices": 4967,
+      "triangles": 9555,
+      "bones": 8,
+      "actions": [
+        "mccoskers_flasher_wrasse_swim"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/ocellaris-clownfish.blend",
+      "meshes": 1,
+      "vertices": 6296,
+      "triangles": 12580,
+      "bones": 8,
+      "actions": [
+        "clownfish_subcarangiform_swim"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-acanthastrea-lordhowensis.blend",
+      "meshes": 1,
+      "vertices": 10242,
+      "triangles": 20480,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-acropora-antler.blend",
+      "meshes": 2,
+      "vertices": 198263,
+      "triangles": 381553,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-acropora-corymbose.blend",
+      "meshes": 2,
+      "vertices": 240570,
+      "triangles": 460943,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-acropora-staghorn-thicket.blend",
+      "meshes": 1,
+      "vertices": 10606,
+      "triangles": 19648,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-acropora-tabular-plate.blend",
+      "meshes": 2,
+      "vertices": 217638,
+      "triangles": 419051,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-acropora-violet-millepora.blend",
+      "meshes": 1,
+      "vertices": 13546,
+      "triangles": 25096,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-anemone-rose-bta.blend",
+      "meshes": 1,
+      "vertices": 13308,
+      "triangles": 26192,
+      "bones": 0,
+      "actions": [],
+      "packed": 6,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-anemone-sunburst-bta.blend",
+      "meshes": 1,
+      "vertices": 13780,
+      "triangles": 27120,
+      "bones": 0,
+      "actions": [],
+      "packed": 6,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-brain-fleshy-lobophyllia.blend",
+      "meshes": 2,
+      "vertices": 73444,
+      "triangles": 146880,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-brain-meandroid-diploria.blend",
+      "meshes": 2,
+      "vertices": 73444,
+      "triangles": 146880,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-center-arch.blend",
+      "meshes": 1,
+      "vertices": 9282,
+      "triangles": 18560,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-euphyllia-anchor-hammer.blend",
+      "meshes": 1,
+      "vertices": 13645,
+      "triangles": 25796,
+      "bones": 0,
+      "actions": [],
+      "packed": 6,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-euphyllia-branching-frogspawn.blend",
+      "meshes": 1,
+      "vertices": 13123,
+      "triangles": 24822,
+      "bones": 0,
+      "actions": [],
+      "packed": 6,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-euphyllia-flowing-torch.blend",
+      "meshes": 1,
+      "vertices": 14693,
+      "triangles": 28376,
+      "bones": 0,
+      "actions": [],
+      "packed": 6,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-euphyllia-gold-torch.blend",
+      "meshes": 1,
+      "vertices": 13104,
+      "triangles": 25604,
+      "bones": 0,
+      "actions": [],
+      "packed": 6,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-favia-war-coral.blend",
+      "meshes": 1,
+      "vertices": 10242,
+      "triangles": 20480,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-goniopora-flowerpot-lps.blend",
+      "meshes": 1,
+      "vertices": 14098,
+      "triangles": 27728,
+      "bones": 0,
+      "actions": [],
+      "packed": 6,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-montipora-sunset-shelf.blend",
+      "meshes": 1,
+      "vertices": 7476,
+      "triangles": 14236,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-montipora-tier-shelf.blend",
+      "meshes": 2,
+      "vertices": 265456,
+      "triangles": 526993,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-montipora-undata-cap.blend",
+      "meshes": 1,
+      "vertices": 7948,
+      "triangles": 15120,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-montipora-whorled-plate.blend",
+      "meshes": 2,
+      "vertices": 251714,
+      "triangles": 498978,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-nsa-bommie-mound.blend",
+      "meshes": 1,
+      "vertices": 7305,
+      "triangles": 14606,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-nsa-cantilever-shelf.blend",
+      "meshes": 1,
+      "vertices": 5764,
+      "triangles": 11524,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-nsa-cave-buttress.blend",
+      "meshes": 1,
+      "vertices": 9731,
+      "triangles": 19458,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-nsa-encrusting-ledge.blend",
+      "meshes": 1,
+      "vertices": 5284,
+      "triangles": 10564,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-nsa-high-arch-span.blend",
+      "meshes": 1,
+      "vertices": 9291,
+      "triangles": 18578,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-nsa-pinnacle-spire.blend",
+      "meshes": 1,
+      "vertices": 7265,
+      "triangles": 14526,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-nsa-rubble-talus.blend",
+      "meshes": 1,
+      "vertices": 3607,
+      "triangles": 7210,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-pocillopora-cauliflower-bush.blend",
+      "meshes": 1,
+      "vertices": 3522,
+      "triangles": 6720,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-ricordea-florida.blend",
+      "meshes": 1,
+      "vertices": 14984,
+      "triangles": 28416,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-seriatopora-pink-birdsnest.blend",
+      "meshes": 1,
+      "vertices": 9912,
+      "triangles": 18600,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-sinularia-finger-leather.blend",
+      "meshes": 1,
+      "vertices": 4898,
+      "triangles": 9536,
+      "bones": 0,
+      "actions": [],
+      "packed": 6,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-stylophora-magenta-club.blend",
+      "meshes": 1,
+      "vertices": 8580,
+      "triangles": 16184,
+      "bones": 0,
+      "actions": [],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-xenia-pulsing-plume.blend",
+      "meshes": 1,
+      "vertices": 18468,
+      "triangles": 23020,
+      "bones": 0,
+      "actions": [],
+      "packed": 6,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-zoanthid-colonial-mat.blend",
+      "meshes": 1,
+      "vertices": 16100,
+      "triangles": 28452,
+      "bones": 0,
+      "actions": [],
+      "packed": 6,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/reef-zoanthid-palythoa-cluster.blend",
+      "meshes": 1,
+      "vertices": 15384,
+      "triangles": 27812,
+      "bones": 0,
+      "actions": [],
+      "packed": 6,
+      "external": [],
+      "missing": [],
+      "missingLibraries": []
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/royal-gramma.blend",
+      "meshes": 1,
+      "vertices": 5338,
+      "triangles": 10363,
+      "bones": 8,
+      "actions": [
+        "royal_gramma_subcarangiform_swim"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/six-line-wrasse.blend",
+      "meshes": 1,
+      "vertices": 6190,
+      "triangles": 12074,
+      "bones": 8,
+      "actions": [
+        "six_line_wrasse_labriform_swim"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/snowflake-moray-eel.blend",
+      "meshes": 1,
+      "vertices": 6448,
+      "triangles": 12780,
+      "bones": 5,
+      "actions": [
+        "crevice_idle"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/tailspot-blenny.blend",
+      "meshes": 1,
+      "vertices": 5699,
+      "triangles": 11047,
+      "bones": 8,
+      "actions": [
+        "tailspot_blenny_sinuate_swim"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/yellow-tang.blend",
+      "meshes": 1,
+      "vertices": 6404,
+      "triangles": 12800,
+      "bones": 8,
+      "actions": [
+        "yellow_tang_labriform_swim"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    },
+    {
+      "source": "src/rendering/assets/splat-fish/blend/yellow-watchman-goby.blend",
+      "meshes": 1,
+      "vertices": 5336,
+      "triangles": 10322,
+      "bones": 8,
+      "actions": [
+        "watchman_goby_benthic_swim"
+      ],
+      "packed": 3,
+      "external": [],
+      "missing": [],
+      "missingLibraries": [],
+      "unweighted": 0
+    }
+  ]
+}

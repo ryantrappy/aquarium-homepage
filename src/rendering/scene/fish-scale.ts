@@ -6,7 +6,11 @@
 // total-length reference is recorded separately below.
 
 /** World units (three.js scene units) per real-world inch of fish length. */
-export const TANK_UNITS_PER_INCH = .16
+export const TANK_UNITS_PER_INCH = .12
+
+// Keep the original maneuvering room and authored cave measurements when
+// resizing the visible animals. A presentation change must not tighten routes.
+export const HABITAT_UNITS_PER_INCH = .16
 
 /** Render length in inches, mirrored from the "Render length" column of docs/fish-scale-reference.md. */
 export const FISH_RENDER_LENGTH_INCHES: Readonly<Record<string, number>> = Object.freeze({
@@ -40,8 +44,8 @@ export const FISH_BIOLOGICAL_REFERENCE_LENGTH_INCHES: Readonly<Record<string, nu
 
 /** Measured bind-space bounds for the supplied partial moray forebody GLB. */
 export const SNOWFLAKE_MORAY_FOREBODY_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.1151658296585083, y: -0.1228799968957901, z: 0 }),
-  max: Object.freeze({ x: 0.10846620053052902, y: 0.21449047327041626, z: 2.0055999755859375 }),
+  min: Object.freeze({ x: -0.07237204909324646, y: -0.08050145953893661, z: 6.726076549057325e-7 }),
+  max: Object.freeze({ x: 0.07339812070131302, y: 0.1266402304172516, z: 2.0055999755859375 }),
 })
 
 /** Rest-space joint position from the supplied probe → body_mid → neck → head chain. */
@@ -57,7 +61,7 @@ export const MODEL_SWIM_AXIS_LENGTH: Readonly<Record<string, number>> = Object.f
   'yellow-tang': 1.985423, // src/rendering/proof/candidate-real-tang.glb, z -0.999266 … 0.986158
   'blue-tang': 2, // src/rendering/assets/splat-fish/blue-tang.glb, z -1 … 1
   'royal-gramma': 2, // src/rendering/assets/splat-fish/royal-gramma.glb, z -1 … 1
-  'banggai-cardinalfish': 2, // src/rendering/assets/splat-fish/banggai-cardinalfish.glb, z -1 … 1
+  'banggai-cardinalfish': 1.999464, // src/rendering/assets/splat-fish/banggai-cardinalfish.glb, z -0.999464 … 1
   'mandarin-dragonet': 2, // src/rendering/assets/splat-fish/mandarin-dragonet.glb, z -1 … 1
   'blue-green-chromis': 2, // src/rendering/assets/splat-fish/blue-green-chromis.glb, z -1 … 1
   firefish: 2, // src/rendering/assets/splat-fish/firefish.glb, z -1 … 1
@@ -65,7 +69,7 @@ export const MODEL_SWIM_AXIS_LENGTH: Readonly<Record<string, number>> = Object.f
   'tailspot-blenny': 2, // src/rendering/assets/splat-fish/tailspot-blenny.glb, z -1 … 1
   'six-line-wrasse': 2, // src/rendering/assets/splat-fish/six-line-wrasse.glb, z -1 … 1
   'mccoskers-flasher-wrasse': 2, // src/rendering/assets/splat-fish/mccoskers-flasher-wrasse.glb, z -1 … 1
-  'lyretail-anthias': 2, // src/rendering/assets/splat-fish/lyretail-anthias.glb, z -1 … 1
+  'lyretail-anthias': 1.99474, // src/rendering/assets/splat-fish/lyretail-anthias.glb, z -0.99474 … 1
   'flame-angelfish': 2, // src/rendering/assets/splat-fish/flame-angelfish.glb, z -1 … 1
   'copperband-butterflyfish': 2, // src/rendering/assets/splat-fish/copperband-butterflyfish.glb, z -1 … 1
   'desjardins-sailfin-tang': 1.985423, // src/rendering/assets/fish/download_testing_copies/zebrasoma_desjardinii-copy.glb, z -0.999266 … 0.986158
@@ -113,6 +117,11 @@ export function fishRenderLength(speciesId: string): number {
   return (FISH_RENDER_LENGTH_INCHES[speciesId] ?? FALLBACK_LENGTH_INCHES) * TANK_UNITS_PER_INCH
 }
 
+function fishClearanceLength(speciesId: string): number {
+  return (FISH_RENDER_LENGTH_INCHES[speciesId] ?? FALLBACK_LENGTH_INCHES)
+    * Math.max(HABITAT_UNITS_PER_INCH, TANK_UNITS_PER_INCH)
+}
+
 /** Uniform scale for a GLB model so its swim-axis extent equals the target length. */
 export function fishModelScale(speciesId: string): number {
   const measured = MODEL_SWIM_AXIS_LENGTH[speciesId]
@@ -129,7 +138,7 @@ export function fishSpriteScale(speciesId: string): number {
 /** Collision radius never smaller than the pre-AQ-60 envelope, and always covering half the body length. */
 export const MIN_FISH_CLEARANCE = .5
 export function fishClearanceRadius(speciesId: string): number {
-  return Math.max(MIN_FISH_CLEARANCE, fishRenderLength(speciesId) / 2 + .05)
+  return Math.max(MIN_FISH_CLEARANCE, fishClearanceLength(speciesId) / 2 + .05)
 }
 
 /**
@@ -137,10 +146,10 @@ export function fishClearanceRadius(speciesId: string): number {
  *
  * This is deliberately NOT `fishClearanceRadius`: clearance is the legacy
  * habitat-obstacle envelope (>= 0.5) and must stay that way for rocks and
- * tank walls, while two fish only need each other's actual body radius plus
+ * tank walls, while two fish only need each other's navigation radius plus
  * a small buffer. The radius is species-proportional: the body half-width
- * estimate is 15% of the rendered nose-to-tail length, clamped into the
- * AQ-85 body-radius envelope [0.04, 0.08] so the largest species (blue tang,
+ * estimate is 15% of the clearance length, clamped into the
+ * AQ-85 body-radius envelope [0.04, 0.08] so a large species (blue tang,
  * 1.44 units long, raw 0.216) cannot reintroduce an oversized separation
  * bubble, and the smallest species stay above the 0.04 floor. Resulting
  * pairwise minimum separations (two radii + the 0.06 AQ-85 buffer) run
@@ -152,6 +161,6 @@ export const MAX_FISH_BODY_RADIUS_M = .08
 export const ANCHOR_APPROACH_MARGIN_M = 0.03
 export const FISH_BODY_RADIUS_LENGTH_FRACTION = .15
 export function fishBodyRadiusM(speciesId: string): number {
-  const raw = fishRenderLength(speciesId) * FISH_BODY_RADIUS_LENGTH_FRACTION
+  const raw = fishClearanceLength(speciesId) * FISH_BODY_RADIUS_LENGTH_FRACTION
   return Math.min(MAX_FISH_BODY_RADIUS_M, Math.max(MIN_FISH_BODY_RADIUS_M, raw))
 }

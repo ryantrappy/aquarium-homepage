@@ -1,0 +1,28 @@
+{
+  "title": "Coral Ground 02",
+  "creator": "Rob Tuytel",
+  "source": "https://polyhaven.com/a/coral_ground_02",
+  "license": "CC0 1.0",
+  "licenseSource": "https://polyhaven.com/license",
+  "path": "src/rendering/assets/corals/textures/coral-ground-detail.jpg",
+  "sha256": "cebd8eefe463ae70cdca8662f6b8021fb5abf072a05baf69d4ec8d61edde4146",
+  "bytes": 298971,
+  "channels": {
+    "r": {
+      "map": "Diffuse",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coral_ground_02/coral_ground_02_diff_1k.jpg",
+      "sha256": "83b51ff02b9b3b45a1eeb5676ab406b77e31c172e029e1e3e4280640fe197656"
+    },
+    "g": {
+      "map": "AO",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coral_ground_02/coral_ground_02_ao_1k.jpg",
+      "sha256": "0f1d09132cb416a8ecc1f7636698e40522ca53942f37517d3d5c8365f925921f"
+    },
+    "b": {
+      "map": "Displacement",
+      "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/coral_ground_02/coral_ground_02_disp_1k.jpg",
+      "sha256": "e29fefccce89a8ef41193983b2079b3a407a06b2b110aca7a71c441aaa919a7e"
+    }
+  },
+  "derivation": "Converted the 1K diffuse to grayscale and packed the three channels into a 4:4:4 JPEG data texture. No color-space conversion is applied at render time."
+}

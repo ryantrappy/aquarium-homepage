@@ -3,9 +3,9 @@ id: AQ-103
 title: Replace noisy water-surface shading with bounded interface optics
 status: Done
 assignee:
-  - '@junie'
+  - '@root'
 created_date: '2026-11-13 05:41'
-updated_date: '2026-11-27 23:32'
+updated_date: '2026-12-12 04:44'
 labels:
   - rendering
   - optics
@@ -14,10 +14,10 @@ references:
   - src/rendering/scene/aquarium.ts
   - src/rendering/scene/surface-waves.ts
   - src/rendering/scene/glass-enclosure.ts
+  - docs/asset-evidence/aq70-13/reference-20261211/README.md
 documentation:
   - docs/requirements.md
   - docs/rendering.md
-  - docs/asset-evidence/aq103/root-review-20261115/README.md
 type: bug
 ordinal: 140000
 ---
@@ -62,6 +62,8 @@ Root expands radiance-source iteration after two rejected native proxy trials: c
 Next iteration: share the existing enclosure frontClip with both the front-meniscus color tint and alpha contribution; add source-contract assertions for the front boundary, then verify the red/green water-surface regression.
 
 Root follow-up: stabilize the clipped front meniscus on both sides of its center, blend into transmission only after the water-to-air critical angle, and temper overly saturated rear reflection in the laptop overview. Review deterministic native overview and actual shader compile.
+
+Root will review the current reef in an isolated local browser. Verify the remaining acceptance checks against captured frames and tests, retaining any unsupported claim as pending.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -93,7 +95,9 @@ Latest user steering: discontinue phone checks and assume phone behavior; priori
 
 Root verified the 1440×900 DPR 1 overview at seed 2026/time 1.25. Tempering captured coral saturation affected the upper reflected strip (mean RGB absolute differences 1.11/0.45/1.52 out of 255 in the interior upper 100 px vs <0.001 below y=120 in the sampled center). The shader now ramps in fixture transmission from the water-to-air critical cosine and evaluates the signed meniscus distance by multiplication before clipping. Browser ready, no failed assets or warnings/errors. Capture docs/asset-evidence/aq103/critical-angle-review/laptop.png includes unrelated concurrent sand/glass work. The overview does not expose the front meniscus or transmission window, so the remaining AC2/3 art gates stay open.
 
-Root 2026-11-27 re-verified the current production shader, probe, glass and waves with pinned source hashes. Native 1440×900 overview confirms bounded facets and reflection. The actual water and glass diagnostic shows the bounded front meniscus, with a controlled key reversal reducing display luma from 102.894 to 10.017 in the same region. All 91 focused tests and the preceding same-source 1,100-test, typecheck and production build checks passed.
+A temporary camera-only override to targetY 1.2 revealed broad white patches across the nearer surface that were difficult to see from the reset view. Refine the glints and review the meniscus at that raised angle.
+
+Root reviewed both the normal overview and a temporary raised view with only camera targetY changed to 1.2. Confirmed the thin clipped front meniscus, submerged rear transition, softer continuous ripples and restrained coral reflections. The new glint uses pixel footprint filtering. Shader tests cover refraction validity, transition, panel alignment, bounds and clipping. All 1,134 tests, typecheck and build passed.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -139,5 +143,5 @@ Root laptop native review ce884aea/private1cd8612 rendered successfully at1440x9
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-The current water plane renders continuous wave facets, bounded grazing reflection and overhead-light transmission inside the glass. The 1440×900 native review and isolated front-glass diagnostic verify edge fades and the thin meniscus. Layout, lifecycle, and shader checks passed.
+Replaced broad white crest patches with narrow, filtered facet highlights. Saved raised views of the front boundary alongside both homepage captures. Retained the shared wave clock and underwater interface.
 <!-- SECTION:FINAL_SUMMARY:END -->

@@ -191,7 +191,8 @@ describe('rendered fish travel adapter', () => {
       { id: 'right-reef', bounds: { min: { x: 1.05, y: -2.25, z: -1.5 }, max: { x: 3.2, y: .85, z: .8 } } },
     ]
     const fish = Array.from({ length: 11 }, (_, index) => {
-      const swimmer = createSwimmingFish(`distribution-${index}`, 'royal-gramma', { x: -3 + index * .6, y: .35, z: 1.8 }, fishClearanceRadius('royal-gramma'))
+      // Stage inside the 8.0 m / 39 deg frustum at z=1.8 (maxAbsX - clearance ≈ 2.87 m).
+      const swimmer = createSwimmingFish(`distribution-${index}`, 'royal-gramma', { x: -2.5 + index * .5, y: .35, z: 1.8 }, fishClearanceRadius('royal-gramma'))
       swimmer.behavior = {
         ...swimmer.behavior,
         state: 'swim',
@@ -206,16 +207,18 @@ describe('rendered fish travel adapter', () => {
 
     for (let frame = 0; frame < 60 * 60; frame++) for (const swimmer of fish) stepSwimmingFish(swimmer, reefWater, 1 / 60)
 
-    const left = fish.filter(swimmer => swimmer.position.x < -1.5).length
-    const center = fish.filter(swimmer => Math.abs(swimmer.position.x) <= 1.5).length
-    const right = fish.filter(swimmer => swimmer.position.x > 1.5).length
+    // Equal-third sector boundary for the narrowed 8.0 m / 39 deg fore-reef safe half-width (~3.0 m).
+    const sectorEdgeX = 1.0
+    const left = fish.filter(swimmer => swimmer.position.x < -sectorEdgeX).length
+    const center = fish.filter(swimmer => Math.abs(swimmer.position.x) <= sectorEdgeX).length
+    const right = fish.filter(swimmer => swimmer.position.x > sectorEdgeX).length
     const meanAbsoluteX = fish.reduce((total, swimmer) => total + Math.abs(swimmer.position.x), 0) / fish.length
     expect(left).toBeGreaterThanOrEqual(2)
     expect(center).toBeGreaterThanOrEqual(2)
     expect(right).toBeGreaterThanOrEqual(2)
-    expect(meanAbsoluteX).toBeGreaterThan(1.5)
-    expect(Math.min(...fish.map(swimmer => swimmer.position.x))).toBeLessThan(-3.5)
-    expect(Math.max(...fish.map(swimmer => swimmer.position.x))).toBeGreaterThan(3.5)
+    expect(meanAbsoluteX).toBeGreaterThan(1.4)
+    expect(Math.min(...fish.map(swimmer => swimmer.position.x))).toBeLessThan(-3.0)
+    expect(Math.max(...fish.map(swimmer => swimmer.position.x))).toBeGreaterThan(3.0)
   })
 
   it('samples outer sectors more often than center and favors a fish’s current side', () => {
@@ -385,6 +388,32 @@ describe('rendered fish travel adapter', () => {
     expect(first.behavior.state).not.toBe('retreat')
     for (let i = 0; i < 100; i++) stepSwimmingFish(first, habitat, .03)
     expect(first.startleSeconds).toBe(0); expect(first.behavior.state).not.toBe('retreat')
+  })
+  it.each(['yellow-tang', 'ocellaris-clownfish'])('turns and returns from a brief activation burst for %s', speciesId => {
+    const position = { x: -2, y: 1, z: 1.5 }
+    const fish = createSwimmingFish('service-fish', speciesId, position)
+    const baseline = createSwimmingFish('service-fish', speciesId, position)
+    const initialYaw = fish.yaw
+    startleFish(fish, habitat)
+
+    let peakBurstSpeed = 0, peakBaselineSpeed = 0, burstSpineTurn = 0
+    for (let frame = 0; frame < 45; frame++) {
+      stepSwimmingFish(fish, habitat, 1 / 60)
+      stepSwimmingFish(baseline, habitat, 1 / 60)
+      peakBurstSpeed = Math.max(peakBurstSpeed, fish.speed)
+      peakBaselineSpeed = Math.max(peakBaselineSpeed, baseline.speed)
+      burstSpineTurn = Math.max(burstSpineTurn, Math.abs(fish.turnKinematics.turnCurvature))
+    }
+    expect(peakBurstSpeed).toBeGreaterThan(peakBaselineSpeed * 1.3)
+    expect(Math.abs(fish.yaw - initialYaw)).toBeGreaterThan(.15)
+    expect(burstSpineTurn).toBeGreaterThan(.1)
+    expect(distance(fish.position, position)).toBeGreaterThan(.25)
+
+    for (let frame = 0; frame < 135; frame++) stepSwimmingFish(fish, habitat, 1 / 60)
+    expect(fish.startleSeconds).toBe(0)
+    expect(fish.speed).toBeGreaterThan(0)
+    expect(fish.speed).toBeLessThan(peakBurstSpeed)
+    expect(fish.behavior.state).not.toBe('burst')
   })
   it('routes free-water targets around solid reef via depth, without semantic anchor substitution', () => {
     const input = { start: { x: -3, y: -.5, z: 0 }, target: { x: 3, y: -.5, z: 0 }, waterBounds: habitat.bounds, obstacles: habitat.obstacles, fishClearanceRadius: .5 }
@@ -1293,6 +1322,40 @@ describe('flank school stations and whole-tank distribution (AQ-104)', () => {
     maxAbsXAtDepth: z => overviewHalfWidthAtDepth(1440 / 900, z),
     obstacles: tallLaptopReefObstacles,
     anchors: [],
+  })
+
+  it.each([['blue-green-chromis', 0], ['lyretail-anthias', 50]] as const)(
+    'routes %s into the upper rear water and back to the front flank', (species, seconds) => {
+      const archOpening = { x: 0.14, y: -1.48, z: -1.55 }
+      const water = { ...laptopReefHabitat(), obstacles: [], archOpening }
+      const fish = createSwimmingFish('school', species, { x: 0, y: 0.8, z: 1.4 }, fishClearanceRadius(species))
+      fish.simulationSeconds = seconds
+      stepSwimmingFish(fish, water, 1 / 30)
+      const rear = fish.route.at(-1)!
+      const band = evaluateTieredVerticalDepthRange(species, water.bounds, fish.clearance)!.worldYRange
+      expect(rear.z).toBeLessThan(archOpening.z)
+      expect(rear.y).toBeGreaterThanOrEqual(band[0])
+      expect(rear.y).toBeLessThanOrEqual(band[1])
+      const returning = createSwimmingFish('school', species, rear, fish.clearance)
+      returning.simulationSeconds = seconds + 25
+      stepSwimmingFish(returning, water, 1 / 30)
+      expect(returning.route.at(-1)!.z).toBeGreaterThan(0)
+    },
+  )
+
+  it('lets the gramma pass between the pillars when the opening is clear', () => {
+    const archOpening = { x: 0.14, y: -1.48, z: -1.55 }
+    const water = { ...laptopReefHabitat(), archOpening, obstacles: [
+      { id: 'bridge', bounds: { min: { x: -2, y: -0.7, z: -2 }, max: { x: 2, y: 0, z: -1 } } },
+    ] }
+    const fish = createSwimmingFish('gramma', 'royal-gramma', { ...archOpening, z: 0.3 }, 0.5)
+    fish.simulationSeconds = 25
+    fish.behavior = { ...fish.behavior, state: 'swim' }
+    stepSwimmingFish(fish, water, 1 / 30)
+    const target = fish.route.at(-1)!
+    expect(target.z).toBeLessThan(archOpening.z)
+    expect(target.y).toBeCloseTo(archOpening.y)
+    expect(isWaterSegmentSafe({ start: fish.position, target, waterBounds: water.bounds, obstacles: water.obstacles, fishClearanceRadius: fish.clearance })).toBe(true)
   })
 
   it('keeps schooling anthias and chromis groups on fore-reef tank flanks instead of collapsing into x ≈ 0', () => {

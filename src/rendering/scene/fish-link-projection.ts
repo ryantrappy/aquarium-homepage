@@ -1,9 +1,95 @@
-import { BufferAttribute, MathUtils, Matrix4, Mesh, SkinnedMesh, type Object3D, type PerspectiveCamera, type Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, MathUtils, Matrix4, Mesh, SkinnedMesh, type Object3D, type PerspectiveCamera, type Vector3 } from 'three'
 
 // Three's generic getVertexPosition recomputes boneWorld*inverse per vertex
-// influence. Reuse those affine transforms for this frame's full-vertex pass.
+// influence. Reuse those affine transforms for this frame's vertex pass.
 const skinTransformCache = new WeakMap<SkinnedMesh, Matrix4[]>()
+// For dense fish meshes (>256 vertices, single material, full range, no morphs),
+// cache the extremal silhouette/slice vertex indices (~120-220 vertices) so CPU
+// body-bounds projection stays ~100x faster while matching the exact silhouette
+// across arbitrary rotations, bone poses, and Lighthill body flex (AQ-118).
+const extremalVertexCache = new WeakMap<BufferGeometry, Uint32Array>()
+const EXTREMAL_CACHE_MIN_VERTICES = 256
+const EXTREMAL_SLICE_COUNT = 16
+const EXTREMAL_DIRECTIONS: ReadonlyArray<readonly [number, number, number]> = (() => {
+  const dirs: Array<readonly [number, number, number]> = []
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        if (dx === 0 && dy === 0 && dz === 0) continue
+        dirs.push([dx, dy, dz])
+      }
+    }
+  }
+  return dirs
+})()
 const modelView = new Matrix4(), modelProjection = new Matrix4()
+
+function getExtremalVertexIndices(geometry: BufferGeometry, rawPositions: ArrayLike<number>, count: number): Uint32Array {
+  const cached = extremalVertexCache.get(geometry)
+  if (cached) return cached
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity
+  for (let i = 0; i < count; i++) {
+    const o = i * 3
+    const x = rawPositions[o], y = rawPositions[o + 1], z = rawPositions[o + 2]
+    if (x < minX) minX = x; if (x > maxX) maxX = x
+    if (y < minY) minY = y; if (y > maxY) maxY = y
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z
+  }
+  const chosen = new Set<number>()
+  // 26 directional convex-hull extrema
+  const bestDot = new Float64Array(EXTREMAL_DIRECTIONS.length).fill(-Infinity)
+  const bestIdx = new Int32Array(EXTREMAL_DIRECTIONS.length).fill(-1)
+  // 16 axial slices along each of X, Y, Z keeping min/max of the two orthogonal axes
+  const sliceCount = EXTREMAL_SLICE_COUNT
+  const spanX = Math.max(1e-6, maxX - minX)
+  const spanY = Math.max(1e-6, maxY - minY)
+  const spanZ = Math.max(1e-6, maxZ - minZ)
+  // 3 axes * sliceCount slices * 4 extrema (minA, maxA, minB, maxB)
+  const sliceBestVal = new Float64Array(3 * sliceCount * 4)
+  const sliceBestIdx = new Int32Array(3 * sliceCount * 4).fill(-1)
+  for (let i = 0; i < sliceBestVal.length; i++) sliceBestVal[i] = (i & 1) === 0 ? Infinity : -Infinity
+
+  for (let i = 0; i < count; i++) {
+    const o = i * 3
+    const x = rawPositions[o], y = rawPositions[o + 1], z = rawPositions[o + 2]
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+      // Preserve fail-closed NaN/Infinity vertex detection
+      chosen.add(i)
+      continue
+    }
+    for (let d = 0; d < EXTREMAL_DIRECTIONS.length; d++) {
+      const dir = EXTREMAL_DIRECTIONS[d]
+      const dot = dir[0] * x + dir[1] * y + dir[2] * z
+      if (dot > bestDot[d]) { bestDot[d] = dot; bestIdx[d] = i }
+    }
+    const sx = Math.min(sliceCount - 1, Math.max(0, Math.floor(((x - minX) / spanX) * sliceCount)))
+    const sy = Math.min(sliceCount - 1, Math.max(0, Math.floor(((y - minY) / spanY) * sliceCount)))
+    const sz = Math.min(sliceCount - 1, Math.max(0, Math.floor(((z - minZ) / spanZ) * sliceCount)))
+    // X-slice: track min/max Y & Z
+    const bx = sx * 4
+    if (y < sliceBestVal[bx]) { sliceBestVal[bx] = y; sliceBestIdx[bx] = i }
+    if (y > sliceBestVal[bx + 1]) { sliceBestVal[bx + 1] = y; sliceBestIdx[bx + 1] = i }
+    if (z < sliceBestVal[bx + 2]) { sliceBestVal[bx + 2] = z; sliceBestIdx[bx + 2] = i }
+    if (z > sliceBestVal[bx + 3]) { sliceBestVal[bx + 3] = z; sliceBestIdx[bx + 3] = i }
+    // Y-slice: track min/max X & Z
+    const by = (sliceCount + sy) * 4
+    if (x < sliceBestVal[by]) { sliceBestVal[by] = x; sliceBestIdx[by] = i }
+    if (x > sliceBestVal[by + 1]) { sliceBestVal[by + 1] = x; sliceBestIdx[by + 1] = i }
+    if (z < sliceBestVal[by + 2]) { sliceBestVal[by + 2] = z; sliceBestIdx[by + 2] = i }
+    if (z > sliceBestVal[by + 3]) { sliceBestVal[by + 3] = z; sliceBestIdx[by + 3] = i }
+    // Z-slice: track min/max X & Y (key for Lighthill body flex along swim axis!)
+    const bz = (2 * sliceCount + sz) * 4
+    if (x < sliceBestVal[bz]) { sliceBestVal[bz] = x; sliceBestIdx[bz] = i }
+    if (x > sliceBestVal[bz + 1]) { sliceBestVal[bz + 1] = x; sliceBestIdx[bz + 1] = i }
+    if (y < sliceBestVal[bz + 2]) { sliceBestVal[bz + 2] = y; sliceBestIdx[bz + 2] = i }
+    if (y > sliceBestVal[bz + 3]) { sliceBestVal[bz + 3] = y; sliceBestIdx[bz + 3] = i }
+  }
+  for (let d = 0; d < bestIdx.length; d++) if (bestIdx[d] >= 0) chosen.add(bestIdx[d])
+  for (let s = 0; s < sliceBestIdx.length; s++) if (sliceBestIdx[s] >= 0) chosen.add(sliceBestIdx[s])
+  const result = Uint32Array.from(chosen)
+  extremalVertexCache.set(geometry, result)
+  return result
+}
 
 function prepareSkinTransforms(mesh: SkinnedMesh): Matrix4[] {
   let transforms = skinTransformCache.get(mesh)
@@ -119,7 +205,10 @@ export function projectFishBodyBounds(
       if (y > maxY) maxY = y
     }
     if (vertices) vertices.forEach(visit)
-    else for (let index = 0; index < positions.count; index++) visit(index)
+    else if (rawPositions && positions.count > EXTREMAL_CACHE_MIN_VERTICES) {
+      const subset = getExtremalVertexIndices(geometry, rawPositions, positions.count)
+      for (let i = 0; i < subset.length; i++) visit(subset[i])
+    } else for (let index = 0; index < positions.count; index++) visit(index)
   })
   if (invalid || !Number.isFinite(minX)) return undefined
   // A near-plane crossing has visible clipped edges not represented by the

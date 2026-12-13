@@ -6,7 +6,7 @@ Status: Active
 Authority: Evidentiary
 Backlog: AQ-12, AQ-40, AQ-70.10, AQ-70.11, AQ-70.12, AQ-94
 Owner: @root
-Updated: 2026-11-29
+Updated: 2026-12-12
 Upstream: docs/requirements.md, src/rendering/proof/asset-manifest.json
 Downstream: Rendering study assets and candidate attribution
 -->
@@ -288,6 +288,10 @@ rubric, variant, support and rendering-budget requirements remain open.
   - `overrides/desjardins-sailfin-tang.glb`: `13,184` triangles, `940,252` bytes (`0.897` MiB), SHA-256 `5ffd16a9396767fc6a77263eaddd8e0316eb4e7a495761b232311a59bd09ca1e`, clip `zebrasoma_labriform_swim` (100% original procedural Zebrasoma desjardinii artwork synthesized in `build_fish_desjardins_sailfin_tang.py`, delivered as a license-clean replacement candidate for the `CC-BY-NC-4.0`-flagged `download_testing_copies/zebrasoma_desjardinii-copy.glb`)
 - Delivered alongside existing `candidate-real-{tang,clown}.glb`, `download_testing_copies/*`, `blue-green-chromis.glb`, `learned-shape-guide.json`, and active runtime `modelUrls` untouched; runtime promotion awaits Root visual review (`AQ-70.9` / `AQ-79`).
 
+## Live-rock surface detail
+
+The default islands and their rubble use a local texture derived from Rob Tuytel’s *Coral Ground 02*. The red channel carries grayscale diffuse detail, green carries ambient occlusion, and blue carries relief. Poly Haven distributes the source under CC0 1.0. [Asset](https://polyhaven.com/a/coral_ground_02) · [License](https://polyhaven.com/license) · [Source and derivative hashes](../assets/corals/textures/coral-ground-detail.json)
+
 ## Sand substrate photogrammetry — AQ-70.12
 
-The sand bed uses color, OpenGL normal and roughness derivatives of Ground052 from ambientCG under CC0 1.0 Universal. The maps were reduced to 512 × 512 and graded for submerged sand. [Source files, license and hashes](../assets/substrate/README.md).
+The legacy development view uses color, OpenGL normal and roughness derivatives of Ground052 from ambientCG under CC0 1.0 Universal. The maps were reduced to 512 × 512 and graded for submerged sand. [Source files, license and hashes](../assets/substrate/README.md).

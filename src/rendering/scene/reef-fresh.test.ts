@@ -1,0 +1,443 @@
+import { createMountedCoralFallbackObstacles } from './reef-mesh-navigation'
+import { polypPlacements, POLYP_SITES } from './reef-growth'
+import fs from 'node:fs'
+import path from 'node:path'
+import * as THREE from 'three'
+import { describe, expect, it } from 'vitest'
+import { buildMeshCollider, queryMeshCapsule, type MeshTriangle } from '../../simulation/mesh-collision'
+import { mountedAnemoneHosts, isHostAnemoneCoralAsset } from './anemone-host'
+import { createCaustics } from './caustics'
+import { resolveReefFreshMorayResidence, SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M } from './moray-residence'
+import { measuredCoralShaderMargin } from './reef-assembly'
+import {
+  REEF_FRESH_CORAL_ENTRIES,
+  REEF_FRESH_CORAL_URLS,
+  REEF_FRESH_HOST_ANEMONE_ID,
+  REEF_FRESH_ISLAND_ID,
+  REEF_FRESH_LIVEROCK_URL,
+  REEF_FRESH_MANIFEST,
+  REEF_FRESH_RUBBLE_URL,
+  REEF_FRESH_WIDE_LAYOUT,
+  TERRACE_COLONIES,
+  applyReefFreshCoralMotion,
+  applyReefFreshVisualGrading,
+  assembleReefFreshScene,
+  reefFreshAssetUrls,
+  reefFreshLocalToWorld,
+  reefFreshSwayMarginM,
+  reefFreshTerraceY,
+  resolveReefFreshQuality,
+} from './reef-fresh'
+
+const ASSETS_ROOT = path.resolve(process.cwd(), 'src/rendering/assets/reef-fresh')
+const MEDIUM_ASSETS_ROOT = path.resolve(process.cwd(), 'public/reef-fresh-medium')
+const HQ_ASSETS_ROOT = path.resolve(process.cwd(), 'public/reef-fresh-hq')
+
+function readGlbWorldTriangles(glbPath: string, scale: number, origin: { x: number; y: number; z: number }): MeshTriangle[] {
+  const buf = fs.readFileSync(glbPath)
+  const jsonLen = buf.readUInt32LE(12)
+  const json = JSON.parse(buf.toString('utf8', 20, 20 + jsonLen)) as {
+    accessors: Array<{ bufferView: number; byteOffset?: number; componentType: number; count: number; type: string }>
+    bufferViews: Array<{ byteOffset?: number; byteLength: number }>
+    meshes: Array<{ primitives: Array<{ attributes: { POSITION: number }; indices?: number }> }>
+  }
+  const binHeaderOffset = 20 + jsonLen
+  const binStart = binHeaderOffset + 8
+
+  const triangles: MeshTriangle[] = []
+  for (const mesh of json.meshes) {
+    for (const prim of mesh.primitives) {
+      const posAcc = json.accessors[prim.attributes.POSITION]!
+      const posView = json.bufferViews[posAcc.bufferView]!
+      const posOffset = binStart + (posView.byteOffset ?? 0) + (posAcc.byteOffset ?? 0)
+      const vertex = (idx: number) => {
+        const o = posOffset + idx * 12
+        return {
+          x: origin.x + buf.readFloatLE(o) * scale,
+          y: origin.y + reefFreshTerraceY(buf.readFloatLE(o), buf.readFloatLE(o + 4)) * scale,
+          z: origin.z + buf.readFloatLE(o + 8) * scale,
+        }
+      }
+      if (prim.indices !== undefined) {
+        const idxAcc = json.accessors[prim.indices]!
+        const idxView = json.bufferViews[idxAcc.bufferView]!
+        const idxOffset = binStart + (idxView.byteOffset ?? 0) + (idxAcc.byteOffset ?? 0)
+        const stride = idxAcc.componentType === 5123 ? 2 : 4
+        const readIndex = (i: number) =>
+          stride === 2 ? buf.readUInt16LE(idxOffset + i * 2) : buf.readUInt32LE(idxOffset + i * 4)
+        for (let i = 0; i + 2 < idxAcc.count; i += 3) {
+          triangles.push({ a: vertex(readIndex(i)), b: vertex(readIndex(i + 1)), c: vertex(readIndex(i + 2)) })
+        }
+      } else {
+        for (let i = 0; i + 2 < posAcc.count; i += 3) {
+          triangles.push({ a: vertex(i), b: vertex(i + 1), c: vertex(i + 2) })
+        }
+      }
+    }
+  }
+  return triangles
+}
+
+describe('reef-fresh web-runtime assets and integration', () => {
+  it('ships all 19 corals, watertight live rock, and rubble matching manifest.json', () => {
+    expect(REEF_FRESH_CORAL_ENTRIES).toHaveLength(19)
+    expect(Object.keys(REEF_FRESH_CORAL_URLS)).toHaveLength(23)
+
+    const rockPath = path.join(ASSETS_ROOT, REEF_FRESH_MANIFEST.liverock.path)
+    const rubblePath = path.join(ASSETS_ROOT, REEF_FRESH_MANIFEST.rubble.path)
+    expect(fs.statSync(rockPath).size).toBe(REEF_FRESH_MANIFEST.liverock.bytes)
+    expect(fs.statSync(rubblePath).size).toBe(REEF_FRESH_MANIFEST.rubble.bytes)
+
+    let movableCount = 0
+    for (const entry of REEF_FRESH_CORAL_ENTRIES) {
+      const coralPath = path.join(ASSETS_ROOT, entry.glb_path)
+      expect(fs.statSync(coralPath).size).toBe(entry.bytes)
+      expect(REEF_FRESH_CORAL_URLS[entry.id]).toBeTruthy()
+      if (entry.motion.enabled) {
+        movableCount++
+        expect(entry.attributes).toContain('TEXCOORD_1')
+        expect(reefFreshSwayMarginM(entry.motion)).toBeGreaterThan(0)
+      } else {
+        expect(reefFreshSwayMarginM(entry.motion)).toBe(0)
+      }
+    }
+    expect(movableCount).toBe(11)
+  })
+
+  it('passes real buildMeshCollider and clears the snowflake moray head corridor with a closed rear wall', () => {
+    const rockPath = path.join(ASSETS_ROOT, REEF_FRESH_MANIFEST.liverock.path)
+    const triangles = readGlbWorldTriangles(rockPath, REEF_FRESH_WIDE_LAYOUT.scale, REEF_FRESH_WIDE_LAYOUT.origin)
+    const built = buildMeshCollider({
+      id: `${REEF_FRESH_ISLAND_ID}-rock`,
+      sourceSha256: REEF_FRESH_MANIFEST.liverock.sha256,
+      units: 'meter',
+      upAxis: '+Y',
+      coordinateSpace: 'world',
+      triangles,
+    })
+
+    expect(built.status).toBe('ready')
+    if (built.status !== 'ready') return
+    expect(built.diagnostics.components).toBe(1)
+    expect(built.diagnostics.boundaryEdges).toBe(0)
+    expect(built.diagnostics.nonManifoldEdges).toBe(0)
+    expect(built.diagnostics.nonManifoldVertices).toBe(0)
+    expect(built.diagnostics.inconsistentEdges).toBe(0)
+    expect(built.diagnostics.duplicateFaces).toBe(0)
+    expect(built.diagnostics.degenerateFaces).toBe(0)
+
+    const residence = resolveReefFreshMorayResidence(false, new Set([REEF_FRESH_ISLAND_ID]))
+    expect(residence).toBeDefined()
+    expect(resolveReefFreshMorayResidence(true, new Set([REEF_FRESH_ISLAND_ID]))).toBeUndefined()
+    if (!residence) return
+
+    const headCheck = queryMeshCapsule(built.collider, {
+      start: residence.headAxisStart,
+      end: residence.headAxisEnd,
+      radiusM: SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M,
+    })
+    expect(headCheck.status).toBe('clear')
+
+    // A capsule running straight backward behind the eel's cut rear must hit the closed blind cave back wall
+    const rearWallEnd = reefFreshLocalToWorld({ x: 2.10, y: 0.19, z: -0.64 }, false)
+    const backWallCheck = queryMeshCapsule(built.collider, {
+      start: residence.forebodyAxisStart,
+      end: rearWallEnd,
+      radiusM: 0.04,
+    })
+    expect(backWallCheck.status).toBe('blocked')
+  })
+
+  it('leaves the bottom and cave intact and gives the left crest more height than the arch', () => {
+    expect(reefFreshTerraceY(-1.25, 0)).toBe(0)
+    expect(reefFreshTerraceY(1.90, 0.185)).toBe(0.185)
+    expect(reefFreshTerraceY(-1.25, 0.69)).toBeGreaterThan(reefFreshTerraceY(1.22, 0.47))
+    expect(reefFreshTerraceY(0, 0.40)).toBeGreaterThan(0.54)
+  })
+
+  it('keeps rock detail and branch highlights attached to the mesh across shader compilation', () => {
+    for (const kind of ['rock', 'coral'] as const) {
+      const material = new THREE.MeshStandardMaterial()
+      applyReefFreshVisualGrading(material, { kind, branchHeight: kind === 'coral' ? 0.62 : undefined })
+      const shader = { ...THREE.ShaderLib.standard, uniforms: {} } as Parameters<typeof material.onBeforeCompile>[0]
+      material.onBeforeCompile(shader, {} as THREE.WebGLRenderer)
+      expect(shader.vertexShader).toContain('vRfLocal = position')
+      expect(shader.uniforms.uRfBranchHeight.value).toBe(kind === 'rock' ? 0 : 0.62)
+      expect(shader.fragmentShader.includes('reefStoneNoise')).toBe(kind === 'rock')
+      expect(shader.fragmentShader.includes('vRfLocal.y / uRfBranchHeight')).toBe(kind === 'coral')
+      material.dispose()
+    }
+  })
+
+  it('uses the packed relief data on rock and keeps a separate procedural fallback', () => {
+    const keys = new Set<string>()
+    for (const stoneMap of [undefined, new THREE.Texture()]) {
+      const mat = new THREE.MeshStandardMaterial()
+      applyReefFreshVisualGrading(mat, { kind: 'rock', stoneMap })
+      const shader = { ...THREE.ShaderLib.standard, uniforms: {} } as Parameters<typeof mat.onBeforeCompile>[0]
+      mat.onBeforeCompile(shader, {} as THREE.WebGLRenderer)
+      expect(shader.uniforms.uRfStone?.value).toBe(stoneMap)
+      expect(shader.fragmentShader.includes('\n#define RF_STONE_MAP')).toBe(!!stoneMap)
+      expect(shader.fragmentShader).toContain('dFdx(stoneHeight)')
+      expect(shader.fragmentShader).toContain('float stoneValue = dot(diffuseColor.rgb')
+      expect(shader.fragmentShader).toContain('diffuseColor.rgb = mix(carbonate, coralline, crust)')
+      expect(shader.fragmentShader).toMatch(/reflectedLight.indirectDiffuse \+= diffuseColor.rgb[^;]+;\s*#include <lights_fragment_end>/)
+      keys.add(mat.customProgramCacheKey())
+      mat.dispose()
+      stoneMap?.dispose()
+    }
+    expect(keys.size).toBe(2)
+  })
+
+  it('isolates the mineral palette from coral fluorescence', () => {
+    const mat = new THREE.MeshStandardMaterial()
+    applyReefFreshVisualGrading(mat, { kind: 'coral', fluorescence: 0.2 })
+    const shader = { ...THREE.ShaderLib.standard, uniforms: {} } as Parameters<typeof mat.onBeforeCompile>[0]
+    mat.onBeforeCompile(shader, {} as THREE.WebGLRenderer)
+    expect(shader.fragmentShader).not.toContain('stoneValue')
+    expect(shader.fragmentShader).toContain('uRfFluorescence * rfFluoMask')
+    mat.dispose()
+  })
+
+  it('records GPU sway bounds and mounts Coral_14 as a clownfish host anemone', () => {
+    expect(isHostAnemoneCoralAsset(REEF_FRESH_HOST_ANEMONE_ID)).toBe(true)
+
+    const rockSource = new THREE.Group()
+    const rockMesh = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.2, 1.3), new THREE.MeshStandardMaterial())
+    rockSource.add(rockMesh)
+
+    const coralSources = new Map<string, THREE.Object3D>()
+    for (const entry of REEF_FRESH_CORAL_ENTRIES) {
+      const group = new THREE.Group()
+      const geom = new THREE.BoxGeometry(0.4, 0.3, 0.4)
+      if (entry.motion.enabled) {
+        const count = geom.getAttribute('position').count
+        geom.setAttribute('uv1', new THREE.Float32BufferAttribute(new Float32Array(count * 2).fill(0.5), 2))
+      }
+      group.add(new THREE.Mesh(geom, new THREE.MeshStandardMaterial()))
+      coralSources.set(entry.id, group)
+    }
+
+    for (const { id } of TERRACE_COLONIES) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true }))
+      coralSources.set(id, mesh)
+    }
+    const caustics = createCaustics(32)
+    const assembled = assembleReefFreshScene({
+      liverockSource: rockSource,
+      coralSources,
+      narrow: false,
+      caustics,
+      paused: false,
+      reducedMotion: false,
+    })
+
+    const terrace = assembled.reefGroup.getObjectByName('reef_fresh_live_rock') as THREE.Mesh
+    expect(terrace.geometry).not.toBe(rockMesh.geometry)
+    expect(terrace.geometry.boundingBox!.max.y).toBeGreaterThan(0.5)
+    expect(rockMesh.geometry.getAttribute('position').getY(0)).toBeCloseTo(0.6)
+    const parents = assembled.mountedCorals.filter(m => m.socketName === m.coralAssetId)
+    expect(parents).toHaveLength(23)
+    const satellites = assembled.mountedCorals.filter(m => m.socketName.startsWith('reef_fresh_polyp_patch_'))
+    expect(satellites).toHaveLength(POLYP_SITES.length)
+    const plate = parents.find(m => m.socketName.includes('montipora'))!
+    const fans = plate.root.children[0].children[0] as THREE.Mesh
+    expect(fans.geometry.index!.count).toBe(4 * 36)
+    const fallback = createMountedCoralFallbackObstacles(assembled.mountedCorals, REEF_FRESH_ISLAND_ID)
+    expect(fallback.status).toBe('ready')
+    if (fallback.status === 'ready') expect(fallback.obstacles.length + 1).toBeLessThanOrEqual(32)
+    const triangles = readGlbWorldTriangles(path.join(ASSETS_ROOT, REEF_FRESH_MANIFEST.liverock.path),
+      1, { x: 0, y: 0, z: 0 })
+    const rock = new THREE.BufferGeometry()
+    rock.setAttribute('position', new THREE.Float32BufferAttribute(triangles.flatMap(({ a, b, c }) =>
+      [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]), 3))
+    const surface = new THREE.Mesh(rock, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
+    const patches = polypPlacements(surface)
+    expect(patches).toHaveLength(POLYP_SITES.length)
+    for (const patch of patches) {
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(patch.quaternion)
+      const ray = new THREE.Raycaster(patch.position.clone().addScaledVector(up, 0.1), up.negate())
+      const [hit] = ray.intersectObject(surface)
+      expect(hit?.distance, patch.name).toBeCloseTo(0.1 - patch.scale.x * 0.05, 3)
+    }
+    for (const mount of parents) {
+      if (mount.coralAssetId.includes('tridacna')) continue // shell rests on sand
+      const { x, y, z } = mount.root.position
+      const colony = TERRACE_COLONIES.find(c => c.id === mount.coralAssetId)
+      if (colony) {
+        const [px, py, pz] = colony.reef_local_pivot_three
+        expect(y).toBeCloseTo(reefFreshTerraceY(px, py))
+        const mesh = mount.root.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+        expect(mesh.material.vertexColors).toBe(false)
+        expect(mesh.material.userData.coralRawMasks.role).toBe('coral-rigid')
+        expect(mesh.userData.reefFreshTightBounds).toBe(true)
+        // Wall colonies anchor from the front. The Acropora grows from above.
+        const axis = colony.tilt > 0.5 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0)
+        const pivot = new THREE.Vector3(px, y, pz)
+        const ray = new THREE.Raycaster(pivot.clone().add(axis), axis.clone().negate())
+        const [hit] = ray.intersectObject(surface)
+        const burial = 1 - hit!.distance
+        expect(burial, colony.id).toBeGreaterThanOrEqual(0)
+        expect(burial, colony.id).toBeLessThan(0.045)
+        continue
+      }
+      const ray = new THREE.Raycaster(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0))
+      const [hit] = ray.intersectObject(surface)
+      expect(hit?.point.y, mount.coralAssetId).toBeGreaterThanOrEqual(y)
+      expect(hit!.point.y - y, mount.coralAssetId).toBeLessThan(0.16)
+    }
+    surface.material.dispose()
+    rock.dispose()
+    const anemone = assembled.mountedCorals.find(c => c.coralAssetId === REEF_FRESH_HOST_ANEMONE_ID)
+    expect(anemone).toBeDefined()
+    const hosts = mountedAnemoneHosts(assembled.mountedCorals, REEF_FRESH_ISLAND_ID)
+    expect(hosts).toHaveLength(1)
+    expect(hosts[0]!.anchor).toBe('hostAnemone')
+    expect(hosts[0]!.compatibleSpecies).toEqual(['ocellaris-clownfish'])
+
+    // Verify sway margin is visible to measuredCoralShaderMargin
+    const torch = assembled.mountedCorals.find(c => c.coralAssetId === 'coral_04_torch_euphyllia_left')!
+    let torchMargin: number | undefined
+    torch.root.traverse(node => {
+      if (node instanceof THREE.Mesh) torchMargin = measuredCoralShaderMargin(node.geometry)
+    })
+    expect(torchMargin).toBeGreaterThan(0.05)
+
+    // Verify update runs safely across playing, paused, and reducedMotion states
+    assembled.update(1.5, false, false)
+    assembled.update(2.5, true, false)
+    assembled.update(3.5, false, true)
+
+    // Verify applyReefFreshCoralMotion returns undefined for static coral
+    const staticGeom = new THREE.BoxGeometry(0.2, 0.2, 0.2)
+    const staticMesh = new THREE.Mesh(staticGeom, new THREE.MeshStandardMaterial())
+    expect(applyReefFreshCoralMotion(staticMesh, { type: 'static', enabled: false })).toBeUndefined()
+    expect(measuredCoralShaderMargin(staticGeom)).toBe(0)
+
+    assembled.dispose()
+    caustics.dispose()
+  })
+
+  it('resolves ?reefQuality=medium|high|max URLs cleanly and passes real watertight/eel-cave checks on 4K medium & max live rock', () => {
+    expect(resolveReefFreshQuality('')).toBe('standard')
+    expect(resolveReefFreshQuality('?reefQuality=standard')).toBe('standard')
+    expect(resolveReefFreshQuality('?reefQuality=medium')).toBe('medium')
+    expect(resolveReefFreshQuality('?reefQuality=HIGH')).toBe('medium')
+    expect(resolveReefFreshQuality('?reefQuality=max')).toBe('max')
+    expect(resolveReefFreshQuality('?foo=1&reefQuality=MAX')).toBe('max')
+
+    const stdUrls = reefFreshAssetUrls('standard', '/')
+    expect(stdUrls.liverock).toBe(REEF_FRESH_LIVEROCK_URL)
+    expect(stdUrls.rubble).toBe(REEF_FRESH_RUBBLE_URL)
+    expect(Object.keys(stdUrls.corals)).toHaveLength(23)
+
+    const medUrls = reefFreshAssetUrls('medium', '/sub/')
+    expect(medUrls.liverock).toBe('/sub/reef-fresh-medium/reef-fresh-liverock-medium.glb')
+    expect(medUrls.rubble).toBe('/sub/reef-fresh-medium/reef-fresh-rubble-medium.glb')
+    // Decimated corals upgrade to reef-fresh-medium; already-100% corals reuse standard URL directly!
+    expect(medUrls.corals.coral_17_tridacna_clam_rightfront).toBe('/sub/reef-fresh-medium/corals/Coral_17_Tridacna_Clam_RightFront.glb')
+    expect(medUrls.corals.coral_03_montipora_plate_left).toBe(REEF_FRESH_CORAL_URLS.coral_03_montipora_plate_left)
+
+    const medManifest = JSON.parse(fs.readFileSync(path.join(MEDIUM_ASSETS_ROOT, 'manifest.json'), 'utf8')) as {
+      liverock: { path: string; bytes: number; sha256: string; texture_res: number; image_format: string }
+      rubble: { path: string; bytes: number }
+      upgraded_corals: Array<{ id: string; glb_path: string; bytes: number; attributes: string[] }>
+      reused_standard_coral_ids: string[]
+    }
+    expect(medManifest.liverock.texture_res).toBe(4096)
+    expect(medManifest.liverock.image_format).toBe('WEBP')
+    expect(medManifest.upgraded_corals).toHaveLength(10)
+    expect(medManifest.reused_standard_coral_ids).toHaveLength(9)
+    const medRockPath = path.join(MEDIUM_ASSETS_ROOT, medManifest.liverock.path)
+    expect(fs.statSync(medRockPath).size).toBe(medManifest.liverock.bytes)
+    expect(fs.statSync(path.join(MEDIUM_ASSETS_ROOT, medManifest.rubble.path)).size).toBe(medManifest.rubble.bytes)
+    for (const coral of medManifest.upgraded_corals) {
+      expect(fs.statSync(path.join(MEDIUM_ASSETS_ROOT, coral.glb_path)).size).toBe(coral.bytes)
+    }
+    const medTriangles = readGlbWorldTriangles(medRockPath, REEF_FRESH_WIDE_LAYOUT.scale, REEF_FRESH_WIDE_LAYOUT.origin)
+    const medBuilt = buildMeshCollider({
+      id: `${REEF_FRESH_ISLAND_ID}-medium-rock`,
+      sourceSha256: medManifest.liverock.sha256,
+      units: 'meter',
+      upAxis: '+Y',
+      coordinateSpace: 'world',
+      triangles: medTriangles,
+    })
+    expect(medBuilt.status).toBe('ready')
+    if (medBuilt.status === 'ready') {
+      expect(medBuilt.diagnostics.components).toBe(1)
+      expect(medBuilt.diagnostics.boundaryEdges).toBe(0)
+      expect(medBuilt.diagnostics.nonManifoldVertices).toBe(0)
+    }
+
+    const hqUrls = reefFreshAssetUrls('max', '/sub/')
+    for (const { id, web, master } of TERRACE_COLONIES) {
+      expect(stdUrls.corals[id]).toBe(web)
+      expect(medUrls.corals[id]).toBe(web)
+      expect(hqUrls.corals[id]).toBe(master)
+      expect(master).not.toBe(web)
+      const readMesh = (dir: string) => {
+        const bytes = fs.readFileSync(path.join(dir, id + '.glb'))
+        const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)))
+        const primitive = gltf.meshes[0].primitives[0]
+        expect(primitive.attributes.COLOR_0).toBeDefined()
+        expect(gltf.materials[0].normalTexture).toBeDefined()
+        return gltf.accessors[primitive.indices].count
+      }
+      expect(readMesh(path.join(ASSETS_ROOT, 'corals'))).toBe(readMesh(path.join(ASSETS_ROOT, '../corals/custom-colonies')))
+    }
+    expect(hqUrls.liverock).toBe('/sub/reef-fresh-hq/reef-fresh-liverock-hq.glb')
+    expect(hqUrls.rubble).toBe('/sub/reef-fresh-hq/reef-fresh-rubble-hq.glb')
+    expect(hqUrls.corals.coral_17_tridacna_clam_rightfront).toBe('/sub/reef-fresh-hq/corals/Coral_17_Tridacna_Clam_RightFront.glb')
+
+    const hqManifest = JSON.parse(fs.readFileSync(path.join(HQ_ASSETS_ROOT, 'manifest.json'), 'utf8')) as {
+      liverock: { path: string; bytes: number; sha256: string; texture_res: number }
+      rubble: { path: string; bytes: number }
+      corals: Array<{ id: string; glb_path: string; bytes: number; attributes: string[] }>
+    }
+    expect(hqManifest.liverock.texture_res).toBe(4096)
+    expect(hqManifest.corals).toHaveLength(19)
+
+    const hqRockPath = path.join(HQ_ASSETS_ROOT, hqManifest.liverock.path)
+    const hqRubblePath = path.join(HQ_ASSETS_ROOT, hqManifest.rubble.path)
+    expect(fs.statSync(hqRockPath).size).toBe(hqManifest.liverock.bytes)
+    expect(fs.statSync(hqRubblePath).size).toBe(hqManifest.rubble.bytes)
+    for (const coral of hqManifest.corals) {
+      expect(fs.statSync(path.join(HQ_ASSETS_ROOT, coral.glb_path)).size).toBe(coral.bytes)
+    }
+
+    const hqTriangles = readGlbWorldTriangles(hqRockPath, REEF_FRESH_WIDE_LAYOUT.scale, REEF_FRESH_WIDE_LAYOUT.origin)
+    const built = buildMeshCollider({
+      id: `${REEF_FRESH_ISLAND_ID}-hq-rock`,
+      sourceSha256: hqManifest.liverock.sha256,
+      units: 'meter',
+      upAxis: '+Y',
+      coordinateSpace: 'world',
+      triangles: hqTriangles,
+    })
+    expect(built.status).toBe('ready')
+    if (built.status !== 'ready') return
+    expect(built.diagnostics.components).toBe(1)
+    expect(built.diagnostics.boundaryEdges).toBe(0)
+    expect(built.diagnostics.nonManifoldEdges).toBe(0)
+    expect(built.diagnostics.nonManifoldVertices).toBe(0)
+    expect(built.diagnostics.inconsistentEdges).toBe(0)
+    expect(built.diagnostics.duplicateFaces).toBe(0)
+    expect(built.diagnostics.degenerateFaces).toBe(0)
+
+    const residence = resolveReefFreshMorayResidence(false, new Set([REEF_FRESH_ISLAND_ID]))
+    expect(residence).toBeDefined()
+    if (!residence) return
+    expect(queryMeshCapsule(built.collider, {
+      start: residence.headAxisStart,
+      end: residence.headAxisEnd,
+      radiusM: SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M,
+    }).status).toBe('clear')
+    const rearWallEnd = reefFreshLocalToWorld({ x: 2.10, y: 0.19, z: -0.64 }, false)
+    expect(queryMeshCapsule(built.collider, {
+      start: residence.forebodyAxisStart,
+      end: rearWallEnd,
+      radiusM: 0.04,
+    }).status).toBe('blocked')
+  }, 20_000)
+})

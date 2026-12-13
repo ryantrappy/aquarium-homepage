@@ -261,14 +261,25 @@ export function fishSpawnPreference(
     : horizontalNoise
   const xFraction = horizontalSlot ? .02 + .96 * clamp(horizontalFraction, 0, 1) : .04 + .92 * horizontalFraction
   const zNoise = seededUnit(seed, 0x85ebca6b)
-  // AQ-87: quantize spawn depth onto the three distinct depth planes
-  // (far / mid / near) instead of a continuous z draw. The outer
-  // horizontal lanes stay on the near plane so projected X spread survives
-  // perspective; interior lanes take a seeded plane with small jitter.
+  // AQ-87 / AQ-117: quantize spawn depth onto the three distinct depth planes
+  // (far / mid / near) instead of a continuous z draw. On wide viewports outer
+  // lanes sit on the near plane (clear of modular reef islands); on narrow
+  // portrait viewports (402x874) the near plane is tightly pinched by the 39-deg
+  // frustum, so outer lanes use the wider mid-reef plane (0.55) to maximize
+  // visible lateral spread and prevent large tangs from crowding the portrait lens.
   const isOuterLane = horizontalSlot && horizontalSlot.count > 1
     && (horizontalSlot.index === 0 || horizontalSlot.index === horizontalSlot.count - 1)
+  let narrowFrustum = false
+  if (maxAbsXAtDepth) {
+    try {
+      const nearMaxX = maxAbsXAtDepth(safeMax.z)
+      narrowFrustum = Number.isFinite(nearMaxX) && nearMaxX < 2.0
+    } catch {
+      return undefined
+    }
+  }
   const planeIndex = isOuterLane
-    ? FISH_SPAWN_DEPTH_PLANES.length - 1
+    ? (narrowFrustum ? 1 : FISH_SPAWN_DEPTH_PLANES.length - 1)
     : Math.min(FISH_SPAWN_DEPTH_PLANES.length - 1, Math.floor(zNoise * FISH_SPAWN_DEPTH_PLANES.length))
   const zFraction = FISH_SPAWN_DEPTH_PLANES[planeIndex]! + (zNoise * 2 - 1) * FISH_SPAWN_DEPTH_PLANE_JITTER
   const preferredZ = safeMin.z + (safeMax.z - safeMin.z) * zFraction
@@ -319,6 +330,8 @@ export function findSafeFishSpawn(
   /** Additional world-Y restriction (inclusive), intersected with the clearance-safe water interval. */
   safeHeightRange?: readonly [number, number],
   maxAbsXAtDepth?: MaxAbsXAtDepth,
+  // Schools over an open arch can use an unobstructed rear lane.
+  preferForeReef = true,
 ): Vec3 | undefined {
   const coordinates = [preferred.x, preferred.y, preferred.z,
     waterBounds.min.x, waterBounds.min.y, waterBounds.min.z,
@@ -410,7 +423,9 @@ export function findSafeFishSpawn(
     // canopy merely because that is the shorter Euclidean displacement, and
     // prefer remaining in the assigned lateral lane in visible fore-reef water
     // over jumping across the tank or hiding behind the rear rock wall.
-    if (safeHeightRange) {
+    // For schools in the upper window, rank by proximity to the group
+    // within the same safe height band, even when a slight climb is needed.
+    if (safeHeightRange && preferForeReef) {
       const heightDifference = Math.abs(a.y - clamped.y) - Math.abs(b.y - clamped.y)
       if (heightDifference) return heightDifference
       if (obstacles.length > 0) {

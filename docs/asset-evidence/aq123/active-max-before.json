@@ -1,0 +1,46 @@
+{
+  "visibleMs": 8608,
+  "errors": [],
+  "allLinksMs": 8616.200000047684,
+  "bytes": 357867468,
+  "glbs": 30,
+  "contextLost": false,
+  "buffer": [
+    2880,
+    1800
+  ],
+  "perf": {
+    "reefQuality": "max",
+    "qualityTier": "high",
+    "shaftMode": "raymarch",
+    "pixelRatio": 2,
+    "drawingBuffer": [
+      2880,
+      1800
+    ],
+    "depthBuffer": [
+      1440,
+      900
+    ],
+    "shaftBuffer": [
+      720,
+      450
+    ],
+    "windowFrames": 12,
+    "frameIntervalMs": 186.1,
+    "simMs": 2.23,
+    "physicsMs": 1.2,
+    "labelsMs": 0.97,
+    "depthPrepassMs": 0.87,
+    "mainRenderMs": 1.79,
+    "shaftPassMs": 0.08,
+    "totalCpuRenderMs": 2.73,
+    "shadowUpdateRate": 0.5,
+    "drawCalls": 132,
+    "triangles": 7670785
+  },
+  "links": 5,
+  "p50": 166.70000000000073,
+  "p95": 216.70000000000073,
+  "samples": 120
+}

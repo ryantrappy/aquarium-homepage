@@ -146,6 +146,15 @@ See [.env.example](../.env.example) for every variable. Note that relative paths
 | `REEF_BIND`, `REEF_HOST_PORT` | No | Published address and port. Defaults `127.0.0.1` and `3004`. |
 | `REEF_CPU_SENSOR_HOST_PATH` | No | Host `coretemp` directory mounted read-only. The container will not start if it does not exist (for example on AMD CPUs or VMs); remove the mount and `REEF_CPU_HWMON_ROOT` there, and the API reports `unavailable`. |
 | `REEF_CONFIG_PATH`, `REEF_CPU_HWMON_ROOT` | No | Set by the image and Compose; override only outside Docker. |
+| `REEF_DISK_SOURCES` | No | JSON array of trusted Linux disk sources with `id`, `label`, and absolute `directory`. Each directory must be on a selected ext or XFS filesystem and visible to the process. Use a narrow read-only directory bind for each disk when running in a container. |
 | `REEF_NETWORK_SOURCE_ID`, `_LABEL`, `REEF_NETWORK_STATS_ROOT` | No | All three enable the network traffic API; also add a read-only mount of the interface statistics directory. Not wired in Compose yet. |
 
 Tell Compose about `HOST`/`PORT` only if you change the container port; the image defaults are `0.0.0.0:3000`.
+
+Disk source example for an existing read-only mount inside the container:
+
+```json
+[{"id":"archive","label":"Archive disk","directory":"/run/reef-disks/archive"}]
+```
+
+Settings → Top-off reservoir selects a single disk, all configured disks, or Hidden. The read-only `/api/telemetry/disk-capacity` endpoint accepts a `scope` ID and reports exact byte totals as decimal strings. Aggregate capacity counts each supported filesystem once. An unreadable source marks a previous measurement stale or returns unavailable until a reading succeeds.
