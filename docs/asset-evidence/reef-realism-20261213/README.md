@@ -4,11 +4,11 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-134, AQ-135, AQ-136, AQ-137, AQ-138, AQ-139, AQ-140
+Backlog: AQ-134, AQ-135, AQ-136, AQ-137, AQ-138, AQ-139, AQ-140, AQ-141
 Owner: @root
 Updated: 2026-12-13
 Upstream: docs/requirements.md, docs/photorealism-reference.md
-Downstream: src/rendering/scene/fish-flex-material.ts, src/rendering/scene/reef-growth.ts, src/rendering/scene/reef-fresh.ts
+Downstream: src/rendering/scene/aquarium.ts, src/rendering/scene/fish-flex-material.ts, src/rendering/scene/reef-growth.ts, src/rendering/scene/reef-fresh.ts
 -->
 
 > [!NOTE]
@@ -57,3 +57,11 @@ On the local M4, headless Chrome rendered Max at 1440 × 900 CSS pixels and a 28
 For the comparison, a local browser harness delayed the final two model responses and held their previews head-on. It then paused the live aquarium and staged the fish at the registered anchors. At 1440 × 900 and Max the harness captured side, oblique, front and rear views. The goby root changed from 0.28 to 1 after the fix. The camera and poses were controlled for review. The ordinary frozen screenshot path rebuilds the roster after loading and misses this transition.
 
 The lifecycle regression forces the paused preview to face the viewer, then checks the same root, swim heading, unit scale and service identity after loading. The test failed before the fix and passed afterward. Typecheck and 89 focused checks passed.
+
+## Clownfish turning at the anemone · AQ-141
+
+[Compare the clownfish from four angles](clownfish-turn.png). The shared loading fix also removes the negative X scale of a left-facing preview. The lifecycle tests cover both a paused, head-on goby and a moving, mirrored clownfish. They check five headings on each loaded fish, preserving rotation and a positive unit determinant.
+
+For a separate live check, the fourth and fifth example fish were the clownfish and goby. The harness delayed their GLB responses, sampled 1,004 animation frames and left the swim routes and headings under simulation control. All three root scale components stayed at 1 throughout. Across 709 samples within 0.36 units of the host, the clownfish turned to within one degree of both the forward and rear headings. Five links remained present.
+
+The final production build, typecheck, 21 script checks and all 1,181 tests passed. On the production build the two fish loaded with working links, Pause and reduced motion held a stable frame, Resume restored motion and both dialogs opened. No source geometry or Blender files changed.

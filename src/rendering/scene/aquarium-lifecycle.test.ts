@@ -1525,21 +1525,31 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     state.blockedSpawn = false; update([{ ...next, name: 'Fitting replacement' }])
     expect(status).toHaveBeenLastCalledWith('ready'); expect(pending.texture.dispose).toHaveBeenCalledTimes(1)
   })
-  it('discards the narrow preview scale when a head-on goby loads, including while paused', async () => {
+  it.each([
+    { id: 'goby', species: 'yellow-watchman-goby', yaw: 0, previewWidth: 0.28, paused: true },
+    { id: 'clown', species: 'ocellaris-clownfish', yaw: -Math.PI / 2, previewWidth: -1, paused: false },
+  ])('discards the signed preview width on the loaded $species through a turn', async ({ id, species, yaw, previewWidth, paused }) => {
     const services = [service('one', 'blue-tang'), service('two', 'yellow-tang'),
-      service('three', 'royal-gramma'), service('goby', 'yellow-watchman-goby')]
+      service('three', 'royal-gramma'), service(id, species)]
     await start(services)
-    const fish = state.created.find(f => f.id === 'goby')!
-    const root = rootFor('goby')
-    fish.yaw = 0
+    const fish = state.created.find(f => f.id === id)!
+    const root = rootFor(id)
+    fish.yaw = yaw
     controller.update(services, true)
-    expect(meshFor('goby')).toBeUndefined()
-    expect(root.scale.x).toBeCloseTo(0.28)
-    await vi.waitFor(() => expect(meshFor('goby')).toBeDefined())
-    expect(rootFor('goby')).toBe(root)
+    expect(meshFor(id)).toBeUndefined()
+    expect(root.scale.x).toBeCloseTo(previewWidth)
+    if (!paused) controller.update(services, false)
+    await vi.waitFor(() => expect(meshFor(id)).toBeDefined())
+    expect(rootFor(id)).toBe(root)
     expect(root.scale.toArray()).toEqual([1, 1, 1])
-    expect(fish.yaw).toBe(0)
-    expect(meshFor('goby').userData.serviceId).toBe('goby')
+    expect(fish.yaw).toBe(yaw)
+    expect(meshFor(id).userData.serviceId).toBe(id)
+    for (const heading of [-Math.PI / 2, -0.4, 0, Math.PI / 2, Math.PI]) {
+      fish.yaw = heading
+      controller.update(services, true)
+      expect(root.rotation.y).toBeCloseTo(heading)
+      expect(root.matrixWorld.determinant()).toBeCloseTo(1)
+    }
   })
   it('lazy-loads species beyond the first three and swaps sprites to GLBs in place (AQ-76 AC #2)', async () => {
     const services = [service('one', 'ocellaris-clownfish'), service('two', 'yellow-tang'), service('three', 'royal-gramma'), service('four', 'blue-tang'), service('five', 'firefish')]
