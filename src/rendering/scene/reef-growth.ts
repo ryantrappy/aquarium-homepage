@@ -14,6 +14,7 @@ export function shapeTentacles(source: THREE.BufferGeometry, torch: boolean): TH
   const n = new THREE.Vector3()
   const capTint = torch ? new THREE.Color('#a5ffe0') : new THREE.Color('#98f7e8')
   const cap = new THREE.Color()
+  const green = new THREE.Color('#79d94e')
   const length = torch ? 0.92 : 0.94
   // The supplied double-sided tubes wind inward, but the separate torch
   // beads and basal cores wind outward. Orient the assembled copy consistently
@@ -39,12 +40,28 @@ export function shapeTentacles(source: THREE.BufferGeometry, torch: boolean): TH
     point.fromBufferAttribute(pos, i)
     n.fromBufferAttribute(normal, i)
     // Broader tissue low on the stem, a fine neck and rounded terminal dome.
-    const swell = (0.0019 + 0.0008 * spread) * bend + (0.0026 + 0.0009 * spread) * tip
+    const swell = ((torch ? 0.0036 : 0.0019) + 0.0008 * spread) * bend + (0.0026 + 0.0009 * spread) * tip
     point.addScaledVector(n, torch && weight > 0.96 ? swell : -swell)
-    const sweep = torch ? 0.048 : 0.032
-    point.x += sweep * t * (0.65 + 0.78 * curl + 0.54 * bend * Math.sin(phase))
-    point.z += sweep * t * (0.58 * Math.cos(phase * 3 + 4.2 * t) + 0.35 * spread)
-    point.y += sweep * (0.55 * bend * Math.sin(phase * 2) + t * t * (0.87 * spread + 0.23))
+    if (torch) {
+      // Arch up out of the socket, then curve together into the current.
+      // Converge the outer fan progressively. The last ring and bead both
+      // reach t = 1, so their offset stays continuous through the bend.
+      const wave = Math.sin(phase * 2.5 + 6.4 * t)
+      point.x += t * (-0.24 * point.x - 0.056 + 0.041 * curl) + 0.039 * bend
+      point.z += t * (-0.17 * point.z + 0.039 * Math.cos(phase * 3 + 4.2 * t))
+      point.y += bend * (0.062 + 0.024 * Math.sin(phase)) +
+        t * (0.063 + 0.043 * spread + 0.041 * wave - 0.18 * point.y)
+      if (color) {
+        cap.fromBufferAttribute(color, i).lerp(green,
+          THREE.MathUtils.smoothstep(t, 0.1, 0.68) * (0.70 + spread * 0.19) * (1 - tip))
+        color.setXYZ(i, cap.r, cap.g, cap.b)
+      }
+    } else {
+      const sweep = 0.032
+      point.x += sweep * t * (0.65 + 0.78 * curl + 0.54 * bend * Math.sin(phase))
+      point.z += sweep * t * (0.58 * Math.cos(phase * 3 + 4.2 * t) + 0.35 * spread)
+      point.y += sweep * (0.55 * bend * Math.sin(phase * 2) + t * t * (0.87 * spread + 0.23))
+    }
     pos.setXYZ(i, point.x, point.y, point.z)
     if (color && tip > 0) {
       cap.fromBufferAttribute(color, i).lerp(capTint, tip * (0.68 + 0.17 * spread))
@@ -59,19 +76,74 @@ export function shapeTentacles(source: THREE.BufferGeometry, torch: boolean): TH
   return geometry
 }
 
+// Average the surface direction over the width of a twig. Retracting each
+// individual normal would turn the much smaller corallites inside out.
+// Trilinear scatter and gather give UV seams the same displacement and
+// keep adjacent branches independent without an all-pairs search.
+function branchDirections(source: THREE.BufferGeometry, height: number) {
+  const p = source.getAttribute('position'), n = source.getAttribute('normal')
+  const bounds = new THREE.Box3().setFromBufferAttribute(p as THREE.BufferAttribute)
+  const extent = bounds.getSize(new THREE.Vector3())
+  const cell = Math.max(0.012, height * 0.031, extent.length() / 96)
+  const width = 2 + Math.ceil(extent.x / cell)
+  const area = width * (2 + Math.ceil(extent.y / cell))
+  const grid = new Float32Array(area * (2 + Math.ceil(extent.z / cell)) * 4)
+  const result = new THREE.Vector3()
+  function sample(i: number, write: boolean) {
+    const x = (p.getX(i) - bounds.min.x) / cell
+    const y = (p.getY(i) - bounds.min.y) / cell
+    const z = (p.getZ(i) - bounds.min.z) / cell
+    const a = Math.floor(x), b = Math.floor(y), c = Math.floor(z)
+    const fx = x - a, fy = y - b, fz = z - c
+    result.set(0, 0, 0)
+    for (let k = 0; k < 8; k++) {
+      const j = 4 * (a + (k & 1) + width * (b + (k >> 1 & 1)) + area * (c + (k >> 2)))
+      const w = (k & 1 ? fx : 1 - fx) * (k & 2 ? fy : 1 - fy) * (k & 4 ? fz : 1 - fz)
+      if (write) {
+        grid[j] += w * n.getX(i)
+        grid[j + 1] += w * n.getY(i)
+        grid[j + 2] += w * n.getZ(i)
+        grid[j + 3] += w
+      } else if (grid[j + 3]) {
+        const s = w / grid[j + 3]
+        result.x += grid[j] * s
+        result.y += grid[j + 1] * s
+        result.z += grid[j + 2] * s
+      }
+    }
+    return result
+  }
+  for (let i = 0; i < p.count; i++) sample(i, true)
+  return (i: number) => sample(i, false)
+}
+
 // Lean the crowns away from the arch and vary extension across the canopy.
 // The basal fifth stays fixed at its authored attachment.
 export function shapeBranchCrown(source: THREE.BufferGeometry, side: number, height: number) {
   const geometry = source.clone()
   const p = geometry.getAttribute('position')
+  const direction = branchDirections(source, height)
+  const normal = source.getAttribute('normal'), color = geometry.getAttribute('color')
+  const n = new THREE.Vector3()
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
     const top = THREE.MathUtils.smoothstep(y / height, 0.20, 1)
+    if (!top) continue
     const lobe = Math.sin(11 * x + 6 * z + side) * Math.cos(8 * z - 1.6 * y)
+    const twig = Math.sin(34 * x - 19 * z + 12 * y) * Math.cos(27 * z + 13 * y)
+    const outward = direction(i)
+    const taper = top * (0.0028 + 0.007 * height) * (0.91 + 0.18 * twig)
     p.setXYZ(i,
-      x + top * height * (side * 0.074 + lobe * 0.046),
-      y + top * height * (0.105 + 0.102 * lobe - side * 0.06 * x),
-      z + top * height * 0.055 * Math.sin(8 * x + 4 * y))
+      x + top * height * (side * 0.074 + lobe * 0.046 + 0.016 * twig) - taper * outward.x,
+      y + top * height * (0.105 + 0.102 * lobe - side * 0.06 * x + 0.024 * twig) - taper * outward.y,
+      z + top * height * 0.055 * Math.sin(8 * x + 4 * y + 0.26 * twig) - taper * outward.z)
+    if (color) {
+      // Pick out raised cup rims where normals turn away from the stem.
+      n.fromBufferAttribute(normal, i)
+      const rim = THREE.MathUtils.smoothstep(1 - n.dot(outward.normalize()), 0.18, 0.83)
+      const lift = rim * (0.32 + 0.47 * top) * (0.72 + 0.28 * n.y)
+      color.setXYZ(i, color.getX(i) + lift * 0.39, color.getY(i) + lift * 0.34, color.getZ(i) + lift * 0.29)
+    }
   }
   geometry.computeVertexNormals()
   geometry.computeBoundingBox()

@@ -1,3 +1,5 @@
+import { expandZoanthids } from './zoanthids'
+import { hammerMaterial, hammerTissue } from './hammer-coral'
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { expect, it } from 'vitest'
@@ -27,9 +29,11 @@ it.each([true, false])('reshapes a planted strand and preserves phase and the su
   expect(uv.getX(4)).toBeLessThan(1)
   expect(shaped.boundingBox!.containsPoint(vertex(6))).toBe(true)
   const mat = new THREE.MeshStandardMaterial()
-  const controller = applyReefFreshCoralMotion(new THREE.Mesh(shaped, mat), REEF_FRESH_CORAL_ENTRIES[torch ? 3 : 13].motion)!
+  const controller = applyReefFreshCoralMotion(new THREE.Mesh(shaped, mat), REEF_FRESH_CORAL_ENTRIES[torch ? 3 : 13].motion, torch)!
   const shader = { ...THREE.ShaderLib.standard, uniforms: {} } as Parameters<typeof mat.onBeforeCompile>[0]
   mat.onBeforeCompile(shader, {} as THREE.WebGLRenderer)
+  expect(shader.uniforms.uReefFreshMode.value).toBe(torch ? -1 : 0)
+  expect(shader.vertexShader).toContain('1.48 * rfWeight')
   controller.update(2, false, false)
   controller.update(3, true, false)
   expect(shader.uniforms.uReefFreshTime.value).toBe(2)
@@ -37,20 +41,63 @@ it.each([true, false])('reshapes a planted strand and preserves phase and the su
   expect(shader.uniforms.uReefFreshTime.value).toBe(0)
 })
 
-it.each([3, 13])('expands the actual Max strand rings and orients them outward for colony index %i', id => {
+function maxColony(id: number) {
   const bytes = readFileSync('public/reef-fresh-hq/' + REEF_FRESH_CORAL_ENTRIES[id].glb_path)
   const size = bytes.readUInt32LE(12)
   const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + size))
   const prim = gltf.meshes[0].primitives[0]
   const source = new THREE.BufferGeometry()
-  for (const [name, key, width] of [['position', 'POSITION', 3], ['normal', 'NORMAL', 3], ['uv1', 'TEXCOORD_1', 2], ['index', '', 1]] as const) {
+  for (const [name, key, width] of [['position', 'POSITION', 3], ['normal', 'NORMAL', 3], ['uv1', 'TEXCOORD_1', 2], ['color', 'COLOR_0', 3], ['index', '', 1]] as const) {
     const a = gltf.accessors[key ? prim.attributes[key] : prim.indices]
+    if (!a) continue
     const view = gltf.bufferViews[a.bufferView]
-    const ArrayType = a.componentType === 5126 ? Float32Array : Uint32Array
+    const ArrayType = a.componentType === 5126 ? Float32Array : a.componentType === 5123 ? Uint16Array : Uint32Array
     const data = new ArrayType(bytes.buffer, bytes.byteOffset + 28 + size + (view.byteOffset ?? 0) + (a.byteOffset ?? 0), a.count * width)
     if (key) source.setAttribute(name, new THREE.BufferAttribute(data, width))
     else source.setIndex(new THREE.BufferAttribute(data, 1))
   }
+  return source
+}
+
+it('keeps the hammer pedestal and grows distinct curved, capped tips from the moving heads', () => {
+  const source = maxColony(4)
+  const grown = hammerTissue(source)!
+  source.computeBoundingBox()
+  expect(grown.boundingBox!.min.y).toBeCloseTo(source.boundingBox!.min.y, 4)
+  const uv = grown.getAttribute('uv1')
+  const p = grown.getAttribute('position')
+  const color = grown.getAttribute('color')
+  expect(color.itemSize).toBe(4)
+  expect(color.count).toBe(p.count)
+  const tipAlpha = [], baseAlpha = [], tipHeight = []
+  const tipSeeds = new Set<number>()
+  for (let i = 0; i < uv.count; i++) {
+    if (uv.getX(i) === 0) baseAlpha.push(color.getW(i))
+    if (uv.getX(i) === 1) {
+      tipSeeds.add(uv.getY(i))
+      tipAlpha.push(color.getW(i))
+      tipHeight.push(p.getY(i))
+    }
+  }
+  expect(tipSeeds.size).toBeGreaterThan(220)
+  expect(Math.min(...baseAlpha)).toBe(1)
+  expect(Math.min(...tipAlpha)).toBeLessThan(.7)
+  expect(Math.max(...tipAlpha)).toBeLessThan(.9)
+  expect(Math.max(...tipHeight) - Math.min(...tipHeight)).toBeGreaterThan(.18)
+  const tissue = hammerMaterial()
+  expect(tissue.vertexColors && tissue.transparent && tissue.depthWrite).toBe(true)
+  const shader = { ...THREE.ShaderLib.standard, uniforms: {} } as Parameters<typeof tissue.onBeforeCompile>[0]
+  tissue.onBeforeCompile(shader, {} as THREE.WebGLRenderer)
+  expect(shader.fragmentShader).toContain('1.0 - diffuseColor.a')
+  tissue.dispose()
+  expect(grown.index!.count).toBeLessThan(source.index!.count)
+  expect(uv.count).toBe(p.count)
+  expect(grown.boundingSphere!.radius).toBeLessThan(0.36)
+  expect(hammerTissue(new THREE.BoxGeometry())).toBeUndefined()
+})
+
+it.each([3, 13])('expands the actual Max strand rings and orients them outward for colony index %i', id => {
+  const source = maxColony(id)
   const grown = shapeTentacles(source, id === 3)
   const uv = source.getAttribute('uv1')
   const ring: number[] = []
@@ -85,4 +132,43 @@ it('extends each upper crown outward without relocating the basal attachment', (
       expect(b.getX(i)).toBeGreaterThan(p.getX(i))
     }
   }
+})
+
+it('tapers a branch progressively without splitting its duplicated seam or moving its foot', () => {
+  const stem = new THREE.CylinderGeometry(0.016, 0.016, 0.55, 16, 10, true).translate(0, 0.275, 0)
+  const shaped = shapeBranchCrown(stem, 1, 0.55)
+  const p = shaped.getAttribute('position')
+  const vertex = (i: number) => new THREE.Vector3().fromBufferAttribute(p, i)
+  const width = (ring: number) => vertex(17 * ring).distanceTo(vertex(17 * ring + 8))
+  expect(width(0)).toBeLessThan(width(5))
+  expect(width(5)).toBeLessThan(width(10))
+  expect(width(10)).toBeCloseTo(0.032, 6)
+  for (let i = 0; i < p.count; i += 17) expect(vertex(i).distanceTo(vertex(i + 16))).toBeLessThan(1e-6)
+})
+
+it.each([7, 8, 10, 15, 18])('retains each zoanthid foot and adds smaller polyps at colony index %i', id => {
+  const source = maxColony(id)
+  const before = source.getAttribute('position')
+  const uv = source.getAttribute('uv1')
+  const grown = expandZoanthids(source)!
+  const p = grown.getAttribute('position')
+  const motion = grown.getAttribute('uv1')
+  const roots = new Set<number>()
+  const original = new THREE.Vector3(), output = new THREE.Vector3()
+  let shift = 0, opening = 0
+  for (let i = 0; i < before.count; i++) {
+    const delta = original.fromBufferAttribute(before, i).distanceTo(output.fromBufferAttribute(p, i))
+    if (uv.getX(i) === 0) {
+      roots.add(uv.getY(i))
+      shift = Math.max(shift, delta)
+    } else if (uv.getX(i) === 1) opening = Math.max(opening, delta)
+  }
+  expect(shift).toBe(0)
+  expect(opening).toBeGreaterThan(0.01)
+  expect(opening).toBeLessThan(0.065)
+  expect(grown.index!.count).toBeGreaterThan(source.index!.count)
+  expect(grown.index!.count).toBeLessThan(source.index!.count * 1.45)
+  expect(motion.count).toBe(p.count)
+  expect(roots.size).toBeGreaterThan(25)
+  expect(grown.boundingSphere!.radius).toBeLessThan(0.36)
 })

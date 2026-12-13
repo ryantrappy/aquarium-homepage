@@ -11,7 +11,7 @@ import { DEFAULT_CAMERA_DISTANCE_M, DEFAULT_CAMERA_TARGET, OVERVIEW_CAMERA_FOV_D
 import { createSwimmingFish, stepSwimmingFish } from './motion'
 import { INVERTEBRATE_SPECIES_IDS } from '../../lib/fish'
 import { INVERTEBRATE_MAX_SAND_Z } from './aragonite-sand'
-import { canRunFishSceneLoop, classifySpeciesVerticalTier, evaluateTieredVerticalDepthRange, findSafeFishHeading, findSafeFishSpawn, fishSceneStatus, fishSpawnPreference, fishSpawnSlotsForServices, isSafeFishPosition, FISH_SPAWN_DEPTH_PLANES, FISH_SPAWN_DEPTH_PLANE_JITTER, TIERED_VERTICAL_DEPTH_ZONES, type OccupiedFishSpawn } from './fish-spawn'
+import { canRunFishSceneLoop, classifySpeciesVerticalTier, evaluateTieredVerticalDepthRange, findSafeFishHeading, findSafeFishSpawn, fishSceneStatus, fishSpawnPreference, fishSpawnSlotsForServices, initialSwimYaw, isSafeFishPosition, FISH_SPAWN_DEPTH_PLANES, FISH_SPAWN_DEPTH_PLANE_JITTER, TIERED_VERTICAL_DEPTH_ZONES, type OccupiedFishSpawn } from './fish-spawn'
 import { instantiateModularReefHabitat } from './reef-assembly'
 import { reefPlacementsForViewport } from './reef-layout'
 
@@ -581,3 +581,21 @@ describe('safe aquarium fish spawning', () => {
   })
 })
 
+
+it('varies oblique swim headings across the tank and keeps profiles readable', () => {
+  for (const angle of [0, 1, 2, 3, 4, 5, 6]) {
+    expect(Math.sin(initialSwimYaw(-2, angle))).toBeGreaterThan(0.85)
+    expect(Math.sin(initialSwimYaw(2, angle))).toBeLessThan(-0.85)
+  }
+  expect(initialSwimYaw(0, 1)).not.toBe(initialSwimYaw(0, 2))
+  expect(Math.sin(initialSwimYaw(0, 1))).toBeGreaterThan(0)
+  expect(Math.sin(initialSwimYaw(0, 4))).toBeLessThan(0)
+})
+
+it('brings the center lane forward without overriding height or crossing the water limits', () => {
+  const bounds = { min: { x: -4, y: -2, z: -2 }, max: { x: 4, y: 2, z: 2 } }
+  const clearance = fishClearanceRadius('blue-tang')
+  const pref = fishSpawnPreference('center', 'blue-tang', bounds, clearance, { index: 2, count: 5 })!
+  expect(pref.position.z).toBeGreaterThan(0.5)
+  expect(isSafeFishPosition(pref.position, clearance, bounds, [])).toBe(true)
+})

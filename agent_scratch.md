@@ -545,3 +545,37 @@ Root resume review 2026-12-12. Reviewed retained entries. AQ-125 through AQ-131 
 Root review 2026-12-12. Reviewed all retained entries again at resume. Earlier dispositions stand. Laptop-only checks, Max-first review and preserving native sources remain current policy. AQ-132 actioned. Max submits 666,037 fewer main triangles at the default wide camera. Matched reef images passed at 1× and 2×. Typecheck, build and 1,161 tests passed. Frame budget and native M3 Air verification are pending under AQ-70.3 and AQ-76.
 
 Root review 2026-12-12. AQ-133 actioned. Reviewed the incoming November 22 through 29 notes from main as historical evidence. Their prior dispositions stand. The December Reef Fresh visual and model decisions supersede earlier conflicting presentation choices. The four original main sources are packed, verified _bak.blend copies. All 1,169 tests passed, and the current reef images matched the pre-merge frames. Laptop-only review and source preservation remain current policy.
+
+Root resume review 2026-12-13. Reviewed all retained entries. Earlier dispositions stand. Max-first laptop checks, source preservation and local-only verification remain current policy. AQ-125 through AQ-133 are actioned. PR 65 merged externally. The six photo comparison changes are pending on codex/reef-photo-details.
+
+Root review 2026-12-13. AQ-134 actioned. Max loaded all five fish. The yellow belly, blue stripe and clownfish bars retain pigment. Typecheck and 21 focused tests passed.
+
+Root review 2026-12-13. AQ-135 actioned. Rebuilt the visibility grid. Max and Standard show curled tips above the retained foot. Typecheck and 20 reef tests passed.
+
+Root review 2026-12-13. AQ-136 actioned. Verified six Acropora crowns and checked both tiers. The regenerated Max masks skip 651,643 triangles. Typecheck and 21 reef tests passed.
+
+Root review 2026-12-13. AQ-137 actioned. Verified the torch at 0.25 and 2.75 seconds and rebuilt visibility. Typecheck and 21 reef tests passed, including Pause and reduced motion.
+
+Root review 2026-12-13. AQ-138 actioned. Max showed three rightward and two leftward headings. A camera round trip preserved all five poses. Live controls, typecheck and 133 focused tests passed.
+
+Root review 2026-12-13. AQ-138 test follow-up actioned. All 58 lifecycle tests passed with separate checks for the displayed profile and preserved swimmer heading.
+
+Root review 2026-12-13. AQ-139 actioned. Both quality tiers showed the final five colonies and six patches. Regenerated visibility. All 1,179 tests, typecheck, production build and Max live checks passed. M4 median 33.3 ms, frame budget and native M3 Air review pending.
+
+Root resume review 2026-12-13. Reviewed retained entries. Earlier dispositions stand. AQ-134 through AQ-139 are actioned. Max-first laptop checks and source preservation remain current policy. The reported goby turn and clownfish host silhouettes are pending.
+
+Root review 2026-12-13. AQ-140 actioned. The live goby retained only 28% width after a head-on preview. Restore unit X on the shared root when the model loads. Four Max views, typecheck and 89 focused checks passed.
+
+Root review 2026-12-13. AQ-141 actioned. The clownfish retained unit scale through 709 observed frames at the host. Mirrored preview and turn coverage, typecheck, 1,181 tests, production build and controls passed. Blender sources unchanged.
+
+Root resume review 2026-12-13. Reviewed retained entries. Previous dispositions stand. AQ-140 and AQ-141 are actioned. Laptop-only Max review, local verification and source preservation remain current policy. Width checks on the wrasse, flame angelfish and lyretail, cardinalfish fins and hammer coral tissue are pending.
+
+Root resume review 2026-12-13. Reviewed retained entries. Previous dispositions and laptop-only policy stand. Added the clownfish pectoral clipping report to pending work.
+
+Root review 2026-12-13. AQ-142 actioned. Verified the shared preview fix on the wrasse, flame angelfish and lyretail. Added regression cases and retained original body proportions.
+
+Root review 2026-12-13. AQ-143 actioned. Recentered the clownfish stroke at the membrane attachment, retained steering and limited the inward sweep.
+
+Root review 2026-12-13. AQ-144 actioned. Restored the visible cardinalfish pectoral stroke at hover and kept the silver rays translucent.
+
+Root review 2026-12-13. AQ-145 actioned. Raised and separated the hammer heads, rounded translucent edges and kept the foot fixed during sway.

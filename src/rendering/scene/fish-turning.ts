@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { PectoralStroke } from './fish-pectoral'
 import type { Vec3 } from '../../simulation/habitat-navigation'
 
 export type FishRigArchetype =
@@ -13,6 +14,7 @@ export type TurnManeuverStage = 'none' | 'brake-pivot' | 'exit-stroke'
 export type FishTurningRig = {
   archetype: FishRigArchetype
   spineJoints: THREE.Object3D[]
+  pectoralStroke?: PectoralStroke
   pectoralLeft?: THREE.Object3D
   pectoralRight?: THREE.Object3D
 }
@@ -528,10 +530,12 @@ export function applyFishTurningRigOverlay(
   rig: FishTurningRig,
   kinematics: FishTurnKinematics,
   stopped = false,
+  dtSeconds = 0,
 ): void {
   if (stopped || rig.spineJoints.length <= 1 || rig.spineJoints.length > MAX_TURNING_SPINE_JOINTS) return
 
   const angles = evaluateSpineTurnAngles(rig.spineJoints.length, kinematics, rig.archetype)
+  rig.pectoralStroke?.advance(dtSeconds, angles)
   const hasSpineBend = angles.spineBendRad.some(angle => Math.abs(angle) > 1e-5)
   const hasSpineRoll = Math.abs(angles.spineRollRad) > 1e-5
   const hasPectoralRecovery = Math.abs(angles.pectoralLeftFlareRad) > 1e-5
@@ -552,6 +556,7 @@ export function applyFishTurningRigOverlay(
     normalizeFiniteQuaternion(rig.spineJoints[i].quaternion.multiply(tempDeltaQuat))
   }
 
+  if (rig.pectoralStroke) return
   if (rig.pectoralLeft && (Math.abs(angles.pectoralLeftFlareRad) > 1e-5 || Math.abs(angles.pectoralLeftPitchRad) > 1e-5)) {
     tempDeltaQuat.setFromAxisAngle(LOCAL_PECTORAL_FLARE_AXIS, -angles.pectoralLeftFlareRad)
     tempPectoralPitchQuat.setFromAxisAngle(LOCAL_PECTORAL_PITCH_AXIS, angles.pectoralLeftPitchRad)

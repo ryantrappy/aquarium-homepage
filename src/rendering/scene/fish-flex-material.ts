@@ -277,7 +277,10 @@ export function upgradeFishMaterialForPhotorealism(
 ): THREE.MeshPhysicalMaterial {
   const profile = SPECIES_OPTICAL_PROFILES[speciesId] ?? DEFAULT_OPTICAL_PROFILE
   const physical = new THREE.MeshPhysicalMaterial()
+  // Standard.copy resets the defines, including Three's PHYSICAL flag.
+  const defines = physical.defines
   THREE.MeshStandardMaterial.prototype.copy.call(physical, source)
+  physical.defines = { ...defines }
 
   const setThicknessRange = (minNm: number, maxNm: number) => {
     const target = physical as THREE.MeshPhysicalMaterial & {
@@ -293,6 +296,7 @@ export function upgradeFishMaterialForPhotorealism(
   }
 
   if (partRole === 'eye') {
+    physical.defines.FISH_EYE = 1
     physical.ior = 1.38
     physical.roughness = Math.min(source.roughness ?? 0.2, 0.04)
     physical.metalness = Math.min(source.metalness ?? 0.05, 0.08)
@@ -306,11 +310,14 @@ export function upgradeFishMaterialForPhotorealism(
 
   if (partRole === 'fin') {
     physical.ior = 1.35
+    physical.defines.FISH_FIN = 1
     physical.side = THREE.DoubleSide
     if (source.transparent) {
       // Translucent hyaline pectoral/rayed fin sub-primitive: soft backlit sheen, zero depth-buffer blockout
       physical.transparent = true
       physical.depthWrite = false
+      if (speciesId === 'banggai-cardinalfish') physical.defines.CARDINAL_FIN = 1
+      else physical.opacity *= 0.78
       physical.clearcoat = 0.14
       physical.clearcoatRoughness = 0.24
     } else {
@@ -384,6 +391,7 @@ export function evaluateFishFlexVertex(position: THREE.Vector3, uniforms: FishFl
 }
 
 const FLEX_VERTEX_PRELUDE = `
+varying float vFinMembrane;
 uniform float uFlexTime;
 uniform float uFlexFrequencyHz;
 uniform float uFlexWaveNumber;
@@ -409,6 +417,12 @@ const FLEX_VERTEX_DISPLACEMENT = `
   float flexWave = flexEnv * sin(flexPhase);
   float flexYNorm = transformed.y / uFlexBodyHalfHeight;
   float flexFinMask = smoothstep(0.55, 0.95, abs(flexYNorm));
+  // Single-piece fish have thin dorsal, anal and caudal fins. Use rest
+  // coordinates so bending a tail never changes its optical thickness.
+  float midline = 1.0 - smoothstep(0.012, 0.072, abs(position.x) / uFlexBodyLength);
+  float edge = smoothstep(0.52, 0.87, abs(position.y) / uFlexBodyHalfHeight);
+  float tail = smoothstep(0.75, 0.91, (uFlexSnoutZ - position.z) / uFlexBodyLength);
+  vFinMembrane = midline * max(edge, tail);
   float flexFin = uFlexFinRippleAmp * flexFinMask * sin(flexPhase - 1.57079632679);
 
   // AQ-74 buccal-opercular ventilation synchronized to the swim cycle:
@@ -443,11 +457,20 @@ export function patchFishFlexShader(
     `#include <skinning_vertex>\n${FLEX_VERTEX_DISPLACEMENT}`,
   )
   if (typeof shader.fragmentShader === 'string') {
+    shader.fragmentShader = 'varying float vFinMembrane;\n' + shader.fragmentShader
     if (shader.fragmentShader.includes('#include <lights_physical_fragment>')) {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <lights_physical_fragment>',
         `#include <lights_physical_fragment>
 {
+  #ifndef FISH_EYE
+    // Leave low-roughness cornea texels in unified meshes polished.
+    float skin = smoothstep(0.09, 0.23, roughnessFactor);
+    material.roughness = max(material.roughness, 0.54 * skin);
+    #ifdef USE_CLEARCOAT
+      material.clearcoatRoughness = max(material.clearcoatRoughness, 0.46 * skin);
+    #endif
+  #endif
   vec3 fishNdx = dFdx(nonPerturbedNormal);
   vec3 fishNdy = dFdy(nonPerturbedNormal);
   float fishNVar = clamp(dot(fishNdx, fishNdx) + dot(fishNdy, fishNdy), 0.0, 1.0);
@@ -465,15 +488,37 @@ export function patchFishFlexShader(
 {
   float fishNdotV = clamp(abs(dot(normalize(geometryNormal), normalize(geometryViewDir))), 0.0, 1.0);
   float fishRimSafe = smoothstep(0.08, 0.40, fishNdotV);
-  reflectedLight.indirectSpecular *= mix(0.18, 1.0, fishRimSafe);
-  reflectedLight.directSpecular *= mix(0.32, 1.0, fishRimSafe);
+  #ifdef FISH_EYE
+    float fishSkin = 0.0;
+  #else
+    float fishSkin = smoothstep(0.09, 0.23, roughnessFactor);
+  #endif
+  #ifdef CARDINAL_FIN
+    // The atlas has very faint rays. Keep its clear gaps and limit opacity
+    // even where the silver ribs face the camera.
+    diffuseColor.a = min(0.78, diffuseColor.a * 2.15);
+    reflectedLight.indirectDiffuse += vec3(0.24, 0.28, 0.32) * diffuseColor.a;
+  #endif
+  #ifdef FISH_FIN
+    float membrane = 1.0;
+  #else
+    float membrane = vFinMembrane;
+  #endif
+  // Diffuse sand bounce and thin-tissue backlight retain the albedo
+  // pattern without making the depth-writing flank transparent.
+  float below = max(0.0, -inverseTransformDirection(geometryNormal, viewMatrix).y);
+  reflectedLight.indirectDiffuse += material.diffuseColor * fishSkin *
+    (0.10 + 0.34 * below + membrane * (0.36 + 0.26 * below));
+  float glint = mix(1.0, 0.07 + 0.16 * smoothstep(0.015, 0.18, luminance(material.diffuseColor)), fishSkin);
+  reflectedLight.indirectSpecular *= glint * mix(0.18, 1.0, fishRimSafe);
+  reflectedLight.directSpecular *= glint * mix(0.32, 1.0, fishRimSafe);
   #ifdef USE_CLEARCOAT
-    clearcoatSpecularIndirect *= mix(0.15, 1.0, fishRimSafe);
-    clearcoatSpecularDirect *= mix(0.30, 1.0, fishRimSafe);
+    clearcoatSpecularIndirect *= glint * mix(0.15, 1.0, fishRimSafe);
+    clearcoatSpecularDirect *= glint * mix(0.30, 1.0, fishRimSafe);
   #endif
   #ifdef USE_SHEEN
-    sheenSpecularDirect *= fishRimSafe;
-    sheenSpecularIndirect *= fishRimSafe;
+    sheenSpecularDirect *= glint * fishRimSafe;
+    sheenSpecularIndirect *= glint * fishRimSafe;
   #endif
 }`,
       )

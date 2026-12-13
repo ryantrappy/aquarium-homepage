@@ -1230,16 +1230,22 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     const fish = state.created.slice().reverse().find(fish => fish.id === 'capture')!
     const startPosition = { ...fish.position }
     const startBone = meshFor('capture').skeleton.bones[0]!.quaternion.clone()
-    expect(fish.yaw).toBeCloseTo(Math.PI / 2)
+    const swimYaw = fish.yaw
+    expect(rootFor('capture').rotation.y).toBeCloseTo(Math.PI / 2)
+    expect(ready.inhabitants[0].yaw).toBeCloseTo(Math.PI / 2)
     advance()
     expect(fish.position).toEqual(startPosition)
-    expect(fish.yaw).toBeCloseTo(Math.PI / 2)
+    expect(fish.yaw).toBe(swimYaw)
+    expect(rootFor('capture').rotation.y).toBeCloseTo(Math.PI / 2)
 
     expect(bridge.setTime(0.6)).toBe(true)
     expect(bridge.state().ready).toBe(true)
     expect(bridge.state().timing.rafInterval).toBeNull()
     expect(meshFor('capture').skeleton.bones[0]!.quaternion.angleTo(startBone)).toBeGreaterThan(0.01)
     const fishMacro = controller.getCameraZoom()
+    expect(bridge.setPreset('full-scene').inhabitants[0].yaw).toBe(swimYaw)
+    bridge.renderFrozen()
+    expect(rootFor('capture').rotation.y).toBeCloseTo(swimYaw)
     expect(bridge.setPreset('coral-macro').preset).toBe('coral-macro')
     expect(controller.getCameraZoom().targetX).not.toBe(fishMacro.targetX)
     expect(bridge.state().timing.rafInterval).toBeNull()
@@ -1518,6 +1524,35 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(pending.texture.dispose).not.toHaveBeenCalled()
     state.blockedSpawn = false; update([{ ...next, name: 'Fitting replacement' }])
     expect(status).toHaveBeenLastCalledWith('ready'); expect(pending.texture.dispose).toHaveBeenCalledTimes(1)
+  })
+  it.each([
+    { id: 'wrasse', species: 'mccoskers-flasher-wrasse', yaw: Math.PI, previewWidth: 0.28, paused: false },
+    { id: 'angel', species: 'flame-angelfish', yaw: Math.PI / 6, previewWidth: 0.64, paused: true },
+    { id: 'anthias', species: 'lyretail-anthias', yaw: -Math.PI / 6, previewWidth: -0.64, paused: false },
+    { id: 'goby', species: 'yellow-watchman-goby', yaw: 0, previewWidth: 0.28, paused: true },
+    { id: 'clown', species: 'ocellaris-clownfish', yaw: -Math.PI / 2, previewWidth: -1, paused: false },
+  ])('discards the signed preview width on the loaded $species through a turn', async ({ id, species, yaw, previewWidth, paused }) => {
+    const services = [service('one', 'blue-tang'), service('two', 'yellow-tang'),
+      service('three', 'royal-gramma'), service(id, species)]
+    await start(services)
+    const fish = state.created.find(f => f.id === id)!
+    const root = rootFor(id)
+    fish.yaw = yaw
+    controller.update(services, true)
+    expect(meshFor(id)).toBeUndefined()
+    expect(root.scale.x).toBeCloseTo(previewWidth)
+    if (!paused) controller.update(services, false)
+    await vi.waitFor(() => expect(meshFor(id)).toBeDefined())
+    expect(rootFor(id)).toBe(root)
+    expect(root.scale.toArray()).toEqual([1, 1, 1])
+    expect(fish.yaw).toBe(yaw)
+    expect(meshFor(id).userData.serviceId).toBe(id)
+    for (const heading of [-Math.PI / 2, -0.4, 0, Math.PI / 2, Math.PI]) {
+      fish.yaw = heading
+      controller.update(services, true)
+      expect(root.rotation.y).toBeCloseTo(heading)
+      expect(root.matrixWorld.determinant()).toBeCloseTo(1)
+    }
   })
   it('lazy-loads species beyond the first three and swaps sprites to GLBs in place (AQ-76 AC #2)', async () => {
     const services = [service('one', 'ocellaris-clownfish'), service('two', 'yellow-tang'), service('three', 'royal-gramma'), service('four', 'blue-tang'), service('five', 'firefish')]

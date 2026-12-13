@@ -1,3 +1,5 @@
+import { expandZoanthids } from './zoanthids'
+import { hammerMaterial, hammerTissue } from './hammer-coral'
 import { layerMontipora, polypPlacements, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { installOverviewIndex, type OverviewFaces } from './reef-overview'
 import { applyReefVisibility } from './reef-visibility'
@@ -279,7 +281,7 @@ const MOTION_MODE_INDEX: Readonly<Record<Exclude<ReefFreshMotionType, 'static'>,
   polyp_shimmer: 4,
 })
 
-/** Conservative upper-bound multiplier on motion.amplitude_m covering all 5 GLSL sway modes. */
+/** Conservative upper-bound multiplier on motion.amplitude_m covering all GLSL sway modes. */
 const REEF_FRESH_SWAY_MARGIN_MULTIPLIER = 1.75
 
 export function reefFreshSwayMarginM(motion: ReefFreshCoralMotionSpec): number {
@@ -296,6 +298,7 @@ export function reefFreshSwayMarginM(motion: ReefFreshCoralMotionSpec): number {
 export function applyReefFreshCoralMotion(
   mesh: THREE.Mesh,
   motion: ReefFreshCoralMotionSpec,
+  torch = false,
 ): ReefFreshMotionController | undefined {
   const geometry = mesh.geometry
   if (!geometry.boundingBox) geometry.computeBoundingBox()
@@ -314,7 +317,7 @@ export function applyReefFreshCoralMotion(
   if (!motion.enabled || motion.type === 'static' || margin <= 0) return undefined
   if (!geometry.getAttribute('uv1')) return undefined
 
-  const modeIndex = MOTION_MODE_INDEX[motion.type]
+  const modeIndex = torch ? -1 : MOTION_MODE_INDEX[motion.type]
   const uniforms = {
     uReefFreshTime: { value: 0 },
     uReefFreshAmp: { value: motion.amplitude_m ?? 0.01 },
@@ -358,7 +361,15 @@ if (rfWeight > 0.0005 && uReefFreshAmp > 0.0) {
   float rfWaveB = cos(rfT * 0.67 + rfPhase * 1.73 - transformed.z * (uReefFreshFreq * 0.85));
   float rfGust  = 0.72 + 0.28 * sin(rfT * 0.38 + transformed.x * 1.4);
   vec3 rfDelta = vec3(0.0);
-  if (uReefFreshMode < 0.5) {
+  if (uReefFreshMode < -0.5) {
+    // A travelling front crosses the torch colony. Vary lag along each
+    // strand more than between neighbors. Keep the 1.75x sway bound.
+    float flow = rfT * 0.91 + transformed.z * 2.1 - 1.48 * rfWeight;
+    float surge = sin(flow) * 0.94 + 0.16 * sin(1.83 * flow + rfPhase);
+    float lift = cos(flow) * uReefFreshVertRatio - 0.16 * surge * surge;
+    float drift = 0.54 * cos(flow * 0.76 + transformed.x * 1.8) + 0.12 * rfWaveB;
+    rfDelta = vec3(surge, lift, drift) * (uReefFreshAmp * rfFlex);
+  } else if (uReefFreshMode < 0.5) {
     // A shared surge with a short tip lag keeps adjacent polyps in the same flow.
     float current = sin(rfT * 0.83 + transformed.z * 2.3 - rfWeight * 0.95);
     float dx = (current * 0.55 + rfWaveA * 0.45 + rfWaveB * 0.15) * rfGust;
@@ -398,7 +409,7 @@ if (rfWeight > 0.0005 && uReefFreshAmp > 0.0) {
       )
     }
     material.customProgramCacheKey = () =>
-      `${typeof prevKey === 'function' ? prevKey.call(material) : 'default'}:reef-fresh-sway-${motion.type}-v1`
+      `${typeof prevKey === 'function' ? prevKey.call(material) : 'default'}:reef-fresh-sway-${motion.type}-v2`
     material.userData.reefFreshMotionApplied = true
     material.needsUpdate = true
   }
@@ -483,7 +494,7 @@ export type ReefFreshGradingOptions = Readonly<{
 }>
 
 function coralGradingProfile(entry: ReefFreshCoralManifestEntry): ReefFreshGradingOptions {
-  if (REEF_FRESH_BRANCH_CORAL_IDS.has(entry.id)) {
+  if (entry.id.includes('_acropora_')) {
     return { kind: 'coral', fluorescence: 0.24, subsurfaceRim: 0.18, branchHeight: entry.dimensions_three[1] }
   }
   switch (entry.motion.type) {
@@ -757,11 +768,33 @@ export function assembleReefFreshScene(options: {
 
     coralClone.root.traverse(node => {
       if (!(node instanceof THREE.Mesh)) return
+      if (motion.type === 'zoa_flutter') {
+        const expanded = expandZoanthids(node.geometry)
+        if (expanded) {
+          node.geometry = expanded
+          ownedGeometry.push(expanded)
+        }
+      }
+      let tissueMotion = motion
+      if (entry.id === 'coral_05_hammer_lps_leftfront') {
+        const grown = hammerTissue(node.geometry)
+        if (grown) {
+          node.geometry = grown
+          ownedGeometry.push(grown)
+          // The old cup UV atlas does not describe individual tentacles.
+          const tissue = hammerMaterial()
+          // Sway each thin fold together. Normal displacement would push
+          // opposite sides of the membrane through one another.
+          tissueMotion = { ...motion, type: 'tentacle_sway', amplitude_m: .006, speed: .86 }
+          node.material = tissue
+          ownedMaterials.push(tissue)
+        }
+      }
       if (entry.id === 'coral_03_montipora_plate_left') {
         node.geometry = layerMontipora(node.geometry)
         ownedGeometry.push(node.geometry)
       }
-      if ('dimensions_three' in entry && REEF_FRESH_BRANCH_CORAL_IDS.has(entry.id)) {
+      if ('dimensions_three' in entry && entry.id.includes('_acropora_')) {
         node.geometry = shapeBranchCrown(node.geometry, Math.sign(px), entry.dimensions_three[1])
         ownedGeometry.push(node.geometry)
       }
@@ -785,7 +818,7 @@ export function assembleReefFreshScene(options: {
         }
       }
 
-      const controller = applyReefFreshCoralMotion(node, motion)
+      const controller = applyReefFreshCoralMotion(node, tissueMotion, torch)
       if (controller) {
         controller.update(0, paused, reducedMotion)
         motionControllers.push(controller)
