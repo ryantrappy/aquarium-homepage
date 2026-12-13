@@ -1,3 +1,4 @@
+import { hammerTissue } from './hammer-coral'
 import { layerMontipora, polypPlacements, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { installOverviewIndex, type OverviewFaces } from './reef-overview'
 import { applyReefVisibility } from './reef-visibility'
@@ -757,6 +758,17 @@ export function assembleReefFreshScene(options: {
 
     coralClone.root.traverse(node => {
       if (!(node instanceof THREE.Mesh)) return
+      if (entry.id === 'coral_05_hammer_lps_leftfront') {
+        const grown = hammerTissue(node.geometry)
+        if (grown) {
+          node.geometry = grown
+          ownedGeometry.push(grown)
+          // The old cup UV atlas does not describe individual tentacles.
+          const tissue = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.51, side: THREE.DoubleSide })
+          node.material = tissue
+          ownedMaterials.push(tissue)
+        }
+      }
       if (entry.id === 'coral_03_montipora_plate_left') {
         node.geometry = layerMontipora(node.geometry)
         ownedGeometry.push(node.geometry)

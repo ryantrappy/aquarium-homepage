@@ -4,7 +4,7 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-134
+Backlog: AQ-134, AQ-135
 Owner: @root
 Updated: 2026-12-13
 Upstream: docs/requirements.md, docs/photorealism-reference.md
@@ -23,3 +23,7 @@ Use the five example links and a 1440 × 900 viewport at 1×. Append `?lookdev=1
 ## 1. Fish materials · AQ-134
 
 [View the fish pass](1.png). The [yellow tang](https://commons.wikimedia.org/wiki/File:Yellow_tang_01.jpg) keeps yellow beneath its belly. The [blue tang](https://commons.wikimedia.org/wiki/File:Paletten-Doktorfisch_(Paracanthurus_hepatus).jpg) keeps a darker band across its back. The eye still catches the overhead light. Separate pectoral membranes transmit more of the background. Fins sharing the body mesh use a thickness estimate and diffuse backlighting while retaining opaque depth. The shading leaves the original pigment maps intact.
+
+## 2. Hammer coral · AQ-135
+
+[View this pass](2.png). The [hammer reference](https://commons.wikimedia.org/wiki/File:Euphyllia_ancora,_tent%C3%A1culos.jpg) shows bends at the ends of separate, inflated tentacles. The ten heads now have continuous stems that widen into curved caps. Each head follows the axis between its original base and lip. The pedestal and lower walls remain in place. The new tissue uses its own vertex colors and the existing motion shader. Both Max and Standard show separate green and golden folds.

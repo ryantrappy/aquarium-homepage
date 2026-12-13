@@ -549,3 +549,5 @@ Root review 2026-12-12. AQ-133 actioned. Reviewed the incoming November 22 throu
 Root resume review 2026-12-13. Reviewed all retained entries. Earlier dispositions stand. Max-first laptop checks, source preservation and local-only verification remain current policy. AQ-125 through AQ-133 are actioned. PR 65 merged externally. The six photo comparison changes are pending on codex/reef-photo-details.
 
 Root review 2026-12-13. AQ-134 actioned. Max loaded all five fish. The yellow belly, blue stripe and clownfish bars retain pigment. Typecheck and 21 focused tests passed.
+
+Root review 2026-12-13. AQ-135 actioned. Rebuilt the visibility grid. Max and Standard show curled tips above the retained foot. Typecheck and 20 reef tests passed.
