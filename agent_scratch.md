@@ -391,3 +391,5 @@ Root resume review 2026-12-12. All retained entries reviewed. Earlier dispositio
 Root review 2026-12-12. AQ-129 actioned. Max shows broader light pools and filtered shadows. Standard browser frames matched exactly during Pause and reduced motion and changed on Resume. Both dialogs opened. Typecheck and 119 tests passed.
 
 Root review 2026-12-12. AQ-130 actioned. All species share 0.12 visible units per inch with original navigation margins and the moray head fixed at its cave. Max showed 13 fish and five links in the temporary school configuration. Standard links, Pause and dialogs worked. Typecheck, 217 focused tests and 162 checks after refining school spacing passed.
+
+Root review 2026-12-12. AQ-130 scale follow-up actioned. Historical and current tang collision checks passed. The modular shelter hides the cut rear of the eel. All 1,155 tests passed.

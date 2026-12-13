@@ -26,10 +26,10 @@ export type MorayResidence = Readonly<{
 // The authored placements locate the root of the original forebody. Scale
 // around the exposed head so that the eye and click target stay at the mouth.
 const authoredScale = fishModelScale('snowflake-moray-eel') * HABITAT_UNITS_PER_INCH / TANK_UNITS_PER_INCH
-function residenceFromRootPose(authoredRoot: Vec3, yaw: number): MorayResidence {
+function residenceFromRootPose(authoredRoot: Vec3, yaw: number, pivot: 'head' | 'root' = 'head'): MorayResidence {
   const scale = fishModelScale('snowflake-moray-eel')
   const c = Math.cos(yaw), s = Math.sin(yaw)
-  const shift = (authoredScale - scale) * SNOWFLAKE_MORAY_HEAD_BONE_BIND_POSITION.z
+  const shift = pivot === 'head' ? (authoredScale - scale) * SNOWFLAKE_MORAY_HEAD_BONE_BIND_POSITION.z : 0
   const position = { x: authoredRoot.x + s * shift, y: authoredRoot.y, z: authoredRoot.z + c * shift }
   const modelPoint = (point: Vec3): Vec3 => ({
     x: position.x + (point.x * c + point.z * s) * scale,
@@ -54,7 +54,8 @@ function residenceFromRootPose(authoredRoot: Vec3, yaw: number): MorayResidence 
 /** Measured shelter between the right ledge and bommie in the modular layout. */
 export function resolveNsaMorayResidence(narrow: boolean, readyIslandIds: ReadonlySet<string>): MorayResidence | undefined {
   if (narrow || !readyIslandIds.has('reef-nsa-encrusting-ledge') || !readyIslandIds.has('reef-nsa-bommie-mound')) return undefined
-  return residenceFromRootPose({ x: 2.14, y: -2.41, z: -.33 }, -.72)
+  // This shallow shelter has an open front. Keep the cut rear behind the ledge.
+  return residenceFromRootPose({ x: 2.14, y: -2.41, z: -.33 }, -.72, 'root')
 }
 
 /** Carved blind right-cliff sea cave in the reef-fresh arch live rock (beside Tridacna clam, beneath violet Acropora). */

@@ -929,8 +929,14 @@ async function loadActualGlb(bytes: Uint8Array) {
       nose: reef.localToWorld(new THREE.Vector3(x, height, z + halfAxisLocal)),
     })
     const caveSweep = querySweptBodyCapsule(query, pose(-.025, y, -.36), pose(-.025, y, .36), radius, budget)
-    // The lowered apron intercepts the oversized tang before it reaches the cave wall.
-    expect(caveSweep).toMatchObject({ status: 'blocked', reason: 'coral-envelope' })
+    // The resized tang clears the apron but still hits the cave wall.
+    expect(caveSweep).toMatchObject({ status: 'blocked', reason: 'surface-contact' })
+    const originalBodies = JSON.parse(readFileSync(new URL(
+      '../../../docs/asset-evidence/aq58/runtime-fish-envelopes.json', import.meta.url), 'utf8')).measurements
+    const originalBlue = originalBodies.find((body: { id: string }) => body.id === 'blue-tang')
+    expect(originalBlue.clipRadiusM).toBeGreaterThan(radius)
+    expect(querySweptBodyCapsule(query, pose(-.025, y, -.36), pose(-.025, y, .36), originalBlue.clipRadiusM, budget))
+      .toMatchObject({ status: 'blocked', reason: 'coral-envelope' })
     const frontPose = (x: number) => ({ tail: p(x - halfAxis, 1.65, 1.9), nose: p(x + halfAxis, 1.65, 1.9) })
     const frontSweep = querySweptBodyCapsule(query, frontPose(-.6), frontPose(.5), radius, budget)
     expect(frontSweep.status).toBe('clear')
@@ -943,19 +949,25 @@ async function loadActualGlb(bytes: Uint8Array) {
     expect(frontTurn.status).toBe('clear')
 
     const measuredBodies = JSON.parse(readFileSync(new URL(
-      '../../../docs/asset-evidence/aq58/runtime-fish-envelopes.json', import.meta.url), 'utf8')).measurements
+      '../../../docs/asset-evidence/reef-realism-20261212/runtime-fish-envelopes.json', import.meta.url), 'utf8')).measurements
     const blueBody = measuredBodies.find((body: { id: string }) => body.id === 'blue-tang')
     expect(blueBody).toMatchObject({
       status: 'bounded', capsuleHalfAxisM: halfAxis, clipRadiusM: radius,
       sourceSha256: '6192214ee8a76e6e0609de1653aabbf818ec677112b8ebd2d2e5709f4b94c34b',
     })
-    const fullFrontTurn = querySweptRigidBodyCapsule(
-      query,
-      { center: p(-.6, 1.65, 1.9), forward: p(1, 0, 0) },
-      { center: p(.5, 1.65, 1.9), forward: p(0, 0, 1) },
-      halfAxis, blueBody.combinedRadiusM, budget,
-    )
-    expect(fullFrontTurn).toMatchObject({ status: 'blocked', reason: 'coral-envelope' })
+    // Keep the historical oversized turn, then resolve the new, closer
+    // clearance with sub-arcs of the same trajectory in this offline test.
+    const turnPose = (t: number) => ({
+      center: p(-.6 + 1.1 * t, 1.65, 1.9),
+      forward: p(Math.cos(t * Math.PI / 2), 0, Math.sin(t * Math.PI / 2)),
+    })
+    const fullFrontTurn = (r: number) => querySweptRigidBodyCapsule(query, turnPose(0), turnPose(1), halfAxis, r, budget)
+    expect(fullFrontTurn(originalBlue.combinedRadiusM)).toMatchObject({ status: 'blocked', reason: 'coral-envelope' })
+    expect(fullFrontTurn(blueBody.combinedRadiusM)).toMatchObject({ status: 'indeterminate', reason: 'body-sweep-resolution' })
+    for (let i = 0; i < 16; i++) {
+      expect(querySweptRigidBodyCapsule(query, turnPose(i / 16), turnPose((i + 1) / 16), halfAxis, blueBody.combinedRadiusM, budget))
+        .toMatchObject({ status: 'clear' })
+    }
 
     const clownHalfAxis = .16
     const clownUrl = new URL('../assets/fish/download_testing_copies/clownfish-copy.glb', import.meta.url)
