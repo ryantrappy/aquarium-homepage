@@ -14,6 +14,7 @@ export function shapeTentacles(source: THREE.BufferGeometry, torch: boolean): TH
   const n = new THREE.Vector3()
   const capTint = torch ? new THREE.Color('#a5ffe0') : new THREE.Color('#98f7e8')
   const cap = new THREE.Color()
+  const green = new THREE.Color('#79d94e')
   const length = torch ? 0.92 : 0.94
   // The supplied double-sided tubes wind inward, but the separate torch
   // beads and basal cores wind outward. Orient the assembled copy consistently
@@ -39,12 +40,28 @@ export function shapeTentacles(source: THREE.BufferGeometry, torch: boolean): TH
     point.fromBufferAttribute(pos, i)
     n.fromBufferAttribute(normal, i)
     // Broader tissue low on the stem, a fine neck and rounded terminal dome.
-    const swell = (0.0019 + 0.0008 * spread) * bend + (0.0026 + 0.0009 * spread) * tip
+    const swell = ((torch ? 0.0036 : 0.0019) + 0.0008 * spread) * bend + (0.0026 + 0.0009 * spread) * tip
     point.addScaledVector(n, torch && weight > 0.96 ? swell : -swell)
-    const sweep = torch ? 0.048 : 0.032
-    point.x += sweep * t * (0.65 + 0.78 * curl + 0.54 * bend * Math.sin(phase))
-    point.z += sweep * t * (0.58 * Math.cos(phase * 3 + 4.2 * t) + 0.35 * spread)
-    point.y += sweep * (0.55 * bend * Math.sin(phase * 2) + t * t * (0.87 * spread + 0.23))
+    if (torch) {
+      // Arch up out of the socket, then curve together into the current.
+      // Converge the outer fan progressively. The last ring and bead both
+      // reach t = 1, so their offset stays continuous through the bend.
+      const wave = Math.sin(phase * 2.5 + 6.4 * t)
+      point.x += t * (-0.24 * point.x - 0.056 + 0.041 * curl) + 0.039 * bend
+      point.z += t * (-0.17 * point.z + 0.039 * Math.cos(phase * 3 + 4.2 * t))
+      point.y += bend * (0.062 + 0.024 * Math.sin(phase)) +
+        t * (0.063 + 0.043 * spread + 0.041 * wave - 0.18 * point.y)
+      if (color) {
+        cap.fromBufferAttribute(color, i).lerp(green,
+          THREE.MathUtils.smoothstep(t, 0.1, 0.68) * (0.70 + spread * 0.19) * (1 - tip))
+        color.setXYZ(i, cap.r, cap.g, cap.b)
+      }
+    } else {
+      const sweep = 0.032
+      point.x += sweep * t * (0.65 + 0.78 * curl + 0.54 * bend * Math.sin(phase))
+      point.z += sweep * t * (0.58 * Math.cos(phase * 3 + 4.2 * t) + 0.35 * spread)
+      point.y += sweep * (0.55 * bend * Math.sin(phase * 2) + t * t * (0.87 * spread + 0.23))
+    }
     pos.setXYZ(i, point.x, point.y, point.z)
     if (color && tip > 0) {
       cap.fromBufferAttribute(color, i).lerp(capTint, tip * (0.68 + 0.17 * spread))

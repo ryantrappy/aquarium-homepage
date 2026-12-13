@@ -4,7 +4,7 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-134, AQ-136, AQ-135
+Backlog: AQ-134, AQ-137, AQ-136, AQ-135
 Owner: @root
 Updated: 2026-12-13
 Upstream: docs/requirements.md, docs/photorealism-reference.md
@@ -31,3 +31,7 @@ Use the five example links and a 1440 × 900 viewport at 1×. Append `?lookdev=1
 ## 3. Acropora · AQ-136
 
 [View this pass](3.png). The [staghorn photo](https://commons.wikimedia.org/wiki/File:Staghorn-coral-1.jpg) shows tapered branches and rows of raised cups. Across six Acropora colonies, the renderer estimates the stem surface over a twig-width neighborhood, draws the sides inward farther up each branch and highlights the existing cup rims. The bottom fifth stays fixed. An earlier test narrowed the outermost twigs too far. The revised shape keeps these tips visible. Standard retains more grain than Max. The regenerated Max overview skips 651,643 triangles at the wide camera.
+
+## 4. Torch coral · AQ-137
+
+[View this pass](4.png). Compare the canopy at [0.25 seconds](4.png) and [2.75 seconds](4move.png). The [green torch photograph](https://commons.wikimedia.org/wiki/File:Green_Torch_Coral_(Euphyllia_glabrescens)_(8454197308).jpg) shows overlapping stems with pale beads. The stems now rise and bend together with smaller individual curls. The tips lag the shared current. Both the colony base and the separate host anemone retain their earlier placement and motion settings.

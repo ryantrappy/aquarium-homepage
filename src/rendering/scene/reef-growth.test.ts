@@ -28,9 +28,11 @@ it.each([true, false])('reshapes a planted strand and preserves phase and the su
   expect(uv.getX(4)).toBeLessThan(1)
   expect(shaped.boundingBox!.containsPoint(vertex(6))).toBe(true)
   const mat = new THREE.MeshStandardMaterial()
-  const controller = applyReefFreshCoralMotion(new THREE.Mesh(shaped, mat), REEF_FRESH_CORAL_ENTRIES[torch ? 3 : 13].motion)!
+  const controller = applyReefFreshCoralMotion(new THREE.Mesh(shaped, mat), REEF_FRESH_CORAL_ENTRIES[torch ? 3 : 13].motion, torch)!
   const shader = { ...THREE.ShaderLib.standard, uniforms: {} } as Parameters<typeof mat.onBeforeCompile>[0]
   mat.onBeforeCompile(shader, {} as THREE.WebGLRenderer)
+  expect(shader.uniforms.uReefFreshMode.value).toBe(torch ? -1 : 0)
+  expect(shader.vertexShader).toContain('1.48 * rfWeight')
   controller.update(2, false, false)
   controller.update(3, true, false)
   expect(shader.uniforms.uReefFreshTime.value).toBe(2)
