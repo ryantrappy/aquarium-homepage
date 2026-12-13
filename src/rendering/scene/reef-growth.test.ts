@@ -1,3 +1,4 @@
+import { expandZoanthids } from './zoanthids'
 import { hammerTissue } from './hammer-coral'
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
@@ -124,4 +125,31 @@ it('tapers a branch progressively without splitting its duplicated seam or movin
   expect(width(5)).toBeLessThan(width(10))
   expect(width(10)).toBeCloseTo(0.032, 6)
   for (let i = 0; i < p.count; i += 17) expect(vertex(i).distanceTo(vertex(i + 16))).toBeLessThan(1e-6)
+})
+
+it.each([7, 8, 10, 15, 18])('retains each zoanthid foot and adds smaller polyps at colony index %i', id => {
+  const source = maxColony(id)
+  const before = source.getAttribute('position')
+  const uv = source.getAttribute('uv1')
+  const grown = expandZoanthids(source)!
+  const p = grown.getAttribute('position')
+  const motion = grown.getAttribute('uv1')
+  const roots = new Set<number>()
+  const original = new THREE.Vector3(), output = new THREE.Vector3()
+  let shift = 0, opening = 0
+  for (let i = 0; i < before.count; i++) {
+    const delta = original.fromBufferAttribute(before, i).distanceTo(output.fromBufferAttribute(p, i))
+    if (uv.getX(i) === 0) {
+      roots.add(uv.getY(i))
+      shift = Math.max(shift, delta)
+    } else if (uv.getX(i) === 1) opening = Math.max(opening, delta)
+  }
+  expect(shift).toBe(0)
+  expect(opening).toBeGreaterThan(0.01)
+  expect(opening).toBeLessThan(0.065)
+  expect(grown.index!.count).toBeGreaterThan(source.index!.count)
+  expect(grown.index!.count).toBeLessThan(source.index!.count * 1.45)
+  expect(motion.count).toBe(p.count)
+  expect(roots.size).toBeGreaterThan(25)
+  expect(grown.boundingSphere!.radius).toBeLessThan(0.36)
 })

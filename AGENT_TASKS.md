@@ -4,9 +4,9 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
-Updated: 2026-12-12
+Updated: 2026-12-13
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
 Downstream: Current implementation and review work
 -->
@@ -17,6 +17,12 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Photo review — 2026-12-13
+
+[Draft PR 66](https://github.com/ryantrappy/aquarium-homepage/pull/66) starts from the merge of PR 65 on `main` at `61cd32e`. AQ-134 through AQ-139 cover fish materials, the hammer coral, Acropora, torch movement, swim poses and zoanthids in that order. See [matched Max and Standard views and verification](docs/asset-evidence/reef-realism-20261213/README.md). The changes run on assembled copies. The original Blender files and backups remain intact.
+
+The final local build passed typecheck, 1,179 tests and live controls. The revised Max overview skips 651,643 triangles. The local M4 median frame interval of 33.3 ms remains above budget. Continue performance work under AQ-70.3 and AQ-76. Rebuild both visibility files after changing reef geometry. Leave deployment to the user.
 
 ## Reef realism branch — 2026-12-12
 

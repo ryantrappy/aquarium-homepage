@@ -1,3 +1,4 @@
+import { expandZoanthids } from './zoanthids'
 import { hammerTissue } from './hammer-coral'
 import { layerMontipora, polypPlacements, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { installOverviewIndex, type OverviewFaces } from './reef-overview'
@@ -767,6 +768,13 @@ export function assembleReefFreshScene(options: {
 
     coralClone.root.traverse(node => {
       if (!(node instanceof THREE.Mesh)) return
+      if (motion.type === 'zoa_flutter') {
+        const expanded = expandZoanthids(node.geometry)
+        if (expanded) {
+          node.geometry = expanded
+          ownedGeometry.push(expanded)
+        }
+      }
       if (entry.id === 'coral_05_hammer_lps_leftfront') {
         const grown = hammerTissue(node.geometry)
         if (grown) {

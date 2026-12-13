@@ -4,7 +4,7 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-134, AQ-138, AQ-137, AQ-136, AQ-135
+Backlog: AQ-134, AQ-135, AQ-136, AQ-137, AQ-138, AQ-139
 Owner: @root
 Updated: 2026-12-13
 Upstream: docs/requirements.md, docs/photorealism-reference.md
@@ -39,3 +39,13 @@ Use the five example links and a 1440 × 900 viewport at 1×. Append `?lookdev=1
 ## 5. Swim headings and depth · AQ-138
 
 [View this pass](5.png). The wide view uses the swimmers’ checked headings. Only the fish inspection camera forces a broadside. At the reference seed, the yellow tang, cardinalfish, gramma, clownfish and blue tang start at 119°, 279°, 87°, 245° and 111°. Their depths span 0.665 to 1.526 world units. The blue tang moved forward from 0.565 to 1.151. Switching to fish macro and back preserved all five poses exactly. Live checks covered five links, both dialogs, pause, resume and reduced motion.
+
+## 6. Zoanthids · AQ-139
+
+[View this pass](6.png). The [button polyp photograph](https://commons.wikimedia.org/wiki/File:Zoanthid.jpg) shows neighboring skirts meeting above the stalks. The five parent colonies and six rock patches now have a mix of raised rims, wide discs and shorter buds. Position and phase together identify each stalk and its skirt in the compressed Standard meshes. Original foot vertices stay fixed. The [Standard capture](standard.png) shows the same arrangement as Max.
+
+## Final checks
+
+The production build, typecheck, 21 script syntax checks and all 1,179 tests across 90 files passed. The Max build displayed five links, opened both dialogs and held the frame through Pause and reduced motion. Motion resumed on request. Regenerate the reef visibility and overview files with `node scripts/bake-reef-light.mjs` after changing geometry.
+
+On the local M4, headless Chrome rendered Max at 1440 × 900 CSS pixels and a 2880 × 1800 buffer. After 24 warmup frames, 120 animation frame intervals averaged 35.3 ms with a median of 33.3 ms and a 95th percentile of 50.0 ms. This single run still exceeds the 16.7 ms goal. It does not establish a speedup or measure native M3 Air performance.
