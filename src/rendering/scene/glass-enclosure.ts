@@ -1,3 +1,4 @@
+import { setSurfaceInputs } from './surface-inputs'
 import * as THREE from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import type { QualityTier } from './runtime-quality'
@@ -85,6 +86,7 @@ export function createGlassEnclosure(options: {
   group.name = 'AquariumGlassEnclosure'
   const walls: Wall[] = []
   const clearMaterial = clearPaneMaterial()
+  setSurfaceInputs(clearMaterial, { layer: 'glass' })
   const seamMaterial = new THREE.MeshBasicMaterial({ color: '#2b4754', transparent: true, opacity: 0.46, depthWrite: false })
   const edgeMaterial = new THREE.MeshBasicMaterial({ color: '#9ac0cc', transparent: true, opacity: 0.28, depthWrite: false })
   const geometries: THREE.BufferGeometry[] = []

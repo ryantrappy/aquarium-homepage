@@ -74,7 +74,7 @@ export const SURFACE_WAVE_TOTAL_AMPLITUDE_M = SURFACE_WAVES.reduce(
 
 type DerivedWave = SurfaceWave & { k: number; omega: number }
 
-const DERIVED_WAVES: readonly DerivedWave[] = SURFACE_WAVES.map(wave => {
+export const DERIVED_WAVES: readonly DerivedWave[] = SURFACE_WAVES.map(wave => {
   const k = TWO_PI / wave.wavelengthM
   return { ...wave, k, omega: Math.sqrt(GRAVITY_M_PER_S2 * k) }
 })

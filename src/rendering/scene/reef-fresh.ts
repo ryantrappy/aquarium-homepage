@@ -1,3 +1,4 @@
+import { setSurfaceInputs } from './surface-inputs'
 import { expandZoanthids } from './zoanthids'
 import { hammerMaterial, hammerTissue } from './hammer-coral'
 import { layerMontipora, polypPlacements, shapeBranchCrown, shapeTentacles } from './reef-growth'
@@ -410,6 +411,7 @@ if (rfWeight > 0.0005 && uReefFreshAmp > 0.0) {
     }
     material.customProgramCacheKey = () =>
       `${typeof prevKey === 'function' ? prevKey.call(material) : 'default'}:reef-fresh-sway-${motion.type}-v2`
+    setSurfaceInputs(material, { sway: uniforms })
     material.userData.reefFreshMotionApplied = true
     material.needsUpdate = true
   }
@@ -643,6 +645,7 @@ if (uRfSubsurfaceRim > 0.001) {
   }
   material.customProgramCacheKey = () =>
     `${typeof prevKey === 'function' ? prevKey.call(material) : 'default'}:reef-fresh-grade-${options.kind}-${Boolean(options.stoneMap)}-v4`
+  setSurfaceInputs(material, { grade: options })
   material.userData.reefFreshGradeApplied = true
   material.needsUpdate = true
 }

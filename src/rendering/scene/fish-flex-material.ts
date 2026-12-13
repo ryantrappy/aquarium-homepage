@@ -1,3 +1,4 @@
+import { setSurfaceInputs } from './surface-inputs'
 import * as THREE from 'three'
 import {
   advanceFishFlexTime,
@@ -611,6 +612,7 @@ export function bindFishFlexToModel(
         allTranslucentFin = false
       }
       const cloned = upgradeFishMaterialForPhotorealism(material, speciesId, partRole)
+      setSurfaceInputs(cloned, { fish: uniforms })
       cloned.customProgramCacheKey = () => FLEX_PROGRAM_CACHE_KEY
       cloned.onBeforeCompile = shader => {
         patchFishFlexShader(shader, uniforms)

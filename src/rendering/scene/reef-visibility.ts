@@ -1,9 +1,10 @@
+import { setSurfaceInputs } from './surface-inputs'
 import * as THREE from 'three'
 import type { ReefFreshLayoutTransform } from './reef-fresh'
 
 // Regenerate after changing the assembled geometry with node scripts/bake-reef-light.mjs.
 // The grid uses reef coordinates, so reduced meshes and narrow layouts can share it.
-export async function loadReefVisibility(): Promise<THREE.Data3DTexture | undefined> {
+export async function loadReefVisibility(webgpu = false): Promise<THREE.Data3DTexture | undefined> {
   if (typeof DecompressionStream === 'undefined') return
   try {
     const response = await fetch(new URL('../assets/reef-fresh/visibility.bin', import.meta.url))
@@ -11,9 +12,21 @@ export async function loadReefVisibility(): Promise<THREE.Data3DTexture | undefi
     const decoded = response.body.pipeThrough(new DecompressionStream('gzip'))
     const bytes = new Uint8Array(await new Response(decoded).arrayBuffer())
     if (bytes.length !== 160 * 80 * 64 * 3) return
-    const texture = new THREE.Data3DTexture(bytes, 160, 80, 64)
-    texture.format = THREE.RGBFormat
-    texture.internalFormat = 'RGB8'
+    // WebGPU has no sampled RGB8 3D format. Expand once per layout, never per draw.
+    const data = webgpu ? new Uint8Array(160 * 80 * 64 * 4) : bytes
+    if (webgpu) {
+      for (let i = 0, j = 0; i < bytes.length; i += 3, j += 4) {
+        data[j] = bytes[i]
+        data[j + 1] = bytes[i + 1]
+        data[j + 2] = bytes[i + 2]
+        data[j + 3] = 255
+      }
+    }
+    const texture = new THREE.Data3DTexture(data, 160, 80, 64)
+    if (!webgpu) {
+      texture.format = THREE.RGBFormat
+      texture.internalFormat = 'RGB8'
+    }
     texture.minFilter = texture.magFilter = THREE.LinearFilter
     texture.needsUpdate = true
     return texture
@@ -25,6 +38,7 @@ export async function loadReefVisibility(): Promise<THREE.Data3DTexture | undefi
 
 // Install after applyCaustics to share its world coordinates, including GPU sway.
 export function applyReefVisibility(material: THREE.MeshStandardMaterial, grid: THREE.Data3DTexture, layout: ReefFreshLayoutTransform) {
+  setSurfaceInputs(material, { visibility: { grid, layout } })
   const compile = material.onBeforeCompile
   const key = material.customProgramCacheKey
   const { origin, scale } = layout

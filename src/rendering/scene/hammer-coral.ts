@@ -1,3 +1,4 @@
+import { setSurfaceInputs } from './surface-inputs'
 import * as THREE from 'three'
 
 // UV1 identifies each head and the amount of tissue above the skeleton.
@@ -151,6 +152,7 @@ export function hammerMaterial(): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: .39, transparent: true,
   })
+  setSurfaceInputs(material, { hammer: true })
   material.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_fragment_end>',

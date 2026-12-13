@@ -1,0 +1,134 @@
+import { WATER_RADIANCE_CUBE_SIZE } from './water-radiance-probe'
+import { attribute } from 'three/tsl'
+import {
+  CubeCamera, CubeRenderTarget, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
+  PlaneGeometry, PMREMGenerator, PointsNodeMaterial, WebGPURenderer,
+  type BufferGeometry, type Object3D, type PerspectiveCamera, type PointsMaterial, type Scene,
+} from 'three/webgpu'
+import { buildAquariumEnvironmentScene, disposeEnvironmentScene } from './environment-map'
+import { getSurfaceInputs } from './surface-inputs'
+import { resolveReefFreshQuality } from './reef-fresh'
+import { createWebGPULighting } from './webgpu-lighting'
+import { createSurfaceLibrary } from './webgpu-surfaces'
+
+export type ReefWebGPU = Awaited<ReturnType<typeof createReefWebGPU>>
+
+// Imported only if the browser exposes WebGPU. No renderer, adapter, GPU
+// resource or mutable node graph is shared between aquarium instances.
+export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () => void) {
+  const max = resolveReefFreshQuality(location.search) === 'max'
+  const renderer = new WebGPURenderer({
+    canvas, alpha: false, powerPreference: 'high-performance',
+    antialias: !(max && devicePixelRatio >= 2),
+  })
+  const target = new CubeRenderTarget(WATER_RADIANCE_CUBE_SIZE)
+  let lighting: ReturnType<typeof createWebGPULighting> | undefined
+  let disposed = false
+  let failed = false
+  function recover(reason: unknown) {
+    if (disposed || failed) return
+    failed = true
+    console.warn('WebGPU stopped, switching the reef to WebGL', reason)
+    fallback()
+  }
+  renderer.onDeviceLost = recover
+  renderer.onError = recover
+  const dispose = () => {
+    if (disposed) return
+    disposed = true
+    lighting?.dispose()
+    target.dispose()
+    void renderer.dispose().catch(error => console.warn('WebGPU cleanup failed', error))
+  }
+  try {
+    await renderer.init()
+    // Three can silently select its own WebGL backend. Use our tested GLSL
+    // renderer instead, on a fresh canvas, if the native adapter was denied.
+    if (!('isWebGPUBackend' in renderer.backend && renderer.backend.isWebGPUBackend)) throw new Error('No WebGPU device')
+    // Allocate before its first sample so capture never replaces a bound texture.
+    renderer.initRenderTarget(target)
+  } catch (error) {
+    dispose()
+    throw error
+  }
+
+  const surfaces = createSurfaceLibrary(renderer, target.texture)
+  return {
+    renderer, dispose,
+    getBufferSizes: () => lighting?.getBufferSizes(),
+    render(scene: Scene, camera: PerspectiveCamera, seconds: number, shafts: boolean) {
+      if (failed || disposed) return
+      try {
+        if (!shafts) {
+          renderer.render(scene, camera)
+          return
+        }
+        lighting ??= createWebGPULighting(renderer, scene, camera)
+        lighting.render(seconds)
+      } catch (error) {
+        recover(error)
+      }
+    },
+    // WebGPU point primitives are one pixel wide. Instance textured
+    // camera-facing quads using the simulation's existing position array.
+    particles(source: BufferGeometry, style: PointsMaterial) {
+      const positions = source.getAttribute('position')
+      const centers = new InstancedBufferAttribute(positions.array, 3)
+      const plane = new PlaneGeometry()
+      const geometry = new InstancedBufferGeometry()
+      geometry.setIndex(plane.index)
+      for (const [key, attr] of Object.entries(plane.attributes)) geometry.setAttribute(key, attr)
+      geometry.setAttribute('center', centers)
+      const material = new PointsNodeMaterial({
+        positionNode: attribute('center', 'vec3'),
+        map: style.map, color: style.color, size: style.size, opacity: style.opacity,
+        alphaTest: style.alphaTest, transparent: true, depthWrite: false, alphaToCoverage: false,
+      })
+      const mesh = new Mesh(geometry, material)
+      mesh.frustumCulled = false
+      mesh.onBeforeRender = () => {
+        geometry.instanceCount = Math.min(positions.count, source.drawRange.count)
+        centers.needsUpdate = true
+      }
+      source.addEventListener('dispose', () => {
+        geometry.dispose()
+        material.dispose()
+        style.map?.dispose()
+      })
+      return mesh
+    },
+    capture(scene: Scene, excluded: Object3D[]) {
+      const camera = new CubeCamera(.1, 60, target)
+      camera.position.set(0, 1, 0)
+      const visible = excluded.map(object => object.visible)
+      const previous = renderer.getRenderTarget()
+      try {
+        for (const object of excluded) object.visible = false
+        camera.update(renderer, scene)
+      } finally {
+        excluded.forEach((object, i) => { object.visible = visible[i] })
+        renderer.setRenderTarget(previous)
+      }
+    },
+    prepare(root: Object3D) {
+      root.traverse(object => {
+        if (!(object instanceof Mesh)) return
+        for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+          const inputs = getSurfaceInputs(material)
+          if (inputs) surfaces.bind(material, inputs)
+        }
+      })
+    },
+    environment() {
+      const generator = new PMREMGenerator(renderer)
+      const scene = buildAquariumEnvironmentScene()
+      try {
+        const target = generator.fromScene(scene, .04)
+        return { texture: target.texture, dispose: () => target.dispose() }
+      } finally {
+        disposeEnvironmentScene(scene)
+        generator.dispose()
+      }
+    },
+  }
+}

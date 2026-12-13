@@ -37,3 +37,20 @@ it('keeps live lighting available if the bake is missing or incomplete', async (
   vi.stubGlobal('fetch', async () => new Response(gzipSync('short')))
   expect(await loadReefVisibility()).toBeUndefined()
 })
+
+it('preserves the visibility channels while packing four-byte texels for WebGPU', async () => {
+  const asset = readFileSync('src/rendering/assets/reef-fresh/visibility.bin')
+  vi.stubGlobal('fetch', async () => new Response(asset))
+  const source = (await loadReefVisibility())!
+  const native = (await loadReefVisibility(true))!
+  expect(native.format).toBe(THREE.RGBAFormat)
+  const rgba = native.image.data as Uint8Array
+  const rgb = source.image.data as Uint8Array
+  expect(rgba.length).toBe(160 * 80 * 64 * 4)
+  for (const i of [0, 161, 360513, 160 * 80 * 64 - 1]) {
+    expect(rgba.slice(i*4, i*4 + 3)).toEqual(rgb.slice(i*3, i*3 + 3))
+    expect(rgba[i*4+3]).toBe(255)
+  }
+  native.dispose()
+  source.dispose()
+})

@@ -1,3 +1,5 @@
+import type { ReefWebGPU } from './webgpu'
+import { setSurfaceInputs } from './surface-inputs'
 import { getSpeciesBehaviorProfile } from '../../lib/fish-behavior'
 import { createRetinaAntialias } from './retina-antialias'
 import type { OverviewFaces } from './reef-overview'
@@ -204,7 +206,7 @@ function disposeTree(root: THREE.Object3D, borrowedEnvironment?: THREE.Texture) 
   textures.forEach(value => { value.dispose(); if (typeof ImageBitmap !== 'undefined' && value.source.data instanceof ImageBitmap) value.source.data.close() })
 }
 
-export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, initialServices: ServiceConfig[], initialPaused: boolean, status: (status: SceneStatus) => void, focusFallback: () => HTMLElement | null = () => null, fishExtensions: FishExtensionConfig = EMPTY_FISH_EXTENSIONS, onFrameRate?: (sample: FrameRateSample | null) => void, initialConfigurationReady = true): AquariumController {
+export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, initialServices: ServiceConfig[], initialPaused: boolean, status: (status: SceneStatus) => void, focusFallback: () => HTMLElement | null = () => null, fishExtensions: FishExtensionConfig = EMPTY_FISH_EXTENSIONS, onFrameRate?: (sample: FrameRateSample | null) => void, initialConfigurationReady = true, gpu?: ReefWebGPU): AquariumController {
   const lookDevConfig = import.meta.env.DEV ? resolveLookDevConfig(window.location.search, true) : undefined
   const reefOverride = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('reef') : null
   const reefQuality = resolveReefFreshQuality(typeof window !== 'undefined' ? window.location.search : undefined)
@@ -221,8 +223,9 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // Max already renders four pixels per CSS pixel on Retina displays.
   // Resolve edges on the finished image instead of multisampling the whole tank.
   const useRetinaAA = reefQuality === 'max' && pixelRatio >= 2
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !useRetinaAA, alpha: false, powerPreference: 'high-performance' })
-  const retinaAA = useRetinaAA ? createRetinaAntialias() : undefined
+  const gl = gpu ? undefined : new THREE.WebGLRenderer({ canvas, antialias: !useRetinaAA, alpha: false, powerPreference: 'high-performance' })
+  const renderer = gpu?.renderer ?? gl!
+  const retinaAA = gl && useRetinaAA ? createRetinaAntialias() : undefined
   renderer.setPixelRatio(pixelRatio)
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -231,8 +234,10 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // Explicit VSM shadow cadence (AQ-118): the rock and coral mounts are static,
   // and fish cast soft VSM-blurred penumbras. Driving needsUpdate explicitly avoids redundant
   // 2048x2048 shadow + blur passes every frame while refreshing immediately on reef/layout/pause changes.
-  renderer.shadowMap.autoUpdate = false
-  renderer.shadowMap.needsUpdate = true
+  if (gl) {
+    gl.shadowMap.autoUpdate = false
+    gl.shadowMap.needsUpdate = true
+  }
   // AQ-70.4 AC #3: Variance Shadow Maps for soft reef-fixture penumbras.
   // A reef LED fixture is a wide multi-emitter source, not a single sun:
   // VSM blurs the shadow map (radius + blurSamples) so sand/rock shadows
@@ -290,7 +295,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // Runtime-generated PMREM environment map (AQ-71): procedural IBL from the
   // tank's own palette, generated once here. scene.background stays the
   // Beer-Lambert-tinted water colour from AQ-39.
-  const environmentMap = createAquariumEnvironmentMap(renderer)
+  const environmentMap = gpu ? gpu.environment() : createAquariumEnvironmentMap(gl!)
   if (environmentMap) scene.environment = environmentMap.texture
 
   // Overhead multi-tier reef LED lighting rig:
@@ -305,6 +310,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   keyLight.target.position.set(0.0, -2.0, -1.55)
   scene.add(keyLight.target)
   keyLight.castShadow = true
+  if (gpu) keyLight.shadow.autoUpdate = false
   keyLight.shadow.mapSize.set(2048, 2048)
   keyLight.shadow.radius = 15
   keyLight.shadow.blurSamples = 12
@@ -413,6 +419,7 @@ diffuseColor.rgb = waterCol;
 `,
     )
   }
+  setSurfaceInputs(rearMaterial, { layer: 'rear' })
   const rear = new THREE.Mesh(new THREE.PlaneGeometry(16, WATER_SURFACE_Y + 2.8), rearMaterial)
   rear.position.set(0, (WATER_SURFACE_Y - 2.8) / 2, -5.5)
   scene.add(rear)
@@ -439,6 +446,7 @@ diffuseColor.rgb = waterCol;
         gl_FragColor = vec4(hazeColor, alpha);
       }`,
   })
+  setSurfaceInputs(hazeMaterial, { layer: 'haze' })
   const hazePlane = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), hazeMaterial)
   // The plane spans y -4.1..5.9: its top edge sits above the visible frame
   // at both viewports (the overview frame tops out near y 4.8 at this depth;
@@ -511,6 +519,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         gl_FragColor = vec4(vec3(0.22, 0.79, 1.08) * alpha * 1.35, alpha);
       }`,
   })
+  setSurfaceInputs(shaftMaterial, { layer: 'shafts' })
   const shaftPlane = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), shaftMaterial)
   // Same full-frame height as the haze plane (see above): the old 5.4 m
   // plane ended at the same ~23% screen height and its top edge could read
@@ -524,6 +533,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // facets, softened Snell-window/TIR shading, rear fade, and front meniscus.
   const waterSurfaceController = createWaterSurface(glassEnclosureLayout(false, optics.surfaceY))
   const waterSurface = waterSurfaceController.mesh
+  setSurfaceInputs(waterSurface.material, { layer: 'water' })
   scene.add(waterSurface)
 
   // Depth-graded suspended particulate (AQ-43 as amended 2026-11-08):
@@ -547,7 +557,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     map: createParticleSprite('mote'),
     alphaTest: 0.01,
   })
-  const foregroundParticles = new THREE.Points(foregroundParticleGeometry, foregroundParticleMaterial)
+  const foregroundParticles = gpu?.particles(foregroundParticleGeometry, foregroundParticleMaterial) ?? new THREE.Points(foregroundParticleGeometry, foregroundParticleMaterial)
   foregroundParticles.raycast = () => {}
   scene.add(foregroundParticles)
   const backgroundParticlePositions = new Float32Array(backgroundParticleCount * 3)
@@ -564,7 +574,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     map: createParticleSprite('mote'),
     alphaTest: 0.01,
   })
-  const backgroundParticles = new THREE.Points(backgroundParticleGeometry, backgroundParticleMaterial)
+  const backgroundParticles = gpu?.particles(backgroundParticleGeometry, backgroundParticleMaterial) ?? new THREE.Points(backgroundParticleGeometry, backgroundParticleMaterial)
   backgroundParticles.raycast = () => {}
   scene.add(backgroundParticles)
 
@@ -595,9 +605,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     map: createParticleSprite('bubble'),
     alphaTest: 0.01,
   })
-  const bubbles = new THREE.Points(bubbleGeometry, bubbleMaterial)
+  const bubbles = gpu?.particles(bubbleGeometry, bubbleMaterial) ?? new THREE.Points(bubbleGeometry, bubbleMaterial)
   bubbles.raycast = () => {}
   bubbleGeometry.setDrawRange(0, 0)
+  bubbles.visible = false
   scene.add(bubbles)
   let bubbleEmitters: Readonly<{ x: number; y: number; z: number }>[] = []
   let particleBuffersDirty = true
@@ -643,7 +654,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     excludeFromReflections: () => [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, ...fish.map(item => item.root), ...schoolmates.map(item => item.root)],
   })
   scene.add(glassEnclosure.group)
-  const waterRadianceProbe = new WaterRadianceProbeManager(renderer, scene, () => [
+  gpu?.prepare(scene)
+  const probeExclusions = () => [
     waterSurface,
     ...fish.map(item => item.root),
     ...schoolmates.map(item => item.root),
@@ -653,9 +665,11 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     foregroundParticles,
     backgroundParticles,
     bubbles,
-  ])
+  ]
+  const waterRadianceProbe = gl && new WaterRadianceProbeManager(gl, scene, probeExclusions)
   function captureWaterRadianceForHabitatLayout() {
-    waterSurfaceController.setRadianceProbe(waterRadianceProbe.captureForLayout(narrow ? 'narrow' : 'wide'))
+    gpu?.capture(scene, probeExclusions())
+    if (waterRadianceProbe) waterSurfaceController.setRadianceProbe(waterRadianceProbe.captureForLayout(narrow ? 'narrow' : 'wide'))
   }
   let glassLayoutNarrow: boolean | undefined
   let habitat: WaterHabitat = {
@@ -1137,10 +1151,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const isNarrow = width < 600
       const rfFootprints = reefFreshContactFootprints(isNarrow)
       bubbleEmitters = rfFootprints.slice(0, 2).map(bubbleEmitterForRockFootprint)
+      bubbles.visible = bubbleEmitters.length > 0
       bubbleGeometry.setDrawRange(0, bubbleEmitters.length * bubblesPerStream)
-      const gpuMaxAnisotropy = typeof renderer.capabilities?.getMaxAnisotropy === 'function'
-        ? renderer.capabilities.getMaxAnisotropy()
-        : 1
+      const gpuMaxAnisotropy = gpu?.renderer.getMaxAnisotropy() ?? gl?.capabilities?.getMaxAnisotropy?.() ?? 1
       const assembled = assembleReefFreshScene({
         rockDetailMap,
         visibility: reefVisibility,
@@ -1156,10 +1169,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       })
       reefFreshAssembly = assembled
       reefControllers.push(assembled)
+      gpu?.prepare(assembled.reefGroup)
       scene.add(assembled.reefGroup)
       reefs.push(assembled.reefGroup)
       applyEnvironmentMapIntensity(assembled.reefGroup, ENVIRONMENT_MAP_INTENSITY.reef, environmentMap?.texture)
       if (assembled.rubbleGroup) {
+        gpu?.prepare(assembled.rubbleGroup)
         scene.add(assembled.rubbleGroup)
         reefs.push(assembled.rubbleGroup)
         applyEnvironmentMapIntensity(assembled.rubbleGroup, ENVIRONMENT_MAP_INTENSITY.reef, environmentMap?.texture)
@@ -1199,6 +1214,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
               z: placement.position.z,
             }
       })
+      bubbles.visible = bubbleEmitters.length > 0
       bubbleGeometry.setDrawRange(0, bubbleEmitters.length * bubblesPerStream)
     }
     for (const [i, placement] of placements.entries()) {
@@ -1502,6 +1518,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         if (mat instanceof THREE.MeshStandardMaterial) applyCaustics(mat, caustics, { skinned: true })
       }
     })
+    gpu?.prepare(model)
   }
   // Build the thumbnail sprite for an inhabitant with no GLB yet (the
   // no-GLB fallback, stored as `item.artwork`, upgraded to the GLB by
@@ -2116,7 +2133,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       ? lookDevPreset === 'full-scene'
       : isOverviewZoomState(cameraZoomCurrent) && isOverviewZoomState(cameraZoomDesired)
     // Hold the reflection cache at the current phase when motion stops.
-    glassEnclosure.update(sceneTime, reflectOverview ? qualityTier : 'low', loadedAssets.size * 1000 + meshNavigationGeneration)
+    glassEnclosure.update(sceneTime, !gpu && reflectOverview ? qualityTier : 'low', loadedAssets.size * 1000 + meshNavigationGeneration)
     let depthPassMs = 0
     let mainPassMs = 0
     let shaftPassMs = 0
@@ -2128,10 +2145,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     shadowFrameCounter++
     const shadowWillUpdate = shouldRefreshShadows
     try {
-    if (shaftMode === 'raymarch' && !shaftPassFailed) {
+    if (gl && shaftMode === 'raymarch' && !shaftPassFailed) {
       if (!shaftPass) {
         try {
-          shaftPass = new RaymarchedShaftPass(renderer, {
+          shaftPass = new RaymarchedShaftPass(gl, {
             nonOccluders: [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, glassEnclosure.group],
           })
           const bufferSize = renderer.getDrawingBufferSize(new THREE.Vector2())
@@ -2158,11 +2175,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       }
     }
     if (shouldRefreshShadows) {
-      renderer.shadowMap.needsUpdate = true
+      if (gl) gl.shadowMap.needsUpdate = true
+      else keyLight.shadow.needsUpdate = true
       shadowRefreshRequired = false
     }
     const mainT0 = devPerf ? performance.now() : 0
-    renderer.render(scene, camera)
+    if (gpu) gpu.render(scene, camera, effectiveEnvTime, shaftMode === 'raymarch')
+    else gl!.render(scene, camera)
     if (devPerf) mainPassMs = Math.max(0, performance.now() - mainT0)
     if (shaftMode === 'raymarch' && shaftPass) {
       const shaftT0 = devPerf ? performance.now() : 0
@@ -2177,7 +2196,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       }
       if (devPerf) shaftPassMs = Math.max(0, performance.now() - shaftT0)
     }
-    if (!shaftPass || shaftMode !== 'raymarch') retinaAA?.render(renderer)
+    if (gl && (!shaftPass || shaftMode !== 'raymarch')) retinaAA?.render(gl)
     } finally {
       // A failed draw can skip the mesh’s onAfterRender callback.
       reefFreshAssembly?.restoreOverviewIndices?.()
@@ -2203,7 +2222,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         if (canvas?.dataset && nowMs - devPerf.lastPublishMs >= 1000 && devPerf.windowFrames >= 4) {
           const wf = devPerf.windowFrames
           const buf = typeof renderer.getDrawingBufferSize === 'function' ? renderer.getDrawingBufferSize(new THREE.Vector2()) : new THREE.Vector2(width, height)
-          const sb = shaftPass ? shaftPass.getBufferSizes() : { depth: [0, 0], shaft: [0, 0] }
+          const sb = shaftPass?.getBufferSizes() ?? (shaftMode === 'raymarch' ? gpu?.getBufferSizes() : undefined)
+            ?? { depth: [0, 0], shaft: [0, 0] }
           canvas.dataset.aquariumPerf = JSON.stringify({
             reefQuality,
             qualityTier,
@@ -2375,6 +2395,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (glassLayoutNarrow !== newNarrow) {
       const enclosureLayout = glassEnclosureLayout(newNarrow, optics.surfaceY)
       glassEnclosure.setLayout(newNarrow)
+      gpu?.prepare(glassEnclosure.group)
+      gpu?.prepare(sandBed.group)
       waterSurfaceController.setLayout(enclosureLayout)
       rear.scale.set((enclosureLayout.halfWidth * 2 + 2.5) / 12, (enclosureLayout.surfaceY - enclosureLayout.bottomY + 4.4) / 5.4, 1)
       rear.position.set(0, (enclosureLayout.surfaceY + 3.6 + enclosureLayout.bottomY) / 2, -5.5)
@@ -2703,7 +2725,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           reefQuality === 'max' && import('../assets/reef-fresh/overview.json')
             .then(({ default: masks }) => { reefOverview = masks })
             .catch(() => { /* The full mesh works without the optional masks. */ }),
-          loadReefVisibility().then(grid => {
+          loadReefVisibility(!!gpu).then(grid => {
             if (disposed) grid?.dispose()
             else reefVisibility = grid
           }),
@@ -2879,7 +2901,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (import.meta.env.DEV && lookDevBridge && window.__AQUARIUM_LOOKDEV__ === lookDevBridge) delete window.__AQUARIUM_LOOKDEV__
       if (devPerfHandle && typeof window !== 'undefined' && window.__AQUARIUM_PERF__ === devPerfHandle) delete window.__AQUARIUM_PERF__
       retinaAA?.dispose()
-      removeFish(); waterRadianceProbe.dispose(); loadedAssets.forEach(model => disposeTree(model.scene, environmentMap?.texture)); loadedAssets.clear(); sandBed.dispose(); rear.geometry.dispose(); rear.material.dispose(); hazePlane.geometry.dispose(); hazeMaterial.dispose(); shaftPlane.geometry.dispose(); shaftMaterial.dispose(); waterSurfaceController.dispose(); shaftPass?.dispose(); shaftPass = null; foregroundParticleGeometry.dispose(); foregroundParticleMaterial.dispose(); backgroundParticleGeometry.dispose(); backgroundParticleMaterial.dispose(); bubbleGeometry.dispose(); bubbleMaterial.dispose(); caustics.dispose(); environmentMap?.dispose(); renderer.dispose(); renderer.forceContextLoss()
+      removeFish(); waterRadianceProbe?.dispose(); loadedAssets.forEach(model => disposeTree(model.scene, environmentMap?.texture)); loadedAssets.clear(); sandBed.dispose(); rear.geometry.dispose(); rear.material.dispose(); hazePlane.geometry.dispose(); hazeMaterial.dispose(); shaftPlane.geometry.dispose(); shaftMaterial.dispose(); waterSurfaceController.dispose(); shaftPass?.dispose(); shaftPass = null; foregroundParticleGeometry.dispose(); foregroundParticleMaterial.dispose(); backgroundParticleGeometry.dispose(); backgroundParticleMaterial.dispose(); bubbleGeometry.dispose(); bubbleMaterial.dispose(); caustics.dispose(); environmentMap?.dispose()
+      if (gpu) gpu.dispose()
+      else { gl?.dispose(); gl?.forceContextLoss() }
     },
   }
 }
