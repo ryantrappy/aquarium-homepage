@@ -585,3 +585,7 @@ Root resume review 2026-12-13. Reviewed retained entries. Previous dispositions 
 Root review 2026-12-13. AQ-146 actioned. Selected WebGL edge filtering for Max at 2x after measuring hardware sampling, raw single sampling and FXAA.
 
 Root review 2026-12-13. AQ-147 actioned. Combined the WebGL shaft and edge draws at full resolution and retained the additive fallback.
+
+Root resume review 2026-12-13. Reviewed retained entries. Previous dispositions stand. AQ-146 and AQ-147 are actioned. Local Max review and no deployment remain current policy. AQ-148 verification in progress.
+
+Root review 2026-12-13. AQ-148 actioned. Verified the WebGL production comparison and fallback, published native detail crops and refreshed the project checkpoint for PR 67.

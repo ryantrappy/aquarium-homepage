@@ -4,11 +4,11 @@
 Category: Architecture / Rendering
 Status: Active
 Authority: Active Architectural Specification
-Backlog: AQ-5, AQ-38, AQ-12, AQ-34, AQ-13, AQ-70.2, AQ-70.3, AQ-76, AQ-89, AQ-103
+Backlog: AQ-148, AQ-147, AQ-146, AQ-77, AQ-5, AQ-38, AQ-12, AQ-34, AQ-13, AQ-70.2, AQ-70.3, AQ-76, AQ-89, AQ-103
 Owner: @root
-Updated: 2026-12-03
+Updated: 2026-12-13
 Upstream: docs/requirements.md, docs/design-principles.md
-Downstream: src/rendering/scene/aquarium.ts, src/rendering/scene/water-surface.ts, src/rendering/scene/water-surface.test.ts, src/components/AquariumScene.tsx, src/rendering/proof/*
+Downstream: src/rendering/scene/aquarium.ts, src/rendering/scene/retina-antialias.ts, src/rendering/scene/light-shafts.ts, src/rendering/scene/water-surface.ts, src/rendering/scene/water-surface.test.ts, src/components/AquariumScene.tsx, src/rendering/proof/*
 -->
 
 > [!NOTE]
@@ -142,20 +142,12 @@ The fish meshes and motion remain technical baselines with baked shading, approx
 
 Detailed earlier asset comparisons, local rig and Mesh2Motion experiments, calibration notes, and historical limitations are preserved in [rendering-research-history.md](rendering-research-history.md); they are not current entrypoints or claims that those historical prototypes ship.
 
-## WebGPU evaluation (AQ-77, 2026-11-08)
+## WebGL rendering and WebGPU evaluation (AQ-77, AQ-146–148)
 
-**Decision: DEFER — stay on `WebGLRenderer`.** The full evaluation is in
-[research/webgpu-evaluation-aq77.md](research/webgpu-evaluation-aq77.md).
-Three.js r187 (the pinned version) already ships `WebGPURenderer` + TSL with an
-automatic WebGL 2 fallback, and browser support is ~84% full, but the renderer
-is still experimental per the three.js manual, the scene's 30 `onBeforeCompile`
-GLSL patches would all need TSL ports, and the volumetric-water / refraction /
-SSS gains are gated on rigged/sculpted fish assets (AQ-78) and fin work (AQ-72)
-that do not exist yet. No measured GPU bottleneck exists — the 33.3 ms median
-frame interval is a host frame interval, not a GPU timing. Re-evaluate once the
-in-flight realism work (AQ-39 optics, AQ-76 LOD, AQ-78 assets) has landed and
-either `WebGPURenderer` leaves experimental status or a measured GPU bottleneck
-appears. No production renderer code was changed by this evaluation (AQ-38 AC7).
+Keep Three.js `WebGLRenderer` for the reef. The fish, coral and water use GLSL through `onBeforeCompile` and `ShaderMaterial`. Moving those materials to WebGPU would require a shader port. See the [original evaluation](research/webgpu-evaluation-aq77.md) and the [Three.js migration guide](https://threejs.org/manual/pages/webgpurenderer). The [December measurements](asset-evidence/reef-webgl-20261213/README.md) compare two WebGL builds. WebGPU performance remains unmeasured.
+
+Max at a rendering density of 2× keeps the full drawing buffer and disables hardware multisampling. After tone mapping, a five-sample filter smooths stair steps and adds the raymarched light shafts in the same draw. The filter reuses one RGBA8 texture until resize or disposal. If the copy throws, the renderer disables the filter, keeps the current frame and draws the shafts separately. Other quality tiers and lower densities keep hardware antialiasing and the separate shaft draw.
+
 ## Runtime LOD, lazy loading, and adaptive quality (AQ-76)
 
 Measured on `gemini_control` at the AQ-76 implementation (base tip `85e7623`, PR #15 merged), from the checked-in files — not a browser session.
