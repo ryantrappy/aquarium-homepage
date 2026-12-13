@@ -6,7 +6,7 @@ Status: Canonical / Active
 Authority: Binding Single Source of Documentation Truth
 Backlog: AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-61, AQ-63, AQ-65, AQ-66, AQ-64, AQ-53, AQ-60, AQ-70.11, AQ-106
 Owner: @documentation
-Updated: 2026-12-12
+Updated: 2026-12-13
 Upstream: AGENTS.md, AGENT_TASKS.md, docs/requirements.md, docs/framework/DOCUMENTATION_FRAMEWORK.md
 Downstream: All repository documentation and active agent workflows
 -->
@@ -113,6 +113,7 @@ Directory of project documentation and verification evidence:
 | [Reachable quality recovery](asset-evidence/aq76/recovery-20261114/README.md) | **Active** | Evidentiary | `AQ-76`, `AQ-70.3` | Healthy60Hz recovery regressions, explicit17.5ms recovery/16.7ms target distinction and unchanged overload/asset gates; full task remains open. |
 | [Caption source review](asset-evidence/aq89/source-review-20261114/README.md) | **Active** | Evidentiary | `AQ-89` | Posed-mesh/DOM anchoring,902tests and CPU diagnostics; [final Root native acceptance](asset-evidence/aq89/native-e0def59/README.md) completes AQ-89. |
 | [Deterministic before baseline](asset-evidence/aq70-2/baseline-before/review.json) | **Complete** | Evidentiary | `AQ-70.2` | Four presets, both viewports,16 native PNGs/sidecars,8 byte-identical pairs; fixed High inspection stats do not certify normal performance or final art. |
+| [Reef Fresh photo review](asset-evidence/reef-realism-20261213/README.md) | **Active** | Evidentiary | `AQ-134` | Matched fish and coral renders after photo review. |
 | [Reef realism comparison](asset-evidence/reef-realism-20261212/README.md) | **Active** | Evidentiary | `AQ-125` through `AQ-133` | Matched visuals, Max frame measurements, bake instructions and Blender backups. |
 | [Reef depth reuse](asset-evidence/aq124/README.md) | **Active** | Evidentiary | `AQ-124` | Exact image comparisons, draw counts and paired production frame times. |
 | [Max showcase measurements](asset-evidence/aq123/README.md) | **Active** | Evidentiary | `AQ-123` | Preset-specific loading and memory budgets, 2× production timing and remaining hardware validation. |

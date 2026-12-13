@@ -1,0 +1,25 @@
+# Reef Fresh photo review
+
+<!-- AGENT_DOC_METADATA
+Category: Evidence
+Status: Active
+Authority: Evidentiary
+Backlog: AQ-134
+Owner: @root
+Updated: 2026-12-13
+Upstream: docs/requirements.md, docs/photorealism-reference.md
+Downstream: src/rendering/scene/fish-flex-material.ts, src/rendering/scene/reef-growth.ts, src/rendering/scene/reef-fresh.ts
+-->
+
+> [!NOTE]
+> **Agent Context & Authority**
+> - **Category**: Evidence
+> - **Status**: Active
+> - **Authority**: Local captures and runtime checks. Backlog controls acceptance.
+> - **Summary**: Each numbered frame includes the previous changes. The linked animal photographs are external references.
+
+Use the five example links and a 1440 × 900 viewport at 1×. Append `?lookdev=1&seed=24301&time=0.25&preset=full-scene&labels=off&reefQuality=max` to the local app URL. Wait for the assets to load and call `window.__AQUARIUM_LOOKDEV__.renderFrozen()`. See the [previous reef](../reef-realism-20261212/7.png) for the starting composition. These changes operate on runtime copies of the supplied assets.
+
+## 1. Fish materials · AQ-134
+
+[View the fish pass](1.png). The [yellow tang](https://commons.wikimedia.org/wiki/File:Yellow_tang_01.jpg) keeps yellow beneath its belly. The [blue tang](https://commons.wikimedia.org/wiki/File:Paletten-Doktorfisch_(Paracanthurus_hepatus).jpg) keeps a darker band across its back. The eye still catches the overhead light. Separate pectoral membranes transmit more of the background. Fins sharing the body mesh use a thickness estimate and diffuse backlighting while retaining opaque depth. The shading leaves the original pigment maps intact.
