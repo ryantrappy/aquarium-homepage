@@ -4,7 +4,7 @@
 Category: Evidence / Asset Provenance & Material Contract
 Status: Active
 Authority: Evidentiary Record & Rendering Specification
-Backlog: AQ-70.8.1, AQ-40, AQ-33, AQ-66, AQ-70.8, AQ-70.9, AQ-70.10, AQ-72, AQ-74, AQ-91, AQ-106
+Backlog: AQ-70.8.2, AQ-70.8.1, AQ-40, AQ-33, AQ-66, AQ-70.8, AQ-70.9, AQ-70.10, AQ-72, AQ-74, AQ-91, AQ-106
 Owner: @root
 Updated: 2026-12-13
 Upstream: docs/reef-fish-roster.md, docs/asset-contract.md
@@ -116,3 +116,11 @@ Max WebGPU, 1440 × 900 at 2× in Chrome 158 on M4. The matched production views
 | Lift | Sweep | Recovery |
 |---|---|---|
 | ![Lift](asset-evidence/reef-tangs-20261213/stroke0.png) | ![Sweep](asset-evidence/reef-tangs-20261213/stroke2.png) | ![Recovery](asset-evidence/reef-tangs-20261213/stroke4.png) |
+
+### Yellow tang fin membrane on WebGPU (AQ-70.8.2)
+
+The [FAO guide to western central Pacific fishes](https://www.fao.org/4/y0870e/y0870e30.pdf#page=10) lists 14–16 pectoral rays for *Zebrasoma flavescens*, usually 15. The renderer resamples the existing 19 strips into 15 on each shoulder. A single two-sided membrane fades toward the edge. The slight increase in strip width and reduced opacity keep narrow rays visible when they cross a pixel. The same GLB supplies the skeleton, web, rays and body in both captures.
+
+| Original Max close-up | Single web and 15 ray strips |
+|---|---|
+| ![Yellow tang shoulder before](asset-evidence/reef-tangs-20261213/yellow-before.png) | ![Yellow tang shoulder after](asset-evidence/reef-tangs-20261213/yellow-web.png) |
