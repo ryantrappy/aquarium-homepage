@@ -591,3 +591,5 @@ Root resume review 2026-12-13. Reviewed retained entries. Previous dispositions 
 Root review 2026-12-13. AQ-148 actioned. Verified the WebGL production comparison and fallback, published native detail crops and refreshed the project checkpoint for PR 67.
 
 Root resume review 2026-12-13. Reviewed retained entries. Prior dispositions and Max-first laptop policy stand. PR 67 stays open. A separate WebGPU alternative with the optimized WebGL fallback is pending. No deployment.
+
+Root review 2026-12-13. AQ-149 actioned. WebGPU draft PR 68 and WebGL draft PR 67 both target main. Choose one. Verified native rendering, recovery and controls, 1,198 tests, typecheck and production build. The native M3 Air review remains open. No deployment.
