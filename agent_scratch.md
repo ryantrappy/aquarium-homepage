@@ -593,3 +593,9 @@ Root review 2026-12-13. AQ-148 actioned. Verified the WebGL production compariso
 Root resume review 2026-12-13. Reviewed retained entries. Prior dispositions and Max-first laptop policy stand. PR 67 stays open. A separate WebGPU alternative with the optimized WebGL fallback is pending. No deployment.
 
 Root review 2026-12-13. AQ-149 actioned. WebGPU draft PR 68 and WebGL draft PR 67 both target main. Choose one. Verified native rendering, recovery and controls, 1,198 tests, typecheck and production build. The native M3 Air review remains open. No deployment.
+
+Root resume review 2026-12-13. All retained entries reviewed. Previous dispositions stand. PR 68 merged at 8f31812, superseding the PR choice. Overhead lighting and waterline pending. Max first, laptop only and no deployment remain current policy.
+
+Root resume review 2026-12-13. All retained entries inspected. Earlier dispositions stand. Overhead lighting in progress, LED reflection pending. Max first, laptop only, no deployment.
+
+Root review 2026-12-13. AQ-70.6.1 actioned. Both Max views reviewed, 124 focused tests, typecheck and build passed. The water surface still needs the LED pass.

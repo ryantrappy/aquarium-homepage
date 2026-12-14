@@ -152,14 +152,14 @@ export const DEFAULT_AQUARIUM_OPTICS_CONFIG: AquariumOpticsConfig = Object.freez
   bubbleWobbleAmplitudeM: 0.05,
   bubbleEmitterBaseY: -2.5,
   bubbleRecycleTopY: 2.35,
-  depthHazeMaxAlpha: 0.16,
-  lightShaftMaxAlpha: 0.24,
+  depthHazeMaxAlpha: 0.10,
+  lightShaftMaxAlpha: 0.13,
   surfaceY: WATER_SURFACE_Y,
   sunDirection: SUN_DIRECTION,
   surfaceFocusGain: 0.72,
   causticSandThreshold: 0.14,
   shaftRaymarchSteps: 16,
-  shaftRaymarchAlpha: 0.24,
+  shaftRaymarchAlpha: 0.105,
   shaftRenderScale: 0.5,
   shaftSoftClamp: 1.9,
 })
@@ -210,7 +210,7 @@ export const DEPTH_HAZE_START_Z = -1.5
 /** Rear wall of the water column; haze reaches full strength here. */
 export const DEPTH_HAZE_END_Z = -4.6
 /** World-space x centres of the three volumetric light-shaft bands at the surface (AQ-86). */
-export const LIGHT_SHAFT_BAND_CENTERS: readonly number[] = Object.freeze([-2.2, 0.2, 2.4])
+export const LIGHT_SHAFT_BAND_CENTERS: readonly number[] = Object.freeze([-3.35, 0, 3.35])
 /** Gaussian half-width of one shaft band, in metres. */
 export const LIGHT_SHAFT_BAND_WIDTH_M = 0.42
 /** How far a shaft band slants sideways per metre of depth (slanting away from the surface). */

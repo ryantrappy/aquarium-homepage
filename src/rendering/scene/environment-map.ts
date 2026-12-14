@@ -10,12 +10,8 @@ import * as THREE from 'three'
  * regeneration on resize. `scene.background` is never set to this texture:
  * the rear backdrop and configured display background remain separate.
  *
- * Current display and fixture values live in aquarium.ts and
- * `DEFAULT_AQUARIUM_OPTICS_CONFIG` (`underwater-optics.ts`): ACES exposure
- * 0.85, hemisphere intensity 0.50, key 2.1, fill 0.95, and rim 0.28.
- * Key/fill are resolved from the optics config, which also feeds the
- * caustic-light controller. Two-viewport exposure review remains a separate
- * visual acceptance gate.
+ * Limit indirect light on rock and glass so the overhead fixture sets
+ * the contrast. Fish retain extra fill to stay readable in shadow.
  */
 
 // Linear RGB stops for the lighting proxy's blue water-column fill.
@@ -34,11 +30,11 @@ export const AQUARIUM_ENVIRONMENT_PANEL_COLORS = {
 } as const
 
 export const ENVIRONMENT_MAP_INTENSITY = {
-  fish: 0.50,
-  reef: 0.34,
-  sand: 0.12,
+  fish: 0.40,
+  reef: 0.20,
+  sand: 0.09,
   waterSurface: 0.95,
-  backdrop: 0.55,
+  backdrop: 0.05,
 } as const
 
 function gradientColorAt(t: number, out: THREE.Color): THREE.Color {

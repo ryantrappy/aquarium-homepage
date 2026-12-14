@@ -1,24 +1,12 @@
 import { NodeMaterial, type CubeTexture, type Node, type ShaderMaterial } from 'three/webgpu'
-import { cubeTexture, float, mix, smoothstep, normalize, reflect, normalWorldGeometry, cameraPosition, modelWorldMatrix, positionLocal, positionWorld, reference, uv, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
-import { LIGHT_SHAFT_BAND_CENTERS, WATER_SURFACE_Y } from './underwater-optics'
+import { cubeTexture, mix, smoothstep, normalize, reflect, normalWorldGeometry, cameraPosition, modelWorldMatrix, positionLocal, positionWorld, reference, uv, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
+import { rearWaterShader } from './reef-fixture'
+import { LIGHT_SHAFT_BAND_CENTERS } from './underwater-optics'
 import { DERIVED_WAVES, SURFACE_FOCUS_NORMALISER } from './surface-waves'
 import type { SurfaceInputs } from './surface-inputs'
 
-const rear = wgslFn<[Node, Node]>(`
-fn rearWater(p: vec3f, height: f32) -> vec3f {
-  let h = clamp((p.y + 2.8) / height, 0.0, 1.0);
-  var col = mix(vec3f(0.004,0.024,0.072), vec3f(0.012,0.088,0.215), smoothstep(0.0,0.54,h));
-  col = mix(col, vec3f(0.010,0.103,0.238), smoothstep(0.46,1.0,h));
-  let arch = (p.xy - vec2f(0.15,-1.55)) / vec2f(2.3,1.35);
-  let fixture = (p.x + 0.42) / 3.8;
-  col += vec3f(0.014,0.123,0.224) * exp(-dot(arch, arch));
-  col += vec3f(0.008,0.108,0.138) * exp(-fixture*fixture) * smoothstep(0.14,0.98,h);
-  col *= 1.0 - 0.58 * smoothstep(2.4,9.6,abs(p.x));
-  let patina = 0.5 + 0.28*sin(p.x*1.7 + cos(p.y*2.3)) + 0.22*cos(p.x*4.1 - p.y*3.7);
-  col = mix(col, vec3f(0.014,0.018,0.052), smoothstep(0.45,0.84,patina) * (1.0 - smoothstep(0.5,0.88,h))*0.12);
-  return mix(vec3f(0.006,0.052,0.123), col, smoothstep(0.0,0.24,h));
-}`)
-export const rearWater = () => rear(positionWorld, float(WATER_SURFACE_Y + 2.8)) as Node<'vec3'>
+const rear = wgslFn<[Node]>(rearWaterShader('wgsl'))
+export const rearWater = () => rear(positionWorld) as Node<'vec3'>
 
 const glass = wgslFn<[Node]>(`
 fn pane(st: vec2f) -> vec4f {

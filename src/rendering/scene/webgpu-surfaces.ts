@@ -1,14 +1,17 @@
 import { MeshStandardNodeMaterial, ShaderMaterial, type Material, type CubeTexture, type Node, type WebGPURenderer } from 'three/webgpu'
 import {
-  abs, dot, float, materialColor, materialEmissive, materialRoughness, max, mix, normalViewGeometry,
+  output, vec4, wgslFn, abs, dot, float, materialColor, materialEmissive, materialRoughness, max, mix, normalViewGeometry,
   normalWorldGeometry, positionGeometry, positionViewDirection, positionWorld, reference, smoothstep,
   texture, texture3D, uv, materialNormal, dFdx, dFdy, positionView, cross, normalize, vec2, vec3, vertexColor, color as rgb,
 } from 'three/tsl'
+import { fixtureShader } from './reef-fixture'
 import type { SurfaceInputs } from './surface-inputs'
 import { fishPosition, coralPosition } from './webgpu-motion'
 import { rearWater, waterMaterial, waveField } from './webgpu-water'
 import { CAUSTIC_SAMPLE_WARP } from './underwater-optics'
 import { rockSurface } from './webgpu-rock'
+
+const fixture = wgslFn<[Node, Node, Node]>(fixtureShader('wgsl'))
 
 function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
   const { grade, caustics, fish, sway } = inputs
@@ -102,6 +105,8 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
     }
   }
   if (caustics) {
+    const light = fixture(positionWorld, up, float(fish ? 1 : 0)) as Node<'vec3'>
+    node.outputNode = vec4(output.rgb.mul(light), output.a)
     const u = caustics
     const t = reference('value','float',u.uCausticTime)
     const sun = u.uSunDir.value

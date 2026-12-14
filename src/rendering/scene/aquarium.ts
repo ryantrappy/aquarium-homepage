@@ -1,4 +1,5 @@
 import type { ReefWebGPU } from './webgpu'
+import { rearWaterShader } from './reef-fixture'
 import { setSurfaceInputs } from './surface-inputs'
 import { getSpeciesBehaviorProfile } from '../../lib/fish-behavior'
 import { createRetinaAntialias } from './retina-antialias'
@@ -39,7 +40,6 @@ import {
   createParticleSprite,
   bubbleEmitterForRockFootprint,
   evaluateBubblePosition,
-  evaluateDepthTintedColor,
   evaluateFixtureIntensities,
   evaluateFluorescenceActinicFactor,
   evaluateSuspendedParticlePosition,
@@ -229,7 +229,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   renderer.setPixelRatio(pixelRatio)
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.06
+  renderer.toneMappingExposure = 0.90
   renderer.shadowMap.enabled = true
   // Explicit VSM shadow cadence (AQ-118): the rock and coral mounts are static,
   // and fish cast soft VSM-blurred penumbras. Driving needsUpdate explicitly avoids redundant
@@ -260,9 +260,8 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // colour, so pause / prefers-reduced-motion need no handling here; the
   // animated optics (caustics, ripples, particles) already freeze below.
   const optics = DEFAULT_AQUARIUM_OPTICS_CONFIG
-  const waterColumnColor = evaluateDepthTintedColor(optics.backgroundHex, 3.5)
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color('#041c38')
+  scene.background = new THREE.Color('#020a16')
   scene.fog = new THREE.Fog('#052548', optics.fogNear, optics.fogFar)
   const camera = new THREE.PerspectiveCamera(OVERVIEW_CAMERA_FOV_DEGREES, 1, .1, 60)
   camera.position.set(DEFAULT_CAMERA_TARGET.x, DEFAULT_CAMERA_TARGET.y, DEFAULT_CAMERA_TARGET.z + DEFAULT_CAMERA_DISTANCE_M)
@@ -300,12 +299,12 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
 
   // Overhead multi-tier reef LED lighting rig:
   // 1) Restrained turquoise sky hemisphere + deep shadow-indigo ground fill so cast shadows stay rich & dramatic
-  const hemiLight = new THREE.HemisphereLight('#38aef0', '#0d1e3b', 0.34)
+  const hemiLight = new THREE.HemisphereLight('#38aef0', '#0d1e3b', 0.16)
   scene.add(hemiLight)
   // 2) Dominant overhead 16,000K reef daylight key light aimed straight down onto the reef canopy & arch
   //    Carries ~89% of fixture power with a tightened 2048px VSM map so overhangs, plates, and the central arch cast unmistakable shade.
   const fixture = evaluateFixtureIntensities(optics.fixtureWhiteBalance, optics.fixtureTotalIntensity)
-  const keyLight = new THREE.DirectionalLight('#e8f6ff', fixture.keyLightIntensity)
+  const keyLight = new THREE.DirectionalLight('#d8ecff', fixture.keyLightIntensity)
   keyLight.position.set(KEY_LIGHT_POSITION.x, KEY_LIGHT_POSITION.y, KEY_LIGHT_POSITION.z)
   keyLight.target.position.set(0.0, -2.0, -1.55)
   scene.add(keyLight.target)
@@ -327,7 +326,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   const fillLight = new THREE.DirectionalLight('#1a58e8', fixture.fillLightIntensity)
   fillLight.position.set(-2.4, 6.8, -0.4)
   scene.add(fillLight)
-  const rimLight = new THREE.DirectionalLight('#24a8ee', 0.28)
+  const rimLight = new THREE.DirectionalLight('#24a8ee', 0.19)
   rimLight.position.set(0.2, 5.2, -4.6)
   scene.add(rimLight)
 
@@ -354,24 +353,17 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   const sandBed = createAragoniteSandBed(elevatedReefQuality ? { textureSize: 1024 } : undefined)
   applyEnvironmentMapIntensity(sandBed.group, ENVIRONMENT_MAP_INTENSITY.sand, environmentMap?.texture)
   const sand = sandBed.sandMesh
-  // The floor sees the broad, high-contrast focus of the fixture. Keep
-  // both wave layers but spread the main cells farther across the bed.
+  // Keep the two wave layers broad and faint on the light aragonite.
   applyCaustics(sand.material as THREE.MeshStandardMaterial, caustics, {
     threshold: optics.causticSandThreshold,
     scaleA: 0.235,
     scaleB: 0.49,
-    maxAdd: 2.35,
-    darkening: 0.72,
+    maxAdd: 0.34,
+    darkening: 0.22,
   })
   scene.add(sandBed.group)
 
-  // Layered Reef-Tank Backdrop (AQ-14.6 & AQ-39): eliminates the flat paint-bucket wall & sharp horizon line
-  // NOTE (AQ-96): the backdrop's old independent sine sunbeams (0.45 Hz /
-  // 0.32 Hz) are DELETED — they were a third shaft system disagreeing
-  // with the shaft plane and the caustic scroll. The backdrop now carries
-  // only the gradient + patina + sand seam; all beams come from the one
-  // shared wave field (shaft plane / raymarched pass). There is no
-  // uRearTime any more: the backdrop is static, as it should be.
+  // The rear wall catches only the wide, dim spill from the overhead modules.
   const rearMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.98, metalness: 0.0 })
   rearMaterial.envMapIntensity = ENVIRONMENT_MAP_INTENSITY.backdrop
   rearMaterial.envMap = environmentMap?.texture ?? null
@@ -381,42 +373,11 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
       '#include <begin_vertex>',
       `#include <begin_vertex>\nvec4 rearWp = modelMatrix * vec4(transformed, 1.0);\nvRearWorldPos = rearWp.xyz;`,
     )
-    shader.fragmentShader = `varying vec3 vRearWorldPos;\n` + shader.fragmentShader
-    shader.fragmentShader = shader.fragmentShader.replace(
+    shader.fragmentShader = `varying vec3 vRearWorldPos;
+${rearWaterShader('glsl')}
+` + shader.fragmentShader.replace(
       '#include <color_fragment>',
-      `#include <color_fragment>
-float hNorm = clamp((vRearWorldPos.y + 2.8) / ${(WATER_SURFACE_Y + 2.8).toFixed(2)}, 0.0, 1.0);
-// Luminous sunlit reef water gradient: deep cobalt at sand base -> vibrant cerulean mid-water -> bright turquoise under surface LEDs
-vec3 cBottom = vec3(0.004, 0.024, 0.072);
-vec3 cMid = vec3(0.012, 0.088, 0.215);
-vec3 cTop = vec3(0.010, 0.103, 0.238);
-vec3 waterCol = mix(cBottom, cMid, smoothstep(0.0, 0.54, hNorm));
-waterCol = mix(waterCol, cTop, smoothstep(0.46, 1.0, hNorm));
-
-// Subtle aqua water-scatter window behind the central reef arch so the arch opening glows cleanly
-vec2 archOffset = (vRearWorldPos.xy - vec2(0.15, -1.55)) / vec2(2.3, 1.35);
-float archWindow = exp(-dot(archOffset, archOffset));
-waterCol += vec3(0.014, 0.123, 0.224) * archWindow;
-// Broad fixture falloff behind the fish, independent of the animated shafts.
-float fixtureX = (vRearWorldPos.x + 0.42) / 3.8;
-float skylight = exp(-fixtureX * fixtureX) * smoothstep(0.14, 0.98, hNorm);
-waterCol += vec3(0.008, 0.108, 0.138) * skylight;
-
-// Natural lateral depth falloff toward the tank flanks so the central reef pops cleanly
-float sideFalloff = smoothstep(2.4, 9.6, abs(vRearWorldPos.x));
-waterCol *= mix(1.0, 0.42, sideFalloff);
-
-// Subtle rear-glass coralline & reef biofilm patina
-float patinaNoise = 0.5 + 0.28 * sin(vRearWorldPos.x * 1.7 + cos(vRearWorldPos.y * 2.3)) + 0.22 * cos(vRearWorldPos.x * 4.1 - vRearWorldPos.y * 3.7);
-float patinaMask = smoothstep(0.45, 0.84, patinaNoise) * (1.0 - smoothstep(0.50, 0.88, hNorm)) * 0.12;
-vec3 cCorallineGlass = vec3(0.014, 0.018, 0.052);
-waterCol = mix(waterCol, cCorallineGlass, patinaMask);
-
-// Deep shadowed rear-sand horizon transition (no bright beige band)
-waterCol = mix(vec3(0.006, 0.052, 0.123), waterCol, smoothstep(0.0, 0.24, hNorm));
-
-diffuseColor.rgb = waterCol;
-`,
+      '#include <color_fragment>\ndiffuseColor.rgb = rearWater(vRearWorldPos);',
     )
   }
   setSurfaceInputs(rearMaterial, { layer: 'rear' })
