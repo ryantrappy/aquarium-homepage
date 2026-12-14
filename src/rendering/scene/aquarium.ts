@@ -1491,12 +1491,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           : (seedForId(item.service.id) % 1500) / 1000
         const rig = !caveResident && !isInvertebrateSpecies(item.service.fishId)
           ? bindFishTurningRig(model, item.service.fishId) : undefined
-        if (rig) rig.pectoralStroke = bindPectoralStroke(
-          item.service.fishId, rig.pectoralLeft, rig.pectoralRight, gpu?.pectoralProfile(model),
-        )
+        if (rig) rig.pectoralStroke = gpu?.bindPectorals(item.service.fishId, model, rig)
+          ?? bindPectoralStroke(item.service.fishId, rig.pectoralLeft, rig.pectoralRight)
         item.clipPlayer = createFishClipPlayer(model, clip, initialClipTime)
         if (rig) {
           item.turningRig = rig
+          rig.pectoralStroke?.afterClip?.(item.motion.speed, false)
           rig.pectoralStroke?.seek(lookDevConfig ? lookDevTimeSeconds : initialClipTime)
           try {
             const flexSeed = lookDevConfig ? `${lookDevConfig.seed}:${item.service.id}` : item.service.id
@@ -2078,6 +2078,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
             item.flex?.dispose(); item.flex = undefined
             console.warn('Fish animation stopped after invalid clip output', item.service.id, error)
           }
+          const tailGain = item.turningRig?.pectoralStroke?.afterClip?.(
+            item.motion.speed, item.motion.startleSeconds > 0 || item.motion.turnKinematics.maneuverStage === 'exit-stroke',
+          )
           // Lighthill body flex runs last in the frame: after the clip advance
           // and the turning overlay, on the same simulation dt, so clip, bone
           // bend, and vertex wave share one clock. Paused / hidden / focused
@@ -2091,7 +2094,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
               state: item.motion.behavior.state,
               maneuverStage: item.motion.turnKinematics.maneuverStage,
               startleSeconds: item.motion.startleSeconds,
-            }, animationDt, reducedMotion)
+            }, animationDt, reducedMotion, tailGain)
           }
         }
         if (animateThisStep && item.turningRig) applyFishTurningRigOverlay(item.turningRig, item.motion.turnKinematics, stopped, animationDt)

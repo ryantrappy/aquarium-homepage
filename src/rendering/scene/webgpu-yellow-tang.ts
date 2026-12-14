@@ -1,4 +1,7 @@
 import * as THREE from 'three'
+import { fishRenderLength } from './fish-scale'
+import { bindPectoralStroke, type PectoralStroke } from './fish-pectoral'
+import type { FishTurningRig } from './fish-turning'
 
 // Zebrasoma flavescens usually has 15 pectoral rays (FAO, see fish-assets.md).
 // The candidate GLB has two 6 × 21 surfaces and 19 eight-vertex ray strips
@@ -77,4 +80,46 @@ export function prepareYellowTang(model: THREE.Object3D) {
     } else return
     material.vertexColors = true
   })
+}
+
+// The observed transition from pectoral to axial swimming spans 2.5–4.5
+// body lengths/s across individuals (doi:10.1007/s00360-025-01627-y).
+// Use that range as a smooth visual blend. Beat rate and arc are estimates.
+export function yellowTangDrive(speed: number, escape: boolean) {
+  const lengths = Math.max(0, speed) / fishRenderLength('yellow-tang')
+  const axial = escape ? 1 : THREE.MathUtils.smoothstep(lengths, 2.5, 4.5)
+  const cruise = THREE.MathUtils.smoothstep(lengths, 0, 2.5)
+  return {
+    clip: .095 + .905 * axial,
+    wave: .085 + .415 * axial,
+    hz: .94 + 1.32 * cruise - .61 * axial,
+    sweep: (.73 + .38 * cruise) * (1 - .61 * axial),
+  }
+}
+
+export function bindYellowTangGait(rig: FishTurningRig): PectoralStroke | undefined {
+  const { spineJoints, pectoralLeft, pectoralRight } = rig
+  if (spineJoints.length !== 6) return
+  const stroke = bindPectoralStroke('yellow-tang', pectoralLeft, pectoralRight, {
+    x: .148, y: .010, z: -.140, clearance: 0,
+    minimum: .10, amplitude: .31, lift: .38, hz: 1.45,
+  })
+  if (!stroke) return
+  // Capture bind rotations before the mixer starts. Work on the freshly
+  // sampled clip before turn steering so a slow fish can still pivot.
+  const rest = spineJoints.map(bone => bone.quaternion.clone())
+  let drive = yellowTangDrive(0, false)
+  return {
+    seek: stroke.seek,
+    afterClip(speed, escape) {
+      drive = yellowTangDrive(speed, escape)
+      for (let i = 1; i < spineJoints.length; i++) {
+        spineJoints[i].quaternion.slerp(rest[i], 1 - drive.clip)
+      }
+      return drive.wave
+    },
+    advance(dt, steering) {
+      stroke.advance(dt * drive.hz / 1.45, steering, drive.sweep)
+    },
+  }
 }

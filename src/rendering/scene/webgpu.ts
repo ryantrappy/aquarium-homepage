@@ -9,7 +9,9 @@ import { buildAquariumEnvironmentScene, disposeEnvironmentScene } from './enviro
 import { getSurfaceInputs } from './surface-inputs'
 import { resolveReefFreshQuality } from './reef-fresh'
 import { createWebGPULighting } from './webgpu-lighting'
-import { prepareYellowTang } from './webgpu-yellow-tang'
+import type { FishTurningRig } from './fish-turning'
+import { bindPectoralStroke } from './fish-pectoral'
+import { bindYellowTangGait, prepareYellowTang } from './webgpu-yellow-tang'
 import { BLUE_TANG_FIN, BLUE_TANG_STROKE, prepareBlueTang } from './webgpu-blue-tang'
 import { WEBGPU_FIXTURE } from './webgpu-fixture'
 import { createLedReflection } from './webgpu-led-reflection'
@@ -65,8 +67,11 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
       if (id === 'blue-tang') prepareBlueTang(model)
       if (id === 'yellow-tang') prepareYellowTang(model)
     },
-    pectoralProfile(model: Object3D) {
-      return model.getObjectByName(BLUE_TANG_FIN) ? BLUE_TANG_STROKE : undefined
+    bindPectorals(id: string, model: Object3D, rig: FishTurningRig) {
+      if (id === 'yellow-tang') return bindYellowTangGait(rig)
+      if (id === 'blue-tang' && model.getObjectByName(BLUE_TANG_FIN)) {
+        return bindPectoralStroke(id, rig.pectoralLeft, rig.pectoralRight, BLUE_TANG_STROKE)
+      }
     },
     getBufferSizes: () => lighting?.getBufferSizes(),
     render(scene: Scene, camera: PerspectiveCamera, seconds: number, shafts: boolean) {

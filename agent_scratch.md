@@ -607,3 +607,5 @@ Root resume review 2026-12-13. All retained entries inspected. Prior disposition
 Root review 2026-12-13. AQ-70.8.1 actioned. Verified both blue tang fins and 16-ray map in Max WebGPU, 85 tests, typecheck and build. Commit each completed feature. Broader realism goal remains active.
 
 Root review 2026-12-13. AQ-70.8.2 actioned. Yellow tang web and 15 rays per side verified at Max, 15 tests and typecheck passed. Swimming gait pending.
+
+Root review 2026-12-13. AQ-19.1 actioned. Verified slow cruise, high speed, steering and escape on shipped yellow tang, motion and pause on WebGPU. Broader species realism goal active.

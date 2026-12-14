@@ -9,7 +9,10 @@ type Steering = {
 
 export type PectoralStroke = {
   seek(seconds: number): void
-  advance(dt: number, steering: Steering): void
+  advance(dt: number, steering: Steering, effort?: number): void
+  /** After each fresh clip pose, coordinate fin propulsion with the spine
+   * and return the remaining gain for the procedural tail wave. */
+  afterClip?(speed: number, escape: boolean): number
 }
 
 // Hinge coordinates and lateral clearance in bind units. Sweep and lift are
@@ -49,11 +52,11 @@ export function bindPectoralStroke(
     const hinge = new THREE.Vector3(side * x, y, z)
     const arm = bone.position.clone().sub(hinge)
     hinge.x += side * clearance
-    return (flare = 0, pitch = 0) => {
+    return (flare = 0, pitch = 0, effort = 1) => {
       // Keep the recovery stroke outside the flank, including on the outside
       // of a turn. Recompute from bind pose so steering cannot move the root.
-      const sweep = minimum + Math.max(0, amplitude * (1 - Math.sin(phase)) + .5 * flare)
-      const lift = liftAngle * Math.cos(phase) + .5 * pitch
+      const sweep = minimum + Math.max(0, amplitude * effort * (1 - Math.sin(phase)) + .5 * flare)
+      const lift = liftAngle * effort * Math.cos(phase) + .5 * pitch
       rotation.setFromEuler(angles.set(lift, 0, -side * sweep))
       bone.quaternion.multiplyQuaternions(rotation, rest)
       bone.position.copy(hinge).add(offset.copy(arm).applyQuaternion(rotation))
@@ -68,10 +71,10 @@ export function bindPectoralStroke(
       port()
       starboard()
     },
-    advance(dt, steering) {
+    advance(dt, steering, effort) {
       phase = (phase + dt * rate) % (2 * Math.PI)
-      port(steering.pectoralLeftFlareRad, steering.pectoralLeftPitchRad)
-      starboard(steering.pectoralRightFlareRad, steering.pectoralRightPitchRad)
+      port(steering.pectoralLeftFlareRad, steering.pectoralLeftPitchRad, effort)
+      starboard(steering.pectoralRightFlareRad, steering.pectoralRightPitchRad, effort)
     },
   }
 }

@@ -708,8 +708,12 @@ export function updateFishFlex(
   input: FishFlexInput,
   dtSeconds: number,
   reducedMotion: boolean,
+  tailGain = 1,
 ): void {
   const gait = getFlexGait(speciesId)
   if (!gait) return
-  binding.update(evaluateLighthillFlexParams(gait, input), dtSeconds, reducedMotion)
+  const values = evaluateLighthillFlexParams(gait, input)
+  // Scale the tail alone. Gill and jaw motion continue during pectoral cruise.
+  binding.update(tailGain === 1 ? values : { ...values, tailAmplitudeBL: values.tailAmplitudeBL * tailGain },
+    dtSeconds, reducedMotion)
 }
