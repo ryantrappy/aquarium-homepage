@@ -9,6 +9,8 @@ import { buildAquariumEnvironmentScene, disposeEnvironmentScene } from './enviro
 import { getSurfaceInputs } from './surface-inputs'
 import { resolveReefFreshQuality } from './reef-fresh'
 import { createWebGPULighting } from './webgpu-lighting'
+import { WEBGPU_FIXTURE } from './webgpu-fixture'
+import { createLedReflection } from './webgpu-led-reflection'
 import { createSurfaceLibrary } from './webgpu-surfaces'
 
 export type ReefWebGPU = Awaited<ReturnType<typeof createReefWebGPU>>
@@ -22,6 +24,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
     antialias: !(max && devicePixelRatio >= 2),
   })
   const target = new CubeRenderTarget(WATER_RADIANCE_CUBE_SIZE)
+  const led = createLedReflection()
   let lighting: ReturnType<typeof createWebGPULighting> | undefined
   let disposed = false
   let failed = false
@@ -37,6 +40,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
     if (disposed) return
     disposed = true
     lighting?.dispose()
+    led.dispose()
     target.dispose()
     void renderer.dispose().catch(error => console.warn('WebGPU cleanup failed', error))
   }
@@ -52,9 +56,9 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
     throw error
   }
 
-  const surfaces = createSurfaceLibrary(renderer, target.texture)
+  const surfaces = createSurfaceLibrary(renderer, target.texture, led)
   return {
-    renderer, dispose,
+    renderer, dispose, fixture: WEBGPU_FIXTURE,
     getBufferSizes: () => lighting?.getBufferSizes(),
     render(scene: Scene, camera: PerspectiveCamera, seconds: number, shafts: boolean) {
       if (failed || disposed) return

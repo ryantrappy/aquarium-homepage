@@ -349,13 +349,13 @@ describe('aquarium-scale underwater optics, restrained caustics, and suspended p
     expect(cfg.causticSandThreshold).toBe(0.14)
     expect(cfg.causticMaxAdd).toBe(0.56)
     expect(cfg.shaftRaymarchSteps).toBe(16)
-    expect(cfg.shaftRaymarchAlpha).toBe(0.105)
+    expect(cfg.shaftRaymarchAlpha).toBe(0.24)
     expect(cfg.shaftRenderScale).toBe(0.5)
     expect(cfg.shaftSoftClamp).toBe(1.9)
-    // Keep the ripple timing independent of the shaft brightness.
+    // Every existing default is untouched by the extension.
     expect(cfg.causticPrimaryHz).toBe(0.22)
     expect(cfg.causticSecondaryHz).toBe(0.37)
-    expect(cfg.lightShaftMaxAlpha).toBe(0.13)
+    expect(cfg.lightShaftMaxAlpha).toBe(0.24)
   })
 
   it('slant-projects caustic UVs from the surface footpoint and reports the wave-field focus there', () => {

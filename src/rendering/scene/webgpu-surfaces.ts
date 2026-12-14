@@ -1,17 +1,17 @@
-import { MeshStandardNodeMaterial, ShaderMaterial, type Material, type CubeTexture, type Node, type WebGPURenderer } from 'three/webgpu'
+import { MeshStandardNodeMaterial, ShaderMaterial, type Material, type CubeTexture, type DataTexture, type Node, type WebGPURenderer } from 'three/webgpu'
 import {
   output, vec4, wgslFn, abs, dot, float, materialColor, materialEmissive, materialRoughness, max, mix, normalViewGeometry,
   normalWorldGeometry, positionGeometry, positionViewDirection, positionWorld, reference, smoothstep,
   texture, texture3D, uv, materialNormal, dFdx, dFdy, positionView, cross, normalize, vec2, vec3, vertexColor, color as rgb,
 } from 'three/tsl'
-import { fixtureShader } from './reef-fixture'
+import { fixtureShader } from './webgpu-fixture'
 import type { SurfaceInputs } from './surface-inputs'
 import { fishPosition, coralPosition } from './webgpu-motion'
 import { rearWater, waterMaterial, waveField } from './webgpu-water'
 import { CAUSTIC_SAMPLE_WARP } from './underwater-optics'
 import { rockSurface } from './webgpu-rock'
 
-const fixture = wgslFn<[Node, Node, Node]>(fixtureShader('wgsl'))
+const fixture = wgslFn<[Node, Node, Node]>(fixtureShader)
 
 function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
   const { grade, caustics, fish, sway } = inputs
@@ -148,13 +148,13 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
 // Use Three's normal PBR material conversion, keeping the original materials
 // on the meshes for fish picking, LOD, disposal and animation. Only the node
 // graphs belonging to this renderer get the tank's custom shading.
-export function createSurfaceLibrary(renderer: WebGPURenderer, probe: CubeTexture) {
+export function createSurfaceLibrary(renderer: WebGPURenderer, probe: CubeTexture, led: DataTexture) {
   const bindings = new WeakMap<Material, SurfaceInputs>()
   const standard = renderer.library.fromMaterial.bind(renderer.library)
   renderer.library.fromMaterial = material => {
     const inputs = bindings.get(material)
     if (!inputs) return standard(material)
-    if (material instanceof ShaderMaterial) return waterMaterial(material, inputs.layer, probe)
+    if (material instanceof ShaderMaterial) return waterMaterial(material, inputs.layer, probe, led)
     const node = standard(material)
     if (node instanceof MeshStandardNodeMaterial) shade(node, inputs)
     return node

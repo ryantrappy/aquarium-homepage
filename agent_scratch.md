@@ -599,3 +599,5 @@ Root resume review 2026-12-13. All retained entries reviewed. Previous dispositi
 Root resume review 2026-12-13. All retained entries inspected. Earlier dispositions stand. Overhead lighting in progress, LED reflection pending. Max first, laptop only, no deployment.
 
 Root review 2026-12-13. AQ-70.6.1 actioned. Both Max views reviewed, 124 focused tests, typecheck and build passed. The water surface still needs the LED pass.
+
+Root review 2026-12-13. AQ-70.6.2 actioned on draft PR 69. Current policy targets WebGPU for visual changes. WebGL keeps its merged look as a working fallback. Matched Max captures, motion, device loss, 1,200 tests, typecheck and build passed. No deployment.

@@ -1,7 +1,6 @@
 import { setSurfaceInputs } from './surface-inputs'
 import * as THREE from 'three'
 import { CAUSTIC_SAMPLE_WARP, DEFAULT_AQUARIUM_OPTICS_CONFIG } from './underwater-optics'
-import { fixtureShader } from './reef-fixture'
 import { SURFACE_WAVE_GLSL } from './surface-waves'
 
 /**
@@ -270,7 +269,7 @@ vCausticWorldPos = (modelMatrix * causticPosition).xyz;`,
     )
     shader.fragmentShader =
       'uniform sampler2D uCausticMap;\nuniform float uCausticTime;\nuniform vec3 uSunDir;\nuniform float uSurfaceY;\nuniform float uFocusGain;\nuniform float uCausticScaleA;\nuniform float uCausticScaleB;\nuniform float uCausticMaxAdd;\nuniform float uCausticThreshold;\nuniform float uCausticDarkening;\nvarying vec3 vCausticWorldPos;\nvarying vec3 vCausticWorldNormal;\n' +
-      fixtureShader('glsl') + SURFACE_WAVE_GLSL +
+      SURFACE_WAVE_GLSL +
       shader.fragmentShader
     // Use accumulated direct diffuse before outgoingLight is formed.
     // This lets the projected ridges follow shaded and lit areas.
@@ -301,11 +300,6 @@ vec3 troughTint = mix(vec3(1.0), vec3(0.74, 0.88, 1.02), uCausticDarkening * (1.
 reflectedLight.directDiffuse *= troughTint * (1.0 - uCausticDarkening * (1.0 - causticPeak) * causticMask * fixtureVisibility);
 vec3 causticColorTint = mix(vec3(0.76, 0.96, 1.06), vec3(1.04, 1.02, 0.96), causticSharp);
 reflectedLight.directDiffuse += diffuseColor.rgb * causticColorTint * (uCausticMaxAdd * focusedRidge * causticMask * fixtureVisibility);`,
-    )
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `outgoingLight *= reefFixture(vCausticWorldPos, causticNorm.y, ${skinned ? '1.0' : '0.0'});
-#include <opaque_fragment>`,
     )
   }
   const cacheKeySuffix = skinned ? CAUSTIC_SKINNED_CACHE_KEY_SUFFIX : CAUSTIC_CACHE_KEY_SUFFIX

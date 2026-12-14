@@ -4,7 +4,7 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
 Updated: 2026-12-13
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
@@ -18,11 +18,11 @@ Downstream: Current implementation and review work
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
 
-## WebGPU alternative — 2026-12-13
+## WebGPU reef lighting — 2026-12-13
 
-AQ-149 on [draft PR 68](https://github.com/ryantrappy/aquarium-homepage/pull/68) adds native WebGPU with the [PR 67](https://github.com/ryantrappy/aquarium-homepage/pull/67) WebGL path as fallback. Both drafts target main. They are alternatives. Use `/?reefQuality=max` and `/?reefQuality=max&renderer=webgl` to compare on the same checkout. Confirm the selected backend on the canvas.
+PR 68 merged at `8f31812`. [Draft PR 69](https://github.com/ryantrappy/aquarium-homepage/pull/69) starts from that merge. **Target WebGPU for new visual work.** The user's devices support it. Keep the WebGL fallback operational and leave its appearance alone unless requested. The initial AQ-70.6.1 commit tuned both paths. AQ-70.6.2 restores the WebGL baseline and isolates the final lighting, overhead shafts and moving LED reflections in WebGPU.
 
-Review the [matched captures, timings and recovery tests](docs/asset-evidence/reef-webgpu-20261213/README.md). The first paired batch tied. The slower repeat favored WebGPU. All 1,198 tests, typecheck and the production build passed. The native M3 Air check and sustained 60 fps remain open. The WebGPU build changes water reflections and coral color. No Blender edits or deployment.
+Start with `/?reefQuality=max` on localhost, confirm `data-renderer="webgpu"` and review the [matched lighting captures and fallback checks](docs/asset-evidence/reef-led-20261213/README.md). All 1,200 tests, typecheck and production build passed. No Blender edits or deployment. The [earlier rendering measurements](docs/asset-evidence/reef-webgpu-20261213/README.md) remain historical. Sustained 60 fps on a native M3 Air remains open.
 
 ## Full-resolution WebGL performance — 2026-12-13
 
