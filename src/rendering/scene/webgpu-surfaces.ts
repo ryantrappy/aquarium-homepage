@@ -173,9 +173,21 @@ export function createSurfaceLibrary(renderer: WebGPURenderer, probe: CubeTextur
   renderer.library.fromMaterial = material => {
     const inputs = bindings.get(material)
     if (!inputs) return standard(material)
-    if (material instanceof ShaderMaterial) return waterMaterial(material, inputs.layer, probe, led)
-    const node = standard(material)
+    const node = material instanceof ShaderMaterial
+      ? waterMaterial(material, inputs.layer, probe, led)
+      : standard(material)
     if (node instanceof MeshStandardNodeMaterial) shade(node, inputs)
+    if (inputs.sway || inputs.fish || inputs.caustics || material instanceof ShaderMaterial) {
+      // Three r187 inspects builder.material (the source), so it misses
+      // the live nodes added by conversion. Otherwise fixed meshes can
+      // keep the first frame's uniforms until the camera moves.
+      const observe = node.setupObserver.bind(node)
+      node.setupObserver = builder => {
+        const observer = observe(builder)
+        observer.hasNode = true
+        return observer
+      }
+    }
     return node
   }
   return {

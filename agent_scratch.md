@@ -613,3 +613,5 @@ Root review 2026-12-13. AQ-19.1 actioned. Verified slow cruise, high speed, stee
 Root resume review 2026-12-14. All retained entries inspected. Earlier dispositions stand. Tang passes actioned. WebGPU hammer tissue pending. Max first, laptop only, no deployment.
 
 Root review 2026-12-14. AQ-70.11.1 actioned. Matched Max WebGPU hammer tissue, 21 tests, typecheck, build and WebGL baseline verified. Shared water motion pending.
+
+Root review 2026-12-14. AQ-70.11.3 actioned before AQ-70.11.2. Isolated stationary-mesh clock fix verified on native GPU, pause and reduced motion passed. Shared current pending.
