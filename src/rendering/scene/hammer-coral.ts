@@ -3,7 +3,7 @@ import * as THREE from 'three'
 
 // UV1 identifies each head and the amount of tissue above the skeleton.
 // Derive an axis from its immobile foot and moving lip in either GLB tier.
-export function hammerTissue(source: THREE.BufferGeometry): THREE.BufferGeometry | undefined {
+export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THREE.BufferGeometry | undefined {
   const p = source.getAttribute('position')
   const uv = source.getAttribute('uv1')
   if (!p || !uv || !source.index) return
@@ -26,13 +26,21 @@ export function hammerTissue(source: THREE.BufferGeometry): THREE.BufferGeometry
   const sides = 18
   const up = new THREE.Vector3(0, 1, 0)
   const growth = new THREE.Vector3()
-  const rim = new THREE.Color('#abf9c4')
+  const rim = new THREE.Color(webgpu ? '#defec9' : '#abf9c4')
+  const mint = new THREE.Color('#78c94f')
   const pigment = new THREE.Color()
   const x = new THREE.Vector3(), z = new THREE.Vector3()
   const center = new THREE.Vector3()
   // Join the round stem to a wide, curved, folded end in one continuous
   // skin. Each row gives distance, half span, thickness and edge curl.
-  const rings = [
+  // In the native renderer keep a full, rounded cross section almost
+  // to the apex. Close the short seam on the crown, away from its sides.
+  const rings = webgpu ? [
+    [0, .008, .008, 0], [.24, .0076, .0076, 0], [.49, .007, .007, 0],
+    [.64, .007, .007, .001], [.72, .009, .0075, .002], [.78, .014, .008, .003],
+    [.84, .018, .009, .004], [.90, .019, .009, .004], [.95, .017, .0078, .0035],
+    [.985, .013, .005, .003], [1, .008, .001, .002],
+  ] : [
     [0, .008, .008, 0], [.24, .008, .008, 0], [.49, .007, .007, 0],
     [.69, .006, .006, .001], [.77, .007, .006, .002], [.82, .012, .0065, .004],
     [.86, .0175, .007, .006], [.91, .020, .007, .007], [.96, .018, .006, .008],
@@ -67,15 +75,16 @@ export function hammerTissue(source: THREE.BufferGeometry): THREE.BufferGeometry
       x.copy(u).multiplyScalar(Math.sin(twist)).addScaledVector(v, Math.cos(twist))
       z.crossVectors(tangent, x).normalize()
       x.crossVectors(z, tangent)
-      tip.set('#8ad344').lerp(gold, .04 + .76 * seed)
+      if (webgpu) tip.set('#985530').lerp(mint, seed * seed)
+      else tip.set('#8ad344').lerp(gold, .04 + .76 * seed)
       const faces: number[] = []
       const start = vertices.length / 3
       for (const [row, [t, span, thickness, curl]] of rings.entries()) {
         center.copy(foot).addScaledVector(radial, r * .018).addScaledVector(growth, t)
           .addScaledVector(up, .012 * t * t)
           .addScaledVector(z, .009 * Math.sin(Math.PI * t) * Math.sin(a * 3))
-        const cap = THREE.MathUtils.smoothstep(t, .69, .87)
-        const bend = .001 + cap * (1.17 + .32 * Math.sin(twist))
+        const cap = THREE.MathUtils.smoothstep(t, webgpu ? .62 : .69, .87)
+        const bend = .001 + cap * ((webgpu ? 1.05 : 1.17) + .32 * Math.sin(twist))
         const radius = span / Math.sin(bend)
         color.copy(umber).lerp(amber, t).lerp(tip, cap)
         for (let k = 0; k < sides; k++) {
@@ -91,9 +100,15 @@ export function hammerTissue(source: THREE.BufferGeometry): THREE.BufferGeometry
           // flattening the terminal folds against it.
           if (point.y < 0.04) point.y = 0.04 * Math.exp(point.y / 0.04 - 1)
           vertices.push(point.x, point.y, point.z)
-          const edge = cap * (.44 * c * c + .56 * THREE.MathUtils.smoothstep(t, .91, 1))
-          pigment.copy(color).lerp(rim, edge * edge * .87)
-          const alpha = 1 - .36 * THREE.MathUtils.smoothstep(t, .08, .66) + .26 * cap - .24 * edge
+          const edge = webgpu
+            ? cap * (.20 * c * c + .80 * THREE.MathUtils.smoothstep(t, .86, 1))
+            : cap * (.44 * c * c + .56 * THREE.MathUtils.smoothstep(t, .91, 1))
+          // Brown column pigment gives way to a pale fluorescent cushion.
+          // The water-filled shaft transmits more light than the tip or foot.
+          pigment.copy(color).lerp(rim, webgpu ? .78 * edge * edge + .03 * cap : edge * edge * .87)
+          const alpha = webgpu
+            ? 1 - .63 * THREE.MathUtils.smoothstep(t, .06, .49) + .29 * cap - .08 * edge
+            : 1 - .36 * THREE.MathUtils.smoothstep(t, .08, .66) + .26 * cap - .24 * edge
           colors.push(pigment.r, pigment.g, pigment.b, alpha)
           motion.push(t, seed)
           if (row === 0) continue

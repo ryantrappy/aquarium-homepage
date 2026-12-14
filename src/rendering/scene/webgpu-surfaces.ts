@@ -50,6 +50,21 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
     node.normalNode = normalize(materialNormal.sub(gradient.div(gradient.length().mul(1.25).max(1))))
     emission = emission.add(color.mul(vec3(.28, .19, .11)).mul(smoothstep(-.25, .65, up).mul(-.8).add(1)))
   }
+  if (inputs.hammer) {
+    // Grade the polyp pigment itself. Three normally multiplies COLOR_0
+    // into diffuse only, after fluorescence, caustics and fill are chosen.
+    node.vertexColors = false
+    const tissue = vertexColor()
+    // Mottle the pigment in rest coordinates so it travels with the skin.
+    const p = positionGeometry.mul(635)
+    const fleck = p.x.add(p.z.mul(2.2).sin()).sin().mul(p.z.sub(p.y).cos())
+      .add(p.y.add(p.z).mul(2.7).sin().mul(p.x.mul(1.7).cos()).mul(.62))
+    color = tissue.rgb.mul(fleck.mul(.19).add(1))
+    // Longer optical path at grazing angles. Preserve the opaque foot.
+    const grazing = rim.mul(.41).add(.82)
+    node.opacityNode = mix(float(1), tissue.a.mul(grazing), smoothstep(0, .24, uv(1).x)).mul(node.opacity)
+    node.roughnessNode = float(.31)
+  }
   if (grade?.kind === 'coral') {
     const sun = smoothstep(-.22, .58, up)
     if (grade.branchHeight) {
@@ -61,12 +76,16 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
     const lo = color.r.min(color.g).min(color.b)
     const fluorescence = smoothstep(.22,.78,hi.sub(lo).div(hi.max(.05))).mul(sun.mul(.72).add(.28)).mul(grade.fluorescence ?? 0)
     const scatter = rim.pow(2.6).mul(grade.subsurfaceRim ?? 0).mul(sun.mul(.90).add(.10))
-    const tissue = inputs.hammer ? color.mul(vertexColor().rgb) : color
-    emission = emission.add(tissue.mul(fluorescence.add(scatter)))
     if (inputs.hammer) {
+      const tip = smoothstep(.79, .995, uv(1).x)
       const thin = vertexColor().a.oneMinus()
-      emission = emission.add(tissue.mul(thin.mul(.87).add(.06)))
-        .add(vec3(.06,.41,.44).mul(rim.pow(3)).mul(smoothstep(0,.3,thin)))
+      const transmit = thin.mul(.88).add(rim.pow(2).mul(thin).mul(1.4))
+      const glow = tip.mul(sun.mul(.42).add(.23)).mul(uv(1).y.mul(.8).add(.45))
+      emission = emission.add(color.mul(transmit.add(scatter)))
+        .add(vec3(.17, .70, .16).mul(glow))
+        .add(vec3(.15, .42, .49).mul(thin).mul(rim.pow(3)))
+    } else {
+      emission = emission.add(color.mul(fluorescence.add(scatter)))
     }
   }
   if (inputs.coralMask) {

@@ -609,3 +609,7 @@ Root review 2026-12-13. AQ-70.8.1 actioned. Verified both blue tang fins and 16-
 Root review 2026-12-13. AQ-70.8.2 actioned. Yellow tang web and 15 rays per side verified at Max, 15 tests and typecheck passed. Swimming gait pending.
 
 Root review 2026-12-13. AQ-19.1 actioned. Verified slow cruise, high speed, steering and escape on shipped yellow tang, motion and pause on WebGPU. Broader species realism goal active.
+
+Root resume review 2026-12-14. All retained entries inspected. Earlier dispositions stand. Tang passes actioned. WebGPU hammer tissue pending. Max first, laptop only, no deployment.
+
+Root review 2026-12-14. AQ-70.11.1 actioned. Matched Max WebGPU hammer tissue, 21 tests, typecheck, build and WebGL baseline verified. Shared water motion pending.

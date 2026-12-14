@@ -680,6 +680,7 @@ const COLONY_SCALE: Readonly<Record<string, number>> = {
  * and all standalone corals with GPU vertex-shader sway and world-space caustics.
  */
 export function assembleReefFreshScene(options: {
+  webgpu?: boolean
   rockDetailMap?: THREE.Texture
   visibility?: THREE.Data3DTexture
   overviewFaces?: OverviewFaces
@@ -780,7 +781,7 @@ export function assembleReefFreshScene(options: {
       }
       let tissueMotion = motion
       if (entry.id === 'coral_05_hammer_lps_leftfront') {
-        const grown = hammerTissue(node.geometry)
+        const grown = hammerTissue(node.geometry, options.webgpu)
         if (grown) {
           node.geometry = grown
           ownedGeometry.push(grown)

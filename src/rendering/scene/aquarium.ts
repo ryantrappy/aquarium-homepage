@@ -1157,6 +1157,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       bubbleGeometry.setDrawRange(0, bubbleEmitters.length * bubblesPerStream)
       const gpuMaxAnisotropy = gpu?.renderer.getMaxAnisotropy() ?? gl?.capabilities?.getMaxAnisotropy?.() ?? 1
       const assembled = assembleReefFreshScene({
+        webgpu: !!gpu,
         rockDetailMap,
         visibility: reefVisibility,
         overviewFaces: reefOverview,
