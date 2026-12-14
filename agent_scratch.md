@@ -601,3 +601,7 @@ Root resume review 2026-12-13. All retained entries inspected. Earlier dispositi
 Root review 2026-12-13. AQ-70.6.1 actioned. Both Max views reviewed, 124 focused tests, typecheck and build passed. The water surface still needs the LED pass.
 
 Root review 2026-12-13. AQ-70.6.2 actioned on draft PR 69. Current policy targets WebGPU for visual changes. WebGL keeps its merged look as a working fallback. Matched Max captures, motion, device loss, 1,200 tests, typecheck and build passed. No deployment.
+
+Root resume review 2026-12-13. All retained entries inspected. Prior dispositions stand. The real-species modeling, texture and behavior goal is active. WebGPU first, Max laptop only, no deployment.
+
+Root review 2026-12-13. AQ-70.8.1 actioned. Verified both blue tang fins and 16-ray map in Max WebGPU, 85 tests, typecheck and build. Commit each completed feature. Broader realism goal remains active.

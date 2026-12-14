@@ -9,6 +9,7 @@ import { buildAquariumEnvironmentScene, disposeEnvironmentScene } from './enviro
 import { getSurfaceInputs } from './surface-inputs'
 import { resolveReefFreshQuality } from './reef-fresh'
 import { createWebGPULighting } from './webgpu-lighting'
+import { BLUE_TANG_FIN, BLUE_TANG_STROKE, prepareBlueTang } from './webgpu-blue-tang'
 import { WEBGPU_FIXTURE } from './webgpu-fixture'
 import { createLedReflection } from './webgpu-led-reflection'
 import { createSurfaceLibrary } from './webgpu-surfaces'
@@ -59,6 +60,12 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
   const surfaces = createSurfaceLibrary(renderer, target.texture, led)
   return {
     renderer, dispose, fixture: WEBGPU_FIXTURE,
+    prepareFish(id: string, model: Object3D) {
+      if (id === 'blue-tang') prepareBlueTang(model)
+    },
+    pectoralProfile(model: Object3D) {
+      return model.getObjectByName(BLUE_TANG_FIN) ? BLUE_TANG_STROKE : undefined
+    },
     getBufferSizes: () => lighting?.getBufferSizes(),
     render(scene: Scene, camera: PerspectiveCamera, seconds: number, shafts: boolean) {
       if (failed || disposed) return

@@ -14,6 +14,11 @@ export type PectoralStroke = {
 
 // Hinge coordinates and lateral clearance in bind units. Sweep and lift are
 // radians, with the stroke clock independent of spine playback at hover.
+type StrokeProfile = {
+  x: number, y: number, z: number, clearance: number,
+  minimum: number, amplitude: number, lift: number, hz: number,
+}
+
 const strokes = {
   'ocellaris-clownfish': {
     x: .202, y: -.027, z: -.105, clearance: 0,
@@ -23,16 +28,17 @@ const strokes = {
     x: .102, y: .125, z: -.058, clearance: .023,
     minimum: .23, amplitude: .42, lift: .36, hz: 1.5,
   },
-} as const
+} as const satisfies Record<string, StrokeProfile>
 
 // Capture these transforms on the instance before starting its animation mixer.
 // The clownfish bones pivot near the snout. Rotate about the actual fin insertion
 // instead, in spine_1 space (+X left, +Y tailward, +Z dorsal).
 export function bindPectoralStroke(
-  speciesId: string, left?: THREE.Object3D, right?: THREE.Object3D,
+  speciesId: string, left?: THREE.Object3D, right?: THREE.Object3D, override?: StrokeProfile,
 ): PectoralStroke | undefined {
-  if (!left || !right || !Object.hasOwn(strokes, speciesId)) return
-  const profile = strokes[speciesId as keyof typeof strokes]
+  const profile = override ?? (Object.hasOwn(strokes, speciesId) ? strokes[speciesId as keyof typeof strokes] : undefined)
+  if (!left || !right || !profile) return
+  const { x, y, z, clearance, minimum, amplitude, lift: liftAngle } = profile
   const rotation = new THREE.Quaternion()
   const angles = new THREE.Euler(0, 0, 0, 'ZXY')
   const offset = new THREE.Vector3()
@@ -40,14 +46,14 @@ export function bindPectoralStroke(
 
   function bindSide(bone: THREE.Object3D, side: number) {
     const rest = bone.quaternion.clone()
-    const hinge = new THREE.Vector3(side * profile.x, profile.y, profile.z)
+    const hinge = new THREE.Vector3(side * x, y, z)
     const arm = bone.position.clone().sub(hinge)
-    hinge.x += side * profile.clearance
+    hinge.x += side * clearance
     return (flare = 0, pitch = 0) => {
       // Keep the recovery stroke outside the flank, including on the outside
       // of a turn. Recompute from bind pose so steering cannot move the root.
-      const sweep = profile.minimum + Math.max(0, profile.amplitude * (1 - Math.sin(phase)) + .5 * flare)
-      const lift = profile.lift * Math.cos(phase) + .5 * pitch
+      const sweep = minimum + Math.max(0, amplitude * (1 - Math.sin(phase)) + .5 * flare)
+      const lift = liftAngle * Math.cos(phase) + .5 * pitch
       rotation.setFromEuler(angles.set(lift, 0, -side * sweep))
       bone.quaternion.multiplyQuaternions(rotation, rest)
       bone.position.copy(hinge).add(offset.copy(arm).applyQuaternion(rotation))

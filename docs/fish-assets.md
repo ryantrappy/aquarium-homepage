@@ -4,9 +4,9 @@
 Category: Evidence / Asset Provenance & Material Contract
 Status: Active
 Authority: Evidentiary Record & Rendering Specification
-Backlog: AQ-40, AQ-33, AQ-66, AQ-70.8, AQ-70.9, AQ-70.10, AQ-72, AQ-74, AQ-91, AQ-106
+Backlog: AQ-70.8.1, AQ-40, AQ-33, AQ-66, AQ-70.8, AQ-70.9, AQ-70.10, AQ-72, AQ-74, AQ-91, AQ-106
 Owner: @root
-Updated: 2026-11-21
+Updated: 2026-12-13
 Upstream: docs/reef-fish-roster.md, docs/asset-contract.md
 Downstream: docs/fish-art-provenance.json, public/fish/*, src/rendering/assets/splat-fish/*, src/rendering/scene/fish-flex-material.ts
 -->
@@ -101,3 +101,18 @@ At runtime, `bindFishFlexToModel` upgrades each fish's cloned `MeshStandardMater
 - **Supported glTF 2.0 Extensions**:
   - `GLTFLoader` natively ingests `KHR_materials_clearcoat`, `KHR_materials_iridescence`, `KHR_materials_sheen`, `KHR_materials_specular`, `KHR_materials_transmission`, and `KHR_materials_volume`; runtime material upgrading harmonizes both extension-authored and standard-ORM-authored fish GLBs under the same shader cache key.
 
+### Palette surgeonfish pectorals on WebGPU (AQ-70.8.1)
+
+[Animal Diversity Web](https://animaldiversity.org/accounts/Paracanthurus_hepatus/) describes 16 pectoral rays. The [Monaco Nature Encyclopedia](https://www.monaconatureencyclopedia.com/paracanthurus-hepatus/?lang=en) describes a black base, yellow spot and transparent tip. The swimming reference is the [surgeonfish family study by Fulton and colleagues](https://pmc.ncbi.nlm.nih.gov/articles/PMC1599856/). The stroke rate, hinge coordinates and color values are visual estimates.
+
+The native renderer separates the existing outer fin sheets in the loaded blue tang GLB. Both use an original procedural membrane map and the existing skeleton. The pectoral joints no longer pull on the operculum. The Blender file, GLB, body atlas and WebGL path remain unchanged. No reference pixels were copied.
+
+| Before | After |
+|---|---|
+| ![Original shoulder](asset-evidence/reef-tangs-20261213/blue-before.png) | ![Separate pectoral web](asset-evidence/reef-tangs-20261213/blue-after.png) |
+
+Max WebGPU, 1440 × 900 at 2× in Chrome 158 on M4. The matched production views above use one zoom step. The crops below isolate three phases of the same stroke in the development renderer with the camera and body held still.
+
+| Lift | Sweep | Recovery |
+|---|---|---|
+| ![Lift](asset-evidence/reef-tangs-20261213/stroke0.png) | ![Sweep](asset-evidence/reef-tangs-20261213/stroke2.png) | ![Recovery](asset-evidence/reef-tangs-20261213/stroke4.png) |

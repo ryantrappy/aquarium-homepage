@@ -1491,7 +1491,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           : (seedForId(item.service.id) % 1500) / 1000
         const rig = !caveResident && !isInvertebrateSpecies(item.service.fishId)
           ? bindFishTurningRig(model, item.service.fishId) : undefined
-        if (rig) rig.pectoralStroke = bindPectoralStroke(item.service.fishId, rig.pectoralLeft, rig.pectoralRight)
+        if (rig) rig.pectoralStroke = bindPectoralStroke(
+          item.service.fishId, rig.pectoralLeft, rig.pectoralRight, gpu?.pectoralProfile(model),
+        )
         item.clipPlayer = createFishClipPlayer(model, clip, initialClipTime)
         if (rig) {
           item.turningRig = rig
@@ -2596,6 +2598,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     try {
       const model = await loader.loadAsync(modelUrls[id])
       if (disposed || failed) { disposeTree(model.scene, environmentMap?.texture); finishLookDevAsset(lookDevKey); return undefined }
+      gpu?.prepareFish(id, model.scene)
       loadedAssets.add(model)
       finishLookDevAsset(lookDevKey)
       return model
