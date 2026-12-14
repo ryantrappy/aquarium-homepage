@@ -1,3 +1,4 @@
+import { setSurfaceInputs } from './surface-inputs'
 import * as THREE from 'three'
 import { CAUSTIC_SAMPLE_WARP, DEFAULT_AQUARIUM_OPTICS_CONFIG } from './underwater-optics'
 import { SURFACE_WAVE_GLSL } from './surface-waves'
@@ -242,6 +243,7 @@ export function applyCaustics(
     uCausticThreshold: { value: options.threshold ?? 0.30 },
     uCausticDarkening: { value: options.darkening ?? 0.20 },
   }
+  setSurfaceInputs(material, { caustics: { ...caustics.uniforms, ...perMaterialUniforms } })
   const previousOnBeforeCompile = material.onBeforeCompile
   const previousCacheKey = material.customProgramCacheKey
   const skinned = Boolean(options.skinned)
@@ -315,6 +317,7 @@ export function disposeCaustics(material: THREE.MeshStandardMaterial): void {
   if (!material.userData.causticsApplied) return
   material.onBeforeCompile = material.userData.causticsPreviousOnBeforeCompile ?? (() => {})
   material.customProgramCacheKey = material.userData.causticsPreviousCacheKey
+  setSurfaceInputs(material, { caustics: undefined })
   delete material.userData.causticsApplied
   delete material.userData.causticsPreviousOnBeforeCompile
   delete material.userData.causticsPreviousCacheKey

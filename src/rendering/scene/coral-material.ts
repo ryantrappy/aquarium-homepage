@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { setSurfaceInputs } from './surface-inputs'
 
 export const CORAL_RAW_MASK_SCHEMA = 'coral-raw-masks-v1' as const
 export const CORAL_FLEXIBILITY_EXPONENT = 1.8 as const
@@ -844,6 +845,7 @@ export function applyCoralRawMaskMaterial(
     uAnemoneMode: { value: options.anemoneMode === 'tentacles' ? 2 : options.anemoneMode === 'column' ? 1 : 0 },
   }
 
+  if (bakedSurface) setSurfaceInputs(material, { coralMask: uniforms })
   const cacheKey = `coral-raw-masks-v1:${options.role}${bakedSurface ? ':baked-pbr:finite-transmission-v1' : ''}`
   material.customProgramCacheKey = () => cacheKey
   material.onBeforeCompile = shader => {

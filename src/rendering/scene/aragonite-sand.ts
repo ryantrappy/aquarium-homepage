@@ -1,3 +1,4 @@
+import { setSurfaceInputs } from './surface-inputs'
 import * as THREE from 'three'
 import { glassEnclosureLayout } from './glass-enclosure'
 import { reefContactFootprints } from './reef-layout'
@@ -568,6 +569,7 @@ export function createAragoniteSandBed(config: AragoniteSandConfig = {}): Aragon
   })
 
   sandMaterial.customProgramCacheKey = () => `aragonite-sand-${contactSlots}-${Boolean(customContacts)}`
+  setSurfaceInputs(sandMaterial, { sand: sandUniforms })
   sandMaterial.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, sandUniforms)
     shader.vertexShader =
@@ -744,6 +746,7 @@ normal = perturbNormalArb(-vViewPosition, normal, dHdxy_fwd(), faceDirection);
   const deepBedColor = new THREE.Color('#262936')
   const compactedBedColor = new THREE.Color('#6d6558')
   const oxygenatedCrustColor = new THREE.Color('#c6baa4')
+  setSurfaceInputs(frontEdgeMaterial, { layer: 'sandEdge' })
   frontEdgeMaterial.onBeforeCompile = shader => {
     // MeshStandardMaterial only supplies vUv when a UV-consuming map define
     // is enabled. The geometry's uv attribute is available in the vertex

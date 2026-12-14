@@ -4,7 +4,7 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
 Updated: 2026-12-13
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
@@ -18,9 +18,21 @@ Downstream: Current implementation and review work
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
 
+## WebGPU alternative — 2026-12-13
+
+AQ-149 on [draft PR 68](https://github.com/ryantrappy/aquarium-homepage/pull/68) adds native WebGPU with the [PR 67](https://github.com/ryantrappy/aquarium-homepage/pull/67) WebGL path as fallback. Both drafts target main. They are alternatives. Use `/?reefQuality=max` and `/?reefQuality=max&renderer=webgl` to compare on the same checkout. Confirm the selected backend on the canvas.
+
+Review the [matched captures, timings and recovery tests](docs/asset-evidence/reef-webgpu-20261213/README.md). The first paired batch tied. The slower repeat favored WebGPU. All 1,198 tests, typecheck and the production build passed. The native M3 Air check and sustained 60 fps remain open. The WebGPU build changes water reflections and coral color. No Blender edits or deployment.
+
+## Full-resolution WebGL performance — 2026-12-13
+
+AQ-146 through AQ-148 on [draft PR 67](https://github.com/ryantrappy/aquarium-homepage/pull/67) start at merged main `3f0978d`. Max at 2× now filters edges and adds light shafts together at full resolution. The other quality paths retain hardware antialiasing. See the [measurements and runtime checks](docs/asset-evidence/reef-webgl-20261213/README.md) and [matched detail](docs/asset-evidence/reef-webgl-20261213/comparison.png).
+
+In local Chrome on M4, mean frame interval fell from 36.76 to 24.91 ms and p95 from 50.0 to 33.4 ms. All 1,192 tests, typecheck, build and browser checks passed, including a forced copy failure. The 16.7 ms target and native M3 Air verification remain open. No Blender edits or deployment.
+
 ## Fish fins and hammer coral — 2026-12-13
 
-AQ-142 through AQ-145 on [draft PR 66](https://github.com/ryantrappy/aquarium-homepage/pull/66) confirm the shared preview fix on the wrasse, flame angelfish and lyretail. The clownfish and cardinalfish have separate runtime pectoral strokes. Hammer tissue now has translucent margins and sways together. Review [the comparisons](docs/asset-evidence/reef-realism-20261213/README.md#three-more-fish-through-turns--aq-142) and [the current Max scene](docs/asset-evidence/reef-realism-20261213/reef.png).
+AQ-142 through AQ-145 on [merged PR 66](https://github.com/ryantrappy/aquarium-homepage/pull/66) confirm the shared preview fix on the wrasse, flame angelfish and lyretail. The clownfish and cardinalfish have separate runtime pectoral strokes. Hammer tissue now has translucent margins and sways together. Review [the comparisons](docs/asset-evidence/reef-realism-20261213/README.md#three-more-fish-through-turns--aq-142) and [the current Max scene](docs/asset-evidence/reef-realism-20261213/reef.png).
 
 All 1,186 tests, typecheck, the production build and local controls passed. The Max 2× frame median remains 33.3 ms. The performance target and native M3 Air review are still open. No changes to Blender sources or deployment.
 

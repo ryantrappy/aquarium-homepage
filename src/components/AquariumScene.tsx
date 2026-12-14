@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent, type RefObject } from 're
 import { hasServiceUrl, type ServiceConfig } from '../lib/services'
 import { getFishById } from '../lib/fish'
 import { FishFigure } from './FishFigure'
+import type { ReefWebGPU } from '../rendering/scene/webgpu'
 import type { AquariumController, SceneStatus } from '../rendering/scene/aquarium'
 import { formatFrameRate, type FrameRateSample } from '../rendering/scene/frame-rate'
 import { AquariumThermometer } from './AquariumThermometer'
@@ -50,6 +51,7 @@ export function AquariumScene({
   const controller = useRef<AquariumController | undefined>(undefined)
   const current = useRef({ services, paused, configurationReady, focusFallbackRef }); current.current = { services, paused, configurationReady, focusFallbackRef }
   const [status, setStatus] = useState<SceneStatus>('loading')
+  const [useFallback, setUseFallback] = useState(false)
   const [zoomed, setZoomed] = useState(false)
   const [focusedServiceId, setFocusedServiceId] = useState<string | undefined>(undefined)
   // Debug FPS counter (AQ-83): the badge renders only after mount, so the
@@ -79,8 +81,35 @@ export function AquariumScene({
   }, [])
   useEffect(() => {
     let cancelled = false
-    void import('../rendering/scene/aquarium').then(({ createAquarium }) => {
+    // A canvas can only have one context type. Remount once if WebGPU
+    // initialization fails or the device is lost, preserving the live props.
+    function fallback() {
+      if (cancelled) return
+      setStatus('loading')
+      setFocusedServiceId(undefined)
+      setZoomed(false)
+      setUseFallback(true)
+    }
+    void import('../rendering/scene/aquarium').then(async ({ createAquarium }) => {
       if (cancelled || !canvasRef.current || !overlayRef.current) return
+      const canvas = canvasRef.current
+      const params = new URLSearchParams(window.location.search)
+      const study = import.meta.env.DEV && (params.has('lookdev') || params.has('reef'))
+      const preferGPU = !study && !useFallback && params.get('renderer') !== 'webgl' && navigator.gpu
+      let gpu: ReefWebGPU | undefined
+      if (preferGPU) {
+        try {
+          const { createReefWebGPU } = await import('../rendering/scene/webgpu')
+          if (cancelled) return
+          gpu = await createReefWebGPU(canvas, fallback)
+          if (cancelled) { gpu.dispose(); return }
+        } catch (error) {
+          console.warn('WebGPU unavailable, using WebGL', error)
+          fallback()
+          return
+        }
+      }
+      canvas.dataset.renderer = gpu ? 'webgpu' : 'webgl'
       // Debug FPS counter (AQ-83 AC #2): the renderer pushes smoothed samples
       // at ~3 Hz; the badge text is written imperatively by ref, so sampling
       // never triggers a React re-render.
@@ -89,10 +118,21 @@ export function AquariumScene({
         if (!badge) return
         badge.textContent = formatFrameRate(sample, { paused: current.current.paused, hidden: document.hidden })
       }
-      controller.current = createAquarium(canvasRef.current, overlayRef.current, current.current.services, current.current.paused, value => { if (!cancelled) setStatus(value) }, () => current.current.focusFallbackRef?.current ?? null, undefined, onFrameRate, current.current.configurationReady)
+      try {
+        controller.current = createAquarium(canvas, overlayRef.current, current.current.services, current.current.paused, value => {
+          if (cancelled) return
+          if (gpu && value === 'failed') fallback()
+          else setStatus(value)
+        }, () => current.current.focusFallbackRef?.current ?? null, undefined, onFrameRate, current.current.configurationReady, gpu)
+      } catch (error) {
+        if (!gpu) throw error
+        gpu.dispose()
+        console.warn('WebGPU scene initialization failed, using WebGL', error)
+        fallback()
+      }
     }).catch(error => { console.error('Aquarium renderer unavailable', error); if (!cancelled) setStatus('failed') })
     return () => { cancelled = true; controller.current?.dispose(); controller.current = undefined; acknowledgments.current.forEach(clearTimeout); acknowledgments.current.clear() }
-  }, [])
+  }, [useFallback])
   useEffect(() => {
     controller.current?.update(services, paused, configurationReady)
     if (focusedServiceId && !services.some(service => service.id === focusedServiceId)) {
@@ -187,7 +227,7 @@ export function AquariumScene({
   const focusedSpecies = focusedService ? getFishById(focusedService.fishId) : undefined
   return (
     <section className={`aquarium-scene aquarium-three ${status === 'ready' ? 'is-rendered' : 'is-fallback'}${paused ? ' is-paused' : ''}`} aria-label="Aquarium with clickable service fish" onClick={onSceneClick}>
-      <canvas ref={canvasRef} className="aquarium-canvas" aria-hidden="true" />
+      <canvas key={useFallback ? 'fallback' : 'primary'} ref={canvasRef} className="aquarium-canvas" aria-hidden="true" />
       <div ref={overlayRef} className="aquarium-link-layer">
         {services.map(service => {
           const species = getFishById(service.fishId)

@@ -511,13 +511,16 @@ export class RaymarchedShaftPass {
    * current target by default, and clearing the canvas here would wipe
    * the scene the main render just drew, leaving only the additive
    * shafts on black. */
-  renderShafts(): void {
+  renderShafts(composite?: (renderer: THREE.WebGLRenderer, shafts: THREE.Texture) => boolean): void {
     const previousTarget = this.renderer.getRenderTarget()
     const autoClear = this.renderer.autoClear
     try {
       this.renderer.setRenderTarget(this.shaftTarget)
       this.renderer.render(this.quadScene, this.quadCamera)
       this.renderer.setRenderTarget(previousTarget)
+      // A screen filter can add the shaft texture during its own draw.
+      // Offscreen consumers and failed filters still need the additive copy.
+      if (!previousTarget && composite?.(this.renderer, this.shaftTarget.texture)) return
       this.renderer.autoClear = false
       this.renderer.render(this.copyScene, this.quadCamera)
     } finally {

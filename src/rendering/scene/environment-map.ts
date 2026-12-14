@@ -136,7 +136,7 @@ export function buildAquariumEnvironmentScene(): THREE.Scene {
   return envScene
 }
 
-function disposeEnvironmentScene(scene: THREE.Scene): void {
+export function disposeEnvironmentScene(scene: THREE.Scene): void {
   scene.traverse(object => {
     if (!(object instanceof THREE.Mesh)) return
     object.geometry.dispose()

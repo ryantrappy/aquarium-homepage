@@ -21,7 +21,7 @@ import * as glassEnclosure from './glass-enclosure'
 import type { FishExtensionConfig, FishExtensionSnapshot } from '../../simulation/fish-extensions'
 
 const state = vi.hoisted(() => ({
-  renderer: undefined as undefined | { scene?: import('three').Scene; loop: ((time: number) => void) | null; pixelRatio: number; info: { autoReset: boolean; render: { calls: number; triangles: number; points: number; lines: number }; memory: { geometries: number; textures: number }; reset(): void } },
+  renderer: undefined as undefined | { antialias: boolean; scene?: import('three').Scene; loop: ((time: number) => void) | null; pixelRatio: number; info: { autoReset: boolean; render: { calls: number; triangles: number; points: number; lines: number }; memory: { geometries: number; textures: number }; reset(): void } },
   created: [] as SwimmingFish[], players: [] as FishClipPlayer[], sources: [] as import('three').Group[],
   textures: [] as { texture: import('three').Texture; load?: () => void; error?: (error: unknown) => void }[],
   deferFishLoads: false, failFishLoads: false, pendingFishLoadReleases: [] as Array<() => void>, resizeCallback: undefined as undefined | (() => void),
@@ -50,10 +50,13 @@ vi.mock('three', async importOriginal => {
   class Renderer {
     shadowMap = { enabled: false, type: 0 }; scene?: THREE.Scene; loop: ((time: number) => void) | null = null; pixelRatio = 1
     info = { autoReset: true, render: { calls: 0, triangles: 0, points: 0, lines: 0 }, memory: { geometries: 0, textures: 0 }, reset() { this.render = { calls: 0, triangles: 0, points: 0, lines: 0 } } }
-    constructor() { state.renderer = this }
+    antialias: boolean
+    constructor(options: THREE.WebGLRendererParameters) { this.antialias = Boolean(options.antialias); state.renderer = this }
+    getDrawingBufferSize(target: THREE.Vector2) { return target.set(1440 * this.pixelRatio, 900 * this.pixelRatio) }
+    copyFramebufferToTexture = vi.fn()
     setPixelRatio(value: number) { this.pixelRatio = value } getPixelRatio() { return this.pixelRatio } setSize() {} dispose() {} forceContextLoss() {}
     setAnimationLoop(loop: ((time: number) => void) | null) { this.loop = loop }
-    render(scene: THREE.Scene, camera: THREE.Camera) { this.scene = scene; camera.updateMatrixWorld(true); if (this.info.autoReset) this.info.reset(); this.info.render.calls++; this.info.render.triangles += 12; this.info.memory.geometries = scene.children.length; this.info.memory.textures = 3 }
+    render(scene: THREE.Scene, camera: THREE.Camera) { if (scene.isScene) this.scene = scene; camera.updateMatrixWorld(true); if (this.info.autoReset) this.info.reset(); this.info.render.calls++; this.info.render.triangles += 12; this.info.memory.geometries = scene.children.length; this.info.memory.textures = 3 }
   }
   return { ...real, WebGLRenderer: Renderer }
 })
@@ -1716,6 +1719,7 @@ describe('camera zoom (AQ-62)', () => {
     const renderer = state.renderer!
     const resize = vi.spyOn(renderer as unknown as THREE.WebGLRenderer, 'setSize')
     expect(renderer.pixelRatio).toBe(quality === 'max' ? 2 : 1.5)
+    expect(renderer.antialias).toBe(quality !== 'max')
     expect(renderer.loop).not.toBeNull()
     for (let i = 0; i < 110; i++) renderer.loop!(i * 80)
     expect(resize).not.toHaveBeenCalled()

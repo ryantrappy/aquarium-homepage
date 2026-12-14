@@ -579,3 +579,17 @@ Root review 2026-12-13. AQ-143 actioned. Recentered the clownfish stroke at the 
 Root review 2026-12-13. AQ-144 actioned. Restored the visible cardinalfish pectoral stroke at hover and kept the silver rays translucent.
 
 Root review 2026-12-13. AQ-145 actioned. Raised and separated the hammer heads, rounded translucent edges and kept the foot fixed during sway.
+
+Root resume review 2026-12-13. Reviewed retained entries. Previous dispositions stand. PR 66 merged at 3f0978d. Max-first laptop checks, no deployment and Blender preservation remain current policy. Renderer optimization pending.
+
+Root review 2026-12-13. AQ-146 actioned. Selected WebGL edge filtering for Max at 2x after measuring hardware sampling, raw single sampling and FXAA.
+
+Root review 2026-12-13. AQ-147 actioned. Combined the WebGL shaft and edge draws at full resolution and retained the additive fallback.
+
+Root resume review 2026-12-13. Reviewed retained entries. Previous dispositions stand. AQ-146 and AQ-147 are actioned. Local Max review and no deployment remain current policy. AQ-148 verification in progress.
+
+Root review 2026-12-13. AQ-148 actioned. Verified the WebGL production comparison and fallback, published native detail crops and refreshed the project checkpoint for PR 67.
+
+Root resume review 2026-12-13. Reviewed retained entries. Prior dispositions and Max-first laptop policy stand. PR 67 stays open. A separate WebGPU alternative with the optimized WebGL fallback is pending. No deployment.
+
+Root review 2026-12-13. AQ-149 actioned. WebGPU draft PR 68 and WebGL draft PR 67 both target main. Choose one. Verified native rendering, recovery and controls, 1,198 tests, typecheck and production build. The native M3 Air review remains open. No deployment.

@@ -4,11 +4,11 @@
 Category: Architecture / Rendering
 Status: Active
 Authority: Active Architectural Specification
-Backlog: AQ-5, AQ-38, AQ-12, AQ-34, AQ-13, AQ-70.2, AQ-70.3, AQ-76, AQ-89, AQ-103
+Backlog: AQ-149, AQ-148, AQ-147, AQ-146, AQ-77, AQ-5, AQ-38, AQ-12, AQ-34, AQ-13, AQ-70.2, AQ-70.3, AQ-76, AQ-89, AQ-103
 Owner: @root
-Updated: 2026-12-03
+Updated: 2026-12-13
 Upstream: docs/requirements.md, docs/design-principles.md
-Downstream: src/rendering/scene/aquarium.ts, src/rendering/scene/water-surface.ts, src/rendering/scene/water-surface.test.ts, src/components/AquariumScene.tsx, src/rendering/proof/*
+Downstream: src/rendering/scene/aquarium.ts, src/rendering/scene/webgpu.ts, src/rendering/scene/webgpu-surfaces.ts, src/rendering/scene/webgpu-lighting.ts, src/rendering/scene/retina-antialias.ts, src/rendering/scene/light-shafts.ts, src/rendering/scene/water-surface.ts, src/rendering/scene/water-surface.test.ts, src/components/AquariumScene.tsx, src/rendering/proof/*
 -->
 
 > [!NOTE]
@@ -142,20 +142,16 @@ The fish meshes and motion remain technical baselines with baked shading, approx
 
 Detailed earlier asset comparisons, local rig and Mesh2Motion experiments, calibration notes, and historical limitations are preserved in [rendering-research-history.md](rendering-research-history.md); they are not current entrypoints or claims that those historical prototypes ship.
 
-## WebGPU evaluation (AQ-77, 2026-11-08)
+## WebGPU and the WebGL fallback (AQ-149)
 
-**Decision: DEFER — stay on `WebGLRenderer`.** The full evaluation is in
-[research/webgpu-evaluation-aq77.md](research/webgpu-evaluation-aq77.md).
-Three.js r187 (the pinned version) already ships `WebGPURenderer` + TSL with an
-automatic WebGL 2 fallback, and browser support is ~84% full, but the renderer
-is still experimental per the three.js manual, the scene's 30 `onBeforeCompile`
-GLSL patches would all need TSL ports, and the volumetric-water / refraction /
-SSS gains are gated on rigged/sculpted fish assets (AQ-78) and fin work (AQ-72)
-that do not exist yet. No measured GPU bottleneck exists — the 33.3 ms median
-frame interval is a host frame interval, not a GPU timing. Re-evaluate once the
-in-flight realism work (AQ-39 optics, AQ-76 LOD, AQ-78 assets) has landed and
-either `WebGPURenderer` leaves experimental status or a measured GPU bottleneck
-appears. No production renderer code was changed by this evaluation (AQ-38 AC7).
+This branch uses native WebGPU when the browser exposes an adapter. `AquariumScene` imports the backend on demand, awaits initialization and checks which backend Three.js actually selected. The existing WebGL renderer handles unavailable or denied adapters, loss of the native device and renderer errors. A fresh canvas is required when switching context types. The component keeps service configuration and pause state. The simulation and camera restart. The development look-dev and alternate reef studies continue to use WebGL.
+
+Open `/?reefQuality=max` to try native rendering in a secure context such as localhost. Use `/?reefQuality=max&renderer=webgl` to compare WebGL on the same build. The aquarium canvas has a `data-renderer` attribute showing the selected backend. See the [comparison and browser checks](asset-evidence/reef-webgpu-20261213/README.md), the [original WebGPU evaluation](research/webgpu-evaluation-aq77.md) and the [Three.js migration guide](https://threejs.org/manual/pages/webgpurenderer.html).
+
+The two backends read the same GLBs, rig transforms, simulation time and material inputs. `surface-inputs.ts` associates live values with the original materials without serializing textures into their user data. The WebGPU library uses Three.js node materials and WGSL for the fish flex, coral sway, pigmentation, water and light response. The visibility volume uses RGBA8 on WebGPU. Instanced quads preserve the size and texture of motes and bubbles. A cube capture of the reef supplies both the water and the side panes. WebGL uses its separate wall reflectors.
+
+At high quality `webgpu-lighting.ts` draws the scene once into a linear half-float target. The depth attachment bounds a lower-resolution shaft raymarch. At 2× Max, the final pass filters edges in linear light, applies tone mapping and adds the shafts. The WebGL path retains the [AQ-146–148 optimizations](asset-evidence/reef-webgl-20261213/README.md) with a post-tone-map filter. Different material and blending calculations affect highlights, fine edges and coral color. Lower quality tiers can use the shaft plane on both backends.
+
 ## Runtime LOD, lazy loading, and adaptive quality (AQ-76)
 
 Measured on `gemini_control` at the AQ-76 implementation (base tip `85e7623`, PR #15 merged), from the checked-in files — not a browser session.
