@@ -10,6 +10,7 @@ const rows = 6, columns = 21
 const sheetSize = rows * columns
 const rays = 15, sourceRays = 19, stripSize = 8
 const stripIndices = 18
+const gillRings = 13, ringSize = 9
 
 function thinMembrane(geometry: THREE.BufferGeometry) {
   const indices = geometry.index!.array
@@ -62,14 +63,47 @@ function spaceRays(geometry: THREE.BufferGeometry) {
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(tint, 4))
 }
 
+// The gill cover ends in a thin, round tube. Its subpixel highlight
+// breaks into dots. Spread the lip along the cheek, retaining the depth
+// and skin weights of each ring, then fade the rim and both endpoints.
+function softenGillEdge(geometry: THREE.BufferGeometry) {
+  const p = geometry.getAttribute('position')
+  const n = geometry.getAttribute('normal')
+  const rgba: number[] = []
+  for (let i = 0; i < p.count; i++) {
+    const along = Math.floor(i / ringSize) / (gillRings - 1)
+    const taper = along === 1 ? 0 : Math.sin(Math.PI * along)
+    const width = .005 * taper
+    p.setY(i, p.getY(i) + n.getY(i) * width)
+    p.setZ(i, p.getZ(i) + n.getZ(i) * width)
+    const facing = Math.max(0, n.getX(i) * Math.sign(p.getX(i)))
+    rgba.push(1, 1, 1, facing * taper)
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(rgba, 4))
+  geometry.computeBoundingBox()
+  geometry.computeBoundingSphere()
+}
+
 // The two sides can share their source materials. Set absolute intensities
 // once on the template so adding another inhabitant never compounds opacity.
 export function prepareYellowTang(model: THREE.Object3D) {
   model.traverse(mesh => {
-    if (!(mesh instanceof THREE.SkinnedMesh) || !mesh.name.startsWith('Experimental_pectoral_membrane')) return
+    if (!(mesh instanceof THREE.SkinnedMesh)) return
     const { material, geometry } = mesh
     if (!(material instanceof THREE.MeshStandardMaterial) || !geometry.index || geometry.hasAttribute('color')) return
     const count = geometry.getAttribute('position').count
+    if (mesh.name.startsWith('Experimental_operculum_') && count === gillRings * ringSize && geometry.index.count === 576) {
+      softenGillEdge(geometry)
+      material.vertexColors = true
+      material.color.set('#8a5a0a')
+      material.roughness = .95
+      material.transparent = true
+      material.opacity = .34
+      material.depthWrite = false
+      material.side = THREE.FrontSide
+      return
+    }
+    if (!mesh.name.startsWith('Experimental_pectoral_membrane')) return
     if (count === 2 * sheetSize && geometry.index.count === 1500) {
       thinMembrane(geometry)
       material.opacity = .41

@@ -4,9 +4,9 @@
 Category: Evidence / Asset Provenance & Material Contract
 Status: Active
 Authority: Evidentiary Record & Rendering Specification
-Backlog: AQ-70.8.2, AQ-70.8.1, AQ-40, AQ-33, AQ-66, AQ-70.8, AQ-70.9, AQ-70.10, AQ-72, AQ-74, AQ-91, AQ-106
+Backlog: AQ-70.8.3, AQ-70.8.2, AQ-70.8.1, AQ-40, AQ-33, AQ-66, AQ-70.8, AQ-70.9, AQ-70.10, AQ-72, AQ-74, AQ-91, AQ-106
 Owner: @root
-Updated: 2026-12-13
+Updated: 2026-12-14
 Upstream: docs/reef-fish-roster.md, docs/asset-contract.md
 Downstream: docs/fish-art-provenance.json, public/fish/*, src/rendering/assets/splat-fish/*, src/rendering/scene/fish-flex-material.ts
 -->
@@ -124,3 +124,13 @@ The [FAO guide to western central Pacific fishes](https://www.fao.org/4/y0870e/y
 | Original Max close-up | Single web and 15 ray strips |
 |---|---|
 | ![Yellow tang shoulder before](asset-evidence/reef-tangs-20261213/yellow-before.png) | ![Yellow tang shoulder after](asset-evidence/reef-tangs-20261213/yellow-web.png) |
+
+### Yellow tang gill cover on WebGPU (AQ-70.8.3)
+
+Use the [Lanai side view of a yellow tang](https://reefguide.org/indopac/pixhtml/yellowtang4.html) to compare the arc from below the eye to the pectoral base. The supplied model represents the lip with a thin tube that produced scattered glints at laptop scale. WebGPU spreads its shading along the cheek and fades it toward each endpoint. The attachment positions, lateral depth and original skin weights stay intact. The width and color are rendering adjustments.
+
+| Before | Soft gill edge |
+|---|---|
+| ![Bright dots along the cheek](asset-evidence/reef-tang-gill-20261214/before.png) | ![Continuous, tapered gill cover](asset-evidence/reef-tang-gill-20261214/after.png) |
+
+The production captures use Max WebGPU in Chrome at 1440 × 900 and 2×, paused with one zoom step. Each crop is 176 × 170 pixels starting at (663, 429) in the native frame. The shipped-model test checks both sides through material conversion.

@@ -16,6 +16,44 @@ async function loadTang() {
   return loader.parseAsync(Uint8Array.from(bytes).buffer, '')
 }
 
+it('softens both gill rims without moving the hinge ends, changing cheek depth or detaching skin', async () => {
+  const { scene } = await loadTang()
+  const rims = ['L', 'R'].map(side => {
+    const mesh = scene.getObjectByName('Experimental_operculum_' + side) as THREE.SkinnedMesh
+    return { mesh, before: mesh.geometry.clone(), skeleton: mesh.skeleton }
+  })
+  prepareYellowTang(scene)
+  const flex = bindFishFlexToModel(scene, 'yellow-tang', 7)!
+  for (const { mesh, before, skeleton } of rims) {
+    const { geometry, material } = mesh
+    expect(mesh.skeleton).toBe(skeleton)
+    expect(geometry.index!.array).toEqual(before.index!.array)
+    for (const key of ['skinIndex', 'skinWeight']) {
+      expect(geometry.attributes[key].array).toEqual(before.attributes[key].array)
+    }
+    expect(material).toMatchObject({ transparent: true, vertexColors: true, depthWrite: false, side: THREE.FrontSide })
+    const { color, position } = geometry.attributes
+    const source = before.attributes.position
+    let spread = 0, peak = 0
+    for (let i = 0; i < position.count; i++) {
+      const point = new THREE.Vector3().fromBufferAttribute(position, i)
+      const distance = point.distanceTo(new THREE.Vector3().fromBufferAttribute(source, i))
+      expect(point.x).toBe(source.getX(i))
+      expect(geometry.boundingBox!.containsPoint(point)).toBe(true)
+      if (i < 9 || i >= position.count - 9) {
+        expect(distance).toBe(0)
+        expect(color.getW(i)).toBe(0)
+      }
+      spread = Math.max(spread, distance)
+      peak = Math.max(peak, color.getW(i))
+    }
+    expect(spread).toBeGreaterThan(.004)
+    expect(spread).toBeLessThan(.0051)
+    expect(peak).toBeGreaterThan(.8)
+  }
+  flex.dispose()
+})
+
 it('retains 15 tapered ray strips and one web per yellow tang shoulder', async () => {
   const { scene } = await loadTang()
   const body = scene.getObjectByName('Cube003_Material001_0') as THREE.SkinnedMesh

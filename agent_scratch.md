@@ -617,3 +617,5 @@ Root review 2026-12-14. AQ-70.11.1 actioned. Matched Max WebGPU hammer tissue, 2
 Root review 2026-12-14. AQ-70.11.3 actioned before AQ-70.11.2. Isolated stationary-mesh clock fix verified on native GPU, pause and reduced motion passed. Shared current pending.
 
 Root review 2026-12-14. AQ-70.11.2 actioned. Verified native samples and motion margins, 1,209 tests, typecheck, build and WebGL baseline. Broader species realism ongoing.
+
+Root review 2026-12-14. AQ-70.8.3 actioned. Both yellow tang gill covers verified on the supplied mesh and Max WebGPU close-up reviewed. All 1,210 tests, typecheck and build pass.

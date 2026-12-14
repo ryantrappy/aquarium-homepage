@@ -4,7 +4,7 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
 Updated: 2026-12-14
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
@@ -22,9 +22,9 @@ Downstream: Current implementation and review work
 
 Continue on [draft PR 69](https://github.com/ryantrappy/aquarium-homepage/pull/69). Keep new appearance work on native WebGPU. Start at Max, 1440 × 900 and 2×. Preserve the WebGL fallback and commit and push each verified feature. Leave deployment to the user.
 
-The [tang fin captures](docs/fish-assets.md) cover the blue tang pectoral stroke and yellow tang web. [Yellow tang swimming](docs/fish-behavior-design.md) covers the speed and escape response. The [hammer and torch review](docs/asset-evidence/reef-hammer-20261214/README.md) tracks the tissue change at `d89e992`, the fixed-camera clock repair at `30a710e` and the shared current in AQ-70.11.2. Use a stationary camera when checking motion. A moving fish or surface can conceal a frozen colony.
+The [tang captures](docs/fish-assets.md) cover the blue tang pectoral stroke, yellow tang web and gill cover. [Yellow tang swimming](docs/fish-behavior-design.md) covers the speed and escape response. The [hammer and torch review](docs/asset-evidence/reef-hammer-20261214/README.md) tracks the tissue change at `d89e992`, the fixed-camera clock repair at `30a710e` and the shared current in AQ-70.11.2. Use a stationary camera when checking motion. A moving fish or surface can conceal a frozen colony.
 
-Root verified 1,209 tests across 97 files, typecheck, production build and native pause, resume, reduced motion, zoom and dialogs. The broader species realism work remains open. Use linked Backlog tasks for scope. No Blender or deployment changes in this pass.
+Root verified 1,210 tests across 97 files, typecheck, production build and native pause, resume, reduced motion, zoom and dialogs. The broader species realism work remains open. Use linked Backlog tasks for scope. No Blender or deployment changes in this pass.
 
 ## WebGPU reef lighting — 2026-12-13
 
