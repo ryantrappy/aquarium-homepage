@@ -789,7 +789,7 @@ export function assembleReefFreshScene(options: {
           const tissue = hammerMaterial()
           // Sway each thin fold together. Normal displacement would push
           // opposite sides of the membrane through one another.
-          tissueMotion = { ...motion, type: 'tentacle_sway', amplitude_m: .006, speed: .86 }
+          tissueMotion = { ...motion, type: 'tentacle_sway', amplitude_m: options.webgpu ? .010 : .006, speed: .86 }
           node.material = tissue
           ownedMaterials.push(tissue)
         }

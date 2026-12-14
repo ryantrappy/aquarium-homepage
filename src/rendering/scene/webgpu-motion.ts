@@ -32,8 +32,28 @@ export function fishPosition(u: FishFlexUniforms) {
     vec3(live(u.uFlexFrequencyHz), live(u.uFlexTime), live(u.uFlexPhase)))
 }
 
-// UV1 stores the attachment weight and the strand phase. The base remains
-// fixed for all six motion profiles, even as the current reverses.
+// Hammer and torch share a reversing current. The shorter hammer follows
+// sooner. Phase only varies the local response, so adjacent strands cannot
+// fight the main surge. A shared ring weight keeps the torch bead attached.
+const surge = wgslFn<[Node, Node]>(`
+fn reefSurge(mask: vec2f, flow: vec4f) -> vec3f {
+  let w = clamp(mask.x, 0.0, 1.0);
+  if (w <= 0.0005 || flow.y <= 0.0) { return vec3f(0.0); }
+  let phase = mask.y * 6.2831853;
+  let time = flow.x * 1.04;
+  let lag = (flow.z + 0.18 * sin(phase)) * smoothstep(0.0, 1.0, w);
+  let f = time - lag;
+  let strength = 0.84 + 0.16 * sin(time * 0.37);
+  let x = strength * (sin(f) + 0.12 * sin(1.83 * f + phase));
+  let z = 0.42 * cos(f * 0.76) + 0.11 * sin(f + phase);
+  let y = 0.13 * cos(f) - 0.16 * (x*x + z*z);
+  // Clamp the slope to zero at the crown. Weight stays in [0,1] and
+  // the peak vector length is below 1.31 times the authored amplitude.
+  let weight = pow(w, flow.w) * (1.0 + flow.w * (1.0 - w));
+  return vec3f(x, y, z) * (flow.y * weight);
+}`)
+
+// UV1 stores the attachment weight and the strand phase for other colonies.
 const sway = wgslFn<[Node, Node, Node, Node, Node]>(`
 fn reefSway(p: vec3f, n: vec3f, mask: vec2f, flow: vec4f, profile: vec3f) -> vec3f {
   let w = clamp(mask.x, 0.0, 1.0);
@@ -49,11 +69,7 @@ fn reefSway(p: vec3f, n: vec3f, mask: vec2f, flow: vec4f, profile: vec3f) -> vec
   let gust = 0.72 + 0.28 * sin(t * 0.38 + p.x * 1.4);
   let radial = normalize(p.xz + vec2f(0.0001, 0.0));
   var d = vec3f(0.0);
-  if (mode < -0.5) {
-    let f = t * 0.91 + p.z * 2.1 - 1.48 * w;
-    let surge = sin(f) * 0.94 + 0.16 * sin(1.83 * f + phase);
-    d = vec3f(surge, cos(f) * vertical - 0.16 * surge * surge, 0.54 * cos(f * 0.76 + p.x * 1.8) + 0.12 * b);
-  } else if (mode < 0.5) {
+  if (mode < 0.5) {
     let current = sin(t * 0.83 + p.z * 2.3 - w * 0.95);
     let x = (current * 0.55 + a * 0.45 + b * 0.15) * gust;
     let z = (b * 0.65 - a * 0.25) * gust;
@@ -76,7 +92,11 @@ fn reefSway(p: vec3f, n: vec3f, mask: vec2f, flow: vec4f, profile: vec3f) -> vec
   return p + d * (flow.y * weight);
 }`)
 
-export function coralPosition(u: NonNullable<SurfaceInputs['sway']>) {
+export function coralPosition(u: NonNullable<SurfaceInputs['sway']>, hammer = false) {
+  if (hammer || u.uReefFreshMode.value === -1) {
+    return positionLocal.add(surge(uv(1), vec4(live(u.uReefFreshTime),
+      u.uReefFreshAmp.value, hammer ? .68 : 1.28, u.uReefFreshFlexPow.value)) as Node<'vec3'>)
+  }
   return sway(positionLocal, normalLocal, uv(1),
     vec4(live(u.uReefFreshTime).mul(u.uReefFreshSpeed.value), u.uReefFreshAmp.value, u.uReefFreshFreq.value, u.uReefFreshVertRatio.value),
     vec3(u.uReefFreshMode.value, u.uReefFreshFlexPow.value, 0))

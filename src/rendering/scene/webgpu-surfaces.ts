@@ -22,7 +22,7 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
     node.colorNode = mix(edge, rgb('#c6baa4'), smoothstep(.80,.84,y))
   }
   if (fish) node.positionNode = fishPosition(fish)
-  if (sway) node.positionNode = coralPosition(sway)
+  if (sway) node.positionNode = coralPosition(sway, inputs.hammer)
   let color = materialColor.rgb
   let emission: Node<"vec3"> = materialEmissive
   const up = normalWorldGeometry.y

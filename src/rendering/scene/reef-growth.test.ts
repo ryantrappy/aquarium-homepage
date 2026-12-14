@@ -3,7 +3,9 @@ import { hammerMaterial, hammerTissue } from './hammer-coral'
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { expect, it } from 'vitest'
-import { applyReefFreshCoralMotion, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
+import { createCaustics } from './caustics'
+import { getSurfaceInputs } from './surface-inputs'
+import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
 import { shapeBranchCrown, shapeTentacles } from './reef-growth'
 
 it.each([true, false])('reshapes a planted strand and preserves phase and the supplied asset (torch %s)', torch => {
@@ -58,6 +60,37 @@ function maxColony(id: number) {
   }
   return source
 }
+
+it.each([true, false])('reserves the actual hammer and torch travel and freezes their clocks together (WebGPU %s)', webgpu => {
+  const caustics = createCaustics(32)
+  const coralSources = new Map([3, 4].map(i => [
+    REEF_FRESH_CORAL_ENTRIES[i].id, new THREE.Mesh(maxColony(i), new THREE.MeshStandardMaterial()),
+  ]))
+  const reef = assembleReefFreshScene({
+    liverockSource: new THREE.Group(), coralSources, webgpu, caustics,
+    narrow: false, paused: false, reducedMotion: false,
+  })
+  const clocks = reef.mountedCorals.map(({ root }) => {
+    const mesh = root.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+    const { hammer, sway } = getSurfaceInputs(mesh.material)!
+    const amplitude = hammer ? (webgpu ? .010 : .006) : .032
+    expect(sway!.uReefFreshAmp.value).toBe(amplitude)
+    expect(sway!.uReefFreshMode.value).toBe(hammer ? 0 : -1)
+    const { reefFreshSwayMarginM, reefFreshBaseSphereRadius } = mesh.geometry.userData
+    expect(reefFreshSwayMarginM).toBeGreaterThan(1.31 * amplitude)
+    expect(mesh.geometry.boundingSphere!.radius).toBeCloseTo(reefFreshBaseSphereRadius + reefFreshSwayMarginM)
+    return sway!.uReefFreshTime
+  })
+  reef.update(2, false, false)
+  reef.update(3, true, false)
+  expect(clocks.map(c => c.value)).toEqual([2, 2])
+  reef.update(5, false, false)
+  expect(clocks.map(c => c.value)).toEqual([5, 5])
+  reef.update(6, false, true)
+  expect(clocks.map(c => c.value)).toEqual([0, 0])
+  reef.dispose()
+  caustics.dispose()
+})
 
 it('gives WebGPU hammer tips volume, distinct pigment and a thinner brown column at the same triangle count', () => {
   const source = maxColony(4)

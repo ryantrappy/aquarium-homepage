@@ -4,11 +4,11 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-70.11.1, AQ-70.11.3
+Backlog: AQ-70.11.1, AQ-70.11.2, AQ-70.11.3
 Owner: @root
 Updated: 2026-12-14
 Upstream: docs/rendering.md, docs/requirements.md
-Downstream: src/rendering/scene/hammer-coral.ts, src/rendering/scene/webgpu-surfaces.ts
+Downstream: src/rendering/scene/hammer-coral.ts, src/rendering/scene/webgpu-surfaces.ts, src/rendering/scene/webgpu-motion.ts
 -->
 
 > [!NOTE]
@@ -33,3 +33,20 @@ The full WebGL Max capture differed from the `8f31812` baseline at 32 of 5,184,0
 The original WebGPU conversion left the source material on each mesh. Three r187 checked that source for live nodes and skipped object uniform uploads after the first draw on a stationary mesh. The converted materials with live inputs now opt into the observer's node refresh path. This also covers the surface clock, caustics and fish flex where they use the same conversion.
 
 To isolate this change, keep the original sway equations, freeze the rest of the scene and advance only the reef controller through 0, 1, 2, 3, 4 and 5 seconds. Render after each update at the same camera zoom and capture (0, 545) through (380, 795) in CSS pixels. The controller uniforms advanced in both runs. All six 760 × 500 crops at `d89e992` had the same SHA-1 prefix `0dc744c33f00`. With the observer fix, the first frame matched that baseline and the remaining five had distinct prefixes `37dd49789bba`, `9451fc5191f2`, `6c9231193e76`, `941f12d055a5` and `76936d489e4e`. This diagnostic used the local Vite build and changed the clock only in the browser test session.
+
+## Shared current in the left colony
+
+| 2 seconds | 5 seconds |
+|---|---|
+| ![Hammer and torch bending to the right](right.png) | ![Hammer and torch returning to the left](left.png) |
+
+[Tidal Gardens' hammer coral observations](https://tidalgardens.com/articles/coral-care-articles/hammer-coral-care.html) describe the tentacles moving with the water. [Malul, Holzman and Shavit](https://pubmed.ncbi.nlm.nih.gov/32576109/) found a phase difference between flexible coral tentacles and oscillating water. That study motivates the lag. The individual species' timing, excursions and secondary eddies here are animation choices. The two native captures advance only the reef clock as above.
+
+The two colonies share the same reversing current. The longer torch tentacles trail the hammer. Each tentacle bends from its anchored foot and its tip moves as a unit. A Chrome WebGPU compute check used the same `reefSurge` function as the vertex shader for 600 time steps (0 through 59.9 seconds in 0.1 second increments), 64 evenly spaced phases and 11 weights (0 through 1). All 844,800 vectors were finite. Both attachments had zero displacement. Distances are in local model units, before colony scaling.
+
+| Colony | First positive mean tip X | Mean X at 2 s | Mean X at 5 s | Largest displacement sampled | Reserved margin |
+|---|---:|---:|---:|---:|---:|
+| Hammer | 0.7 s | 0.00940 | −0.00946 | 0.012344 | 0.0175 |
+| Torch | 1.3 s | 0.02225 | −0.02159 | 0.039382 | 0.0560 |
+
+The maximum component magnitudes before amplitude and weight are 1.12, 0.376 and 0.53. Their combined length stays below 1.31. The collision allowance uses 1.75. The Max assembly tests check the real bounds, clock freeze, resume and reduced motion in both renderer configurations. WebGL retains its earlier sway and hammer amplitude.
