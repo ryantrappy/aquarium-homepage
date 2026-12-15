@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest'
+import {
+  CubeTexture,
+  DataTexture,
+  MeshStandardMaterial,
+  MeshStandardNodeMaterial,
+  type WebGPURenderer,
+} from 'three/webgpu'
+import { applyCaustics, createCaustics } from './caustics'
+import { getSurfaceInputs } from './surface-inputs'
+import {
+  WEBGPU_CAUSTIC_DISPERSION,
+  WEBGPU_CAUSTIC_EDGE_WIDTH,
+  WEBGPU_CAUSTIC_REEF_SCALE,
+  WEBGPU_CAUSTIC_SAND_SCALE,
+  evaluateCausticShadowGate,
+  evaluateOrganicCausticLayer,
+} from './webgpu-caustics'
+import { createSurfaceLibrary } from './webgpu-surfaces'
+
+describe('webgpu-caustics (AQ-70.6.3)', () => {
+  it('extinguishes caustics in cast shadows and ramps cleanly into direct overhead light', () => {
+    // Deep cast shadow (ambient/fill only: lit/albedo <= 0.30) must gate to 0.
+    expect(evaluateCausticShadowGate(0.05, 0.5)).toBe(0)
+    expect(evaluateCausticShadowGate(0.15, 0.5)).toBe(0)
+    // Mid-penumbra transitions smoothly strictly between 0 and 1.
+    const penumbra = evaluateCausticShadowGate(0.27, 0.5)
+    expect(penumbra).toBeGreaterThan(0.2)
+    expect(penumbra).toBeLessThan(0.8)
+    // Directly lit surface (lit/albedo >= 0.78) reaches full strength.
+    expect(evaluateCausticShadowGate(0.45, 0.5)).toBe(1)
+    expect(evaluateCausticShadowGate(0.95, 0.5)).toBe(1)
+    // Non-finite inputs fail safely to 0.
+    expect(evaluateCausticShadowGate(Number.NaN, 0.5)).toBe(0)
+    expect(evaluateCausticShadowGate(0.5, Number.POSITIVE_INFINITY)).toBe(0)
+  })
+
+  it('produces organic curl-warped filaments bounded in [0, 1] that evolve with time', () => {
+    const samplesT0: number[] = []
+    const samplesT3: number[] = []
+    for (let i = 0; i < 64; i++) {
+      const x = (i % 8) * 0.43 - 1.5
+      const y = Math.floor(i / 8) * 0.43 - 1.5
+      const v0 = evaluateOrganicCausticLayer(x, y, 0)
+      const v3 = evaluateOrganicCausticLayer(x, y, 3.2)
+      expect(v0).toBeGreaterThanOrEqual(0)
+      expect(v0).toBeLessThanOrEqual(1)
+      expect(v3).toBeGreaterThanOrEqual(0)
+      expect(v3).toBeLessThanOrEqual(1)
+      samplesT0.push(v0)
+      samplesT3.push(v3)
+    }
+    // Network should have both bright ridges and dark interiors (not flat).
+    const maxVal = Math.max(...samplesT0)
+    const minVal = Math.min(...samplesT0)
+    expect(maxVal - minVal).toBeGreaterThan(0.25)
+    // Time evolution shifts the filaments across the bed.
+    const meanDelta =
+      samplesT0.reduce((sum, v, idx) => sum + Math.abs(v - samplesT3[idx]!), 0) / samplesT0.length
+    expect(meanDelta).toBeGreaterThan(0.01)
+    // Non-finite inputs fail safely to 0.
+    expect(evaluateOrganicCausticLayer(Number.NaN, 0, 0)).toBe(0)
+  })
+
+  it('wires post-shadow outputNode caustics without unmasked caustic emissive glow', () => {
+    const renderer = {
+      library: { fromMaterial: () => new MeshStandardNodeMaterial() },
+    } as unknown as WebGPURenderer
+    const library = createSurfaceLibrary(renderer, new CubeTexture(), new DataTexture())
+    const caustics = createCaustics(32)
+    const mat = new MeshStandardMaterial({ color: 0xd8d0c0 })
+    applyCaustics(mat, caustics, { scaleA: 0.235, scaleB: 0.49, maxAdd: 0.34, darkening: 0.22 })
+    const inputs = getSurfaceInputs(mat)!
+    library.bind(mat, inputs)
+
+    const node = renderer.library.fromMaterial(mat) as MeshStandardNodeMaterial
+    expect(node.outputNode).not.toBeNull()
+    expect(WEBGPU_CAUSTIC_SAND_SCALE).toBeGreaterThan(WEBGPU_CAUSTIC_REEF_SCALE)
+    expect(WEBGPU_CAUSTIC_EDGE_WIDTH).toBeGreaterThan(0.1)
+    expect(WEBGPU_CAUSTIC_EDGE_WIDTH).toBeLessThan(0.25)
+    expect(WEBGPU_CAUSTIC_DISPERSION).toBeGreaterThan(0)
+    expect(WEBGPU_CAUSTIC_DISPERSION).toBeLessThan(0.06)
+
+    // Verify caustics time freezes at 0 under pause or reduced motion.
+    caustics.update(4.5, false, false)
+    expect(caustics.uniforms.uCausticTime.value).toBeCloseTo(4.5)
+    caustics.update(4.5, true, false)
+    expect(caustics.uniforms.uCausticTime.value).toBe(0)
+    caustics.update(4.5, false, true)
+    expect(caustics.uniforms.uCausticTime.value).toBe(0)
+    caustics.dispose()
+  })
+})
