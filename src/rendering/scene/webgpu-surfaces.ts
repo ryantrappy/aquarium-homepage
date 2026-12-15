@@ -4,6 +4,7 @@ import {
   normalWorldGeometry, positionGeometry, positionViewDirection, positionWorld, reference, smoothstep,
   texture, texture3D, uv, materialNormal, dFdx, dFdy, positionView, cross, normalize, vec2, vec3, vertexColor, color as rgb,
 } from 'three/tsl'
+import { shadeWebGPUSand } from './webgpu-sand'
 import { fixtureShader } from './webgpu-fixture'
 import type { SurfaceInputs } from './surface-inputs'
 import { fishPosition, coralPosition } from './webgpu-motion'
@@ -100,28 +101,7 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
     node.aoNode = contact
   }
   if (inputs.sand) {
-    const z = positionWorld.z
-    if (node.map) {
-      const p = positionWorld.xz
-      const rotate = (v: Node<'vec2'>) => vec2(dot(v,vec2(.7986355,.601815)),dot(v,vec2(-.601815,.7986355)))
-      const signal = p.x.mul(.65).add(p.y.mul(.78).cos()).sin().mul(.32)
-        .add(p.x.mul(1.4).sub(p.y.mul(1.2)).cos().mul(.18)).add(.5)
-      const blend = smoothstep(.28,.72,signal)
-      const fine = texture(node.map, p.mul(1.35)).rgb
-      const coarse = texture(node.map, rotate(p.mul(.52)).add(vec2(.37,.71))).rgb
-      const grit = texture(node.map, rotate(p.mul(vec2(118,56))).div(node.map.width)).rgb
-      color = mix(fine,coarse,blend).mul(blend.mul(.20).add(.90))
-        .mul(grit.sub(vec3(.76,.71,.62)).mul(1.40).add(1).clamp(.60,1.23))
-    }
-    const ripple = positionWorld.x.mul(2.45).add(z.mul(1.15)).add(z.mul(1.5).sin().mul(.45)).sin().mul(.34)
-      .add(z.mul(3.2).sub(positionWorld.x.mul(1.3)).cos().mul(.16)).add(.5)
-    color = color.mul(mix(vec3(.46,.55,.93), vec3(.84,.78,.84), smoothstep(.2,.85,ripple)))
-      .mul(mix(vec3(.18,.30,.50), vec3(.96,.95,.92), smoothstep(-5.2,-.4,z)))
-    for (const footprint of inputs.sand.uContactFootprints.value.slice(0, inputs.sand.uContactCount.value)) {
-      const f = reference('value', 'vec4', { value: footprint })
-      const radius = positionWorld.xz.sub(f.xy).div(f.zw.mul(.92)).length()
-      color = color.mul(smoothstep(.55,1.55,radius).mul(.58).add(.42))
-    }
+    color = shadeWebGPUSand(node, inputs.sand, color)
   }
   if (caustics) {
     const light = fixture(positionWorld, up, float(fish ? 1 : 0)) as Node<'vec3'>
