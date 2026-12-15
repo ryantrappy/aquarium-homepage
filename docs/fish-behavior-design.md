@@ -4,9 +4,9 @@
 Category: Specification / Behavioral Design
 Status: Canonical / Active
 Authority: Binding Behavioral Design Specification
-Backlog: AQ-35, AQ-44, AQ-45, AQ-106
+Backlog: AQ-19.1, AQ-35, AQ-44, AQ-45, AQ-106
 Owner: @behavior_profiles
-Updated: 2026-11-15
+Updated: 2026-12-13
 Upstream: docs/reef-fish-roster.md, docs/requirements.md
 Downstream: docs/behavior-runtime-contract.md, src/lib/fish-behavior.ts
 -->
@@ -67,3 +67,15 @@ For an initial prototype:
 5. Keep visual and interaction effects subordinate to navigation, reduced motion, and accessibility. A service click should launch immediately; any startle or recovery is nonblocking.
 
 The configured services and the 16-species standard reef-fish target are separate concerns: use stable catalog IDs as profile keys, but don't implement or display species just because a behavior archetype exists. AQ-106 is the explicit snowflake-moray service exception; other eels and cleaner wrasses require separate roster/asset decisions.
+
+## Yellow tang propulsion on WebGPU (AQ-19.1)
+
+The [yellow tang swimming study](https://link.springer.com/article/10.1007/s00360-025-01627-y) observed a transition from pectoral swimming to body and tail propulsion between 2.5 and 4.5 body lengths per second across the sampled individuals. The native renderer divides simulated speed by the rendered nose-to-tail length. It uses this range for a smooth transition, with immediate tail recruitment for a startle or the exit stroke from a sharp turn. The steering overlay follows the clip adjustment, so the fish can pivot while moving slowly. The procedural tail wave has its own gain to avoid suppressing ventilation.
+
+The observed speed interval guides the transition. The fin arc, beat rate and tail gain are animation choices. In a test sampling the shipped skin and the CPU equivalent of its shader deformation at 60 Hz, lateral tail-tip travel was 1.6% of body length at one body length per second, 19.4% at 4.5 and 15.0% during an escape at one. These are peak-to-peak distances in the animation. The original clip alone moved the tail through 13.6% regardless of playback speed.
+
+[Production Max close-up](asset-evidence/reef-tangs-20261213/yellow-after.png) at 1440 × 900 and 2×. Three sampled positions below isolate the pectoral stroke with the development camera held still.
+
+| Lift | Sweep | Recovery |
+|---|---|---|
+| ![Lift](asset-evidence/reef-tangs-20261213/drive0.png) | ![Sweep](asset-evidence/reef-tangs-20261213/drive2.png) | ![Recovery](asset-evidence/reef-tangs-20261213/drive4.png) |

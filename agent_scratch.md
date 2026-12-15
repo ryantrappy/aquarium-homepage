@@ -593,3 +593,29 @@ Root review 2026-12-13. AQ-148 actioned. Verified the WebGL production compariso
 Root resume review 2026-12-13. Reviewed retained entries. Prior dispositions and Max-first laptop policy stand. PR 67 stays open. A separate WebGPU alternative with the optimized WebGL fallback is pending. No deployment.
 
 Root review 2026-12-13. AQ-149 actioned. WebGPU draft PR 68 and WebGL draft PR 67 both target main. Choose one. Verified native rendering, recovery and controls, 1,198 tests, typecheck and production build. The native M3 Air review remains open. No deployment.
+
+Root resume review 2026-12-13. All retained entries reviewed. Previous dispositions stand. PR 68 merged at 8f31812, superseding the PR choice. Overhead lighting and waterline pending. Max first, laptop only and no deployment remain current policy.
+
+Root resume review 2026-12-13. All retained entries inspected. Earlier dispositions stand. Overhead lighting in progress, LED reflection pending. Max first, laptop only, no deployment.
+
+Root review 2026-12-13. AQ-70.6.1 actioned. Both Max views reviewed, 124 focused tests, typecheck and build passed. The water surface still needs the LED pass.
+
+Root review 2026-12-13. AQ-70.6.2 actioned on draft PR 69. Current policy targets WebGPU for visual changes. WebGL keeps its merged look as a working fallback. Matched Max captures, motion, device loss, 1,200 tests, typecheck and build passed. No deployment.
+
+Root resume review 2026-12-13. All retained entries inspected. Prior dispositions stand. The real-species modeling, texture and behavior goal is active. WebGPU first, Max laptop only, no deployment.
+
+Root review 2026-12-13. AQ-70.8.1 actioned. Verified both blue tang fins and 16-ray map in Max WebGPU, 85 tests, typecheck and build. Commit each completed feature. Broader realism goal remains active.
+
+Root review 2026-12-13. AQ-70.8.2 actioned. Yellow tang web and 15 rays per side verified at Max, 15 tests and typecheck passed. Swimming gait pending.
+
+Root review 2026-12-13. AQ-19.1 actioned. Verified slow cruise, high speed, steering and escape on shipped yellow tang, motion and pause on WebGPU. Broader species realism goal active.
+
+Root resume review 2026-12-14. All retained entries inspected. Earlier dispositions stand. Tang passes actioned. WebGPU hammer tissue pending. Max first, laptop only, no deployment.
+
+Root review 2026-12-14. AQ-70.11.1 actioned. Matched Max WebGPU hammer tissue, 21 tests, typecheck, build and WebGL baseline verified. Shared water motion pending.
+
+Root review 2026-12-14. AQ-70.11.3 actioned before AQ-70.11.2. Isolated stationary-mesh clock fix verified on native GPU, pause and reduced motion passed. Shared current pending.
+
+Root review 2026-12-14. AQ-70.11.2 actioned. Verified native samples and motion margins, 1,209 tests, typecheck, build and WebGL baseline. Broader species realism ongoing.
+
+Root review 2026-12-14. AQ-70.8.3 actioned. Both yellow tang gill covers verified on the supplied mesh and Max WebGPU close-up reviewed. All 1,210 tests, typecheck and build pass.

@@ -229,7 +229,9 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   renderer.setPixelRatio(pixelRatio)
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.06
+  const lighting = gpu?.fixture
+  const envIntensity = lighting?.environment ?? ENVIRONMENT_MAP_INTENSITY
+  renderer.toneMappingExposure = lighting?.exposure ?? 1.06
   renderer.shadowMap.enabled = true
   // Explicit VSM shadow cadence (AQ-118): the rock and coral mounts are static,
   // and fish cast soft VSM-blurred penumbras. Driving needsUpdate explicitly avoids redundant
@@ -259,10 +261,10 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // '#183654' tinted at 3.5 m is '#082d50'. This is a static setup-time
   // colour, so pause / prefers-reduced-motion need no handling here; the
   // animated optics (caustics, ripples, particles) already freeze below.
-  const optics = DEFAULT_AQUARIUM_OPTICS_CONFIG
+  const optics = lighting?.optics ?? DEFAULT_AQUARIUM_OPTICS_CONFIG
   const waterColumnColor = evaluateDepthTintedColor(optics.backgroundHex, 3.5)
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color('#041c38')
+  scene.background = new THREE.Color(lighting?.background ?? '#041c38')
   scene.fog = new THREE.Fog('#052548', optics.fogNear, optics.fogFar)
   const camera = new THREE.PerspectiveCamera(OVERVIEW_CAMERA_FOV_DEGREES, 1, .1, 60)
   camera.position.set(DEFAULT_CAMERA_TARGET.x, DEFAULT_CAMERA_TARGET.y, DEFAULT_CAMERA_TARGET.z + DEFAULT_CAMERA_DISTANCE_M)
@@ -300,12 +302,12 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
 
   // Overhead multi-tier reef LED lighting rig:
   // 1) Restrained turquoise sky hemisphere + deep shadow-indigo ground fill so cast shadows stay rich & dramatic
-  const hemiLight = new THREE.HemisphereLight('#38aef0', '#0d1e3b', 0.34)
+  const hemiLight = new THREE.HemisphereLight('#38aef0', '#0d1e3b', lighting?.hemisphere ?? 0.34)
   scene.add(hemiLight)
   // 2) Dominant overhead 16,000K reef daylight key light aimed straight down onto the reef canopy & arch
   //    Carries ~89% of fixture power with a tightened 2048px VSM map so overhangs, plates, and the central arch cast unmistakable shade.
   const fixture = evaluateFixtureIntensities(optics.fixtureWhiteBalance, optics.fixtureTotalIntensity)
-  const keyLight = new THREE.DirectionalLight('#e8f6ff', fixture.keyLightIntensity)
+  const keyLight = new THREE.DirectionalLight(lighting?.keyColor ?? '#e8f6ff', fixture.keyLightIntensity)
   keyLight.position.set(KEY_LIGHT_POSITION.x, KEY_LIGHT_POSITION.y, KEY_LIGHT_POSITION.z)
   keyLight.target.position.set(0.0, -2.0, -1.55)
   scene.add(keyLight.target)
@@ -327,7 +329,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   const fillLight = new THREE.DirectionalLight('#1a58e8', fixture.fillLightIntensity)
   fillLight.position.set(-2.4, 6.8, -0.4)
   scene.add(fillLight)
-  const rimLight = new THREE.DirectionalLight('#24a8ee', 0.28)
+  const rimLight = new THREE.DirectionalLight('#24a8ee', lighting?.rim ?? 0.28)
   rimLight.position.set(0.2, 5.2, -4.6)
   scene.add(rimLight)
 
@@ -352,7 +354,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // shows the same caustic system as the rock, coral, and fish.
   let contactFootprints: readonly RockFootprint[] | undefined
   const sandBed = createAragoniteSandBed(elevatedReefQuality ? { textureSize: 1024 } : undefined)
-  applyEnvironmentMapIntensity(sandBed.group, ENVIRONMENT_MAP_INTENSITY.sand, environmentMap?.texture)
+  applyEnvironmentMapIntensity(sandBed.group, envIntensity.sand, environmentMap?.texture)
   const sand = sandBed.sandMesh
   // The floor sees the broad, high-contrast focus of the fixture. Keep
   // both wave layers but spread the main cells farther across the bed.
@@ -360,8 +362,8 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
     threshold: optics.causticSandThreshold,
     scaleA: 0.235,
     scaleB: 0.49,
-    maxAdd: 2.35,
-    darkening: 0.72,
+    maxAdd: lighting?.sand.maxAdd ?? 2.35,
+    darkening: lighting?.sand.darkening ?? 0.72,
   })
   scene.add(sandBed.group)
 
@@ -373,7 +375,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // shared wave field (shaft plane / raymarched pass). There is no
   // uRearTime any more: the backdrop is static, as it should be.
   const rearMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.98, metalness: 0.0 })
-  rearMaterial.envMapIntensity = ENVIRONMENT_MAP_INTENSITY.backdrop
+  rearMaterial.envMapIntensity = envIntensity.backdrop
   rearMaterial.envMap = environmentMap?.texture ?? null
   rearMaterial.onBeforeCompile = shader => {
     shader.vertexShader = `varying vec3 vRearWorldPos;\n` + shader.vertexShader
@@ -1155,6 +1157,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       bubbleGeometry.setDrawRange(0, bubbleEmitters.length * bubblesPerStream)
       const gpuMaxAnisotropy = gpu?.renderer.getMaxAnisotropy() ?? gl?.capabilities?.getMaxAnisotropy?.() ?? 1
       const assembled = assembleReefFreshScene({
+        webgpu: !!gpu,
         rockDetailMap,
         visibility: reefVisibility,
         overviewFaces: reefOverview,
@@ -1172,12 +1175,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       gpu?.prepare(assembled.reefGroup)
       scene.add(assembled.reefGroup)
       reefs.push(assembled.reefGroup)
-      applyEnvironmentMapIntensity(assembled.reefGroup, ENVIRONMENT_MAP_INTENSITY.reef, environmentMap?.texture)
+      applyEnvironmentMapIntensity(assembled.reefGroup, envIntensity.reef, environmentMap?.texture)
       if (assembled.rubbleGroup) {
         gpu?.prepare(assembled.rubbleGroup)
         scene.add(assembled.rubbleGroup)
         reefs.push(assembled.rubbleGroup)
-        applyEnvironmentMapIntensity(assembled.rubbleGroup, ENVIRONMENT_MAP_INTENSITY.reef, environmentMap?.texture)
+        applyEnvironmentMapIntensity(assembled.rubbleGroup, envIntensity.reef, environmentMap?.texture)
       }
       try {
         habitat.anchors.push(...mountedAnemoneHosts(assembled.mountedCorals, REEF_FRESH_ISLAND_ID))
@@ -1251,7 +1254,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       reef.rotation.y = yaw
       scene.add(reef)
       reefs.push(reef)
-      applyEnvironmentMapIntensity(reef, ENVIRONMENT_MAP_INTENSITY.reef, environmentMap?.texture)
+      applyEnvironmentMapIntensity(reef, envIntensity.reef, environmentMap?.texture)
 
       let surfaceCoralObstacles: ReturnType<typeof createSurfaceCoralObstacles>
       try {
@@ -1313,7 +1316,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       })
       scene.add(reef)
       reefs.push(reef)
-      applyEnvironmentMapIntensity(reef, ENVIRONMENT_MAP_INTENSITY.reef, environmentMap?.texture)
+      applyEnvironmentMapIntensity(reef, envIntensity.reef, environmentMap?.texture)
       let surfaceCoralObstacles: ReturnType<typeof createSurfaceCoralObstacles>
       try {
         habitat.anchors.push(...mountedAnemoneHosts(controller.mountedCorals, islandId))
@@ -1350,7 +1353,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       })
       scene.add(rubble)
       reefs.push(rubble)
-      applyEnvironmentMapIntensity(rubble, ENVIRONMENT_MAP_INTENSITY.reef, environmentMap?.texture)
+      applyEnvironmentMapIntensity(rubble, envIntensity.reef, environmentMap?.texture)
     }
     hitMeshes.push(sand)
     // Mesh routing builds after first paint (~1 s per island on the main
@@ -1464,7 +1467,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // sprite-to-GLB swap below, so the two paths can never drift apart.
   function bindGlbToInhabitant(item: Inhabitant, base: GLTF) {
     const model = clone(base.scene); model.scale.setScalar(fishModelScale(item.service.fishId))
-    applyEnvironmentMapIntensity(model, ENVIRONMENT_MAP_INTENSITY.fish, environmentMap?.texture)
+    applyEnvironmentMapIntensity(model, envIntensity.fish, environmentMap?.texture)
     // Only service fish get a serviceId on their meshes (AQ-41 AC #4 / AQ-13):
     // schoolmates must never be pickable, so their meshes stay anonymous.
     model.traverse(object => {
@@ -1489,10 +1492,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           : (seedForId(item.service.id) % 1500) / 1000
         const rig = !caveResident && !isInvertebrateSpecies(item.service.fishId)
           ? bindFishTurningRig(model, item.service.fishId) : undefined
-        if (rig) rig.pectoralStroke = bindPectoralStroke(item.service.fishId, rig.pectoralLeft, rig.pectoralRight)
+        if (rig) rig.pectoralStroke = gpu?.bindPectorals(item.service.fishId, model, rig)
+          ?? bindPectoralStroke(item.service.fishId, rig.pectoralLeft, rig.pectoralRight)
         item.clipPlayer = createFishClipPlayer(model, clip, initialClipTime)
         if (rig) {
           item.turningRig = rig
+          rig.pectoralStroke?.afterClip?.(item.motion.speed, false)
           rig.pectoralStroke?.seek(lookDevConfig ? lookDevTimeSeconds : initialClipTime)
           try {
             const flexSeed = lookDevConfig ? `${lookDevConfig.seed}:${item.service.id}` : item.service.id
@@ -2074,6 +2079,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
             item.flex?.dispose(); item.flex = undefined
             console.warn('Fish animation stopped after invalid clip output', item.service.id, error)
           }
+          const tailGain = item.turningRig?.pectoralStroke?.afterClip?.(
+            item.motion.speed, item.motion.startleSeconds > 0 || item.motion.turnKinematics.maneuverStage === 'exit-stroke',
+          )
           // Lighthill body flex runs last in the frame: after the clip advance
           // and the turning overlay, on the same simulation dt, so clip, bone
           // bend, and vertex wave share one clock. Paused / hidden / focused
@@ -2087,7 +2095,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
               state: item.motion.behavior.state,
               maneuverStage: item.motion.turnKinematics.maneuverStage,
               startleSeconds: item.motion.startleSeconds,
-            }, animationDt, reducedMotion)
+            }, animationDt, reducedMotion, tailGain)
           }
         }
         if (animateThisStep && item.turningRig) applyFishTurningRigOverlay(item.turningRig, item.motion.turnKinematics, stopped, animationDt)
@@ -2594,6 +2602,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     try {
       const model = await loader.loadAsync(modelUrls[id])
       if (disposed || failed) { disposeTree(model.scene, environmentMap?.texture); finishLookDevAsset(lookDevKey); return undefined }
+      gpu?.prepareFish(id, model.scene)
       loadedAssets.add(model)
       finishLookDevAsset(lookDevKey)
       return model

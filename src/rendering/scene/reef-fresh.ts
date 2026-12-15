@@ -680,6 +680,7 @@ const COLONY_SCALE: Readonly<Record<string, number>> = {
  * and all standalone corals with GPU vertex-shader sway and world-space caustics.
  */
 export function assembleReefFreshScene(options: {
+  webgpu?: boolean
   rockDetailMap?: THREE.Texture
   visibility?: THREE.Data3DTexture
   overviewFaces?: OverviewFaces
@@ -780,7 +781,7 @@ export function assembleReefFreshScene(options: {
       }
       let tissueMotion = motion
       if (entry.id === 'coral_05_hammer_lps_leftfront') {
-        const grown = hammerTissue(node.geometry)
+        const grown = hammerTissue(node.geometry, options.webgpu)
         if (grown) {
           node.geometry = grown
           ownedGeometry.push(grown)
@@ -788,7 +789,7 @@ export function assembleReefFreshScene(options: {
           const tissue = hammerMaterial()
           // Sway each thin fold together. Normal displacement would push
           // opposite sides of the membrane through one another.
-          tissueMotion = { ...motion, type: 'tentacle_sway', amplitude_m: .006, speed: .86 }
+          tissueMotion = { ...motion, type: 'tentacle_sway', amplitude_m: options.webgpu ? .010 : .006, speed: .86 }
           node.material = tissue
           ownedMaterials.push(tissue)
         }

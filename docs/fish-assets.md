@@ -4,9 +4,9 @@
 Category: Evidence / Asset Provenance & Material Contract
 Status: Active
 Authority: Evidentiary Record & Rendering Specification
-Backlog: AQ-40, AQ-33, AQ-66, AQ-70.8, AQ-70.9, AQ-70.10, AQ-72, AQ-74, AQ-91, AQ-106
+Backlog: AQ-70.8.3, AQ-70.8.2, AQ-70.8.1, AQ-40, AQ-33, AQ-66, AQ-70.8, AQ-70.9, AQ-70.10, AQ-72, AQ-74, AQ-91, AQ-106
 Owner: @root
-Updated: 2026-11-21
+Updated: 2026-12-14
 Upstream: docs/reef-fish-roster.md, docs/asset-contract.md
 Downstream: docs/fish-art-provenance.json, public/fish/*, src/rendering/assets/splat-fish/*, src/rendering/scene/fish-flex-material.ts
 -->
@@ -101,3 +101,36 @@ At runtime, `bindFishFlexToModel` upgrades each fish's cloned `MeshStandardMater
 - **Supported glTF 2.0 Extensions**:
   - `GLTFLoader` natively ingests `KHR_materials_clearcoat`, `KHR_materials_iridescence`, `KHR_materials_sheen`, `KHR_materials_specular`, `KHR_materials_transmission`, and `KHR_materials_volume`; runtime material upgrading harmonizes both extension-authored and standard-ORM-authored fish GLBs under the same shader cache key.
 
+### Palette surgeonfish pectorals on WebGPU (AQ-70.8.1)
+
+[Animal Diversity Web](https://animaldiversity.org/accounts/Paracanthurus_hepatus/) describes 16 pectoral rays. The [Monaco Nature Encyclopedia](https://www.monaconatureencyclopedia.com/paracanthurus-hepatus/?lang=en) describes a black base, yellow spot and transparent tip. The swimming reference is the [surgeonfish family study by Fulton and colleagues](https://pmc.ncbi.nlm.nih.gov/articles/PMC1599856/). The stroke rate, hinge coordinates and color values are visual estimates.
+
+The native renderer separates the existing outer fin sheets in the loaded blue tang GLB. Both use an original procedural membrane map and the existing skeleton. The pectoral joints no longer pull on the operculum. The Blender file, GLB, body atlas and WebGL path remain unchanged. No reference pixels were copied.
+
+| Before | After |
+|---|---|
+| ![Original shoulder](asset-evidence/reef-tangs-20261213/blue-before.png) | ![Separate pectoral web](asset-evidence/reef-tangs-20261213/blue-after.png) |
+
+Max WebGPU, 1440 × 900 at 2× in Chrome 158 on M4. The matched production views above use one zoom step. The crops below isolate three phases of the same stroke in the development renderer with the camera and body held still.
+
+| Lift | Sweep | Recovery |
+|---|---|---|
+| ![Lift](asset-evidence/reef-tangs-20261213/stroke0.png) | ![Sweep](asset-evidence/reef-tangs-20261213/stroke2.png) | ![Recovery](asset-evidence/reef-tangs-20261213/stroke4.png) |
+
+### Yellow tang fin membrane on WebGPU (AQ-70.8.2)
+
+The [FAO guide to western central Pacific fishes](https://www.fao.org/4/y0870e/y0870e30.pdf#page=10) lists 14–16 pectoral rays for *Zebrasoma flavescens*, usually 15. The renderer resamples the existing 19 strips into 15 on each shoulder. A single two-sided membrane fades toward the edge. The slight increase in strip width and reduced opacity keep narrow rays visible when they cross a pixel. The same GLB supplies the skeleton, web, rays and body in both captures.
+
+| Original Max close-up | Single web and 15 ray strips |
+|---|---|
+| ![Yellow tang shoulder before](asset-evidence/reef-tangs-20261213/yellow-before.png) | ![Yellow tang shoulder after](asset-evidence/reef-tangs-20261213/yellow-web.png) |
+
+### Yellow tang gill cover on WebGPU (AQ-70.8.3)
+
+Use the [Lanai side view of a yellow tang](https://reefguide.org/indopac/pixhtml/yellowtang4.html) to compare the arc from below the eye to the pectoral base. The supplied model represents the lip with a thin tube that produced scattered glints at laptop scale. WebGPU spreads its shading along the cheek and fades it toward each endpoint. The attachment positions, lateral depth and original skin weights stay intact. The width and color are rendering adjustments.
+
+| Before | Soft gill edge |
+|---|---|
+| ![Bright dots along the cheek](asset-evidence/reef-tang-gill-20261214/before.png) | ![Continuous, tapered gill cover](asset-evidence/reef-tang-gill-20261214/after.png) |
+
+The production captures use Max WebGPU in Chrome at 1440 × 900 and 2×, paused with one zoom step. Each crop is 176 × 170 pixels starting at (663, 429) in the native frame. The shipped-model test checks both sides through material conversion.

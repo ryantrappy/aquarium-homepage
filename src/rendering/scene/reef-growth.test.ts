@@ -3,7 +3,9 @@ import { hammerMaterial, hammerTissue } from './hammer-coral'
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { expect, it } from 'vitest'
-import { applyReefFreshCoralMotion, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
+import { createCaustics } from './caustics'
+import { getSurfaceInputs } from './surface-inputs'
+import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
 import { shapeBranchCrown, shapeTentacles } from './reef-growth'
 
 it.each([true, false])('reshapes a planted strand and preserves phase and the supplied asset (torch %s)', torch => {
@@ -58,6 +60,85 @@ function maxColony(id: number) {
   }
   return source
 }
+
+it.each([true, false])('reserves the actual hammer and torch travel and freezes their clocks together (WebGPU %s)', webgpu => {
+  const caustics = createCaustics(32)
+  const coralSources = new Map([3, 4].map(i => [
+    REEF_FRESH_CORAL_ENTRIES[i].id, new THREE.Mesh(maxColony(i), new THREE.MeshStandardMaterial()),
+  ]))
+  const reef = assembleReefFreshScene({
+    liverockSource: new THREE.Group(), coralSources, webgpu, caustics,
+    narrow: false, paused: false, reducedMotion: false,
+  })
+  const clocks = reef.mountedCorals.map(({ root }) => {
+    const mesh = root.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+    const { hammer, sway } = getSurfaceInputs(mesh.material)!
+    const amplitude = hammer ? (webgpu ? .010 : .006) : .032
+    expect(sway!.uReefFreshAmp.value).toBe(amplitude)
+    expect(sway!.uReefFreshMode.value).toBe(hammer ? 0 : -1)
+    const { reefFreshSwayMarginM, reefFreshBaseSphereRadius } = mesh.geometry.userData
+    expect(reefFreshSwayMarginM).toBeGreaterThan(1.31 * amplitude)
+    expect(mesh.geometry.boundingSphere!.radius).toBeCloseTo(reefFreshBaseSphereRadius + reefFreshSwayMarginM)
+    return sway!.uReefFreshTime
+  })
+  reef.update(2, false, false)
+  reef.update(3, true, false)
+  expect(clocks.map(c => c.value)).toEqual([2, 2])
+  reef.update(5, false, false)
+  expect(clocks.map(c => c.value)).toEqual([5, 5])
+  reef.update(6, false, true)
+  expect(clocks.map(c => c.value)).toEqual([0, 0])
+  reef.dispose()
+  caustics.dispose()
+})
+
+it('gives WebGPU hammer tips volume, distinct pigment and a thinner brown column at the same triangle count', () => {
+  const source = maxColony(4)
+  const fallback = hammerTissue(source)!
+  const native = hammerTissue(source, true)!
+  expect(native.index!.count).toBe(fallback.index!.count)
+  expect(native.boundingSphere!.radius).toBeLessThan(.36)
+  const mask = native.getAttribute('uv1')
+  const color = native.getAttribute('color')
+  const tips = new Set<number>()
+  const columns = new Set<number>()
+  const feet = [], shafts = [], crowns = [], green = [], brown = []
+  const position = native.getAttribute('position')
+  for (let i = 0; i < mask.count; i++) {
+    const w = mask.getX(i)
+    if (w === 0) {
+      feet.push(color.getW(i))
+      continue
+    }
+    if (w > .45 && w < .55) {
+      shafts.push(color.getW(i))
+      columns.add(mask.getY(i))
+      brown.push(color.getX(i) - color.getY(i))
+    }
+    if (w === 1) {
+      crowns.push(color.getW(i))
+      tips.add(mask.getY(i))
+      green.push(color.getY(i) - color.getX(i))
+    }
+  }
+  expect(tips.size).toBeGreaterThan(220)
+  expect(columns).toEqual(tips)
+  expect(Math.min(...feet)).toBe(1)
+  expect(Math.max(...shafts)).toBeLessThan(.45)
+  expect(Math.min(...crowns)).toBeGreaterThan(.5)
+  expect(Math.max(...crowns)).toBeLessThan(.7)
+  expect(Math.min(...brown)).toBeGreaterThan(0)
+  expect(Math.min(...green)).toBeGreaterThan(0)
+  // Compare opposite flanks across the short axis near the widest ring.
+  const section = (p: typeof position, i: number) => new THREE.Vector3().fromBufferAttribute(p, i + 4)
+    .distanceTo(new THREE.Vector3().fromBufferAttribute(p, i + 14))
+  const widths = []
+  for (let i = 0; i < mask.count; i += 18) {
+    if (Math.abs(mask.getX(i) - .90) < 1e-5) widths.push(section(position, i) / section(fallback.getAttribute('position'), i))
+  }
+  expect(widths.length).toBe(tips.size)
+  expect(Math.min(...widths)).toBeGreaterThan(1.15)
+})
 
 it('keeps the hammer pedestal and grows distinct curved, capped tips from the moving heads', () => {
   const source = maxColony(4)

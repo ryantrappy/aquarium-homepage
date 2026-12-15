@@ -1,10 +1,13 @@
 import { DepthTexture, HalfFloatType, NodeUpdateType, RenderPipeline, RenderTarget, Vector2, type Node, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu'
 import { dot, perspectiveDepthToViewZ, renderOutput, texture, rtt, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
 import { SHAFT_BEAM_CELL_M, SHAFT_WARP_STRENGTH } from './light-shafts'
+import { WEBGPU_FIXTURE, shaftFootprintShader } from './webgpu-fixture'
 import { waveCode } from './webgpu-water'
-import { DEFAULT_AQUARIUM_OPTICS_CONFIG as optics } from './underwater-optics'
+
+const { optics } = WEBGPU_FIXTURE
 
 const beam = wgsl(`
+${shaftFootprintShader}
 fn shaftHash(p: vec2f) -> f32 {
   let q = fract(p * vec2f(123.34,456.21));
   return fract(q.x*q.y + dot(q,q+45.32));
@@ -50,12 +53,14 @@ fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: 
   for (var i = 0; i < steps; i++) {
     let p = eye + ray * (start + (f32(i)+0.5)*stride);
     let depth = top - p.y;
-    let surf = p.xz + normalize(vec2f(0.34,0.14)) * depth * (0.30 / ${optics.sunDirection.y});
+    let surf = p.xz + normalize(vec2f(0.34,0.14)) * depth * (0.10 / ${optics.sunDirection.y});
     let wave = waveField(surf,t);
     let curtain = 0.45 + 0.55 * shaftNoise(vec2f(surf.x*4.8+t*0.06,p.y*0.28));
     let gate = smoothstep(-0.22,0.68,wave.w)*curtain;
     let fade = exp(-depth*0.26) * smoothstep(-2.35,1.35,p.y) * smoothstep(0.04,0.72,depth);
-    sum += pow(beamPattern(surf,t),1.6)*(0.08+0.92*gate)*fade*stride*0.85;
+    let panel = shaftFootprint(p);
+    let beam = pow(beamPattern(surf,t),1.6) * (0.08 + 0.92*gate);
+    sum += (beam * (0.23 + 2.9*panel) + 0.067*panel) * fade * stride;
   }
   let attenuation = mix(1.0,smoothstep(start,start+2.8,hit)*0.35,smoothstep(-1.35,1.35,end-limit));
   let light = (1.0-exp(-sum*${optics.shaftSoftClamp})) * attenuation * ${optics.shaftRaymarchAlpha};

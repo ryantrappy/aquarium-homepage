@@ -4,7 +4,7 @@
 Category: Architecture / Rendering
 Status: Active
 Authority: Active Architectural Specification
-Backlog: AQ-149, AQ-148, AQ-147, AQ-146, AQ-77, AQ-5, AQ-38, AQ-12, AQ-34, AQ-13, AQ-70.2, AQ-70.3, AQ-76, AQ-89, AQ-103
+Backlog: AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-77, AQ-5, AQ-38, AQ-12, AQ-34, AQ-13, AQ-70.2, AQ-70.3, AQ-76, AQ-89, AQ-103
 Owner: @root
 Updated: 2026-12-13
 Upstream: docs/requirements.md, docs/design-principles.md
@@ -144,7 +144,9 @@ Detailed earlier asset comparisons, local rig and Mesh2Motion experiments, calib
 
 ## WebGPU and the WebGL fallback (AQ-149)
 
-This branch uses native WebGPU when the browser exposes an adapter. `AquariumScene` imports the backend on demand, awaits initialization and checks which backend Three.js actually selected. The existing WebGL renderer handles unavailable or denied adapters, loss of the native device and renderer errors. A fresh canvas is required when switching context types. The component keeps service configuration and pause state. The simulation and camera restart. The development look-dev and alternate reef studies continue to use WebGL.
+**Use WebGPU for new visual enhancements and appearance reviews.** All of the user’s devices support WebGPU. Keep WebGL operational for compatibility and recovery. Preserve its existing appearance unless the user asks for a WebGL change.
+
+The aquarium uses native WebGPU when the browser exposes an adapter. `AquariumScene` imports the backend on demand, awaits initialization and checks which backend Three.js actually selected. The existing WebGL renderer handles unavailable or denied adapters, loss of the native device and renderer errors. A fresh canvas is required when switching context types. The component keeps service configuration and pause state. The simulation and camera restart. The development look-dev and alternate reef studies continue to use WebGL.
 
 Open `/?reefQuality=max` to try native rendering in a secure context such as localhost. Use `/?reefQuality=max&renderer=webgl` to compare WebGL on the same build. The aquarium canvas has a `data-renderer` attribute showing the selected backend. See the [comparison and browser checks](asset-evidence/reef-webgpu-20261213/README.md), the [original WebGPU evaluation](research/webgpu-evaluation-aq77.md) and the [Three.js migration guide](https://threejs.org/manual/pages/webgpurenderer.html).
 
@@ -197,3 +199,9 @@ Statistics distinguish RAF presentation intervals, complete CPU render calls, an
 Capture sidecars also include copied `inhabitants` positions and allowed world-height ranges. The [AQ-87 distribution review](asset-evidence/aq87/distribution-20261112/review.json) uses them to verify staged ecological bands and depth spread; these point snapshots do not certify animated-body clearance.
 
 The [committed before baseline](asset-evidence/aq70-2/baseline-before/review.json) records source0e958a0, four presets at both required viewports and two full-reload runs per view. All eight pairs are byte-identical with zero tolerance. Each of16 PNGs has a sidecar. This fixed High inspection mode disables adaptive quality, so its frame timings do not certify normal-runtime budgets. The baseline also does not accept final fish, coral, rock or composition art.
+
+## Overhead reef lighting (AQ-70.6.1 and AQ-70.6.2)
+
+The native renderer supplies a lighting configuration from `webgpu-fixture.ts` after initialization. The shared scene uses that configuration for exposure, direct and indirect light, sand caustics and haze. The WebGL path keeps the original defaults. Each of the three LED modules has a footprint that widens with depth. Surface orientation determines the balance of cool highlights and shadow. Fish retain extra fill. The depth-limited shaft pass uses the same module positions and stops at opaque geometry.
+
+`webgpu-led-reflection.ts` generates a single filtered texture for all three panels. The water shader projects it through the moving wave normals and combines it with the captured reef. A folded horizontal coordinate keeps texture derivatives continuous in magnitude at the panel boundaries. The native renderer owns the texture and releases it on disposal. See the [before and after captures](asset-evidence/reef-led-20261213/README.md) for the reference comparison and device-loss check.
