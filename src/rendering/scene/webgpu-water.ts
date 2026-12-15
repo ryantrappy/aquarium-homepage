@@ -54,35 +54,52 @@ export function waveField(p: Node, t: Node) {
 }
 const ripples = wgslFn<[Node,Node,Node,Node]>(`
 fn rippleNormal(p: vec3f, eye: vec3f, t: f32, wave: vec4f) -> vec3f {
-  let detail = 1.0-smoothstep(5.5,15.5,length(eye-p));
-  // The same stretched, wave-warped height gradients as screenFilteredMicrofacetSlope.
-  let kx = vec4f(13.9626, 11.088, -20.10616, 0.0) * 0.32;
-  let kz = vec4f(0.0, 14.784, 15.07962, 33.0694);
-  let warp = vec4f(10.0, -14.0, 18.0, -22.0);
+  let detail = 1.0 - smoothstep(5.5, 16.0, length(eye - p));
+  // Fluid multi-directional capillary ripples aligned naturally with tank flow
+  // (gentle ~0.72 flow sweep without the legacy 0.32 horizontal scanline stretch or bubbly dimples).
+  let kx = vec4f(7.6, -6.2, 11.4, -9.2);
+  let kz = vec4f(5.2, 10.4, -8.8, 15.6);
+  let warp = vec4f(6.5, -9.0, 11.0, -13.5);
   let k = p.x * kx + p.z * kz + warp * wave.x + vec4f(0.4, 2.0, 4.1, 5.2)
-    - t * vec4f(11.7020, 13.4670, 15.7070, 18.0140);
-  let micro = cos(k) * vec4f(0.0035, 0.0028, 0.0019, 0.0012)
+    - t * vec4f(8.4, 10.6, 12.8, 15.0);
+  let micro = cos(k) * vec4f(0.0024, 0.0019, 0.0014, 0.0010)
     * (vec4f(1.0) - smoothstep(vec4f(1.0), vec4f(2.4), fwidth(k)));
-  let slope = wave.yz * 2.6 * (0.28+0.72*detail)
+  let slope = wave.yz * 2.55 * (0.36 + 0.64 * detail)
     + vec2f(dot(micro, kx + warp * wave.y), dot(micro, kz + warp * wave.z));
-  return normalize(vec3f(slope.x,-1.0,slope.y));
+  return normalize(vec3f(slope.x, -1.0, slope.y));
 }`)
 const surface = wgslFn<[Node,Node,Node,Node,Node,Node,Node]>(`
 fn surfaceWater(p: vec3f, eye: vec3f, n: vec3f, bounds: vec3f, captured: vec3f, focus: f32, led: vec3f) -> vec4f {
-  let view = normalize(eye-p);
-  let incidence = clamp(dot(view,n),0.0,1.0);
-  let transmitted = refract(-view,n,1.333);
-  let transmission = smoothstep(0.66,0.725,incidence);
-  let lamp = pow(max(dot(transmitted,normalize(vec3f(0.06,0.96,0.24))),0.0),28.0);
-  let mask = smoothstep(-0.14,0.18,n.z+max(focus,0.0)*0.20);
-  let weight = (1.0-smoothstep(bounds.x+3.8,bounds.x+5.6,p.z)) * (1.0-smoothstep(0.52,0.76,incidence));
-  let luma = dot(captured, vec3f(0.2126,0.7152,0.0722));
-  let coral = clamp(mix(vec3f(luma),captured,0.86),vec3f(0.0),vec3f(1.65));
-  let reflected = mix(vec3f(0.003,0.024,0.072),coral,weight*(0.024+0.16*mask*mask));
-  let col = mix(reflected + led,vec3f(0.07,0.34,0.63)+vec3f(lamp),transmission);
-  let fade = smoothstep(bounds.x+0.15,bounds.x+3.25,p.z) * (1.0-smoothstep(bounds.y-0.20,bounds.y,p.z))
-    * (1.0-smoothstep(bounds.z-0.12,bounds.z,abs(p.x)));
-  return vec4f(col,0.88*fade);
+  let view = normalize(eye - p);
+  let incidence = clamp(dot(view, n), 0.0, 1.0);
+  let transmitted = refract(-view, n, 1.333);
+  let transmission = smoothstep(0.66, 0.725, incidence);
+  let lamp = pow(max(dot(transmitted, normalize(vec3f(0.06, 0.96, 0.24))), 0.0), 24.0);
+
+  // Restrained, water-absorbed liquid TIR reef shimmer across the ceiling (no oily chromatic speckles).
+  let tilt = length(n.xz);
+  let mask = smoothstep(-0.14, 0.24, n.z + max(focus, 0.0) * 0.22 + tilt * 0.12);
+  let weight = (1.0 - smoothstep(bounds.x + 3.6, bounds.x + 5.7, p.z)) * (1.0 - smoothstep(0.54, 0.78, incidence));
+  let luma = dot(captured, vec3f(0.2126, 0.7152, 0.0722));
+  let reefTir = clamp(mix(vec3f(luma), captured, 0.36) * vec3f(0.56, 0.84, 1.08), vec3f(0.0), vec3f(1.35));
+  let liquidHighlight = smoothstep(0.05, 0.28, tilt) * (0.45 + 0.55 * mask);
+  let deepLiquid = mix(vec3f(0.004, 0.028, 0.080), vec3f(0.022, 0.095, 0.195), liquidHighlight);
+  let reflected = mix(deepLiquid, reefTir, weight * (0.045 + 0.19 * mask * mask));
+
+  // Overhead LED light breaks organically through tilted wave facets & converging crests
+  // rather than stamping a uniform rectangular panel across calm troughs.
+  let facetBreak = smoothstep(-0.16, 0.20, n.z * 1.10 + max(focus, 0.0) * 0.48 + abs(n.x) * 0.26);
+  let crestSparkle = pow(clamp(max(focus, 0.0) * 0.85 + max(n.z, 0.0) * 1.35, 0.0, 1.0), 2.2);
+  let liquidLed = led * (0.24 + 0.82 * facetBreak + 0.44 * crestSparkle);
+
+  // Subtle front-glass meniscus catching ambient reef light along the forward waterline.
+  let meniscus = smoothstep(bounds.y - 0.36, bounds.y - 0.05, p.z) * (0.20 + 0.80 * smoothstep(-0.08, 0.18, n.z));
+  let meniscusTint = vec3f(0.07, 0.20, 0.34) * meniscus * 0.24;
+
+  let col = mix(reflected + liquidLed + meniscusTint, vec3f(0.07, 0.34, 0.63) + vec3f(lamp), transmission);
+  let fade = smoothstep(bounds.x + 0.15, bounds.x + 3.25, p.z) * (1.0 - smoothstep(bounds.y - 0.20, bounds.y, p.z))
+    * (1.0 - smoothstep(bounds.z - 0.12, bounds.z, abs(p.x)));
+  return vec4f(col, 0.88 * fade);
 }`)
 
 export function waterMaterial(source: ShaderMaterial, layer: SurfaceInputs['layer'], probe: CubeTexture, panel: DataTexture) {
