@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { createLedReflection } from './webgpu-led-reflection'
-import { WEBGPU_FIXTURE } from './webgpu-fixture'
+import { WEBGPU_FIXTURE, rearWaterShader } from './webgpu-fixture'
 import { DEFAULT_AQUARIUM_OPTICS_CONFIG } from './underwater-optics'
 
 describe('WebGPU overhead lighting', () => {
@@ -30,5 +30,15 @@ describe('WebGPU overhead lighting', () => {
     expect(sample(0, 0.5)).toEqual([0, 0, 0])
     expect(sample(0.999, 0.5)).toEqual([0, 0, 0])
     texture.dispose()
+  })
+
+  it('defines a lit sapphire-teal rear water gradient with portable Gaussian arch fill', () => {
+    expect(rearWaterShader).toContain('deepNavy')
+    expect(rearWaterShader).toContain('midSapphire')
+    expect(rearWaterShader).toContain('upperTeal')
+    expect(rearWaterShader).toContain('archDepth')
+    expect(rearWaterShader).toContain('exp(-dot(d, d))')
+    expect(rearWaterShader).not.toContain('pow(p.x')
+    expect(rearWaterShader).not.toContain('pow((h -')
   })
 })

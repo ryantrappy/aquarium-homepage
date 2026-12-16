@@ -29,6 +29,8 @@ type ServiceManagerProps = {
   onReset: () => Promise<void>
   fpsCounterEnabled: boolean
   onToggleFpsCounter: (enabled: boolean) => void
+  showUnlinkedLabels?: boolean
+  onToggleShowUnlinkedLabels?: (enabled: boolean) => void
   thermometerPlacement?: ThermometerPlacement
   onChangeThermometerPlacement?: (placement: ThermometerPlacement) => void
   thermometerSensorId?: string
@@ -71,6 +73,8 @@ export function ServiceManager({
   onReset,
   fpsCounterEnabled,
   onToggleFpsCounter,
+  showUnlinkedLabels = false,
+  onToggleShowUnlinkedLabels,
   thermometerPlacement = DEFAULT_THERMOMETER_PLACEMENT,
   onChangeThermometerPlacement,
   thermometerSensorId = DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
@@ -363,6 +367,19 @@ export function ServiceManager({
           <p className="thermometer-status-summary">
             {`${thermometerPlacement === 'hidden' ? 'Hidden on tank glass · ' : ''}${formatThermometerLcd(thermometerReading, thermometerSensorId).ariaText} Read-only; saved on this device.`}
           </p>
+        </section>
+        <section className="label-settings" aria-labelledby="label-settings-title">
+          <h3 id="label-settings-title">Fish labels</h3>
+          <label className="label-setting" htmlFor="show-unlinked-labels-checkbox">
+            <input
+              id="show-unlinked-labels-checkbox"
+              type="checkbox"
+              checked={showUnlinkedLabels}
+              onChange={(event) => onToggleShowUnlinkedLabels?.(event.target.checked)}
+            />
+            <span>Always show labels for unlinked fish</span>
+          </label>
+          <p>Display-only fish without a service URL reveal their label on hover, keyboard focus, or click. Turn this on to keep them visible at rest; saved on this device.</p>
         </section>
         <section className="debug-settings" aria-labelledby="debug-settings-title">
           <h3 id="debug-settings-title">Debug</h3>
