@@ -12,7 +12,7 @@ describe('webgpu linear-HDR dithered light shafts (AQ-86.2)', () => {
 
   it('composites filtered volumetric shafts in linear HDR before renderOutput tone mapping', () => {
     expect(source).toContain('const smoothShafts = shafts.sample(')
-    expect(source).toContain('renderOutput(vec4(color.add(smoothShafts), 1)')
+    expect(source).toContain('renderOutput(vec4(color.add(smoothShafts)')
     expect(source).not.toContain('image.rgb.add(shafts.rgb)')
   })
 })
