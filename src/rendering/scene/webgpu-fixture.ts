@@ -40,17 +40,23 @@ fn reefFixture(p: vec3f, up: f32, fish: f32) -> vec3f {
 }
 `
 
-// Dark rear glass retains a little scattered fixture light near the top.
+// Lit deep-marine rear water gradient: luminous sapphire-teal scatter beneath
+// the three overhead LED fixtures tapering smoothly to deep navy at the flanks
+// and through the central arch opening (never crushed pitch-black cave).
 // Avoid an independent animated light pattern behind the volumetric shafts.
 export const rearWaterShader = `
 fn rearWater(p: vec3f) -> vec3f {
   let h = clamp((p.y + 2.8) / ${waterDepth}, 0.0, 1.0);
-  let dx = (vec3f(p.x) - vec3f(${centers})) / 2.2;
-  let spill = dot(exp(-dx * dx), vec3f(0.82, 1.0, 0.76));
-  let deep = vec3f(0.0012, 0.005, 0.012);
-  let scatter = vec3f(0.0015, 0.029, 0.044) * smoothstep(0.20, 1.0, h);
-  let glow = vec3f(0.002, 0.063, 0.095) * pow(h, 6.0);
-  return deep + (scatter + glow) * spill;
+  let dx = (vec3f(p.x) - vec3f(${centers})) / 2.55;
+  let spill = dot(exp(-dx * dx), vec3f(0.84, 1.04, 0.80));
+  let broadSpill = 0.48 + 0.52 * clamp(spill, 0.0, 1.15);
+  let deepNavy = vec3f(0.0085, 0.028, 0.062);
+  let midSapphire = vec3f(0.010, 0.048, 0.096) * smoothstep(0.02, 0.78, h) * broadSpill;
+  let upperTeal = vec3f(0.013, 0.075, 0.122) * smoothstep(0.32, 1.0, h) * spill;
+  let crownGlow = vec3f(0.014, 0.095, 0.145) * pow(h, 4.2) * spill;
+  let archDepth = exp(-pow(p.x / 2.1, 2.0) - pow((h - 0.24) / 0.26, 2.0)) * vec3f(0.010, 0.044, 0.088);
+  let seamTuck = mix(0.76, 1.0, smoothstep(0.0, 0.14, h));
+  return (deepNavy + midSapphire + upperTeal + crownGlow + archDepth) * seamTuck;
 }
 `
 
