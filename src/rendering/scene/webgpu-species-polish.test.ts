@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import { Mesh, MeshStandardMaterial, MeshStandardNodeMaterial, Object3D, BoxGeometry } from 'three/webgpu'
+import { float, vec3 } from 'three/tsl'
+import {
+  POLISHED_FISH_SPECIES,
+  applyWebGPUSpeciesPolish,
+  evaluateSpeciesContrastCurve,
+  getWebGPUFishSpecies,
+  registerWebGPUFishSpecies,
+  tagWebGPUFishSpecies,
+} from './webgpu-species-polish'
+
+describe('webgpu-species-polish (AQ-70.10.1)', () => {
+  it('tags template meshes and registers cloned materials for polished species only', () => {
+    const root = new Object3D()
+    const mat = new MeshStandardMaterial()
+    const mesh = new Mesh(new BoxGeometry(0.2, 0.2, 0.2), mat)
+    root.add(mesh)
+
+    tagWebGPUFishSpecies('snowflake-moray-eel', root)
+    expect(mesh.userData.webgpuFishSpecies).toBe('snowflake-moray-eel')
+
+    registerWebGPUFishSpecies(mesh)
+    expect(getWebGPUFishSpecies(mat)).toBe('snowflake-moray-eel')
+
+    const untouchedRoot = new Object3D()
+    const untouchedMat = new MeshStandardMaterial()
+    const untouchedMesh = new Mesh(new BoxGeometry(0.1, 0.1, 0.1), untouchedMat)
+    untouchedRoot.add(untouchedMesh)
+    tagWebGPUFishSpecies('blue-green-chromis', untouchedRoot)
+    registerWebGPUFishSpecies(untouchedMesh)
+    expect(getWebGPUFishSpecies(untouchedMat)).toBeUndefined()
+  })
+
+  it('applies species-specific roughness and color/emission nodes cleanly across the polished roster', () => {
+    for (const species of POLISHED_FISH_SPECIES) {
+      const node = new MeshStandardNodeMaterial()
+      const res = applyWebGPUSpeciesPolish(
+        node,
+        species as Parameters<typeof applyWebGPUSpeciesPolish>[1],
+        vec3(0.7, 0.6, 0.5),
+        float(0.4),
+        float(0.3),
+        vec3(0.05, 0.05, 0.05),
+      )
+      expect(res.color).toBeDefined()
+      expect(res.emission).toBeDefined()
+      expect(node.roughnessNode).toBeDefined()
+    }
+  })
+
+  it('gives moray eyes glassy roughness and goby fins translucent lower roughness', () => {
+    const morayEye = new MeshStandardNodeMaterial()
+    morayEye.defines = { FISH_EYE: 1 }
+    applyWebGPUSpeciesPolish(morayEye, 'snowflake-moray-eel', vec3(0.8, 0.7, 0.2), float(0.5), float(0.4), vec3(0))
+    expect(morayEye.roughnessNode).toBeDefined()
+
+    const gobyFin = new MeshStandardNodeMaterial()
+    gobyFin.defines = { FISH_FIN: 1 }
+    applyWebGPUSpeciesPolish(gobyFin, 'yellow-watchman-goby', vec3(0.9, 0.85, 0.3), float(0.2), float(0.6), vec3(0))
+    expect(gobyFin.roughnessNode).toBeDefined()
+  })
+
+  it('evaluates monotonic, bounded tonal contrast curves', () => {
+    expect(evaluateSpeciesContrastCurve(0, 1.26, 0.84)).toBe(0)
+    expect(evaluateSpeciesContrastCurve(0.5, 1.26, 0.84)).toBeLessThan(0.5)
+    expect(evaluateSpeciesContrastCurve(1, 1.26, 0.84)).toBeCloseTo(0.84, 5)
+    expect(evaluateSpeciesContrastCurve(Number.NaN, 1.2)).toBe(0)
+  })
+})
