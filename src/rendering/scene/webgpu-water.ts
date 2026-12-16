@@ -1,5 +1,5 @@
 import { NodeMaterial, type CubeTexture, type DataTexture, type Node, type ShaderMaterial } from 'three/webgpu'
-import { texture, cubeTexture, mix, smoothstep, normalize, reflect, normalWorldGeometry, cameraPosition, modelWorldMatrix, positionLocal, positionWorld, reference, uv, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
+import { float, texture, cubeTexture, mix, smoothstep, normalize, reflect, normalWorldGeometry, cameraPosition, modelWorldMatrix, positionLocal, positionWorld, reference, uv, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
 import { ledProjectionShader, LED_RADIANCE } from './webgpu-led-reflection'
 import { WEBGPU_FIXTURE, rearWaterShader } from './webgpu-fixture'
 import { DERIVED_WAVES, SURFACE_FOCUS_NORMALISER } from './surface-waves'
@@ -55,17 +55,26 @@ export function waveField(p: Node, t: Node) {
 const ripples = wgslFn<[Node,Node,Node,Node]>(`
 fn rippleNormal(p: vec3f, eye: vec3f, t: f32, wave: vec4f) -> vec3f {
   let detail = 1.0-smoothstep(5.5,15.5,length(eye-p));
-  // The same stretched, wave-warped height gradients as screenFilteredMicrofacetSlope.
-  let kx = vec4f(13.9626, 11.088, -20.10616, 0.0) * 0.32;
-  let kz = vec4f(0.0, 14.784, 15.07962, 33.0694);
+  // Keep the short ripples across the tank depth and let them cross at an angle.
+  let kx = vec4f(34.2, 10.1, -14.6, -4.9);
+  let kz = vec4f(-16.8, 14.784, 15.07962, 33.0694);
   let warp = vec4f(10.0, -14.0, 18.0, -22.0);
   let k = p.x * kx + p.z * kz + warp * wave.x + vec4f(0.4, 2.0, 4.1, 5.2)
-    - t * vec4f(11.7020, 13.4670, 15.7070, 18.0140);
-  let micro = cos(k) * vec4f(0.0035, 0.0028, 0.0019, 0.0012)
+    - t * vec4f(19.34, 13.25, 14.35, 18.11);
+  let micro = cos(k) * vec4f(0.00085, 0.0026, 0.0017, 0.0012)
     * (vec4f(1.0) - smoothstep(vec4f(1.0), vec4f(2.4), fwidth(k)));
   let slope = wave.yz * 2.6 * (0.28+0.72*detail)
     + vec2f(dot(micro, kx + warp * wave.y), dot(micro, kz + warp * wave.z));
-  return normalize(vec3f(slope.x,-1.0,slope.y));
+  // Short cross-ripples break up the reflection within each larger facet.
+  // Fade wavelengths near the pixel limit before differentiating the height.
+  let sx = vec2f(39.0, -23.0);
+  let sz = vec2f(47.0, 68.0);
+  let fineWarp = vec2f(-42.0, 51.0);
+  let phase = p.x * sx + p.z * sz + fineWarp * wave.x - t * vec2f(24.5, 26.5);
+  let fine = cos(phase) * vec2f(0.00054, 0.00036)
+    * (vec2f(1.0) - smoothstep(vec2f(1.0), vec2f(2.4), fwidth(phase)));
+  let normalSlope = slope + vec2f(dot(fine, sx + fineWarp * wave.y), dot(fine, sz + fineWarp * wave.z));
+  return normalize(vec3f(normalSlope.x, -1.0, normalSlope.y));
 }`)
 const surface = wgslFn<[Node,Node,Node,Node,Node,Node,Node]>(`
 fn surfaceWater(p: vec3f, eye: vec3f, n: vec3f, bounds: vec3f, captured: vec3f, focus: f32, led: vec3f) -> vec4f {
@@ -77,9 +86,14 @@ fn surfaceWater(p: vec3f, eye: vec3f, n: vec3f, bounds: vec3f, captured: vec3f, 
   let mask = smoothstep(-0.14,0.18,n.z+max(focus,0.0)*0.20);
   let weight = (1.0-smoothstep(bounds.x+3.8,bounds.x+5.6,p.z)) * (1.0-smoothstep(0.52,0.76,incidence));
   let luma = dot(captured, vec3f(0.2126,0.7152,0.0722));
-  let coral = clamp(mix(vec3f(luma),captured,0.86),vec3f(0.0),vec3f(1.65));
+  let coral = clamp(mix(vec3f(luma),captured,0.59),vec3f(0.0),vec3f(1.65));
   let reflected = mix(vec3f(0.003,0.024,0.072),coral,weight*(0.024+0.16*mask*mask));
-  let col = mix(reflected + led,vec3f(0.07,0.34,0.63)+vec3f(lamp),transmission);
+  // A narrow range of facets facing the viewer catches the overhead light.
+  // Keep a dim blue reflection between glints so the lamps read through the ripples.
+  let facing = dot(n.xz, view.xz);
+  let glint = smoothstep(0.029, 0.123, facing);
+  let fixture = led * (vec3f(0.028, 0.053, 0.115) + glint * glint * 2.1);
+  let col = mix(reflected + fixture,vec3f(0.07,0.34,0.63)+vec3f(lamp),transmission);
   let fade = smoothstep(bounds.x+0.15,bounds.x+3.25,p.z) * (1.0-smoothstep(bounds.y-0.20,bounds.y,p.z))
     * (1.0-smoothstep(bounds.z-0.12,bounds.z,abs(p.x)));
   return vec4f(col,0.88*fade);
@@ -96,10 +110,14 @@ export function waterMaterial(source: ShaderMaterial, layer: SurfaceInputs['laye
     material.positionNode = positionLocal.sub(vec3(0, 0, height))
     const wave = waveField(positionWorld.xz, t)
     const n = ripples(positionWorld, cameraPosition, t, wave) as Node<'vec3'>
-    const ray = reflect(normalize(positionWorld.sub(cameraPosition)), n)
+    const reefNormal = normalize(mix(vec3(0, -1, 0), n, 0.52))
+    const ray = reflect(normalize(positionWorld.sub(cameraPosition)), reefNormal)
     const canopy = normalize(vec3(ray.x.mul(1.05), ray.y.sub(.34).min(-.26), ray.z.mul(.68)))
-    const direct = cubeTexture(probe, ray).rgb
-    const captured = mix(direct, direct.max(cubeTexture(probe, canopy).rgb.mul(1.28)), .72)
+    // Filter reflected coral at half resolution to suppress fine colored
+    // contours while keeping the fixture and surface normals sharp.
+    const reefLevel = float(1)
+    const direct = cubeTexture(probe, ray).level(reefLevel).rgb
+    const captured = mix(direct, direct.max(cubeTexture(probe, canopy).level(reefLevel).rgb.mul(1.28)), .72)
     const st = ledProjection(positionWorld, n, normalize(cameraPosition.sub(positionWorld))) as Node<'vec2'>
     const led = texture(panel, st).rgb.mul(LED_RADIANCE)
     material.fragmentNode = surface(positionWorld, cameraPosition, n,
