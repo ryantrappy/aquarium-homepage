@@ -36,12 +36,23 @@ fn beamPattern(p: vec2f, t: f32) -> f32 {
 }
 `)
 
+export function computeShaftTargetSize(bufferWidth: number, bufferHeight: number) {
+  const safeW = Math.max(1, Math.floor(Number.isFinite(bufferWidth) ? bufferWidth : 1))
+  const safeH = Math.max(1, Math.floor(Number.isFinite(bufferHeight) ? bufferHeight : 1))
+  const scale = Math.min(0.5, 720 / safeW)
+  return {
+    scale,
+    width: Math.max(1, Math.floor(safeW * scale)),
+    height: Math.max(1, Math.floor(safeH * scale)),
+  }
+}
+
 // The overview and zoom cameras stay front-on. Reconstruct the world ray
 // from view Z, stopping at the first opaque hit or the water surface.
 // Uses interleaved-gradient-noise ray-start dithering and linear-HDR radiance
 // so shafts descend smoothly from each overhead LED cluster without banding.
-const scatter = wgslFn<[Node, Node, Node, Node, Node]>(`
-fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: f32) -> vec4f {
+const scatter = wgslFn<[Node, Node, Node, Node, Node, Node]>(`
+fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: f32, shaftSize: vec2f) -> vec4f {
   let ray = normalize((inverseProjection * vec4f(st*vec2f(2.0,-2.0)+vec2f(-1.0,1.0),1.0,1.0)).xyz);
   let start = max(0.0,(2.8-eye.z)/ray.z);
   let end = min(viewZ/ray.z,(-5.5-eye.z)/ray.z);
@@ -51,8 +62,8 @@ fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: 
   if (hit <= start || viewZ <= -59.99) { return vec4f(0.0); }
   let steps = ${optics.shaftRaymarchSteps};
   let stride = (hit-start)/f32(steps);
-  // Interleaved gradient noise on the native shaft RTT texel grid eliminates step slicing.
-  let jitter = fract(52.9829189 * fract(dot(floor(st * vec2f(720.0, 450.0)), vec2f(0.06711056, 0.00583715))));
+  // Interleaved gradient noise on the active shaft RTT texel grid eliminates step slicing.
+  let jitter = fract(52.9829189 * fract(dot(floor(st * shaftSize), vec2f(0.06711056, 0.00583715))));
   var sum = 0.0;
   for (var i = 0; i < steps; i++) {
     let p = eye + ray * (start + (f32(i) + jitter) * stride);
@@ -82,8 +93,9 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
   const source = texture(reef.texture)
   const viewZ = perspectiveDepthToViewZ(texture(depth).r, uniform(camera.near), uniform(camera.far))
   const time = uniform(0)
+  const shaftTargetSize = uniform(new Vector2(720, 450))
   const shafts = rtt(scatter(screenUV, viewZ, uniform(camera.position),
-    uniform(camera.projectionMatrixInverse), time), null, null, { depthBuffer: false })
+    uniform(camera.projectionMatrixInverse), time, shaftTargetSize), null, null, { depthBuffer: false })
   // A paused scene can still receive more than one redraw per frame.
   shafts.updateBeforeType = NodeUpdateType.RENDER
   let color = source.rgb
@@ -98,7 +110,7 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
     const corner = smoothstep(.003,.048,dot(dx,luma).mul(dot(dy,luma)))
     color = color.add(dx.add(dy).mul(corner.mul(.12)))
   }
-  const shaftTexel = vec2(1.25 / 720, 1.25 / 450)
+  const shaftTexel = vec2(1.25).div(shaftTargetSize)
   const smoothShafts = shafts.sample(screenUV.add(vec2(shaftTexel.x, shaftTexel.y))).rgb
     .add(shafts.sample(screenUV.add(vec2(shaftTexel.x.negate(), shaftTexel.y))).rgb)
     .add(shafts.sample(screenUV.add(vec2(shaftTexel.x, shaftTexel.y.negate()))).rgb)
@@ -119,7 +131,9 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
         renderer.setRenderTarget(previous)
       }
       time.value = seconds
-      shafts.setResolutionScale(Math.min(.5,720/Math.max(1,size.x)))
+      const target = computeShaftTargetSize(size.x, size.y)
+      shaftTargetSize.value.set(target.width, target.height)
+      shafts.setResolutionScale(target.scale)
       pipeline.render()
     },
     getBufferSizes() {
