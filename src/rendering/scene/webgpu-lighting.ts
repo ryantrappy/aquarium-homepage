@@ -1,4 +1,5 @@
 import { DepthTexture, HalfFloatType, NodeUpdateType, RenderPipeline, RenderTarget, Vector2, type Node, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu'
+import { applyWebGPUDepthOptics } from './webgpu-depth-optics'
 import { dot, perspectiveDepthToViewZ, renderOutput, texture, rtt, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
 import { SHAFT_BEAM_CELL_M, SHAFT_WARP_STRENGTH } from './light-shafts'
 import { WEBGPU_FIXTURE, shaftFootprintShader } from './webgpu-fixture'
@@ -81,7 +82,7 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
     uniform(camera.projectionMatrixInverse), time), null, null, { depthBuffer: false })
   // A paused scene can still receive more than one redraw per frame.
   shafts.updateBeforeType = NodeUpdateType.RENDER
-  let color = source.rgb
+  let color = applyWebGPUDepthOptics(source.rgb, depth, camera.near, camera.far)
   if (renderer.samples === 0) {
     // Match the WebGL alternative's corner filter, in linear light here so
     // only one tone-map and sRGB conversion is needed per output pixel.
