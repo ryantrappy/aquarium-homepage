@@ -1,10 +1,10 @@
 import { WATER_RADIANCE_CUBE_SIZE } from './water-radiance-probe'
-import { attribute } from 'three/tsl'
 import {
   CubeCamera, CubeRenderTarget, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
-  PlaneGeometry, PMREMGenerator, PointsNodeMaterial, WebGPURenderer,
+  PlaneGeometry, PMREMGenerator, WebGPURenderer,
   type BufferGeometry, type Object3D, type PerspectiveCamera, type PointsMaterial, type Scene,
 } from 'three/webgpu'
+import { createWebGPUParticleMaterial } from './webgpu-particles'
 import { buildAquariumEnvironmentScene, disposeEnvironmentScene } from './environment-map'
 import { getSurfaceInputs } from './surface-inputs'
 import { resolveReefFreshQuality } from './reef-fresh'
@@ -98,11 +98,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
       geometry.setIndex(plane.index)
       for (const [key, attr] of Object.entries(plane.attributes)) geometry.setAttribute(key, attr)
       geometry.setAttribute('center', centers)
-      const material = new PointsNodeMaterial({
-        positionNode: attribute('center', 'vec3'),
-        map: style.map, color: style.color, size: style.size, opacity: style.opacity,
-        alphaTest: style.alphaTest, transparent: true, depthWrite: false, alphaToCoverage: false,
-      })
+      const material = createWebGPUParticleMaterial(style)
       const mesh = new Mesh(geometry, material)
       mesh.frustumCulled = false
       mesh.onBeforeRender = () => {
