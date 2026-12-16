@@ -7,6 +7,7 @@ import { ServicesDialog } from '../components/ServicesDialog'
 import { ServiceManager } from '../components/ServiceManager'
 import { exportServices } from '../lib/services'
 import { readFpsCounterEnabled, writeFpsCounterEnabled } from '../lib/debug-settings'
+import { readShowUnlinkedLabels, writeShowUnlinkedLabels } from '../lib/label-settings'
 import {
   DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
   DEFAULT_THERMOMETER_PLACEMENT,
@@ -36,6 +37,7 @@ function ReefHome() {
   // hydration mismatch (React error #418) from a render-time localStorage
   // read is gone. The badge itself is also mount-gated in AquariumScene.
   const [fpsCounterEnabled, setFpsCounterEnabled] = useState(false)
+  const [showUnlinkedLabels, setShowUnlinkedLabels] = useState(false)
   const [thermometerPlacement, setThermometerPlacement] = useState<ThermometerPlacement>(DEFAULT_THERMOMETER_PLACEMENT)
   const [thermometerSensorId, setThermometerSensorId] = useState<string>(DEFAULT_CPU_TEMPERATURE_SENSOR_ID)
   const [thermometerPrefsLoaded, setThermometerPrefsLoaded] = useState(false)
@@ -44,6 +46,7 @@ function ReefHome() {
 
   useEffect(() => {
     setFpsCounterEnabled(readFpsCounterEnabled())
+    setShowUnlinkedLabels(readShowUnlinkedLabels())
     setThermometerPlacement(readThermometerPlacement())
     setThermometerSensorId(readThermometerSensorId())
     setThermometerPrefsLoaded(true)
@@ -117,6 +120,11 @@ function ReefHome() {
     writeFpsCounterEnabled(enabled)
   }
 
+  function toggleShowUnlinkedLabels(enabled: boolean) {
+    setShowUnlinkedLabels(enabled)
+    writeShowUnlinkedLabels(enabled)
+  }
+
   function changeThermometerPlacement(placement: ThermometerPlacement) {
     const normalized = normalizeThermometerPlacement(placement)
     setThermometerPlacement(normalized)
@@ -137,6 +145,7 @@ function ReefHome() {
         configurationReady={isLoaded}
         focusFallbackRef={servicesTrigger}
         fpsCounterEnabled={fpsCounterEnabled}
+        showUnlinkedLabels={showUnlinkedLabels}
         thermometerPlacement={thermometerPlacement}
         thermometerSensorId={thermometerSensorId}
         thermometerReading={thermometerReading}
@@ -162,6 +171,8 @@ function ReefHome() {
         onReset={resetServices}
         fpsCounterEnabled={fpsCounterEnabled}
         onToggleFpsCounter={toggleFpsCounter}
+        showUnlinkedLabels={showUnlinkedLabels}
+        onToggleShowUnlinkedLabels={toggleShowUnlinkedLabels}
         thermometerPlacement={thermometerPlacement}
         onChangeThermometerPlacement={changeThermometerPlacement}
         thermometerSensorId={thermometerSensorId}

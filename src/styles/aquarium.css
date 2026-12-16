@@ -240,12 +240,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
  * keyboard focus at 1440x900 or 402x874. */
 .fps-counter-badge { position: absolute; right: 12px; bottom: 12px; z-index: 4; padding: 5px 9px; border: 1px solid rgba(220, 247, 231, .25); border-radius: 99px; color: #dcebe1; background: rgba(7, 29, 35, .72); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.2; white-space: nowrap; pointer-events: none; }
 
-/* Debug settings in the Settings modal (AQ-83 AC #1). */
-.debug-settings { padding: 16px 0 4px; border-top: 1px solid var(--line); }
-.debug-settings h3 { margin: 0 0 9px; color: #dfefe4; font-family: var(--font-ui); font-size: 16px; letter-spacing: -.02em; }
-.debug-setting { display: flex; align-items: center; gap: 9px; min-height: 44px; color: #e8f4ec; font-size: 12px; cursor: pointer; }
-.debug-setting input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--seafoam); }
-.debug-settings p { margin: 6px 0 0; color: #a7c7c0; font-size: 11px; line-height: 1.45; }
+/* Fish label & Debug settings in the Settings modal (AQ-89.1, AQ-83 AC #1). */
+.label-settings, .debug-settings { padding: 16px 0 4px; border-top: 1px solid var(--line); }
+.label-settings h3, .debug-settings h3 { margin: 0 0 9px; color: #dfefe4; font-family: var(--font-ui); font-size: 16px; letter-spacing: -.02em; }
+.label-setting, .debug-setting { display: flex; align-items: center; gap: 9px; min-height: 44px; color: #e8f4ec; font-size: 12px; cursor: pointer; }
+.label-setting input[type="checkbox"], .debug-setting input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--seafoam); }
+.label-settings p, .debug-settings p { margin: 6px 0 0; color: #a7c7c0; font-size: 11px; line-height: 1.45; }
 
 /* Stick-on acrylic 7-segment aquarium thermometer (AQ-15 AC #1/#3/#4).
  * Uses pointer-events: none so clicking or inspecting fish through/near
@@ -321,7 +321,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   -webkit-backdrop-filter: blur(8px);
   font-size: 10px;
   line-height: 1.2;
-  transition: color .16s ease, border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
+  transition: opacity .16s ease, color .16s ease, border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
+}
+/* AQ-89.1: Keep display-only (no link) fish pills hidden at rest so the
+ * living reef stays uncluttered; reveal on hover, keyboard focus-visible,
+ * or click acknowledgement unless the user opts into persistent unlinked
+ * labels in Settings (.show-unlinked-labels). De-conflicted captions (AQ-89)
+ * remain hidden even on hover/focus. */
+.aquarium-three.is-rendered:not(.show-unlinked-labels) .aquarium-fish-link.is-unlinked:not(:hover):not(:focus-visible):not(:focus-within):not(.is-acknowledged) .fish-name {
+  opacity: 0;
+  pointer-events: none;
 }
 .fish-status-dot {
   display: inline-block;
@@ -524,6 +533,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 @media (prefers-reduced-motion: reduce) {
   .aquarium-fish-link:active::after { animation: none; }
+  .aquarium-three.is-rendered .aquarium-fish-link .fish-name { transition: none; }
 }
 
 .disk-reservoir { position: absolute; z-index: 4; left: max(16px, env(safe-area-inset-left)); bottom: max(24px, env(safe-area-inset-bottom)); pointer-events: none; width: 132px; color: #e1f5ee; font: 11px/1.35 var(--font-ui); }
