@@ -32,7 +32,7 @@ export function fishPosition(u: FishFlexUniforms) {
     vec3(live(u.uFlexFrequencyHz), live(u.uFlexTime), live(u.uFlexPhase)))
 }
 
-// Hammer and torch share a reversing current. The shorter hammer follows
+// Hammer, torch and bubble tips share a reversing current. Shorter crowns follow
 // sooner. Phase only varies the local response, so adjacent strands cannot
 // fight the main surge. A shared ring weight keeps the torch bead attached.
 const surge = wgslFn<[Node, Node]>(`
@@ -92,12 +92,18 @@ fn reefSway(p: vec3f, n: vec3f, mask: vec2f, flow: vec4f, profile: vec3f) -> vec
   return p + d * (flow.y * weight);
 }`)
 
-export function coralPosition(u: NonNullable<SurfaceInputs['sway']>, hammer = false) {
-  if (hammer || u.uReefFreshMode.value === -1) {
+export function coralPosition(u: NonNullable<SurfaceInputs['sway']>, hammer = false, tissue?: SurfaceInputs['tissue']) {
+  const bubble = tissue === 'bubble'
+  if (hammer || bubble || u.uReefFreshMode.value === -1) {
+    const amplitude = u.uReefFreshAmp.value * (bubble ? .64 : 1)
+    const lag = hammer ? .68 : bubble ? .81 : 1.28
     return positionLocal.add(surge(uv(1), vec4(live(u.uReefFreshTime),
-      u.uReefFreshAmp.value, hammer ? .68 : 1.28, u.uReefFreshFlexPow.value)) as Node<'vec3'>)
+      amplitude, lag, u.uReefFreshFlexPow.value)) as Node<'vec3'>)
   }
-  return sway(positionLocal, normalLocal, uv(1),
+  // Carry an Acan's small feeding tentacles with the inflated polyp.
+  // Full normal extrusion would turn the tips inside out on contraction.
+  const axis = tissue === 'acan' ? normalLocal.add(vec3(0, 3, 2)) : normalLocal
+  return sway(positionLocal, axis, uv(1),
     vec4(live(u.uReefFreshTime).mul(u.uReefFreshSpeed.value), u.uReefFreshAmp.value, u.uReefFreshFreq.value, u.uReefFreshVertRatio.value),
     vec3(u.uReefFreshMode.value, u.uReefFreshFlexPow.value, 0))
 }

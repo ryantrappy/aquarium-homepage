@@ -1,0 +1,133 @@
+import * as THREE from 'three'
+import { CoralSkin } from './coral-skin'
+
+// Read each rosette in its own polar UVs. The decimator leaves small gaps
+// across colour seams in Standard, so build a continuous surface through
+// measured sections instead of separating the seams further when inflating.
+const SECTORS = 36, SIDES = 144
+const TAU = Math.PI * 2
+const RADII = [.035, .095, .14, .175, .21, .25, .29, .33, .37, .41, .438, .459, .468, .476, .481, .484]
+const smooth = THREE.MathUtils.smoothstep
+
+function section() {
+  return { points: Array.from({ length: SECTORS }, () => new THREE.Vector3()), weights: new Float32Array(SECTORS),
+    color: new THREE.Color(0, 0, 0), motion: 0, count: 0 }
+}
+
+export function inflateAcan(source: THREE.BufferGeometry): THREE.BufferGeometry | undefined {
+  const { position, uv, uv1, color } = source.attributes
+  if (!position || !uv || !uv1 || !color || !source.index) return
+  const heads = new Map<number, ReturnType<typeof section>[]>()
+  const point = new THREE.Vector3(), pigment = new THREE.Color()
+  for (let i = 0; i < position.count; i++) {
+    const phase = uv1.getY(i), weight = uv1.getX(i)
+    const x = uv.getX(i) - .5, y = .5 - uv.getY(i), radius = Math.hypot(x, y)
+    if (!Number.isFinite(radius + weight + phase)) return
+    if (radius < .012 || radius > .486 || (weight < .001 && radius < .483)) continue
+    if (!heads.has(phase)) heads.set(phase, RADII.map(section))
+    let row = 0
+    while (row < RADII.length - 1 && radius * 2 > RADII[row] + RADII[row + 1]) row++
+    const sample = heads.get(phase)![row]
+    const u = (1 + Math.atan2(y, x) / TAU) * SECTORS
+    point.fromBufferAttribute(position, i)
+    for (let k = Math.floor(u); k <= Math.floor(u) + 1; k++) {
+      const amount = 1 - Math.abs(u - k)
+      sample.points[k % SECTORS].addScaledVector(point, amount)
+      sample.weights[k % SECTORS] += amount
+    }
+    sample.count++
+    sample.color.add(pigment.fromBufferAttribute(color, i))
+    sample.motion += weight
+  }
+  if (!heads.size || [...heads.values()].some(rows => rows.some(row => !row.count))) return
+  const skin = new CoralSkin(4)
+  const foot = new THREE.Vector3(), cross = new THREE.Vector3(), radial = new THREE.Vector3()
+  skin.pedestal(source)
+  for (const [phase, rows] of heads) {
+    const centers = rows.map(row => {
+      const center = new THREE.Vector3()
+      for (const [i, p] of row.points.entries()) {
+        if (row.weights[i] > 0) center.add(p.divideScalar(row.weights[i]))
+      }
+      // A missing sample in one sector is safely interpolated around the
+      // circle. Every ring uses the same angular origin, even after Draco.
+      for (const [i, p] of row.points.entries()) {
+        if (row.weights[i] > 0) continue
+        let left = 1, right = 1
+        while (!row.weights[(i + SECTORS - left) % SECTORS]) left++
+        while (!row.weights[(i + right) % SECTORS]) right++
+        p.lerpVectors(row.points[(i + SECTORS - left) % SECTORS], row.points[(i + right) % SECTORS], left / (left + right))
+        center.add(p)
+      }
+      row.color.multiplyScalar(1 / row.count)
+      row.motion = Math.min(1, row.motion / row.count)
+      return center.divideScalar(SECTORS)
+    })
+    const origin = centers[0]
+    const rise = centers[8].clone().sub(origin)
+    const up = rise.clone().normalize(), outward = new THREE.Vector3()
+    const curves = rows.map(row => new THREE.CatmullRomCurve3(row.points, true, 'catmullrom'))
+    const loft = new THREE.CatmullRomCurve3([], false, 'catmullrom')
+    const wall = Array.from({ length: SIDES }, (_, k) => curves.map(curve => curve.getPoint(k / SIDES)))
+    const steps = (rows.length - 1) * 3
+    for (let i = steps; i >= 0; i--) {
+      const a = Math.min(Math.floor(i / 3), rows.length - 2), b = a + 1, t = i / 3 - a
+      const r = THREE.MathUtils.lerp(RADII[a], RADII[b], t)
+      const motion = THREE.MathUtils.lerp(rows[a].motion, rows[b].motion, t)
+      pigment.copy(rows[a].color).lerp(rows[b].color, t)
+      const open = 1 - smooth(r, .105, .35)
+      const roll = smooth(r, .356, .48)
+      for (let k = 0; k < SIDES; k++) {
+        const angle = k * TAU / SIDES
+        loft.points = wall[k]
+        loft.getPoint(i / steps, point)
+        outward.subVectors(point, origin).projectOnPlane(up)
+        point.addScaledVector(rise, .59 * open + .075 * (1 - smooth(r, .035, .093)))
+        point.addScaledVector(outward, .69 * (1 - smooth(r, .084, .36)))
+        // Broad pillowy septa and smaller staggered beads follow the roll
+        // from the top onto the overhanging wall.
+        const warp = Math.sin(4 * angle - phase * 23 - 6 * r) - .43 * Math.cos(7 * angle + phase * 23 - 10 * r)
+        const ridge = 18 * angle - phase * 23 + 1.11 * warp
+        const bead = Math.sin(137 * r + Math.sin(ridge * .5) + phase * 23)
+        const envelope = smooth(r, .10, .31) * (1 - smooth(r, .464, .484))
+        const depth = (.0036 * Math.cos(ridge) + .0015 * bead) * envelope
+        point.addScaledVector(up, (1 - roll) * depth).addScaledVector(outward.normalize(), roll * depth)
+        skin.point(point, .5 + r * Math.cos(angle), .5 - r * Math.sin(angle), i === steps ? 0 : motion, phase, pigment)
+      }
+      if (i < steps) skin.join(SIDES)
+    }
+    point.copy(origin).addScaledVector(rise, .635)
+    skin.point(point, .5, .5, rows[0].motion, phase, rows[0].color)
+    skin.close(SIDES)
+
+    // Partly extended feeding tentacles emerge just inside the folded
+    // wall. Sink the root into the fold and share the head's pulse.
+    for (let k = 0; k < SIDES; k += 8) {
+      const j = (k + Math.round(phase * 17) + Math.round(2 * Math.sin(k * 6.5))) % SIDES
+      const angle = j * TAU / SIDES
+      const u = .5 + .175 * Math.cos(angle), v = .5 - .175 * Math.sin(angle)
+      foot.lerpVectors(wall[j][3], wall[j][4], .28 + .27 * Math.cos(phase * 18 + k * .68))
+      radial.subVectors(foot, origin).projectOnPlane(up)
+      foot.addScaledVector(rise, .467).addScaledVector(radial, .6)
+      radial.normalize()
+      cross.crossVectors(up, radial)
+      const length = .0097 + .0067 * Math.cos(j * 2.83 + phase * 17)
+      const width = .00217 + .00052 * Math.sin(j * 1.3)
+      for (const [t, scale] of [[-.53, 1.36], [.35, .91], [.78, .77], [.96, .52]]) {
+        for (let q = 0; q < 7; q++) {
+          const a = TAU * q / 7
+          point.copy(foot).addScaledVector(up, t * length)
+            .addScaledVector(radial, Math.cos(a) * width * scale - t * t * .003)
+            .addScaledVector(cross, Math.sin(a) * width * scale)
+          skin.point(point, u + .008 * scale * Math.cos(a), v - .008 * scale * Math.sin(a),
+            rows[3].motion, phase, rows[3].color, 1 - smooth(t, -.6, 1))
+        }
+        if (t > 0) skin.join(7)
+      }
+      point.copy(foot).addScaledVector(up, length + .0004).addScaledVector(radial, -.003)
+      skin.point(point, u, v, rows[3].motion, phase, rows[3].color, 0)
+      skin.close(7)
+    }
+  }
+  return skin.geometry()
+}

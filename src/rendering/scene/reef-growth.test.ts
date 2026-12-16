@@ -2,11 +2,16 @@ import { expandZoanthids } from './zoanthids'
 import { hammerMaterial, hammerTissue } from './hammer-coral'
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { createCaustics } from './caustics'
 import { getSurfaceInputs } from './surface-inputs'
 import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
 import { shapeBranchCrown, shapeTentacles } from './reef-growth'
+import { growTentacles } from './reef-tentacles'
+import { inflateAcan } from './acan-tissue'
+import { extendScrollPolyps } from './scroll-polyps'
+import { mountedAnemoneHosts } from './anemone-host'
+import { prepareWebGPUAnemone } from './webgpu-anemone'
 
 it.each([true, false])('reshapes a planted strand and preserves phase and the supplied asset (torch %s)', torch => {
   const src = new THREE.PlaneGeometry(0.01, 0.2, 1, 3)
@@ -44,18 +49,26 @@ it.each([true, false])('reshapes a planted strand and preserves phase and the su
 })
 
 function maxColony(id: number) {
-  const bytes = readFileSync('public/reef-fresh-hq/' + REEF_FRESH_CORAL_ENTRIES[id].glb_path)
+  return readGeometry('public/reef-fresh-hq/' + REEF_FRESH_CORAL_ENTRIES[id].glb_path)
+}
+
+function readGeometry(file: string) {
+  const bytes = readFileSync(file)
   const size = bytes.readUInt32LE(12)
   const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + size))
   const prim = gltf.meshes[0].primitives[0]
   const source = new THREE.BufferGeometry()
-  for (const [name, key, width] of [['position', 'POSITION', 3], ['normal', 'NORMAL', 3], ['uv1', 'TEXCOORD_1', 2], ['color', 'COLOR_0', 3], ['index', '', 1]] as const) {
+  for (const [name, key] of [
+    ['position', 'POSITION'], ['normal', 'NORMAL'], ['uv', 'TEXCOORD_0'],
+    ['uv1', 'TEXCOORD_1'], ['color', 'COLOR_0'], ['index', ''],
+  ]) {
     const a = gltf.accessors[key ? prim.attributes[key] : prim.indices]
     if (!a) continue
+    const width = a.type === 'SCALAR' ? 1 : Number(a.type.slice(-1))
     const view = gltf.bufferViews[a.bufferView]
     const ArrayType = a.componentType === 5126 ? Float32Array : a.componentType === 5123 ? Uint16Array : Uint32Array
     const data = new ArrayType(bytes.buffer, bytes.byteOffset + 28 + size + (view.byteOffset ?? 0) + (a.byteOffset ?? 0), a.count * width)
-    if (key) source.setAttribute(name, new THREE.BufferAttribute(data, width))
+    if (key) source.setAttribute(name, new THREE.BufferAttribute(data, width, a.normalized))
     else source.setIndex(new THREE.BufferAttribute(data, 1))
   }
   return source
@@ -252,4 +265,157 @@ it.each([7, 8, 10, 15, 18])('retains each zoanthid foot and adds smaller polyps 
   expect(motion.count).toBe(p.count)
   expect(roots.size).toBeGreaterThan(25)
   expect(grown.boundingSphere!.radius).toBeLessThan(0.36)
+})
+
+function verifySkin(surface: THREE.BufferGeometry) {
+  const count = surface.getAttribute('position').count
+  for (const attribute of Object.values(surface.attributes)) {
+    expect(attribute.count).toBe(count)
+    expect(attribute.array.every(Number.isFinite)).toBe(true)
+  }
+  expect(surface.index!.array.every(index => index < count)).toBe(true)
+  expect(surface.index!.count % 3).toBe(0)
+}
+
+it.each([3, 13])('keeps the original pinned strand phases and caps every new tip at colony index %i', id => {
+  const torch = id === 3
+  const source = maxColony(id)
+  const motion = source.getAttribute('uv1')
+  const original = source.getAttribute('position').array.slice()
+  const phases = new Set<number>()
+  for (let i = 0; i < motion.count; i++) if (motion.getX(i) === 0) phases.add(motion.getY(i))
+  const surface = growTentacles(source, torch)!
+  verifySkin(surface)
+  const { position, normal, uv1, exposure } = surface.attributes
+  const roots = new Set<number>(), tips = new Set<number>()
+  const light: number[] = []
+  let lowest = Infinity, tilt = Infinity
+  for (let i = 0; i < position.count; i++) {
+    if (uv1.getX(i) === 0) {
+      roots.add(uv1.getY(i))
+      if (exposure.getX(i) !== 1) throw new Error('Tip occlusion reached the attachment')
+    }
+    if (uv1.getX(i) !== 1) continue
+    tips.add(uv1.getY(i))
+    light.push(exposure.getX(i))
+    lowest = Math.min(lowest, position.getY(i))
+    tilt = Math.min(tilt, normal.getY(i))
+  }
+  expect(tips.size).toBeGreaterThan(400)
+  expect(light.every(n => n > 0 && n <= 1)).toBe(true)
+  expect(Math.max(...light) - Math.min(...light)).toBeGreaterThan(.2)
+  expect([...tips].every(seed => phases.has(seed) && roots.has(seed))).toBe(true)
+  expect(surface.boundingBox!.min.y).toBeCloseTo(0)
+  expect(surface.index!.count).toBeLessThan(source.index!.count)
+  if (!torch) {
+    // Keep the rose anemone in a domed cluster without hanging or inverted bulbs.
+    expect(tilt).toBeGreaterThan(0)
+    expect(lowest).toBeGreaterThan(.08)
+    expect(surface.boundingBox!.getSize(new THREE.Vector3()).x).toBeLessThan(.59)
+  }
+  expect(source.getAttribute('position').array.every((value, i) => value === original[i])).toBe(true)
+})
+
+it('lofts six Acan mouths over the supplied stationary skeleton with separate feeding tips', () => {
+  const source = maxColony(5)
+  const surface = inflateAcan(source)!
+  verifySkin(surface)
+  const { uv, uv1, color } = surface.attributes
+  const mouths = new Set<number>(), tips = new Map<number, number>()
+  let fixed = 0
+  for (let i = 0; i < uv.count; i++) {
+    const phase = uv1.getY(i)
+    if (uv1.getX(i) === 0) fixed++
+    else if (uv.getX(i) === .5 && uv.getY(i) === .5) mouths.add(phase)
+    if (color.getW(i) === 0) tips.set(phase, (tips.get(phase) ?? 0) + 1)
+  }
+  expect(fixed).toBeGreaterThan(1000)
+  expect(mouths.size).toBe(6)
+  expect([...mouths].every(seed => tips.get(seed) === 18)).toBe(true)
+  expect(surface.index!.count).toBeLessThan(source.index!.count)
+})
+
+it.each([7, 8, 10, 15, 18])('plants zoanthid buds below the parent collars at colony index %i', id => {
+  const source = maxColony(id)
+  const motion = source.getAttribute('uv1')
+  const parents = new Set<number>()
+  for (let i = 0; i < motion.count; i++) if (motion.getX(i) === 0) parents.add(motion.getY(i))
+  const grown = expandZoanthids(source, true)!
+  verifySkin(grown)
+  const { uv, uv1 } = grown.attributes
+  const mouths = new Set<number>(), planted = new Set<number>()
+  let tips = 0
+  for (let i = 0; i < uv.count; i++) {
+    if (uv1.getX(i) === 0) planted.add(uv1.getY(i))
+    if (uv1.getX(i) === 1) tips++
+    if (uv.getX(i) === 0 && uv.getY(i) === 0) mouths.add(uv1.getY(i))
+  }
+  expect(mouths.size).toBeGreaterThan(parents.size)
+  expect([...parents].every(seed => mouths.has(seed))).toBe(true)
+  expect(mouths).toEqual(planted)
+  expect(tips).toBeGreaterThan(mouths.size * 18)
+  expect(grown.boundingSphere!.radius).toBeLessThan(.30)
+})
+
+it('retains the folded scroll and puts raised star polyps only above its upper faces', () => {
+  const source = readGeometry('src/rendering/assets/corals/custom-colonies/reef-turbinaria-honeycomb.glb')
+  const surface = extendScrollPolyps(source)!
+  verifySkin(surface)
+  const mask = surface.getAttribute('color')
+  const first = source.getAttribute('position').count
+  expect(mask.normalized).toBe(true)
+  expect(surface.index!.array.slice(0, source.index!.count).every((n, i) => n === source.index!.getX(i))).toBe(true)
+  let tips = 0, minGrowth = 1
+  for (let i = first; i < mask.count; i++) {
+    if (mask.getX(i) === 1) tips++
+    minGrowth = Math.min(mask.getY(i), minGrowth)
+  }
+  expect(minGrowth).toBeGreaterThan(.028)
+  expect(tips).toBeGreaterThan(10000)
+  expect((surface.index!.count - source.index!.count) / 3).toBeLessThan(100000)
+})
+
+it('skips native growth without the authored attributes', () => {
+  const box = new THREE.BoxGeometry()
+  expect(growTentacles(box, false)).toBeUndefined()
+  expect(expandZoanthids(box, true)).toBeUndefined()
+  expect(inflateAcan(box)).toBeUndefined()
+  expect(extendScrollPolyps(box)).toBeUndefined()
+})
+
+it.each([true, false])('measures the displayed clownfish host and disposes only the mounted skin (native %s)', webgpu => {
+  const source = maxColony(13)
+  const sourceDispose = vi.spyOn(source, 'dispose')
+  const entry = REEF_FRESH_CORAL_ENTRIES[13]
+  const caustics = createCaustics(8)
+  const reef = assembleReefFreshScene({
+    liverockSource: new THREE.Group(), webgpu, caustics, narrow: false, paused: false, reducedMotion: false,
+    coralSources: new Map([[entry.id, new THREE.Mesh(source, new THREE.MeshStandardMaterial())]]),
+  })
+  const host = reef.mountedCorals[0].root.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+  const mounted = host.geometry
+  const dispose = vi.spyOn(mounted, 'dispose')
+  const inputs = getSurfaceInputs(host.material)!
+  expect(inputs.tissue).toBe(webgpu ? 'bubble' : undefined)
+  expect(mounted).not.toBe(source)
+  if (webgpu) prepareWebGPUAnemone(host)
+  expect(host.geometry).toBe(mounted)
+  const anchors = mountedAnemoneHosts(reef.mountedCorals, 'reef')
+  expect(anchors).toHaveLength(1)
+  expect(anchors[0].compatibleSpecies).toEqual(['ocellaris-clownfish'])
+  const { x, y, z } = anchors[0].position
+  expect(new THREE.Box3().setFromObject(host).containsPoint(new THREE.Vector3(x, y, z))).toBe(true)
+  const clock = inputs.sway!.uReefFreshTime
+  expect(mounted.userData.reefFreshSwayMarginM).toBeGreaterThan(1.31 * inputs.sway!.uReefFreshAmp.value)
+  reef.update(2, false, false)
+  reef.update(4, true, false)
+  expect(clock.value).toBe(2)
+  reef.update(5, false, false)
+  expect(clock.value).toBe(5)
+  reef.update(6, false, true)
+  expect(clock.value).toBe(0)
+  reef.dispose()
+  caustics.dispose()
+  expect(dispose).toHaveBeenCalledOnce()
+  expect(sourceDispose).not.toHaveBeenCalled()
 })

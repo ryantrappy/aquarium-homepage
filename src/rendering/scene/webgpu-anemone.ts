@@ -8,6 +8,7 @@ import {
   type Object3D,
 } from 'three/webgpu'
 import { float, mix, positionGeometry, smoothstep, uv, vec3 } from 'three/tsl'
+import { getSurfaceInputs } from './surface-inputs'
 
 export const WEBGPU_ANEMONE_PRIMITIVE_ID = 'anemone_tentacle_crown'
 
@@ -96,6 +97,10 @@ export function isWebGPUAnemoneMaterial(material: Material): boolean {
 export function prepareWebGPUAnemone(object: Object3D): void {
   if (!(object instanceof Mesh)) return
   if (object.userData.reefPrimitive?.id !== WEBGPU_ANEMONE_PRIMITIVE_ID) return
+  // Reef Fresh builds complete bulbs before calculating navigation bounds.
+  // Only the older, unprofiled rings need an additional radial displacement.
+  const mats = Array.isArray(object.material) ? object.material : [object.material]
+  if (mats.some(mat => getSurfaceInputs(mat)?.tissue === 'bubble')) return
   if (!object.userData.webgpuAnemoneSculpted) {
     const sourceGeometry = object.geometry
     const sculpted = sculptWebGPUAnemoneGeometry(sourceGeometry)
@@ -112,7 +117,6 @@ export function prepareWebGPUAnemone(object: Object3D): void {
     }
     object.userData.webgpuAnemoneSculpted = true
   }
-  const mats = Array.isArray(object.material) ? object.material : [object.material]
   for (const mat of mats) {
     anemoneMaterials.add(mat)
   }

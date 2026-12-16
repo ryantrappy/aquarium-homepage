@@ -621,3 +621,9 @@ Root review 2026-12-14. AQ-70.11.2 actioned. Verified native samples and motion 
 Root review 2026-12-14. AQ-70.8.3 actioned. Both yellow tang gill covers verified on the supplied mesh and Max WebGPU close-up reviewed. All 1,210 tests, typecheck and build pass.
 
 Root review 2026-12-15 for PRs 70–72. Retained completed checkpoints are actioned, earlier work orders superseded, local delivery and asset preservation current policy, and broader species realism pending. AQ-70.6.3 shader performance feedback actioned.
+
+Root startup review 2026-12-16. Reviewed all retained entries on the supplied fresh_reef checkpoint and on main at 8a62881. Local verification, Max-first WebGPU laptop review, asset preservation and Blender persistence are current policy. Prior work orders are superseded. Recorded deliveries through the WebGPU lighting and animal passes are actioned. AQ-70.11.8 is the current coral request. Broader species, clearance and frame-budget gates remain pending.
+
+Root resume review 2026-12-16. All retained dispositions stand. AQ-70.11.8 coral review in progress. Local WebGPU work with unchanged fallbacks is current policy.
+
+Root resume review 2026-12-16 after the live comparison, anemone feedback and polyp mesh review. All retained dispositions stand. The right-front host revision is actioned under AQ-70.11.8. Final verification and pull request pending.

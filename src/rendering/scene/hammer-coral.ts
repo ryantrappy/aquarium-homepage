@@ -17,6 +17,7 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
     if (uv.getX(i) > 0.99) head.lip.expandByPoint(point.fromBufferAttribute(p, i))
   }
   const vertices: number[] = [], colors: number[] = [], motion: number[] = [], indices: number[] = []
+  const sections: number[] = []
   const polyps: { depth: number, faces: number[] }[] = []
   const umber = new THREE.Color('#553421')
   const amber = new THREE.Color('#b37437')
@@ -37,9 +38,9 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
   // to the apex. Close the short seam on the crown, away from its sides.
   const rings = webgpu ? [
     [0, .008, .008, 0], [.24, .0076, .0076, 0], [.49, .007, .007, 0],
-    [.64, .007, .007, .001], [.72, .009, .0075, .002], [.78, .014, .008, .003],
-    [.84, .018, .009, .004], [.90, .019, .009, .004], [.95, .017, .0078, .0035],
-    [.985, .013, .005, .003], [1, .008, .001, .002],
+    [.64, .008, .0078, .001], [.72, .009, .008, .002], [.78, .014, .008, .003],
+    [.84, .018, .009, .004], [.90, .019, .0095, .004], [.95, .017, .0084, .0035],
+    [.985, .015, .0061, .003], [1, .008, .001, .002],
   ] : [
     [0, .008, .008, 0], [.24, .008, .008, 0], [.49, .007, .007, 0],
     [.69, .006, .006, .001], [.77, .007, .006, .002], [.82, .012, .0065, .004],
@@ -67,6 +68,11 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
       const seed = (phase + j * 0.75487766) % 1
       const scale = 0.88 + 0.16 * Math.cos(a * 5.1) + 0.09 * r
       const twist = a * 1.7 + phase
+      // The two lobes swell independently. Alternate flatter anchors with
+      // rolled crescents and tilt one end of the face into the current.
+      const fold = webgpu ? .87 + .68 * Math.sin(twist) : 1.17 + .32 * Math.sin(twist)
+      const lean = Math.sin(a * 2.3 + phase * 6)
+      const swell = Math.cos(a * 11)
       radial.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a))
       growth.copy(crown).sub(foot).multiplyScalar(.93 - .39 * r * r + seed * .37)
         .addScaledVector(radial, .061 * r)
@@ -84,18 +90,19 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
           .addScaledVector(up, .012 * t * t)
           .addScaledVector(z, .009 * Math.sin(Math.PI * t) * Math.sin(a * 3))
         const cap = THREE.MathUtils.smoothstep(t, webgpu ? .62 : .69, .87)
-        const bend = .001 + cap * ((webgpu ? 1.05 : 1.17) + .32 * Math.sin(twist))
-        const radius = span / Math.sin(bend)
+        const bend = .001 + cap * fold
+        const radius = span / Math.sin(bend) * (webgpu ? 1 + cap * (.09 + .20 * lean) : 1)
         color.copy(umber).lerp(amber, t).lerp(tip, cap)
         for (let k = 0; k < sides; k++) {
           const c = Math.cos(k * 2 * Math.PI / sides), s = Math.sin(k * 2 * Math.PI / sides)
           // Wrap the membrane around a circular arc. Keeping thickness
           // normal to the arc gives both ends a round return.
           const angle = bend * c
-          const depth = s * thickness
+          const depth = s * thickness * (webgpu ? 1 + cap * (.07 * swell + .43 * c * c + .12 * c * lean) : 1)
+          const rise = webgpu ? .89 * c * c + 1.33 * swell * c - .35 : .24 * c * c + (seed - .5) * c
           point.copy(center).addScaledVector(x, (radius - depth) * Math.sin(angle) * scale)
             .addScaledVector(z, (radius * (1 - Math.cos(angle)) + depth * Math.cos(angle)) * scale)
-            .addScaledVector(tangent, curl * (.24 * c * c + (seed - .5) * c))
+            .addScaledVector(tangent, curl * rise)
           // Bend downward-facing tissue away from the foot plane without
           // flattening the terminal folds against it.
           if (point.y < 0.04) point.y = 0.04 * Math.exp(point.y / 0.04 - 1)
@@ -110,6 +117,7 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
             ? 1 - .63 * THREE.MathUtils.smoothstep(t, .06, .49) + .29 * cap - .08 * edge
             : 1 - .36 * THREE.MathUtils.smoothstep(t, .08, .66) + .26 * cap - .24 * edge
           colors.push(pigment.r, pigment.g, pigment.b, alpha)
+          if (webgpu) sections.push(c, s)
           motion.push(t, seed)
           if (row === 0) continue
           const b = start + row * sides, i = b + k, next = b + (k + 1) % sides
@@ -135,10 +143,18 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
   for (let i = 0; i < index.count; i += 3) {
     const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2)
     if (Math.max(uv.getX(a), uv.getX(b), uv.getX(c)) > 0.48) continue
+    // A short edge in the Standard pedestal collapses during quantization.
+    if (webgpu) {
+      point.fromBufferAttribute(p, a)
+      x.fromBufferAttribute(p, b).sub(point)
+      z.fromBufferAttribute(p, c).sub(point)
+      if (x.cross(z).lengthSq() === 0) continue
+    }
     for (const id of [a, b, c]) {
       if (!remap.has(id)) {
         remap.set(id, vertices.length / 3)
         vertices.push(p.getX(id), p.getY(id), p.getZ(id))
+        if (webgpu) sections.push(0, 0)
         motion.push(0, uv.getY(id))
         color.copy(umber).lerp(amber, uv.getX(id))
         colors.push(color.r, color.g, color.b, 1)
@@ -152,6 +168,7 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
   for (const polyp of polyps) indices.push(...polyp.faces)
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
+  if (webgpu) g.setAttribute('uv', new THREE.Float32BufferAttribute(sections, 2))
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4))
   g.setAttribute('uv1', new THREE.Float32BufferAttribute(motion, 2))
   g.setIndex(indices)
