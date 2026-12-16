@@ -57,6 +57,16 @@ export function evaluateBubbleDecompressionScale(seedHash: number, worldY: numbe
 }
 
 /**
+ * Normalizes the configured `PointsMaterial.opacity` around the aquarium's
+ * nominal bubble opacity (`0.6`) so `0.6` preserves the refractive glass-pearl
+ * profile while `0` yields completely invisible bubbles (`0`).
+ */
+export function evaluateBubbleOpacityScale(styleOpacity: number): number {
+  if (!Number.isFinite(styleOpacity) || styleOpacity <= 0) return 0
+  return Math.min(1 / 0.6, styleOpacity / 0.6)
+}
+
+/**
  * Creates a resolution-independent analytical TSL `PointsNodeMaterial` for
  * WebGPU aquarium bubbles and suspended plankton motes (`AQ-43.1`):
  * - `'bubble'`: refractive glass pearl with dark curved TIR interior, bright
@@ -80,10 +90,14 @@ export function createWebGPUParticleMaterial(
   const r = sqrt(r2)
 
   // Three overhead LED fixture pools along X (-1.75, 0, +1.75) + depth light falloff.
+  // Square signed offsets with multiplication (not pow) for portable WGSL.
   const heightLight = smoothstep(-2.4, 2.2, center.y)
-  const poolLeft = exp(center.x.add(1.75).pow(2).negate().mul(0.95))
-  const poolCenter = exp(center.x.pow(2).negate().mul(0.95))
-  const poolRight = exp(center.x.sub(1.75).pow(2).negate().mul(0.95))
+  const dxLeft = center.x.add(1.75)
+  const dxCenter = center.x
+  const dxRight = center.x.sub(1.75)
+  const poolLeft = exp(dxLeft.mul(dxLeft).negate().mul(0.95))
+  const poolCenter = exp(dxCenter.mul(dxCenter).negate().mul(0.95))
+  const poolRight = exp(dxRight.mul(dxRight).negate().mul(0.95))
   const ledPool = clamp(poolLeft.add(poolCenter).add(poolRight), 0.0, 1.15)
 
   if (kind === 'bubble') {
@@ -109,11 +123,14 @@ export function createWebGPUParticleMaterial(
       .add(vec3(1.18, 1.28, 1.35).mul(specTop).mul(poolBoost))
       .add(vec3(0.56, 0.88, 1.0).mul(specBot).mul(mix(0.55, 1.05, heightLight)))
 
-    const opacityNode = clamp(
-      float(0.24).add(fresnel.mul(0.74)).add(specTop.mul(0.95)).add(specBot.mul(0.42)),
-      0.0,
-      0.96,
-    ).mul(disc)
+    const opacityScale = evaluateBubbleOpacityScale(style.opacity)
+    const opacityNode = opacityScale <= 0
+      ? float(0)
+      : clamp(
+          float(0.24).add(fresnel.mul(0.74)).add(specTop.mul(0.95)).add(specBot.mul(0.42)),
+          0.0,
+          0.96,
+        ).mul(opacityScale).clamp(0.0, 1.0).mul(disc)
 
     return new PointsNodeMaterial({
       positionNode: center,
@@ -121,6 +138,7 @@ export function createWebGPUParticleMaterial(
       colorNode,
       opacityNode,
       size: style.size,
+      opacity: style.opacity,
       transparent: true,
       depthWrite: false,
       alphaToCoverage: false,
