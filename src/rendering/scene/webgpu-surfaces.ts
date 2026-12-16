@@ -14,6 +14,7 @@ import { applyWebGPUCaustics } from './webgpu-caustics'
 import { getWebGPUTerraceColonyId, shadeWebGPUTerraceCoral } from './webgpu-terrace'
 import { rockSurface } from './webgpu-rock'
 import { shadeWebGPUAcropora } from './webgpu-acropora'
+import { applyWebGPUSpeciesPolish, getWebGPUFishSpecies } from './webgpu-species-polish'
 
 const fixture = wgslFn<[Node, Node, Node]>(fixtureShader)
 
@@ -34,6 +35,14 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs, sourceMate
   const alpha = node.map ? texture(node.map).a : float(1)
   if (fish) {
     emission = shadeWebGPUFish(node, inputs, color, up, rim, alpha, emission)
+  }
+  // Runs outside `if (fish)` so cave-resident species without body-flex (e.g. Snowflake Moray Eel,
+  // which binds only `inputs.caustics`) still receive species-specific WebGPU polish cleanly.
+  const fishSpecies = getWebGPUFishSpecies(sourceMaterial)
+  if (fishSpecies) {
+    const polished = applyWebGPUSpeciesPolish(node, fishSpecies, color, up, rim, emission)
+    color = polished.color
+    emission = polished.emission
   }
   if (grade?.kind === 'rock') {
     const stone = rockSurface(grade.stoneMap)

@@ -17,6 +17,7 @@ import { WEBGPU_FIXTURE } from './webgpu-fixture'
 import { createLedReflection } from './webgpu-led-reflection'
 import { createSurfaceLibrary } from './webgpu-surfaces'
 import { prepareWebGPUTerraceCoral } from './webgpu-terrace'
+import { registerWebGPUFishSpecies, tagWebGPUFishSpecies } from './webgpu-species-polish'
 import { enhanceWebGPUSandScatter } from './webgpu-sand'
 
 export type ReefWebGPU = Awaited<ReturnType<typeof createReefWebGPU>>
@@ -66,6 +67,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
   return {
     renderer, dispose, fixture: WEBGPU_FIXTURE,
     prepareFish(id: string, model: Object3D) {
+      tagWebGPUFishSpecies(id, model)
       if (id === 'blue-tang') prepareBlueTang(model)
       if (id === 'yellow-tang') prepareYellowTang(model)
     },
@@ -130,6 +132,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
       root.traverse(object => {
         enhanceWebGPUSandScatter(object)
         prepareWebGPUTerraceCoral(object)
+        registerWebGPUFishSpecies(object)
         if (!(object instanceof Mesh)) return
         for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
           const inputs = getSurfaceInputs(material)
