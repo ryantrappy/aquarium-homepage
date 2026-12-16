@@ -19,6 +19,7 @@ type AquariumSceneProps = {
   configurationReady?: boolean
   focusFallbackRef?: RefObject<HTMLElement | null>
   fpsCounterEnabled?: boolean
+  showUnlinkedLabels?: boolean
   thermometerPlacement?: ThermometerPlacement
   thermometerSensorId?: string
   thermometerReading?: CpuTemperatureReading
@@ -42,6 +43,7 @@ export function AquariumScene({
   configurationReady = true,
   focusFallbackRef,
   fpsCounterEnabled = false,
+  showUnlinkedLabels = false,
   thermometerPlacement = DEFAULT_THERMOMETER_PLACEMENT,
   thermometerSensorId = DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
   thermometerReading,
@@ -226,7 +228,7 @@ export function AquariumScene({
   const focusedService = focusedServiceId ? services.find(candidate => candidate.id === focusedServiceId) : undefined
   const focusedSpecies = focusedService ? getFishById(focusedService.fishId) : undefined
   return (
-    <section className={`aquarium-scene aquarium-three ${status === 'ready' ? 'is-rendered' : 'is-fallback'}${paused ? ' is-paused' : ''}`} aria-label="Aquarium with clickable service fish" onClick={onSceneClick}>
+    <section className={`aquarium-scene aquarium-three ${status === 'ready' ? 'is-rendered' : 'is-fallback'}${paused ? ' is-paused' : ''}${mounted && showUnlinkedLabels ? ' show-unlinked-labels' : ''}`} aria-label="Aquarium with clickable service fish" onClick={onSceneClick}>
       <canvas key={useFallback ? 'fallback' : 'primary'} ref={canvasRef} className="aquarium-canvas" aria-hidden="true" />
       <div ref={overlayRef} className="aquarium-link-layer">
         {services.map(service => {

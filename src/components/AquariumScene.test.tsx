@@ -510,3 +510,15 @@ describe('aquarium stick-on LCD thermometer display (AQ-15 AC #1/#2/#3/#4)', () 
     expect(mock.activate).toHaveBeenCalledExactlyOnceWith('clown')
   })
 })
+
+describe('unlinked fish label visibility (AQ-89.1)', () => {
+  it('omits show-unlinked-labels class by default and applies it when opted in', async () => {
+    const scene = container.querySelector('.aquarium-scene')!
+    expect(scene.classList.contains('show-unlinked-labels')).toBe(false)
+
+    await act(async () => {
+      root.render(<AquariumScene services={services} paused={false} showUnlinkedLabels />)
+    })
+    expect(scene.classList.contains('show-unlinked-labels')).toBe(true)
+  })
+})
