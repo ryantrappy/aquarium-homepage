@@ -32,10 +32,13 @@ describe('WebGPU overhead lighting', () => {
     texture.dispose()
   })
 
-  it('defines a lit sapphire-teal rear water gradient with deep arch fill', () => {
+  it('defines a lit sapphire-teal rear water gradient with portable Gaussian arch fill', () => {
     expect(rearWaterShader).toContain('deepNavy')
     expect(rearWaterShader).toContain('midSapphire')
     expect(rearWaterShader).toContain('upperTeal')
     expect(rearWaterShader).toContain('archDepth')
+    expect(rearWaterShader).toContain('exp(-dot(d, d))')
+    expect(rearWaterShader).not.toContain('pow(p.x')
+    expect(rearWaterShader).not.toContain('pow((h -')
   })
 })

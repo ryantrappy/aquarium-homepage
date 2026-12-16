@@ -54,7 +54,8 @@ fn rearWater(p: vec3f) -> vec3f {
   let midSapphire = vec3f(0.010, 0.048, 0.096) * smoothstep(0.02, 0.78, h) * broadSpill;
   let upperTeal = vec3f(0.013, 0.075, 0.122) * smoothstep(0.32, 1.0, h) * spill;
   let crownGlow = vec3f(0.014, 0.095, 0.145) * pow(h, 4.2) * spill;
-  let archDepth = exp(-pow(p.x / 2.1, 2.0) - pow((h - 0.24) / 0.26, 2.0)) * vec3f(0.010, 0.044, 0.088);
+  let d = vec2f(p.x / 2.1, (h - 0.24) / 0.26);
+  let archDepth = exp(-dot(d, d)) * vec3f(0.010, 0.044, 0.088);
   let seamTuck = mix(0.76, 1.0, smoothstep(0.0, 0.14, h));
   return (deepNavy + midSapphire + upperTeal + crownGlow + archDepth) * seamTuck;
 }
