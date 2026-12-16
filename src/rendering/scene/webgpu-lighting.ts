@@ -36,10 +36,23 @@ fn beamPattern(p: vec2f, t: f32) -> f32 {
 }
 `)
 
+export function computeShaftTargetSize(bufferWidth: number, bufferHeight: number) {
+  const safeW = Math.max(1, Math.floor(Number.isFinite(bufferWidth) ? bufferWidth : 1))
+  const safeH = Math.max(1, Math.floor(Number.isFinite(bufferHeight) ? bufferHeight : 1))
+  const scale = Math.min(0.5, 720 / safeW)
+  return {
+    scale,
+    width: Math.max(1, Math.floor(safeW * scale)),
+    height: Math.max(1, Math.floor(safeH * scale)),
+  }
+}
+
 // The overview and zoom cameras stay front-on. Reconstruct the world ray
 // from view Z, stopping at the first opaque hit or the water surface.
-const scatter = wgslFn<[Node, Node, Node, Node, Node]>(`
-fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: f32) -> vec4f {
+// Uses interleaved-gradient-noise ray-start dithering and linear-HDR radiance
+// so shafts descend smoothly from each overhead LED cluster without banding.
+const scatter = wgslFn<[Node, Node, Node, Node, Node, Node]>(`
+fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: f32, shaftSize: vec2f) -> vec4f {
   let ray = normalize((inverseProjection * vec4f(st*vec2f(2.0,-2.0)+vec2f(-1.0,1.0),1.0,1.0)).xyz);
   let start = max(0.0,(2.8-eye.z)/ray.z);
   let end = min(viewZ/ray.z,(-5.5-eye.z)/ray.z);
@@ -49,22 +62,25 @@ fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: 
   if (hit <= start || viewZ <= -59.99) { return vec4f(0.0); }
   let steps = ${optics.shaftRaymarchSteps};
   let stride = (hit-start)/f32(steps);
+  // Interleaved gradient noise on the active shaft RTT texel grid eliminates step slicing.
+  let jitter = fract(52.9829189 * fract(dot(floor(st * shaftSize), vec2f(0.06711056, 0.00583715))));
   var sum = 0.0;
   for (var i = 0; i < steps; i++) {
-    let p = eye + ray * (start + (f32(i)+0.5)*stride);
+    let p = eye + ray * (start + (f32(i) + jitter) * stride);
     let depth = top - p.y;
-    let surf = p.xz + normalize(vec2f(0.34,0.14)) * depth * (0.10 / ${optics.sunDirection.y});
+    let surf = p.xz + normalize(vec2f(0.28,0.12)) * depth * (0.11 / ${optics.sunDirection.y});
     let wave = waveField(surf,t);
-    let curtain = 0.45 + 0.55 * shaftNoise(vec2f(surf.x*4.8+t*0.06,p.y*0.28));
-    let gate = smoothstep(-0.22,0.68,wave.w)*curtain;
-    let fade = exp(-depth*0.26) * smoothstep(-2.35,1.35,p.y) * smoothstep(0.04,0.72,depth);
+    let curtain = 0.28 + 0.72 * shaftNoise(vec2f(surf.x*5.8+t*0.06,p.y*0.22));
+    let gate = smoothstep(-0.14,0.62,wave.w)*curtain;
+    let fade = exp(-depth*0.27) * smoothstep(-2.45,1.30,p.y) * smoothstep(0.03,0.52,depth);
     let panel = shaftFootprint(p);
-    let beam = pow(beamPattern(surf,t),1.6) * (0.08 + 0.92*gate);
-    sum += (beam * (0.23 + 2.9*panel) + 0.067*panel) * fade * stride;
+    let beam = pow(beamPattern(surf,t),1.80) * (0.10 + 0.90*gate);
+    sum += (beam * (0.38 + 4.2*panel) + 0.042*panel) * fade * stride;
   }
-  let attenuation = mix(1.0,smoothstep(start,start+2.8,hit)*0.35,smoothstep(-1.35,1.35,end-limit));
-  let light = (1.0-exp(-sum*${optics.shaftSoftClamp})) * attenuation * ${optics.shaftRaymarchAlpha};
-  return vec4f(vec3f(0.18,0.72,1.0)*light,1.0);
+  let attenuation = mix(1.0,smoothstep(start,start+2.6,hit)*0.40,smoothstep(-1.35,1.35,end-limit));
+  // Output linear HDR volumetric scatter scaled for pre-ACES compositing.
+  let light = (1.0-exp(-sum*${optics.shaftSoftClamp})) * attenuation * ${(optics.shaftRaymarchAlpha * 0.48).toFixed(4)};
+  return vec4f(vec3f(0.40,0.84,1.05)*light,1.0);
 }`, [beam, waveCode])
 
 export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera) {
@@ -77,8 +93,9 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
   const source = texture(reef.texture)
   const viewZ = perspectiveDepthToViewZ(texture(depth).r, uniform(camera.near), uniform(camera.far))
   const time = uniform(0)
+  const shaftTargetSize = uniform(new Vector2(720, 450))
   const shafts = rtt(scatter(screenUV, viewZ, uniform(camera.position),
-    uniform(camera.projectionMatrixInverse), time), null, null, { depthBuffer: false })
+    uniform(camera.projectionMatrixInverse), time, shaftTargetSize), null, null, { depthBuffer: false })
   // A paused scene can still receive more than one redraw per frame.
   shafts.updateBeforeType = NodeUpdateType.RENDER
   let color = source.rgb
@@ -93,8 +110,14 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
     const corner = smoothstep(.003,.048,dot(dx,luma).mul(dot(dy,luma)))
     color = color.add(dx.add(dy).mul(corner.mul(.12)))
   }
-  const image = renderOutput(vec4(color,1),renderer.toneMapping,renderer.outputColorSpace)
-  const pipeline = new RenderPipeline(renderer,vec4(image.rgb.add(shafts.rgb),1))
+  const shaftTexel = vec2(1.25).div(shaftTargetSize)
+  const smoothShafts = shafts.sample(screenUV.add(vec2(shaftTexel.x, shaftTexel.y))).rgb
+    .add(shafts.sample(screenUV.add(vec2(shaftTexel.x.negate(), shaftTexel.y))).rgb)
+    .add(shafts.sample(screenUV.add(vec2(shaftTexel.x, shaftTexel.y.negate()))).rgb)
+    .add(shafts.sample(screenUV.add(vec2(shaftTexel.x.negate(), shaftTexel.y.negate()))).rgb)
+    .mul(0.25)
+  const image = renderOutput(vec4(color.add(smoothShafts), 1), renderer.toneMapping, renderer.outputColorSpace)
+  const pipeline = new RenderPipeline(renderer, vec4(image.rgb, 1))
   pipeline.outputColorTransform = false
   return {
     render(seconds: number) {
@@ -108,7 +131,9 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
         renderer.setRenderTarget(previous)
       }
       time.value = seconds
-      shafts.setResolutionScale(Math.min(.5,720/Math.max(1,size.x)))
+      const target = computeShaftTargetSize(size.x, size.y)
+      shaftTargetSize.value.set(target.width, target.height)
+      shafts.setResolutionScale(target.scale)
       pipeline.render()
     },
     getBufferSizes() {

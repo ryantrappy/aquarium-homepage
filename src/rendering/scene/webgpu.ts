@@ -1,10 +1,10 @@
 import { WATER_RADIANCE_CUBE_SIZE } from './water-radiance-probe'
-import { attribute } from 'three/tsl'
 import {
   CubeCamera, CubeRenderTarget, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
-  PlaneGeometry, PMREMGenerator, PointsNodeMaterial, WebGPURenderer,
+  PlaneGeometry, PMREMGenerator, WebGPURenderer,
   type BufferGeometry, type Object3D, type PerspectiveCamera, type PointsMaterial, type Scene,
 } from 'three/webgpu'
+import { createWebGPUParticleMaterial } from './webgpu-particles'
 import { buildAquariumEnvironmentScene, disposeEnvironmentScene } from './environment-map'
 import { getSurfaceInputs } from './surface-inputs'
 import { resolveReefFreshQuality } from './reef-fresh'
@@ -16,6 +16,8 @@ import { BLUE_TANG_FIN, BLUE_TANG_STROKE, prepareBlueTang } from './webgpu-blue-
 import { WEBGPU_FIXTURE } from './webgpu-fixture'
 import { createLedReflection } from './webgpu-led-reflection'
 import { createSurfaceLibrary } from './webgpu-surfaces'
+import { prepareWebGPUTerraceCoral } from './webgpu-terrace'
+import { registerWebGPUFishSpecies, tagWebGPUFishSpecies } from './webgpu-species-polish'
 import { enhanceWebGPUSandScatter } from './webgpu-sand'
 import { prepareWebGPUAnemone } from './webgpu-anemone'
 
@@ -66,6 +68,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
   return {
     renderer, dispose, fixture: WEBGPU_FIXTURE,
     prepareFish(id: string, model: Object3D) {
+      tagWebGPUFishSpecies(id, model)
       if (id === 'blue-tang') prepareBlueTang(model)
       if (id === 'yellow-tang') prepareYellowTang(model)
     },
@@ -99,11 +102,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
       geometry.setIndex(plane.index)
       for (const [key, attr] of Object.entries(plane.attributes)) geometry.setAttribute(key, attr)
       geometry.setAttribute('center', centers)
-      const material = new PointsNodeMaterial({
-        positionNode: attribute('center', 'vec3'),
-        map: style.map, color: style.color, size: style.size, opacity: style.opacity,
-        alphaTest: style.alphaTest, transparent: true, depthWrite: false, alphaToCoverage: false,
-      })
+      const material = createWebGPUParticleMaterial(style)
       const mesh = new Mesh(geometry, material)
       mesh.frustumCulled = false
       mesh.onBeforeRender = () => {
@@ -133,6 +132,8 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
     prepare(root: Object3D) {
       root.traverse(object => {
         enhanceWebGPUSandScatter(object)
+        prepareWebGPUTerraceCoral(object)
+        registerWebGPUFishSpecies(object)
         prepareWebGPUAnemone(object)
         if (!(object instanceof Mesh)) return
         for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
