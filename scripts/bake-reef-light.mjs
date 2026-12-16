@@ -1,5 +1,6 @@
 // Run from the repo root with Node and uv. Export actual Max placements, including
 // runtime terracing, without opening Blender or relying on a saved camera.
+// Use --webgpu for the native coral shapes. Both paths share the static masks.
 import { overviewMasks } from './reef-overview.mjs'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -22,6 +23,7 @@ async function readMesh(url) {
   return (await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '')).scene
 }
 
+const webgpu = process.argv.includes('--webgpu')
 const temp = mkdtempSync(join(tmpdir(), 'reef-probes-'))
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false }, optimizeDeps: { noDiscovery: true } })
 try {
@@ -32,11 +34,13 @@ try {
   for (const [id, url] of Object.entries(urls.corals)) coralSources.set(id, await readMesh(url))
   const { reefGroup, rubbleGroup } = assembleReefFreshScene({
     liverockSource: await readMesh(urls.liverock), rubbleSource: await readMesh(urls.rubble),
-    coralSources, narrow: false, caustics: createCaustics(8), paused: true, reducedMotion: false,
+    coralSources, webgpu, narrow: false, caustics: createCaustics(8), paused: true, reducedMotion: false,
   })
   const overview = await vite.ssrLoadModule('/src/rendering/scene/reef-overview.ts')
-  const masks = overviewMasks(reefGroup, overview)
-  writeFileSync('src/rendering/assets/reef-fresh/overview.json', JSON.stringify(masks, null, 2) + '\n')
+  const masks = JSON.stringify(overviewMasks(reefGroup, overview), null, 2) + '\n'
+  const maskPath = 'src/rendering/assets/reef-fresh/overview.json'
+  if (!webgpu) writeFileSync(maskPath, masks)
+  else if (masks !== readFileSync(maskPath, 'utf8')) throw new Error('Check the shared static reef masks before baking WebGPU')
   let offset = 0
   const positions = [], indices = []
   for (const group of [reefGroup, rubbleGroup]) {
@@ -57,7 +61,8 @@ try {
   }
   writeFileSync(join(temp, 'points'), Buffer.concat(positions))
   writeFileSync(join(temp, 'faces'), Buffer.concat(indices))
-  execFileSync('uv', ['run', 'scripts/trace-reef-light.py', temp], { stdio: 'inherit' })
+  const target = webgpu ? 'visibility-webgpu.bin' : 'visibility.bin'
+  execFileSync('uv', ['run', 'scripts/trace-reef-light.py', temp, join('src/rendering/assets/reef-fresh', target)], { stdio: 'inherit' })
 } finally {
   await vite.close()
   rmSync(temp, { recursive: true, force: true })

@@ -1,0 +1,181 @@
+import * as THREE from 'three'
+import { CoralSkin } from './coral-skin'
+
+type Disc = {
+  phase: number
+  foot: THREE.Vector3
+  mouth: THREE.Vector3
+  axis: THREE.Vector3
+  vertices: number[]
+}
+
+// Preserve pigment differences among colonies and among individual polyps.
+// The exported collar (w=.34) carries the skirt colour, while the .32 rings
+// contain the disc, its dark border and mouth. Sample the greenest ring.
+function pigments(source: THREE.BufferGeometry, disc: Disc) {
+  const motion = source.getAttribute('uv1'), color = source.getAttribute('color')
+  const skirt = new THREE.Color(0, 0, 0), face = new THREE.Color(0, 0, 0)
+  let samples = 0
+  for (const i of disc.vertices) {
+    if (motion.getX(i) > .33) {
+      skirt.r += color.getX(i)
+      skirt.g += color.getY(i)
+      skirt.b += color.getZ(i)
+      samples++
+    } else if (color.getY(i) > face.g) face.fromBufferAttribute(color, i)
+  }
+  if (samples > 0) skirt.multiplyScalar(1 / samples)
+  else skirt.copy(face)
+  // The Blender bake includes contact shadow. Restore pigment in the
+  // exposed fringe before applying the tank's own visibility and lights.
+  skirt.multiplyScalar(.81 / Math.max(.045, skirt.r, skirt.g, skirt.b))
+  face.multiplyScalar(.58 / Math.max(.09, face.r, face.g, face.b))
+  return { skirt, face }
+}
+
+// Column, flared shoulder, rolled rim, oral depression and raised mouth.
+// Each row gives radius, height in disc radii and amount of flutter.
+const BUTTON = [
+  [.90, 0, 0], [.64, 0, .12], [.77, -.28, .26], [.98, -.10, .31],
+  [1, .086, .32], [.88, .15, .32], [.70, .072, .32],
+  [.43, .002, .32], [.24, .028, .32], [.135, .135, .32],
+]
+
+export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[]) {
+  const skin = new CoralSkin()
+  const p = source.getAttribute('position')
+  const point = new THREE.Vector3(), radial = new THREE.Vector3(), side = new THREE.Vector3()
+  const center = new THREE.Vector3(), cross = new THREE.Vector3(), tangent = new THREE.Vector3()
+  const pigment = new THREE.Color()
+  const crowns = discs.map(disc => {
+    const { foot, mouth, axis, phase } = disc
+    const normal = axis.clone().lerp(new THREE.Vector3(.17 * Math.cos(phase * 46), .36, .93), .37).normalize()
+    const reach = mouth.distanceTo(foot)
+    const head = foot.clone().addScaledVector(axis, .71 * reach).addScaledVector(normal, .32 * reach)
+    let width = 0
+    for (const i of disc.vertices) width = Math.max(width, point.fromBufferAttribute(p, i).distanceToSquared(mouth))
+    const radius = THREE.MathUtils.clamp(Math.sqrt(width), .013, .024)
+    return { disc, head, normal, radius, bud: false, colors: pigments(source, disc) }
+  })
+
+  // Ease close neighbours apart in their common tangent plane. Preserve the
+  // original buried feet, including the colonies cloned onto vertical rock.
+  for (let step = 0; step < 3; step++) {
+    for (const [i, a] of crowns.entries()) {
+      for (let j = 0; j < i; j++) {
+        const b = crowns[j]
+        const gap = a.head.distanceTo(b.head)
+        const target = (a.radius + b.radius) * .97
+        if (gap >= target) continue
+        radial.subVectors(a.head, b.head).projectOnPlane(a.normal).normalize()
+        a.head.addScaledVector(radial, (target - gap) * .32)
+        b.head.addScaledVector(radial, (target - gap) * -.32)
+      }
+    }
+  }
+
+  // On the outside of a colony a younger, smaller polyp can grow
+  // sideways from the same stolon. Fill free space below exposed lips.
+  for (const parent of crowns.slice()) {
+    if (parent.head.z < -.01) continue
+    const { disc, colors } = parent
+    const radius = parent.radius * (.63 + .14 * Math.sin(disc.phase * 25))
+    const normal = new THREE.Vector3(.28 * Math.cos(disc.phase * 41), -.31, .87)
+      .lerp(parent.normal, .31).normalize()
+    for (const side of [-1, 1, 0]) {
+      radial.set(.69 * side + .22 * Math.sin(disc.phase * 64), -.93, side === 0 ? .92 : .57).normalize()
+      const head = parent.head.clone().addScaledVector(radial, parent.radius * (side === 0 ? 3.0 : 1.84))
+      if (head.y < -.023 || crowns.some(c => head.distanceToSquared(c.head) < (.94 * (radius + c.radius)) ** 2)) continue
+      crowns.push({ disc, head, normal, radius, bud: true, colors })
+    }
+  }
+
+  for (const { disc, head, normal, radius, bud, colors } of crowns) {
+    const sides = bud ? 11 : 16
+    const phase = bud ? (disc.phase + .47 + .22 * Math.sin(head.x * 39)) % 1 : disc.phase
+    const foot = disc.foot
+    const { skirt, face } = colors
+    const turn = phase * Math.PI * 2
+    const closed = .5 + .5 * Math.cos(turn * 4)
+    const r = radius * (1.10 - closed * .20)
+    const u = new THREE.Vector3(1, 0, 0).cross(normal).normalize()
+    const v = new THREE.Vector3().crossVectors(normal, u)
+    function direction(a: number) {
+      radial.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a))
+      side.crossVectors(normal, radial)
+    }
+    function fold(a: number) {
+      return .052 * Math.sin(3 * a + turn) + .031 * Math.sin(7 * a - 2 * turn)
+    }
+    // At all eleven mounts the local origin is embedded in live rock.
+    // Grow a flared, overlapping basal mat into that common attachment.
+    // The compressed exports share it even on steep faces of the arch.
+    for (const [fraction, drop, size] of [[.06, -.006, .33], [.81, -.021, .89]]) {
+      center.copy(foot).multiplyScalar(fraction)
+      center.y += drop
+      for (let k = 0; k < sides; k++) {
+        const angle = k * Math.PI * 2 / sides
+        direction(angle)
+        point.copy(center).addScaledVector(radial, r * size * (1 + fold(angle)))
+        skin.point(point, Math.cos(angle), Math.sin(angle), 0, phase, skirt)
+      }
+      if (fraction > .1) skin.join(sides)
+    }
+    for (const [row, [width, h, weight]] of BUTTON.entries()) {
+      if (row < 2) center.lerpVectors(foot, head, row * .53)
+      else center.copy(head).addScaledVector(normal, (h + .24 * closed * width ** 3) * r)
+      pigment.copy(skirt).lerp(face, THREE.MathUtils.smoothstep(1 - width, .02, .28))
+      for (let k = 0; k < sides; k++) {
+        const angle = k * Math.PI * 2 / sides
+        direction(angle)
+        const wave = fold(angle) * width * width
+        point.copy(center).addScaledVector(radial, r * width * (1 + wave))
+        if (row >= 2) point.addScaledVector(normal, r * wave)
+        skin.point(point, width * Math.cos(angle), width * Math.sin(angle), weight, phase, pigment)
+      }
+      skin.join(sides)
+    }
+    point.copy(head).addScaledVector(normal, .071 * r)
+    skin.point(point, 0, 0, .32, phase, face)
+    skin.close(sides)
+
+    // Short water-filled lashes grow out of the collar in two staggered
+    // rows. Each follows its parent and gains a little independent tip lag.
+    const lashes = (bud ? 18 : 29) + Math.floor(phase * 5)
+    for (let i = 0; i < lashes; i++) {
+      const angle = turn + i * Math.PI * 2 / lashes
+      direction(angle)
+      const w = fold(angle), offset = Math.cos(i * 4.6 + turn)
+      const lift = .46 + .23 * closed + .17 * Math.sin(i * 3.17 + turn)
+      const length = .266 + .117 * offset - .135 * closed
+      const base = .91 * (1 + w)
+      const seed = (phase + (i / lashes) * .29) % 1
+      const facets = bud ? 3 : 4
+      function lash(t: number, width: number) {
+        center.copy(head).addScaledVector(radial, r * (base + length * t - .08 * t * t))
+          .addScaledVector(normal, r * (.24 * closed + w + lift * t * t))
+          .addScaledVector(side, .071 * r * offset * t)
+        if (width === 0) {
+          skin.point(center, 1, 1, 1, seed, skirt)
+          skin.close(facets)
+          return
+        }
+        tangent.copy(radial).multiplyScalar(length - .16 * t).addScaledVector(normal, 2 * lift * t).normalize()
+        cross.crossVectors(tangent, side)
+        for (let k = 0; k < facets; k++) {
+          const a = k * Math.PI * 2 / facets
+          point.copy(center).addScaledVector(side, Math.cos(a) * width * r)
+            .addScaledVector(cross, Math.sin(a) * width * r)
+          // The root rides the disc exactly. Only the outer ring gains
+          // a separate phase, so the fringe stays attached in a surge.
+          skin.point(point, 1, 1, .32 + .68 * t, t === 0 ? phase : seed, skirt)
+        }
+        if (t > 0) skin.join(facets)
+      }
+      lash(0, .117)
+      lash(.87, .096)
+      lash(1, 0)
+    }
+  }
+  return skin.geometry()
+}

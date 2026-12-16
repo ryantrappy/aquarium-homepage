@@ -10,6 +10,7 @@ export type SurfaceInputs = {
   fish?: FishFlexUniforms
   grade?: ReefFreshGradingOptions
   hammer?: boolean
+  tissue?: 'torch' | 'bubble' | 'plate' | 'cushion' | 'zoanthid' | 'acan'
   coralMask?: CoralFlowUniforms
   sway?: Record<'uReefFreshTime' | 'uReefFreshAmp' | 'uReefFreshSpeed' | 'uReefFreshFreq' |
     'uReefFreshVertRatio' | 'uReefFreshFlexPow' | 'uReefFreshMode', Scalar>

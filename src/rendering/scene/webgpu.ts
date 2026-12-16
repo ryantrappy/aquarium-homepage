@@ -34,6 +34,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
   })
   const target = new CubeRenderTarget(WATER_RADIANCE_CUBE_SIZE)
   const led = createLedReflection()
+  let surfaces: ReturnType<typeof createSurfaceLibrary> | undefined
   let lighting: ReturnType<typeof createWebGPULighting> | undefined
   let disposed = false
   let failed = false
@@ -48,6 +49,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
   const dispose = () => {
     if (disposed) return
     disposed = true
+    surfaces?.dispose()
     lighting?.dispose()
     led.dispose()
     target.dispose()
@@ -65,7 +67,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
     throw error
   }
 
-  const surfaces = createSurfaceLibrary(renderer, target.texture, led)
+  surfaces = createSurfaceLibrary(renderer, target.texture, led)
   return {
     renderer, dispose, fixture: WEBGPU_FIXTURE,
     prepareFish(id: string, model: Object3D) {
@@ -140,7 +142,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
         if (!(object instanceof Mesh)) return
         for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
           const inputs = getSurfaceInputs(material)
-          if (inputs) surfaces.bind(material, inputs)
+          if (inputs) surfaces?.bind(material, inputs)
         }
       })
     },

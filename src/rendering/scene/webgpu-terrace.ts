@@ -1,11 +1,13 @@
 import {
   Mesh,
+  type DataTexture,
   type Material,
   type MeshStandardNodeMaterial,
   type Node,
   type Object3D,
 } from 'three/webgpu'
-import { color as rgb, float, mix, positionGeometry, smoothstep, vec3, vertexColor } from 'three/tsl'
+import { color as rgb, float, mix, smoothstep, vec3, vertexColor } from 'three/tsl'
+import { corallites, reliefNormal } from './webgpu-corallites'
 import type { CoralFlowUniforms } from './coral-material'
 
 export type TerraceColonyId =
@@ -60,6 +62,7 @@ export function getWebGPUTerraceColonyId(material?: Material): TerraceColonyId |
 export function shadeWebGPUTerraceCoral(
   node: MeshStandardNodeMaterial,
   u: CoralFlowUniforms,
+  map: DataTexture,
   baseColor: Node<'vec3'>,
   up: Node<'float'>,
   rim: Node<'float'>,
@@ -71,48 +74,66 @@ export function shadeWebGPUTerraceCoral(
   const sun = smoothstep(-0.22, 0.58, up)
   const sunGate = sun.mul(0.84).add(0.16)
 
-  let color = baseColor
+  const scroll = colonyId === 'reef-turbinaria-honeycomb'
+  const cane = colonyId === 'reef-caulastraea-mint'
+  const detail = corallites(map, scroll ? .0087 : cane ? .008 : .013)
+  const mottling = detail.b.mul(.61).add(.71)
+  node.normalNode = reliefNormal(detail.a.mul(scroll ? .0024 : cane ? .0019 : .0042))
+  let color = baseColor.mul(mottling)
   let contact = mask.a.pow(1.35).mul(0.80).add(0.20)
   let sssStrength = u.uSubsurfaceStrength.value
   let glowStrength = u.uFluorescenceStrength.value * u.uActinicLevel.value
 
-  if (colonyId === 'reef-turbinaria-honeycomb') {
-    // Deepen shaded scroll undersides and keep sunlit golden plates grounded with neighboring limestone.
-    color = color.mul(sun.mul(0.36).add(0.64)).mul(vec3(0.92, 0.90, 0.86))
+  let scattering: Node<'float'> = float(.15)
+  if (scroll) {
+    // The frilly golden polyps on Turbinaria face up out of the scroll.
+    // The underside and the growing margin stay free of them.
+    const exposed = smoothstep(.024, .064, tip)
+    const open = smoothstep(.08, .94, mask.r)
+    const olive = vec3(.31, .14, .023).mul(detail.b.mul(.93).add(.51))
+    color = mix(color, olive, exposed.mul(.52))
+    color = color.mul(sun.mul(.27).add(.72)).mul(vec3(.94, .92, .57))
+    const floret = mix(vec3(.58, .342, .049), vec3(.88, .723, .318), mask.b)
+    color = mix(color, floret.mul(detail.b.mul(.52).add(.79)), open)
+    scattering = open.mul(.51).add(.21)
     contact = mask.a.pow(1.55).mul(0.86).add(0.14)
     node.roughnessNode = mix(float(0.66), float(0.46), tip)
     sssStrength *= 0.68
     glowStrength *= 0.65
-  } else if (colonyId === 'reef-caulastraea-mint') {
-    // Break identical stamped heads with organic per-head seafoam/pistachio/aqua variation & soft mouth fill.
-    const p = positionGeometry
-    const headVar = p.x.mul(16.0).add(p.z.mul(13.0).sin().mul(1.7)).sin().mul(0.5).add(0.5)
-    const headShift = p.y.mul(19.0).sub(p.x.mul(11.0)).cos().mul(0.5).add(0.5)
-    const seafoam = vec3(0.84, 1.05, 0.92)
-    const pistachio = vec3(0.96, 1.06, 0.72)
-    const aqua = vec3(0.72, 0.96, 1.08)
-    const tint = mix(mix(seafoam, pistachio, headVar), aqua, headShift.mul(0.45))
-    // Soften stark black oral mouths into dark fleshy teal-olive tissue.
-    color = color.mul(tint).max(vec3(0.025, 0.068, 0.062)).mul(sun.mul(0.24).add(0.76))
-    node.roughnessNode = mix(float(0.56), float(0.28), tip.mul(0.7).add(headVar.mul(0.3)))
+  } else if (cane) {
+    // The supplied growth mask is v cubed along each head. Blue stores a
+    // per-head seed, so its colour stays consistent around the entire cup.
+    const variation = mask.b
+    const shoulder = smoothstep(.048, .23, tip)
+    const oral = smoothstep(.45, .70, tip)
+    const mouth = smoothstep(.63, .82, tip).mul(smoothstep(.85, .981, tip).oneMinus())
+    const mint = mix(vec3(.032, .26, .14), vec3(.27, .38, .093), variation)
+    color = color.mul(vec3(.82, .89, .76)).mul(.73).add(mint.mul(shoulder).mul(.69))
+    color = mix(color, vec3(.057, .18, .107).mul(mottling), oral.mul(.86))
+    color = color.add(mix(vec3(.29, .62, .21), vec3(.78, .68, .16), variation).mul(mouth))
+    scattering = shoulder.mul(.22).add(mouth.mul(.44)).add(.11)
+    node.roughnessNode = mix(float(.58), float(.40), shoulder)
     sssStrength *= 1.35
   } else if (colonyId === 'reef-echinophyllia-lagoon') {
     // Calm loud procedural blue/orange leopard contrast and anchor basal chalice foot into rock shadow.
     const luma = color.r.mul(0.2126).add(color.g.mul(0.7152)).add(color.b.mul(0.0722))
     color = mix(vec3(luma), color, 0.70).mul(vec3(0.86, 0.92, 0.94)).mul(sun.mul(0.32).add(0.68))
+    color = color.mul(detail.g.mul(-.34).add(1)).add(vec3(.045, .12, .103).mul(detail.r))
     contact = mask.a.pow(1.65).mul(0.88).add(0.12)
     node.roughnessNode = mix(float(0.58), float(0.36), tip)
     sssStrength *= 0.85
     glowStrength *= 0.72
   } else {
     // Default terrace (e.g. reef-acropora-citrine): sun-gate cleanly so shaded branches integrate naturally.
-    color = color.mul(sun.mul(0.24).add(0.76))
+    color = color.mul(sun.mul(.24).add(.76)).mul(detail.g.mul(-.54).add(1))
+      .add(vec3(.35, .38, .087).mul(detail.r))
+    node.roughnessNode = mix(float(.65), float(.48), detail.r)
   }
 
   const transmission = rim.pow(1.9).mul(sssStrength).mul(tip.mul(0.55).add(0.45)).mul(sunGate)
   const glow = tip.pow(1.35).mul(rim.mul(0.60).add(0.40)).mul(glowStrength).mul(sunGate)
   const nextEmission = emission.add(
-    color.mul(transmission).add(rgb(u.uFluorescenceTint.value).mul(glow)).mul(contact),
+    color.mul(transmission.add(scattering)).add(rgb(u.uFluorescenceTint.value).mul(glow)).mul(contact),
   )
   node.aoNode = contact
 

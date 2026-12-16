@@ -39,6 +39,6 @@ for i in range(36):
     light += np.clip(distances[:, None] / [.10, 1.3, .65], 0, 1) * w
 values = np.rint(255 * light / weights).astype('u1')
 print('Visibility percentiles', np.percentile(values, [1, 20, 90], axis=0))
-out = Path('src/rendering/assets/reef-fresh/visibility.bin')
+out = Path(sys.argv[2])
 out.write_bytes(gzip.compress(values.tobytes(), mtime=0))
 print(out, out.stat().st_size)

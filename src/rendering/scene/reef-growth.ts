@@ -119,7 +119,7 @@ function branchDirections(source: THREE.BufferGeometry, height: number) {
 
 // Lean the crowns away from the arch and vary extension across the canopy.
 // The basal fifth stays fixed at its authored attachment.
-export function shapeBranchCrown(source: THREE.BufferGeometry, side: number, height: number) {
+export function shapeBranchCrown(source: THREE.BufferGeometry, side: number, height: number, webgpu = false) {
   const geometry = source.clone()
   const p = geometry.getAttribute('position')
   const direction = branchDirections(source, height)
@@ -141,11 +141,25 @@ export function shapeBranchCrown(source: THREE.BufferGeometry, side: number, hei
       // Pick out raised cup rims where normals turn away from the stem.
       n.fromBufferAttribute(normal, i)
       const rim = THREE.MathUtils.smoothstep(1 - n.dot(outward.normalize()), 0.18, 0.83)
-      const lift = rim * (0.32 + 0.47 * top) * (0.72 + 0.28 * n.y)
+      // Pale calcifying corallite lips catch the actinic light. Use the
+      // original normals before their seams are softened by the new crown.
+      const lift = webgpu
+        ? rim * (.48 + .96 * top) * (.80 + .20 * n.y)
+        : rim * (0.32 + 0.47 * top) * (0.72 + 0.28 * n.y)
       color.setXYZ(i, color.getX(i) + lift * 0.39, color.getY(i) + lift * 0.34, color.getZ(i) + lift * 0.29)
     }
   }
   geometry.computeVertexNormals()
+  if (webgpu) {
+    // Colour seams split adjacent faces of each very small cup. The
+    // original shading normals still describe their shared rounded lip.
+    const bent = geometry.getAttribute('normal')
+    const original = new THREE.Vector3()
+    for (let i = 0; i < bent.count; i++) {
+      n.fromBufferAttribute(bent, i).lerp(original.fromBufferAttribute(normal, i), .72).normalize()
+      bent.setXYZ(i, n.x, n.y, n.z)
+    }
+  }
   geometry.computeBoundingBox()
   geometry.computeBoundingSphere()
   return geometry

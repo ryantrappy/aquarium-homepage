@@ -1,6 +1,9 @@
-import { setSurfaceInputs } from './surface-inputs'
+import { setSurfaceInputs, type SurfaceInputs } from './surface-inputs'
 import { expandZoanthids } from './zoanthids'
 import { hammerMaterial, hammerTissue } from './hammer-coral'
+import { inflateAcan } from './acan-tissue'
+import { extendScrollPolyps } from './scroll-polyps'
+import { growTentacles } from './reef-tentacles'
 import { layerMontipora, polypPlacements, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { installOverviewIndex, type OverviewFaces } from './reef-overview'
 import { applyReefVisibility } from './reef-visibility'
@@ -495,8 +498,8 @@ export type ReefFreshGradingOptions = Readonly<{
   branchHeight?: number
 }>
 
-function coralGradingProfile(entry: ReefFreshCoralManifestEntry): ReefFreshGradingOptions {
-  if (entry.id.includes('_acropora_')) {
+function coralGradingProfile(entry: ReefFreshCoralManifestEntry, webgpu?: boolean): ReefFreshGradingOptions {
+  if (entry.id.includes('_acropora_') || (webgpu && entry.id.includes('_smallbranching_'))) {
     return { kind: 'coral', fluorescence: 0.24, subsurfaceRim: 0.18, branchHeight: entry.dimensions_three[1] }
   }
   switch (entry.motion.type) {
@@ -772,39 +775,46 @@ export function assembleReefFreshScene(options: {
 
     coralClone.root.traverse(node => {
       if (!(node instanceof THREE.Mesh)) return
-      if (motion.type === 'zoa_flutter') {
-        const expanded = expandZoanthids(node.geometry)
-        if (expanded) {
-          node.geometry = expanded
-          ownedGeometry.push(expanded)
-        }
-      }
+      // Shape only the mounted copy. Bounds, motion, the light bake and
+      // disposal must all see the same surface, including at reduced LOD.
+      let tissue: SurfaceInputs['tissue']
       let tissueMotion = motion
-      if (entry.id === 'coral_05_hammer_lps_leftfront') {
-        const grown = hammerTissue(node.geometry, options.webgpu)
+      let grown: THREE.BufferGeometry | undefined
+      const sourceGeometry = node.geometry
+      if (motion.type === 'zoa_flutter') {
+        const native = options.webgpu && sourceGeometry.hasAttribute('color')
+        grown = expandZoanthids(sourceGeometry, native)
+        if (native && grown) tissue = 'zoanthid'
+      } else if (options.webgpu && entry.id === 'coral_06_acanthastrea_cluster') {
+        grown = inflateAcan(sourceGeometry)
+        if (grown) tissue = 'acan'
+      } else if (options.webgpu && entry.id === 'reef-turbinaria-honeycomb') {
+        grown = extendScrollPolyps(sourceGeometry)
+      } else if (entry.id === 'coral_05_hammer_lps_leftfront') {
+        grown = hammerTissue(sourceGeometry, options.webgpu)
         if (grown) {
-          node.geometry = grown
-          ownedGeometry.push(grown)
           // The old cup UV atlas does not describe individual tentacles.
-          const tissue = hammerMaterial()
+          node.material = hammerMaterial()
+          ownedMaterials.push(node.material)
           // Sway each thin fold together. Normal displacement would push
           // opposite sides of the membrane through one another.
           tissueMotion = { ...motion, type: 'tentacle_sway', amplitude_m: options.webgpu ? .010 : .006, speed: .86 }
-          node.material = tissue
-          ownedMaterials.push(tissue)
         }
+      } else if (entry.id === 'coral_03_montipora_plate_left') {
+        grown = layerMontipora(sourceGeometry)
+        if (options.webgpu) tissue = 'plate'
+      } else if ('dimensions_three' in entry && entry.id.includes('_acropora_')) {
+        grown = shapeBranchCrown(sourceGeometry, Math.sign(px), entry.dimensions_three[1], options.webgpu)
+      } else if (motion.type === 'tentacle_sway' && sourceGeometry.hasAttribute('uv1')) {
+        if (options.webgpu && (torch || isHostAnemone)) grown = growTentacles(sourceGeometry, torch)
+        if (grown) tissue = torch ? 'torch' : 'bubble'
+        else grown = shapeTentacles(sourceGeometry, torch)
+      } else if (options.webgpu && motion.type === 'polyp_shimmer') {
+        tissue = 'cushion'
       }
-      if (entry.id === 'coral_03_montipora_plate_left') {
-        node.geometry = layerMontipora(node.geometry)
-        ownedGeometry.push(node.geometry)
-      }
-      if ('dimensions_three' in entry && entry.id.includes('_acropora_')) {
-        node.geometry = shapeBranchCrown(node.geometry, Math.sign(px), entry.dimensions_three[1])
-        ownedGeometry.push(node.geometry)
-      }
-      if (motion.type === 'tentacle_sway' && node.geometry.hasAttribute('uv1')) {
-        node.geometry = shapeTentacles(node.geometry, torch)
-        ownedGeometry.push(node.geometry)
+      if (grown) {
+        node.geometry = grown
+        ownedGeometry.push(grown)
       }
       node.castShadow = isTallShadowCaster
       node.receiveShadow = true
@@ -840,7 +850,11 @@ export function assembleReefFreshScene(options: {
             ownedMaterials.push(depthMaterial)
             node.customDepthMaterial = depthMaterial
           } else {
-            applyReefFreshVisualGrading(mat, coralGradingProfile(entry))
+            applyReefFreshVisualGrading(mat, coralGradingProfile(entry, options.webgpu))
+            if (tissue) setSurfaceInputs(mat, { tissue })
+            if (tissue === 'acan') mat.normalScale.multiplyScalar(.31)
+            if (tissue === 'zoanthid' || tissue === 'torch' || tissue === 'bubble') mat.side = THREE.FrontSide
+            if (tissue === 'torch' || tissue === 'bubble') mat.vertexColors = false
           }
           applyCaustics(mat, caustics, { maxAdd: 0.44, darkening: 0.14 })
         }

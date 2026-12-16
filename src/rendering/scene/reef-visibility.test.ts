@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { gzipSync } from 'node:zlib'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import * as THREE from 'three'
 import { afterEach, expect, it, vi } from 'vitest'
 import { applyCaustics, createCaustics } from './caustics'
@@ -39,18 +39,18 @@ it('keeps live lighting available if the bake is missing or incomplete', async (
 })
 
 it('preserves the visibility channels while packing four-byte texels for WebGPU', async () => {
-  const asset = readFileSync('src/rendering/assets/reef-fresh/visibility.bin')
-  vi.stubGlobal('fetch', async () => new Response(asset))
-  const source = (await loadReefVisibility())!
+  const asset = readFileSync('src/rendering/assets/reef-fresh/visibility-webgpu.bin')
+  const fetch = vi.fn(async (_url: URL) => new Response(asset))
+  vi.stubGlobal('fetch', fetch)
   const native = (await loadReefVisibility(true))!
+  expect(fetch.mock.calls[0][0].pathname).toMatch(/\/visibility-webgpu\.bin$/)
   expect(native.format).toBe(THREE.RGBAFormat)
   const rgba = native.image.data as Uint8Array
-  const rgb = source.image.data as Uint8Array
+  const rgb = new Uint8Array(gunzipSync(asset))
   expect(rgba.length).toBe(160 * 80 * 64 * 4)
   for (const i of [0, 161, 360513, 160 * 80 * 64 - 1]) {
     expect(rgba.slice(i*4, i*4 + 3)).toEqual(rgb.slice(i*3, i*3 + 3))
     expect(rgba[i*4+3]).toBe(255)
   }
   native.dispose()
-  source.dispose()
 })

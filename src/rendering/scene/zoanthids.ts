@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { growZoanthids } from './zoanthid-crowns'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // The supplied polyp has one stalk, an oral disc and 26 independently
@@ -6,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 // distant polyps can share a phase. Keep a spatial check within each bin.
 type Group = { phase: number; first: THREE.Vector3; vertices: number[] }
 
-export function expandZoanthids(source: THREE.BufferGeometry): THREE.BufferGeometry | undefined {
+export function expandZoanthids(source: THREE.BufferGeometry, webgpu = false): THREE.BufferGeometry | undefined {
   const uv = source.getAttribute('uv1')
   const p = source.getAttribute('position')
   const index = source.index
@@ -48,6 +49,7 @@ export function expandZoanthids(source: THREE.BufferGeometry): THREE.BufferGeome
     return { mouth, foot, axis, root, phase: disc.phase, vertices: disc.vertices }
   }).filter(item => item !== undefined)
   if (!polyps.length) return
+  if (webgpu && source.hasAttribute('color')) return growZoanthids(source, polyps)
   for (const group of [...groups(0.05, 0.30, 0.046), ...groups(0.36, 1.01, 0.023)]) {
     let best = Infinity
     let owner = polyps[0]

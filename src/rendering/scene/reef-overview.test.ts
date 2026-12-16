@@ -109,7 +109,7 @@ describe('Max overview index', () => {
   })
 })
 
-it('matches every checked-in mask to its Max GLB and assembled world transform', async () => {
+it.each([true, false])('matches each Max mask and assembled world transform (WebGPU %s)', async webgpu => {
   const loader = new GLTFLoader().register(parser => ({
     name: 'overview-test-skip-images',
     loadMaterial: async (index: number) => new THREE.MeshStandardMaterial({
@@ -123,7 +123,7 @@ it('matches every checked-in mask to its Max GLB and assembled world transform',
     sources.set(id, (await loader.parseAsync(Uint8Array.from(bytes).buffer, '')).scene)
   }
   const assembly = assembleReefFreshScene({
-    liverockSource: new THREE.Group(), coralSources: sources, overviewFaces: masks,
+    liverockSource: new THREE.Group(), coralSources: sources, overviewFaces: masks, webgpu,
     narrow: false, caustics: createCaustics(8), paused: false, reducedMotion: false,
   })
   const { camera, renderer, scene } = fixture()

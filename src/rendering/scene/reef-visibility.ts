@@ -2,12 +2,14 @@ import { setSurfaceInputs } from './surface-inputs'
 import * as THREE from 'three'
 import type { ReefFreshLayoutTransform } from './reef-fresh'
 
-// Regenerate after changing the assembled geometry with node scripts/bake-reef-light.mjs.
+// Regenerate with node scripts/bake-reef-light.mjs (add --webgpu for the native colonies).
 // The grid uses reef coordinates, so reduced meshes and narrow layouts can share it.
 export async function loadReefVisibility(webgpu = false): Promise<THREE.Data3DTexture | undefined> {
   if (typeof DecompressionStream === 'undefined') return
   try {
-    const response = await fetch(new URL('../assets/reef-fresh/visibility.bin', import.meta.url))
+    const response = await fetch(webgpu
+      ? new URL('../assets/reef-fresh/visibility-webgpu.bin', import.meta.url)
+      : new URL('../assets/reef-fresh/visibility.bin', import.meta.url))
     if (!response.ok || !response.body) return
     const decoded = response.body.pipeThrough(new DecompressionStream('gzip'))
     const bytes = new Uint8Array(await new Response(decoded).arrayBuffer())
