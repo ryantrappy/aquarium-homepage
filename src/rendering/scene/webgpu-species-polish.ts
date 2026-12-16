@@ -97,27 +97,41 @@ export function applyWebGPUSpeciesPolish(
         emission: emission.add(vec3(0.45, 0.34, 0.05).mul(rim.mul(0.5).add(0.5))),
       }
     }
-    // Snowflake Moray (Echidna nebulosa): warm creamy-ivory wet skin with crisp charcoal-brown
-    // dendritic snowflake rosettes and golden-ochre speckles scaled to the [0.15 x 0.21 x 2.0] body mesh.
+    // Snowflake Moray (Echidna nebulosa) uses a single authored material (`Mat_SnowflakeMorayEel`)
+    // without body-flex (`inputs.fish` is undefined). Preserve the authored pink inner mouth and
+    // bright yellow iris while sharpening crisp charcoal snowflake rosettes and golden-ochre cores
+    // across warm creamy-ivory wet skin.
     const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
-    const ang = p.x.mul(52.0)
-    const vert = p.y.mul(44.0)
-    const len = p.z.mul(22.0)
+    const mouthMask = smoothstep(0.06, 0.18, baseColor.r.sub(baseColor.g))
+    const irisMask = smoothstep(0.12, 0.30, baseColor.r.min(baseColor.g).sub(baseColor.b))
+    const skinMask = mouthMask.oneMinus().mul(irisMask.oneMinus())
+
+    const ang = p.x.mul(54.0)
+    const vert = p.y.mul(46.0)
+    const len = p.z.mul(24.0)
     const primary = len.add(vert.sin().mul(1.7)).add(ang.cos().mul(1.4)).sin()
       .mul(vert.sub(ang.mul(0.8)).cos())
-    const dendrite = p.z.mul(48.0).sin().mul(p.x.mul(95.0).cos()).mul(p.y.mul(82.0).sin())
-    const field = primary.mul(0.55).add(0.45).add(dendrite.mul(0.28))
-    const rosette = smoothstep(0.38, 0.68, field)
-    const goldSpeck = smoothstep(0.72, 0.90, field)
-    const creamySkin = baseColor.pow(vec3(1.16)).mul(vec3(1.02, 0.93, 0.74))
-    const darkBlotch = vec3(0.045, 0.040, 0.038)
-    const goldCenter = vec3(0.92, 0.70, 0.20)
-    const spotted = mix(creamySkin, darkBlotch, rosette.mul(smoothstep(0.12, 0.55, luma)).mul(0.84))
-    const color = mix(spotted, goldCenter, goldSpeck.mul(0.42))
-      .mul(sun.mul(0.22).add(0.78))
-    node.roughnessNode = float(0.20)
-    const wetSheen = vec3(0.62, 0.70, 0.68).mul(rim.pow(2.6)).mul(sun.mul(0.55).add(0.45)).mul(0.16)
-    return { color, emission: emission.add(wetSheen) }
+    const dendrite = p.z.mul(52.0).sin().mul(p.x.mul(96.0).cos()).mul(p.y.mul(84.0).sin())
+    const field = primary.mul(0.55).add(0.45).add(dendrite.mul(0.26))
+    const rosette = smoothstep(0.56, 0.78, field)
+    const goldSpeck = smoothstep(0.79, 0.93, field)
+
+    const creamySkin = baseColor.pow(vec3(1.12)).mul(vec3(1.06, 0.99, 0.84))
+    const darkBlotch = vec3(0.025, 0.024, 0.028)
+    const goldCenter = vec3(0.96, 0.74, 0.18)
+    const spotted = mix(creamySkin, darkBlotch, rosette.mul(smoothstep(0.16, 0.52, luma)).mul(0.86))
+    const skinColor = mix(spotted, goldCenter, goldSpeck.mul(0.55))
+
+    const mouthColor = baseColor.mul(vec3(1.04, 0.88, 0.86))
+    const irisColor = mix(baseColor, vec3(1.0, 0.82, 0.16), 0.55)
+    let color = mix(baseColor, skinColor, skinMask)
+    color = mix(color, mouthColor, mouthMask)
+    color = mix(color, irisColor, irisMask).mul(sun.mul(0.20).add(0.80))
+
+    node.roughnessNode = mix(float(0.18), float(0.06), irisMask)
+    const wetSheen = vec3(0.68, 0.76, 0.74).mul(rim.pow(2.5)).mul(sun.mul(0.55).add(0.45)).mul(skinMask).mul(0.18)
+    const irisGlow = vec3(0.58, 0.44, 0.06).mul(irisMask).mul(0.55)
+    return { color, emission: emission.add(wetSheen).add(irisGlow) }
   }
 
   if (species === 'yellow-watchman-goby') {

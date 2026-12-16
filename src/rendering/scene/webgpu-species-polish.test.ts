@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { Mesh, MeshStandardMaterial, MeshStandardNodeMaterial, Object3D, BoxGeometry } from 'three/webgpu'
+import {
+  BoxGeometry,
+  CubeTexture,
+  DataTexture,
+  Mesh,
+  MeshStandardMaterial,
+  MeshStandardNodeMaterial,
+  Object3D,
+  type WebGPURenderer,
+} from 'three/webgpu'
 import { float, vec3 } from 'three/tsl'
 import {
   POLISHED_FISH_SPECIES,
@@ -9,11 +18,14 @@ import {
   registerWebGPUFishSpecies,
   tagWebGPUFishSpecies,
 } from './webgpu-species-polish'
+import { createCaustics, applyCaustics } from './caustics'
+import { getSurfaceInputs } from './surface-inputs'
+import { createSurfaceLibrary } from './webgpu-surfaces'
 
 describe('webgpu-species-polish (AQ-70.10.1)', () => {
   it('tags template meshes and registers cloned materials for polished species only', () => {
     const root = new Object3D()
-    const mat = new MeshStandardMaterial()
+    const mat = new MeshStandardMaterial({ name: 'Mat_SnowflakeMorayEel' })
     const mesh = new Mesh(new BoxGeometry(0.2, 0.2, 0.2), mat)
     root.add(mesh)
 
@@ -30,6 +42,35 @@ describe('webgpu-species-polish (AQ-70.10.1)', () => {
     tagWebGPUFishSpecies('blue-green-chromis', untouchedRoot)
     registerWebGPUFishSpecies(untouchedMesh)
     expect(getWebGPUFishSpecies(untouchedMat)).toBeUndefined()
+  })
+
+  it('reaches applyWebGPUSpeciesPolish for cave-resident Snowflake Moray Eel even without inputs.fish', () => {
+    const root = new Object3D()
+    const morayMat = new MeshStandardMaterial({ name: 'Mat_SnowflakeMorayEel' })
+    const morayMesh = new Mesh(new BoxGeometry(0.15, 0.21, 2.0), morayMat)
+    root.add(morayMesh)
+
+    tagWebGPUFishSpecies('snowflake-moray-eel', root)
+    registerWebGPUFishSpecies(morayMesh)
+
+    const renderer = {
+      library: { fromMaterial: () => new MeshStandardNodeMaterial() },
+    } as unknown as WebGPURenderer
+    const library = createSurfaceLibrary(renderer, new CubeTexture(), new DataTexture())
+    // Mirror aquarium.ts bindGlbToInhabitant for SNOWFLAKE_MORAY_EEL_ID: caveResident skips
+    // bindFishFlexToModel (so inputs.fish is undefined) and binds only applyCaustics({ skinned: true }).
+    const caustics = createCaustics()
+    applyCaustics(morayMat, caustics, { skinned: true })
+    const morayInputs = getSurfaceInputs(morayMat)!
+    expect(morayInputs).toBeDefined()
+    expect(morayInputs.fish).toBeUndefined()
+
+    library.bind(morayMat, morayInputs)
+    const node = renderer.library.fromMaterial(morayMat) as MeshStandardNodeMaterial
+    expect(node.roughnessNode).not.toBeNull()
+    expect(node.colorNode).not.toBeNull()
+    expect(node.emissiveNode).not.toBeNull()
+    caustics.dispose()
   })
 
   it('applies species-specific roughness and color/emission nodes cleanly across the polished roster', () => {
