@@ -426,3 +426,17 @@ describe('ServiceManager aquarium thermometer configuration (AQ-15 AC #1/#2/#4/#
     expect(onChangeThermometerSensorId).toHaveBeenCalledWith('coretemp.0:package-id-0')
   })
 })
+
+describe('ServiceManager unlinked fish labels toggle (AQ-89.1)', () => {
+  it('defaults unchecked and reports toggling persistent unlinked fish labels', async () => {
+    const onToggleShowUnlinkedLabels = vi.fn<(enabled: boolean) => void>()
+    const view = await renderManager(props({ onToggleShowUnlinkedLabels }))
+    const toggle = view.querySelector<HTMLInputElement>('#show-unlinked-labels-checkbox')
+    expect(toggle).not.toBeNull()
+    expect(toggle!.checked).toBe(false)
+    expect(view.querySelector('label[for="show-unlinked-labels-checkbox"]')?.textContent).toContain('Always show labels for unlinked fish')
+
+    await act(async () => { toggle!.click() })
+    expect(onToggleShowUnlinkedLabels).toHaveBeenCalledExactlyOnceWith(true)
+  })
+})
