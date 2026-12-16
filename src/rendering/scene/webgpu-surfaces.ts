@@ -8,6 +8,7 @@ import { shadeWebGPUSand } from './webgpu-sand'
 import { fixtureShader } from './webgpu-fixture'
 import type { SurfaceInputs } from './surface-inputs'
 import { fishPosition, coralPosition } from './webgpu-motion'
+import { shadeWebGPUFish } from './webgpu-fish-shading'
 import { rearWater, waterMaterial, waveField } from './webgpu-water'
 import { applyWebGPUCaustics } from './webgpu-caustics'
 import { rockSurface } from './webgpu-rock'
@@ -30,15 +31,7 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
   const rim = abs(dot(normalViewGeometry, positionViewDirection)).clamp().oneMinus()
   const alpha = node.map ? texture(node.map).a : float(1)
   if (fish) {
-    const skin = node.defines?.FISH_EYE ? float(0) : smoothstep(.09, .23, materialRoughness)
-    node.roughnessNode = max(materialRoughness, skin.mul(.54))
-    const below = up.negate().max(0)
-    const bounce = below.mul(.34).add(.10)
-    emission = emission.add(color.mul(skin).mul(node.defines?.FISH_FIN ? bounce.add(.36).add(below.mul(.26)) : bounce))
-    if (node.defines?.CARDINAL_FIN) {
-      node.opacityNode = alpha.mul(2.15).min(.78)
-      emission = emission.add(vec3(.24,.28,.32).mul(alpha.mul(2.15).min(.78)))
-    }
+    emission = shadeWebGPUFish(node, inputs, color, up, rim, alpha, emission)
   }
   if (grade?.kind === 'rock') {
     const stone = rockSurface(grade.stoneMap)
