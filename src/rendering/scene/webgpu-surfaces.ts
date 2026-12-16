@@ -11,10 +11,11 @@ import { fishPosition, coralPosition } from './webgpu-motion'
 import { rearWater, waterMaterial, waveField } from './webgpu-water'
 import { applyWebGPUCaustics } from './webgpu-caustics'
 import { rockSurface } from './webgpu-rock'
+import { isWebGPUAnemoneMaterial, shadeWebGPUAnemone } from './webgpu-anemone'
 
 const fixture = wgslFn<[Node, Node, Node]>(fixtureShader)
 
-function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
+function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs, sourceMaterial?: Material) {
   const { grade, caustics, fish, sway } = inputs
   if (inputs.layer === 'rear') node.colorNode = rearWater()
   if (inputs.layer === 'sandEdge') {
@@ -66,7 +67,13 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
     node.opacityNode = mix(float(1), tissue.a.mul(grazing), smoothstep(0, .24, uv(1).x)).mul(node.opacity)
     node.roughnessNode = float(.31)
   }
-  if (grade?.kind === 'coral') {
+  const isAnemone = Boolean(sourceMaterial && isWebGPUAnemoneMaterial(sourceMaterial))
+  if (isAnemone) {
+    const shaded = shadeWebGPUAnemone(node, up, rim, emission)
+    color = shaded.color
+    emission = shaded.emission
+  }
+  if (grade?.kind === 'coral' && !isAnemone) {
     const sun = smoothstep(-.22, .58, up)
     if (grade.branchHeight) {
       const tip = smoothstep(.52, .98, positionGeometry.y.div(grade.branchHeight)).mul(sun.mul(.5).add(.5))
@@ -138,7 +145,7 @@ export function createSurfaceLibrary(renderer: WebGPURenderer, probe: CubeTextur
     const node = material instanceof ShaderMaterial
       ? waterMaterial(material, inputs.layer, probe, led)
       : standard(material)
-    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs)
+    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs, material)
     if (inputs.sway || inputs.fish || inputs.caustics || material instanceof ShaderMaterial) {
       // Three r187 inspects builder.material (the source), so it misses
       // the live nodes added by conversion. Otherwise fixed meshes can
