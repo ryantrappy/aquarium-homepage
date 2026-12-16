@@ -16,6 +16,7 @@ import { BLUE_TANG_FIN, BLUE_TANG_STROKE, prepareBlueTang } from './webgpu-blue-
 import { WEBGPU_FIXTURE } from './webgpu-fixture'
 import { createLedReflection } from './webgpu-led-reflection'
 import { createSurfaceLibrary } from './webgpu-surfaces'
+import { prepareWebGPUClam } from './webgpu-clam'
 import { prepareWebGPUTerraceCoral } from './webgpu-terrace'
 import { registerWebGPUFishSpecies, tagWebGPUFishSpecies } from './webgpu-species-polish'
 import { enhanceWebGPUSandScatter } from './webgpu-sand'
@@ -131,6 +132,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
     prepare(root: Object3D) {
       root.traverse(object => {
         enhanceWebGPUSandScatter(object)
+        prepareWebGPUClam(object)
         prepareWebGPUTerraceCoral(object)
         registerWebGPUFishSpecies(object)
         if (!(object instanceof Mesh)) return
