@@ -97,8 +97,17 @@ export function prepareWebGPUAnemone(object: Object3D): void {
   if (!(object instanceof Mesh)) return
   if (object.userData.reefPrimitive?.id !== WEBGPU_ANEMONE_PRIMITIVE_ID) return
   if (!object.userData.webgpuAnemoneSculpted) {
-    const sculpted = sculptWebGPUAnemoneGeometry(object.geometry)
-    if (sculpted !== object.geometry) {
+    const sourceGeometry = object.geometry
+    const sculpted = sculptWebGPUAnemoneGeometry(sourceGeometry)
+    if (sculpted !== sourceGeometry) {
+      let sculptedDisposed = false
+      const onSourceDispose = () => {
+        sourceGeometry.removeEventListener('dispose', onSourceDispose)
+        if (sculptedDisposed) return
+        sculptedDisposed = true
+        sculpted.dispose()
+      }
+      sourceGeometry.addEventListener('dispose', onSourceDispose)
       object.geometry = sculpted
     }
     object.userData.webgpuAnemoneSculpted = true

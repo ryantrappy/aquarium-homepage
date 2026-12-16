@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   BoxGeometry,
   CubeTexture,
@@ -48,6 +48,10 @@ describe('webgpu-anemone (AQ-70.11.4)', () => {
     prepareWebGPUAnemone(mesh)
     expect(isWebGPUAnemoneMaterial(mat)).toBe(true)
     const sculptedRef = mesh.geometry
+    expect(sculptedRef).not.toBe(geom)
+    const disposeSpy = vi.spyOn(sculptedRef, 'dispose')
+
+    // Second prepare must be idempotent and never register a duplicate clone/listener.
     prepareWebGPUAnemone(mesh)
     expect(mesh.geometry).toBe(sculptedRef)
 
@@ -61,9 +65,12 @@ describe('webgpu-anemone (AQ-70.11.4)', () => {
     expect(node.opacityNode).not.toBeNull()
     expect(node.roughnessNode).not.toBeNull()
 
-    sculpted.dispose()
-    sculptedRef.dispose()
+    // Disposing the original reef-fresh owned source geometry must tear down the sculpted clone exactly once.
     geom.dispose()
+    geom.dispose()
+    expect(disposeSpy).toHaveBeenCalledTimes(1)
+
+    sculpted.dispose()
     mat.dispose()
   })
 })
