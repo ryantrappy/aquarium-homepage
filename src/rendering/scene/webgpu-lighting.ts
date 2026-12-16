@@ -82,7 +82,7 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
     uniform(camera.projectionMatrixInverse), time), null, null, { depthBuffer: false })
   // A paused scene can still receive more than one redraw per frame.
   shafts.updateBeforeType = NodeUpdateType.RENDER
-  let color = applyWebGPUDepthOptics(source.rgb, depth, camera.near, camera.far)
+  let color = source.rgb
   if (renderer.samples === 0) {
     // Match the WebGL alternative's corner filter, in linear light here so
     // only one tone-map and sRGB conversion is needed per output pixel.
@@ -94,6 +94,7 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
     const corner = smoothstep(.003,.048,dot(dx,luma).mul(dot(dy,luma)))
     color = color.add(dx.add(dy).mul(corner.mul(.12)))
   }
+  color = applyWebGPUDepthOptics(color, depth, camera.near, camera.far)
   const image = renderOutput(vec4(color,1),renderer.toneMapping,renderer.outputColorSpace)
   const pipeline = new RenderPipeline(renderer,vec4(image.rgb.add(shafts.rgb),1))
   pipeline.outputColorTransform = false
