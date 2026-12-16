@@ -9,7 +9,7 @@ import { fixtureShader } from './webgpu-fixture'
 import type { SurfaceInputs } from './surface-inputs'
 import { fishPosition, coralPosition } from './webgpu-motion'
 import { rearWater, waterMaterial, waveField } from './webgpu-water'
-import { CAUSTIC_SAMPLE_WARP } from './underwater-optics'
+import { applyWebGPUCaustics } from './webgpu-caustics'
 import { rockSurface } from './webgpu-rock'
 
 const fixture = wgslFn<[Node, Node, Node]>(fixtureShader)
@@ -105,25 +105,7 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
   }
   if (caustics) {
     const light = fixture(positionWorld, up, float(fish ? 1 : 0)) as Node<'vec3'>
-    node.outputNode = vec4(output.rgb.mul(light), output.a)
-    const u = caustics
-    const t = reference('value','float',u.uCausticTime)
-    const sun = u.uSunDir.value
-    const distance = positionWorld.y.negate().add(u.uSurfaceY.value).max(0).div(Math.max(.2,sun.y))
-    const point = positionWorld.xz.add(vec2(sun.x,sun.z).mul(distance))
-    const wave = waveField(point,t)
-    const warp = wave.yz.mul(CAUSTIC_SAMPLE_WARP)
-    const a = point.add(warp).mul(u.uCausticScaleA.value).add(vec2(.024,-.015).mul(t))
-    const second = point.sub(warp.mul(.85))
-    const b = vec2(dot(second,vec2(.8,.6)),dot(second,vec2(-.6,.8))).mul(u.uCausticScaleB.value).add(vec2(-.031,.020).mul(t))
-    const ridge = smoothstep(u.uCausticThreshold.value,.84,texture(u.uCausticMap.value,a).r)
-    const accent = smoothstep(.22,.82,texture(u.uCausticMap.value,b).r)
-    const mask = up.max(0).mul(distance.mul(-.045).add(1).clamp())
-    const focus = ridge.pow(1.35).mul(accent.mul(.48).add(.62)).mul(mask)
-      .mul(wave.w.mul(u.uFocusGain.value).add(.76).clamp(.30,1.15))
-    color = color.mul(mask.mul(ridge.oneMinus()).mul(-u.uCausticDarkening.value).add(1))
-    color = color.mul(focus.mul(u.uCausticMaxAdd.value).mul(.55).add(1))
-    emission = emission.add(color.mul(focus).mul(u.uCausticMaxAdd.value * .25))
+    node.outputNode = applyWebGPUCaustics(inputs, light, up)
   }
   if (inputs.visibility) {
     const { grid, layout: { origin, scale } } = inputs.visibility
