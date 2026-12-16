@@ -8,13 +8,17 @@ import { shadeWebGPUSand } from './webgpu-sand'
 import { fixtureShader } from './webgpu-fixture'
 import type { SurfaceInputs } from './surface-inputs'
 import { fishPosition, coralPosition } from './webgpu-motion'
+import { shadeWebGPUFish } from './webgpu-fish-shading'
 import { rearWater, waterMaterial, waveField } from './webgpu-water'
 import { applyWebGPUCaustics } from './webgpu-caustics'
+import { getWebGPUTerraceColonyId, shadeWebGPUTerraceCoral } from './webgpu-terrace'
 import { rockSurface } from './webgpu-rock'
+import { shadeWebGPUAcropora } from './webgpu-acropora'
+import { applyWebGPUSpeciesPolish, getWebGPUFishSpecies } from './webgpu-species-polish'
 
 const fixture = wgslFn<[Node, Node, Node]>(fixtureShader)
 
-function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
+function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs, sourceMaterial?: Material) {
   const { grade, caustics, fish, sway } = inputs
   if (inputs.layer === 'rear') node.colorNode = rearWater()
   if (inputs.layer === 'sandEdge') {
@@ -30,15 +34,15 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
   const rim = abs(dot(normalViewGeometry, positionViewDirection)).clamp().oneMinus()
   const alpha = node.map ? texture(node.map).a : float(1)
   if (fish) {
-    const skin = node.defines?.FISH_EYE ? float(0) : smoothstep(.09, .23, materialRoughness)
-    node.roughnessNode = max(materialRoughness, skin.mul(.54))
-    const below = up.negate().max(0)
-    const bounce = below.mul(.34).add(.10)
-    emission = emission.add(color.mul(skin).mul(node.defines?.FISH_FIN ? bounce.add(.36).add(below.mul(.26)) : bounce))
-    if (node.defines?.CARDINAL_FIN) {
-      node.opacityNode = alpha.mul(2.15).min(.78)
-      emission = emission.add(vec3(.24,.28,.32).mul(alpha.mul(2.15).min(.78)))
-    }
+    emission = shadeWebGPUFish(node, inputs, color, up, rim, alpha, emission)
+  }
+  // Runs outside `if (fish)` so cave-resident species without body-flex (e.g. Snowflake Moray Eel,
+  // which binds only `inputs.caustics`) still receive species-specific WebGPU polish cleanly.
+  const fishSpecies = getWebGPUFishSpecies(sourceMaterial)
+  if (fishSpecies) {
+    const polished = applyWebGPUSpeciesPolish(node, fishSpecies, color, up, rim, emission)
+    color = polished.color
+    emission = polished.emission
   }
   if (grade?.kind === 'rock') {
     const stone = rockSurface(grade.stoneMap)
@@ -69,9 +73,9 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
   if (grade?.kind === 'coral') {
     const sun = smoothstep(-.22, .58, up)
     if (grade.branchHeight) {
-      const tip = smoothstep(.52, .98, positionGeometry.y.div(grade.branchHeight)).mul(sun.mul(.5).add(.5))
-      color = mix(color, color.mul(vec3(1.65,1.75,1.5)).add(vec3(.07,.085,.16)), tip)
-        .mul(sun.mul(.25).add(.75))
+      const acro = shadeWebGPUAcropora(node, color, grade.branchHeight, up, sun, rim, emission)
+      color = acro.color
+      emission = acro.emission
     }
     const hi = color.r.max(color.g).max(color.b)
     const lo = color.r.min(color.g).min(color.b)
@@ -91,14 +95,11 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
   }
   if (inputs.coralMask) {
     // COLOR_0 on the companion colonies contains growth and contact masks.
-    const u = inputs.coralMask
-    const mask = vertexColor()
-    const tip = mask.g.clamp()
-    const contact = mask.a.mul(.72).add(.28)
-    const transmission = rim.pow(1.85).mul(u.uSubsurfaceStrength.value).mul(tip.mul(.55).add(.45))
-    const glow = tip.pow(1.35).mul(rim.mul(.60).add(.40)).mul(u.uFluorescenceStrength.value * u.uActinicLevel.value)
-    emission = emission.add(color.mul(transmission).add(rgb(u.uFluorescenceTint.value).mul(glow)).mul(contact))
-    node.aoNode = contact
+    const terrace = shadeWebGPUTerraceCoral(
+      node, inputs.coralMask, color, up, rim, emission, getWebGPUTerraceColonyId(sourceMaterial),
+    )
+    color = terrace.color
+    emission = terrace.emission
   }
   if (inputs.sand) {
     color = shadeWebGPUSand(node, inputs.sand, color)
@@ -138,7 +139,7 @@ export function createSurfaceLibrary(renderer: WebGPURenderer, probe: CubeTextur
     const node = material instanceof ShaderMaterial
       ? waterMaterial(material, inputs.layer, probe, led)
       : standard(material)
-    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs)
+    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs, material)
     if (inputs.sway || inputs.fish || inputs.caustics || material instanceof ShaderMaterial) {
       // Three r187 inspects builder.material (the source), so it misses
       // the live nodes added by conversion. Otherwise fixed meshes can
