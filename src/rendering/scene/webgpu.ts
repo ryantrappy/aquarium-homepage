@@ -20,6 +20,7 @@ import { prepareWebGPUClam } from './webgpu-clam'
 import { prepareWebGPUTerraceCoral } from './webgpu-terrace'
 import { registerWebGPUFishSpecies, tagWebGPUFishSpecies } from './webgpu-species-polish'
 import { enhanceWebGPUSandScatter } from './webgpu-sand'
+import { prepareWebGPUAnemone } from './webgpu-anemone'
 
 export type ReefWebGPU = Awaited<ReturnType<typeof createReefWebGPU>>
 
@@ -135,6 +136,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
         prepareWebGPUClam(object)
         prepareWebGPUTerraceCoral(object)
         registerWebGPUFishSpecies(object)
+        prepareWebGPUAnemone(object)
         if (!(object instanceof Mesh)) return
         for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
           const inputs = getSurfaceInputs(material)

@@ -16,6 +16,7 @@ import { getWebGPUTerraceColonyId, shadeWebGPUTerraceCoral } from './webgpu-terr
 import { rockSurface } from './webgpu-rock'
 import { shadeWebGPUAcropora } from './webgpu-acropora'
 import { applyWebGPUSpeciesPolish, getWebGPUFishSpecies } from './webgpu-species-polish'
+import { isWebGPUAnemoneMaterial, shadeWebGPUAnemone } from './webgpu-anemone'
 
 const fixture = wgslFn<[Node, Node, Node]>(fixtureShader)
 
@@ -71,7 +72,13 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs, sourceMate
     node.opacityNode = mix(float(1), tissue.a.mul(grazing), smoothstep(0, .24, uv(1).x)).mul(node.opacity)
     node.roughnessNode = float(.31)
   }
-  if (grade?.kind === 'coral') {
+  const isAnemone = Boolean(sourceMaterial && isWebGPUAnemoneMaterial(sourceMaterial))
+  if (isAnemone) {
+    const shaded = shadeWebGPUAnemone(node, up, rim, emission)
+    color = shaded.color
+    emission = shaded.emission
+  }
+  if (grade?.kind === 'coral' && !isAnemone) {
     const sun = smoothstep(-.22, .58, up)
     if (grade.branchHeight) {
       const acro = shadeWebGPUAcropora(node, color, grade.branchHeight, up, sun, rim, emission)
