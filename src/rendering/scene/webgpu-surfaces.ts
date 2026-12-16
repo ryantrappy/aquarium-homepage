@@ -8,13 +8,14 @@ import { shadeWebGPUSand } from './webgpu-sand'
 import { fixtureShader } from './webgpu-fixture'
 import type { SurfaceInputs } from './surface-inputs'
 import { fishPosition, coralPosition } from './webgpu-motion'
+import { isWebGPUClamMaterial, shadeWebGPUClam } from './webgpu-clam'
 import { rearWater, waterMaterial, waveField } from './webgpu-water'
 import { applyWebGPUCaustics } from './webgpu-caustics'
 import { rockSurface } from './webgpu-rock'
 
 const fixture = wgslFn<[Node, Node, Node]>(fixtureShader)
 
-function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
+function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs, sourceMaterial?: Material) {
   const { grade, caustics, fish, sway } = inputs
   if (inputs.layer === 'rear') node.colorNode = rearWater()
   if (inputs.layer === 'sandEdge') {
@@ -85,6 +86,10 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
       emission = emission.add(color.mul(transmit.add(scatter)))
         .add(vec3(.17, .70, .16).mul(glow))
         .add(vec3(.15, .42, .49).mul(thin).mul(rim.pow(3)))
+    } else if (sourceMaterial && isWebGPUClamMaterial(sourceMaterial)) {
+      const clam = shadeWebGPUClam(node, color, up, rim, emission)
+      color = clam.color
+      emission = clam.emission
     } else {
       emission = emission.add(color.mul(fluorescence.add(scatter)))
     }
@@ -138,7 +143,7 @@ export function createSurfaceLibrary(renderer: WebGPURenderer, probe: CubeTextur
     const node = material instanceof ShaderMaterial
       ? waterMaterial(material, inputs.layer, probe, led)
       : standard(material)
-    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs)
+    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs, material)
     if (inputs.sway || inputs.fish || inputs.caustics || material instanceof ShaderMaterial) {
       // Three r187 inspects builder.material (the source), so it misses
       // the live nodes added by conversion. Otherwise fixed meshes can
