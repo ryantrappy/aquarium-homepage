@@ -9,7 +9,17 @@ import { float, mix, positionGeometry, smoothstep, uv, vec3 } from 'three/tsl'
 
 export const WEBGPU_CLAM_PRIMITIVE_ID = 'coral_17_tridacna_clam_rightfront'
 
-const clamMaterials = new WeakSet<Material>()
+export type WebGPUClamPart = 'shell' | 'mantle'
+
+const clamParts = new WeakMap<Material, WebGPUClamPart>()
+
+/**
+ * Classifies authored `Coral_17_Tridacna_Clam_RightFront.glb` materials cleanly:
+ * `Mat_Tridacna_Shell_glTF` -> `'shell'`, `Mat_Tridacna_Mantle_glTF` -> `'mantle'`.
+ */
+export function classifyWebGPUClamPart(materialName: string | undefined): WebGPUClamPart {
+  return typeof materialName === 'string' && /shell/i.test(materialName) ? 'shell' : 'mantle'
+}
 
 /**
  * Pure TypeScript reference for the sinuous Tridacna maxima mantle iridophore
@@ -23,27 +33,34 @@ export function evaluateTridacnaMantleBand(x: number, y: number, z: number): num
   return Math.max(0, Math.min(1, 0.5 + 0.34 * waveA + 0.16 * waveB))
 }
 
+export function getWebGPUClamPart(material: Material): WebGPUClamPart | undefined {
+  return clamParts.get(material)
+}
+
 export function isWebGPUClamMaterial(material: Material): boolean {
-  return clamMaterials.has(material)
+  return clamParts.has(material)
 }
 
 /**
- * Registers the right-front Tridacna clam materials exclusively on WebGPU.
+ * Registers the right-front Tridacna clam materials exclusively on WebGPU,
+ * separating authored outer shell (`Mat_Tridacna_Shell_glTF`) from fleshy mantle
+ * (`Mat_Tridacna_Mantle_glTF`) so every fluted outer ridge keeps warm shell shading.
  */
 export function prepareWebGPUClam(object: Object3D): void {
   if (!(object instanceof Mesh)) return
   if (object.userData.reefPrimitive?.id !== WEBGPU_CLAM_PRIMITIVE_ID) return
   const mats = Array.isArray(object.material) ? object.material : [object.material]
   for (const mat of mats) {
-    clamMaterials.add(mat)
+    clamParts.set(mat, classifyWebGPUClamPart(mat.name))
   }
 }
 
 /**
- * Shades `coral_17_tridacna_clam_rightfront` on WebGPU with rich velvety deep
- * indigo inner mantle depth, sinuous iridescent turquoise/sapphire/violet
- * iridophore banding, grazing ruffled-edge translucency, and warm sunlit
- * calcareous outer shell scutes (AQ-70.11.5).
+ * Shades `coral_17_tridacna_clam_rightfront` on WebGPU (AQ-70.11.5):
+ * - `'shell'`: warm sunlit fluted calcareous outer shell scutes preserving authored ridge detail.
+ * - `'mantle'`: retains the authored fine spotted blue mantle markings on the front lip while
+ *   layering restrained sinuous turquoise/sapphire/violet iridophore bands, velvety throat depth,
+ *   wet mucus roughness, and grazing iridescent fold sheen.
  */
 export function shadeWebGPUClam(
   node: MeshStandardNodeMaterial,
@@ -51,19 +68,27 @@ export function shadeWebGPUClam(
   up: Node<'float'>,
   rim: Node<'float'>,
   emission: Node<'vec3'>,
+  part: WebGPUClamPart = 'mantle',
 ): { color: Node<'vec3'>; emission: Node<'vec3'> } {
   const sun = smoothstep(-0.22, 0.58, up)
   const p = positionGeometry
+  const srcLuma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
 
-  // Identify ONLY the warm brown-tan outer calcareous shell scutes (red-dominant & immobile uv1.x);
-  // everything else (including the dark velvet inner siphon cavity) stays lush mantle tissue.
-  const redToBlue = baseColor.r.div(baseColor.b.max(0.01))
-  const isShell = smoothstep(1.10, 1.38, redToBlue)
-    .mul(smoothstep(0.025, 0.075, baseColor.r))
-    .mul(smoothstep(0.18, 0.03, uv(1).x))
-  const mantleMask = isShell.oneMinus()
-  const ruffleEdge = smoothstep(0.32, 0.90, uv(1).x)
-  const throatDepth = smoothstep(0.02, 0.36, uv(1).x).mul(0.58).add(0.42)
+  if (part === 'shell') {
+    // Preserve warm calcareous outer shell texture & fluted scute relief across all lower ridges.
+    const scuteRelief = p.y.mul(48.0).add(p.x.mul(14.0).sin().mul(1.6)).sin().mul(0.5).add(0.5)
+    const warmLift = mix(vec3(0.92, 0.86, 0.74), vec3(1.26, 1.18, 1.02), smoothstep(0.22, 0.84, scuteRelief))
+    const calcareousHighlight = vec3(0.76, 0.67, 0.53)
+    const color = mix(baseColor.mul(warmLift), calcareousHighlight.mul(srcLuma.mul(1.25).add(0.32)), 0.34)
+      .mul(sun.mul(0.24).add(0.76))
+    node.roughnessNode = float(0.84)
+    // Subtle warm sand-bounce lift so shadowed lower fluted scutes stay readable warm limestone.
+    const warmBounce = color.mul(vec3(0.22, 0.19, 0.14)).mul(sun.mul(0.45).add(0.55))
+    return { color, emission: emission.add(warmBounce) }
+  }
+
+  const ruffleEdge = smoothstep(0.30, 0.90, uv(1).x)
+  const throatDepth = smoothstep(0.02, 0.34, uv(1).x).mul(0.48).add(0.52)
 
   // Sinuous multi-scale iridophore wave-banding traveling with rest coordinates.
   const warp = p.x.mul(28.0).add(p.z.mul(22.0)).sin().mul(0.65)
@@ -72,57 +97,43 @@ export function shadeWebGPUClam(
     .add(p.z.mul(58.0).sub(p.x.mul(30.0)).add(warp.mul(1.9)).cos().mul(0.16))
     .add(0.5)
     .clamp(0, 1)
-  const filigree = smoothstep(0.70, 0.92, p.x.mul(96.0).sub(p.z.mul(84.0)).add(warp.mul(4.2)).sin().mul(0.5).add(0.5))
+  const filigree = smoothstep(0.72, 0.93, p.x.mul(96.0).sub(p.z.mul(84.0)).add(warp.mul(4.2)).sin().mul(0.5).add(0.5))
 
-  const velvetIndigo = vec3(0.025, 0.032, 0.14)
-  const royalSapphire = vec3(0.06, 0.19, 0.62)
-  const electricTurquoise = vec3(0.04, 0.62, 0.72)
-  const royalViolet = vec3(0.38, 0.12, 0.66)
-  const goldAquaSpeck = vec3(0.44, 0.86, 0.82)
+  const velvetIndigo = vec3(0.028, 0.038, 0.16)
+  const royalSapphire = vec3(0.07, 0.22, 0.66)
+  const electricTurquoise = vec3(0.05, 0.64, 0.74)
+  const royalViolet = vec3(0.38, 0.14, 0.68)
+  const goldAquaSpeck = vec3(0.46, 0.88, 0.84)
 
-  // Blend authored mantle markings with rich layered Tridacna iridophore bands & velvety throat depth.
-  const srcLuma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
   let bands = mix(velvetIndigo, royalSapphire, smoothstep(0.22, 0.58, bandSignal))
-  bands = mix(bands, electricTurquoise, smoothstep(0.56, 0.86, bandSignal).mul(0.86))
-  bands = mix(bands, royalViolet, rim.pow(1.45).mul(smoothstep(0.28, 0.76, bandSignal)).mul(0.52))
-  bands = mix(bands, goldAquaSpeck, filigree.mul(smoothstep(0.45, 0.85, bandSignal)).mul(0.42))
+  bands = mix(bands, electricTurquoise, smoothstep(0.56, 0.86, bandSignal).mul(0.84))
+  bands = mix(bands, royalViolet, rim.pow(1.45).mul(smoothstep(0.28, 0.76, bandSignal)).mul(0.48))
+  bands = mix(bands, goldAquaSpeck, filigree.mul(smoothstep(0.48, 0.86, bandSignal)).mul(0.36))
 
-  // Retain fine authored cellular texture variation without letting over-saturated raw blue wash out bands.
-  const texturedDetail = srcLuma.mul(1.35).add(0.55).clamp(0.42, 1.38)
-  const mantleColor = mix(baseColor.mul(vec3(0.55, 0.82, 0.92)), bands.mul(texturedDetail), 0.76)
+  // Preserve the authored small iridescent blue spots on the front mantle lip by keeping
+  // the band blend restrained (0.36 on bright spotted lip features, up to 0.48 on deeper folds).
+  const spotHighlight = smoothstep(0.08, 0.34, srcLuma)
+  const bandBlend = mix(float(0.48), float(0.34), spotHighlight)
+  const authoredMantle = baseColor.mul(vec3(0.76, 0.96, 1.04))
+  const detailCarrier = srcLuma.mul(1.45).add(0.48).clamp(0.44, 1.48)
+  const color = mix(authoredMantle, bands.mul(detailCarrier), bandBlend)
     .mul(throatDepth)
-    .mul(sun.mul(0.26).add(0.74))
+    .mul(sun.mul(0.24).add(0.76))
 
-  // Warm sunlit fluted calcareous limestone outer shell scutes.
-  const scuteRidges = p.y.mul(52.0).add(p.x.mul(14.0).sin().mul(1.8)).sin().mul(0.5).add(0.5)
-  const shellCrest = vec3(0.84, 0.76, 0.62)
-  const shellValley = vec3(0.34, 0.28, 0.22)
-  const corallinePatch = vec3(0.52, 0.30, 0.38)
-  const shellColor = mix(
-    mix(shellValley, shellCrest, smoothstep(0.24, 0.82, scuteRidges)),
-    corallinePatch,
-    smoothstep(0.68, 0.92, warp.mul(0.5).add(0.5)).mul(0.24),
-  ).mul(srcLuma.mul(0.95).add(0.48))
-
-  const color = mix(shellColor, mantleColor, mantleMask)
-
-  // Velvety wet mucus sheen on mantle vs matte porous limestone on fluted shell.
-  node.roughnessNode = mix(float(0.86), float(0.28), mantleMask)
+  node.roughnessNode = float(0.28)
 
   // View-dependent turquoise-violet iridescent grazing flash along the ruffled mantle folds.
   const iridSheen = mix(electricTurquoise, royalViolet, rim.mul(0.85))
     .mul(rim.pow(2.2))
-    .mul(mantleMask)
     .mul(throatDepth)
     .mul(sun.mul(0.60).add(0.40))
   const lipGlow = electricTurquoise
     .mul(ruffleEdge)
     .mul(smoothstep(0.52, 0.88, bandSignal))
     .mul(rim.mul(0.65).add(0.35))
-    .mul(mantleMask)
   const nextEmission = emission
-    .add(iridSheen.mul(0.42))
-    .add(lipGlow.mul(0.24).mul(sun.mul(0.60).add(0.40)))
+    .add(iridSheen.mul(0.36))
+    .add(lipGlow.mul(0.20).mul(sun.mul(0.60).add(0.40)))
 
   return { color, emission: nextEmission }
 }

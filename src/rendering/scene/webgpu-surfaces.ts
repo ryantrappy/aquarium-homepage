@@ -8,7 +8,7 @@ import { shadeWebGPUSand } from './webgpu-sand'
 import { fixtureShader } from './webgpu-fixture'
 import type { SurfaceInputs } from './surface-inputs'
 import { fishPosition, coralPosition } from './webgpu-motion'
-import { isWebGPUClamMaterial, shadeWebGPUClam } from './webgpu-clam'
+import { getWebGPUClamPart, shadeWebGPUClam } from './webgpu-clam'
 import { rearWater, waterMaterial, waveField } from './webgpu-water'
 import { applyWebGPUCaustics } from './webgpu-caustics'
 import { rockSurface } from './webgpu-rock'
@@ -86,8 +86,8 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs, sourceMate
       emission = emission.add(color.mul(transmit.add(scatter)))
         .add(vec3(.17, .70, .16).mul(glow))
         .add(vec3(.15, .42, .49).mul(thin).mul(rim.pow(3)))
-    } else if (sourceMaterial && isWebGPUClamMaterial(sourceMaterial)) {
-      const clam = shadeWebGPUClam(node, color, up, rim, emission)
+    } else if (sourceMaterial && getWebGPUClamPart(sourceMaterial)) {
+      const clam = shadeWebGPUClam(node, color, up, rim, emission, getWebGPUClamPart(sourceMaterial)!)
       color = clam.color
       emission = clam.emission
     } else {

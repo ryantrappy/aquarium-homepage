@@ -133,9 +133,9 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
     prepare(root: Object3D) {
       root.traverse(object => {
         enhanceWebGPUSandScatter(object)
+        prepareWebGPUClam(object)
         if (!(object instanceof Mesh)) return
         for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
-          prepareWebGPUClam(object)
           const inputs = getSurfaceInputs(material)
           if (inputs) surfaces.bind(material, inputs)
         }
