@@ -11,6 +11,7 @@ import { fishPosition, coralPosition } from './webgpu-motion'
 import { rearWater, waterMaterial, waveField } from './webgpu-water'
 import { applyWebGPUCaustics } from './webgpu-caustics'
 import { rockSurface } from './webgpu-rock'
+import { shadeWebGPUAcropora } from './webgpu-acropora'
 
 const fixture = wgslFn<[Node, Node, Node]>(fixtureShader)
 
@@ -69,9 +70,9 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
   if (grade?.kind === 'coral') {
     const sun = smoothstep(-.22, .58, up)
     if (grade.branchHeight) {
-      const tip = smoothstep(.52, .98, positionGeometry.y.div(grade.branchHeight)).mul(sun.mul(.5).add(.5))
-      color = mix(color, color.mul(vec3(1.65,1.75,1.5)).add(vec3(.07,.085,.16)), tip)
-        .mul(sun.mul(.25).add(.75))
+      const acro = shadeWebGPUAcropora(node, color, grade.branchHeight, up, sun, rim, emission)
+      color = acro.color
+      emission = acro.emission
     }
     const hi = color.r.max(color.g).max(color.b)
     const lo = color.r.min(color.g).min(color.b)
