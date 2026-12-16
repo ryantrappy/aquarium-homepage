@@ -1,4 +1,5 @@
 import { DepthTexture, HalfFloatType, NodeUpdateType, RenderPipeline, RenderTarget, Vector2, type Node, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu'
+import { applyWebGPUDepthOptics } from './webgpu-depth-optics'
 import { dot, perspectiveDepthToViewZ, renderOutput, texture, rtt, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
 import { SHAFT_BEAM_CELL_M, SHAFT_WARP_STRENGTH } from './light-shafts'
 import { WEBGPU_FIXTURE, shaftFootprintShader } from './webgpu-fixture'
@@ -110,6 +111,7 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
     const corner = smoothstep(.003,.048,dot(dx,luma).mul(dot(dy,luma)))
     color = color.add(dx.add(dy).mul(corner.mul(.12)))
   }
+  color = applyWebGPUDepthOptics(color, depth, camera.near, camera.far)
   const shaftTexel = vec2(1.25).div(shaftTargetSize)
   const smoothShafts = shafts.sample(screenUV.add(vec2(shaftTexel.x, shaftTexel.y))).rgb
     .add(shafts.sample(screenUV.add(vec2(shaftTexel.x.negate(), shaftTexel.y))).rgb)
