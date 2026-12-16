@@ -11,11 +11,12 @@ import { fishPosition, coralPosition } from './webgpu-motion'
 import { shadeWebGPUFish } from './webgpu-fish-shading'
 import { rearWater, waterMaterial, waveField } from './webgpu-water'
 import { applyWebGPUCaustics } from './webgpu-caustics'
+import { getWebGPUTerraceColonyId, shadeWebGPUTerraceCoral } from './webgpu-terrace'
 import { rockSurface } from './webgpu-rock'
 
 const fixture = wgslFn<[Node, Node, Node]>(fixtureShader)
 
-function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
+function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs, sourceMaterial?: Material) {
   const { grade, caustics, fish, sway } = inputs
   if (inputs.layer === 'rear') node.colorNode = rearWater()
   if (inputs.layer === 'sandEdge') {
@@ -84,14 +85,11 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs) {
   }
   if (inputs.coralMask) {
     // COLOR_0 on the companion colonies contains growth and contact masks.
-    const u = inputs.coralMask
-    const mask = vertexColor()
-    const tip = mask.g.clamp()
-    const contact = mask.a.mul(.72).add(.28)
-    const transmission = rim.pow(1.85).mul(u.uSubsurfaceStrength.value).mul(tip.mul(.55).add(.45))
-    const glow = tip.pow(1.35).mul(rim.mul(.60).add(.40)).mul(u.uFluorescenceStrength.value * u.uActinicLevel.value)
-    emission = emission.add(color.mul(transmission).add(rgb(u.uFluorescenceTint.value).mul(glow)).mul(contact))
-    node.aoNode = contact
+    const terrace = shadeWebGPUTerraceCoral(
+      node, inputs.coralMask, color, up, rim, emission, getWebGPUTerraceColonyId(sourceMaterial),
+    )
+    color = terrace.color
+    emission = terrace.emission
   }
   if (inputs.sand) {
     color = shadeWebGPUSand(node, inputs.sand, color)
@@ -131,7 +129,7 @@ export function createSurfaceLibrary(renderer: WebGPURenderer, probe: CubeTextur
     const node = material instanceof ShaderMaterial
       ? waterMaterial(material, inputs.layer, probe, led)
       : standard(material)
-    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs)
+    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs, material)
     if (inputs.sway || inputs.fish || inputs.caustics || material instanceof ShaderMaterial) {
       // Three r187 inspects builder.material (the source), so it misses
       // the live nodes added by conversion. Otherwise fixed meshes can
