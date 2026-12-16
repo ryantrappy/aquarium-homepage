@@ -10,7 +10,6 @@ import { applyCaustics, createCaustics } from './caustics'
 import { getSurfaceInputs } from './surface-inputs'
 import {
   WEBGPU_CAUSTIC_DISPERSION,
-  WEBGPU_CAUSTIC_EDGE_WIDTH,
   WEBGPU_CAUSTIC_REEF_SCALE,
   WEBGPU_CAUSTIC_SAND_SCALE,
   evaluateCausticShadowGate,
@@ -75,9 +74,13 @@ describe('webgpu-caustics (AQ-70.6.3)', () => {
 
     const node = renderer.library.fromMaterial(mat) as MeshStandardNodeMaterial
     expect(node.outputNode).not.toBeNull()
+    const samples = new Set()
+    node.outputNode!.traverse(child => {
+      if ('value' in child && child.value === caustics.uniforms.uCausticMap.value) samples.add(child)
+    })
+    // Non-sand surfaces share two lookups across all three color channels.
+    expect(samples.size).toBe(2)
     expect(WEBGPU_CAUSTIC_SAND_SCALE).toBeGreaterThan(WEBGPU_CAUSTIC_REEF_SCALE)
-    expect(WEBGPU_CAUSTIC_EDGE_WIDTH).toBeGreaterThan(0.1)
-    expect(WEBGPU_CAUSTIC_EDGE_WIDTH).toBeLessThan(0.25)
     expect(WEBGPU_CAUSTIC_DISPERSION).toBeGreaterThan(0)
     expect(WEBGPU_CAUSTIC_DISPERSION).toBeLessThan(0.06)
 
