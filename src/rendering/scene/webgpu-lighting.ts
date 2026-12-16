@@ -3,6 +3,7 @@ import { dot, perspectiveDepthToViewZ, renderOutput, texture, rtt, screenSize, s
 import { SHAFT_BEAM_CELL_M, SHAFT_WARP_STRENGTH } from './light-shafts'
 import { WEBGPU_FIXTURE, shaftFootprintShader } from './webgpu-fixture'
 import { waveCode } from './webgpu-water'
+import { createWebGPUBloomPass } from './webgpu-bloom'
 
 const { optics } = WEBGPU_FIXTURE
 
@@ -93,7 +94,8 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
     const corner = smoothstep(.003,.048,dot(dx,luma).mul(dot(dy,luma)))
     color = color.add(dx.add(dy).mul(corner.mul(.12)))
   }
-  const image = renderOutput(vec4(color,1),renderer.toneMapping,renderer.outputColorSpace)
+  const bloomPass = createWebGPUBloomPass(source.rgb)
+  const image = renderOutput(vec4(color.add(bloomPass.rgb), 1), renderer.toneMapping, renderer.outputColorSpace)
   const pipeline = new RenderPipeline(renderer,vec4(image.rgb.add(shafts.rgb),1))
   pipeline.outputColorTransform = false
   return {
@@ -119,6 +121,7 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
     },
     dispose() {
       pipeline.dispose()
+      bloomPass.dispose()
       shafts.dispose()
       reef.dispose()
     },
