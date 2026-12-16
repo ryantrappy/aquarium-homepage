@@ -5,13 +5,15 @@ import {
 import type { SurfaceInputs } from './surface-inputs'
 
 /** Target wet-mucus flank roughness range replacing the legacy 0.54 matte chalk floor. */
+export const WEBGPU_FISH_EYE_ROUGHNESS_RANGE = Object.freeze([0.04, 0.14] as const)
 export const WEBGPU_FISH_SKIN_ROUGHNESS_RANGE = Object.freeze([0.24, 0.38] as const)
 export const WEBGPU_FISH_FIN_ROUGHNESS_RANGE = Object.freeze([0.18, 0.34] as const)
 
 /**
  * Pure TypeScript mirror of the wet-mucus fish skin roughness response.
- * Keeps glassy eyes untouched (`isEye = true`), drops chalky 0.54 clamping on
- * scaled flanks into `[0.24, 0.38]`, and gives fins sleek `[0.18, 0.34]` sheen.
+ * Clamps glassy eyes into `[0.04, 0.14]` (matching `shadeWebGPUFish`), drops
+ * chalky 0.54 clamping on scaled flanks into `[0.24, 0.38]`, and gives fins
+ * sleek `[0.18, 0.34]` sheen.
  */
 export function evaluateWebGPUFishRoughness(
   baseRoughness: number,
@@ -20,7 +22,9 @@ export function evaluateWebGPUFishRoughness(
 ): number {
   if (!Number.isFinite(baseRoughness)) return 0.34
   const r = Math.max(0.04, Math.min(1, baseRoughness))
-  if (isEye) return r
+  if (isEye) {
+    return Math.max(WEBGPU_FISH_EYE_ROUGHNESS_RANGE[0], Math.min(WEBGPU_FISH_EYE_ROUGHNESS_RANGE[1], r))
+  }
   if (isFin) {
     return Math.max(WEBGPU_FISH_FIN_ROUGHNESS_RANGE[0], Math.min(WEBGPU_FISH_FIN_ROUGHNESS_RANGE[1], r * 0.55))
   }
@@ -53,7 +57,10 @@ export function shadeWebGPUFish(
   const skin = isEye ? float(0) : smoothstep(0.09, 0.23, materialRoughness)
 
   if (isEye) {
-    node.roughnessNode = materialRoughness.clamp(0.04, 0.14)
+    node.roughnessNode = materialRoughness.clamp(
+      WEBGPU_FISH_EYE_ROUGHNESS_RANGE[0],
+      WEBGPU_FISH_EYE_ROUGHNESS_RANGE[1],
+    )
   } else if (isFin) {
     node.roughnessNode = materialRoughness
       .mul(0.55)
