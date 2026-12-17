@@ -1,6 +1,7 @@
 import { DepthTexture, HalfFloatType, NodeUpdateType, RenderPipeline, RenderTarget, Vector2, type Node, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu'
 import { applyWebGPUDepthOptics } from './webgpu-depth-optics'
 import { dot, perspectiveDepthToViewZ, renderOutput, texture, rtt, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
+import { createWebGPUBloomPass } from './webgpu-bloom'
 import { SHAFT_BEAM_CELL_M, SHAFT_WARP_STRENGTH } from './light-shafts'
 import { WEBGPU_FIXTURE, shaftFootprintShader } from './webgpu-fixture'
 import { waveCode } from './webgpu-water'
@@ -136,7 +137,8 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
     .add(shafts.sample(screenUV.add(vec2(shaftTexel.x, shaftTexel.y.negate()))).rgb)
     .add(shafts.sample(screenUV.add(vec2(shaftTexel.x.negate(), shaftTexel.y.negate()))).rgb)
     .mul(0.25)
-  const image = renderOutput(vec4(color.add(smoothShafts), 1), renderer.toneMapping, renderer.outputColorSpace)
+  const bloomPass = createWebGPUBloomPass(source.rgb)
+  const image = renderOutput(vec4(color.add(smoothShafts).add(bloomPass.rgb), 1), renderer.toneMapping, renderer.outputColorSpace)
   const pipeline = new RenderPipeline(renderer, vec4(image.rgb, 1))
   pipeline.outputColorTransform = false
   return {
@@ -164,6 +166,7 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
     },
     dispose() {
       pipeline.dispose()
+      bloomPass.dispose()
       shafts.dispose()
       reef.dispose()
     },
