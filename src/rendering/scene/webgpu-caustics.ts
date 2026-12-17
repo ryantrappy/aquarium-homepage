@@ -148,7 +148,13 @@ export function applyWebGPUCaustics(
   const depthFade = dist.mul(-0.042).add(1).clamp(0.42, 1)
   const focusMod = wave.w.mul(u.uFocusGain.value).add(0.84).clamp(0.48, 1.30)
   const darkening = isSand ? Math.min(u.uCausticDarkening.value + 0.03, 0.25) : Math.min(u.uCausticDarkening.value, 0.14)
-  const surfaceGain = u.uCausticMaxAdd.value * (isSand ? 2.95 : inputs.fish ? 0.38 : 0.85)
+  const surfaceGain = u.uCausticMaxAdd.value * (isSand ? 2.95 : inputs.fish ? 0.96 : 0.85)
+
+  // Vertically compressed reef fish catch overhead caustic ribbons across their sunlit upper flanks,
+  // strongest near the water surface and tapering cleanly into deeper reef overhangs.
+  const effectiveUp = inputs.fish
+    ? smoothstep(-0.18, 0.74, up).mul(smoothstep(-1.4, 2.2, positionWorld.y).mul(0.74).add(0.26))
+    : up
 
   let skyOpen: Node<'float'> = float(1)
   if (inputs.visibility) {
@@ -164,7 +170,7 @@ export function applyWebGPUCaustics(
     diffuseColor.rgb,
     caustic,
     vec4(depthFade, focusMod, float(surfaceGain), float(darkening)),
-    up,
+    effectiveUp,
     skyOpen,
   ) as Node<'vec3'>
 

@@ -1,4 +1,4 @@
-import { MeshStandardNodeMaterial, ShaderMaterial, type Material, type CubeTexture, type DataTexture, type Node, type WebGPURenderer } from 'three/webgpu'
+import { MeshStandardNodeMaterial, ShaderMaterial, type Material, type CubeTexture, type DataTexture, type Node, type Vector4, type WebGPURenderer } from 'three/webgpu'
 import {
   abs, color as rgb, dot, float, materialColor, materialEmissive, mix, normalViewGeometry, normalWorldGeometry,
   positionViewDirection, positionWorld, smoothstep, texture, texture3D, uv, vec3, vertexColor, wgslFn,
@@ -21,7 +21,13 @@ import { shadeCoralTissue } from './webgpu-coral-tissue'
 
 const fixture = wgslFn<[Node, Node, Node]>(fixtureShader)
 
-function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs, cups: DataTexture, sourceMaterial?: Material) {
+function shade(
+  node: MeshStandardNodeMaterial,
+  inputs: SurfaceInputs,
+  cups: DataTexture,
+  sourceMaterial?: Material,
+  fishShadowSlots?: readonly Vector4[],
+) {
   const { grade, caustics, fish, sway } = inputs
   if (inputs.layer === 'rear') node.colorNode = rearWater()
   if (inputs.layer === 'sandEdge') {
@@ -98,7 +104,7 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs, cups: Data
     emission = terrace.emission
   }
   if (inputs.sand) {
-    color = shadeWebGPUSand(node, inputs.sand, color)
+    color = shadeWebGPUSand(node, inputs.sand, color, fishShadowSlots)
   }
   if (caustics) {
     const incident = tissue || inputs.coralMask || grade?.branchHeight ? mix(up, float(.32), .38) : up
@@ -127,7 +133,12 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs, cups: Data
 // Use Three's normal PBR material conversion, keeping the original materials
 // on the meshes for fish picking, LOD, disposal and animation. Only the node
 // graphs belonging to this renderer get the tank's custom shading.
-export function createSurfaceLibrary(renderer: WebGPURenderer, probe: CubeTexture, led: DataTexture) {
+export function createSurfaceLibrary(
+  renderer: WebGPURenderer,
+  probe: CubeTexture,
+  led: DataTexture,
+  fishShadowSlots?: readonly Vector4[],
+) {
   const cups = createCoralliteMap()
   const bindings = new WeakMap<Material, SurfaceInputs>()
   const standard = renderer.library.fromMaterial.bind(renderer.library)
@@ -137,7 +148,7 @@ export function createSurfaceLibrary(renderer: WebGPURenderer, probe: CubeTextur
     const node = material instanceof ShaderMaterial
       ? waterMaterial(material, inputs.layer, probe, led)
       : standard(material)
-    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs, cups, material)
+    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs, cups, material, fishShadowSlots)
     if (inputs.sway || inputs.fish || inputs.caustics || material instanceof ShaderMaterial) {
       // Three r187 inspects builder.material (the source), so it misses
       // the live nodes added by conversion. Otherwise fixed meshes can

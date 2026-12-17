@@ -2205,7 +2205,25 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       shadowRefreshRequired = false
     }
     const mainT0 = devPerf ? performance.now() : 0
-    if (gpu) gpu.render(scene, camera, effectiveEnvTime, shaftMode === 'raymarch')
+    if (gpu) {
+      // Populate shadow casters from physical 3D mesh presence (never label raycast
+      // visibility or a hard Y cutoff) so shadows glide smoothly without popping when
+      // a fish crosses behind a coral branch or dips near the sand bed.
+      const shadowCasters = []
+      for (const item of [...fish, ...schoolmates]) {
+        if (item.fallback || !item.root.visible) continue
+        if (isInvertebrateSpecies(item.service.fishId) || item.service.fishId === SNOWFLAKE_MORAY_EEL_ID) continue
+        shadowCasters.push({
+          id: item.schoolmate ? `schoolmate:${item.service.id}:${item.root.uuid}` : item.service.id,
+          x: item.root.position.x,
+          y: item.root.position.y,
+          z: item.root.position.z,
+          radius: fishBodyRadiusM(item.service.fishId),
+        })
+      }
+      gpu.setFishShadows(shadowCasters)
+      gpu.render(scene, camera, effectiveEnvTime, shaftMode === 'raymarch')
+    }
     else gl!.render(scene, camera)
     if (devPerf) mainPassMs = Math.max(0, performance.now() - mainT0)
     if (shaftMode === 'raymarch' && shaftPass) {
