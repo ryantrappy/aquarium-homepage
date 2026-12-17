@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { expect, it } from 'vitest'
 import { isHostAnemoneCoralAsset, mountedAnemoneHosts } from './anemone-host'
 import { AQUARIUM_WATER_BOUNDS, assembleCoralsOnRockSockets, DEFAULT_LEFT_ISLAND_MOUNTS, DEFAULT_RIGHT_ISLAND_MOUNTS, instantiateModularReefHabitat, LIVE_ROCK_ISLAND_URLS, MODULAR_CORAL_ASSET_URLS, snapshotMountedCoralOrigins } from './reef-assembly'
 import { overviewHalfWidthAtDepth } from './camera-zoom'
 import { reefPlacementsForViewport } from './reef-layout'
-import { createReefMeshNavigation, MESH_NAVIGATION_MOVEMENT_BUDGET } from './reef-mesh-navigation'
-import { createSwimmingFish, distance, stepSwimmingFish } from './motion'
+import { createReefMeshNavigation, MESH_NAVIGATION_COLLISION_RADIUS_M, MESH_NAVIGATION_MOVEMENT_BUDGET } from './reef-mesh-navigation'
+import { createSwimmingFish, distance, startleFish, stepSwimmingFish } from './motion'
+import { createCaustics } from './caustics'
+import { assembleReefFreshScene, reefFreshAssetUrls, REEF_FRESH_HOST_ANEMONE_ID, REEF_FRESH_ISLAND_ID } from './reef-fresh'
 import { evaluateTieredVerticalDepthRange } from './fish-spawn'
 import { getSpeciesBehaviorProfile, SPECIES_BEHAVIOR_IDS } from '../../lib/fish-behavior'
 
@@ -101,6 +104,68 @@ it.each([[false,'left'],[true,'left'],[false,'right']] as const)('keeps actual m
   expect(longestStationaryFrames / 30).toBeLessThan(8)
   expect(Math.max(...samples.map(p=>p.y))-Math.min(...samples.map(p=>p.y)), JSON.stringify({host,final:fish.position,state:fish.behavior.state,target:fish.behavior.targetAnchor,route:fish.route,wait:fish.targetWait})).toBeGreaterThan(.015)
   const paused = { ...fish.position }; stepSwimmingFish(fish, habitat, 10, true); expect(fish.position).toEqual(paused)
+}, 15000)
+
+it('lets the clownfish swim under the tilted scroll and return to the actual WebGPU bubble tips', async () => {
+  const loader = new GLTFLoader().register(() => ({
+    name: 'host-test-skip-images',
+    loadMaterial: async () => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }),
+  }))
+  async function load(url: string) {
+    const bytes = readFileSync(url.startsWith('file:') ? new URL(url) : url)
+    return (await loader.parseAsync(Uint8Array.from(bytes).buffer, '')).scene
+  }
+  const urls = reefFreshAssetUrls('max', 'public/')
+  const scroll = 'reef-turbinaria-honeycomb'
+  const coralSources = new Map<string, THREE.Object3D>()
+  for (const id of [REEF_FRESH_HOST_ANEMONE_ID, scroll, 'coral_17_tridacna_clam_rightfront']) {
+    coralSources.set(id, await load(urls.corals[id]))
+  }
+  const caustics = createCaustics(8)
+  const reef = assembleReefFreshScene({
+    webgpu: true, liverockSource: await load(urls.liverock), coralSources, caustics,
+    narrow: false, paused: false, reducedMotion: false,
+  })
+  try {
+    const anchors = mountedAnemoneHosts(reef.mountedCorals, REEF_FRESH_ISLAND_ID)
+    const host = anchors[0]
+    const nav = await createReefMeshNavigation([{
+      reef: reef.reefGroup, islandId: REEF_FRESH_ISLAND_ID, mountedCorals: reef.mountedCorals,
+    }])
+    if (nav.status !== 'ready') throw new Error(nav.reason)
+    const { meshNavigation } = nav
+    const resident = meshNavigation.queryCapsuleForSpecies!['ocellaris-clownfish']
+    const radius = MESH_NAVIGATION_COLLISION_RADIUS_M, budget = MESH_NAVIGATION_MOVEMENT_BUDGET
+    const home = host.position
+    expect(meshNavigation.queryCapsule!(home, home, radius, budget).status).toBe('blocked')
+    expect(resident(home, home, radius, budget).status).toBe('clear')
+    const shelf = reef.mountedCorals.find(c => c.coralAssetId === scroll)!
+    const center = new THREE.Box3().setFromObject(shelf.root, true).getCenter(new THREE.Vector3())
+    expect(resident(home, center, radius, budget)).toMatchObject({ status: 'blocked', reason: 'coral-envelope' })
+
+    // Start in open water, as in the default five-service tank.
+    const habitat = { anchors, meshNavigation, obstacles: [], bounds: AQUARIUM_WATER_BOUNDS }
+    const fish = createSwimmingFish('youtube', 'ocellaris-clownfish', { x: 3.07, y: 1.42, z: 1.20 },
+      .5, undefined, { collisionRadiusM: radius, initialYaw: -Math.PI / 2 })
+    let inside = 0, left = Infinity, right = -Infinity
+    for (let frame = 0; frame < 45 * 60; frame++) {
+      if (frame === 24 * 60) startleFish(fish, habitat)
+      stepSwimmingFish(fish, habitat, 1 / 60)
+      if (frame < 15 * 60 || distance(fish.position, home) > host.softHomeRadius!) continue
+      inside++
+      left = Math.min(left, fish.position.x)
+      right = Math.max(right, fish.position.x)
+    }
+    expect(inside).toBeGreaterThan(25 * 60)
+    expect(right - left).toBeGreaterThan(.2)
+    expect(distance(fish.position, home)).toBeLessThan(host.softHomeRadius!)
+    const held = { ...fish.position }
+    stepSwimmingFish(fish, habitat, 1, true)
+    expect(fish.position).toEqual(held)
+  } finally {
+    reef.dispose()
+    caustics.dispose()
+  }
 }, 15000)
 
 it('does not invent a host for missing or malformed crown geometry', () => {

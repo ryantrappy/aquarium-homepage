@@ -627,3 +627,7 @@ Root startup review 2026-12-16. Reviewed all retained entries on the supplied fr
 Root resume review 2026-12-16. All retained dispositions stand. AQ-70.11.8 coral review in progress. Local WebGPU work with unchanged fallbacks is current policy.
 
 Root resume review 2026-12-16 after the live comparison, anemone feedback and polyp mesh review. All retained dispositions stand. The right-front host revision is actioned under AQ-70.11.8. Final verification and pull request pending.
+
+Root resume review 2026-12-16 after PR 89 merged at ddd1a9c. Inspected all retained entries. Earlier dispositions stand, older work orders superseded. Max WebGPU laptop review, unchanged WebGL appearance, local work and source preservation are current policy. PR 89 delivery actioned. Clownfish host use (AQ-82.1), individual tentacle flow (AQ-70.11.9) and remaining coral review (AQ-70.11.8) pending.
+
+Root review 2026-12-16. AQ-82.1 actioned. Verified normal production visits to the right-front host at Max and Standard, pause and recovery, 117 tests and typecheck. AQ-70.11.9 and the remaining AQ-70.11.8 review pending.

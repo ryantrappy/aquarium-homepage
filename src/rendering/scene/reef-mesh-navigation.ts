@@ -385,8 +385,12 @@ function coralMeshBoxes(mountedCorals: readonly AssembledCoralBinding[], tight =
       if (!Number.isFinite(worldScale) || worldScale <= 0) return
       const bounds = new THREE.Box3(), vertex = new THREE.Vector3()
       const margin = measuredCoralShaderMargin(node.geometry)
-      const useReefFreshTight = node.userData.reefFreshTightBounds === true && margin !== undefined
-      if (useReefFreshTight) {
+      // Rotating the corners of the local box adds empty space below a
+      // tilted shelf. It can cover the entire entrance to the host. For
+      // residents measure those meshes from their world vertices below.
+      // An axis-aligned scale and translation already give exact extrema.
+      const aligned = e[1] === 0 && e[2] === 0 && e[4] === 0 && e[6] === 0 && e[8] === 0 && e[9] === 0
+      if (node.userData.reefFreshTightBounds === true && margin !== undefined && (!tight || aligned)) {
         if (!node.geometry.boundingBox) node.geometry.computeBoundingBox()
         const localBox = node.geometry.boundingBox
         if (!localBox || localBox.isEmpty()) return
