@@ -115,14 +115,20 @@ export function shadeWebGPUTerraceCoral(
     node.roughnessNode = mix(float(.58), float(.40), shoulder)
     sssStrength *= 1.35
   } else if (colonyId === 'reef-echinophyllia-lagoon') {
-    // Calm loud procedural blue/orange leopard contrast and anchor basal chalice foot into rock shadow.
+    // Transform noisy metallic camo into fleshy translucent lagoon chalice / mushroom tissue
+    // with plump cerulean-aqua vesicles over deep indigo-slate folds and soft rim SSS.
     const luma = color.r.mul(0.2126).add(color.g.mul(0.7152)).add(color.b.mul(0.0722))
-    color = mix(vec3(luma), color, 0.70).mul(vec3(0.86, 0.92, 0.94)).mul(sun.mul(0.32).add(0.68))
-    color = color.mul(detail.g.mul(-.34).add(1)).add(vec3(.045, .12, .103).mul(detail.r))
-    contact = mask.a.pow(1.65).mul(0.88).add(0.12)
-    node.roughnessNode = mix(float(0.58), float(0.36), tip)
-    sssStrength *= 0.85
-    glowStrength *= 0.72
+    const fleshyFold = vec3(0.09, 0.17, 0.30)
+    const vesicleAqua = mix(vec3(0.16, 0.56, 0.78), vec3(0.32, 0.78, 0.88), tip)
+    const calmed = mix(vec3(luma), color, 0.52).mul(vec3(0.76, 0.90, 0.98))
+    color = mix(fleshyFold, calmed, smoothstep(0.06, 0.42, luma))
+    color = color.mul(detail.g.mul(-.26).add(1)).add(vesicleAqua.mul(detail.r.mul(0.42).add(tip.mul(0.18))))
+    color = color.mul(sun.mul(0.30).add(0.70))
+    scattering = tip.mul(0.22).add(detail.r.mul(0.20)).add(0.12)
+    contact = mask.a.pow(1.55).mul(0.84).add(0.16)
+    node.roughnessNode = mix(float(0.52), float(0.32), detail.r.max(tip))
+    sssStrength *= 1.15
+    glowStrength *= 0.82
   } else {
     // Default terrace (e.g. reef-acropora-citrine): sun-gate cleanly so shaded branches integrate naturally.
     color = color.mul(sun.mul(.24).add(.76)).mul(detail.g.mul(-.54).add(1))
