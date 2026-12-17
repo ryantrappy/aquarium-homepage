@@ -7,6 +7,7 @@ import { createCaustics } from './caustics'
 import { getSurfaceInputs } from './surface-inputs'
 import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
 import { shapeBranchCrown, shapeTentacles } from './reef-growth'
+import { joinBranchSeams, shapeRadialCups } from './branch-tissue'
 import { growTentacles } from './reef-tentacles'
 import { inflateAcan } from './acan-tissue'
 import { extendScrollPolyps } from './scroll-polyps'
@@ -90,7 +91,7 @@ it.each([true, false])('reserves the actual hammer and torch travel and freezes 
     expect(sway!.uReefFreshAmp.value).toBe(amplitude)
     expect(sway!.uReefFreshMode.value).toBe(hammer ? 0 : -1)
     const { reefFreshSwayMarginM, reefFreshBaseSphereRadius } = mesh.geometry.userData
-    expect(reefFreshSwayMarginM).toBeGreaterThan(1.31 * amplitude)
+    expect(reefFreshSwayMarginM).toBeGreaterThan(1.6 * amplitude)
     expect(mesh.geometry.boundingSphere!.radius).toBeCloseTo(reefFreshBaseSphereRadius + reefFreshSwayMarginM)
     return sway!.uReefFreshTime
   })
@@ -109,13 +110,15 @@ it('gives WebGPU hammer tips volume, distinct pigment and a thinner brown column
   const source = maxColony(4)
   const fallback = hammerTissue(source)!
   const native = hammerTissue(source, true)!
+  expect(fallback.hasAttribute('strandFlow')).toBe(false)
+  expect(fallback.hasAttribute('exposure')).toBe(false)
   expect(native.index!.count).toBe(fallback.index!.count)
   expect(native.boundingSphere!.radius).toBeLessThan(.36)
   const mask = native.getAttribute('uv1')
   const color = native.getAttribute('color')
   const tips = new Set<number>()
   const columns = new Set<number>()
-  const feet = [], shafts = [], crowns = [], green = [], brown = []
+  const feet = [], shafts = [], crowns = [], green = [], brown = [], light = []
   const position = native.getAttribute('position')
   for (let i = 0; i < mask.count; i++) {
     const w = mask.getX(i)
@@ -130,6 +133,7 @@ it('gives WebGPU hammer tips volume, distinct pigment and a thinner brown column
     }
     if (w === 1) {
       crowns.push(color.getW(i))
+      light.push(native.getAttribute('exposure').getX(i))
       tips.add(mask.getY(i))
       green.push(color.getY(i) - color.getX(i))
     }
@@ -142,6 +146,8 @@ it('gives WebGPU hammer tips volume, distinct pigment and a thinner brown column
   expect(Math.max(...crowns)).toBeLessThan(.7)
   expect(Math.min(...brown)).toBeGreaterThan(0)
   expect(Math.min(...green)).toBeGreaterThan(0)
+  expect(Math.min(...light)).toBeGreaterThan(0)
+  expect(Math.max(...light) - Math.min(...light)).toBeGreaterThan(.3)
   // Compare opposite flanks across the short axis near the widest ring.
   const section = (p: typeof position, i: number) => new THREE.Vector3().fromBufferAttribute(p, i + 4)
     .distanceTo(new THREE.Vector3().fromBufferAttribute(p, i + 14))
@@ -240,6 +246,60 @@ it('tapers a branch progressively without splitting its duplicated seam or movin
   for (let i = 0; i < p.count; i += 17) expect(vertex(i).distanceTo(vertex(i + 16))).toBeLessThan(1e-6)
 })
 
+it('joins identical branch corners, preserving close neighbours and the supplied colours', () => {
+  const source = new THREE.BufferGeometry()
+  source.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1e-7], 3))
+  source.setAttribute('color', new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 1, 1], 3))
+  source.setIndex([0, 1, 2, 3, 2, 4, 0, 3, 4])
+  source.computeVertexNormals()
+  const joined = joinBranchSeams(source)!
+  expect(Array.from(joined.index!.array)).toEqual([0, 1, 2, 0, 2, 3])
+  expect(joined.attributes.position.count).toBe(4)
+  expect(joined.attributes.color.getX(0)).toBe(.5)
+  expect(joined.attributes.color.getY(0)).toBe(.5)
+  expect(source.attributes.color.getX(0)).toBe(1)
+  expect(source.index!.count).toBe(9)
+  source.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(10), 2))
+  expect(joinBranchSeams(source)).toBeUndefined()
+})
+
+it('rolls the lips on real staghorn cups, preserving the six basal corners and face orientation', () => {
+  const source = maxColony(0)
+  const joined = joinBranchSeams(source)!
+  const before = joined.attributes.position.clone()
+  const lips = shapeRadialCups(joined)
+  const p = lips.attributes.position
+  const degree = new Uint16Array(before.count)
+  for (const i of joined.index!.array) degree[i]++
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3()
+  let changed = 0, movedRoots = 0
+  for (let i = 0; i < before.count; i++) {
+    if (a.fromBufferAttribute(p, i).equals(b.fromBufferAttribute(before, i))) continue
+    changed++
+    if (degree[i] === 3) movedRoots++
+  }
+  expect(movedRoots).toBe(0)
+  expect(changed).toBe(2100 * 12)
+  expect(p.count).toBeLessThan(source.attributes.position.count / 2)
+  expect(lips.index!.count).toBeGreaterThan(joined.index!.count)
+  const bent = shapeBranchCrown(source, -1, REEF_FRESH_CORAL_ENTRIES[0].dimensions_three[1], true)
+  const index = bent.index!.array
+  const cross = (points: typeof p, i: number, out: THREE.Vector3) => {
+    a.fromBufferAttribute(points, index[i])
+    b.fromBufferAttribute(points, index[i + 1])
+    c.fromBufferAttribute(points, index[i + 2])
+    return out.crossVectors(a.sub(c), b.sub(c))
+  }
+  const previous = new THREE.Vector3(), current = new THREE.Vector3()
+  let invalid = 0
+  for (let i = 0; i < bent.index!.count; i += 3) {
+    cross(bent.attributes.position, i, current)
+    if (!(current.lengthSq() > 1e-24)) invalid++
+    if (i < joined.index!.count && cross(before, i, previous).dot(current) <= 0) invalid++
+  }
+  expect(invalid).toBe(0)
+})
+
 it.each([7, 8, 10, 15, 18])('retains each zoanthid foot and adds smaller polyps at colony index %i', id => {
   const source = maxColony(id)
   const before = source.getAttribute('position')
@@ -276,6 +336,41 @@ function verifySkin(surface: THREE.BufferGeometry) {
   expect(surface.index!.array.every(index => index < count)).toBe(true)
   expect(surface.index!.count % 3).toBe(0)
 }
+
+it.each([3, 4, 13])('gives each strand a single root-to-tip current profile at colony index %i', id => {
+  const source = maxColony(id)
+  const surface = id === 4 ? hammerTissue(source, true)! : growTentacles(source, id === 3)!
+  const { uv1, strandFlow } = surface.attributes
+  expect(source.hasAttribute('strandFlow')).toBe(false)
+  expect(strandFlow.itemSize).toBe(4)
+  expect(strandFlow.count).toBe(uv1.count)
+  const profiles = new Map<number, THREE.Vector4>()
+  const sample = new THREE.Vector4()
+  const roots = new Set<number>(), tips = new Set<number>()
+  for (let i = 0; i < uv1.count; i++) {
+    const w = uv1.getX(i), phase = uv1.getY(i)
+    sample.fromArray(strandFlow.array, 4 * i)
+    // The hammer's immobile pedestal reuses the polyp phases. The
+    // anemone's folded disc moves as one surface under its tentacles.
+    if (sample.lengthSq() === 0) {
+      if ((id === 4 && w === 0) || (id === 13 && phase === .5 && w < .58)) continue
+      throw new Error('Missing strand profile')
+    }
+    if (w === 0) roots.add(phase)
+    if (w === 1) tips.add(phase)
+    if (!profiles.has(phase)) profiles.set(phase, sample.clone())
+    if (!profiles.get(phase)!.equals(sample)) throw new Error('A ring or tip can shear away from its stalk')
+  }
+  expect(roots).toEqual(tips)
+  expect(roots.size).toBe(profiles.size)
+  expect(roots.size).toBeGreaterThan(200)
+  const delays = [...profiles.values()].map(v => v.x)
+  const lengths = [...profiles.values()].map(v => Math.hypot(v.y, v.z, v.w))
+  expect(Math.max(...delays) - Math.min(...delays)).toBeGreaterThan(1)
+  expect(Math.min(...lengths)).toBeGreaterThan(0)
+  expect(Math.max(...lengths) - Math.min(...lengths)).toBeGreaterThan(.3)
+  expect(lengths.reduce((sum, n) => sum + n, 0) / lengths.length).toBeCloseTo(1)
+})
 
 it.each([3, 13])('keeps the original pinned strand phases and caps every new tip at colony index %i', id => {
   const torch = id === 3
@@ -357,6 +452,41 @@ it.each([7, 8, 10, 15, 18])('plants zoanthid buds below the parent collars at co
   expect(grown.boundingSphere!.radius).toBeLessThan(.30)
 })
 
+it.each([3, 13, 15])('keeps every crown when Standard simplifies the WebGPU colony at index %i', id => {
+  // Use the same input for both builds to isolate the runtime subdivision
+  // count from the differences between the source GLBs.
+  const source = maxColony(id)
+  const caustics = createCaustics(8)
+  const coralSources = new Map([[REEF_FRESH_CORAL_ENTRIES[id].id, new THREE.Mesh(source, new THREE.MeshStandardMaterial())]])
+  function measure(quality: 'standard' | 'max') {
+    const reef = assembleReefFreshScene({
+      liverockSource: new THREE.Group(), caustics, coralSources, webgpu: true, quality,
+      narrow: false, paused: true, reducedMotion: false,
+    })
+    const mesh = reef.mountedCorals[0].root.getObjectByProperty('isMesh', true) as THREE.Mesh<THREE.BufferGeometry>
+    const geometry = mesh.geometry
+    verifySkin(geometry)
+    const { position, uv, uv1, exposure } = geometry.attributes
+    const crowns: number[] = []
+    for (let i = 0; i < position.count; i++) {
+      if (uv1.getX(i) === 0 && exposure.getX(i) !== 1) throw new Error('A crown shadow moved onto the base')
+      if (uv.getX(i) !== 0 || uv.getY(i) !== 0) continue
+      if (id !== 15 && uv1.getX(i) !== 1) continue
+      crowns.push(uv1.getY(i), position.getX(i), position.getY(i), position.getZ(i))
+    }
+    const count = geometry.index!.count
+    reef.dispose()
+    return { crowns, count }
+  }
+  const full = measure('max')
+  const reduced = measure('standard')
+  expect(reduced.crowns.length).toBeGreaterThan(100 * 4)
+  expect(reduced.crowns).toEqual(full.crowns)
+  expect(reduced.count).toBeLessThan(full.count * .8)
+  expect(source.hasAttribute('exposure')).toBe(false)
+  caustics.dispose()
+})
+
 it('retains the folded scroll and puts raised star polyps only above its upper faces', () => {
   const source = readGeometry('src/rendering/assets/corals/custom-colonies/reef-turbinaria-honeycomb.glb')
   const surface = extendScrollPolyps(source)!
@@ -406,7 +536,7 @@ it.each([true, false])('measures the displayed clownfish host and disposes only 
   const { x, y, z } = anchors[0].position
   expect(new THREE.Box3().setFromObject(host).containsPoint(new THREE.Vector3(x, y, z))).toBe(true)
   const clock = inputs.sway!.uReefFreshTime
-  expect(mounted.userData.reefFreshSwayMarginM).toBeGreaterThan(1.31 * inputs.sway!.uReefFreshAmp.value)
+  expect(mounted.userData.reefFreshSwayMarginM).toBeGreaterThan(1.6 * inputs.sway!.uReefFreshAmp.value)
   reef.update(2, false, false)
   reef.update(4, true, false)
   expect(clock.value).toBe(2)

@@ -630,7 +630,7 @@ export function startleFish(fish: SwimmingFish, habitat: WaterHabitat) {
   if (!candidate.targetAnchor || habitat.anchors.some(anchor => anchor.anchor === candidate.targetAnchor && (!anchor.compatibleSpecies || anchor.compatibleSpecies.some(id => id === fish.speciesId)))) fish.behavior = candidate
   fish.startleSeconds = .95; fish.route = []; fish.targetWait = 0
 }
-function installMeshRoute(fish: SwimmingFish, path: readonly Vec3[], anchor?: HabitatAnchor) {
+function installRoute(fish: SwimmingFish, path: readonly Vec3[], anchor?: HabitatAnchor) {
   fish.route = path
   fish.waypoint = 1
   fish.navigationAnchor = anchor
@@ -767,7 +767,7 @@ function planMesh(fish: SwimmingFish, habitat: WaterHabitat) {
         if (result.status === 'route') {
           fish.routeGeneration = request.generation
           fish.targetWait = 0
-          installMeshRoute(fish, result.path, request.anchor)
+          installRoute(fish, result.path, request.anchor)
           return
         }
         if (result.status !== 'blocked') failure = 'unavailable'
@@ -822,7 +822,7 @@ function planMesh(fish: SwimmingFish, habitat: WaterHabitat) {
       maxAbsXAtDepth: habitat.maxAbsXAtDepth, lateralClearanceRadius })
     const withinBudget = spendPlanBudget(planBudget, result.work)
     if (!withinBudget) break
-    if (result.status === 'route') { installMeshRoute(fish, result.path); return }
+    if (result.status === 'route') { installRoute(fish, result.path); return }
     if (result.status === 'work-limit' && result.reason.startsWith('lattice-')) break
   }
   fish.targetWait = .7
@@ -831,9 +831,14 @@ function plan(fish: SwimmingFish, habitat: WaterHabitat) {
   const hostRequest = getNavigationRequest(fish.behavior)
   const host = fish.speciesId === 'ocellaris-clownfish' && hostRequest?.anchor === 'hostAnemone'
     ? nearestCompatibleAnchor(fish, habitat, 'hostAnemone') : undefined
-  if (host && fish.startleSeconds <= 0
-    && movementSafety(fish, habitat, host.position, anchorApproachClearanceM(fish)) === 'clear') {
+  if (host && movementSafety(fish, habitat, host.position, anchorApproachClearanceM(fish)) === 'clear') {
     fish.routeGeneration = hostRequest!.generation
+    // A nearby anemone is this fish's refuge. A generic evasive target
+    // would send it out of the tentacles and up to its cruising band.
+    if (fish.startleSeconds > 0) {
+      installRoute(fish, [{ ...fish.position }, { ...host.position }], host.anchor)
+      return
+    }
     fish.navigationAnchor = undefined
     fish.route = []
     fish.targetWait = ANCHOR_HOLD_REFRESH_SECONDS

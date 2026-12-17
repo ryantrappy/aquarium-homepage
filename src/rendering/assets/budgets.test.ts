@@ -566,8 +566,10 @@ describe('frame-time budget matches the runtime tier mechanism (AQ-70.3 AC #3)',
 
 
 describe('reef-fresh delivery budgets', () => {
-  it.each(['standard', 'medium', 'max'] as const)('checks %s with the five homepage service fish', quality => {
-    const urls = reefFreshAssetUrls(quality)
+  it.each([
+    ['standard', false], ['standard', true], ['medium', true], ['max', true],
+  ] as const)('checks %s with the five homepage service fish (WebGPU %s)', (quality, webgpu) => {
+    const urls = reefFreshAssetUrls(quality, '/', webgpu)
     const reef = [urls.liverock, urls.rubble, ...Object.values(urls.corals)]
     expect(new Set(reef).size).toBe(25)
     const files = [

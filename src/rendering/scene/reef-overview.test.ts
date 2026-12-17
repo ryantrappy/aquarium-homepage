@@ -4,7 +4,8 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error Run the offline baker directly without a declaration file.
 import { visibleFaces } from '../../../scripts/reef-overview.mjs'
-import masks from '../assets/reef-fresh/overview.json'
+import webglMasks from '../assets/reef-fresh/overview.json'
+import nativeMasks from '../assets/reef-fresh/overview-webgpu.json'
 import { createCaustics } from './caustics'
 import { assembleReefFreshScene, reefFreshAssetUrls } from './reef-fresh'
 import { OVERVIEW_CAMERA_FOV_DEGREES } from './camera-zoom'
@@ -110,6 +111,8 @@ describe('Max overview index', () => {
 })
 
 it.each([true, false])('matches each Max mask and assembled world transform (WebGPU %s)', async webgpu => {
+  const masks = webgpu ? nativeMasks : webglMasks
+  expect(Object.keys(masks)).toEqual(Object.keys(webglMasks))
   const loader = new GLTFLoader().register(parser => ({
     name: 'overview-test-skip-images',
     loadMaterial: async (index: number) => new THREE.MeshStandardMaterial({
@@ -137,6 +140,6 @@ it.each([true, false])('matches each Max mask and assembled world transform (Web
     assembly.restoreOverviewIndices?.()
     expect(mesh.geometry.index).toBe(source)
   })
-  expect(skipped).toBe(651643)
+  expect(skipped).toBe(webgpu ? 668129 : 651643)
   assembly.dispose()
 })

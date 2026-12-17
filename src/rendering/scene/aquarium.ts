@@ -1158,6 +1158,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const gpuMaxAnisotropy = gpu?.renderer.getMaxAnisotropy() ?? gl?.capabilities?.getMaxAnisotropy?.() ?? 1
       const assembled = assembleReefFreshScene({
         webgpu: !!gpu,
+        quality: reefQuality,
         rockDetailMap,
         visibility: reefVisibility,
         overviewFaces: reefOverview,
@@ -2714,13 +2715,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const request = (async () => {
       if (layout === 'reef-fresh') {
         const base = typeof import.meta.env?.BASE_URL === 'string' ? import.meta.env.BASE_URL : '/'
-        const urls = reefFreshAssetUrls(reefQuality, base)
+        const urls = reefFreshAssetUrls(reefQuality, base, !!gpu)
         const loadWithFallback = async (primary: string, fallback: string): Promise<GLTF> => {
           if (primary === fallback) return loadSceneAsset(primary)
           try {
             return await loadSceneAsset(primary)
           } catch (error) {
-            console.warn(`Max-quality reef asset unavailable (${primary}); falling back to standard asset`, error)
+            console.warn(`Reef asset unavailable (${primary}), falling back to the original Standard asset`, error)
             return loadSceneAsset(fallback)
           }
         }
@@ -2731,7 +2732,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         })
         await Promise.all([
           loadRockDetail(),
-          reefQuality === 'max' && import('../assets/reef-fresh/overview.json')
+          reefQuality === 'max' && (gpu
+            ? import('../assets/reef-fresh/overview-webgpu.json')
+            : import('../assets/reef-fresh/overview.json'))
             .then(({ default: masks }) => { reefOverview = masks })
             .catch(() => { /* The full mesh works without the optional masks. */ }),
           loadReefVisibility(!!gpu).then(grid => {

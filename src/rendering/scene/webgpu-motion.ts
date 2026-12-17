@@ -1,7 +1,8 @@
 import type { Node } from 'three/webgpu'
-import { normalLocal, positionLocal, reference, uv, vec3, vec4, wgslFn } from 'three/tsl'
+import { attribute, normalLocal, positionLocal, reference, uv, vec2, vec3, vec4, wgslFn } from 'three/tsl'
 import { FLEX_MOUTH_RETRACTION_RATIO } from './fish-body-flex'
 import type { FishFlexUniforms } from './fish-flex-material'
+import { STRAND_SHOULDER } from './strand-flow'
 import type { SurfaceInputs } from './surface-inputs'
 
 // Read the simulation's accumulated phase, including pause, LOD and reduced
@@ -32,25 +33,38 @@ export function fishPosition(u: FishFlexUniforms) {
     vec3(live(u.uFlexFrequencyHz), live(u.uFlexTime), live(u.uFlexPhase)))
 }
 
-// Hammer, torch and bubble tips share a reversing current. Shorter crowns follow
-// sooner. Phase only varies the local response, so adjacent strands cannot
-// fight the main surge. A shared ring weight keeps the torch bead attached.
-const surge = wgslFn<[Node, Node]>(`
-fn reefSurge(mask: vec2f, flow: vec4f) -> vec3f {
+// One reversing current passes through the colony. The wave reaches each
+// strand at a different time, then travels along it from root to shoulder.
+// The last part of the curve has zero slope so the crown keeps its shape.
+const surge = wgslFn<[Node, Node, Node]>(`
+fn reefSurge(mask: vec2f, flow: vec4f, strand: vec4f) -> vec3f {
   let w = clamp(mask.x, 0.0, 1.0);
   if (w <= 0.0005 || flow.y <= 0.0) { return vec3f(0.0); }
   let phase = mask.y * 6.2831853;
   let time = flow.x * 1.04;
-  let lag = (flow.z + 0.18 * sin(phase)) * smoothstep(0.0, 1.0, w);
-  let f = time - lag;
-  let strength = 0.84 + 0.16 * sin(time * 0.37);
-  let x = strength * (sin(f) + 0.12 * sin(1.83 * f + phase));
-  let z = 0.42 * cos(f * 0.76) + 0.11 * sin(f + phase);
-  let y = 0.13 * cos(f) - 0.16 * (x*x + z*z);
-  // Clamp the slope to zero at the crown. Weight stays in [0,1] and
-  // the peak vector length is below 1.31 times the authored amplitude.
+  let reach = length(strand.yzw);
+  let axis = strand.yzw / max(reach, 0.0001);
+  let flex = clamp(reach - 0.5, 0.0, 1.0);
+  let arrival = strand.x;
+  let arc = smoothstep(0.0, 1.0, w);
+  let lag = flow.z * (0.77 + 0.46 * flex + 0.149 * sin(phase)) * arc;
+  let wave = time - arrival - lag;
+  let strength = 0.85 + 0.15 * sin(time * 0.37 - arrival);
+  // A shorter disturbance travels through the stalk and curls the tip
+  // after the main flow reverses. It is weaker near the attachment.
+  let curl = 2.17 * time - 2.4 * lag + 3.64 * arrival + 0.52 * sin(phase);
+  let drift = sin((1.39 + 0.65 * flex) * time + phase - 1.48 * lag - arrival);
+  let x = 0.83 * strength * sin(wave) + 0.22 * arc * sin(curl) + 0.16 * drift;
+  let z = 0.31 * cos(0.76 * wave + arrival * 2.1) + 0.19 * arc * cos(curl) + 0.11 * sin(phase + time - lag);
+  let y = 0.13 * cos(wave + arrival * 4.15 + 0.52 * sin(phase)) - 0.14 * (x*x + z*z);
+  let d = vec3f(x, y, z);
+  // Let a leaning stalk bend sideways instead of lengthening along its axis.
+  let bend = d - 0.54 * dot(d, axis) * axis;
+  // |x| <= 1.21, |z| <= 0.61, |y| < 0.39. The projection only shortens d.
+  // With weight <= 1 and response <= 1.13, travel stays below 1.6 amplitudes.
   let weight = pow(w, flow.w) * (1.0 + flow.w * (1.0 - w));
-  return vec3f(x, y, z) * (flow.y * weight);
+  let response = 0.85 + 0.22 * flex + 0.06 * cos(phase * 2.0);
+  return bend * (flow.y * response * weight);
 }`)
 
 // UV1 stores the attachment weight and the strand phase for other colonies.
@@ -95,10 +109,13 @@ fn reefSway(p: vec3f, n: vec3f, mask: vec2f, flow: vec4f, profile: vec3f) -> vec
 export function coralPosition(u: NonNullable<SurfaceInputs['sway']>, hammer = false, tissue?: SurfaceInputs['tissue']) {
   const bubble = tissue === 'bubble'
   if (hammer || bubble || u.uReefFreshMode.value === -1) {
-    const amplitude = u.uReefFreshAmp.value * (bubble ? .64 : 1)
+    const amplitude = u.uReefFreshAmp.value * (bubble ? .72 : 1)
     const lag = hammer ? .68 : bubble ? .81 : 1.28
-    return positionLocal.add(surge(uv(1), vec4(live(u.uReefFreshTime),
-      amplitude, lag, u.uReefFreshFlexPow.value)) as Node<'vec3'>)
+    const shoulder = STRAND_SHOULDER[hammer ? 'hammer' : bubble ? 'bubble' : 'torch']
+    const mask = vec2(uv(1).x.div(shoulder), uv(1).y)
+    const strand = hammer || bubble || tissue === 'torch' ? attribute('strandFlow', 'vec4') : vec4(0)
+    return positionLocal.add(surge(mask, vec4(live(u.uReefFreshTime),
+      amplitude, lag, u.uReefFreshFlexPow.value), strand) as Node<'vec3'>)
   }
   // Carry an Acan's small feeding tentacles with the inflated polyp.
   // Full normal extrusion would turn the tips inside out on contraction.

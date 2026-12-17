@@ -1,6 +1,7 @@
 import { createMountedCoralFallbackObstacles } from './reef-mesh-navigation'
 import { polypPlacements, POLYP_SITES } from './reef-growth'
 import fs from 'node:fs'
+import { createHash } from 'node:crypto'
 import path from 'node:path'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
@@ -9,6 +10,7 @@ import { mountedAnemoneHosts, isHostAnemoneCoralAsset } from './anemone-host'
 import { createCaustics } from './caustics'
 import { resolveReefFreshMorayResidence, SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M } from './moray-residence'
 import { measuredCoralShaderMargin } from './reef-assembly'
+import branchPack from '../assets/reef-fresh/branches-webgpu/manifest.json'
 import {
   REEF_FRESH_CORAL_ENTRIES,
   REEF_FRESH_CORAL_URLS,
@@ -316,6 +318,25 @@ describe('reef-fresh web-runtime assets and integration', () => {
 
     assembled.dispose()
     caustics.dispose()
+  })
+
+  it('substitutes only the five reduced Standard WebGPU branches and tracks each source and derivative', () => {
+    const native = reefFreshAssetUrls('standard', '/', true)
+    const original = reefFreshAssetUrls('standard', '/', false)
+    const changed = Object.keys(native.corals).filter(id => native.corals[id] !== original.corals[id])
+    expect(original.corals).toBe(REEF_FRESH_CORAL_URLS)
+    expect(changed).toEqual(branchPack.assets.map(asset => asset.id))
+    expect(changed).toHaveLength(5)
+    expect(reefFreshAssetUrls('medium', '/sub/', true)).toEqual(reefFreshAssetUrls('medium', '/sub/'))
+    expect(reefFreshAssetUrls('max', '/sub/', true)).toEqual(reefFreshAssetUrls('max', '/sub/'))
+    for (const asset of branchPack.assets) {
+      const bytes = fs.readFileSync(new URL(native.corals[asset.id]))
+      expect(native.corals[asset.id]).toContain('branches-webgpu/' + asset.path)
+      expect(bytes.length).toBe(asset.bytes)
+      expect(bytes.length).toBeLessThan(fs.statSync(new URL(original.corals[asset.id])).size)
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(asset.sha256)
+      expect(createHash('sha256').update(fs.readFileSync(asset.source)).digest('hex')).toBe(asset.sourceSha256)
+    }
   })
 
   it('resolves ?reefQuality=medium|high|max URLs cleanly and passes real watertight/eel-cave checks on 4K medium & max live rock', () => {

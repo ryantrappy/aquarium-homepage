@@ -1,5 +1,6 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as THREE from 'three'
+import { joinBranchSeams, shapeRadialCups } from './branch-tissue'
 
 // The exporter encodes normalized distance and one random seed per strand.
 // Keep the terminal bead rigidly attached at the torch shaft's last ring
@@ -120,6 +121,8 @@ function branchDirections(source: THREE.BufferGeometry, height: number) {
 // Lean the crowns away from the arch and vary extension across the canopy.
 // The basal fifth stays fixed at its authored attachment.
 export function shapeBranchCrown(source: THREE.BufferGeometry, side: number, height: number, webgpu = false) {
+  const joined = webgpu ? joinBranchSeams(source) : undefined
+  if (joined) source = joined
   const geometry = source.clone()
   const p = geometry.getAttribute('position')
   const direction = branchDirections(source, height)
@@ -144,15 +147,14 @@ export function shapeBranchCrown(source: THREE.BufferGeometry, side: number, hei
       // Pale calcifying corallite lips catch the actinic light. Use the
       // original normals before their seams are softened by the new crown.
       const lift = webgpu
-        ? rim * (.48 + .96 * top) * (.80 + .20 * n.y)
+        ? rim * (.23 + .45 * top) * (.80 + .20 * n.y)
         : rim * (0.32 + 0.47 * top) * (0.72 + 0.28 * n.y)
       color.setXYZ(i, color.getX(i) + lift * 0.39, color.getY(i) + lift * 0.34, color.getZ(i) + lift * 0.29)
     }
   }
   geometry.computeVertexNormals()
   if (webgpu) {
-    // Colour seams split adjacent faces of each very small cup. The
-    // original shading normals still describe their shared rounded lip.
+    // Preserve the smooth original normals through the bend.
     const bent = geometry.getAttribute('normal')
     const original = new THREE.Vector3()
     for (let i = 0; i < bent.count; i++) {
@@ -160,6 +162,7 @@ export function shapeBranchCrown(source: THREE.BufferGeometry, side: number, hei
       bent.setXYZ(i, n.x, n.y, n.z)
     }
   }
+  if (joined) return shapeRadialCups(geometry)
   geometry.computeBoundingBox()
   geometry.computeBoundingSphere()
   return geometry

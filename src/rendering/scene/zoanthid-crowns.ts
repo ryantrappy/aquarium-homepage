@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { CoralSkin } from './coral-skin'
+import { CoralSkin, shadeCrowns, type Crown } from './coral-skin'
 
 type Disc = {
   phase: number
@@ -41,7 +41,7 @@ const BUTTON = [
   [.43, .002, .32], [.24, .028, .32], [.135, .135, .32],
 ]
 
-export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[]) {
+export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[], compact: boolean) {
   const skin = new CoralSkin()
   const p = source.getAttribute('position')
   const point = new THREE.Vector3(), radial = new THREE.Vector3(), side = new THREE.Vector3()
@@ -76,13 +76,17 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[]) {
 
   // On the outside of a colony a younger, smaller polyp can grow
   // sideways from the same stolon. Fill free space below exposed lips.
+  const crest = Math.max(...crowns.map(c => c.head.y))
   for (const parent of crowns.slice()) {
-    if (parent.head.z < -.01) continue
+    // A high rear ledge is exposed above the front row. A small forward
+    // bud can cover its bare column even when the colony faces the rock.
+    const rear = parent.head.z < -.01
+    if (rear && parent.head.y < crest - 2 * parent.radius) continue
     const { disc, colors } = parent
     const radius = parent.radius * (.63 + .14 * Math.sin(disc.phase * 25))
     const normal = new THREE.Vector3(.28 * Math.cos(disc.phase * 41), -.31, .87)
       .lerp(parent.normal, .31).normalize()
-    for (const side of [-1, 1, 0]) {
+    for (const side of rear ? [0] : [-1, 1, 0]) {
       radial.set(.69 * side + .22 * Math.sin(disc.phase * 64), -.93, side === 0 ? .92 : .57).normalize()
       const head = parent.head.clone().addScaledVector(radial, parent.radius * (side === 0 ? 3.0 : 1.84))
       if (head.y < -.023 || crowns.some(c => head.distanceToSquared(c.head) < (.94 * (radius + c.radius)) ** 2)) continue
@@ -90,14 +94,18 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[]) {
     }
   }
 
+  const faces: Crown[] = []
   for (const { disc, head, normal, radius, bud, colors } of crowns) {
-    const sides = bud ? 11 : 16
+    const start = skin.vertexCount
+    const sides = bud ? (compact ? 9 : 11) : (compact ? 12 : 16)
     const phase = bud ? (disc.phase + .47 + .22 * Math.sin(head.x * 39)) % 1 : disc.phase
     const foot = disc.foot
     const { skirt, face } = colors
     const turn = phase * Math.PI * 2
     const closed = .5 + .5 * Math.cos(turn * 4)
-    const r = radius * (1.10 - closed * .20)
+    // Let neighboring skirts meet around the colony. Keep the emerging
+    // buds smaller, with their mouths tucked between the larger faces.
+    const r = radius * (bud ? 1.24 - closed * .15 : 1.15 - closed * .16)
     const u = new THREE.Vector3(1, 0, 0).cross(normal).normalize()
     const v = new THREE.Vector3().crossVectors(normal, u)
     function direction(a: number) {
@@ -110,7 +118,7 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[]) {
     // At all eleven mounts the local origin is embedded in live rock.
     // Grow a flared, overlapping basal mat into that common attachment.
     // The compressed exports share it even on steep faces of the arch.
-    for (const [fraction, drop, size] of [[.06, -.006, .33], [.81, -.021, .89]]) {
+    for (const [fraction, drop, size] of [[.06, -.006, .33], [.78, -.020, .68]]) {
       center.copy(foot).multiplyScalar(fraction)
       center.y += drop
       for (let k = 0; k < sides; k++) {
@@ -122,7 +130,10 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[]) {
       if (fraction > .1) skin.join(sides)
     }
     for (const [row, [width, h, weight]] of BUTTON.entries()) {
-      if (row < 2) center.lerpVectors(foot, head, row * .53)
+      if (row < 2) {
+        center.lerpVectors(foot, head, row * .62)
+        if (row) center.addScaledVector(u, .31 * r * Math.sin(2 * turn)).addScaledVector(v, .22 * r)
+      }
       else center.copy(head).addScaledVector(normal, (h + .24 * closed * width ** 3) * r)
       pigment.copy(skirt).lerp(face, THREE.MathUtils.smoothstep(1 - width, .02, .28))
       for (let k = 0; k < sides; k++) {
@@ -141,20 +152,21 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[]) {
 
     // Short water-filled lashes grow out of the collar in two staggered
     // rows. Each follows its parent and gains a little independent tip lag.
-    const lashes = (bud ? 18 : 29) + Math.floor(phase * 5)
+    const lashes = (bud ? (compact ? 17 : 18) : (compact ? 25 : 29)) + Math.floor(phase * 5)
     for (let i = 0; i < lashes; i++) {
-      const angle = turn + i * Math.PI * 2 / lashes
+      const angle = turn + (i + .17 * Math.sin(4 * i + turn)) * Math.PI * 2 / lashes
       direction(angle)
       const w = fold(angle), offset = Math.cos(i * 4.6 + turn)
-      const lift = .46 + .23 * closed + .17 * Math.sin(i * 3.17 + turn)
-      const length = .266 + .117 * offset - .135 * closed
-      const base = .91 * (1 + w)
-      const seed = (phase + (i / lashes) * .29) % 1
-      const facets = bud ? 3 : 4
+      const row = Math.sin(i * Math.PI + turn)
+      const lift = .41 + .18 * closed + .106 * row + .08 * offset
+      const length = .334 + .127 * offset - .113 * closed
+      const base = (.836 + .071 * row) * (1 + w)
+      const seed = (phase + .22 * Math.sin(angle) + .09 * offset + 1) % 1
+      const facets = bud || compact ? 3 : 4
       function lash(t: number, width: number) {
         center.copy(head).addScaledVector(radial, r * (base + length * t - .08 * t * t))
           .addScaledVector(normal, r * (.24 * closed + w + lift * t * t))
-          .addScaledVector(side, .071 * r * offset * t)
+          .addScaledVector(side, .114 * r * offset * t)
         if (width === 0) {
           skin.point(center, 1, 1, 1, seed, skirt)
           skin.close(facets)
@@ -172,10 +184,13 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[]) {
         }
         if (t > 0) skin.join(facets)
       }
-      lash(0, .117)
-      lash(.87, .096)
+      lash(0, .118)
+      lash(.807, .104)
       lash(1, 0)
     }
+    faces.push({ start, end: skin.vertexCount, center: head, radius: r })
   }
-  return skin.geometry()
+  const surface = skin.geometry()
+  shadeCrowns(surface, faces, .10, .32)
+  return surface
 }

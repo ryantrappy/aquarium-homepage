@@ -6,52 +6,61 @@ import { attribute, float, mix, positionGeometry, smoothstep, uv, vec3, vertexCo
 // A narrow pale streak follows the long axis of the inflated tissue. Filter
 // against the actual width of a pixel on the stalk, including at silhouette.
 const filaments = wgslFn<[Node, Node, Node]>(`
-fn filaments(crossSection: vec2f, mask: vec2f, p: vec3f) -> vec2f {
+fn filaments(crossSection: vec2f, mask: vec2f, fleck: f32) -> f32 {
   let angle = atan2(crossSection.y, crossSection.x + 0.0001);
   let w = mask.x;
   let phase = mask.y * 37.0;
-  let fleck = sin(p.x * 640.0 + sin(p.y * 340.0 + phase)) * cos(p.y * 510.0 - p.z * 420.0);
   let line = sin(angle * 19.0 + phase + 0.52 * sin(5.0 * angle - w * 12.0) + 0.33 * fleck);
   let fade = 1.0 - smoothstep(0.18, 0.62, length(fwidth(crossSection)));
-  let stripe = smoothstep(0.55, 0.99, line) * fade * smoothstep(0.73, 0.88, w) * (0.55 + 0.45 * fleck);
-  let grain = fleck * (1.0 - smoothstep(0.7, 2.6, length(fwidth(p * 580.0))));
-  return vec2f(stripe, grain);
+  return smoothstep(0.55, 0.99, line) * fade * smoothstep(0.73, 0.88, w) * (0.55 + 0.45 * fleck);
 }`)
 
+// The same filtered mottling used between coral cups breaks up the long
+// pale lines. Sample in the resting shape so the pigment moves with the tip.
+function tentacleDetail(map: DataTexture) {
+  const grain = corallites(map, .008).b.mul(2).sub(1)
+  const stripe = filaments(uv(), uv(1), grain) as Node<'float'>
+  return { grain, stripe }
+}
+
 function shadeTentacles(
-  node: MeshStandardNodeMaterial, torch: boolean, up: Node<'float'>, rim: Node<'float'>,
+  node: MeshStandardNodeMaterial, map: DataTexture, torch: boolean, up: Node<'float'>, rim: Node<'float'>,
 ) {
   const mask = uv(1), t = mask.x, seed = mask.y
   const light = smoothstep(-.7, .72, up)
-  const detail = filaments(uv(), mask, positionGeometry) as Node<'vec2'>
+  const { grain, stripe } = tentacleDetail(map)
   const hue = seed.mul(27).sin().mul(.5).add(.5)
   const warm = seed.mul(46).cos().mul(.5).add(.5)
-  const base = torch ? vec3(.315, .138, .016) : vec3(.31, .172, .083)
+  const base = torch ? vec3(.139, .208, .043) : vec3(.31, .172, .083)
   const stem = torch
-    ? mix(vec3(.63, .299, .032), vec3(.39, .44, .045), hue)
+    ? mix(vec3(.265, .391, .044), vec3(.125, .329, .080), hue)
     : mix(vec3(.78, .323, .202), vec3(.46, .354, .225), hue)
   const crown = torch
-    ? mix(vec3(.38, .64, .024), vec3(.043, .56, .149), seed)
+    ? mix(vec3(.307, .608, .061), vec3(.057, .452, .124), seed)
     : mix(vec3(1.15, .173, .188), vec3(1.22, .328, .14), seed)
-  const cap = torch ? smoothstep(.891, .982, t) : smoothstep(.888, .996, t.add(hue.mul(.03).sub(.02)))
+  const cap = torch ? smoothstep(.914, .966, t) : smoothstep(.867, .994, t.add(hue.mul(.03).sub(.02)))
   const pearl = torch
-    ? mix(vec3(.22, .79, .57), vec3(.57, .95, .52), warm)
+    ? mix(vec3(.36, .78, .63), vec3(.72, .91, .54), warm)
     : mix(vec3(.089, .81, .46), vec3(.99, .633, .32), warm)
   let color = mix(base, stem, smoothstep(.02, .52, t))
-  color = mix(color, crown, smoothstep(torch ? .48 : .444, .84, t))
+  color = mix(color, crown, smoothstep(torch ? .31 : .444, .84, t))
   color = mix(color, pearl, cap)
-  color = color.mul(detail.y.mul(.14).add(1)).add(detail.x.mul(torch ? .107 : .289))
+  color = color.mul(grain.mul(.33).add(1)).add(stripe.mul(torch ? .052 : .285))
+  if (!torch) {
+    // A pinpoint of rose pigment at the apex of the pale papilla.
+    color = mix(color, vec3(.84, .17, .225), smoothstep(.976, .999, t).mul(.67))
+  }
   // Scattered light carries pigment onto the shadowed side. Keep it weak at
   // the root, where light passes through more layers of neighboring tissue.
-  const exposed = smoothstep(.18, .95, t)
+  const exposed = smoothstep(torch ? .065 : .18, .95, t)
   const wrap = exposed.mul(light.mul(-.24).add(.46)).add(t.mul(.13))
-  const edge = rim.pow(2).mul(exposed).mul(torch ? .86 : .94)
+  const edge = rim.pow(2).mul(exposed).mul(torch ? .58 : .87)
   const tipResponse = cap.mul(light.mul(.37).add(.15))
   const glow = torch ? vec3(.12, .45, .32) : vec3(.41, .52, .32)
-  const transmission = wrap.add(smoothstep(.05, .52, t).mul(torch ? .29 : .39))
-  const freckles = smoothstep(.76, .97, detail.y).mul(smoothstep(.46, .8, t))
+  const transmission = wrap.add(torch ? smoothstep(.014, .37, t).mul(.48) : smoothstep(.05, .52, t).mul(.39))
+  const freckles = smoothstep(.52, .96, grain).mul(smoothstep(.46, .8, t))
   const emission = color.mul(transmission.add(edge)).add(glow.mul(tipResponse)).add(freckles.mul(torch ? .08 : .37))
-  node.roughnessNode = mix(float(.62), float(.42), exposed).add(detail.y.mul(.073))
+  node.roughnessNode = mix(float(.62), float(.42), exposed).add(grain.mul(.073))
   const sky = attribute('exposure', 'float')
   return { color: color.mul(exposed.mul(.34).add(.57)).mul(sky), emission: emission.mul(sky.mul(.68).add(.32)) }
 }
@@ -109,35 +118,34 @@ fn oralDisc(uv: vec2f, phase: f32) -> vec3f {
   return vec3f(r + wobble * 0.019, spoke, 1.0 - smoothstep(0.012, 0.064, slit));
 }`)
 
-function shadeZoanthids(node: MeshStandardNodeMaterial, up: Node<'float'>, rim: Node<'float'>) {
+function shadeZoanthids(node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>) {
   node.vertexColors = false
   const tissue = vertexColor().rgb, weight = uv(1).x, seed = uv(1).y
   const disc = oralDisc(uv(), seed) as Node<'vec3'>
   const hue = seed.mul(28).cos().mul(.5).add(.5)
-  const mouth = smoothstep(.082, .282, disc.x).oneMinus()
-  const lip = smoothstep(.72, .95, disc.x)
+  const mouth = smoothstep(.056, .225, disc.x).oneMinus()
+  const lip = smoothstep(.61, .98, disc.x)
   const column = smoothstep(.14, .31, weight)
   const lash = smoothstep(.33, .4, weight)
-  const center = mix(vec3(.16, .79, .32), vec3(.81, .70, .062), hue)
-  const fringe = tissue.mul(vec3(.99, .78, .47)).add(vec3(.072, .029, .008))
-  const violet = mix(vec3(.085, .019, .047), tissue, hue.mul(.041).add(.008))
+  const center = mix(vec3(.15, .68, .373), vec3(.495, .76, .127), hue)
+  const fringe = tissue.mul(vec3(.84, .85, .57)).add(vec3(.093, .053, .017))
+  const violet = mix(vec3(.094, .034, .112), tissue, hue.mul(.030).add(.008))
   const eye = smoothstep(.12, .28, disc.x).mul(smoothstep(.29, .65, disc.x).oneMinus())
-  let face = violet.add(tissue.mul(eye.mul(.179))).add(vec3(.21, .126, .081).mul(disc.y.mul(.28)))
+  let face = violet.add(vec3(.039, .087, .127).mul(eye)).add(vec3(.19, .15, .102).mul(disc.y.mul(.24)))
   face = mix(face, center.mul(disc.z.mul(-.44).add(1)), mouth)
-  const edge = fringe.mul(hue.mul(.53).add(.67)).mul(weight.mul(.46).add(.64))
+  const edge = fringe.mul(hue.mul(.41).add(.62)).mul(weight.mul(.53).add(.53))
   let color = mix(face, edge, lip)
-  const p = positionGeometry.mul(237)
-  const grain = p.x.add(p.y.mul(.72)).sin().mul(p.z.sub(p.y.mul(.62)).cos())
-    .add(p.x.mul(1.63).add(p.z).sin().mul(.54))
-  const stalk = mix(vec3(.161, .084, .035), vec3(.127, .067, .088), hue)
-  color = mix(stalk.add(tissue.mul(.096)).add(disc.y.mul(.017)), color, column)
-    .mul(grain.mul(column.mul(-.25).add(.35)).add(1))
-  color = color.add(vec3(.193, .136, .034).mul(smoothstep(.64, .95, weight)))
+  const grain = corallites(map, .014).b.mul(2).sub(1)
+  const stalk = mix(vec3(.094, .047, .019), vec3(.062, .039, .048), hue)
+  color = mix(stalk.add(tissue.mul(.063)).add(disc.y.mul(.011)), color, column)
+    .mul(grain.mul(column.mul(-.35).add(.61)).add(1))
+  color = color.add(vec3(.26, .222, .084).mul(smoothstep(.39, .97, weight)))
   const sun = smoothstep(-.56, .7, up)
   const wrap = rim.mul(rim).mul(.39).add(sun.mul(.26).add(.309))
-  const glow = mouth.mul(.86).add(lash.mul(.28)).add(wrap).mul(column).add(column.oneMinus().mul(.62))
+  const glow = mouth.mul(.93).add(lash.mul(.31)).add(wrap).mul(column).add(column.oneMinus().mul(.37))
   node.roughnessNode = mix(float(.64), float(.53), column)
-  return { color, emission: color.mul(glow) }
+  const sky = attribute('exposure', 'float')
+  return { color: color.mul(sky.mul(.62).add(.38)), emission: color.mul(glow).mul(sky.mul(.48).add(.52)) }
 }
 
 // Septal bands and beaded folds share the original rosette UVs. Vary their
@@ -194,29 +202,30 @@ function shadeAcan(node: MeshStandardNodeMaterial, map: DataTexture, base: Node<
 
 // A wide hammer face has a pigmented centre and a thinner luminous
 // margin. The elliptic section keeps that border around the folded ends.
-function shadeHammer(node: MeshStandardNodeMaterial, up: Node<'float'>, rim: Node<'float'>) {
+function shadeHammer(node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>) {
   node.vertexColors = false
   const tissue = vertexColor(), t = uv(1).x, seed = uv(1).y
   const thin = tissue.a.oneMinus()
   const sun = smoothstep(-.63, .71, up)
-  const detail = filaments(uv(), uv(1), positionGeometry) as Node<'vec2'>
+  const { grain, stripe } = tentacleDetail(map)
   const exposed = smoothstep(.31, .77, t)
-  const face = t.add(uv().x.mul(uv().x).mul(.059)).add(detail.y.mul(.015))
-  const lip = smoothstep(.853, .929, face)
-  const center = smoothstep(.904, .995, face)
+  const face = t.add(uv().x.mul(uv().x).mul(.023)).add(grain.mul(.012))
+  const lip = smoothstep(.71, .879, face)
+  const center = smoothstep(.883, .987, face.sub(seed.mul(.021)))
   const mint = mix(vec3(.16, .39, .204), vec3(.57, .41, .093), seed)
-  const honey = mix(vec3(.17, .51, .14), vec3(.92, .45, .037), seed)
+  const honey = mix(vec3(.45, .51, .077), vec3(1.08, .49, .025), seed)
   const shaft = mix(tissue.rgb, vec3(.194, .132, .058), smoothstep(.42, .8, t).mul(.86))
-  const stalk = mix(shaft, mint, exposed.mul(.29).add(detail.x.mul(.44)))
-  const tip = mix(vec3(.037, .273, .241), honey, center)
-  const color = mix(stalk, tip, lip).mul(detail.y.mul(.26).add(1)).add(detail.x.mul(.069))
+  const stalk = mix(shaft, mint, exposed.mul(.29).add(stripe.mul(.16)))
+  const tip = mix(vec3(.057, .286, .283), honey, center)
+  const color = mix(stalk, tip, lip).mul(grain.mul(.26).add(1)).add(stripe.mul(.029))
   const edge = rim.pow(2).mul(exposed)
-  const fill = thin.mul(1.07).add(lip.mul(.24)).add(edge.mul(.42))
-  const glow = lip.mul(center.oneMinus().mul(.44).add(.07)).add(edge.mul(.42))
+  const fill = thin.mul(.93).add(lip.mul(.29)).add(edge.mul(.41))
+  const glow = lip.mul(center.oneMinus().mul(.53).add(.025)).add(edge.mul(.58))
   node.opacityNode = thin.mul(rim.mul(-.34).add(.82)).mul(lip.mul(-.93).add(1)).oneMinus()
-  node.roughnessNode = mix(float(.58), float(.42), lip)
-  const emission = color.mul(fill).add(vec3(.128, .51, .44).mul(glow).mul(sun.mul(.36).add(.64)))
-  return { color, emission }
+  node.roughnessNode = mix(float(.62), float(.49), lip)
+  const emission = color.mul(fill).add(vec3(.073, .432, .521).mul(glow).mul(sun.mul(.36).add(.64)))
+  const sky = attribute('exposure', 'float')
+  return { color: color.mul(sky.mul(.74).add(.26)), emission: emission.mul(sky.mul(.60).add(.40)) }
 }
 
 export function shadeCoralTissue(
@@ -225,12 +234,12 @@ export function shadeCoralTissue(
   map: DataTexture, base: Node<'vec3'>, up: Node<'float'>, rim: Node<'float'>,
 ) {
   switch (tissue) {
-    case 'hammer': return shadeHammer(node, up, rim)
+    case 'hammer': return shadeHammer(node, map, up, rim)
     case 'acan': return shadeAcan(node, map, base, up, rim)
-    case 'zoanthid': return shadeZoanthids(node, up, rim)
+    case 'zoanthid': return shadeZoanthids(node, map, up, rim)
     case 'cushion': return shadeCushion(node, map, up, rim)
     case 'plate': return shadePlate(node, map, base, up)
     case 'torch':
-    case 'bubble': return shadeTentacles(node, tissue === 'torch', up, rim)
+    case 'bubble': return shadeTentacles(node, map, tissue === 'torch', up, rim)
   }
 }
