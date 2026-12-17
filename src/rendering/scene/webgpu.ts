@@ -1,7 +1,7 @@
 import { WATER_RADIANCE_CUBE_SIZE } from './water-radiance-probe'
 import {
   CubeCamera, CubeRenderTarget, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
-  PlaneGeometry, PMREMGenerator, WebGPURenderer,
+  PlaneGeometry, PMREMGenerator, Vector4, WebGPURenderer,
   type BufferGeometry, type Object3D, type PerspectiveCamera, type PointsMaterial, type Scene,
 } from 'three/webgpu'
 import { createWebGPUParticleMaterial } from './webgpu-particles'
@@ -19,7 +19,12 @@ import { createSurfaceLibrary } from './webgpu-surfaces'
 import { prepareWebGPUClam } from './webgpu-clam'
 import { prepareWebGPUTerraceCoral } from './webgpu-terrace'
 import { registerWebGPUFishSpecies, tagWebGPUFishSpecies } from './webgpu-species-polish'
-import { enhanceWebGPUSandScatter } from './webgpu-sand'
+import {
+  WEBGPU_FISH_SHADOW_SLOTS,
+  enhanceWebGPUSandScatter,
+  selectWebGPUFishShadowCasters,
+  type WebGPUFishShadowCaster,
+} from './webgpu-sand'
 import { prepareWebGPUAnemone } from './webgpu-anemone'
 
 export type ReefWebGPU = Awaited<ReturnType<typeof createReefWebGPU>>
@@ -67,9 +72,18 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
     throw error
   }
 
-  surfaces = createSurfaceLibrary(renderer, target.texture, led)
+  const fishShadowSlots = Array.from({ length: WEBGPU_FISH_SHADOW_SLOTS }, () => new Vector4(0, 0, 0, 0))
+  surfaces = createSurfaceLibrary(renderer, target.texture, led, fishShadowSlots)
   return {
     renderer, dispose, fixture: WEBGPU_FIXTURE,
+    setFishShadows(casters: readonly WebGPUFishShadowCaster[]) {
+      const active = selectWebGPUFishShadowCasters(casters, fishShadowSlots.length)
+      for (let i = 0; i < fishShadowSlots.length; i++) {
+        const c = active[i]
+        if (c) fishShadowSlots[i].set(c.x, c.y, c.z, c.radius)
+        else fishShadowSlots[i].set(0, 0, 0, 0)
+      }
+    },
     prepareFish(id: string, model: Object3D) {
       if (id === 'blue-tang') prepareBlueTang(model)
       if (id === 'yellow-tang') prepareYellowTang(model)

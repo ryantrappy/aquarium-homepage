@@ -1,9 +1,66 @@
-import { Color, InstancedMesh, Matrix4, Quaternion, Vector3, type MeshStandardNodeMaterial, type Node, type Object3D } from 'three/webgpu'
+import { Color, InstancedMesh, Matrix4, Quaternion, Vector3, Vector4, type MeshStandardNodeMaterial, type Node, type Object3D } from 'three/webgpu'
 import {
   abs, cross, dFdx, dFdy, dot, float, materialNormal, mix, normalize,
   positionView, positionWorld, reference, smoothstep, texture, vec2, vec3,
 } from 'three/tsl'
 import type { SurfaceInputs } from './surface-inputs'
+import { SUN_DIRECTION } from './underwater-optics'
+
+/** Maximum number of analytical swimming-fish cast shadows projected onto the WebGPU sand bed. */
+export const WEBGPU_FISH_SHADOW_SLOTS = 12
+
+export type WebGPUFishShadowCaster = Readonly<{
+  id?: string
+  x: number
+  y: number
+  z: number
+  radius: number
+}>
+
+/**
+ * Selects up to `maxSlots` active fish shadow casters in a frame-invariant order
+ * (largest body radius first, deterministic `id` tie-break) so swimming motion
+ * never causes slot-swap popping across animation frames.
+ */
+export function selectWebGPUFishShadowCasters(
+  casters: readonly WebGPUFishShadowCaster[],
+  maxSlots = WEBGPU_FISH_SHADOW_SLOTS,
+): WebGPUFishShadowCaster[] {
+  return casters
+    .filter(c => Number.isFinite(c.radius) && c.radius > 0.005)
+    .sort((a, b) => (b.radius - a.radius) || (a.id ?? '').localeCompare(b.id ?? ''))
+    .slice(0, Math.max(0, maxSlots))
+}
+
+const FISH_SHADOW_SUN_SLOPE_X = SUN_DIRECTION.x / Math.max(0.2, SUN_DIRECTION.y)
+const FISH_SHADOW_SUN_SLOPE_Z = SUN_DIRECTION.z / Math.max(0.2, SUN_DIRECTION.y)
+
+/**
+ * Pure TypeScript reference for the lightweight analytical fish cast-shadow
+ * attenuation on the sand bed (`1` = unshadowed, lower = soft cool-blue penumbra).
+ */
+export function evaluateFishSandShadowFactor(
+  sandX: number,
+  sandY: number,
+  sandZ: number,
+  casters: readonly WebGPUFishShadowCaster[],
+): number {
+  let factor = 1
+  for (const caster of casters) {
+    if (!Number.isFinite(caster.radius) || caster.radius <= 0.005) continue
+    const h = caster.y - sandY
+    if (h <= 0.05) continue
+    const sx = caster.x - h * FISH_SHADOW_SUN_SLOPE_X
+    const sz = caster.z - h * FISH_SHADOW_SUN_SLOPE_Z
+    const dx = sandX - sx
+    const dz = sandZ - sz
+    const rEff = caster.radius * 1.45 + h * 0.24
+    const heightFade = Math.max(0, Math.min(1, 1 - (h - 0.3) / 5.4))
+    const shadow = 0.28 * Math.exp(-(dx * dx + dz * dz) / (rEff * rEff)) * heightFade
+    factor *= 1 - shadow
+  }
+  return Math.max(0.45, factor)
+}
 
 /** Warm natural aragonite carbonate crest tint compensating for 16,000K overhead reef LEDs. */
 export const WEBGPU_SAND_CREST_TINT = Object.freeze([1.04, 0.95, 0.73] as const)
@@ -68,6 +125,7 @@ export function shadeWebGPUSand(
   node: MeshStandardNodeMaterial,
   sandInputs: NonNullable<SurfaceInputs['sand']>,
   baseColor: Node<'vec3'>,
+  fishShadowSlots?: readonly Vector4[],
 ): Node<'vec3'> {
   let color = baseColor
   const p = positionWorld.xz
@@ -127,6 +185,28 @@ export function shadeWebGPUSand(
   }
   const detritusMask = smoothstep(0.62, 1.42, minRadius).oneMinus().mul(0.30).add(troughMask).clamp(0, 0.40)
   color = mix(color, color.mul(vec3(...WEBGPU_SAND_DETRITUS_TINT)).mul(1.16), detritusMask)
+
+  // Lightweight analytical soft penumbra cast by the largest overhead swimming fish (zero shadow-map cost).
+  if (fishShadowSlots && fishShadowSlots.length > 0) {
+    let fishShadowFactor: Node<'float'> = float(1)
+    for (const slot of fishShadowSlots) {
+      const s = reference('value', 'vec4', { value: slot })
+      const active = smoothstep(0.005, 0.02, s.w)
+      const h = s.y.sub(positionWorld.y).max(0)
+      const aboveSand = smoothstep(0.05, 0.30, h)
+      const sx = s.x.sub(h.mul(FISH_SHADOW_SUN_SLOPE_X))
+      const sz = s.z.sub(h.mul(FISH_SHADOW_SUN_SLOPE_Z))
+      const delta = p.sub(vec2(sx, sz))
+      const rEff = s.w.mul(1.45).add(h.mul(0.24)).max(0.08)
+      const heightFade = h.sub(0.3).div(5.4).clamp(0, 1).oneMinus()
+      const falloff = dot(delta, delta).div(rEff.mul(rEff)).negate().exp()
+      const atten = falloff.mul(heightFade).mul(aboveSand).mul(active).mul(0.28)
+      fishShadowFactor = fishShadowFactor.mul(atten.oneMinus())
+    }
+    const clampedShadow = fishShadowFactor.clamp(0.45, 1)
+    const coolShadowTint = mix(vec3(0.84, 0.92, 1.04), vec3(1.0, 1.0, 1.0), clampedShadow)
+    color = color.mul(clampedShadow).mul(coolShadowTint)
+  }
 
   // Analytic bump-gradient normal perturbation so overhead reef LEDs sculpt sand ripples & grains.
   const bumpHeight = ripple.mul(0.048).add(grainLuma.sub(0.5).mul(0.0085))

@@ -1,6 +1,6 @@
 import type { MeshStandardNodeMaterial, Node } from 'three/webgpu'
 import {
-  float, materialRoughness, mix, positionWorld, reference, smoothstep, vec3,
+  float, materialRoughness, mix, smoothstep, vec3,
 } from 'three/tsl'
 import type { SurfaceInputs } from './surface-inputs'
 
@@ -95,16 +95,9 @@ export function shadeWebGPUFish(
     nextEmission = nextEmission.add(color.mul(sandBounceTint).mul(skin).mul(bounce)).add(wetRim)
   }
 
-  // Subtle living dorsal water-shimmer across sunlit fish backs (freezes cleanly with uCausticTime).
-  if (!isEye && inputs.caustics) {
-    const t = reference('value', 'float', inputs.caustics.uCausticTime)
-    const p = positionWorld
-    const shimmerA = p.x.mul(5.8).add(p.z.mul(4.3)).add(t.mul(1.85)).sin()
-    const shimmerB = p.x.mul(9.2).sub(p.z.mul(6.7)).sub(t.mul(2.35)).cos()
-    const dapple = smoothstep(0.28, 0.92, shimmerA.mul(shimmerB).mul(0.5).add(0.5))
-    const dorsalMask = smoothstep(0.22, 0.86, up).mul(skin)
-    nextEmission = nextEmission.add(color.mul(vec3(0.92, 1.02, 1.08)).mul(dapple).mul(dorsalMask).mul(0.20))
-  }
+  // Dorsal water caustics now come directly from the shared wave-coupled caustic field
+  // (`applyWebGPUCaustics` in `webgpu-caustics.ts`), avoiding an uncoupled synthetic sine shimmer.
+  void inputs
 
   if (node.defines?.CARDINAL_FIN) {
     const finAlpha = alpha.mul(2.15).min(0.78)
