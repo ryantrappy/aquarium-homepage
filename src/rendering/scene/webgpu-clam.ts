@@ -75,22 +75,26 @@ export function shadeWebGPUClam(
   const srcLuma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
 
   if (part === 'shell') {
-    // Preserve warm calcareous outer shell texture & fluted scute relief across all lower ridges.
-    const scuteRelief = p.y.mul(48.0).add(p.x.mul(14.0).sin().mul(1.6)).sin().mul(0.5).add(0.5)
-    const warmLift = mix(vec3(0.92, 0.86, 0.74), vec3(1.26, 1.18, 1.02), smoothstep(0.22, 0.84, scuteRelief))
-    const calcareousHighlight = vec3(0.76, 0.67, 0.53)
-    const color = mix(baseColor.mul(warmLift), calcareousHighlight.mul(srcLuma.mul(1.25).add(0.32)), 0.34)
-      .mul(sun.mul(0.24).add(0.76))
-    node.roughnessNode = float(0.84)
-    // Subtle warm sand-bounce lift so shadowed lower fluted scutes stay readable warm limestone.
-    const warmBounce = color.mul(vec3(0.22, 0.19, 0.14)).mul(sun.mul(0.45).add(0.55))
-    return { color, emission: emission.add(warmBounce) }
+    // Sculpted calcified cream-ivory outer shell scutes with recessed taupe limestone grooves
+    // matching `docs/more-realistic-reef-guide.png` (lifting the dark GLB shell albedo cleanly).
+    const scuteWave = p.y.mul(52.0).add(p.x.mul(13.0).sin().mul(1.5)).sin().mul(0.5).add(0.5)
+    const fluteCrest = smoothstep(0.24, 0.82, scuteWave)
+    const grooveTint = vec3(0.42, 0.37, 0.30)
+    const scuteIvory = vec3(0.96, 0.90, 0.76)
+    const calcified = mix(grooveTint, scuteIvory, fluteCrest).mul(srcLuma.mul(0.85).add(0.66))
+    const color = mix(baseColor.mul(vec3(1.18, 1.12, 0.98)), calcified, 0.78)
+      .mul(sun.mul(0.22).add(0.78))
+    node.roughnessNode = mix(float(0.88), float(0.72), fluteCrest)
+    // Warm aragonite sand bounce along the scalloped lower shell ridges so front flutes read cream limestone.
+    const ridgeBounce = color.mul(vec3(0.38, 0.36, 0.30)).mul(fluteCrest.mul(0.60).add(0.40))
+    return { color, emission: emission.add(ridgeBounce) }
   }
 
   const ruffleEdge = smoothstep(0.30, 0.90, uv(1).x)
-  const throatDepth = smoothstep(0.02, 0.34, uv(1).x).mul(0.48).add(0.52)
+  const throatDepth = smoothstep(0.02, 0.36, uv(1).x).mul(0.46).add(0.54)
+  const innerThroat = smoothstep(0.34, 0.06, uv(1).x)
 
-  // Sinuous multi-scale iridophore wave-banding traveling with rest coordinates.
+  // Sinuous multi-scale iridophore wave-banding + delicate fine inner-throat veining.
   const warp = p.x.mul(28.0).add(p.z.mul(22.0)).sin().mul(0.65)
     .add(p.z.mul(34.0).sub(p.y.mul(24.0)).cos().mul(0.35))
   const bandSignal = p.x.mul(54.0).add(p.z.mul(26.0)).add(warp.mul(2.4)).sin().mul(0.34)
@@ -98,31 +102,39 @@ export function shadeWebGPUClam(
     .add(0.5)
     .clamp(0, 1)
   const filigree = smoothstep(0.72, 0.93, p.x.mul(96.0).sub(p.z.mul(84.0)).add(warp.mul(4.2)).sin().mul(0.5).add(0.5))
+  const throatVeins = smoothstep(
+    0.70,
+    0.94,
+    p.x.mul(92.0).add(p.z.mul(74.0).sin().mul(2.4)).add(warp.mul(3.1)).cos().mul(0.5).add(0.5),
+  ).mul(innerThroat)
+  const siphonLip = smoothstep(0.055, 0.012, p.z.abs()).mul(innerThroat)
 
-  const velvetIndigo = vec3(0.028, 0.038, 0.16)
-  const royalSapphire = vec3(0.07, 0.22, 0.66)
-  const electricTurquoise = vec3(0.05, 0.64, 0.74)
-  const royalViolet = vec3(0.38, 0.14, 0.68)
-  const goldAquaSpeck = vec3(0.46, 0.88, 0.84)
+  const velvetIndigo = vec3(0.032, 0.048, 0.18)
+  const royalSapphire = vec3(0.08, 0.25, 0.68)
+  const electricTurquoise = vec3(0.06, 0.66, 0.76)
+  const royalViolet = vec3(0.40, 0.16, 0.70)
+  const goldAquaSpeck = vec3(0.48, 0.90, 0.86)
 
   let bands = mix(velvetIndigo, royalSapphire, smoothstep(0.22, 0.58, bandSignal))
   bands = mix(bands, electricTurquoise, smoothstep(0.56, 0.86, bandSignal).mul(0.84))
   bands = mix(bands, royalViolet, rim.pow(1.45).mul(smoothstep(0.28, 0.76, bandSignal)).mul(0.48))
   bands = mix(bands, goldAquaSpeck, filigree.mul(smoothstep(0.48, 0.86, bandSignal)).mul(0.36))
+  bands = mix(bands, vec3(0.16, 0.58, 0.78), throatVeins.mul(0.34))
+  bands = mix(bands, vec3(0.26, 0.42, 0.84), siphonLip.mul(0.26))
 
   // Preserve the authored small iridescent blue spots on the front mantle lip by keeping
-  // the band blend restrained (0.36 on bright spotted lip features, up to 0.48 on deeper folds).
+  // the band blend restrained (0.34 on bright spotted lip features, up to 0.48 in deeper throat).
   const spotHighlight = smoothstep(0.08, 0.34, srcLuma)
   const bandBlend = mix(float(0.48), float(0.34), spotHighlight)
-  const authoredMantle = baseColor.mul(vec3(0.76, 0.96, 1.04))
+  const authoredMantle = baseColor.mul(vec3(0.78, 0.98, 1.06))
   const detailCarrier = srcLuma.mul(1.45).add(0.48).clamp(0.44, 1.48)
   const color = mix(authoredMantle, bands.mul(detailCarrier), bandBlend)
     .mul(throatDepth)
     .mul(sun.mul(0.24).add(0.76))
 
-  node.roughnessNode = float(0.28)
+  node.roughnessNode = float(0.26)
 
-  // View-dependent turquoise-violet iridescent grazing flash along the ruffled mantle folds.
+  // View-dependent turquoise-violet iridescent grazing flash + restrained inner vein depth.
   const iridSheen = mix(electricTurquoise, royalViolet, rim.mul(0.85))
     .mul(rim.pow(2.2))
     .mul(throatDepth)
@@ -131,9 +143,11 @@ export function shadeWebGPUClam(
     .mul(ruffleEdge)
     .mul(smoothstep(0.52, 0.88, bandSignal))
     .mul(rim.mul(0.65).add(0.35))
+  const veinGlow = vec3(0.10, 0.42, 0.62).mul(throatVeins.mul(0.09).add(siphonLip.mul(0.08)))
   const nextEmission = emission
     .add(iridSheen.mul(0.36))
-    .add(lipGlow.mul(0.20).mul(sun.mul(0.60).add(0.40)))
+    .add(lipGlow.mul(0.22).mul(sun.mul(0.60).add(0.40)))
+    .add(veinGlow)
 
   return { color, emission: nextEmission }
 }
