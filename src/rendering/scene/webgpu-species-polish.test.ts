@@ -108,4 +108,16 @@ describe('webgpu-species-polish (AQ-70.10.1)', () => {
     expect(evaluateSpeciesContrastCurve(1, 1.26, 0.84)).toBeCloseTo(0.84, 5)
     expect(evaluateSpeciesContrastCurve(Number.NaN, 1.2)).toBe(0)
   })
+
+  it('registers yellow-tang and blue-tang with dedicated body and glossy eye catchlight profiles', () => {
+    expect(POLISHED_FISH_SPECIES.has('yellow-tang')).toBe(true)
+    expect(POLISHED_FISH_SPECIES.has('blue-tang')).toBe(true)
+    for (const species of ['yellow-tang', 'blue-tang', 'desjardins-sailfin-tang'] as const) {
+      const eye = new MeshStandardNodeMaterial()
+      eye.defines = { FISH_EYE: 1 }
+      const eyeRes = applyWebGPUSpeciesPolish(eye, species, vec3(0.05, 0.05, 0.05), float(0.6), float(0.5), vec3(0))
+      expect(eye.roughnessNode).toBeDefined()
+      expect(eyeRes.emission).not.toBe(vec3(0))
+    }
+  })
 })

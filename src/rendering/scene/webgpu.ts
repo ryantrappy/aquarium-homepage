@@ -71,9 +71,9 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
   return {
     renderer, dispose, fixture: WEBGPU_FIXTURE,
     prepareFish(id: string, model: Object3D) {
-      tagWebGPUFishSpecies(id, model)
       if (id === 'blue-tang') prepareBlueTang(model)
       if (id === 'yellow-tang') prepareYellowTang(model)
+      tagWebGPUFishSpecies(id, model)
     },
     bindPectorals(id: string, model: Object3D, rig: FishTurningRig) {
       if (id === 'yellow-tang') return bindYellowTangGait(rig)
