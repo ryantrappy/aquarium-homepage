@@ -69,7 +69,7 @@ import {
 import { createGlassEnclosure, glassEnclosureLayout } from './glass-enclosure'
 import { createWaterSurface } from './water-surface'
 import { WaterRadianceProbeManager } from './water-radiance-probe'
-import { estimateCaptionRect, resolveLabelDeconflicts, type LabelRect } from './fish-label-layout'
+import { collectHudObstacleRects, estimateCaptionRect, resolveLabelDeconflicts, type LabelRect } from './fish-label-layout'
 import { ENVIRONMENT_MAP_INTENSITY, applyEnvironmentMapIntensity, createAquariumEnvironmentMap } from './environment-map'
 import { meshQueryForSpecies, createSwimmingFish, seedForId, startleFish, stepSwimmingSchool, type SwimmingFish, type WaterHabitat } from './motion'
 import { measureRockPerches, createReefMeshNavigation, createRockFallbackObstacles, createMountedCoralFallbackObstacles, createSurfaceCoralObstacles, MESH_NAVIGATION_COLLISION_RADIUS_M, type ReefMeshIslandInput } from './reef-mesh-navigation'
@@ -1818,30 +1818,35 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   function rebuildFish(): boolean | undefined { removeFish(); return reconcileFish() }
   let cachedUiObstacles: Array<{ id: string; body: LabelRect }> = []
   let uiObstaclesDirty = true
+  let hudRepositionFrame = 0
   function refreshUiObstacles() {
-    const next: Array<{ id: string; body: LabelRect }> = []
     const hostEl = overlay.parentElement
-    if (hostEl && typeof hostEl.querySelectorAll === 'function') {
+    if (hostEl && typeof hostEl.getBoundingClientRect === 'function') {
       const hostRect = hostEl.getBoundingClientRect()
-      if (hostRect.width > 0 && hostRect.height > 0) {
-        hostEl.querySelectorAll<HTMLElement>('.aquarium-zoom-controls, .fps-counter-badge').forEach((el, idx) => {
-          const r = el.getBoundingClientRect()
-          if (r.width > 0 && r.height > 0) {
-            next.push({
-              id: `__ui_chrome_${idx}`,
-              body: {
-                x: r.left - hostRect.left - 4,
-                y: r.top - hostRect.top - 4,
-                width: r.width + 8,
-                height: r.height + 8,
-              },
-            })
-          }
-        })
-      }
+      const scopeEl = typeof hostEl.closest === 'function' ? (hostEl.closest('.page-shell, main') ?? hostEl) : hostEl
+      cachedUiObstacles = collectHudObstacleRects(scopeEl, hostRect)
+    } else {
+      cachedUiObstacles = []
     }
-    cachedUiObstacles = next
     uiObstaclesDirty = false
+  }
+  const hudObserver = typeof MutationObserver === 'function' && overlay.parentElement
+    ? new MutationObserver(() => {
+        uiObstaclesDirty = true
+        if (!disposed && !hudRepositionFrame && typeof requestAnimationFrame === 'function') {
+          hudRepositionFrame = requestAnimationFrame(() => {
+            hudRepositionFrame = 0
+            if (!disposed && width > 0 && height > 0) positionLabels(true)
+          })
+        }
+      })
+    : undefined
+  if (hudObserver && overlay.parentElement) {
+    const scopeEl = typeof overlay.parentElement.closest === 'function'
+      ? (overlay.parentElement.closest('.page-shell, main') ?? overlay.parentElement)
+      : overlay.parentElement
+    hudObserver.observe(overlay.parentElement, { childList: true })
+    if (scopeEl !== overlay.parentElement) hudObserver.observe(scopeEl, { childList: true })
   }
   function positionLabels(force = false) {
     // Read all DOM metrics (caption sizes + HUD chrome bounds) BEFORE any style writes
@@ -1872,6 +1877,17 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const caption = item.anchor?.querySelector<HTMLElement>('.fish-name')
       return [item, { width: caption?.offsetWidth ?? 0, height: caption?.offsetHeight ?? 0 }] as const
     }))
+    // Hide DOM anchors whose species was not spawned in the current viewport (for example,
+    // a cave-bound moray eel omitted on narrow portrait viewports) so they never sit
+    // unpositioned at (0, 0) overlapping top-left HUD controls.
+    if (loaded && !spawnUnavailable && typeof overlay.querySelectorAll === 'function') {
+      const activeAnchors = new Set<HTMLAnchorElement>()
+      for (const item of fish) if (item.anchor) activeAnchors.add(item.anchor)
+      overlay.querySelectorAll<HTMLAnchorElement>('a[data-service-id]').forEach(anchor => {
+        if (activeAnchors.has(anchor)) return
+        if (!applyFishLinkVisibility(anchor, false, focusFallback())) anchor.style.visibility = 'hidden'
+      })
+    }
     const placedLabels: Array<{ anchor: HTMLAnchorElement; id: string; label: string; bounds: LabelRect; body: LabelRect; caption: LabelRect; depth: number }> = []
     for (const item of fish) {
       const anchor = item.anchor; if (!anchor) continue
@@ -2901,7 +2917,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     serviceAt: nearest,
     canActivate(id, x, y) { const item = fish.find(item => item.service.id === id); return Boolean(item && (x === undefined || y === undefined ? updateVisibility(item) : nearest(x, y) === id)) },
     dispose() {
-      if (disposed) return; disposed = true; abort.abort(); observer.disconnect(); renderer.setAnimationLoop(null); lazyQueue = []
+      if (disposed) return; disposed = true; abort.abort(); observer.disconnect(); hudObserver?.disconnect(); if (hudRepositionFrame && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(hudRepositionFrame); hudRepositionFrame = 0 }; renderer.setAnimationLoop(null); lazyQueue = []
       rejectLookDevWaiters(new Error('Aquarium was disposed before look-dev capture readiness.'))
       rockDetailMap?.dispose()
       glassEnclosure.dispose()

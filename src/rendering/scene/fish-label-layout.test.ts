@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  HUD_OBSTACLE_ID_PREFIX,
+  HUD_OBSTACLE_MARGIN_PX,
+  HUD_OBSTACLE_SELECTOR,
+  collectHudObstacleRects,
   estimateCaptionRect,
   labelLiftPx,
   resolveLabelDeconflicts,
@@ -191,5 +195,99 @@ describe('determinism and conservative invalid input handling', () => {
     const initial = placement('overflowed-projection', { x: 100, y: 100, width: 100, height: 50 }, 1)
     const item = { ...initial, caption: { ...initial.caption, x: Number.MAX_VALUE } }
     expect(resolveLabelDeconflicts([item], VIEWPORTS[0])[0].faded).toBe(true)
+  })
+})
+
+describe('HUD-aware service label deconfliction', () => {
+  it('collects fixed HUD chrome rectangles with breathing padding and skips zero-sized elements', () => {
+    const rects = [
+      { left: 24, top: 842, width: 186, height: 42 }, // .aquarium-zoom-controls
+      { left: 1210, top: 24, width: 216, height: 44 }, // .aquarium-controls
+      { left: 30, top: 28, width: 186, height: 64 }, // .aquarium-thermometer
+      { left: 0, top: 0, width: 0, height: 0 }, // hidden element ignored
+    ]
+    let queriedSelector = ''
+    const scope = {
+      querySelectorAll: (selector: string) => {
+        queriedSelector = selector
+        return rects.map(rect => ({ getBoundingClientRect: () => rect })) as unknown as NodeListOf<Element>
+      },
+    }
+    const obstacles = collectHudObstacleRects(scope, { left: 10, top: 10, width: 1440, height: 900 })
+    expect(queriedSelector).toBe(HUD_OBSTACLE_SELECTOR)
+    for (const token of ['.aquarium-zoom-controls', '.aquarium-controls', '.aquarium-thermometer', '.fish-inspect-card', '.fps-counter-badge', '.disk-reservoir']) {
+      expect(HUD_OBSTACLE_SELECTOR).toContain(token)
+    }
+    expect(obstacles).toHaveLength(3)
+    expect(obstacles[0]).toEqual({
+      id: `${HUD_OBSTACLE_ID_PREFIX}0`,
+      body: {
+        x: 14 - HUD_OBSTACLE_MARGIN_PX,
+        y: 832 - HUD_OBSTACLE_MARGIN_PX,
+        width: 186 + HUD_OBSTACLE_MARGIN_PX * 2,
+        height: 42 + HUD_OBSTACLE_MARGIN_PX * 2,
+      },
+    })
+  })
+
+  it('keeps a bottom-left invertebrate caption clear of the zoom controls by placing it on the clear side', () => {
+    for (const viewport of VIEWPORTS) {
+      const zoomBar: FishLabelBodyObstacle = {
+        id: `${HUD_OBSTACLE_ID_PREFIX}0`,
+        body: { x: 4, y: viewport.height - 64, width: 206, height: 60 },
+      }
+      const crab = placement('emerald-crab', { x: 224, y: viewport.height - 46, width: 44, height: 40 }, 1, 68, 28)
+      const result = resolveLabelDeconflicts([crab], viewport, [zoomBar])[0]
+      const rect = resolved(crab, result)
+      expect(result.faded).toBe(false)
+      expect(overlaps(rect, zoomBar.body)).toBe(false)
+      expect(rect.x).toBeGreaterThanOrEqual(crab.body.x + crab.body.width)
+      verifyVisible([crab], [result], viewport, [zoomBar])
+    }
+  })
+
+  it('escapes beside or above a fish when a fixed HUD control blocks its preferred below-body caption', () => {
+    const viewport = VIEWPORTS[0]
+    const zoomBar: FishLabelBodyObstacle = {
+      id: `${HUD_OBSTACLE_ID_PREFIX}0`,
+      body: { x: 4, y: 822, width: 240, height: 74 },
+    }
+    // Fish hovering above the wide zoom bar: side placement keeps caption clear without hiding it.
+    const hover = placement('above-zoom', { x: 88, y: 780, width: 64, height: 42 }, 1, 84, 28)
+    const hoverResult = resolveLabelDeconflicts([hover], viewport, [zoomBar])[0]
+    const hoverRect = resolved(hover, hoverResult)
+    expect(hoverResult.faded).toBe(false)
+    expect(overlaps(hoverRect, zoomBar.body)).toBe(false)
+    verifyVisible([hover], [hoverResult], viewport, [zoomBar])
+
+    // When both sides also overlap the wide zoom bar, above-body fallback keeps the caption readable.
+    const lowHover = placement('low-above-zoom', { x: 88, y: 800, width: 64, height: 42 }, 1, 84, 28)
+    const lowResult = resolveLabelDeconflicts([lowHover], viewport, [zoomBar])[0]
+    const lowRect = resolved(lowHover, lowResult)
+    expect(lowResult.faded).toBe(false)
+    expect(overlaps(lowRect, zoomBar.body)).toBe(false)
+    expect(lowRect.y + lowRect.height).toBeLessThanOrEqual(lowHover.body.y)
+    verifyVisible([lowHover], [lowResult], viewport, [zoomBar])
+  })
+
+  it('keeps top-right captions clear of the controls pill and hides captions fully behind the pill', () => {
+    const viewport = VIEWPORTS[0]
+    const controlsPill: FishLabelBodyObstacle = {
+      id: `${HUD_OBSTACLE_ID_PREFIX}1`,
+      body: { x: 1200, y: 4, width: 236, height: 64 },
+    }
+    // Fish near the left edge of the controls pill dodges left instead of touching the pill.
+    const nearPill = placement('near-controls', { x: 1185, y: 20, width: 70, height: 40 }, 1, 88, 28)
+    const nearResult = resolveLabelDeconflicts([nearPill], viewport, [controlsPill])[0]
+    const nearRect = resolved(nearPill, nearResult)
+    expect(nearResult.faded).toBe(false)
+    expect(overlaps(nearRect, controlsPill.body)).toBe(false)
+    verifyVisible([nearPill], [nearResult], viewport, [controlsPill])
+
+    // Fish completely behind the controls pill suppresses its caption instead of overlapping buttons.
+    const behindPill = placement('behind-controls', { x: 1260, y: 12, width: 70, height: 36 }, 1, 88, 28)
+    const behindResult = resolveLabelDeconflicts([behindPill], viewport, [controlsPill])[0]
+    expect(behindResult.faded).toBe(true)
+    verifyVisible([behindPill], [behindResult], viewport, [controlsPill])
   })
 })

@@ -29,6 +29,42 @@ export const FISH_LABEL_CAPTION_HEIGHT_PX = 28
 export const FISH_LABEL_CAPTION_MAX_WIDTH_PX = 150
 export const FISH_LABEL_CLEARANCE_PX = 8
 export const FISH_LABEL_MAX_LIFT_PX = 48
+/** Breathing margin around fixed HUD controls (zoom bar, thermometer, top-right pill, inspect card, disk reservoir). */
+export const HUD_OBSTACLE_MARGIN_PX = 10
+/** Stable obstacle id prefix marking fixed HUD chrome rects for HUD-aware side/above label escapes. */
+export const HUD_OBSTACLE_ID_PREFIX = '__ui_chrome_'
+/** Selectors for compact fixed HUD elements that floating fish/invertebrate service captions should dodge. */
+export const HUD_OBSTACLE_SELECTOR =
+  '.aquarium-zoom-controls, .aquarium-controls, .aquarium-thermometer, .fish-inspect-card, .fps-counter-badge, .disk-reservoir'
+
+/**
+ * Measures visible fixed HUD chrome rectangles relative to the aquarium host
+ * element and pads them with a breathing margin so `resolveLabelDeconflicts`
+ * keeps fish and sand-bed service labels clear of UI controls.
+ */
+export function collectHudObstacleRects(
+  scopeEl: Pick<Element, 'querySelectorAll'> | null | undefined,
+  hostRect: Readonly<{ left: number; top: number; width: number; height: number }>,
+  marginPx = HUD_OBSTACLE_MARGIN_PX,
+): FishLabelBodyObstacle[] {
+  if (!scopeEl || typeof scopeEl.querySelectorAll !== 'function') return []
+  if (hostRect.width <= 0 || hostRect.height <= 0) return []
+  const obstacles: FishLabelBodyObstacle[] = []
+  scopeEl.querySelectorAll<HTMLElement>(HUD_OBSTACLE_SELECTOR).forEach((el, idx) => {
+    const r = el.getBoundingClientRect()
+    if (r.width <= 0 || r.height <= 0) return
+    obstacles.push({
+      id: `${HUD_OBSTACLE_ID_PREFIX}${idx}`,
+      body: {
+        x: r.left - hostRect.left - marginPx,
+        y: r.top - hostRect.top - marginPx,
+        width: r.width + marginPx * 2,
+        height: r.height + marginPx * 2,
+      },
+    })
+  })
+  return obstacles
+}
 /** Compatibility export: captions no longer search detached downward positions. */
 export const FISH_LABEL_MAX_SHIFT_PX = 0
 export const FISH_LABEL_CHAR_WIDTH_PX = 6.5
@@ -111,6 +147,9 @@ export function resolveLabelDeconflicts(
     const maxY = viewport.height - VIEWPORT_GUTTER_PX - caption.height
     if (maxX < VIEWPORT_GUTTER_PX || maxY < VIEWPORT_GUTTER_PX) continue
     const foreignBodies = bodies.filter(entry => entry.id !== item.id).map(entry => entry.body)
+    const hudBodies = bodies
+      .filter(entry => entry.id !== item.id && entry.id.startsWith(HUD_OBSTACLE_ID_PREFIX))
+      .map(entry => entry.body)
     const candidates: LabelRect[] = []
     const seen = new Set<string>()
     const add = (x: number, y: number) => {
@@ -133,7 +172,10 @@ export function resolveLabelDeconflicts(
 
     const atFrameEdge = caption.x < VIEWPORT_GUTTER_PX || caption.x + caption.width > viewport.width - VIEWPORT_GUTTER_PX
       || caption.y < VIEWPORT_GUTTER_PX || caption.y + caption.height > viewport.height - VIEWPORT_GUTTER_PX
-    if (atFrameEdge) {
+    const hitsHud = hudBodies.some(
+      obstacle => overlaps(caption, obstacle, BODY_CLEARANCE_PX) || overlaps(body, obstacle, BODY_CLEARANCE_PX),
+    )
+    if (atFrameEdge || hitsHud) {
       const sides: Array<{ x: number; y: number }> = []
       for (const x of [body.x - BODY_CLEARANCE_PX - caption.width, body.x + body.width + BODY_CLEARANCE_PX]) {
         for (const rawY of [body.y + body.height - caption.height, body.y + (body.height - caption.height) / 2, body.y]) {
@@ -146,6 +188,15 @@ export function resolveLabelDeconflicts(
       sides.sort((a, b) => Math.round((Math.hypot(a.x - caption.x, a.y - caption.y) - Math.hypot(b.x - caption.x, b.y - caption.y)) * 20)
         || a.x - b.x || a.y - b.y)
       for (const side of sides) add(side.x, side.y)
+      if (hitsHud) {
+        // When a bottom/corner HUD control (zoom bar, inspect card) blocks below and beside,
+        // keep the service caption attached directly above its own body instead of hiding it.
+        const aboveY = body.y - BODY_CLEARANCE_PX - caption.height
+        const centeredX = Math.min(maxX, Math.max(VIEWPORT_GUTTER_PX, body.x + (body.width - caption.width) / 2))
+        if (centeredX + caption.width / 2 >= body.x && centeredX + caption.width / 2 <= body.x + body.width) {
+          add(centeredX, aboveY)
+        }
+      }
     }
     // Obstacle edges supply bounded horizontal escape candidates. Every escape
     // still keeps the caption under its own body and is checked against all
