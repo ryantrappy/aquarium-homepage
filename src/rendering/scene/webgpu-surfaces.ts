@@ -25,9 +25,10 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs, cups: Data
   const { grade, caustics, fish, sway } = inputs
   if (inputs.layer === 'rear') node.colorNode = rearWater()
   if (inputs.layer === 'sandEdge') {
+    // Natural compacted aragonite cross-section along the bottom front glass (no harsh dark bezel bar).
     const y = uv().y
-    const edge = mix(rgb('#262936'), rgb('#6d6558'), smoothstep(.23,.27,y))
-    node.colorNode = mix(edge, rgb('#c6baa4'), smoothstep(.80,.84,y))
+    const edge = mix(rgb('#726c62'), rgb('#9d9485'), smoothstep(.16,.46,y))
+    node.colorNode = mix(edge, rgb('#cbc0ab'), smoothstep(.64,.88,y))
   }
   if (fish) node.positionNode = fishPosition(fish)
   if (sway) node.positionNode = coralPosition(sway, inputs.hammer, inputs.tissue)

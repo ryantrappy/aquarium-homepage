@@ -114,16 +114,19 @@ export function shadeWebGPUSand(
   const rearWallContact = smoothstep(0.0, 0.95, z.add(5.5).max(0)).mul(0.96).add(0.04)
   color = color.mul(rearWallContact)
 
-  // Rock-base contact occlusion and subtle warm mineral detritus apron.
+  // Rock-base contact occlusion modulated by organic apron noise so live-rock grounding
+  // follows natural rubble contours instead of casting a smooth artificial oval puddle.
+  const apronNoise = p.x.mul(3.4).sin().mul(p.y.mul(2.9).cos()).mul(0.18)
+    .add(p.x.mul(7.1).sub(p.y.mul(5.8)).sin().mul(0.09))
   let minRadius: Node<'float'> = float(99)
   for (const footprint of sandInputs.uContactFootprints.value.slice(0, sandInputs.uContactCount.value)) {
     const f = reference('value', 'vec4', { value: footprint })
-    const radius = p.sub(f.xy).div(f.zw.mul(0.92)).length()
+    const radius = p.sub(f.xy).div(f.zw.mul(0.90)).length().add(apronNoise).max(0)
     minRadius = minRadius.min(radius)
-    color = color.mul(smoothstep(0.55, 1.55, radius).mul(0.56).add(0.44))
+    color = color.mul(smoothstep(0.58, 1.24, radius).mul(0.36).add(0.64))
   }
-  const detritusMask = smoothstep(0.68, 1.65, minRadius).oneMinus().mul(0.32).add(troughMask).clamp(0, 0.42)
-  color = mix(color, color.mul(vec3(...WEBGPU_SAND_DETRITUS_TINT)).mul(1.18), detritusMask)
+  const detritusMask = smoothstep(0.62, 1.42, minRadius).oneMinus().mul(0.30).add(troughMask).clamp(0, 0.40)
+  color = mix(color, color.mul(vec3(...WEBGPU_SAND_DETRITUS_TINT)).mul(1.16), detritusMask)
 
   // Analytic bump-gradient normal perturbation so overhead reef LEDs sculpt sand ripples & grains.
   const bumpHeight = ripple.mul(0.048).add(grainLuma.sub(0.5).mul(0.0085))
