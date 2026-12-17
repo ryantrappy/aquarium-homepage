@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { CoralSkin } from './coral-skin'
+import { attachStrandFlow, STRAND_SHOULDER, type FlowStrand } from './strand-flow'
 
 type Strand = { foot: THREE.Box3; bend: THREE.Box3; tip: THREE.Box3 }
 
@@ -37,7 +38,7 @@ const SHOULDER = [[-.81, .622], [-.44, .90], [0, 1], [.44, .90], [.78, .63]]
 const PEARL = [...SHOULDER, [.92, .392], [.98, .20]]
 const BUBBLE = [...SHOULDER, [.93, .39], [1.02, .25], [1.16, .20], [1.22, .13]]
 
-type Tip = { center: THREE.Vector3; radius: number; start: number; end: number }
+type Tip = FlowStrand & { radius: number }
 
 // The light grid is coarser than a bulb. Approximate how much of the
 // overhead light its neighbours intercept, from their projected areas.
@@ -102,7 +103,7 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean): THR
   const path = new THREE.CubicBezierCurve3()
   const head = new THREE.Vector3(), tangent = new THREE.Vector3()
   const profile = torch ? PEARL : BUBBLE
-  const shoulder = torch ? .92 : .80
+  const shoulder = torch ? STRAND_SHOULDER.torch : STRAND_SHOULDER.bubble
   const endOffset = torch ? 1 : 1.26
 
   function ring(radius: number, t: number, seed: number, first = false) {
@@ -192,10 +193,11 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean): THR
     point.copy(head).addScaledVector(tangent, endOffset * length)
     skin.point(point, 0, 0, 1, seed)
     skin.close(sides)
-    tips.push({ center: head.clone(), radius, start, end: skin.vertexCount })
+    tips.push({ center: head.clone(), root, radius, start, end: skin.vertexCount })
   }
   if (!torch) oralDisc(skin)
   const surface = skin.geometry()
   shadeCrowns(surface, tips)
+  attachStrandFlow(surface, tips)
   return surface
 }

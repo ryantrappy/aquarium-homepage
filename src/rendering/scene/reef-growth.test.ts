@@ -90,7 +90,7 @@ it.each([true, false])('reserves the actual hammer and torch travel and freezes 
     expect(sway!.uReefFreshAmp.value).toBe(amplitude)
     expect(sway!.uReefFreshMode.value).toBe(hammer ? 0 : -1)
     const { reefFreshSwayMarginM, reefFreshBaseSphereRadius } = mesh.geometry.userData
-    expect(reefFreshSwayMarginM).toBeGreaterThan(1.31 * amplitude)
+    expect(reefFreshSwayMarginM).toBeGreaterThan(1.6 * amplitude)
     expect(mesh.geometry.boundingSphere!.radius).toBeCloseTo(reefFreshBaseSphereRadius + reefFreshSwayMarginM)
     return sway!.uReefFreshTime
   })
@@ -109,6 +109,7 @@ it('gives WebGPU hammer tips volume, distinct pigment and a thinner brown column
   const source = maxColony(4)
   const fallback = hammerTissue(source)!
   const native = hammerTissue(source, true)!
+  expect(fallback.hasAttribute('strandFlow')).toBe(false)
   expect(native.index!.count).toBe(fallback.index!.count)
   expect(native.boundingSphere!.radius).toBeLessThan(.36)
   const mask = native.getAttribute('uv1')
@@ -277,6 +278,41 @@ function verifySkin(surface: THREE.BufferGeometry) {
   expect(surface.index!.count % 3).toBe(0)
 }
 
+it.each([3, 4, 13])('gives each strand a single root-to-tip current profile at colony index %i', id => {
+  const source = maxColony(id)
+  const surface = id === 4 ? hammerTissue(source, true)! : growTentacles(source, id === 3)!
+  const { uv1, strandFlow } = surface.attributes
+  expect(source.hasAttribute('strandFlow')).toBe(false)
+  expect(strandFlow.itemSize).toBe(4)
+  expect(strandFlow.count).toBe(uv1.count)
+  const profiles = new Map<number, THREE.Vector4>()
+  const sample = new THREE.Vector4()
+  const roots = new Set<number>(), tips = new Set<number>()
+  for (let i = 0; i < uv1.count; i++) {
+    const w = uv1.getX(i), phase = uv1.getY(i)
+    sample.fromArray(strandFlow.array, 4 * i)
+    // The hammer's immobile pedestal reuses the polyp phases. The
+    // anemone's folded disc moves as one surface under its tentacles.
+    if (sample.lengthSq() === 0) {
+      if ((id === 4 && w === 0) || (id === 13 && phase === .5 && w < .58)) continue
+      throw new Error('Missing strand profile')
+    }
+    if (w === 0) roots.add(phase)
+    if (w === 1) tips.add(phase)
+    if (!profiles.has(phase)) profiles.set(phase, sample.clone())
+    if (!profiles.get(phase)!.equals(sample)) throw new Error('A ring or tip can shear away from its stalk')
+  }
+  expect(roots).toEqual(tips)
+  expect(roots.size).toBe(profiles.size)
+  expect(roots.size).toBeGreaterThan(200)
+  const delays = [...profiles.values()].map(v => v.x)
+  const lengths = [...profiles.values()].map(v => Math.hypot(v.y, v.z, v.w))
+  expect(Math.max(...delays) - Math.min(...delays)).toBeGreaterThan(1)
+  expect(Math.min(...lengths)).toBeGreaterThan(0)
+  expect(Math.max(...lengths) - Math.min(...lengths)).toBeGreaterThan(.3)
+  expect(lengths.reduce((sum, n) => sum + n, 0) / lengths.length).toBeCloseTo(1)
+})
+
 it.each([3, 13])('keeps the original pinned strand phases and caps every new tip at colony index %i', id => {
   const torch = id === 3
   const source = maxColony(id)
@@ -406,7 +442,7 @@ it.each([true, false])('measures the displayed clownfish host and disposes only 
   const { x, y, z } = anchors[0].position
   expect(new THREE.Box3().setFromObject(host).containsPoint(new THREE.Vector3(x, y, z))).toBe(true)
   const clock = inputs.sway!.uReefFreshTime
-  expect(mounted.userData.reefFreshSwayMarginM).toBeGreaterThan(1.31 * inputs.sway!.uReefFreshAmp.value)
+  expect(mounted.userData.reefFreshSwayMarginM).toBeGreaterThan(1.6 * inputs.sway!.uReefFreshAmp.value)
   reef.update(2, false, false)
   reef.update(4, true, false)
   expect(clock.value).toBe(2)

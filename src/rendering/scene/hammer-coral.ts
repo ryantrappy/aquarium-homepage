@@ -1,4 +1,5 @@
 import { setSurfaceInputs } from './surface-inputs'
+import { attachStrandFlow, STRAND_SHOULDER, type FlowStrand } from './strand-flow'
 import * as THREE from 'three'
 
 // UV1 identifies each head and the amount of tissue above the skeleton.
@@ -18,6 +19,7 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
   }
   const vertices: number[] = [], colors: number[] = [], motion: number[] = [], indices: number[] = []
   const sections: number[] = []
+  const strands: FlowStrand[] = []
   const polyps: { depth: number, faces: number[] }[] = []
   const umber = new THREE.Color('#553421')
   const amber = new THREE.Color('#b37437')
@@ -39,7 +41,7 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
   const rings = webgpu ? [
     [0, .008, .008, 0], [.24, .0076, .0076, 0], [.49, .007, .007, 0],
     [.64, .008, .0078, .001], [.72, .009, .008, .002], [.78, .014, .008, .003],
-    [.84, .018, .009, .004], [.90, .019, .0095, .004], [.95, .017, .0084, .0035],
+    [STRAND_SHOULDER.hammer, .018, .009, .004], [.90, .019, .0095, .004], [.95, .017, .0084, .0035],
     [.985, .015, .0061, .003], [1, .008, .001, .002],
   ] : [
     [0, .008, .008, 0], [.24, .008, .008, 0], [.49, .007, .007, 0],
@@ -132,6 +134,7 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
         if (k + 1 < sides / 2) faces.push(l, l + 1, last + sides - k - 1)
       }
       polyps.push({ depth: center.z, faces })
+      if (webgpu) strands.push({ start, end: vertices.length / 3, root: foot, center: center.clone() })
     }
   }
   if (!polyps.length) return
@@ -171,6 +174,7 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
   if (webgpu) g.setAttribute('uv', new THREE.Float32BufferAttribute(sections, 2))
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4))
   g.setAttribute('uv1', new THREE.Float32BufferAttribute(motion, 2))
+  if (webgpu) attachStrandFlow(g, strands)
   g.setIndex(indices)
   g.computeVertexNormals()
   g.computeBoundingBox()
