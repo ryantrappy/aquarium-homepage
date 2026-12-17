@@ -64,9 +64,9 @@ function easeTightBends(path: THREE.CubicBezierCurve3) {
 
 // Extend the folded, fleshy oral disc over the rock. Its outer lip sits
 // behind the skirt of short tentacles and follows their lower third.
-function oralDisc(skin: CoralSkin) {
+function oralDisc(skin: CoralSkin, compact = false) {
   const point = new THREE.Vector3()
-  const sides = 128
+  const sides = compact ? 48 : 128
   const rows = [[.055, 0, 0], [.08, .027, .12], [.148, .055, .25], [.18, .084, .39],
     [.188, .109, .49], [.157, .153, .53], [.09, .183, .57]]
   for (const [row, [radius, height, weight]] of rows.entries()) {
@@ -88,8 +88,8 @@ function oralDisc(skin: CoralSkin) {
 export function growTentacles(source: THREE.BufferGeometry, torch: boolean, compact = false): THREE.BufferGeometry | undefined {
   const strands = readStrands(source)
   if (!strands.length) return
-  const sides = torch ? (compact ? 8 : 10) : (compact ? 9 : 12)
-  const steps = torch ? (compact ? 10 : 13) : (compact ? 7 : 8)
+  const sides = torch ? (compact ? 6 : 10) : (compact ? 7 : 12)
+  const steps = torch ? (compact ? 8 : 13) : (compact ? 6 : 8)
   const skin = new CoralSkin()
   const tips: Tip[] = []
   const axis = new THREE.Vector3(), across = new THREE.Vector3(), radial = new THREE.Vector3()
@@ -199,7 +199,7 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
     skin.close(sides)
     tips.push({ center: head.clone(), root, radius, start, end: skin.vertexCount })
   }
-  if (!torch) oralDisc(skin)
+  if (!torch) oralDisc(skin, compact)
   const surface = skin.geometry()
   shadeCrowns(surface, tips)
   attachStrandFlow(surface, tips)

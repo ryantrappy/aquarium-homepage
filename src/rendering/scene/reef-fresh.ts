@@ -802,12 +802,12 @@ export function assembleReefFreshScene(options: {
         grown = expandZoanthids(sourceGeometry, native, compact)
         if (native && grown) tissue = 'zoanthid'
       } else if (options.webgpu && entry.id === 'coral_06_acanthastrea_cluster') {
-        grown = inflateAcan(sourceGeometry)
+        grown = inflateAcan(sourceGeometry, compact)
         if (grown) tissue = 'acan'
       } else if (options.webgpu && entry.id === 'reef-turbinaria-honeycomb') {
         grown = extendScrollPolyps(sourceGeometry)
       } else if (entry.id === 'coral_05_hammer_lps_leftfront') {
-        grown = hammerTissue(sourceGeometry, options.webgpu)
+        grown = hammerTissue(sourceGeometry, options.webgpu, compact)
         if (grown) {
           // The old cup UV atlas does not describe individual tentacles.
           node.material = hammerMaterial()

@@ -41,7 +41,7 @@ const BUTTON = [
   [.43, .002, .32], [.24, .028, .32], [.135, .135, .32],
 ]
 
-export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[], compact: boolean) {
+export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[], compact = false) {
   const skin = new CoralSkin()
   const p = source.getAttribute('position')
   const point = new THREE.Vector3(), radial = new THREE.Vector3(), side = new THREE.Vector3()
@@ -97,7 +97,7 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[], compa
   const faces: Crown[] = []
   for (const { disc, head, normal, radius, bud, colors } of crowns) {
     const start = skin.vertexCount
-    const sides = bud ? (compact ? 9 : 11) : (compact ? 12 : 16)
+    const sides = bud ? (compact ? 7 : 11) : (compact ? 10 : 16)
     const phase = bud ? (disc.phase + .47 + .22 * Math.sin(head.x * 39)) % 1 : disc.phase
     const foot = disc.foot
     const { skirt, face } = colors
@@ -152,7 +152,7 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[], compa
 
     // Short water-filled lashes grow out of the collar in two staggered
     // rows. Each follows its parent and gains a little independent tip lag.
-    const lashes = (bud ? (compact ? 17 : 18) : (compact ? 25 : 29)) + Math.floor(phase * 5)
+    const lashes = (bud ? (compact ? 11 : 18) : (compact ? 17 : 29)) + Math.floor(phase * (compact ? 3 : 5))
     for (let i = 0; i < lashes; i++) {
       const angle = turn + (i + .17 * Math.sin(4 * i + turn)) * Math.PI * 2 / lashes
       direction(angle)

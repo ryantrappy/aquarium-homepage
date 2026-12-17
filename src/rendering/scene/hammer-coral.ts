@@ -5,7 +5,7 @@ import * as THREE from 'three'
 
 // UV1 identifies each head and the amount of tissue above the skeleton.
 // Derive an axis from its immobile foot and moving lip in either GLB tier.
-export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THREE.BufferGeometry | undefined {
+export function hammerTissue(source: THREE.BufferGeometry, webgpu = false, compact = false): THREE.BufferGeometry | undefined {
   const p = source.getAttribute('position')
   const uv = source.getAttribute('uv1')
   if (!p || !uv || !source.index) return
@@ -27,7 +27,7 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
   const gold = new THREE.Color('#ffb725')
   const tip = new THREE.Color()
   const color = new THREE.Color()
-  const sides = 18
+  const sides = compact ? 10 : 18
   const up = new THREE.Vector3(0, 1, 0)
   const growth = new THREE.Vector3()
   const rim = new THREE.Color(webgpu ? '#defec9' : '#abf9c4')
@@ -39,12 +39,20 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
   // skin. Each row gives distance, half span, thickness and edge curl.
   // In the native renderer keep a full, rounded cross section almost
   // to the apex. Close the short seam on the crown, away from its sides.
-  const rings = webgpu ? [
-    [0, .008, .008, 0], [.24, .0076, .0076, 0], [.49, .007, .007, 0],
-    [.64, .008, .0078, .001], [.72, .010, .0089, .0015], [.78, .015, .010, .002],
-    [STRAND_SHOULDER.hammer, .018, .0107, .003], [.90, .019, .011, .003], [.95, .018, .010, .0028],
-    [.985, .015, .0071, .0023], [1, .008, .0014, .0016],
-  ] : [
+  const rings = webgpu
+    ? compact
+      ? [
+          [0, .008, .008, 0], [.49, .007, .007, 0], [.72, .010, .0089, .0015],
+          [STRAND_SHOULDER.hammer, .018, .0107, .003], [.91, .019, .0108, .003],
+          [.97, .016, .0082, .0025], [1, .008, .0014, .0016],
+        ]
+      : [
+          [0, .008, .008, 0], [.24, .0076, .0076, 0], [.49, .007, .007, 0],
+          [.64, .008, .0078, .001], [.72, .010, .0089, .0015], [.78, .015, .010, .002],
+          [STRAND_SHOULDER.hammer, .018, .0107, .003], [.90, .019, .011, .003], [.95, .018, .010, .0028],
+          [.985, .015, .0071, .0023], [1, .008, .0014, .0016],
+        ]
+    : [
     [0, .008, .008, 0], [.24, .008, .008, 0], [.49, .007, .007, 0],
     [.69, .006, .006, .001], [.77, .007, .006, .002], [.82, .012, .0065, .004],
     [.86, .0175, .007, .006], [.91, .020, .007, .007], [.96, .018, .006, .008],

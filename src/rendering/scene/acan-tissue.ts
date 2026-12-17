@@ -14,7 +14,11 @@ function section() {
     color: new THREE.Color(0, 0, 0), motion: 0, count: 0 }
 }
 
-export function inflateAcan(source: THREE.BufferGeometry): THREE.BufferGeometry | undefined {
+export function inflateAcan(source: THREE.BufferGeometry, compact = false): THREE.BufferGeometry | undefined {
+  const sides = compact ? 72 : SIDES
+  const stepMult = compact ? 2 : 3
+  const tentacleStride = compact ? 4 : 8
+  const tentacleFacets = compact ? 5 : 7
   const { position, uv, uv1, color } = source.attributes
   if (!position || !uv || !uv1 || !color || !source.index) return
   const heads = new Map<number, ReturnType<typeof section>[]>()
@@ -68,17 +72,17 @@ export function inflateAcan(source: THREE.BufferGeometry): THREE.BufferGeometry 
     const up = rise.clone().normalize(), outward = new THREE.Vector3()
     const curves = rows.map(row => new THREE.CatmullRomCurve3(row.points, true, 'catmullrom'))
     const loft = new THREE.CatmullRomCurve3([], false, 'catmullrom')
-    const wall = Array.from({ length: SIDES }, (_, k) => curves.map(curve => curve.getPoint(k / SIDES)))
-    const steps = (rows.length - 1) * 3
+    const wall = Array.from({ length: sides }, (_, k) => curves.map(curve => curve.getPoint(k / sides)))
+    const steps = (rows.length - 1) * stepMult
     for (let i = steps; i >= 0; i--) {
-      const a = Math.min(Math.floor(i / 3), rows.length - 2), b = a + 1, t = i / 3 - a
+      const a = Math.min(Math.floor(i / stepMult), rows.length - 2), b = a + 1, t = i / stepMult - a
       const r = THREE.MathUtils.lerp(RADII[a], RADII[b], t)
       const motion = THREE.MathUtils.lerp(rows[a].motion, rows[b].motion, t)
       pigment.copy(rows[a].color).lerp(rows[b].color, t)
       const open = 1 - smooth(r, .105, .35)
       const roll = smooth(r, .356, .48)
-      for (let k = 0; k < SIDES; k++) {
-        const angle = k * TAU / SIDES
+      for (let k = 0; k < sides; k++) {
+        const angle = k * TAU / sides
         loft.points = wall[k]
         loft.getPoint(i / steps, point)
         outward.subVectors(point, origin).projectOnPlane(up)
@@ -94,17 +98,17 @@ export function inflateAcan(source: THREE.BufferGeometry): THREE.BufferGeometry 
         point.addScaledVector(up, (1 - roll) * depth).addScaledVector(outward.normalize(), roll * depth)
         skin.point(point, .5 + r * Math.cos(angle), .5 - r * Math.sin(angle), i === steps ? 0 : motion, phase, pigment)
       }
-      if (i < steps) skin.join(SIDES)
+      if (i < steps) skin.join(sides)
     }
     point.copy(origin).addScaledVector(rise, .635)
     skin.point(point, .5, .5, rows[0].motion, phase, rows[0].color)
-    skin.close(SIDES)
+    skin.close(sides)
 
     // Partly extended feeding tentacles emerge just inside the folded
     // wall. Sink the root into the fold and share the head's pulse.
-    for (let k = 0; k < SIDES; k += 8) {
-      const j = (k + Math.round(phase * 17) + Math.round(2 * Math.sin(k * 6.5))) % SIDES
-      const angle = j * TAU / SIDES
+    for (let k = 0; k < sides; k += tentacleStride) {
+      const j = (k + Math.round(phase * 17) + Math.round(2 * Math.sin(k * 6.5))) % sides
+      const angle = j * TAU / sides
       const u = .5 + .175 * Math.cos(angle), v = .5 - .175 * Math.sin(angle)
       foot.lerpVectors(wall[j][3], wall[j][4], .28 + .27 * Math.cos(phase * 18 + k * .68))
       radial.subVectors(foot, origin).projectOnPlane(up)
@@ -114,19 +118,19 @@ export function inflateAcan(source: THREE.BufferGeometry): THREE.BufferGeometry 
       const length = .0097 + .0067 * Math.cos(j * 2.83 + phase * 17)
       const width = .00217 + .00052 * Math.sin(j * 1.3)
       for (const [t, scale] of [[-.53, 1.36], [.35, .91], [.78, .77], [.96, .52]]) {
-        for (let q = 0; q < 7; q++) {
-          const a = TAU * q / 7
+        for (let q = 0; q < tentacleFacets; q++) {
+          const a = TAU * q / tentacleFacets
           point.copy(foot).addScaledVector(up, t * length)
             .addScaledVector(radial, Math.cos(a) * width * scale - t * t * .003)
             .addScaledVector(cross, Math.sin(a) * width * scale)
           skin.point(point, u + .008 * scale * Math.cos(a), v - .008 * scale * Math.sin(a),
             rows[3].motion, phase, rows[3].color, 1 - smooth(t, -.6, 1))
         }
-        if (t > 0) skin.join(7)
+        if (t > 0) skin.join(tentacleFacets)
       }
       point.copy(foot).addScaledVector(up, length + .0004).addScaledVector(radial, -.003)
       skin.point(point, u, v, rows[3].motion, phase, rows[3].color, 0)
-      skin.close(7)
+      skin.close(tentacleFacets)
     }
   }
   return skin.geometry()
