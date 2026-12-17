@@ -118,6 +118,18 @@ fn oralDisc(uv: vec2f, phase: f32) -> vec3f {
   return vec3f(r + wobble * 0.019, spoke, 1.0 - smoothstep(0.012, 0.064, slit));
 }`)
 
+/**
+ * Pure TypeScript reference for the upward-sun gate on zoanthid fluorescence &
+ * stalk bounce so sunlit reef-crest mats stay vibrant while shadowed vertical
+ * rock-wall patches integrate organically instead of glowing like cutout decals.
+ */
+export function evaluateZoanthidSunGate(upY: number): number {
+  if (!Number.isFinite(upY)) return 0.22
+  const t = Math.max(0, Math.min(1, (upY - -0.28) / (0.46 - -0.28)))
+  const s = t * t * (3 - 2 * t)
+  return 0.22 + 0.78 * s
+}
+
 function shadeZoanthids(node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>) {
   node.vertexColors = false
   const tissue = vertexColor().rgb, weight = uv(1).x, seed = uv(1).y
@@ -129,23 +141,29 @@ function shadeZoanthids(node: MeshStandardNodeMaterial, map: DataTexture, up: No
   const lash = smoothstep(.33, .4, weight)
   const center = mix(vec3(.15, .68, .373), vec3(.495, .76, .127), hue)
   const fringe = tissue.mul(vec3(.84, .85, .57)).add(vec3(.093, .053, .017))
-  const violet = mix(vec3(.094, .034, .112), tissue, hue.mul(.030).add(.008))
+  // Keep oral discs fleshy plum-indigo rather than pitch-black holes inside bright rings.
+  const violet = mix(vec3(.14, .058, .125), tissue.mul(.38), hue.mul(.18).add(.10))
   const eye = smoothstep(.12, .28, disc.x).mul(smoothstep(.29, .65, disc.x).oneMinus())
   let face = violet.add(vec3(.039, .087, .127).mul(eye)).add(vec3(.19, .15, .102).mul(disc.y.mul(.24)))
   face = mix(face, center.mul(disc.z.mul(-.44).add(1)), mouth)
   const edge = fringe.mul(hue.mul(.41).add(.62)).mul(weight.mul(.53).add(.53))
   let color = mix(face, edge, lip)
   const grain = corallites(map, .014).b.mul(2).sub(1)
-  const stalk = mix(vec3(.094, .047, .019), vec3(.062, .039, .048), hue)
-  color = mix(stalk.add(tissue.mul(.063)).add(disc.y.mul(.011)), color, column)
+  const stalk = mix(vec3(.135, .078, .095), vec3(.105, .068, .092), hue)
+  color = mix(stalk.add(tissue.mul(.078)).add(disc.y.mul(.011)), color, column)
     .mul(grain.mul(column.mul(-.35).add(.61)).add(1))
-  color = color.add(vec3(.26, .222, .084).mul(smoothstep(.39, .97, weight)))
-  const sun = smoothstep(-.56, .7, up)
-  const wrap = rim.mul(rim).mul(.39).add(sun.mul(.26).add(.309))
-  const glow = mouth.mul(.93).add(lash.mul(.31)).add(wrap).mul(column).add(column.oneMinus().mul(.37))
-  node.roughnessNode = mix(float(.64), float(.53), column)
+  color = color.add(vec3(.22, .19, .072).mul(smoothstep(.39, .97, weight)))
+  const sun = smoothstep(-.28, .46, up)
+  const sunGate = sun.mul(.78).add(.22)
+  const wrap = rim.mul(rim).mul(.32).add(sun.mul(.28).add(.14))
+  const crownGlow = mouth.mul(.82).add(lash.mul(.26)).add(wrap).mul(sunGate)
+  const glow = crownGlow.mul(column).add(column.oneMinus().mul(.14).mul(sunGate))
+  node.roughnessNode = mix(float(.66), float(.53), column)
   const sky = attribute('exposure', 'float')
-  return { color: color.mul(sky.mul(.62).add(.38)), emission: color.mul(glow).mul(sky.mul(.48).add(.52)) }
+  return {
+    color: color.mul(sun.mul(.18).add(.82)).mul(sky.mul(.62).add(.38)),
+    emission: color.mul(glow).mul(sky.mul(.48).add(.52)),
+  }
 }
 
 // Septal bands and beaded folds share the original rosette UVs. Vary their
