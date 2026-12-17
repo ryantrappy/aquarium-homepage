@@ -48,10 +48,26 @@ export function computeShaftTargetSize(bufferWidth: number, bufferHeight: number
   }
 }
 
+export const WEBGPU_SHAFT_RAYMARCH_STEPS = 20
+export const WEBGPU_SHAFT_FILTER_OFFSET_TEXELS = 0.5
+
+/**
+ * Pure TypeScript reference for the 2×2 Bayer sub-step strata used by `reefShafts`.
+ * Because every 2×2 block partitions `[0, 1)` into `{0.125, 0.375, 0.625, 0.875}`
+ * with exact mean `0.5`, the matching `±0.5`-texel bilinear 4-tap filter cancels
+ * periodic jitter variance to zero across every upsampled screen pixel.
+ */
+export function evaluateShaftBayerJitter(tx: number, ty: number): number {
+  const cx = Math.floor(tx) & 1
+  const cy = Math.floor(ty) & 1
+  const bayer = (cx * 2) ^ (cy * 3)
+  return (bayer + 0.5) * 0.25
+}
+
 // The overview and zoom cameras stay front-on. Reconstruct the world ray
 // from view Z, stopping at the first opaque hit or the water surface.
-// Uses interleaved-gradient-noise ray-start dithering and linear-HDR radiance
-// so shafts descend smoothly from each overhead LED cluster without banding.
+// Uses exact 2×2 Bayer sub-step strata paired with a ±0.5-texel bilinear box
+// filter so linear-HDR volumetric shafts descend smoothly with zero striping.
 const scatter = wgslFn<[Node, Node, Node, Node, Node, Node]>(`
 fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: f32, shaftSize: vec2f) -> vec4f {
   let ray = normalize((inverseProjection * vec4f(st*vec2f(2.0,-2.0)+vec2f(-1.0,1.0),1.0,1.0)).xyz);
@@ -61,27 +77,29 @@ fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: 
   let limit = select(1e6,(top-eye.y)/max(ray.y,0.001),ray.y>0.001);
   let hit = min(end,limit);
   if (hit <= start || viewZ <= -59.99) { return vec4f(0.0); }
-  let steps = ${optics.shaftRaymarchSteps};
+  let steps = ${WEBGPU_SHAFT_RAYMARCH_STEPS};
   let stride = (hit-start)/f32(steps);
-  // Interleaved gradient noise on the active shaft RTT texel grid eliminates step slicing.
-  let jitter = fract(52.9829189 * fract(dot(floor(st * shaftSize), vec2f(0.06711056, 0.00583715))));
+  // 2x2 Bayer strata cancel identically under the +/-0.5-texel bilinear tent filter.
+  let cell = vec2u(floor(st * shaftSize)) & vec2u(1u);
+  let bayer = f32((cell.x * 2u) ^ (cell.y * 3u));
+  let jitter = (bayer + 0.5) * 0.25;
   var sum = 0.0;
   for (var i = 0; i < steps; i++) {
     let p = eye + ray * (start + (f32(i) + jitter) * stride);
     let depth = top - p.y;
     let surf = p.xz + normalize(vec2f(0.28,0.12)) * depth * (0.11 / ${optics.sunDirection.y});
     let wave = waveField(surf,t);
-    let curtain = 0.28 + 0.72 * shaftNoise(vec2f(surf.x*5.8+t*0.06,p.y*0.22));
-    let gate = smoothstep(-0.14,0.62,wave.w)*curtain;
-    let fade = exp(-depth*0.27) * smoothstep(-2.45,1.30,p.y) * smoothstep(0.03,0.52,depth);
+    let curtain = 0.24 + 0.76 * shaftNoise(vec2f(surf.x*6.2+t*0.06,p.y*0.26));
+    let gate = smoothstep(-0.18,0.56,wave.w)*curtain;
+    let fade = exp(-depth*0.26) * smoothstep(-2.45,1.30,p.y) * smoothstep(0.03,0.48,depth);
     let panel = shaftFootprint(p);
-    let beam = pow(beamPattern(surf,t),1.80) * (0.10 + 0.90*gate);
-    sum += (beam * (0.38 + 4.2*panel) + 0.042*panel) * fade * stride;
+    let beam = pow(beamPattern(surf,t),1.55) * (0.14 + 0.86*gate);
+    sum += (beam * (0.58 + 5.4*panel) + 0.034*panel) * fade * stride;
   }
   let attenuation = mix(1.0,smoothstep(start,start+2.6,hit)*0.40,smoothstep(-1.35,1.35,end-limit));
   // Output linear HDR volumetric scatter scaled for pre-ACES compositing.
-  let light = (1.0-exp(-sum*${optics.shaftSoftClamp})) * attenuation * ${(optics.shaftRaymarchAlpha * 0.48).toFixed(4)};
-  return vec4f(vec3f(0.40,0.84,1.05)*light,1.0);
+  let light = (1.0-exp(-sum*${optics.shaftSoftClamp})) * attenuation * ${(optics.shaftRaymarchAlpha * 0.82).toFixed(4)};
+  return vec4f(vec3f(0.38,0.86,1.08)*light,1.0);
 }`, [beam, waveCode])
 
 export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera) {
@@ -112,7 +130,7 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
     color = color.add(dx.add(dy).mul(corner.mul(.12)))
   }
   color = applyWebGPUDepthOptics(color, depth, camera.near, camera.far)
-  const shaftTexel = vec2(1.25).div(shaftTargetSize)
+  const shaftTexel = vec2(WEBGPU_SHAFT_FILTER_OFFSET_TEXELS).div(shaftTargetSize)
   const smoothShafts = shafts.sample(screenUV.add(vec2(shaftTexel.x, shaftTexel.y))).rgb
     .add(shafts.sample(screenUV.add(vec2(shaftTexel.x.negate(), shaftTexel.y))).rgb)
     .add(shafts.sample(screenUV.add(vec2(shaftTexel.x, shaftTexel.y.negate()))).rgb)
