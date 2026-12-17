@@ -1,0 +1,73 @@
+{
+  "source": "Original Reef Fresh Max colonies in this repository. Geometry and vertex pigments only, no textures.",
+  "generator": "node scripts/pack-reef-branches.mjs",
+  "tools": "Three r187 MeshoptSimplifier, glTF Transform 4.5.1, Draco 1.5.9",
+  "changes": "Join colour seams. Lock complete radial cups. Simplify the closed branch surface and encode with Draco.",
+  "quantizationBits": {
+    "POSITION": 17,
+    "NORMAL": 11,
+    "COLOR": 10
+  },
+  "assets": [
+    {
+      "id": "coral_01_acropora_staghorn_left",
+      "source": "public/reef-fresh-hq/corals/Coral_01_Acropora_Staghorn_Left.glb",
+      "sourceSha256": "4cd0bfe8ba667d44ef4f9332b5bb616b7221f7601bb24ff97a47cccf608f23b2",
+      "sourceBytes": 15912684,
+      "sourceTriangles": 268604,
+      "path": "Coral_01_Acropora_Staghorn_Left.glb",
+      "sha256": "40b1e2bc276fc6de05f7fff37eb352f1f45057c4675cde8cbcb3f3f156515515",
+      "bytes": 652928,
+      "triangles": 108260,
+      "cups": 2100
+    },
+    {
+      "id": "coral_02_acropora_farleft_rose",
+      "source": "public/reef-fresh-hq/corals/Coral_02_Acropora_FarLeft_Rose.glb",
+      "sourceSha256": "6b7ce42a7537af353d8e7bce3f2e503c2ddf6e35c6be50b26d2e2f5295e88b80",
+      "sourceBytes": 12213880,
+      "sourceTriangles": 197652,
+      "path": "Coral_02_Acropora_FarLeft_Rose.glb",
+      "sha256": "76ef19737952af24b86c320195096d91cd7bd53aaad9684b1a602ba9b8bc7b39",
+      "bytes": 532760,
+      "triangles": 89822,
+      "cups": 1500
+    },
+    {
+      "id": "coral_12_acropora_purple_midright",
+      "source": "public/reef-fresh-hq/corals/Coral_12_Acropora_Purple_MidRight.glb",
+      "sourceSha256": "cba7711b9d9ca0825971327b039243e0012ad5bdbb698292ebc9100ab5b33818",
+      "sourceBytes": 6418864,
+      "sourceTriangles": 100280,
+      "path": "Coral_12_Acropora_Purple_MidRight.glb",
+      "sha256": "9db5d04e6660f056bdad1b97d2712c2e53e0341850a186b9b52f9402e30d7ad7",
+      "bytes": 427424,
+      "triangles": 74822,
+      "cups": 900
+    },
+    {
+      "id": "coral_15_acropora_bush_righttop",
+      "source": "public/reef-fresh-hq/corals/Coral_15_Acropora_Bush_RightTop.glb",
+      "sourceSha256": "fd7bb59059731184c33d1a567c41e8d6533f27d6c1ddc83dd4902df5afa45254",
+      "sourceBytes": 15715640,
+      "sourceTriangles": 249544,
+      "path": "Coral_15_Acropora_Bush_RightTop.glb",
+      "sha256": "47c28af8c18ca5ff13c36832d33ecb98a74dbab8f156c16e953f44738157a96a",
+      "bytes": 617136,
+      "triangles": 99090,
+      "cups": 2200
+    },
+    {
+      "id": "coral_18_acropora_farright_violet",
+      "source": "public/reef-fresh-hq/corals/Coral_18_Acropora_FarRight_Violet.glb",
+      "sourceSha256": "3eb376f4080dfe7721781769a9fdffab56642e94d0d3c2bdf08e870d73b33482",
+      "sourceBytes": 10207452,
+      "sourceTriangles": 161448,
+      "path": "Coral_18_Acropora_FarRight_Violet.glb",
+      "sha256": "eb2d140489287ab2f6735e28ad38286908d97bee8b1bb41bb96eef3218dea4fd",
+      "bytes": 440460,
+      "triangles": 73522,
+      "cups": 1200
+    }
+  ]
+}

@@ -4,11 +4,11 @@
 Category: Evidence
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-82.1, AQ-70.11.9, AQ-70.11.8
+Backlog: AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.11.10
 Owner: @root
-Updated: 2026-12-16
+Updated: 2026-12-17
 Upstream: docs/rendering.md, docs/requirements.md, docs/fish-behavior-design.md
-Downstream: src/rendering/scene/reef-mesh-navigation.ts, src/rendering/scene/motion.ts, src/rendering/scene/reef-tentacles.ts, src/rendering/scene/webgpu-motion.ts
+Downstream: src/rendering/scene/reef-mesh-navigation.ts, src/rendering/scene/motion.ts, src/rendering/scene/reef-tentacles.ts, src/rendering/scene/webgpu-motion.ts, src/rendering/scene/branch-tissue.ts, scripts/pack-reef-branches.mjs
 -->
 
 > [!NOTE]
@@ -16,7 +16,7 @@ Downstream: src/rendering/scene/reef-mesh-navigation.ts, src/rendering/scene/mot
 > - **Category**: Evidence
 > - **Status**: Active
 > - **Authority**: Local rendering and simulation measurements. Backlog controls acceptance.
-> - **Summary**: The right-front anemone, measured clownfish route and individual tentacle movement on WebGPU.
+> - **Summary**: The right-front anemone, measured clownfish route, tentacle movement and coral tissue on WebGPU.
 
 ## The rose bubble-tip anemone
 
@@ -73,3 +73,23 @@ Standard returned 43.3%, 35.3% and 39.4% respectively across 453, 233 and 437 ti
 In a separate browser check, hold water, fish and camera still. Set the reef controller to 0, 1, 2, 4 and 5 seconds. The torch, hammer, rose, Acan and button polyp crops each had five distinct pixel hashes. A patch of open water had one. Holding at 3 seconds matched the 2-second frame and reduced motion returned to the initial pose. Unmodified production also paused pixel-for-pixel, resumed, and opened and closed Services and Settings. The four WebGL views differed from the original `8a62881` baseline at 33–49 of 5,184,000 pixels per frame, by at most three channel levels out of 255.
 
 Repeating the production host test with individual motion enabled, the link reached the same region at 16.25 seconds on Max and 12.25 seconds on Standard. Both stayed through the end of the 45-second sample. Elapsed time varies with rendering load. Both runs froze exactly on pause and resumed cleanly.
+
+## Standard branch continuity
+
+![The pink Acropora with gaps on the left and intact branches with visible individual cups on the right](standard-branches.webp)
+
+On the left, blue water shows through the pink branches near the center. On the right, sloping cups sit on continuous tissue. Both views use a local production build at Standard, reduced motion and one zoom step. The camera, five services and 1440 × 900 CSS viewport at 2× are identical. The Standard canvas uses its usual 2160 × 1350 cap. The left uses the original Standard files with the new cup treatment at `b9c6c74`. The right uses the five replacement files below.
+
+The original Standard export reduced triangles across split pigment seams. For example, joining identical positions on the pink bush left 4,428 connected components. Its full source has a closed twig surface, 2,200 radial cups and two small closed parts. The [packing script](../../../scripts/pack-reef-branches.mjs) joins the seams first, locks complete cups and simplifies the twig. It keeps the neighbouring vertices wherever the mounted bend would invert a face or pinch an edge.
+
+| Standard WebGPU | Original five files | Rebuilt five files |
+|---|---:|---:|
+| GLB bytes | 8,913,176 | 2,670,708 |
+| Triangles in the files | 492,936 | 445,516 |
+| Mounted triangles for those five branches | 492,918 | 480,850 |
+
+Run `node scripts/pack-reef-branches.mjs --check` from the repository root to reproduce the [files and hashes](../../../src/rendering/assets/reef-fresh/branches-webgpu/manifest.json) in memory. Omit `--check` to write the derivatives. The originals are the project's own Reef Fresh Max meshes. They contain vertex pigments and no textures. Only the Standard WebGPU route uses these five derivatives. Medium, Max and WebGL retain their existing source files.
+
+The five decoded replacements have 7,900 complete cups and one closed branch surface apiece. Only the buried edges of the cups are open. Across all seven branching colonies, ray tests on the mounted copies found a vertex inside the supporting branch for every one of 8,920 cups on both Max and Standard. Of those, 8,919 also had the center of the basal ring inside. The remaining cup intersects the twig along its wall. The [geometry check](../../../scripts/pack-reef-branches.mjs) verifies edge counts and checks for inverted faces after the bend. Khronos glTF Validator reported zero errors and warnings. Its informational messages flag unsupported Draco data, so the packing script also decodes the actual output.
+
+Chrome loaded 30 GLBs on each clean run. Standard WebGPU requested all five replacements and Standard WebGL requested zero. In a separate check, deliberately returning HTTP 404 for the right pink bush triggered one fallback to its original file. The scene stayed on WebGPU with 30 successful GLBs and five service fish.

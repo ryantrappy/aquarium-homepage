@@ -148,6 +148,17 @@ export const REEF_FRESH_CORAL_URLS: Readonly<Record<string, string>> = Object.fr
   coral_19_zoanthids_farleftmid: new URL('../assets/reef-fresh/corals/Coral_19_Zoanthids_FarLeftMid.glb', import.meta.url).href,
 })
 
+// These five Standard branches need the colour seams joined before mesh
+// reduction. Keep the original pack for WebGL and failed asset requests.
+const WEBGPU_STANDARD_CORALS = Object.freeze({
+  ...REEF_FRESH_CORAL_URLS,
+  coral_01_acropora_staghorn_left: new URL('../assets/reef-fresh/branches-webgpu/Coral_01_Acropora_Staghorn_Left.glb', import.meta.url).href,
+  coral_02_acropora_farleft_rose: new URL('../assets/reef-fresh/branches-webgpu/Coral_02_Acropora_FarLeft_Rose.glb', import.meta.url).href,
+  coral_12_acropora_purple_midright: new URL('../assets/reef-fresh/branches-webgpu/Coral_12_Acropora_Purple_MidRight.glb', import.meta.url).href,
+  coral_15_acropora_bush_righttop: new URL('../assets/reef-fresh/branches-webgpu/Coral_15_Acropora_Bush_RightTop.glb', import.meta.url).href,
+  coral_18_acropora_farright_violet: new URL('../assets/reef-fresh/branches-webgpu/Coral_18_Acropora_FarRight_Violet.glb', import.meta.url).href,
+})
+
 /** Coral IDs that were decimated in `standard` and receive 100% zero-decimation Draco+WebP upgrades in `medium`/`high`. */
 export const REEF_FRESH_MEDIUM_UPGRADED_CORAL_IDS: ReadonlySet<string> = new Set(
   REEF_FRESH_CORAL_ENTRIES.filter(entry => entry.decimate_ratio < 0.999).map(entry => entry.id),
@@ -161,12 +172,12 @@ export const REEF_FRESH_MEDIUM_UPGRADED_CORAL_IDS: ReadonlySet<string> = new Set
  * - `max` serves the lossless zero-decimation PNG + 4K live-rock pack from `public/reef-fresh-hq/`.
  * Normal visitors never download medium or max assets unless `?reefQuality=` is explicitly passed.
  */
-export function reefFreshAssetUrls(quality: ReefFreshQuality, baseUrl = '/'): ReefFreshAssetUrlSet {
+export function reefFreshAssetUrls(quality: ReefFreshQuality, baseUrl = '/', webgpu = false): ReefFreshAssetUrlSet {
   if (quality === 'standard') {
     return Object.freeze({
       liverock: REEF_FRESH_LIVEROCK_URL,
       rubble: REEF_FRESH_RUBBLE_URL,
-      corals: REEF_FRESH_CORAL_URLS,
+      corals: webgpu ? WEBGPU_STANDARD_CORALS : REEF_FRESH_CORAL_URLS,
     })
   }
   const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
