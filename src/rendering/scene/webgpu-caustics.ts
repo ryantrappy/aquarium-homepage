@@ -9,10 +9,10 @@ import type { SurfaceInputs } from './surface-inputs'
 import { waveField } from './webgpu-water'
 
 /** World-space scale multiplier converting per-material tile scale to organic caustic cells/m. */
-export const WEBGPU_CAUSTIC_SAND_SCALE = 5.4
+export const WEBGPU_CAUSTIC_SAND_SCALE = 6.5
 export const WEBGPU_CAUSTIC_REEF_SCALE = 3.2
 /** Subtle chromatic dispersion offset in caustic-field units along sun slant + wave slope (sand). */
-export const WEBGPU_CAUSTIC_DISPERSION = 0.028
+export const WEBGPU_CAUSTIC_DISPERSION = 0.032
 
 /**
  * Pure TypeScript mirror of the shadow irradiance gate used in WGSL.
@@ -146,9 +146,9 @@ export function applyWebGPUCaustics(
   const caustic = evaluateCausticRgb(red, green, blue, accent) as Node<'vec4'>
 
   const depthFade = dist.mul(-0.042).add(1).clamp(0.42, 1)
-  const focusMod = wave.w.mul(u.uFocusGain.value).add(0.82).clamp(0.45, 1.24)
-  const darkening = isSand ? Math.min(u.uCausticDarkening.value, 0.22) : Math.min(u.uCausticDarkening.value, 0.14)
-  const surfaceGain = u.uCausticMaxAdd.value * (isSand ? 2.55 : inputs.fish ? 0.38 : 0.85)
+  const focusMod = wave.w.mul(u.uFocusGain.value).add(0.84).clamp(0.48, 1.30)
+  const darkening = isSand ? Math.min(u.uCausticDarkening.value + 0.03, 0.25) : Math.min(u.uCausticDarkening.value, 0.14)
+  const surfaceGain = u.uCausticMaxAdd.value * (isSand ? 2.95 : inputs.fish ? 0.38 : 0.85)
 
   let skyOpen: Node<'float'> = float(1)
   if (inputs.visibility) {
