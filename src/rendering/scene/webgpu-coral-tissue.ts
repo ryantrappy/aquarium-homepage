@@ -31,7 +31,7 @@ function shadeTentacles(
   const { grain, stripe } = tentacleDetail(map)
   const hue = seed.mul(27).sin().mul(.5).add(.5)
   const warm = seed.mul(46).cos().mul(.5).add(.5)
-  const base = torch ? vec3(.139, .208, .043) : vec3(.31, .172, .083)
+  const base = torch ? vec3(.139, .208, .043) : vec3(.44, .215, .195)
   const stem = torch
     ? mix(vec3(.265, .391, .044), vec3(.125, .329, .080), hue)
     : mix(vec3(.78, .323, .202), vec3(.46, .354, .225), hue)
@@ -66,19 +66,21 @@ function shadeTentacles(
 }
 
 function shadePlate(
-  node: MeshStandardNodeMaterial, map: DataTexture, base: Node<'vec3'>, up: Node<'float'>,
+  node: MeshStandardNodeMaterial, map: DataTexture, base: Node<'vec3'>, up: Node<'float'>, rim: Node<'float'>,
 ) {
-  const detail = corallites(map, .0093)
-  const top = smoothstep(-.68, .50, up)
-  // The bright part of the supplied albedo marks the calcifying edge.
-  const lip = smoothstep(.50, .97, base.g.add(detail.b.mul(.16).sub(.08)))
-  const flesh = base.mul(vec3(1.12, .82, .64)).min(vec3(.62, .133, .068)).add(vec3(.12, .019, .012))
-  const plate = mix(flesh, vec3(1.03, .63, .48), lip)
-  const stipple = detail.b.mul(.54).add(.78).add(detail.r.mul(.54)).sub(detail.g.mul(.72))
-  const color = plate.mul(stipple).mul(top.mul(.54).add(.53))
-  node.normalNode = reliefNormal(detail.a.mul(.0034))
-  node.roughnessNode = detail.a.mul(-.18).add(.72)
-  return { color, emission: color.mul(top.mul(.08).add(.2).add(lip.mul(.22))) }
+  const detail = corallites(map, .0084)
+  const top = smoothstep(-.62, .52, up)
+  // Pick out the pale rose-ivory calcifying growth margin along thin outer plate lips.
+  const marginSignal = base.r.mul(.38).add(base.g.mul(.62)).add(rim.mul(.26)).add(detail.b.mul(.14).sub(.07))
+  const lip = smoothstep(.42, .86, marginSignal).mul(smoothstep(-.15, .35, up))
+  const flesh = base.mul(vec3(1.16, .86, .72)).min(vec3(.74, .22, .15)).add(vec3(.13, .028, .024))
+  const plate = mix(flesh, vec3(1.14, .82, .74), lip.mul(.85))
+  const stipple = detail.b.mul(.52).add(.78).add(detail.r.mul(.62)).sub(detail.g.mul(.66))
+  const color = plate.mul(stipple).mul(top.mul(.48).add(.56))
+  node.normalNode = reliefNormal(detail.a.mul(.0052))
+  node.roughnessNode = detail.a.mul(-.18).add(.58).sub(lip.mul(.08))
+  const rimSss = vec3(.96, .58, .50).mul(rim.pow(2.1).mul(.24).add(lip.mul(.28)))
+  return { color, emission: color.mul(top.mul(.08).add(.18)).add(rimSss.mul(top.mul(.65).add(.35))) }
 }
 
 // The short filaments already have a pinned base and two moving rows.
@@ -218,12 +220,13 @@ function shadeHammer(node: MeshStandardNodeMaterial, map: DataTexture, up: Node<
   const stalk = mix(shaft, mint, exposed.mul(.29).add(stripe.mul(.16)))
   const tip = mix(vec3(.057, .286, .283), honey, center)
   const color = mix(stalk, tip, lip).mul(grain.mul(.26).add(1)).add(stripe.mul(.029))
-  const edge = rim.pow(2).mul(exposed)
-  const fill = thin.mul(.93).add(lip.mul(.29)).add(edge.mul(.41))
-  const glow = lip.mul(center.oneMinus().mul(.53).add(.025)).add(edge.mul(.58))
+  const edge = rim.pow(1.75).mul(exposed)
+  const fill = thin.mul(1.06).add(lip.mul(.30)).add(edge.mul(.48))
+  const glow = lip.mul(center.oneMinus().mul(.54).add(.11)).add(edge.mul(.54))
   node.opacityNode = thin.mul(rim.mul(-.34).add(.82)).mul(lip.mul(-.93).add(1)).oneMinus()
-  node.roughnessNode = mix(float(.62), float(.49), lip)
-  const emission = color.mul(fill).add(vec3(.073, .432, .521).mul(glow).mul(sun.mul(.36).add(.64)))
+  node.roughnessNode = mix(float(.54), float(.36), lip)
+  const tipGlowTint = mix(vec3(.18, .66, .52), vec3(.78, .72, .22), seed.mul(.55))
+  const emission = color.mul(fill).add(tipGlowTint.mul(glow).mul(sun.mul(.36).add(.64)))
   const sky = attribute('exposure', 'float')
   return { color: color.mul(sky.mul(.74).add(.26)), emission: emission.mul(sky.mul(.60).add(.40)) }
 }
@@ -238,7 +241,7 @@ export function shadeCoralTissue(
     case 'acan': return shadeAcan(node, map, base, up, rim)
     case 'zoanthid': return shadeZoanthids(node, map, up, rim)
     case 'cushion': return shadeCushion(node, map, up, rim)
-    case 'plate': return shadePlate(node, map, base, up)
+    case 'plate': return shadePlate(node, map, base, up, rim)
     case 'torch':
     case 'bubble': return shadeTentacles(node, map, tissue === 'torch', up, rim)
   }
