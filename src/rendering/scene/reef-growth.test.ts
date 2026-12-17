@@ -7,6 +7,7 @@ import { createCaustics } from './caustics'
 import { getSurfaceInputs } from './surface-inputs'
 import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
 import { shapeBranchCrown, shapeTentacles } from './reef-growth'
+import { joinBranchSeams, shapeRadialCups } from './branch-tissue'
 import { growTentacles } from './reef-tentacles'
 import { inflateAcan } from './acan-tissue'
 import { extendScrollPolyps } from './scroll-polyps'
@@ -243,6 +244,60 @@ it('tapers a branch progressively without splitting its duplicated seam or movin
   expect(width(5)).toBeLessThan(width(10))
   expect(width(10)).toBeCloseTo(0.032, 6)
   for (let i = 0; i < p.count; i += 17) expect(vertex(i).distanceTo(vertex(i + 16))).toBeLessThan(1e-6)
+})
+
+it('joins identical branch corners, preserving close neighbours and the supplied colours', () => {
+  const source = new THREE.BufferGeometry()
+  source.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1e-7], 3))
+  source.setAttribute('color', new THREE.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 1, 1], 3))
+  source.setIndex([0, 1, 2, 3, 2, 4, 0, 3, 4])
+  source.computeVertexNormals()
+  const joined = joinBranchSeams(source)!
+  expect(Array.from(joined.index!.array)).toEqual([0, 1, 2, 0, 2, 3])
+  expect(joined.attributes.position.count).toBe(4)
+  expect(joined.attributes.color.getX(0)).toBe(.5)
+  expect(joined.attributes.color.getY(0)).toBe(.5)
+  expect(source.attributes.color.getX(0)).toBe(1)
+  expect(source.index!.count).toBe(9)
+  source.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(10), 2))
+  expect(joinBranchSeams(source)).toBeUndefined()
+})
+
+it('rolls the lips on real staghorn cups, preserving the six basal corners and face orientation', () => {
+  const source = maxColony(0)
+  const joined = joinBranchSeams(source)!
+  const before = joined.attributes.position.clone()
+  const lips = shapeRadialCups(joined)
+  const p = lips.attributes.position
+  const degree = new Uint16Array(before.count)
+  for (const i of joined.index!.array) degree[i]++
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3()
+  let changed = 0, movedRoots = 0
+  for (let i = 0; i < before.count; i++) {
+    if (a.fromBufferAttribute(p, i).equals(b.fromBufferAttribute(before, i))) continue
+    changed++
+    if (degree[i] === 3) movedRoots++
+  }
+  expect(movedRoots).toBe(0)
+  expect(changed).toBe(2100 * 12)
+  expect(p.count).toBeLessThan(source.attributes.position.count / 2)
+  expect(lips.index!.count).toBeGreaterThan(joined.index!.count)
+  const bent = shapeBranchCrown(source, -1, REEF_FRESH_CORAL_ENTRIES[0].dimensions_three[1], true)
+  const index = bent.index!.array
+  const cross = (points: typeof p, i: number, out: THREE.Vector3) => {
+    a.fromBufferAttribute(points, index[i])
+    b.fromBufferAttribute(points, index[i + 1])
+    c.fromBufferAttribute(points, index[i + 2])
+    return out.crossVectors(a.sub(c), b.sub(c))
+  }
+  const previous = new THREE.Vector3(), current = new THREE.Vector3()
+  let invalid = 0
+  for (let i = 0; i < bent.index!.count; i += 3) {
+    cross(bent.attributes.position, i, current)
+    if (!(current.lengthSq() > 1e-24)) invalid++
+    if (i < joined.index!.count && cross(before, i, previous).dot(current) <= 0) invalid++
+  }
+  expect(invalid).toBe(0)
 })
 
 it.each([7, 8, 10, 15, 18])('retains each zoanthid foot and adds smaller polyps at colony index %i', id => {

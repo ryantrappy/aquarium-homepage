@@ -15,19 +15,19 @@ export function evaluateAcroporaCoralliteWrap(upY: number, heightRatio: number):
   return shadedSide * (0.045 + 0.055 * h)
 }
 
-// The original mesh already carries large hollow radial cups. Grow a
-// second scale of fine corallites in the smooth tissue between them.
+// The original mesh already carries the large radial cups. Keep the
+// granular tissue between them finer, with softer, shallower pores.
 export function shadeWebGPUAcropora(
   node: MeshStandardNodeMaterial, map: DataTexture, baseColor: Node<'vec3'>, branchHeight: number,
   up: Node<'float'>, sun: Node<'float'>, rim: Node<'float'>, emission: Node<'vec3'>,
 ) {
   const height = positionGeometry.y.div(Math.max(.05, branchHeight)).clamp()
   const tip = smoothstep(.67, 1.04, height).mul(sun.mul(.45).add(.55))
-  const detail = corallites(map, .008 + .004 * branchHeight)
-  const lip = detail.r.mul(1.07).mul(detail.b.mul(.83).add(.57)).mul(height.mul(.75).add(.37))
-  const pore = detail.g.mul(.46).oneMinus()
-  const tissue = mix(baseColor.mul(vec3(1.35, 1.12, 1.15)), vec3(.28, .092, .027), height.oneMinus().pow(2).mul(.76))
-  const newGrowth = tissue.mul(vec3(1.25, 1.35, 1.22)).add(vec3(.14, .181, .237))
+  const detail = corallites(map, .0062 + .002 * branchHeight)
+  const lip = detail.r.mul(.93).mul(detail.b.mul(.83).add(.57)).mul(height.mul(.75).add(.37))
+  const pore = detail.g.mul(.29).oneMinus()
+  const tissue = mix(baseColor.mul(vec3(1.37, 1.15, 1.18)), vec3(.236, .062, .042), height.oneMinus().pow(2).mul(.67))
+  const newGrowth = tissue.mul(vec3(1.22, 1.26, 1.19)).add(vec3(.11, .127, .203))
   const tint = mix(tissue, newGrowth, tip)
   let color = tint.mul(detail.b.mul(.93).add(.62)).add(tint.mul(.91).add(vec3(.122, .083, .046)).mul(lip))
   // Extend the pale rim onto the inward sloping walls. A slight warm
@@ -35,7 +35,7 @@ export function shadeWebGPUAcropora(
   const polyp = detail.r.mul(detail.b).mul(rim).mul(height)
   color = color.mul(pore).add(vec3(.35, .213, .128).mul(polyp))
   node.roughnessNode = mix(float(.72), float(.49), detail.a)
-  node.normalNode = reliefNormal(detail.a.mul(.0043))
+  node.normalNode = reliefNormal(detail.a.mul(.0027))
   const wrap = smoothstep(-.72, .08, up).oneMinus().mul(height.mul(.055).add(.045))
   const scatter = rim.pow(2).mul(tip.mul(.34).add(lip.mul(.26)))
   return { color, emission: emission.add(color.mul(wrap.add(scatter).add(polyp.mul(.41)).add(.21))) }

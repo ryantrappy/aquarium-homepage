@@ -2732,7 +2732,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         })
         await Promise.all([
           loadRockDetail(),
-          reefQuality === 'max' && import('../assets/reef-fresh/overview.json')
+          reefQuality === 'max' && (gpu
+            ? import('../assets/reef-fresh/overview-webgpu.json')
+            : import('../assets/reef-fresh/overview.json'))
             .then(({ default: masks }) => { reefOverview = masks })
             .catch(() => { /* The full mesh works without the optional masks. */ }),
           loadReefVisibility(!!gpu).then(grid => {
