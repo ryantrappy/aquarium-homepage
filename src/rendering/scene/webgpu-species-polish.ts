@@ -8,6 +8,8 @@ import {
 import { float, mix, positionGeometry, smoothstep, vec3 } from 'three/tsl'
 
 export const POLISHED_FISH_SPECIES = new Set<string>([
+  'yellow-tang',
+  'blue-tang',
   'snowflake-moray-eel',
   'yellow-watchman-goby',
   'desjardins-sailfin-tang',
@@ -18,6 +20,8 @@ export const POLISHED_FISH_SPECIES = new Set<string>([
 ])
 
 export type PolishedFishSpeciesId =
+  | 'yellow-tang'
+  | 'blue-tang'
   | 'snowflake-moray-eel'
   | 'yellow-watchman-goby'
   | 'desjardins-sailfin-tang'
@@ -86,7 +90,53 @@ export function applyWebGPUSpeciesPolish(
   const isEye = Boolean(node.defines?.FISH_EYE)
   const isFin = Boolean(node.defines?.FISH_FIN)
   const sun = smoothstep(-0.25, 0.65, up)
+  const below = up.negate().max(0)
   const p = positionGeometry
+
+  if (species === 'yellow-tang') {
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return {
+        color: baseColor,
+        emission: emission.add(vec3(0.86, 0.90, 0.96).mul(sun.mul(0.20).add(rim.pow(3.4).mul(0.24)))),
+      }
+    }
+    // Zebrasoma flavescens: counter 16,000K blue-cyan shadow shift so shaded flanks stay
+    // luminous warm lemon-canary gold (R > G >> B) instead of muddy olive-chartreuse clay.
+    const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
+    const yellowMask = smoothstep(0.08, 0.34, baseColor.r.min(baseColor.g).sub(baseColor.b))
+    const canary = baseColor.pow(vec3(0.92, 1.03, 1.24)).mul(vec3(1.24, 1.02, 0.62))
+    const color = mix(baseColor, canary, yellowMask)
+    node.roughnessNode = float(isFin ? 0.20 : 0.24)
+    // Warm golden subsurface scattering in shadow + translucent lemon fin edge glow.
+    const warmSss = vec3(0.96, 0.72, 0.08).mul(sun.oneMinus().mul(0.26).add(below.mul(0.22))).mul(yellowMask)
+    const finRim = vec3(1.0, 0.88, 0.24).mul(rim.pow(1.85)).mul(isFin ? 0.34 : 0.16).mul(yellowMask)
+    const pearlescentEyeRing = vec3(0.85, 0.92, 0.96).mul(smoothstep(0.45, 0.85, luma)).mul(rim.pow(3.2)).mul(0.08)
+    return { color, emission: emission.add(warmSss).add(finRim).add(pearlescentEyeRing) }
+  }
+
+  if (species === 'blue-tang') {
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return {
+        color: baseColor,
+        emission: emission.add(vec3(0.84, 0.92, 1.0).mul(sun.mul(0.20).add(rim.pow(3.4).mul(0.24)))),
+      }
+    }
+    // Paracanthurus hepatus: keep velvet-black palette crisp, brighten shadowed royal-cobalt belly
+    // with cool cyan sand bounce and subtle iridescent scale sheen, and warm the yellow caudal tail.
+    const blueMask = smoothstep(0.10, 0.34, baseColor.b.sub(baseColor.r))
+    const tailMask = smoothstep(0.12, 0.36, baseColor.r.min(baseColor.g).sub(baseColor.b))
+    const cobaltBody = baseColor.pow(vec3(1.06, 1.02, 0.96)).mul(vec3(0.92, 1.02, 1.08))
+    const canaryTail = baseColor.pow(vec3(0.94, 1.02, 1.18)).mul(vec3(1.18, 1.04, 0.68))
+    let color = mix(baseColor, cobaltBody, blueMask)
+    color = mix(color, canaryTail, tailMask)
+    node.roughnessNode = float(isFin ? 0.20 : 0.23)
+    const bellyBounce = vec3(0.10, 0.36, 0.74).mul(below.mul(0.42).add(sun.oneMinus().mul(0.12))).mul(blueMask)
+    const cobaltSheen = vec3(0.24, 0.62, 0.98).mul(rim.pow(2.4)).mul(blueMask).mul(0.24)
+    const tailGlow = vec3(0.98, 0.82, 0.18).mul(rim.pow(1.9).mul(0.26).add(below.mul(0.18))).mul(tailMask)
+    return { color, emission: emission.add(bellyBounce).add(cobaltSheen).add(tailGlow) }
+  }
 
   if (species === 'snowflake-moray-eel') {
     if (isEye) {
@@ -161,14 +211,22 @@ export function applyWebGPUSpeciesPolish(
   }
 
   if (species === 'desjardins-sailfin-tang') {
-    if (isEye) return { color: baseColor, emission }
-    // Calm paper-bright cutout exposure into grounded, high-contrast underwater velvet bars & golden flecks.
-    const grounded = baseColor.pow(vec3(1.26)).mul(vec3(0.84, 0.83, 0.79))
-    const counterShade = mix(vec3(0.86, 0.89, 0.96), vec3(0.78, 0.76, 0.72), smoothstep(0.25, 0.85, up))
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return {
+        color: baseColor,
+        emission: emission.add(vec3(0.84, 0.92, 1.0).mul(sun.mul(0.24).add(rim.pow(3.2).mul(0.28)))),
+      }
+    }
+    // Calm paper-bright cutout exposure into grounded, high-contrast underwater velvet bars & golden flecks,
+    // with subtle marine edge wrap & upward sand bounce so the foreground silhouette sits inside the water.
+    const grounded = baseColor.pow(vec3(1.24)).mul(vec3(0.84, 0.85, 0.82))
+    const counterShade = mix(vec3(0.84, 0.90, 0.98), vec3(0.78, 0.77, 0.74), smoothstep(0.25, 0.85, up))
     const color = grounded.mul(counterShade)
-    node.roughnessNode = float(isFin ? 0.26 : 0.32)
-    const finGlow = isFin ? color.mul(rim.pow(1.9)).mul(0.22) : vec3(0.36, 0.50, 0.62).mul(rim.pow(3.0)).mul(0.10)
-    return { color, emission: emission.mul(0.68).add(finGlow) }
+    node.roughnessNode = float(isFin ? 0.24 : 0.28)
+    const marineWrap = vec3(0.18, 0.44, 0.62).mul(rim.pow(2.4).mul(0.18).add(below.mul(0.14)))
+    const finGlow = isFin ? color.mul(rim.pow(1.9)).mul(0.24) : vec3(0.36, 0.52, 0.66).mul(rim.pow(2.8)).mul(0.12)
+    return { color, emission: emission.mul(0.72).add(finGlow).add(marineWrap) }
   }
 
   if (species === 'copperband-butterflyfish') {

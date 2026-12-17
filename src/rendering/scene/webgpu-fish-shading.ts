@@ -74,18 +74,25 @@ export function shadeWebGPUFish(
 
   // Natural sand-bounce fill beneath the belly + delicate backlit translucent fin transmission.
   const below = up.negate().max(0)
-  const bounce = below.mul(0.30).add(0.08)
+  const bounce = below.mul(0.38).add(0.08)
+  const sandBounceTint = mix(vec3(1.0, 1.0, 1.0), vec3(0.84, 0.96, 1.06), below.mul(0.75))
   const sun = smoothstep(-0.18, 0.62, up)
 
   let nextEmission = emission
-  if (isFin) {
-    const finBacklight = bounce.add(0.28).add(below.mul(0.22)).add(rim.pow(1.65).mul(0.32)).add(sun.mul(0.12))
+  if (isEye) {
+    // Crisp wet corneal catchlight from overhead reef LEDs + subtle aqueous lens rim.
+    const corneaCatch = vec3(0.78, 0.90, 1.0).mul(
+      smoothstep(0.28, 0.88, up).mul(0.22).add(rim.pow(3.6).mul(0.24)),
+    )
+    nextEmission = nextEmission.add(corneaCatch)
+  } else if (isFin) {
+    const finBacklight = bounce.add(0.28).add(below.mul(0.24)).add(rim.pow(1.65).mul(0.32)).add(sun.mul(0.12))
     const aquaRim = vec3(0.22, 0.36, 0.46).mul(rim.pow(2.4)).mul(sun.mul(0.55).add(0.45)).mul(0.24)
-    nextEmission = nextEmission.add(color.mul(skin).mul(finBacklight)).add(aquaRim)
+    nextEmission = nextEmission.add(color.mul(sandBounceTint).mul(skin).mul(finBacklight)).add(aquaRim)
   } else {
     // Subtle wet mucus grazing catchlight along arched dorsal & flank silhouettes.
     const wetRim = vec3(0.56, 0.74, 0.88).mul(rim.pow(3.0)).mul(sun.mul(0.65).add(0.35)).mul(skin).mul(0.16)
-    nextEmission = nextEmission.add(color.mul(skin).mul(bounce)).add(wetRim)
+    nextEmission = nextEmission.add(color.mul(sandBounceTint).mul(skin).mul(bounce)).add(wetRim)
   }
 
   // Subtle living dorsal water-shimmer across sunlit fish backs (freezes cleanly with uCausticTime).
