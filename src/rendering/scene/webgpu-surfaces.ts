@@ -12,7 +12,7 @@ import { shadeWebGPUFish } from './webgpu-fish-shading'
 import { rearWater, waterMaterial, waveField } from './webgpu-water'
 import { applyWebGPUCaustics } from './webgpu-caustics'
 import { getWebGPUTerraceColonyId, shadeWebGPUTerraceCoral } from './webgpu-terrace'
-import { rockSurface } from './webgpu-rock'
+import { WEBGPU_ROCK_UNDERSIDE_BOUNCE, rockSurface } from './webgpu-rock'
 import { shadeWebGPUAcropora } from './webgpu-acropora'
 import { applyWebGPUSpeciesPolish, getWebGPUFishSpecies } from './webgpu-species-polish'
 import { isWebGPUAnemoneMaterial, shadeWebGPUAnemone } from './webgpu-anemone'
@@ -51,7 +51,10 @@ function shade(node: MeshStandardNodeMaterial, inputs: SurfaceInputs, cups: Data
     const stone = rockSurface(grade.stoneMap)
     color = stone.rgb
     node.normalNode = reliefNormal(stone.a)
-    emission = emission.add(color.mul(vec3(.28, .19, .11)).mul(smoothstep(-.25, .65, up).mul(-.8).add(1)))
+    // Cool cyan-aqua aragonite sand bounce under overhangs/arch ceilings plus gentle ambient fill.
+    const underside = smoothstep(-.25, .65, up).mul(-.78).add(1)
+    emission = emission.add(color.mul(vec3(...WEBGPU_ROCK_UNDERSIDE_BOUNCE)).mul(underside))
+      .add(vec3(.009, .013, .022).mul(underside))
   }
   const tissue = inputs.hammer ? 'hammer' : inputs.tissue
   if (tissue) {
