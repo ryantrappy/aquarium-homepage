@@ -1,5 +1,6 @@
 import { setSurfaceInputs } from './surface-inputs'
 import { attachStrandFlow, STRAND_SHOULDER, type FlowStrand } from './strand-flow'
+import { shadeCrowns, type Crown } from './coral-skin'
 import * as THREE from 'three'
 
 // UV1 identifies each head and the amount of tissue above the skeleton.
@@ -19,7 +20,7 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
   }
   const vertices: number[] = [], colors: number[] = [], motion: number[] = [], indices: number[] = []
   const sections: number[] = []
-  const strands: FlowStrand[] = []
+  const strands: (FlowStrand & Crown)[] = []
   const polyps: { depth: number, faces: number[] }[] = []
   const umber = new THREE.Color('#553421')
   const amber = new THREE.Color('#b37437')
@@ -40,9 +41,9 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
   // to the apex. Close the short seam on the crown, away from its sides.
   const rings = webgpu ? [
     [0, .008, .008, 0], [.24, .0076, .0076, 0], [.49, .007, .007, 0],
-    [.64, .008, .0078, .001], [.72, .009, .008, .002], [.78, .014, .008, .003],
-    [STRAND_SHOULDER.hammer, .018, .009, .004], [.90, .019, .0095, .004], [.95, .017, .0084, .0035],
-    [.985, .015, .0061, .003], [1, .008, .001, .002],
+    [.64, .008, .0078, .001], [.72, .010, .0089, .0015], [.78, .015, .010, .002],
+    [STRAND_SHOULDER.hammer, .018, .0107, .003], [.90, .019, .011, .003], [.95, .018, .010, .0028],
+    [.985, .015, .0071, .0023], [1, .008, .0014, .0016],
   ] : [
     [0, .008, .008, 0], [.24, .008, .008, 0], [.49, .007, .007, 0],
     [.69, .006, .006, .001], [.77, .007, .006, .002], [.82, .012, .0065, .004],
@@ -58,6 +59,9 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
     crown.y += .023 + .013 * Math.sin(phase * 39)
     const low = 1 - THREE.MathUtils.smoothstep(foot.y, .075, .13)
     crown.z += .036 * low
+    // On the native mesh the raised lip sits forward of the rock.
+    // The anchored base stays inside the original corallite.
+    if (webgpu) crown.z += .032
     const axis = crown.clone().sub(foot).normalize()
     const u = new THREE.Vector3(1, 0, 0).cross(axis).normalize()
     const v = new THREE.Vector3().crossVectors(axis, u)
@@ -68,17 +72,17 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
       const a = j * 2.399963 + phase * 17
       const r = Math.sqrt((j + 0.45) / count)
       const seed = (phase + j * 0.75487766) % 1
-      const scale = 0.88 + 0.16 * Math.cos(a * 5.1) + 0.09 * r
+      const scale = (webgpu ? 1.06 : .88) + .16 * Math.cos(a * 5.1) + .09 * r
       const twist = a * 1.7 + phase
       // The two lobes swell independently. Alternate flatter anchors with
       // rolled crescents and tilt one end of the face into the current.
-      const fold = webgpu ? .87 + .68 * Math.sin(twist) : 1.17 + .32 * Math.sin(twist)
+      const fold = webgpu ? .61 + .53 * Math.sin(twist) : 1.17 + .32 * Math.sin(twist)
       const lean = Math.sin(a * 2.3 + phase * 6)
       const swell = Math.cos(a * 11)
       radial.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a))
-      growth.copy(crown).sub(foot).multiplyScalar(.93 - .39 * r * r + seed * .37)
-        .addScaledVector(radial, .061 * r)
-      growth.y += Math.min(0, radial.y) * .036 * r * low
+      const reach = webgpu ? .93 - .32 * r * r + seed * .27 : .93 - .39 * r * r + seed * .37
+      growth.copy(crown).sub(foot).multiplyScalar(reach).addScaledVector(radial, (webgpu ? .055 : .061) * r)
+      growth.y += Math.min(0, radial.y) * (webgpu ? .026 : .036) * r * low
       tangent.copy(growth).addScaledVector(up, .016).normalize()
       x.copy(u).multiplyScalar(Math.sin(twist)).addScaledVector(v, Math.cos(twist))
       z.crossVectors(tangent, x).normalize()
@@ -93,15 +97,15 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
           .addScaledVector(z, .009 * Math.sin(Math.PI * t) * Math.sin(a * 3))
         const cap = THREE.MathUtils.smoothstep(t, webgpu ? .62 : .69, .87)
         const bend = .001 + cap * fold
-        const radius = span / Math.sin(bend) * (webgpu ? 1 + cap * (.09 + .20 * lean) : 1)
+        const radius = span / Math.sin(bend) * (webgpu ? 1 + cap * (.045 + .23 * lean) : 1)
         color.copy(umber).lerp(amber, t).lerp(tip, cap)
         for (let k = 0; k < sides; k++) {
           const c = Math.cos(k * 2 * Math.PI / sides), s = Math.sin(k * 2 * Math.PI / sides)
           // Wrap the membrane around a circular arc. Keeping thickness
           // normal to the arc gives both ends a round return.
           const angle = bend * c
-          const depth = s * thickness * (webgpu ? 1 + cap * (.07 * swell + .43 * c * c + .12 * c * lean) : 1)
-          const rise = webgpu ? .89 * c * c + 1.33 * swell * c - .35 : .24 * c * c + (seed - .5) * c
+          const depth = s * thickness * (webgpu ? 1 + cap * (.08 * swell + .24 * c * c + .08 * c * lean) : 1)
+          const rise = webgpu ? .78 * c * c + 1.04 * swell * c - .35 : .24 * c * c + (seed - .5) * c
           point.copy(center).addScaledVector(x, (radius - depth) * Math.sin(angle) * scale)
             .addScaledVector(z, (radius * (1 - Math.cos(angle)) + depth * Math.cos(angle)) * scale)
             .addScaledVector(tangent, curl * rise)
@@ -134,7 +138,7 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
         if (k + 1 < sides / 2) faces.push(l, l + 1, last + sides - k - 1)
       }
       polyps.push({ depth: center.z, faces })
-      if (webgpu) strands.push({ start, end: vertices.length / 3, root: foot, center: center.clone() })
+      if (webgpu) strands.push({ start, end: vertices.length / 3, root: foot, center: center.clone(), radius: .0125 * scale })
     }
   }
   if (!polyps.length) return
@@ -177,6 +181,7 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false): THRE
   if (webgpu) attachStrandFlow(g, strands)
   g.setIndex(indices)
   g.computeVertexNormals()
+  if (webgpu) shadeCrowns(g, strands)
   g.computeBoundingBox()
   g.computeBoundingSphere()
   return g

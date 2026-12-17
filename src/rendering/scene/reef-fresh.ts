@@ -684,6 +684,7 @@ const COLONY_SCALE: Readonly<Record<string, number>> = {
  */
 export function assembleReefFreshScene(options: {
   webgpu?: boolean
+  quality?: ReefFreshQuality
   rockDetailMap?: THREE.Texture
   visibility?: THREE.Data3DTexture
   overviewFaces?: OverviewFaces
@@ -697,6 +698,9 @@ export function assembleReefFreshScene(options: {
   maxAnisotropy?: number
 }): ReefFreshAssemblyResult {
   const { liverockSource, rubbleSource, coralSources, narrow, caustics, paused, reducedMotion, maxAnisotropy = 1 } = options
+  // On Standard retain the same crowns and motion, with fewer subdivisions
+  // around each stalk and disc. The light baker uses the full surface.
+  const compact = options.quality === 'standard'
   const layout = reefFreshLayoutForViewport(narrow)
   const ownedMaterials: THREE.Material[] = []
   const motionControllers: ReefFreshMotionController[] = []
@@ -783,7 +787,7 @@ export function assembleReefFreshScene(options: {
       const sourceGeometry = node.geometry
       if (motion.type === 'zoa_flutter') {
         const native = options.webgpu && sourceGeometry.hasAttribute('color')
-        grown = expandZoanthids(sourceGeometry, native)
+        grown = expandZoanthids(sourceGeometry, native, compact)
         if (native && grown) tissue = 'zoanthid'
       } else if (options.webgpu && entry.id === 'coral_06_acanthastrea_cluster') {
         grown = inflateAcan(sourceGeometry)
@@ -806,7 +810,7 @@ export function assembleReefFreshScene(options: {
       } else if ('dimensions_three' in entry && entry.id.includes('_acropora_')) {
         grown = shapeBranchCrown(sourceGeometry, Math.sign(px), entry.dimensions_three[1], options.webgpu)
       } else if (motion.type === 'tentacle_sway' && sourceGeometry.hasAttribute('uv1')) {
-        if (options.webgpu && (torch || isHostAnemone)) grown = growTentacles(sourceGeometry, torch)
+        if (options.webgpu && (torch || isHostAnemone)) grown = growTentacles(sourceGeometry, torch, compact)
         if (grown) tissue = torch ? 'torch' : 'bubble'
         else grown = shapeTentacles(sourceGeometry, torch)
       } else if (options.webgpu && motion.type === 'polyp_shimmer') {

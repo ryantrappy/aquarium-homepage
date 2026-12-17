@@ -110,13 +110,14 @@ it('gives WebGPU hammer tips volume, distinct pigment and a thinner brown column
   const fallback = hammerTissue(source)!
   const native = hammerTissue(source, true)!
   expect(fallback.hasAttribute('strandFlow')).toBe(false)
+  expect(fallback.hasAttribute('exposure')).toBe(false)
   expect(native.index!.count).toBe(fallback.index!.count)
   expect(native.boundingSphere!.radius).toBeLessThan(.36)
   const mask = native.getAttribute('uv1')
   const color = native.getAttribute('color')
   const tips = new Set<number>()
   const columns = new Set<number>()
-  const feet = [], shafts = [], crowns = [], green = [], brown = []
+  const feet = [], shafts = [], crowns = [], green = [], brown = [], light = []
   const position = native.getAttribute('position')
   for (let i = 0; i < mask.count; i++) {
     const w = mask.getX(i)
@@ -131,6 +132,7 @@ it('gives WebGPU hammer tips volume, distinct pigment and a thinner brown column
     }
     if (w === 1) {
       crowns.push(color.getW(i))
+      light.push(native.getAttribute('exposure').getX(i))
       tips.add(mask.getY(i))
       green.push(color.getY(i) - color.getX(i))
     }
@@ -143,6 +145,8 @@ it('gives WebGPU hammer tips volume, distinct pigment and a thinner brown column
   expect(Math.max(...crowns)).toBeLessThan(.7)
   expect(Math.min(...brown)).toBeGreaterThan(0)
   expect(Math.min(...green)).toBeGreaterThan(0)
+  expect(Math.min(...light)).toBeGreaterThan(0)
+  expect(Math.max(...light) - Math.min(...light)).toBeGreaterThan(.3)
   // Compare opposite flanks across the short axis near the widest ring.
   const section = (p: typeof position, i: number) => new THREE.Vector3().fromBufferAttribute(p, i + 4)
     .distanceTo(new THREE.Vector3().fromBufferAttribute(p, i + 14))
@@ -391,6 +395,41 @@ it.each([7, 8, 10, 15, 18])('plants zoanthid buds below the parent collars at co
   expect(mouths).toEqual(planted)
   expect(tips).toBeGreaterThan(mouths.size * 18)
   expect(grown.boundingSphere!.radius).toBeLessThan(.30)
+})
+
+it.each([3, 13, 15])('keeps every crown when Standard simplifies the WebGPU colony at index %i', id => {
+  // Use the same input for both builds to isolate the runtime subdivision
+  // count from the differences between the source GLBs.
+  const source = maxColony(id)
+  const caustics = createCaustics(8)
+  const coralSources = new Map([[REEF_FRESH_CORAL_ENTRIES[id].id, new THREE.Mesh(source, new THREE.MeshStandardMaterial())]])
+  function measure(quality: 'standard' | 'max') {
+    const reef = assembleReefFreshScene({
+      liverockSource: new THREE.Group(), caustics, coralSources, webgpu: true, quality,
+      narrow: false, paused: true, reducedMotion: false,
+    })
+    const mesh = reef.mountedCorals[0].root.getObjectByProperty('isMesh', true) as THREE.Mesh<THREE.BufferGeometry>
+    const geometry = mesh.geometry
+    verifySkin(geometry)
+    const { position, uv, uv1, exposure } = geometry.attributes
+    const crowns: number[] = []
+    for (let i = 0; i < position.count; i++) {
+      if (uv1.getX(i) === 0 && exposure.getX(i) !== 1) throw new Error('A crown shadow moved onto the base')
+      if (uv.getX(i) !== 0 || uv.getY(i) !== 0) continue
+      if (id !== 15 && uv1.getX(i) !== 1) continue
+      crowns.push(uv1.getY(i), position.getX(i), position.getY(i), position.getZ(i))
+    }
+    const count = geometry.index!.count
+    reef.dispose()
+    return { crowns, count }
+  }
+  const full = measure('max')
+  const reduced = measure('standard')
+  expect(reduced.crowns.length).toBeGreaterThan(100 * 4)
+  expect(reduced.crowns).toEqual(full.crowns)
+  expect(reduced.count).toBeLessThan(full.count * .8)
+  expect(source.hasAttribute('exposure')).toBe(false)
+  caustics.dispose()
 })
 
 it('retains the folded scroll and puts raised star polyps only above its upper faces', () => {

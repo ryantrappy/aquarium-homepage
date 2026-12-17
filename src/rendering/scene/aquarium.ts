@@ -1158,6 +1158,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const gpuMaxAnisotropy = gpu?.renderer.getMaxAnisotropy() ?? gl?.capabilities?.getMaxAnisotropy?.() ?? 1
       const assembled = assembleReefFreshScene({
         webgpu: !!gpu,
+        quality: reefQuality,
         rockDetailMap,
         visibility: reefVisibility,
         overviewFaces: reefOverview,

@@ -635,3 +635,5 @@ Root review 2026-12-16. AQ-82.1 actioned. Verified normal production visits to t
 Root resume review 2026-12-16. Retained dispositions stand. AQ-82.1 actioned, individual motion and coral review in progress. Local WebGPU review and preservation of supplied assets remain current policy.
 
 Root review 2026-12-16. AQ-70.11.9 actioned. Verified 1,223 Max and 1,123 Standard tentacles on Metal, both host runs, 149 tests, typecheck, build and WebGL comparison. AQ-70.11.8 visual and performance review pending.
+
+Root resume review 2026-12-17. All retained dispositions stand. Individual motion and host return actioned on open draft PR 96. AQ-70.11.8 visual verification pending. Asset preservation, local work and Max-first review remain current policy.

@@ -71,3 +71,35 @@ export class CoralSkin {
     return geometry
   }
 }
+
+export type Crown = { center: THREE.Vector3; radius: number; start: number; end: number }
+
+// The light grid is coarser than a bulb. Approximate how much of the
+// overhead light its neighbours intercept, from their projected areas.
+// Bake once in the rest pose. These nearby crowns ride the same current.
+export function shadeCrowns(surface: THREE.BufferGeometry, tips: Crown[], stem = .52, shoulder = .86) {
+  const { normal, uv1 } = surface.attributes
+  const exposure = new Float32Array(normal.count).fill(1)
+  const delta = new THREE.Vector3(), blocked = new THREE.Vector3(), n = new THREE.Vector3()
+  for (const tip of tips) {
+    blocked.setScalar(0)
+    let sky = 0
+    for (const other of tips) {
+      if (other === tip) continue
+      delta.subVectors(other.center, tip.center)
+      const d2 = delta.lengthSq()
+      if (d2 > .064 ** 2) continue
+      // Adjacent hammer lobes may partly overlap in projection.
+      const area = Math.min(1, other.radius ** 2 / Math.max(d2, 1e-9))
+      delta.normalize()
+      blocked.addScaledVector(delta, area)
+      sky += area * (.32 + Math.max(0, delta.y))
+    }
+    for (let i = tip.start; i < tip.end; i++) {
+      const facing = Math.max(0, n.fromBufferAttribute(normal, i).dot(blocked))
+      const crown = THREE.MathUtils.smoothstep(uv1.getX(i), stem, shoulder)
+      exposure[i] = 1 / (1 + crown * (.61 * sky + .86 * facing))
+    }
+  }
+  surface.setAttribute('exposure', new THREE.BufferAttribute(exposure, 1))
+}
