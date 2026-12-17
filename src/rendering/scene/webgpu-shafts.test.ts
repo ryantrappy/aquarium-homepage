@@ -1,19 +1,36 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { computeShaftTargetSize } from './webgpu-lighting'
+import {
+  WEBGPU_SHAFT_FILTER_OFFSET_TEXELS,
+  computeShaftTargetSize,
+  evaluateShaftBayerJitter,
+} from './webgpu-lighting'
 
 describe('webgpu linear-HDR dithered light shafts (AQ-86.2)', () => {
   const source = readFileSync(resolve(__dirname, 'webgpu-lighting.ts'), 'utf8')
 
-  it('derives IGN jitter and 4-tap filter offsets from the active shaft target uniform', () => {
-    expect(source).toContain('let jitter = fract(52.9829189 * fract(dot(floor(st * shaftSize)')
+  it('uses exact 2x2 Bayer strata paired with a +/-0.5-texel bilinear box filter to eliminate diagonal striping', () => {
+    expect(WEBGPU_SHAFT_FILTER_OFFSET_TEXELS).toBe(0.5)
+    expect(source).toContain('let cell = vec2u(floor(st * shaftSize)) & vec2u(1u);')
     expect(source).toContain('(f32(i) + jitter) * stride')
-    expect(source).toContain('const shaftTexel = vec2(1.25).div(shaftTargetSize)')
+    expect(source).toContain('const shaftTexel = vec2(WEBGPU_SHAFT_FILTER_OFFSET_TEXELS).div(shaftTargetSize)')
     expect(source).toContain('shaftTargetSize.value.set(target.width, target.height)')
+    expect(source).not.toContain('0.06711056')
+    expect(source).not.toContain('vec2(1.25).div(shaftTargetSize)')
     expect(source).not.toContain('vec2f(720.0, 450.0)')
-    expect(source).not.toContain('1.25 / 720')
-    expect(source).not.toContain('1.25 / 450')
+
+    // Every 2x2 block partitions [0, 1) evenly with exact mean 0.5 -> zero variance under +/-0.5 bilinear tent.
+    const samples = [
+      evaluateShaftBayerJitter(0, 0),
+      evaluateShaftBayerJitter(1, 0),
+      evaluateShaftBayerJitter(0, 1),
+      evaluateShaftBayerJitter(1, 1),
+    ]
+    expect([...samples].sort((a, b) => a - b)).toEqual([0.125, 0.375, 0.625, 0.875])
+    expect(samples.reduce((a, b) => a + b, 0) / 4).toBeCloseTo(0.5, 10)
+    // Periodic tiling across arbitrary coordinates:
+    expect(evaluateShaftBayerJitter(17, 42)).toBe(evaluateShaftBayerJitter(1, 0))
   })
 
   it('computes matching RTT dimensions for both 1440x900 laptop and 402x874 portrait viewports', () => {
@@ -26,9 +43,8 @@ describe('webgpu linear-HDR dithered light shafts (AQ-86.2)', () => {
 
     const phoneMax = computeShaftTargetSize(1206, 2622)
     expect(phoneMax).toEqual({ scale: 0.5, width: 603, height: 1311 })
-    // 1.25 texels in UV spans identical physical pixel counts on both axes:
-    const xSpanPx = (1.25 / phoneMax.width) * 1206
-    const ySpanPx = (1.25 / phoneMax.height) * 2622
+    const xSpanPx = (WEBGPU_SHAFT_FILTER_OFFSET_TEXELS / phoneMax.width) * 1206
+    const ySpanPx = (WEBGPU_SHAFT_FILTER_OFFSET_TEXELS / phoneMax.height) * 2622
     expect(xSpanPx).toBeCloseTo(ySpanPx, 4)
   })
 
