@@ -24,17 +24,20 @@ export function createLedReflection() {
       const x = ((i + 0.5) / width - 0.5) * spanX
       const u = x - row * 0.03
       const column = THREE.MathUtils.clamp(Math.round(u / 0.16), -6, 6)
-      const dx = (u - column * 0.16) / 0.036
-      const dz = (z - row * 0.24) / 0.061
+      const dx = (u - column * 0.16) / 0.047
+      const dz = (z - row * 0.24) / 0.073
       const r2 = dx * dx + dz * dz
-      const core = Math.exp(-r2)
-      const halo = Math.exp(-r2 * 0.33)
-      const glow = Math.exp(-((Math.max(0, Math.abs(x) - 0.83) / 0.34) ** 2 + (z / 0.53) ** 2))
+      // Feather the whole bank as well as the individual optics. The outside
+      // rows contribute blue spill without tracing a rectangular perimeter.
+      const falloff = Math.exp(-((x / 0.78) ** 2 + (z / 0.31) ** 2))
+      const core = Math.exp(-r2) * falloff
+      const glow = Math.exp(-((x / 0.98) ** 2 + (z / 0.46) ** 2))
+        * (1 - THREE.MathUtils.smoothstep(Math.abs(x), 1.06, 1.52))
       const white = (column + row) % 2 === 0
       const offset = 4 * (j * width + i)
-      pixels[offset] = encode((white ? 1.85 : 0.11) * core + 0.028 * glow)
-      pixels[offset + 1] = encode((white ? 2.7 : 0.40) * core + 0.17 * halo + 0.092 * glow)
-      pixels[offset + 2] = encode(2.6 * core + 0.66 * halo + 0.29 * glow)
+      pixels[offset] = encode((white ? 1.74 : 0.12) * core + 0.075 * glow)
+      pixels[offset + 1] = encode((white ? 2.38 : 0.54) * core + 0.27 * glow)
+      pixels[offset + 2] = encode(2.72 * core + 0.54 * glow)
       pixels[offset + 3] = 255
     }
   }

@@ -360,7 +360,7 @@ export function evaluateLargeFishAvoidanceHeading(input: {
     if (Math.abs(toPeerY) >= verticalEnvelope) continue
     const horizDist = Math.hypot(toPeerX, toPeerZ)
     if (horizDist <= 1e-5) continue
-    const avoidDist = (selfLen + peerLen) * 0.48 + 0.16
+    const avoidDist = (selfLen + peerLen) * 0.56 + 0.22
     if (horizDist >= avoidDist) continue
 
     const dirX = toPeerX / horizDist

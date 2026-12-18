@@ -118,16 +118,17 @@ export function prepareYellowTang(model: THREE.Object3D) {
 
 // The observed transition from pectoral to axial swimming spans 2.5–4.5
 // body lengths/s across individuals (doi:10.1007/s00360-025-01627-y).
-// Use that range as a smooth visual blend. Beat rate and arc are estimates.
+// Use that range as a smooth visual blend while retaining subtle living spine
+// and caudal suppleness during normal cruise.
 export function yellowTangDrive(speed: number, escape: boolean) {
   const lengths = Math.max(0, speed) / fishRenderLength('yellow-tang')
   const axial = escape ? 1 : THREE.MathUtils.smoothstep(lengths, 2.5, 4.5)
   const cruise = THREE.MathUtils.smoothstep(lengths, 0, 2.5)
   return {
-    clip: .095 + .905 * axial,
-    wave: .085 + .415 * axial,
-    hz: .94 + 1.32 * cruise - .61 * axial,
-    sweep: (.73 + .38 * cruise) * (1 - .61 * axial),
+    clip: .20 + .80 * axial,
+    wave: .13 + .37 * axial,
+    hz: .88 + 1.12 * cruise - .50 * axial,
+    sweep: (.66 + .36 * cruise) * (1 - .58 * axial),
   }
 }
 
@@ -136,17 +137,35 @@ export function bindYellowTangGait(rig: FishTurningRig): PectoralStroke | undefi
   if (spineJoints.length !== 6) return
   const stroke = bindPectoralStroke('yellow-tang', pectoralLeft, pectoralRight, {
     x: .148, y: .010, z: -.140, clearance: 0,
-    minimum: .10, amplitude: .31, lift: .38, hz: 1.45,
+    minimum: .10, amplitude: .30, lift: .15, hz: 1.45,
+    feather: .24, hoverAsymmetry: .45, maxSweep: .88,
   })
   if (!stroke) return
   // Capture bind rotations before the mixer starts. Work on the freshly
   // sampled clip before turn steering so a slow fish can still pivot.
   const rest = spineJoints.map(bone => bone.quaternion.clone())
   let drive = yellowTangDrive(0, false)
+  let initialized = false
   return {
     seek: stroke.seek,
-    afterClip(speed, escape) {
-      drive = yellowTangDrive(speed, escape)
+    afterClip(speed, escape, dt) {
+      const target = yellowTangDrive(speed, escape)
+      if (!initialized || dt === 0) {
+        drive = { ...target }
+        initialized = true
+      } else {
+        const stepDt = dt !== undefined && Number.isFinite(dt) && dt > 0 ? dt : 1 / 60
+        // Smoothly damp drive transitions (~0.13s rising into escape, ~0.22s relaxing
+        // back to cruise) so exit-stroke / startle transitions never snap in 1 frame.
+        const rate = target.clip > drive.clip ? 7.5 : 4.5
+        const alpha = 1 - Math.exp(-stepDt * rate)
+        drive = {
+          clip: drive.clip + (target.clip - drive.clip) * alpha,
+          wave: drive.wave + (target.wave - drive.wave) * alpha,
+          hz: drive.hz + (target.hz - drive.hz) * alpha,
+          sweep: drive.sweep + (target.sweep - drive.sweep) * alpha,
+        }
+      }
       for (let i = 1; i < spineJoints.length; i++) {
         spineJoints[i].quaternion.slerp(rest[i], 1 - drive.clip)
       }

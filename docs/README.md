@@ -4,7 +4,7 @@
 Category: Governance / Hub
 Status: Canonical / Active
 Authority: Binding Single Source of Documentation Truth
-Backlog: AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.11.10, AQ-70.11.1, AQ-70.11.2, AQ-70.11.3, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-61, AQ-63, AQ-65, AQ-66, AQ-64, AQ-53, AQ-60, AQ-70.11, AQ-106
+Backlog: AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.11.10, AQ-70.11.1, AQ-70.11.2, AQ-70.11.3, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-61, AQ-63, AQ-65, AQ-66, AQ-64, AQ-53, AQ-60, AQ-70.11, AQ-106
 Owner: @documentation
 Updated: 2026-12-17
 Upstream: AGENTS.md, AGENT_TASKS.md, docs/requirements.md, docs/framework/DOCUMENTATION_FRAMEWORK.md
@@ -43,7 +43,7 @@ Find the authoritative documents for your task area:
 | **2D Thumbnails & Cutouts** | [`fish-assets.md`](fish-assets.md) | [`fish-art-provenance.json`](fish-art-provenance.json) | `public/fish-art-provenance.json`  [AQ-66 thumbnail proof](asset-evidence/aq66/review.json) |
 | **Homelab Services & Links** | [`service-mapping-review.md`](service-mapping-review.md) | [`requirements.md`](requirements.md) | Backlog `AQ-8` / `AQ-56` |
 | **Read-Only Telemetry (Hardware)**| [`network-traffic-source.md`](network-traffic-source.md) | Server endpoints (`src/routes/api/telemetry/`) | `src/server/disk-capacity-math.test.ts`, [AQ-15 live CPU reader review](asset-evidence/aq15/root-review-20261114/README.md) |
-| **Ambient Motion & Lighting** | [`rendering.md`](rendering.md) | [`requirements.md`](requirements.md) | [AQ-14.2/AQ-70.6 Root visual review](asset-evidence/aq14-2/root-visual-review.json) |
+| **Ambient Motion & Lighting** | [`rendering.md`](rendering.md) | [`requirements.md`](requirements.md) | [Waterline comparison](asset-evidence/aq150/README.md), [AQ-14.2/AQ-70.6 Root visual review](asset-evidence/aq14-2/root-visual-review.json) |
 | **Accessibility & Controls** | [`accessibility-audit.md`](accessibility-audit.md) | [`design-principles.md`](design-principles.md) | Backlog `AQ-6` / `AQ-50`, [AQ-89 final caption review](asset-evidence/aq89/native-e0def59/README.md), [AQ-63 interaction proof](asset-evidence/aq63/review.json), [AQ-70.14 caption/access proof](asset-evidence/aq70-14/review.json) |
 | **Deployment & Production** | [`deployment.md`](deployment.md) | [`deployment-2.md`](archive/deployment-2.md) *(Historical)* | Docker / Node 24 on `trappserv.er` |
 | **Documentation Standards** | [`framework/DOCUMENTATION_FRAMEWORK.md`](framework/DOCUMENTATION_FRAMEWORK.md)| [`framework/TEMPLATE.md`](framework/TEMPLATE.md) | Backlog `AQ-61` |
@@ -115,6 +115,7 @@ Directory of project documentation and verification evidence:
 | [Deterministic before baseline](asset-evidence/aq70-2/baseline-before/review.json) | **Complete** | Evidentiary | `AQ-70.2` | Four presets, both viewports,16 native PNGs/sidecars,8 byte-identical pairs; fixed High inspection stats do not certify normal performance or final art. |
 | [Reef Fresh coral tissue and host](asset-evidence/reef-coral-tissue-20261216/README.md) | **Active** | Evidentiary | `AQ-82.1`, `AQ-70.11.9`, `AQ-70.11.8`, `AQ-70.11.10` | Standard branch continuity, rose anemone revisions, individual tentacle motion and measured visits by the ocellaris. |
 | [WebGPU hammer coral](asset-evidence/reef-hammer-20261214/README.md) | **Active** | Evidentiary | `AQ-70.11.1`, `AQ-70.11.2`, `AQ-70.11.3` | Matched tissue close-ups, clock regression and shared current measurements. |
+| [Fine waterline reflections](asset-evidence/aq150/README.md) | **Active** | Evidentiary | `AQ-150` | Matched Max and Standard waterline crops, highlight coverage and motion checks. |
 | [WebGPU overhead lighting](asset-evidence/reef-led-20261213/README.md) | **Active** | Evidentiary | `AQ-70.6.1`, `AQ-70.6.2` | Matched Max lighting and waterline captures, brightness measurements and fallback checks. |
 | [WebGPU and WebGL comparison](asset-evidence/reef-webgpu-20261213/README.md) | **Active** | Evidentiary | `AQ-149` | Two production renderer builds, matched screenshots and fallback verification. |
 | [Max WebGL measurements](asset-evidence/reef-webgl-20261213/README.md) | **Active** | Evidentiary | `AQ-146`, `AQ-147`, `AQ-148` | Paired production timings, native fish and coral crops, and rendering fallback checks. |

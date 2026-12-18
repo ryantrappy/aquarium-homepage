@@ -1,4 +1,7 @@
 import * as THREE from 'three'
+import { fishRenderLength } from './fish-scale'
+import { bindPectoralStroke, type PectoralStroke, type StrokeProfile } from './fish-pectoral'
+import type { FishTurningRig } from './fish-turning'
 
 // Paracanthurus hepatus has 16 pectoral rays, a dark insertion, yellow
 // pigmentation and a clear free edge. Coordinates follow the fin rays,
@@ -6,11 +9,57 @@ import * as THREE from 'three'
 export const BLUE_TANG_RAYS = 16
 export const BLUE_TANG_FIN = 'Blue tang pectoral fins'
 
-// Coordinates in spine_1 space (+Y aft, +Z up). The envelope and timing
-// are scene tuning, not measured stroke amplitudes for this individual.
-export const BLUE_TANG_STROKE = {
+// Coordinates in spine_1 space (+Y aft, +Z up). Uses anatomical horizontal
+// rowing with spanwise feathering twist and gentle hover alternation rather
+// than a vertical windshield-wiper lift.
+export const BLUE_TANG_STROKE: StrokeProfile = {
   x: .134, y: -.01, z: -.09, clearance: 0,
-  minimum: .15, amplitude: .285, lift: .29, hz: 1.65,
+  minimum: .15, amplitude: .275, lift: .13, hz: 1.45,
+  feather: .22, hoverAsymmetry: .42, maxSweep: .86,
+}
+
+/**
+ * Computes speed-coupled pectoral stroke rate and sweep effort for Blue Tang
+ * (`Paracanthurus hepatus`): calm, unhurried sculling at hover rising smoothly
+ * into synchronous power rowing at cruise, and tucking back smoothly during
+ * body-caudal escape bursts.
+ */
+export function blueTangDrive(speed: number, escape: boolean): { hz: number; sweep: number } {
+  const lengths = Math.max(0, speed) / fishRenderLength('blue-tang')
+  const cruise = THREE.MathUtils.smoothstep(lengths, 0, 1.8)
+  const axial = escape ? 1 : THREE.MathUtils.smoothstep(lengths, 2.2, 4.0)
+  return {
+    hz: .84 + .86 * cruise - .25 * axial,
+    sweep: (.58 + .44 * cruise) * (1 - .42 * axial),
+  }
+}
+
+export function bindBlueTangGait(rig: FishTurningRig): PectoralStroke | undefined {
+  const stroke = bindPectoralStroke('blue-tang', rig.pectoralLeft, rig.pectoralRight, BLUE_TANG_STROKE)
+  if (!stroke) return
+  let drive = blueTangDrive(0, false)
+  let initialized = false
+  return {
+    seek: stroke.seek,
+    afterClip(speed, escape, dt) {
+      const target = blueTangDrive(speed, escape)
+      if (!initialized || dt === 0) {
+        drive = { ...target }
+        initialized = true
+      } else {
+        const stepDt = dt !== undefined && Number.isFinite(dt) && dt > 0 ? dt : 1 / 60
+        const alpha = 1 - Math.exp(-stepDt * 5.0)
+        drive = {
+          hz: drive.hz + (target.hz - drive.hz) * alpha,
+          sweep: drive.sweep + (target.sweep - drive.sweep) * alpha,
+        }
+      }
+      return undefined
+    },
+    advance(dt, steering) {
+      stroke.advance(dt * drive.hz / BLUE_TANG_STROKE.hz, steering, drive.sweep)
+    },
+  }
 }
 
 export function blueTangFinMap() {
