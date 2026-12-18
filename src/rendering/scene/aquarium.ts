@@ -1498,7 +1498,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         item.clipPlayer = createFishClipPlayer(model, clip, initialClipTime)
         if (rig) {
           item.turningRig = rig
-          rig.pectoralStroke?.afterClip?.(item.motion.speed, false)
+          rig.pectoralStroke?.afterClip?.(item.motion.speed, false, 0)
           rig.pectoralStroke?.seek(lookDevConfig ? lookDevTimeSeconds : initialClipTime)
           try {
             const flexSeed = lookDevConfig ? `${lookDevConfig.seed}:${item.service.id}` : item.service.id
@@ -2097,7 +2097,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
             console.warn('Fish animation stopped after invalid clip output', item.service.id, error)
           }
           const tailGain = item.turningRig?.pectoralStroke?.afterClip?.(
-            item.motion.speed, item.motion.startleSeconds > 0 || item.motion.turnKinematics.maneuverStage === 'exit-stroke',
+            item.motion.speed,
+            item.motion.startleSeconds > 0 || item.motion.turnKinematics.maneuverStage === 'exit-stroke',
+            animationDt,
           )
           // Lighthill body flex runs last in the frame: after the clip advance
           // and the turning overlay, on the same simulation dt, so clip, bone
