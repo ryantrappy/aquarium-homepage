@@ -71,3 +71,35 @@ it.each([
   expect(fin.position.equals(p) && fin.quaternion.equals(q)).toBe(true)
   player.dispose()
 })
+
+it('feathers the pectoral blade, alternates gently at hover, converges to sync at cruise, and respects maxSweep', () => {
+  const left = new THREE.Object3D()
+  const right = new THREE.Object3D()
+  left.position.set(0.15, 0, -0.1)
+  right.position.set(-0.15, 0, -0.1)
+  const stroke = bindPectoralStroke('custom-tang', left, right, {
+    x: 0.14, y: 0, z: -0.1, clearance: 0,
+    minimum: 0.12, amplitude: 0.30, lift: 0.14, hz: 1.4,
+    feather: 0.24, hoverAsymmetry: 0.5, maxSweep: 0.72,
+  })!
+  const neutral = { pectoralLeftFlareRad: 0, pectoralRightFlareRad: 0, pectoralLeftPitchRad: 0, pectoralRightPitchRad: 0 }
+
+  // At low hover effort (0.45), left and right fins exhibit gentle phase asymmetry.
+  stroke.advance(0.05, neutral, 0.45)
+  const hoverLeftEuler = new THREE.Euler().setFromQuaternion(left.quaternion, 'ZXY')
+  const hoverRightEuler = new THREE.Euler().setFromQuaternion(right.quaternion, 'ZXY')
+  expect(Math.abs(Math.abs(hoverLeftEuler.z) - Math.abs(hoverRightEuler.z))).toBeGreaterThan(0.02)
+  // Spanwise feathering twist (Y) is non-zero during active stroke motion.
+  expect(Math.abs(hoverLeftEuler.y)).toBeGreaterThan(0.01)
+
+  // At full cruise effort (1.0), hover asymmetry converges to synchronous rowing.
+  stroke.advance(0.12, neutral, 1.0)
+  const cruiseLeftEuler = new THREE.Euler().setFromQuaternion(left.quaternion, 'ZXY')
+  const cruiseRightEuler = new THREE.Euler().setFromQuaternion(right.quaternion, 'ZXY')
+  expect(Math.abs(Math.abs(cruiseLeftEuler.z) - Math.abs(cruiseRightEuler.z))).toBeLessThan(1e-5)
+
+  // Large steering flare is clamped cleanly by maxSweep.
+  stroke.advance(0.01, { ...neutral, pectoralLeftFlareRad: 3.0 }, 1.0)
+  const clampedEuler = new THREE.Euler().setFromQuaternion(left.quaternion, 'ZXY')
+  expect(Math.abs(clampedEuler.z)).toBeLessThanOrEqual(0.72 + 1e-5)
+})

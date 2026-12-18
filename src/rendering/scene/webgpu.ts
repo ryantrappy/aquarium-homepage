@@ -10,9 +10,8 @@ import { getSurfaceInputs } from './surface-inputs'
 import { resolveReefFreshQuality } from './reef-fresh'
 import { createWebGPULighting } from './webgpu-lighting'
 import type { FishTurningRig } from './fish-turning'
-import { bindPectoralStroke } from './fish-pectoral'
 import { bindYellowTangGait, prepareYellowTang } from './webgpu-yellow-tang'
-import { BLUE_TANG_FIN, BLUE_TANG_STROKE, prepareBlueTang } from './webgpu-blue-tang'
+import { BLUE_TANG_FIN, bindBlueTangGait, prepareBlueTang } from './webgpu-blue-tang'
 import { WEBGPU_FIXTURE } from './webgpu-fixture'
 import { createLedReflection } from './webgpu-led-reflection'
 import { createSurfaceLibrary } from './webgpu-surfaces'
@@ -92,7 +91,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
     bindPectorals(id: string, model: Object3D, rig: FishTurningRig) {
       if (id === 'yellow-tang') return bindYellowTangGait(rig)
       if (id === 'blue-tang' && model.getObjectByName(BLUE_TANG_FIN)) {
-        return bindPectoralStroke(id, rig.pectoralLeft, rig.pectoralRight, BLUE_TANG_STROKE)
+        return bindBlueTangGait(rig)
       }
     },
     getBufferSizes: () => lighting?.getBufferSizes(),
