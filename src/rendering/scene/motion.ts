@@ -630,6 +630,60 @@ export function startleFish(fish: SwimmingFish, habitat: WaterHabitat) {
   if (!candidate.targetAnchor || habitat.anchors.some(anchor => anchor.anchor === candidate.targetAnchor && (!anchor.compatibleSpecies || anchor.compatibleSpecies.some(id => id === fish.speciesId)))) fish.behavior = candidate
   fish.startleSeconds = .95; fish.route = []; fish.targetWait = 0
 }
+function smoothMeshRouteCorners(
+  fish: SwimmingFish,
+  habitat: WaterHabitat,
+  path: readonly Vec3[],
+  radiusM: number,
+  anchorApproach: boolean,
+  planBudget: PlanBudget,
+): readonly Vec3[] {
+  if (path.length < 3 || !habitat.meshNavigation) return path
+  const query = meshQueryForSpecies(habitat.meshNavigation, fish.speciesId)
+  if (!query) return path
+  const isSegmentClear = (a: Vec3, b: Vec3): boolean => {
+    if (!budgetAvailable(planBudget)) return false
+    if (!insideMeshWater(fish, habitat, a, anchorApproach) || !insideMeshWater(fish, habitat, b, anchorApproach)) return false
+    const res = query({ ...a }, { ...b }, radiusM, {
+      maxNodeVisits: Math.min(planBudget.remaining.maxNodeVisits, habitat.meshNavigation!.movementBudget.maxNodeVisits),
+      maxTriangleTests: Math.min(planBudget.remaining.maxTriangleTests, habitat.meshNavigation!.movementBudget.maxTriangleTests),
+    })
+    spendPlanBudget(planBudget, { ...res.work, collisionQueries: 1, expandedNodes: 0, latticeNodes: 0, latticeDimensions: [0, 0, 0] })
+    return res.status === 'clear'
+  }
+  const out: Vec3[] = [path[0]]
+  for (let i = 1; i < path.length - 1; i++) {
+    const prev = out[out.length - 1]
+    const curr = path[i]
+    const next = path[i + 1]
+    const len1 = distance(prev, curr)
+    const len2 = distance(curr, next)
+    if (len1 < 0.45 || len2 < 0.45) {
+      out.push(curr)
+      continue
+    }
+    const u1x = (curr.x - prev.x) / len1, u1y = (curr.y - prev.y) / len1, u1z = (curr.z - prev.z) / len1
+    const u2x = (next.x - curr.x) / len2, u2y = (next.y - curr.y) / len2, u2z = (next.z - curr.z) / len2
+    const cosAngle = u1x * u2x + u1y * u2y + u1z * u2z
+    // Only chamfer noticeable corners (> 45° bend) when the rounded segments are capsule-clear.
+    if (cosAngle > 0.7) {
+      out.push(curr)
+      continue
+    }
+    const trim1 = Math.min(len1 * 0.25, 0.42)
+    const trim2 = Math.min(len2 * 0.25, 0.42)
+    const p1: Vec3 = { x: curr.x - u1x * trim1, y: curr.y - u1y * trim1, z: curr.z - u1z * trim1 }
+    const p2: Vec3 = { x: curr.x + u2x * trim2, y: curr.y + u2y * trim2, z: curr.z + u2z * trim2 }
+    if (isSegmentClear(prev, p1) && isSegmentClear(p1, p2) && isSegmentClear(p2, next)) {
+      out.push(p1, p2)
+    } else {
+      out.push(curr)
+    }
+  }
+  out.push(path[path.length - 1])
+  return out
+}
+
 function installRoute(fish: SwimmingFish, path: readonly Vec3[], anchor?: HabitatAnchor) {
   fish.route = path
   fish.waypoint = 1
@@ -767,7 +821,8 @@ function planMesh(fish: SwimmingFish, habitat: WaterHabitat) {
         if (result.status === 'route') {
           fish.routeGeneration = request.generation
           fish.targetWait = 0
-          installRoute(fish, result.path, request.anchor)
+          const smoothed = smoothMeshRouteCorners(fish, habitat, result.path, radiusM, true, planBudget)
+          installRoute(fish, smoothed, request.anchor)
           return
         }
         if (result.status !== 'blocked') failure = 'unavailable'
@@ -822,7 +877,11 @@ function planMesh(fish: SwimmingFish, habitat: WaterHabitat) {
       maxAbsXAtDepth: habitat.maxAbsXAtDepth, lateralClearanceRadius })
     const withinBudget = spendPlanBudget(planBudget, result.work)
     if (!withinBudget) break
-    if (result.status === 'route') { installRoute(fish, result.path); return }
+    if (result.status === 'route') {
+      const smoothed = smoothMeshRouteCorners(fish, habitat, result.path, r, false, planBudget)
+      installRoute(fish, smoothed)
+      return
+    }
     if (result.status === 'work-limit' && result.reason.startsWith('lattice-')) break
   }
   fish.targetWait = .7
@@ -908,10 +967,11 @@ function plan(fish: SwimmingFish, habitat: WaterHabitat) {
   }
   fish.targetWait = .7
 }
-function movementSafety(fish: SwimmingFish, habitat: WaterHabitat, target: Vec3, clearanceOverride?: number): 'clear' | 'blocked' | 'unavailable' {
-  if (habitat.meshNavigation === undefined) return isWaterSegmentSafe(routeInput(fish, habitat, target, clearanceOverride)) ? 'clear' : 'blocked'
+function movementSafety(fish: SwimmingFish, habitat: WaterHabitat, target: Vec3, clearanceOverride?: number, startOverride?: Vec3): 'clear' | 'blocked' | 'unavailable' {
+  const start = startOverride ? { ...startOverride } : { ...fish.position }
+  if (habitat.meshNavigation === undefined) return isWaterSegmentSafe({ ...routeInput(fish, habitat, target, clearanceOverride), start }) ? 'clear' : 'blocked'
   if (!validMeshNavigation(fish, habitat)) return 'unavailable'
-  const start = { ...fish.position }, end = { ...target }, radiusM = fish.collisionRadiusM!
+  const end = { ...target }, radiusM = fish.collisionRadiusM!
   const anchorApproach = Boolean(
     fish.navigationAnchor
     || fish.behavior.targetAnchor === 'hostAnemone'
@@ -1040,17 +1100,22 @@ export function stepSwimmingSchool(
         Math.hypot(schoolDx, schoolDz) > 1e-9
           ? { dx: schoolDx, dz: schoolDz, cruiseSpeed: meanConspecificPeerSpeed(peers, fish) }
           : undefined
+      const substepStart = { ...fish.position }
       integrateSwimmingFish(fish, habitat, dt, schooling)
       // AQ-84: only separation still moves the body directly, as a small
       // bounded nudge while fish overlap; regular cohesion/alignment never
-      // translate the fish.
+      // translate the fish. Verify both the incremental nudge and the combined
+      // substep chord stay obstacle-clear around corners.
       if (steering.separation.x || steering.separation.y || steering.separation.z) {
         const candidate = {
           x: fish.position.x + steering.separation.x,
           y: fish.position.y + steering.separation.y,
           z: fish.position.z + steering.separation.z,
         }
-        if (movementSafety(fish, habitat, candidate) === 'clear') fish.position = candidate
+        if (movementSafety(fish, habitat, candidate) === 'clear'
+          && movementSafety(fish, habitat, candidate, undefined, substepStart) === 'clear') {
+          fish.position = candidate
+        }
       }
       stepFishExtensions(fish, dt)
       // AQ-82 AC #4: school members holding at an anchor get the same
@@ -1138,13 +1203,32 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
   }
   const request = getNavigationRequest(fish.behavior)
   const urgentTransition = fish.behavior.state === 'retreat' || fish.behavior.state === 'burst'
-  const pendingAnchorPreempt = Boolean(
+  let pendingAnchorPreempt = Boolean(
     fish.startleSeconds <= 0
     && fish.behavior.navigationGeneration !== fish.routeGeneration
     && request
     && shouldHoldAtAnchorDuringState(fish.speciesId, fish.behavior.state, request.anchor)
     && hasCompatibleAnchor(fish, habitat, request.anchor),
   )
+  // Avoid yanking a cruising fish 180° backward mid-route for a non-urgent anchor
+  // transition (e.g. idle/forage timer tick) when the anchor lies behind its heading;
+  // let it finish its current crossing segment first, then head smoothly to the anchor.
+  if (pendingAnchorPreempt && !urgentTransition && request!.anchor !== 'hostAnemone'
+    && hasActiveRoute && fish.speed > 0.22) {
+    const activeTarget = fish.route[fish.waypoint]
+    if (activeTarget && distance(fish.position, activeTarget) > 0.35) {
+      const candidates = habitat.anchors.filter(location => location.anchor === request!.anchor
+        && (!location.compatibleSpecies || location.compatibleSpecies.includes(fish.speciesId as never)))
+      const nearest = candidates.sort((a, b) => distance(fish.position, a.position) - distance(fish.position, b.position))[0]
+      if (nearest) {
+        const toAx = nearest.position.x - fish.position.x
+        const toAz = nearest.position.z - fish.position.z
+        const toAHoriz = Math.hypot(toAx, toAz)
+        const forwardDotAnchor = toAHoriz > 1e-6 ? (toAx * Math.sin(fish.yaw) + toAz * Math.cos(fish.yaw)) / toAHoriz : 1
+        if (forwardDotAnchor < 0.15) pendingAnchorPreempt = false
+      }
+    }
+  }
   if (fish.startleSeconds <= 0 && fish.behavior.navigationGeneration !== fish.routeGeneration && urgentTransition) {
     if (fish.route.length > 0) fish.targetWait = 0
     fish.route = []
@@ -1195,7 +1279,7 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
     if (habitat.meshNavigation !== undefined) {
       const clearance = movementSafety(fish, habitat, rawTarget, effectiveClearance)
       if (clearance !== 'clear') {
-        fish.route = []; fish.speed = 0; fish.targetWait = clearance === 'blocked' ? .2 : .7
+        fish.route = []; fish.speed = Math.min(fish.speed * Math.exp(-dt * 14), 0.04); fish.targetWait = clearance === 'blocked' ? .2 : .7
         if (fish.navigationAnchor) {
           fish.behavior = reportNavigationOutcome(fish.behavior, fish.routeGeneration, fish.navigationAnchor, clearance)
           fish.navigationAnchor = undefined
@@ -1226,7 +1310,8 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
     movementSafety(fish, habitat, candidateLookahead, effectiveClearance) === 'clear'
       ? candidateLookahead
       : rawTarget
-  const dx = steerTarget.x - fish.position.x, dy = steerTarget.y - fish.position.y, dz = steerTarget.z - fish.position.z, remaining = Math.hypot(dx, dy, dz)
+  const dx = steerTarget.x - fish.position.x, dy = steerTarget.y - fish.position.y, dz = steerTarget.z - fish.position.z
+  const anchorDocking = fish.navigationAnchor !== undefined && rawRemaining < 0.35
   const heading = Math.atan2(dx, dz), delta = Math.atan2(Math.sin(heading - fish.yaw), Math.cos(heading - fish.yaw))
   const bioMaxTurn = computeMaxBiomechanicalYawRate(
     fish.speed,
@@ -1235,7 +1320,6 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
     fish.startleSeconds,
     delta,
   )
-  const anchorDocking = fish.navigationAnchor !== undefined && rawRemaining < 0.35
   const maxTurn = (anchorDocking ? Math.max(bioMaxTurn, baseTurnRateRad * 1.4) : bioMaxTurn) * dt
   // AQ-84: the route turn shares the species turn budget with the schooling
   // turn already applied above, so the total turn in one substep never
@@ -1269,7 +1353,12 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
     ? cruise * 0.75 + Math.min(Math.max(0, schoolCruise), cruise * 1.2) * 0.25
     : cruise
   const effort = fish.startleSeconds > 0 ? 2.8 : multiplier
-  const turnSpeedFactor = evaluateTurnSpeedFactor(delta, fish.startleSeconds, fish.turnKinematics.maneuverStage)
+  const turnSpeedFactor = evaluateTurnSpeedFactor(
+    delta,
+    fish.startleSeconds,
+    fish.turnKinematics.maneuverStage,
+    habitat.meshNavigation !== undefined,
+  )
   const arrivalSlowdown = isFinalWaypoint ? Math.min(1, rawRemaining / 0.18) : 1.0
   const wanted = effectiveCruise * effort * turnSpeedFactor * arrivalSlowdown
   fish.speed += (wanted - fish.speed) * Math.min(1, dt * (fish.startleSeconds > 0 ? 8 : 3.2))
@@ -1291,14 +1380,43 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
   }
   if (headingSafety === 'clear') fish.position = headingNext
   else if (chordSafety === 'clear') {
-    // Keep the route, decay speed smoothly, and steer toward the safe chord instead of freezing.
-    fish.speed *= Math.exp(-dt * 5)
+    // When grazing a boundary or rock generally facing along the safe chord, glide
+    // smoothly along the earliest capsule-clear blended tangent instead of freezing
+    // dead in place; keep the in-place pivot when facing away from the chord (e.g.
+    // 180° boundary reversals) so fish never crab-slide backward.
+    const cosPitch = Math.cos(fish.pitch)
+    const forwardDotChord = Math.sin(fish.yaw) * cosPitch * chordDir.x
+      + (-Math.sin(fish.pitch)) * chordDir.y
+      + Math.cos(fish.yaw) * cosPitch * chordDir.z
+    let slid = false
+    if (habitat.meshNavigation !== undefined && forwardDotChord > 0.35) {
+      const slideTravel = travel * (0.62 + 0.28 * forwardDotChord)
+      for (const blend of [0.5, 0.78, 1.0]) {
+        const bx = stepVec.x * (1 - blend) + chordDir.x * travel * blend
+        const by = stepVec.y * (1 - blend) + chordDir.y * travel * blend
+        const bz = stepVec.z * (1 - blend) + chordDir.z * travel * blend
+        const bLen = Math.hypot(bx, by, bz)
+        if (bLen <= 1e-9) continue
+        const scale = slideTravel / bLen
+        const slideNext = {
+          x: fish.position.x + bx * scale,
+          y: fish.position.y + by * scale,
+          z: fish.position.z + bz * scale,
+        }
+        if (movementSafety(fish, habitat, slideNext, effectiveClearance) === 'clear') {
+          fish.position = slideNext
+          slid = true
+          break
+        }
+      }
+    }
+    fish.speed *= Math.exp(-dt * (slid ? 1.5 : 5))
     const chordYaw = Math.atan2(chordDir.x, chordDir.z)
     const recoveryDelta = Math.atan2(Math.sin(chordYaw - fish.yaw), Math.cos(chordYaw - fish.yaw))
-    fish.yaw += clamp(recoveryDelta, -maxTurn * 0.35, maxTurn * 0.35)
+    fish.yaw += clamp(recoveryDelta, -maxTurn * (slid ? 0.45 : 0.35), maxTurn * (slid ? 0.45 : 0.35))
   } else {
     const failure = headingSafety === 'unavailable' || chordSafety === 'unavailable' ? 'unavailable' : 'blocked'
-    fish.route = []; fish.speed = 0; fish.targetWait = failure === 'blocked' ? .2 : .7
+    fish.route = []; fish.speed = habitat.meshNavigation !== undefined ? Math.min(fish.speed * Math.exp(-dt * 14), 0.04) : 0; fish.targetWait = failure === 'blocked' ? .2 : .7
     if (fish.navigationAnchor) {
       fish.behavior = reportNavigationOutcome(fish.behavior, fish.routeGeneration, fish.navigationAnchor, failure)
       fish.navigationAnchor = undefined

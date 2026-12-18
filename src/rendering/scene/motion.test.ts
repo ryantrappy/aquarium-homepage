@@ -1472,3 +1472,46 @@ describe('flank school stations and whole-tank distribution (AQ-104)', () => {
     expect(cohort.some(swimmer => swimmer.position.x > 1.5)).toBe(true)
   })
 })
+
+describe('smooth mesh routes and boundary wall sliding', () => {
+  it('slides smoothly along a clear metric chord when grazing a boundary instead of freezing in place', () => {
+    const alwaysClear: CapsuleClearanceQuery = () => ({ status: 'clear', work: { nodeVisits: 0, triangleTests: 0 } })
+    const metricHabitat = meshHabitat(alwaysClear)
+    // Position right next to the +X boundary (`max.x - 0.04 = 0.96`), heading slightly outward
+    // while the route chord glides forward along +Z inside safe water (`forwardDotChord > 0.35`).
+    const start = { x: 0.955, y: 0, z: -0.4 }
+    const fish = createSwimmingFish('wall-slide', 'blue-tang', start, 0.5, undefined, { collisionRadiusM: 0.04, initialYaw: 0.65 })
+    fish.behavior = { ...fish.behavior, state: 'swim', stateElapsedSeconds: 0, stateDurationSeconds: 100, targetAnchor: undefined }
+    fish.routeGeneration = fish.behavior.navigationGeneration
+    fish.speed = 0.65
+    fish.route = [start, { x: 0.88, y: 0, z: 0.7 }]
+    fish.waypoint = 1
+
+    stepSwimmingFish(fish, metricHabitat, 1 / 60)
+
+    expect(fish.position.z).toBeGreaterThan(start.z + 0.003)
+    expect(fish.position.x).toBeLessThanOrEqual(0.96 + 1e-9)
+    expect(fish.speed).toBeGreaterThan(0.4)
+  })
+
+  it('defers non-urgent rear-anchor preemption so cruising fish finish their crossing before turning back', () => {
+    const alwaysClear: CapsuleClearanceQuery = () => ({ status: 'clear', work: { nodeVisits: 0, triangleTests: 0 } })
+    const metricHabitat: WaterHabitat = {
+      ...meshHabitat(alwaysClear),
+      anchors: [{ id: 'rear-graze', anchor: 'grazingSurface', compatibleSpecies: ['yellow-tang'], position: { x: -0.8, y: 0, z: 0 } }],
+    }
+    const fish = createSwimmingFish('rear-anchor-cruise', 'yellow-tang', { x: 0, y: 0, z: 0 }, 0.5, undefined, { collisionRadiusM: 0.04, initialYaw: Math.PI / 2 })
+    fish.behavior = { ...fish.behavior, state: 'forage', stateElapsedSeconds: 0, stateDurationSeconds: 100, navigationGeneration: 4, targetAnchor: 'grazingSurface' }
+    fish.routeGeneration = 3
+    fish.speed = 0.55
+    const activeCrossing = [{ x: 0, y: 0, z: 0 }, { x: 0.9, y: 0, z: 0 }]
+    fish.route = activeCrossing
+    fish.waypoint = 1
+
+    stepSwimmingFish(fish, metricHabitat, 1 / 60)
+
+    // Fish keeps its forward crossing instead of abruptly snapping 180° backward toward the rear anchor.
+    expect(fish.route).toBe(activeCrossing)
+    expect(fish.position.x).toBeGreaterThan(0.005)
+  })
+})

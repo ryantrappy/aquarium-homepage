@@ -221,4 +221,18 @@ describe('bounded 3D mesh navigation lattice', () => {
     const input = { start: { x: .5, y: 2, z: .8 }, target: { x: 3.5, y: 2, z: .8 }, queryCapsule: boxOracle([wall]) }
     expect(plan(input)).toEqual(plan(input))
   })
+
+  it('string-pulls lattice staircase detours into sparse oracle-clear segments', () => {
+    const wall: Box = { min: { x: 1.8, y: 0, z: 0 }, max: { x: 2.2, y: 4, z: 1.2 } }
+    const oracle = boxOracle([wall])
+    const result = plan({ start: { x: .3, y: 2, z: .6 }, target: { x: 3.7, y: 2, z: .6 }, spacingM: .4, queryCapsule: oracle })
+    expect(result.status).toBe('route')
+    if (result.status !== 'route') return
+    // Without string-pulling, a 3.4m detour on a 0.4m lattice produces ~10+ staircase waypoints.
+    expect(result.path.length).toBeLessThanOrEqual(4)
+    expect(result.path.length).toBeGreaterThanOrEqual(3)
+    for (let i = 1; i < result.path.length; i++) {
+      expect(oracle(result.path[i - 1], result.path[i], .1, { maxNodeVisits: 1000, maxTriangleTests: 1000 }).status).toBe('clear')
+    }
+  })
 })
