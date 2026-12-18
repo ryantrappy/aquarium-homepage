@@ -7,7 +7,8 @@ import { createFishClipPlayer } from './fish-animation'
 import { bindFishFlexToModel } from './fish-flex-material'
 import { bindPectoralStroke } from './fish-pectoral'
 import { applyFishTurningRigOverlay, bindFishTurningRig } from './fish-turning'
-import { BLUE_TANG_FIN, BLUE_TANG_STROKE, blueTangFinMap, prepareBlueTang } from './webgpu-blue-tang'
+import { BLUE_TANG_FIN, BLUE_TANG_STROKE, bindBlueTangGait, blueTangDrive, blueTangFinMap, prepareBlueTang } from './webgpu-blue-tang'
+import { fishRenderLength } from './fish-scale'
 
 it('keeps 16 ray peaks across the membrane, a dark base and a clear margin past yellow pigment', () => {
   const texture = blueTangFinMap()
@@ -95,5 +96,49 @@ it('keeps both blue tang pectorals attached and moving independently of the gill
     for (const range of ranges) expect(range.max.x - range.min.x).toBeGreaterThan(.10)
   }
   flex.dispose()
+  player.dispose()
+})
+
+it('couples blue tang pectoral rate and effort to swimming speed and rows horizontally without windshield-wiper lift', async () => {
+  const hover = blueTangDrive(0, false)
+  const cruise = blueTangDrive(fishRenderLength('blue-tang'), false)
+  const escape = blueTangDrive(fishRenderLength('blue-tang'), true)
+  expect(hover.hz).toBeLessThan(1.0)
+  expect(cruise.hz).toBeGreaterThan(hover.hz + 0.3)
+  expect(cruise.sweep).toBeGreaterThan(hover.sweep + 0.15)
+  expect(escape.sweep).toBeLessThan(cruise.sweep)
+
+  const loader = new GLTFLoader().register(() => ({
+    name: 'skipTextures', loadMaterial: async () => new THREE.MeshStandardMaterial(),
+  }))
+  const bytes = readFileSync(new URL('../assets/splat-fish/blue-tang.glb', import.meta.url))
+  const { scene, animations } = await loader.parseAsync(Uint8Array.from(bytes).buffer, '')
+  prepareBlueTang(scene)
+  const model = clone(scene)
+  const fin = model.getObjectByName(BLUE_TANG_FIN) as THREE.SkinnedMesh
+  const rig = bindFishTurningRig(model, 'blue-tang')
+  const gait = bindBlueTangGait(rig)!
+  rig.pectoralStroke = gait
+  const player = createFishClipPlayer(model, animations[0])
+  const cruiseSpeed = fishRenderLength('blue-tang')
+  const dt = 1 / 60
+  const xs: number[] = [], ys: number[] = []
+  const point = new THREE.Vector3()
+  for (let i = 0; i < 120; i++) {
+    player.advance(dt)
+    gait.afterClip!(cruiseSpeed, false, dt)
+    applyFishTurningRigOverlay(rig, {
+      turnCurvature: 0, turnCurvatureDelayed: 0, yawRateRadPerSec: 0,
+      smoothedYawRate: 0, turnPhase: 0, speed: cruiseSpeed,
+      maneuverStage: 'none', exitStrokeSeconds: 0, startleSeconds: 0,
+    }, false, dt)
+    model.updateMatrixWorld(true)
+    fin.getVertexPosition(120, point)
+    if (i >= 30) { xs.push(point.x); ys.push(point.y) }
+  }
+  const dx = Math.max(...xs) - Math.min(...xs)
+  const dy = Math.max(...ys) - Math.min(...ys)
+  expect(dx).toBeGreaterThan(0.10)
+  expect(dy / dx).toBeLessThan(0.65)
   player.dispose()
 })
