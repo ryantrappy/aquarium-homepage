@@ -163,3 +163,48 @@ it('lets the yellow tang scull at cruise, hold its pose, steer and use the full 
   flex.dispose()
   player.dispose()
 })
+
+it('damps yellow tang drive smoothly across escape transitions and rows horizontally without vertical windshield-wiper lift', async () => {
+  const { scene, animations } = await loadTang()
+  prepareYellowTang(scene)
+  const rig = bindFishTurningRig(scene, 'yellow-tang')
+  const gait = bindYellowTangGait(rig)!
+  rig.pectoralStroke = gait
+  const player = createFishClipPlayer(scene, animations[0])
+  const web = scene.getObjectByName('Experimental_pectoral_membrane') as THREE.SkinnedMesh
+  const dt = 1 / 60
+  const cruiseSpeed = fishRenderLength('yellow-tang')
+
+  // First frame initializes smoothly at cruise; sudden escape flag ramps instead of 1-frame snapping to 0.50.
+  const cruiseGain = gait.afterClip!(cruiseSpeed, false, dt)!
+  const escapeFrame1 = gait.afterClip!(cruiseSpeed, true, dt)!
+  const escapeFrame15 = (() => {
+    let g = escapeFrame1
+    for (let i = 0; i < 14; i++) g = gait.afterClip!(cruiseSpeed, true, dt)!
+    return g
+  })()
+  expect(escapeFrame1).toBeGreaterThan(cruiseGain)
+  expect(escapeFrame1 - cruiseGain).toBeLessThan(0.1)
+  expect(escapeFrame15).toBeGreaterThan(escapeFrame1 + 0.15)
+
+  // Measure horizontal vs vertical tip excursion over a cruise stroke cycle.
+  const xs: number[] = [], ys: number[] = []
+  const point = new THREE.Vector3()
+  for (let i = 0; i < 120; i++) {
+    player.advance(dt)
+    gait.afterClip!(cruiseSpeed, false, dt)
+    applyFishTurningRigOverlay(rig, {
+      turnCurvature: 0, turnCurvatureDelayed: 0, yawRateRadPerSec: 0,
+      smoothedYawRate: 0, turnPhase: 0, speed: cruiseSpeed,
+      maneuverStage: 'none', exitStrokeSeconds: 0, startleSeconds: 0,
+    }, false, dt)
+    scene.updateMatrixWorld(true)
+    web.getVertexPosition(238, point)
+    if (i >= 30) { xs.push(point.x); ys.push(point.y) }
+  }
+  const dx = Math.max(...xs) - Math.min(...xs)
+  const dy = Math.max(...ys) - Math.min(...ys)
+  expect(dx).toBeGreaterThan(0.10)
+  expect(dy / dx).toBeLessThan(0.65)
+  player.dispose()
+})
