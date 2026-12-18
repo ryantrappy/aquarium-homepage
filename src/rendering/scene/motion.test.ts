@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { BoxGeometry } from 'three'
-import { MAX_PITCH_RAD_LEGACY, MAX_PITCH_RAD_METRIC, MAX_PITCH_RATE_RAD_PER_SEC_METRIC, anchorApproachClearanceM, createSwimmingFish, distance, disturbSchool, evaluateSwimSpeedSynchronizedFlexRate, generateCatmullRomSwimCurve, smoothWaterRouteWithCatmullRom, startleFish, stepSwimmingFish, stepSwimmingSchool, type WaterHabitat } from './motion'
+import { MAX_PITCH_RAD_AGILE_SWIMMER, MAX_PITCH_RAD_LABRIFORM_CRUISER, MAX_PITCH_RAD_LEGACY, MAX_PITCH_RAD_METRIC, MAX_PITCH_RAD_RIGID_DISC, MAX_PITCH_RATE_RAD_PER_SEC_METRIC, anchorApproachClearanceM, createSwimmingFish, distance, disturbSchool, evaluateSwimSpeedSynchronizedFlexRate, generateCatmullRomSwimCurve, maxMetricPitchRadForSpecies, smoothWaterRouteWithCatmullRom, startleFish, stepDampedAngularAxis, stepSwimmingFish, stepSwimmingSchool, type WaterHabitat } from './motion'
 import { instantiateModularReefHabitat } from './reef-assembly'
 import { fishBodyRadiusM, fishClearanceRadius } from './fish-scale'
 import { evaluateTieredVerticalDepthRange, findSafeFishSpawn, fishSpawnPreference, fishSpawnSlotsForServices } from './fish-spawn'
@@ -1470,5 +1470,105 @@ describe('flank school stations and whole-tank distribution (AQ-104)', () => {
     expect(centerSamples / totalSamples).toBeLessThan(0.45)
     expect(cohort.some(swimmer => swimmer.position.x < -1.5)).toBe(true)
     expect(cohort.some(swimmer => swimmer.position.x > 1.5)).toBe(true)
+  })
+})
+
+describe('smooth fish angular kinematics', () => {
+  it('bounds angular acceleration and feathers smoothly to zero error without bang-bang snaps', () => {
+    const dt = 1 / 60
+    const maxRate = 2.0
+    const maxAccel = 7.5
+    let error = 1.4
+    let vel = 0
+    let maxObservedAccel = 0
+    let maxObservedRate = 0
+
+    for (let step = 0; step < 180; step++) {
+      const result = stepDampedAngularAxis({
+        errorRad: error,
+        currentVelocityRadPerSec: vel,
+        maxRateRadPerSec: maxRate,
+        maxAccelRadPerSec2: maxAccel,
+        proportionalGain: 6.0,
+        dt,
+      })
+      const accel = Math.abs(result.velocityRadPerSec - vel) / dt
+      maxObservedAccel = Math.max(maxObservedAccel, accel)
+      maxObservedRate = Math.max(maxObservedRate, Math.abs(result.velocityRadPerSec))
+      error -= result.stepRad
+      vel = result.velocityRadPerSec
+      // Never overshoot across zero while approaching a static target.
+      expect(error).toBeGreaterThanOrEqual(-1e-4)
+    }
+
+    expect(maxObservedAccel).toBeLessThanOrEqual(maxAccel + 1e-6)
+    expect(maxObservedRate).toBeLessThanOrEqual(maxRate + 1e-6)
+    expect(Math.abs(error)).toBeLessThan(0.01)
+    expect(Math.abs(vel)).toBeLessThan(0.05)
+  })
+
+  it('caps metric pitch by species archetype while preserving steep vertical chimney travel', () => {
+    expect(maxMetricPitchRadForSpecies('yellow-tang', 1.0, 0.9)).toBe(MAX_PITCH_RAD_RIGID_DISC)
+    expect(maxMetricPitchRadForSpecies('desjardins-sailfin-tang', 1.0, 0.9)).toBe(MAX_PITCH_RAD_RIGID_DISC)
+    expect(maxMetricPitchRadForSpecies('blue-tang', 1.0, 0.9)).toBe(MAX_PITCH_RAD_LABRIFORM_CRUISER)
+    expect(maxMetricPitchRadForSpecies('ocellaris-clownfish', 1.0, 0.9)).toBe(MAX_PITCH_RAD_AGILE_SWIMMER)
+    // Pure near-vertical shaft still unlocks ±π/2 so vertical detours remain navigable.
+    expect(maxMetricPitchRadForSpecies('yellow-tang', 0.005, 0.65)).toBe(MAX_PITCH_RAD_METRIC)
+    expect(maxMetricPitchRadForSpecies('ocellaris-clownfish', 0, -0.65)).toBe(MAX_PITCH_RAD_METRIC)
+  })
+
+  it('advances across intermediate waypoints without a 1-frame dead-stop or yaw-rate drop', () => {
+    const openWater: WaterHabitat = {
+      bounds: { min: { x: -5, y: -2.4, z: -3 }, max: { x: 5, y: 2.8, z: 2.8 } },
+      obstacles: [],
+      anchors: [],
+    }
+    const fish = createSwimmingFish('handoff-tang', 'blue-tang', { x: 0, y: 0, z: 0 }, 0.3)
+    fish.behavior = { ...fish.behavior, state: 'swim', stateElapsedSeconds: 0, stateDurationSeconds: 100, targetAnchor: undefined }
+    fish.routeGeneration = fish.behavior.navigationGeneration
+    fish.yaw = Math.PI / 2
+    fish.speed = 0.65
+    fish.route = [
+      { x: 0, y: 0, z: 0 },
+      { x: 0.24, y: 0, z: 0 },
+      { x: 1.4, y: 0, z: 0.6 },
+    ]
+    fish.waypoint = 1
+
+    const beforePos = { ...fish.position }
+    stepSwimmingFish(fish, openWater, 1 / 60)
+
+    // The intermediate waypoint within 0.28m is completed AND the fish still moves forward in the same substep.
+    expect(fish.waypoint).toBe(2)
+    expect(distance(beforePos, fish.position)).toBeGreaterThan(0.005)
+  })
+
+  it('ramps lookaheadBlend smoothly instead of snapping target heading when lookahead toggles', () => {
+    let blockLookahead = true
+    const query: CapsuleClearanceQuery = (_start, end) => ({
+      status: blockLookahead && end.z > 0.05 ? 'blocked' : 'clear',
+      work: { nodeVisits: 0, triangleTests: 0 },
+    })
+    const metricHabitat = meshHabitat(query)
+    const fish = createSwimmingFish('lookahead-blend', 'blue-tang', { x: -0.2, y: 0, z: 0 }, 0.5, undefined, { collisionRadiusM: 0.04 })
+    fish.behavior = { ...fish.behavior, state: 'swim', stateElapsedSeconds: 0, stateDurationSeconds: 100, targetAnchor: undefined }
+    fish.routeGeneration = fish.behavior.navigationGeneration
+    fish.yaw = Math.PI / 2
+    fish.speed = 0.5
+    fish.route = [
+      { x: -0.6, y: 0, z: 0 },
+      { x: 0.0, y: 0, z: 0 },
+      { x: 0.6, y: 0, z: 0.5 },
+    ]
+    fish.waypoint = 1
+
+    stepSwimmingFish(fish, metricHabitat, 1 / 60)
+    expect(fish.lookaheadBlend).toBeLessThan(1)
+    const blockedBlend = fish.lookaheadBlend ?? 0
+
+    blockLookahead = false
+    stepSwimmingFish(fish, metricHabitat, 1 / 60)
+    expect(fish.lookaheadBlend).toBeGreaterThan(blockedBlend)
+    expect(fish.lookaheadBlend).toBeLessThan(1)
   })
 })

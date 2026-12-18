@@ -13,6 +13,7 @@ import { fishBodyRadiusM, ANCHOR_APPROACH_MARGIN_M } from './fish-scale'
 import { evaluateTieredVerticalDepthRange } from './fish-spawn'
 import {
   computeCurvilinearStepVector,
+  computeHeadingLockedStepVector,
   computeLookaheadTarget,
   computeMaxBiomechanicalYawRate,
   evaluateTurnSpeedFactor,
@@ -134,16 +135,96 @@ export type SwimmingFish = {
   collisionRadiusM?: number
   /** Cumulative active simulation time in seconds for synchronized school station shifts. */
   simulationSeconds?: number
+  /** Smoothed angular yaw velocity (rad/s) for continuous, jerk-free turning inertia. */
+  yawVelocityRadPerSec?: number
+  /** Smoothed angular pitch velocity (rad/s) for continuous, jerk-free climbing/diving. */
+  pitchVelocityRadPerSec?: number
+  /** Smoothed blend factor [0, 1] between `rawTarget` and `candidateLookahead`. */
+  lookaheadBlend?: number
 }
 export type SwimmingFishCollisionOptions = { collisionRadiusM?: number; initialYaw?: number }
 export const distance = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 /** AQ-49 AC #6: pitch bounds per mode. Legacy/AABB keeps the ±0.28 rad clamp;
- * metric (mesh) mode follows the true rawTarget pitch, bounded to ±π/2 and
- * rate-limited to 1.2 rad/s per substep (AQ-65 Root-approved iteration). */
+ * metric (mesh) mode caps normal cruising pitch by species archetype (±24°–37°)
+ * while still allowing steeper vertical travel up to ±π/2 on explicit vertical
+ * chimney segments, rate-limited to 1.2 rad/s per substep. */
 export const MAX_PITCH_RAD_LEGACY = 0.28
 export const MAX_PITCH_RAD_METRIC = Math.PI / 2
 export const MAX_PITCH_RATE_RAD_PER_SEC_METRIC = 1.2
+export const MAX_PITCH_RAD_RIGID_DISC = 0.42
+export const MAX_PITCH_RAD_LABRIFORM_CRUISER = 0.46
+export const MAX_PITCH_RAD_AGILE_SWIMMER = 0.64
+
+/**
+ * Resolves the realistic maximum pitch magnitude (rad) for a species in metric
+ * mode. Laterally compressed disc tangs/butterflyfish/angelfish stay within
+ * ±24°–26° during normal angled swimming; agile swimmers allow ±37°. Explicit
+ * near-vertical shafts (`horizontalDist < 0.02` with `|verticalDist| > 0.05`)
+ * retain up to `MAX_PITCH_RAD_METRIC` so vertical escape segments remain navigable.
+ */
+export function maxMetricPitchRadForSpecies(
+  speciesId: string,
+  horizontalDist = 1,
+  verticalDist = 0,
+): number {
+  if (horizontalDist < 0.02 && Math.abs(verticalDist) > 1e-4) {
+    return MAX_PITCH_RAD_METRIC
+  }
+  switch (getRigArchetypeForSpecies(speciesId)) {
+    case 'labriform_rigid_disc':
+      return MAX_PITCH_RAD_RIGID_DISC
+    case 'labriform_cruiser':
+    case 'banner_hoverer':
+      return MAX_PITCH_RAD_LABRIFORM_CRUISER
+    default:
+      return MAX_PITCH_RAD_AGILE_SWIMMER
+  }
+}
+
+/**
+ * Advances one angular axis (yaw or pitch) with proportional feathering and
+ * bounded angular acceleration, eliminating bang-bang velocity snaps while
+ * strictly respecting the caller's per-substep rate cap.
+ */
+export function stepDampedAngularAxis(input: {
+  errorRad: number
+  currentVelocityRadPerSec: number
+  maxRateRadPerSec: number
+  maxAccelRadPerSec2: number
+  proportionalGain: number
+  dt: number
+}): { stepRad: number; velocityRadPerSec: number } {
+  const { errorRad, currentVelocityRadPerSec, maxRateRadPerSec, maxAccelRadPerSec2, proportionalGain, dt } = input
+  if (!(dt > 0) || !Number.isFinite(dt) || !(maxRateRadPerSec > 0) || !Number.isFinite(errorRad)) {
+    return { stepRad: 0, velocityRadPerSec: 0 }
+  }
+  const safeVel = Number.isFinite(currentVelocityRadPerSec) ? currentVelocityRadPerSec : 0
+  const safeAccel = Math.max(1e-4, Number.isFinite(maxAccelRadPerSec2) ? maxAccelRadPerSec2 : 8)
+  const absError = Math.abs(errorRad)
+  let desiredRate = 0
+  if (absError > 1e-5) {
+    const propRate = errorRad * proportionalGain
+    const brakeRate = Math.sign(errorRad) * Math.sqrt(2 * safeAccel * absError)
+    const feathered = Math.abs(propRate) < Math.abs(brakeRate) ? propRate : brakeRate
+    desiredRate = clamp(feathered, -maxRateRadPerSec, maxRateRadPerSec)
+  }
+  const maxDv = safeAccel * dt
+  const nextVel = clamp(
+    safeVel + clamp(desiredRate - safeVel, -maxDv, maxDv),
+    -maxRateRadPerSec,
+    maxRateRadPerSec,
+  )
+  let stepRad = nextVel * dt
+  let outVel = nextVel
+  // Prevent tiny final-frame overshoot only when stopping on target stays within
+  // the angular-acceleration budget (so velocity never snaps discontinuously).
+  if (absError > 1e-5 && Math.sign(stepRad) === Math.sign(errorRad) && Math.abs(stepRad) > absError && Math.abs(errorRad / dt - safeVel) <= maxDv) {
+    stepRad = errorRad
+    outVel = stepRad / dt
+  }
+  return { stepRad, velocityRadPerSec: outVel }
+}
 export function seedForId(id: string) { let seed = 2166136261; for (const char of id) seed = Math.imul(seed ^ char.charCodeAt(0), 16777619); return seed >>> 0 }
 
 /**
@@ -292,23 +373,48 @@ function applyAnchorInteraction(fish: SwimmingFish, habitat: WaterHabitat, dt: n
   const turnRateRad = (fish.behavior.variation.turnDegreesPerSecond * Math.PI) / 180
   const minTurnRadius = Math.max(0.10, fishBodyRadiusM(fish.speciesId) * 3.2)
 
+  const prevAnchorYawVel = fish.yawVelocityRadPerSec ?? 0
+  const anchorArch = getRigArchetypeForSpecies(fish.speciesId)
+  const anchorLarge = anchorArch === 'labriform_rigid_disc' || anchorArch === 'labriform_cruiser' || anchorArch === 'banner_hoverer'
+  const anchorYawAccel = anchorLarge ? 7.0 : 12.0
   if (!offset.yawLockToEntrance && !offset.reverseRetreat && horizDist > 0.010 && !reducedMotion) {
     const desiredYaw = Math.atan2(dx, dz)
     deltaYaw = Math.atan2(Math.sin(desiredYaw - fish.yaw), Math.cos(desiredYaw - fish.yaw))
-    const maxTurn = computeMaxBiomechanicalYawRate(
+    const maxTurnRate = computeMaxBiomechanicalYawRate(
       Math.max(fish.speed, cruise * 0.35),
       turnRateRad,
       minTurnRadius,
       fish.startleSeconds,
       deltaYaw,
-    ) * dt
-    turnYaw = clamp(deltaYaw, -maxTurn, maxTurn)
+    )
+    const maxTurn = maxTurnRate * dt
+    const anchorStep = stepDampedAngularAxis({
+      errorRad: deltaYaw,
+      currentVelocityRadPerSec: prevAnchorYawVel,
+      maxRateRadPerSec: maxTurnRate,
+      maxAccelRadPerSec2: anchorYawAccel,
+      proportionalGain: anchorLarge ? 5.0 : 8.5,
+      dt,
+    })
+    turnYaw = clamp(anchorStep.stepRad, -maxTurn, maxTurn)
     fish.yaw += turnYaw
+    fish.yawVelocityRadPerSec = anchorStep.velocityRadPerSec
   } else if (offset.yawLockToEntrance) {
     deltaYaw = Math.atan2(Math.sin(0 - fish.yaw), Math.cos(0 - fish.yaw))
     const maxTurn = turnRateRad * dt
-    turnYaw = clamp(deltaYaw, -maxTurn, maxTurn)
+    const anchorStep = stepDampedAngularAxis({
+      errorRad: deltaYaw,
+      currentVelocityRadPerSec: prevAnchorYawVel,
+      maxRateRadPerSec: turnRateRad,
+      maxAccelRadPerSec2: anchorYawAccel,
+      proportionalGain: anchorLarge ? 5.0 : 8.5,
+      dt,
+    })
+    turnYaw = clamp(anchorStep.stepRad, -maxTurn, maxTurn)
     fish.yaw += turnYaw
+    fish.yawVelocityRadPerSec = anchorStep.velocityRadPerSec
+  } else {
+    fish.yawVelocityRadPerSec = prevAnchorYawVel * Math.exp(-dt * 6.0)
   }
 
   if (dist > 1e-6) {
@@ -609,6 +715,9 @@ export function createSwimmingFish(id: string, speciesId: string, position: Vec3
     extensions: createFishExtensionRuntime(extensions, initialSnapshot), animationPlaybackRate: 1,
     collisionRadiusM: collision.collisionRadiusM,
     simulationSeconds: 0,
+    yawVelocityRadPerSec: 0,
+    pitchVelocityRadPerSec: 0,
+    lookaheadBlend: 1,
     turnKinematics: {
       yawRateRadPerSec: 0,
       smoothedYawRate: 0,
@@ -1130,7 +1239,7 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
     fish.startleSeconds,
     schoolDelta,
   ) * dt * schoolTurnShare
-  const schoolTurn = clamp(schoolDelta, -schoolMaxTurn, schoolMaxTurn)
+  const schoolTurn = clamp(schoolDelta * Math.min(1, dt * 8.0), -schoolMaxTurn, schoolMaxTurn)
   fish.yaw += schoolTurn
   fish.startleSeconds = Math.max(0, fish.startleSeconds - dt); fish.targetWait -= dt
   if (fish.behavior.state === 'swim' && fish.speciesId === 'yellow-tang' && fish.behavior.stateElapsedSeconds > 2 && habitat.anchors.some(anchor => distance(anchor.position, fish.position) < .9) && fish.routeGeneration !== fish.behavior.navigationGeneration) {
@@ -1152,9 +1261,31 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
     if (!request) fish.routeGeneration = fish.behavior.navigationGeneration
   }
   if (((!fish.route.length || fish.waypoint >= fish.route.length) && fish.targetWait <= 0) || pendingAnchorPreempt) plan(fish, habitat)
-  const rawTarget = fish.route[fish.waypoint]
+  let rawTarget = fish.route[fish.waypoint]
   if (!rawTarget) {
     fish.speed *= Math.exp(-dt * 1.8)
+    fish.yawVelocityRadPerSec = (fish.yawVelocityRadPerSec ?? 0) * Math.exp(-dt * 6.0)
+    const holdingAnchor = Boolean(
+      fish.behavior.targetAnchor
+      && shouldHoldAtAnchorDuringState(fish.speciesId, fish.behavior.state, fish.behavior.targetAnchor)
+      && nearestCompatibleAnchor(fish, habitat, fish.behavior.targetAnchor),
+    )
+    if (!holdingAnchor) {
+      // Gently level out pitch and damp pitch velocity when pausing/hovering between free-water routes.
+      const levelStep = stepDampedAngularAxis({
+        errorRad: -fish.pitch,
+        currentVelocityRadPerSec: fish.pitchVelocityRadPerSec ?? 0,
+        maxRateRadPerSec: MAX_PITCH_RATE_RAD_PER_SEC_METRIC * 0.6,
+        maxAccelRadPerSec2: 3.0,
+        proportionalGain: 2.4,
+        dt,
+      })
+      fish.pitch += levelStep.stepRad
+      fish.pitchVelocityRadPerSec = levelStep.velocityRadPerSec
+    } else {
+      fish.pitchVelocityRadPerSec = 0
+    }
+    fish.lookaheadBlend = 1
     // Level out after a traveling turn; stationary school pivots do not
     // sustain the bank inherited from the preceding route.
     fish.bank *= Math.exp(-dt * 3.5)
@@ -1163,27 +1294,8 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
     fish.turnKinematics = stepFishTurnKinematics(fish.turnKinematics, schoolTurn, dt, fish.speed, fish.startleSeconds, schoolDelta)
     return
   }
-  const rawDx = rawTarget.x - fish.position.x, rawDy = rawTarget.y - fish.position.y, rawDz = rawTarget.z - fish.position.z, rawRemaining = Math.hypot(rawDx, rawDy, rawDz)
-  // A fish that arrives at its waypoint at an angle flies past it: its turn
-  // radius at approach speed (v/ω ≈ 0.2–0.6 m) dwarfs the arrival radius
-  // (0.025 m; 0.00025 m for a mesh-mode final waypoint), so without a
-  // "passed" rule it orbits the waypoint in a slowly tightening spiral —
-  // ~600° of turning and 3–4 s per waypoint — the "stuck in a spiral" a
-  // viewer sees as the fish circling one patch of water, turning head-on to
-  // the camera on every orbit. While orbiting, the waypoint sits ~90° off
-  // the fish's heading (tangent vs. radial); on a normal approach it sits
-  // within ~45°. So a waypoint more than 60° off the heading, inside the
-  // approach corridor (0.35 m, the radius that already triggers the
-  // proximity turn boost), while the fish is actually travelling, counts as
-  // arrived; the fish swims on instead of circling back. The rule is
-  // horizontal-plane only: a waypoint mostly above or below the fish
-  // (horizontal distance < half the total distance) is a climb/dive, not an
-  // orbit, so it is never passed early. The speed floor keeps a fish
-  // pivoting in place from skipping a waypoint it is about to turn toward.
-  // The per-substep movement-safety checks stay the collision guard in both
-  // modes, so passing a waypoint early can only cut a corner the fish could
-  // already cut via the lookahead fillet, never an obstacle.
-  const isFinalWaypoint = fish.waypoint + 1 >= fish.route.length
+  let rawDx = rawTarget.x - fish.position.x, rawDy = rawTarget.y - fish.position.y, rawDz = rawTarget.z - fish.position.z, rawRemaining = Math.hypot(rawDx, rawDy, rawDz)
+  let isFinalWaypoint = fish.waypoint + 1 >= fish.route.length
   const horizontalRemaining = Math.hypot(rawDx, rawDz)
   const waypointAbeam = horizontalRemaining > 0.4 * rawRemaining
     && (rawDx * Math.sin(fish.yaw) + rawDz * Math.cos(fish.yaw)) / Math.max(horizontalRemaining, 1e-9) < 0.7
@@ -1196,6 +1308,7 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
       const clearance = movementSafety(fish, habitat, rawTarget, effectiveClearance)
       if (clearance !== 'clear') {
         fish.route = []; fish.speed = 0; fish.targetWait = clearance === 'blocked' ? .2 : .7
+        fish.yawVelocityRadPerSec = 0; fish.pitchVelocityRadPerSec = 0; fish.lookaheadBlend = 0
         if (fish.navigationAnchor) {
           fish.behavior = reportNavigationOutcome(fish.behavior, fish.routeGeneration, fish.navigationAnchor, clearance)
           fish.navigationAnchor = undefined
@@ -1208,26 +1321,83 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
       if (rawRemaining <= .015 * dt + 1e-12) fish.position = { ...rawTarget }
     }
     completeRouteWaypoint(fish)
-    fish.turnKinematics = stepFishTurnKinematics(fish.turnKinematics, schoolTurn, dt, fish.speed, fish.startleSeconds, schoolDelta)
-    const targetBank = clamp(-fish.turnKinematics.smoothedYawRate * 0.12, -0.18, 0.18)
-    fish.bank += (targetBank - fish.bank) * Math.min(1, dt * 5.5)
-    return
+    const nextWaypoint = fish.route[fish.waypoint]
+    if (!nextWaypoint) {
+      // Carry turn inertia smoothly instead of slamming angular velocity to 0 on final arrival.
+      const coastVel = (fish.yawVelocityRadPerSec ?? 0) * Math.exp(-dt * 6.0)
+      const coastTurn = coastVel * dt
+      fish.yaw += coastTurn
+      fish.yawVelocityRadPerSec = coastVel
+      fish.lookaheadBlend = 1
+      fish.turnKinematics = stepFishTurnKinematics(fish.turnKinematics, coastTurn + schoolTurn, dt, fish.speed, fish.startleSeconds, schoolDelta)
+      const targetBank = clamp(-fish.turnKinematics.smoothedYawRate * 0.12, -0.18, 0.18)
+      fish.bank += (targetBank - fish.bank) * Math.min(1, dt * 5.5)
+      return
+    }
+    // Continue directly toward the next intermediate waypoint in the same substep
+    // so waypoint handoffs never create a 1-frame dead-stop or yaw-rate zero snap.
+    rawTarget = nextWaypoint
+    rawDx = rawTarget.x - fish.position.x
+    rawDy = rawTarget.y - fish.position.y
+    rawDz = rawTarget.z - fish.position.z
+    rawRemaining = Math.hypot(rawDx, rawDy, rawDz)
+    isFinalWaypoint = fish.waypoint + 1 >= fish.route.length
+    if (rawRemaining <= 1e-9) {
+      fish.turnKinematics = stepFishTurnKinematics(fish.turnKinematics, schoolTurn, dt, fish.speed, fish.startleSeconds, schoolDelta)
+      return
+    }
   }
   const cruise = fish.behavior.variation.cruiseSpeedTankWidthsPerSecond * (habitat.bounds.max.x - habitat.bounds.min.x)
+  const archetype = getRigArchetypeForSpecies(fish.speciesId)
   const candidateLookahead = computeLookaheadTarget(
     fish.position,
     fish.route,
     fish.waypoint,
     cruise,
-    getRigArchetypeForSpecies(fish.speciesId),
+    archetype,
   )
-  const steerTarget =
-    candidateLookahead &&
-    movementSafety(fish, habitat, candidateLookahead, effectiveClearance) === 'clear'
+  const hasDistinctLookahead = Boolean(
+    candidateLookahead
+    && candidateLookahead !== rawTarget
+    && distance(candidateLookahead, rawTarget) > 1e-5
+    && movementSafety(fish, habitat, candidateLookahead, effectiveClearance) === 'clear',
+  )
+  const lookaheadBlocked = Boolean(
+    candidateLookahead
+    && candidateLookahead !== rawTarget
+    && distance(candidateLookahead, rawTarget) > 1e-5
+    && !hasDistinctLookahead,
+  )
+  const prevBlend = fish.lookaheadBlend ?? 1
+  const nextBlend = lookaheadBlocked
+    ? Math.max(0, prevBlend - dt * 8.0)
+    : Math.min(1, prevBlend + dt * 8.0)
+  fish.lookaheadBlend = nextBlend
+  let steerTarget = rawTarget
+  if (candidateLookahead && nextBlend > 1e-4) {
+    const blendedTarget: Vec3 = nextBlend >= 0.999
       ? candidateLookahead
-      : rawTarget
-  const dx = steerTarget.x - fish.position.x, dy = steerTarget.y - fish.position.y, dz = steerTarget.z - fish.position.z, remaining = Math.hypot(dx, dy, dz)
-  const heading = Math.atan2(dx, dz), delta = Math.atan2(Math.sin(heading - fish.yaw), Math.cos(heading - fish.yaw))
+      : {
+          x: rawTarget.x + (candidateLookahead.x - rawTarget.x) * nextBlend,
+          y: rawTarget.y + (candidateLookahead.y - rawTarget.y) * nextBlend,
+          z: rawTarget.z + (candidateLookahead.z - rawTarget.z) * nextBlend,
+        }
+    if (hasDistinctLookahead || movementSafety(fish, habitat, blendedTarget, effectiveClearance) === 'clear') {
+      steerTarget = blendedTarget
+    } else {
+      fish.lookaheadBlend = 0
+    }
+  }
+  const dx = steerTarget.x - fish.position.x, dy = steerTarget.y - fish.position.y, dz = steerTarget.z - fish.position.z
+  const steerHoriz = Math.hypot(dx, dz)
+  const heading = Math.atan2(dx, dz)
+  let delta = Math.atan2(Math.sin(heading - fish.yaw), Math.cos(heading - fish.yaw))
+  // Near the ±π branch cut, continue turning in the active angular-velocity
+  // direction instead of braking and reversing across 180°.
+  const prevYawVel = fish.yawVelocityRadPerSec ?? 0
+  if (Math.abs(delta) > 2.75 && Math.abs(prevYawVel) > 0.25 && Math.sign(delta) !== Math.sign(prevYawVel)) {
+    delta += Math.sign(prevYawVel) * Math.PI * 2
+  }
   const bioMaxTurn = computeMaxBiomechanicalYawRate(
     fish.speed,
     baseTurnRateRad,
@@ -1241,15 +1411,58 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
   // turn already applied above, so the total turn in one substep never
   // exceeds the species limit.
   const routeMaxTurn = Math.max(0, maxTurn - Math.abs(schoolTurn))
-  const turn = clamp(delta, -routeMaxTurn, routeMaxTurn); fish.yaw += turn
-  const desiredPitch = habitat.meshNavigation !== undefined
-    ? clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -MAX_PITCH_RAD_METRIC, MAX_PITCH_RAD_METRIC)
-    : clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -MAX_PITCH_RAD_LEGACY, MAX_PITCH_RAD_LEGACY)
+  const largeCruiser = archetype === 'labriform_rigid_disc' || archetype === 'labriform_cruiser' || archetype === 'banner_hoverer'
+  const yawMaxAccel = fish.startleSeconds > 0
+    ? (largeCruiser ? 18.0 : 24.0)
+    : (largeCruiser ? 7.5 : 12.0)
+  const yawStep = stepDampedAngularAxis({
+    errorRad: delta,
+    currentVelocityRadPerSec: prevYawVel,
+    maxRateRadPerSec: routeMaxTurn / Math.max(dt, 1e-6),
+    maxAccelRadPerSec2: yawMaxAccel,
+    proportionalGain: fish.startleSeconds > 0 ? 11.0 : (largeCruiser ? 6.0 : 9.0),
+    dt,
+  })
+  const turn = clamp(yawStep.stepRad, -routeMaxTurn, routeMaxTurn)
+  fish.yaw += turn
+  fish.yawVelocityRadPerSec = yawStep.velocityRadPerSec
+  const rawDesiredPitch = -Math.atan2(dy, steerHoriz)
+  const speciesPitchCap = habitat.meshNavigation !== undefined
+    ? maxMetricPitchRadForSpecies(fish.speciesId, steerHoriz, dy)
+    : MAX_PITCH_RAD_LEGACY
+  // Allow steeper obstacle-clearing pitch in metric mode only when an obstacle-detour
+  // segment genuinely needs more pitch to clear rock/coral (e.g. diving under an overhang).
+  let pitchCap = speciesPitchCap
+  if (habitat.meshNavigation !== undefined && Math.abs(rawDesiredPitch) > speciesPitchCap) {
+    const probeDist = Math.max(rawRemaining, 0.55)
+    const probeAt = (cap: number) => {
+      const p = clamp(rawDesiredPitch, -cap, cap)
+      const v = computeHeadingLockedStepVector(fish.yaw, p, probeDist)
+      return movementSafety(fish, habitat, { x: fish.position.x + v.x, y: fish.position.y + v.y, z: fish.position.z + v.z }, effectiveClearance)
+    }
+    const detourCap = largeCruiser ? 0.68 : 0.85
+    if (probeAt(speciesPitchCap) !== 'clear') {
+      pitchCap = probeAt(detourCap) === 'clear' ? detourCap : MAX_PITCH_RAD_METRIC
+    } else if (fish.route.length > 2 && Math.abs(dy) > steerHoriz * 0.85) {
+      pitchCap = detourCap
+    }
+  }
+  const desiredPitch = clamp(rawDesiredPitch, -pitchCap, pitchCap)
   if (habitat.meshNavigation !== undefined) {
+    const pitchStep = stepDampedAngularAxis({
+      errorRad: desiredPitch - fish.pitch,
+      currentVelocityRadPerSec: fish.pitchVelocityRadPerSec ?? 0,
+      maxRateRadPerSec: MAX_PITCH_RATE_RAD_PER_SEC_METRIC,
+      maxAccelRadPerSec2: largeCruiser ? 3.2 : 4.8,
+      proportionalGain: largeCruiser ? 3.2 : 4.0,
+      dt,
+    })
     const maxPitchStep = MAX_PITCH_RATE_RAD_PER_SEC_METRIC * dt
-    fish.pitch += clamp(desiredPitch - fish.pitch, -maxPitchStep, maxPitchStep)
+    fish.pitch = clamp(fish.pitch + clamp(pitchStep.stepRad, -maxPitchStep, maxPitchStep), -MAX_PITCH_RAD_METRIC, MAX_PITCH_RAD_METRIC)
+    fish.pitchVelocityRadPerSec = pitchStep.velocityRadPerSec
   } else {
     fish.pitch += (desiredPitch - fish.pitch) * Math.min(1, dt * (rawRemaining < 0.45 ? 10 : 4))
+    fish.pitchVelocityRadPerSec = 0
   }
   // AQ-84: banking and the turning rig reflect the smoothed total turn rate
   // (schooling + route) so bank never jerks on single-substep target switches.
@@ -1291,14 +1504,27 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
   }
   if (headingSafety === 'clear') fish.position = headingNext
   else if (chordSafety === 'clear') {
-    // Keep the route, decay speed smoothly, and steer toward the safe chord instead of freezing.
+    // Keep the route, decay speed smoothly, and gently bias yaw toward the safe chord
+    // within the remaining turn and angular-acceleration budget so recovery never snaps.
     fish.speed *= Math.exp(-dt * 5)
+    fish.lookaheadBlend = Math.max(0, (fish.lookaheadBlend ?? 0) - dt * 12)
     const chordYaw = Math.atan2(chordDir.x, chordDir.z)
     const recoveryDelta = Math.atan2(Math.sin(chordYaw - fish.yaw), Math.cos(chordYaw - fish.yaw))
-    fish.yaw += clamp(recoveryDelta, -maxTurn * 0.35, maxTurn * 0.35)
+    const remainingBudget = Math.max(0, Math.min(maxTurn * 0.35, maxTurn - Math.abs(turn) - Math.abs(schoolTurn)))
+    const maxVelTotal = prevYawVel + yawMaxAccel * dt
+    const minVelTotal = prevYawVel - yawMaxAccel * dt
+    const currentVel = turn / Math.max(dt, 1e-6)
+    const targetRecoveryVel = clamp(recoveryDelta * (largeCruiser ? 5.0 : 8.0), -remainingBudget / Math.max(dt, 1e-6), remainingBudget / Math.max(dt, 1e-6))
+    const boundedTotalVel = clamp(currentVel + targetRecoveryVel, minVelTotal, maxVelTotal)
+    const recoveryTurn = clamp((boundedTotalVel - currentVel) * dt, -remainingBudget, remainingBudget)
+    fish.yaw += recoveryTurn
+    fish.yawVelocityRadPerSec = (turn + recoveryTurn) / Math.max(dt, 1e-6)
   } else {
     const failure = headingSafety === 'unavailable' || chordSafety === 'unavailable' ? 'unavailable' : 'blocked'
     fish.route = []; fish.speed = 0; fish.targetWait = failure === 'blocked' ? .2 : .7
+    fish.yawVelocityRadPerSec = (fish.yawVelocityRadPerSec ?? 0) * Math.exp(-dt * 6.0)
+    fish.pitchVelocityRadPerSec = (fish.pitchVelocityRadPerSec ?? 0) * Math.exp(-dt * 6.0)
+    fish.lookaheadBlend = 0
     if (fish.navigationAnchor) {
       fish.behavior = reportNavigationOutcome(fish.behavior, fish.routeGeneration, fish.navigationAnchor, failure)
       fish.navigationAnchor = undefined
