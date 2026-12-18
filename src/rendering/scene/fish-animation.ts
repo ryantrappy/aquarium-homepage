@@ -1,8 +1,47 @@
 import * as THREE from 'three'
+import { fishRenderLength } from './fish-scale'
 
 const MAX_SKIN_BONES = 32
 const MAX_UNIT_QUATERNION_DEVIATION = 1e-3
 const MIN_QUATERNION_LENGTH = 1e-12
+
+const CLIP_CADENCE_REFERENCE_BODY_LENGTH = 0.42
+const CLIP_CADENCE_MIN_BODY_LENGTH = 0.24
+const CLIP_CADENCE_MIN_SIZE_TEMPO = 0.66
+const CLIP_CADENCE_MAX_SIZE_TEMPO = 1.08
+const CLIP_CADENCE_SIZE_EXPONENT = 0.28
+const CLIP_CADENCE_BASE_GAIN = 0.62
+const CLIP_CADENCE_SPEED_GAIN = 0.54
+const CLIP_CADENCE_MAX_SPEED_BOOST = 1.18
+
+/**
+ * Scales authored 2-second swim clips from world speed (m/s) into
+ * body-length-normalized cadence (BL/s) with inverse size-tempo scaling.
+ * Large reef cruisers (Sailfin, Blue, and Yellow Tangs; Copperband) beat
+ * stately instead of accelerating raw m/s into frantic strokes, while small
+ * reef schoolers keep crisp, agile fin cadence.
+ */
+export function computeFishClipPlaybackRate(
+  speciesId: string,
+  speedMps: number,
+  animationPlaybackRate = 1,
+): number {
+  const safeSpeed = Number.isFinite(speedMps) ? Math.max(0, speedMps) : 0
+  const safePlayback = Number.isFinite(animationPlaybackRate) ? Math.max(0, animationPlaybackRate) : 1
+  const bodyLength = Math.max(CLIP_CADENCE_MIN_BODY_LENGTH, fishRenderLength(speciesId))
+  const blPerSec = safeSpeed / bodyLength
+  const sizeTempo = Math.min(
+    CLIP_CADENCE_MAX_SIZE_TEMPO,
+    Math.max(
+      CLIP_CADENCE_MIN_SIZE_TEMPO,
+      Math.pow(CLIP_CADENCE_REFERENCE_BODY_LENGTH / bodyLength, CLIP_CADENCE_SIZE_EXPONENT),
+    ),
+  )
+  const speedGain =
+    CLIP_CADENCE_BASE_GAIN +
+    Math.min(CLIP_CADENCE_MAX_SPEED_BOOST, Math.sqrt(blPerSec) * CLIP_CADENCE_SPEED_GAIN)
+  return speedGain * sizeTempo * safePlayback
+}
 
 export type FishClipPlayer = Readonly<{
   skinBoneCount: number

@@ -82,7 +82,7 @@ import { handleArtworkTextureFailure, nearestVisibleIntersection, readArtworkAlp
 import { applyFishLinkVisibility, isLabelSampleExposed } from './fish-link-focus'
 import { projectFishBodyBounds, projectFishLinkBounds } from './fish-link-projection'
 import { bindPectoralStroke } from './fish-pectoral'
-import { createFishClipPlayer, type FishClipPlayer } from './fish-animation'
+import { computeFishClipPlaybackRate, createFishClipPlayer, type FishClipPlayer } from './fish-animation'
 import { bindFishFlexToModel, updateFishFlex, type FishFlexBinding } from './fish-flex-material'
 import { reconcileFishInhabitants, refreshFishLink } from './fish-inhabitants'
 import { SCHOOL_TOTAL_COUNT, isSchoolSpecies, resolveSchoolPopulation, schoolmateSpawnOffset } from './school-population'
@@ -2088,7 +2088,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const animateThisStep = animationDt > 0
         if (animateThisStep) {
           try {
-            item.clipPlayer?.advance(animationDt * (.55 + Math.min(1.7, item.motion.speed * 2.2)) * item.motion.animationPlaybackRate)
+            item.clipPlayer?.advance(animationDt * computeFishClipPlaybackRate(item.service.fishId, item.motion.speed, item.motion.animationPlaybackRate))
           } catch (error) {
             // The player has restored its complete last clean pose. Retire this
             // unsupported animation once; other fish and native links keep working.

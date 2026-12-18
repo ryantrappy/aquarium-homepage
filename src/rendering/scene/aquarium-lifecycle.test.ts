@@ -7,7 +7,7 @@ import { getFishById } from '../../lib/fish'
 import { reefPlacementsForViewport } from './reef-layout'
 import { resolveSnowflakeMorayResidence } from './moray-residence'
 import type { SwimmingFish } from './motion'
-import type { FishClipPlayer } from './fish-animation'
+import { computeFishClipPlaybackRate, type FishClipPlayer } from './fish-animation'
 import { refreshFishLink } from './fish-inhabitants'
 import { createAquarium, type AquariumController, type SceneStatus } from './aquarium'
 import { DEFAULT_CAMERA_DISTANCE_M, OVERVIEW_CAMERA_FOV_DEGREES, zoomStateForFocalArea } from './camera-zoom'
@@ -1008,7 +1008,7 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     const player = state.players[0]!, originalAdvance = player.advance
     const sampledSeconds: number[] = []
     vi.spyOn(player, 'advance').mockImplementation(delta => {
-      const rate = (.55 + Math.min(1.7, fish.speed * 2.2)) * fish.animationPlaybackRate
+      const rate = computeFishClipPlaybackRate(fish.speciesId, fish.speed, fish.animationPlaybackRate)
       sampledSeconds.push(delta / rate)
       originalAdvance(delta)
     })

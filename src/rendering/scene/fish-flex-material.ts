@@ -631,8 +631,11 @@ export function bindFishFlexToModel(
   const boundMeshes = new Set<THREE.Mesh>(records.map(record => record.mesh))
 
   const TWO_PI = Math.PI * 2
+  const FLEX_FREQUENCY_TAU_SECONDS = 0.28
   let flexTimeSeconds = 0
   let accumulatedWavePhaseRad = 0
+  let currentFrequencyHz = gait.fCruiseHz
+  let hasFrequencySample = false
   let currentTailAmp = 0
   let currentFinAmp = 0
   let currentGillAmp = 0
@@ -649,21 +652,28 @@ export function bindFishFlexToModel(
       const prevTimeSeconds = flexTimeSeconds
       flexTimeSeconds = advanceFishFlexTime(flexTimeSeconds, reducedMotion ? 0 : dtSeconds)
       const stepDt = flexTimeSeconds - prevTimeSeconds
+      if (!hasFrequencySample || reducedMotion) {
+        currentFrequencyHz = values.frequencyHz
+        hasFrequencySample = true
+      } else if (stepDt > 0) {
+        const freqBlend = 1 - Math.exp(-stepDt / FLEX_FREQUENCY_TAU_SECONDS)
+        currentFrequencyHz += (values.frequencyHz - currentFrequencyHz) * freqBlend
+      }
       accumulatedWavePhaseRad =
-        (accumulatedWavePhaseRad + TWO_PI * values.frequencyHz * stepDt) % TWO_PI
+        (accumulatedWavePhaseRad + TWO_PI * currentFrequencyHz * stepDt) % TWO_PI
       uniforms.uFlexTime.value = flexTimeSeconds
-      uniforms.uFlexFrequencyHz.value = values.frequencyHz
+      uniforms.uFlexFrequencyHz.value = currentFrequencyHz
       uniforms.uFlexWaveNumber.value = values.waveNumber
       const targetPhase =
         phaseRad +
-        ((TWO_PI * values.frequencyHz * flexTimeSeconds - accumulatedWavePhaseRad) % TWO_PI)
+        ((TWO_PI * currentFrequencyHz * flexTimeSeconds - accumulatedWavePhaseRad) % TWO_PI)
       uniforms.uFlexPhase.value = ((targetPhase % TWO_PI) + TWO_PI) % TWO_PI
       const ampBlend = reducedMotion ? 1 : Math.min(1, Math.max(0, stepDt * 6.0))
       const amplitudeScale = reducedMotion ? 0 : values.amplitudeScale
       const targetTailAmp = values.tailAmplitudeBL * amplitudeScale * bodyLength
       const targetFinAmp = reducedMotion ? 0 : values.finRippleAmpBL * amplitudeScale * bodyLength
       const respEffort =
-        0.45 + 0.55 * Math.min(1, Math.max(0, values.frequencyHz / 2.2))
+        0.45 + 0.55 * Math.min(1, Math.max(0, currentFrequencyHz / 2.2))
       const targetGillAmp = reducedMotion ? 0 : MAX_FLEX_GILL_OFFSET_BL * respEffort * amplitudeScale * bodyLength
       const targetMouthAmp = reducedMotion ? 0 : MAX_FLEX_MOUTH_DROP_BL * respEffort * amplitudeScale * bodyLength
       currentTailAmp += (targetTailAmp - currentTailAmp) * ampBlend
@@ -680,7 +690,9 @@ export function bindFishFlexToModel(
       if (disposed) return
       if (!Number.isFinite(timeSeconds) || timeSeconds < 0) throw new RangeError('Fish flex seek time must be finite and nonnegative.')
       flexTimeSeconds = timeSeconds
-      accumulatedWavePhaseRad = (TWO_PI * uniforms.uFlexFrequencyHz.value * timeSeconds) % TWO_PI
+      currentFrequencyHz = uniforms.uFlexFrequencyHz.value
+      hasFrequencySample = true
+      accumulatedWavePhaseRad = (TWO_PI * currentFrequencyHz * timeSeconds) % TWO_PI
       uniforms.uFlexTime.value = timeSeconds
       uniforms.uFlexPhase.value = phaseRad
       currentTailAmp = uniforms.uFlexTailAmplitude.value

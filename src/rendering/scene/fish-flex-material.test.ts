@@ -293,4 +293,45 @@ describe('fish flex material (AQ-12 / AQ-49 / AQ-74)', () => {
     expect(eyeMat.clearcoat).toBeGreaterThanOrEqual(0.9)
     expect(eyeMat.clearcoatRoughness).toBeLessThanOrEqual(0.04)
   })
+
+  it('smoothly damps body-flex frequency across abrupt state drops while keeping wave phase continuous', () => {
+    const { root, mesh } = makeSkinnedFish()
+    const binding = bindFishFlexToModel(root, 'blue-tang', 11)!
+    const shader = {
+      vertexShader: THREE.ShaderLib.standard.vertexShader,
+      uniforms: {} as Record<string, { value: number }>,
+    }
+    ;(mesh.material as THREE.MeshStandardMaterial).onBeforeCompile(shader as never, undefined as never)
+
+    // Establish steady cruise flex frequency.
+    for (let i = 0; i < 30; i++) {
+      updateFishFlex(binding, 'blue-tang', swimInput, 1 / 60, false)
+    }
+    const cruiseFreq = shader.uniforms.uFlexFrequencyHz.value
+    const evalWavePhase = () =>
+      -Math.PI * 2 * shader.uniforms.uFlexFrequencyHz.value * shader.uniforms.uFlexTime.value +
+      shader.uniforms.uFlexPhase.value
+
+    // Abruptly switch to stopped idle; frequency must ramp smoothly rather than cliff-drop in 1 frame.
+    let prevFreq = cruiseFreq
+    let prevPhase = evalWavePhase()
+    const idleStopped = { ...swimInput, state: 'idle' as const, speedNorm: 0 }
+    for (let i = 0; i < 60; i++) {
+      updateFishFlex(binding, 'blue-tang', idleStopped, 1 / 60, false)
+      const nextFreq = shader.uniforms.uFlexFrequencyHz.value
+      const nextPhase = evalWavePhase()
+      expect(Math.abs(nextFreq - prevFreq)).toBeLessThan(0.15)
+      // Expected phase advance is -2*pi*nextFreq*(1/60) with zero sudden jump.
+      const expectedStep = -Math.PI * 2 * nextFreq * (1 / 60)
+      const phaseError = Math.atan2(
+        Math.sin(nextPhase - prevPhase - expectedStep),
+        Math.cos(nextPhase - prevPhase - expectedStep),
+      )
+      expect(Math.abs(phaseError)).toBeLessThan(1e-5)
+      prevFreq = nextFreq
+      prevPhase = nextPhase
+    }
+    expect(shader.uniforms.uFlexFrequencyHz.value).toBeLessThan(cruiseFreq * 0.5)
+    binding.dispose()
+  })
 })
