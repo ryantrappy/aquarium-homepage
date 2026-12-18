@@ -27,6 +27,17 @@ describe('WebGPU overhead lighting', () => {
     const blue = sample(0.55, 0.5)
     expect(Math.min(...white)).toBeGreaterThan(100)
     expect(blue[2]).toBeGreaterThan(blue[0] * 4)
+    // Compare white lenses at the center, fourth column and outermost
+    // column. A flat bank would project the same bright grid to its edge.
+    const inner = sample(0.70, 0.5)
+    const outer = sample(0.80, 0.5)
+    expect(inner[1]).toBeLessThan(white[1] * 0.7)
+    expect(outer[1]).toBeLessThan(inner[1] * 0.6)
+    // Between lenses the diffuser should still contribute blue spill.
+    const spill = sample(0.525, 0.5)
+    expect(spill[2]).toBeGreaterThan(25)
+    expect(spill[2]).toBeLessThan(white[2] * 0.4)
+    expect(spill[2]).toBeGreaterThan(spill[1])
     expect(sample(0, 0.5)).toEqual([0, 0, 0])
     expect(sample(0.999, 0.5)).toEqual([0, 0, 0])
     texture.dispose()

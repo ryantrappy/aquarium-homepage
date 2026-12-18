@@ -37,7 +37,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
     canvas, alpha: false, powerPreference: 'high-performance',
     antialias: !(max && devicePixelRatio >= 2),
   })
-  const target = new CubeRenderTarget(WATER_RADIANCE_CUBE_SIZE)
+  const target = new CubeRenderTarget(WATER_RADIANCE_CUBE_SIZE, { generateMipmaps: true })
   const led = createLedReflection()
   let surfaces: ReturnType<typeof createSurfaceLibrary> | undefined
   let lighting: ReturnType<typeof createWebGPULighting> | undefined
