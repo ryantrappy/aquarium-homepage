@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { computeFishClipPlaybackRate, createFishClipPlayer } from './fish-animation'
+import { fishRenderLength } from './fish-scale'
 
 function makeRig(): {
   root: THREE.Group
@@ -214,11 +215,11 @@ describe('fish animation clean-pose mixer owner', () => {
   })
 
   it('normalizes swim clip playback rate by body length so large cruisers beat stately and small schoolers stay brisk', () => {
-    const sailfinCruise = computeFishClipPlaybackRate('desjardins-sailfin-tang', 0.85, 1.29)
-    const blueTangCruise = computeFishClipPlaybackRate('blue-tang', 1.11, 1.45)
-    const yellowTangCruise = computeFishClipPlaybackRate('yellow-tang', 0.94, 1.33)
-    const chromisCruise = computeFishClipPlaybackRate('blue-green-chromis', 0.67, 1.33)
-    const anthiasCruise = computeFishClipPlaybackRate('lyretail-anthias', 0.77, 1.45)
+    const sailfinCruise = computeFishClipPlaybackRate(fishRenderLength('desjardins-sailfin-tang'), 0.85, 1.29)
+    const blueTangCruise = computeFishClipPlaybackRate(fishRenderLength('blue-tang'), 1.11, 1.45)
+    const yellowTangCruise = computeFishClipPlaybackRate(fishRenderLength('yellow-tang'), 0.94, 1.33)
+    const chromisCruise = computeFishClipPlaybackRate(fishRenderLength('blue-green-chromis'), 0.67, 1.33)
+    const anthiasCruise = computeFishClipPlaybackRate(fishRenderLength('lyretail-anthias'), 0.77, 1.45)
 
     // Large reef cruisers stay calm and stately (< 1.5x) rather than running at ~3x clip speed.
     expect(sailfinCruise).toBeGreaterThan(0.75)
@@ -230,11 +231,11 @@ describe('fish animation clean-pose mixer owner', () => {
     expect(anthiasCruise).toBeGreaterThan(yellowTangCruise)
 
     // Monotonic from hover through cruise to burst, and finite for malformed inputs.
-    const tangHover = computeFishClipPlaybackRate('blue-tang', 0.02, 0.82)
-    const tangBurst = computeFishClipPlaybackRate('blue-tang', 2.0, 1.65)
+    const tangHover = computeFishClipPlaybackRate(fishRenderLength('blue-tang'), 0.02, 0.82)
+    const tangBurst = computeFishClipPlaybackRate(fishRenderLength('blue-tang'), 2.0, 1.65)
     expect(tangHover).toBeLessThan(blueTangCruise)
     expect(blueTangCruise).toBeLessThan(tangBurst)
-    expect(computeFishClipPlaybackRate('blue-tang', Number.NaN, Number.NaN)).toBeGreaterThan(0)
-    expect(computeFishClipPlaybackRate('blue-tang', -5, -2)).toBe(0)
+    expect(computeFishClipPlaybackRate(Number.NaN, Number.NaN, Number.NaN)).toBeGreaterThan(0)
+    expect(computeFishClipPlaybackRate(fishRenderLength('blue-tang'), -5, -2)).toBe(0)
   })
 })
