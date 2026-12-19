@@ -2,13 +2,18 @@ import { describe, expect, it } from 'vitest'
 import {
   buildClearSessionCookie,
   buildSessionCookie,
+  createLoginThrottle,
   createSessionToken,
   DEFAULT_AUTH_TTL_DAYS,
   filterVisibleConfig,
   getAuthStatus,
   getAuthTtlDays,
+  getLoginClientKey,
   isReadOnlyMode,
   isSecureRequest,
+  LOGIN_FAILURE_WINDOW_SECONDS,
+  LOGIN_LOCKOUT_SECONDS,
+  LOGIN_MAX_FAILURES,
   SESSION_COOKIE_NAME,
   verifyPassword,
   verifySessionToken,
@@ -121,5 +126,54 @@ describe('server auth helpers', () => {
     const visible = filterVisibleConfig(versioned, true)
     expect(visible).toBe(versioned)
     expect(visible.config.services.map((service) => service.id)).toEqual(['pub', 'priv'])
+  })
+
+  it('derives the login throttle key from forwarding headers', () => {
+    const forwarded = new Request('http://localhost:3000/api/auth/login', {
+      headers: { 'x-forwarded-for': '203.0.113.7, 10.0.0.1' },
+    })
+    const realIp = new Request('http://localhost:3000/api/auth/login', {
+      headers: { 'x-real-ip': '198.51.100.4' },
+    })
+    const bare = new Request('http://localhost:3000/api/auth/login')
+
+    expect(getLoginClientKey(forwarded)).toBe('203.0.113.7')
+    expect(getLoginClientKey(realIp)).toBe('198.51.100.4')
+    expect(getLoginClientKey(bare)).toBe('unknown')
+  })
+
+  it('locks a client out after repeated login failures and lets it back in after the lockout', () => {
+    const throttle = createLoginThrottle()
+    const now = 1_700_000_000
+
+    for (let attempt = 1; attempt < LOGIN_MAX_FAILURES; attempt += 1) {
+      expect(throttle.recordFailure('203.0.113.7', now + attempt).allowed).toBe(true)
+    }
+    const locked = throttle.recordFailure('203.0.113.7', now + LOGIN_MAX_FAILURES)
+    expect(locked.allowed).toBe(false)
+    expect(locked.retryAfterSeconds).toBe(LOGIN_LOCKOUT_SECONDS)
+
+    expect(throttle.check('203.0.113.7', now + LOGIN_MAX_FAILURES + LOGIN_LOCKOUT_SECONDS - 1).allowed).toBe(false)
+    expect(throttle.check('203.0.113.7', now + LOGIN_MAX_FAILURES + LOGIN_LOCKOUT_SECONDS).allowed).toBe(true)
+    // Other clients are unaffected by one client's lockout.
+    expect(throttle.check('198.51.100.4', now).allowed).toBe(true)
+  })
+
+  it('forgets failures older than the window and clears them on success', () => {
+    const throttle = createLoginThrottle()
+    const now = 1_700_000_000
+
+    for (let attempt = 0; attempt < LOGIN_MAX_FAILURES - 1; attempt += 1) {
+      throttle.recordFailure('203.0.113.7', now)
+    }
+    // One more failure after the window slides past the earlier ones: no lockout.
+    const afterWindow = now + LOGIN_FAILURE_WINDOW_SECONDS + 1
+    expect(throttle.recordFailure('203.0.113.7', afterWindow).allowed).toBe(true)
+
+    for (let attempt = 0; attempt < LOGIN_MAX_FAILURES - 1; attempt += 1) {
+      throttle.recordFailure('198.51.100.4', now)
+    }
+    throttle.recordSuccess('198.51.100.4')
+    expect(throttle.recordFailure('198.51.100.4', now).allowed).toBe(true)
   })
 })

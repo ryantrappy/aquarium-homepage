@@ -208,3 +208,80 @@ export function filterVisibleConfig(versioned: VersionedConfig, includePrivate: 
   const revision = createHash('sha256').update(JSON.stringify(filteredConfig)).digest('hex')
   return { config: filteredConfig, revision }
 }
+
+// Login throttling: bound online password guessing against the single shared
+// admin password. Buckets are per client address and held in memory only, so a
+// container restart clears counters (sessions themselves survive restarts).
+export const LOGIN_MAX_FAILURES = 5
+export const LOGIN_FAILURE_WINDOW_SECONDS = 15 * 60
+export const LOGIN_LOCKOUT_SECONDS = 15 * 60
+
+export type LoginThrottleDecision = {
+  allowed: boolean
+  retryAfterSeconds: number
+}
+
+type LoginAttemptBucket = {
+  failures: number[]
+  lockedUntil: number
+}
+
+export function getLoginClientKey(request: Request): string {
+  const forwardedFor = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+  if (forwardedFor) return forwardedFor
+  const realIp = request.headers.get('x-real-ip')?.trim()
+  if (realIp) return realIp
+  return 'unknown'
+}
+
+export function createLoginThrottle() {
+  const buckets = new Map<string, LoginAttemptBucket>()
+
+  function prune(bucket: LoginAttemptBucket, nowSeconds: number): void {
+    const cutoff = nowSeconds - LOGIN_FAILURE_WINDOW_SECONDS
+    bucket.failures = bucket.failures.filter((at) => at > cutoff)
+  }
+
+  function check(key: string, nowSeconds = Math.floor(Date.now() / 1000)): LoginThrottleDecision {
+    const bucket = buckets.get(key)
+    if (!bucket) return { allowed: true, retryAfterSeconds: 0 }
+    if (bucket.lockedUntil > nowSeconds) {
+      return { allowed: false, retryAfterSeconds: bucket.lockedUntil - nowSeconds }
+    }
+    prune(bucket, nowSeconds)
+    if (bucket.failures.length === 0) buckets.delete(key)
+    return { allowed: true, retryAfterSeconds: 0 }
+  }
+
+  function recordFailure(key: string, nowSeconds = Math.floor(Date.now() / 1000)): LoginThrottleDecision {
+    const bucket = buckets.get(key) ?? { failures: [], lockedUntil: 0 }
+    prune(bucket, nowSeconds)
+    bucket.failures.push(nowSeconds)
+    if (bucket.failures.length >= LOGIN_MAX_FAILURES) {
+      bucket.lockedUntil = nowSeconds + LOGIN_LOCKOUT_SECONDS
+      bucket.failures = []
+    }
+    buckets.set(key, bucket)
+    return check(key, nowSeconds)
+  }
+
+  function recordSuccess(key: string): void {
+    buckets.delete(key)
+  }
+
+  return { check, recordFailure, recordSuccess }
+}
+
+const loginThrottle = createLoginThrottle()
+
+export function checkLoginAllowed(request: Request, nowSeconds = Math.floor(Date.now() / 1000)): LoginThrottleDecision {
+  return loginThrottle.check(getLoginClientKey(request), nowSeconds)
+}
+
+export function recordLoginFailure(request: Request, nowSeconds = Math.floor(Date.now() / 1000)): LoginThrottleDecision {
+  return loginThrottle.recordFailure(getLoginClientKey(request), nowSeconds)
+}
+
+export function recordLoginSuccess(request: Request): void {
+  loginThrottle.recordSuccess(getLoginClientKey(request))
+}

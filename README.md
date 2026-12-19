@@ -32,7 +32,8 @@ REEF_PUBLIC_ORIGIN=https://aquarium.example.com
 REEF_ADMIN_PASSWORD=replace-with-a-strong-passphrase
 # Optional: defaults to 365 days
 REEF_AUTH_TTL_DAYS=365
-# Optional: separate HMAC secret (defaults to deriving from REEF_ADMIN_PASSWORD)
+# Recommended for public exposure: separate HMAC secret so session cookies
+# reveal nothing about the password (defaults to deriving from REEF_ADMIN_PASSWORD)
 # REEF_AUTH_SECRET=
 ```
 
@@ -44,7 +45,7 @@ docker compose --env-file .env -f deploy/compose.yaml up -d --build
 
 - Signed-out visitors can view the aquarium, pause/resume motion, and see public fish only. `PUT`/`POST /api/config` return `401 Unauthorized`.
 - Fish checked **Only show when signed in (hide URL from visitors)** (`requiresAuth: true`) are stripped server-side from unauthenticated `GET /api/config` responses (and excluded from the ETag hash) so private URLs and names are never exposed over the network.
-- Signing in once via Settings (`POST /api/auth/login`) sets a stateless HMAC-SHA256 `HttpOnly` cookie (`reef_session`, `SameSite=Lax`, `Secure` on HTTPS / `REEF_PUBLIC_ORIGIN=https://...`) valid for `REEF_AUTH_TTL_DAYS` (default `365`). Sessions survive container restarts; changing `REEF_ADMIN_PASSWORD` invalidates them unless `REEF_AUTH_SECRET` is set.
+- Signing in once via Settings (`POST /api/auth/login`) sets a stateless HMAC-SHA256 `HttpOnly` cookie (`reef_session`, `SameSite=Lax`, `Secure` on HTTPS / `REEF_PUBLIC_ORIGIN=https://...`) valid for `REEF_AUTH_TTL_DAYS` (default `365`). Sessions survive container restarts; changing `REEF_ADMIN_PASSWORD` invalidates them unless `REEF_AUTH_SECRET` is set. Failed sign-ins are throttled per client address (5 failures in 15 minutes locks that address out for 15 minutes).
 - Auth status and logout endpoints: `GET /api/auth/session`, `POST /api/auth/logout`.
 
 ### Option 2: Separate strictly read-only public container
@@ -64,7 +65,7 @@ docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.public.y
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `REEF_ADMIN_PASSWORD` | _(empty)_ | Enables built-in sign-in and protects settings/private fish. Empty = open LAN mode. |
-| `REEF_AUTH_SECRET` | _(derived from password)_ | Optional stable HMAC secret for `reef_session` cookies. |
+| `REEF_AUTH_SECRET` | _(derived from password)_ | Stable HMAC secret for `reef_session` cookies. Recommended for public exposure: without it, a captured cookie allows offline password guessing; rotating it revokes all sessions. |
 | `REEF_AUTH_TTL_DAYS` | `365` | Sign-in cookie lifetime in days. |
 | `REEF_READ_ONLY` | `false` | When `true`, disables login and all config writes and hides private fish. |
 | `REEF_PUBLIC_ORIGIN` | `http://localhost:3004` | Exact external origin for write CSRF checks and `Secure` cookie detection. |

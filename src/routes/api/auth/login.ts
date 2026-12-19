@@ -1,10 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
 import {
   buildSessionCookie,
+  checkLoginAllowed,
   createSessionToken,
   getAdminPassword,
   getAuthTtlDays,
   isReadOnlyMode,
+  recordLoginFailure,
+  recordLoginSuccess,
   verifyPassword,
 } from '../../../server/auth'
 import { validateWriteOrigin } from '../config'
@@ -30,6 +33,17 @@ export const Route = createFileRoute('/api/auth/login')({
           )
         }
 
+        const throttle = checkLoginAllowed(request)
+        if (!throttle.allowed) {
+          return Response.json(
+            { error: 'Too many failed sign-in attempts. Please wait and try again.' },
+            {
+              status: 429,
+              headers: { 'Cache-Control': 'no-store', 'Retry-After': String(throttle.retryAfterSeconds) },
+            },
+          )
+        }
+
         let body: unknown
         try {
           body = await request.json()
@@ -42,12 +56,23 @@ export const Route = createFileRoute('/api/auth/login')({
           : ''
 
         if (!verifyPassword(password)) {
+          const decision = recordLoginFailure(request)
+          if (!decision.allowed) {
+            return Response.json(
+              { error: 'Too many failed sign-in attempts. Please wait and try again.' },
+              {
+                status: 429,
+                headers: { 'Cache-Control': 'no-store', 'Retry-After': String(decision.retryAfterSeconds) },
+              },
+            )
+          }
           return Response.json(
             { error: 'Incorrect password. Please try again.' },
             { status: 401, headers: { 'Cache-Control': 'no-store' } },
           )
         }
 
+        recordLoginSuccess(request)
         const { token, maxAge } = createSessionToken()
         const ttlDays = getAuthTtlDays()
         return Response.json(
