@@ -12,6 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TestCoralRouteImport } from './routes/test-coral'
 import { Route as ApiConfigRouteImport } from './routes/api/config'
+import { Route as ApiAuthLoginRouteImport } from './routes/api/auth/login'
+import { Route as ApiAuthLogoutRouteImport } from './routes/api/auth/logout'
+import { Route as ApiAuthSessionRouteImport } from './routes/api/auth/session'
 import { Route as ApiTelemetryCpuTemperatureRouteImport } from './routes/api/telemetry/cpu-temperature'
 import { Route as ApiTelemetryDiskCapacityRouteImport } from './routes/api/telemetry/disk-capacity'
 import { Route as ApiTelemetryNetworkTrafficRouteImport } from './routes/api/telemetry/network-traffic'
@@ -29,6 +32,21 @@ const TestCoralRoute = TestCoralRouteImport.update({
 const ApiConfigRoute = ApiConfigRouteImport.update({
   id: '/api/config',
   path: '/api/config',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthLoginRoute = ApiAuthLoginRouteImport.update({
+  id: '/api/auth/login',
+  path: '/api/auth/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthLogoutRoute = ApiAuthLogoutRouteImport.update({
+  id: '/api/auth/logout',
+  path: '/api/auth/logout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthSessionRoute = ApiAuthSessionRouteImport.update({
+  id: '/api/auth/session',
+  path: '/api/auth/session',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTelemetryCpuTemperatureRoute =
@@ -54,6 +72,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/test-coral': typeof TestCoralRoute
   '/api/config': typeof ApiConfigRoute
+  '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/auth/logout': typeof ApiAuthLogoutRoute
+  '/api/auth/session': typeof ApiAuthSessionRoute
   '/api/telemetry/cpu-temperature': typeof ApiTelemetryCpuTemperatureRoute
   '/api/telemetry/disk-capacity': typeof ApiTelemetryDiskCapacityRoute
   '/api/telemetry/network-traffic': typeof ApiTelemetryNetworkTrafficRoute
@@ -62,6 +83,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/test-coral': typeof TestCoralRoute
   '/api/config': typeof ApiConfigRoute
+  '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/auth/logout': typeof ApiAuthLogoutRoute
+  '/api/auth/session': typeof ApiAuthSessionRoute
   '/api/telemetry/cpu-temperature': typeof ApiTelemetryCpuTemperatureRoute
   '/api/telemetry/disk-capacity': typeof ApiTelemetryDiskCapacityRoute
   '/api/telemetry/network-traffic': typeof ApiTelemetryNetworkTrafficRoute
@@ -71,6 +95,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/test-coral': typeof TestCoralRoute
   '/api/config': typeof ApiConfigRoute
+  '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/auth/logout': typeof ApiAuthLogoutRoute
+  '/api/auth/session': typeof ApiAuthSessionRoute
   '/api/telemetry/cpu-temperature': typeof ApiTelemetryCpuTemperatureRoute
   '/api/telemetry/disk-capacity': typeof ApiTelemetryDiskCapacityRoute
   '/api/telemetry/network-traffic': typeof ApiTelemetryNetworkTrafficRoute
@@ -81,6 +108,9 @@ export interface FileRouteTypes {
     | '/'
     | '/test-coral'
     | '/api/config'
+    | '/api/auth/login'
+    | '/api/auth/logout'
+    | '/api/auth/session'
     | '/api/telemetry/cpu-temperature'
     | '/api/telemetry/disk-capacity'
     | '/api/telemetry/network-traffic'
@@ -89,6 +119,9 @@ export interface FileRouteTypes {
     | '/'
     | '/test-coral'
     | '/api/config'
+    | '/api/auth/login'
+    | '/api/auth/logout'
+    | '/api/auth/session'
     | '/api/telemetry/cpu-temperature'
     | '/api/telemetry/disk-capacity'
     | '/api/telemetry/network-traffic'
@@ -97,6 +130,9 @@ export interface FileRouteTypes {
     | '/'
     | '/test-coral'
     | '/api/config'
+    | '/api/auth/login'
+    | '/api/auth/logout'
+    | '/api/auth/session'
     | '/api/telemetry/cpu-temperature'
     | '/api/telemetry/disk-capacity'
     | '/api/telemetry/network-traffic'
@@ -106,6 +142,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   TestCoralRoute: typeof TestCoralRoute
   ApiConfigRoute: typeof ApiConfigRoute
+  ApiAuthLoginRoute: typeof ApiAuthLoginRoute
+  ApiAuthLogoutRoute: typeof ApiAuthLogoutRoute
+  ApiAuthSessionRoute: typeof ApiAuthSessionRoute
   ApiTelemetryCpuTemperatureRoute: typeof ApiTelemetryCpuTemperatureRoute
   ApiTelemetryDiskCapacityRoute: typeof ApiTelemetryDiskCapacityRoute
   ApiTelemetryNetworkTrafficRoute: typeof ApiTelemetryNetworkTrafficRoute
@@ -132,6 +171,27 @@ declare module '@tanstack/react-router' {
       path: '/api/config'
       fullPath: '/api/config'
       preLoaderRoute: typeof ApiConfigRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/login': {
+      id: '/api/auth/login'
+      path: '/api/auth/login'
+      fullPath: '/api/auth/login'
+      preLoaderRoute: typeof ApiAuthLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/logout': {
+      id: '/api/auth/logout'
+      path: '/api/auth/logout'
+      fullPath: '/api/auth/logout'
+      preLoaderRoute: typeof ApiAuthLogoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/session': {
+      id: '/api/auth/session'
+      path: '/api/auth/session'
+      fullPath: '/api/auth/session'
+      preLoaderRoute: typeof ApiAuthSessionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/telemetry/cpu-temperature': {
@@ -162,6 +222,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   TestCoralRoute: TestCoralRoute,
   ApiConfigRoute: ApiConfigRoute,
+  ApiAuthLoginRoute: ApiAuthLoginRoute,
+  ApiAuthLogoutRoute: ApiAuthLogoutRoute,
+  ApiAuthSessionRoute: ApiAuthSessionRoute,
   ApiTelemetryCpuTemperatureRoute: ApiTelemetryCpuTemperatureRoute,
   ApiTelemetryDiskCapacityRoute: ApiTelemetryDiskCapacityRoute,
   ApiTelemetryNetworkTrafficRoute: ApiTelemetryNetworkTrafficRoute,

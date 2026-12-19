@@ -22,6 +22,7 @@ export const serviceConfigSchema = z.object({
   url: serviceUrlSchema,
   fishId: z.string().refine((id) => REEF_FISH.some((fish) => fish.id === id), 'Choose a reef fish from the catalog.'),
   isExample: z.boolean().optional().default(false),
+  requiresAuth: z.boolean().optional(),
 }).strict()
 
 export const serviceListSchema = z.array(serviceConfigSchema).superRefine((services, context) => {
