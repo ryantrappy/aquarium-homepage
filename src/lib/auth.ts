@@ -3,7 +3,9 @@ export type AuthStatus = {
   readOnly: boolean
   authenticated: boolean
   canEdit: boolean
-  ttlDays: number
+  user?: string
+  loginUrl?: string
+  logoutUrl?: string
 }
 
 export const DEFAULT_AUTH_STATUS: AuthStatus = {
@@ -11,10 +13,13 @@ export const DEFAULT_AUTH_STATUS: AuthStatus = {
   readOnly: false,
   authenticated: false,
   canEdit: true,
-  ttlDays: 365,
 }
 
-async function parseAuthResponse(response: Response): Promise<AuthStatus> {
+export async function fetchAuthStatus(): Promise<AuthStatus> {
+  const response = await fetch('/api/auth/session', {
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+  })
   let body: unknown
   try {
     body = await response.json()
@@ -24,7 +29,7 @@ async function parseAuthResponse(response: Response): Promise<AuthStatus> {
   if (!response.ok) {
     const message = body && typeof body === 'object' && 'error' in body && typeof body.error === 'string'
       ? body.error
-      : 'Authentication request failed.'
+      : 'Authentication status request failed.'
     throw new Error(message)
   }
   if (
@@ -43,31 +48,8 @@ async function parseAuthResponse(response: Response): Promise<AuthStatus> {
     readOnly: Boolean(value.readOnly),
     authenticated: Boolean(value.authenticated),
     canEdit: Boolean(value.canEdit),
-    ttlDays: typeof value.ttlDays === 'number' && Number.isFinite(value.ttlDays) ? value.ttlDays : 365,
+    ...(typeof value.user === 'string' && value.user.trim() ? { user: value.user.trim() } : {}),
+    ...(typeof value.loginUrl === 'string' && value.loginUrl.trim() ? { loginUrl: value.loginUrl.trim() } : {}),
+    ...(typeof value.logoutUrl === 'string' && value.logoutUrl.trim() ? { logoutUrl: value.logoutUrl.trim() } : {}),
   }
-}
-
-export async function fetchAuthStatus(): Promise<AuthStatus> {
-  const response = await fetch('/api/auth/session', {
-    headers: { Accept: 'application/json' },
-    cache: 'no-store',
-  })
-  return parseAuthResponse(response)
-}
-
-export async function loginWithPassword(password: string): Promise<AuthStatus> {
-  const response = await fetch('/api/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ password }),
-  })
-  return parseAuthResponse(response)
-}
-
-export async function logoutSession(): Promise<AuthStatus> {
-  const response = await fetch('/api/auth/logout', {
-    method: 'POST',
-    headers: { Accept: 'application/json' },
-  })
-  return parseAuthResponse(response)
 }

@@ -21,19 +21,21 @@ The add-service URL field starts with `https://` to make secure public URLs easy
 
 ## External sharing & authentication
 
-To share the homepage outside your LAN without external auth providers, see [docs/external-sharing.md](docs/external-sharing.md).
+To share the homepage outside your LAN using **Authelia** forward authentication (no built-in password page needed), see [docs/external-sharing.md](docs/external-sharing.md).
 
-### Option 1: Single container with long-lived sign-in (recommended)
+### Option 1: Single container with Authelia `forward_auth` (recommended)
 
 Set these variables in `.env` (see [.env.example](.env.example)):
 
 ```env
 REEF_PUBLIC_ORIGIN=https://aquarium.example.com
-REEF_ADMIN_PASSWORD=replace-with-a-strong-passphrase
-# Optional: defaults to 365 days
-REEF_AUTH_TTL_DAYS=365
-# Optional: separate HMAC secret (defaults to deriving from REEF_ADMIN_PASSWORD)
-# REEF_AUTH_SECRET=
+REEF_AUTH_MODE=proxy
+REEF_AUTH_USER_HEADER=Remote-User
+# Optional: restrict editing and private fish to specific user(s)
+REEF_AUTH_ALLOWED_USERS=ryan
+# Optional: Sign in / Sign out links shown in Settings
+REEF_AUTH_LOGIN_URL=/login
+# REEF_AUTH_LOGOUT_URL=https://auth.example.com/logout
 ```
 
 Run with Docker Compose:
@@ -42,32 +44,37 @@ Run with Docker Compose:
 docker compose --env-file .env -f deploy/compose.yaml up -d --build
 ```
 
-- Signed-out visitors can view the aquarium, pause/resume motion, and see public fish only. `PUT`/`POST /api/config` return `401 Unauthorized`.
+- Keep the container bound to `127.0.0.1:3004` behind your reverse proxy, and **strip client-supplied `Remote-User` / `Remote-Groups` headers** before running Authelia `forward_auth`.
+- Signed-out visitors (no trusted `Remote-User` header) can view the aquarium, pause/resume motion, and see public fish only. `PUT`/`POST /api/config` return `401 Unauthorized`.
 - Fish checked **Only show when signed in (hide URL from visitors)** (`requiresAuth: true`) are stripped server-side from unauthenticated `GET /api/config` responses (and excluded from the ETag hash) so private URLs and names are never exposed over the network.
-- Signing in once via Settings (`POST /api/auth/login`) sets a stateless HMAC-SHA256 `HttpOnly` cookie (`reef_session`, `SameSite=Lax`, `Secure` on HTTPS / `REEF_PUBLIC_ORIGIN=https://...`) valid for `REEF_AUTH_TTL_DAYS` (default `365`). Sessions survive container restarts; changing `REEF_ADMIN_PASSWORD` invalidates them unless `REEF_AUTH_SECRET` is set.
-- Auth status and logout endpoints: `GET /api/auth/session`, `POST /api/auth/logout`.
+- Configure long-lived sessions (`remember_me_duration` / `expiration`) in Authelia's `configuration.yml`.
+- Auth status endpoint: `GET /api/auth/session`.
 
 ### Option 2: Separate strictly read-only public container
 
-To keep editing strictly on your LAN while exposing a read-only mirror externally:
+To keep editing strictly on your LAN (or behind full Authelia) while exposing a read-only mirror externally:
 
 ```sh
 docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.public.yaml up -d --build
 ```
 
-- `reef-control` runs on `127.0.0.1:${REEF_HOST_PORT:-3004}` (LAN/admin).
-- `reef-public` runs on `${REEF_PUBLIC_BIND:-127.0.0.1}:${REEF_PUBLIC_HOST_PORT:-3005}` with `REEF_READ_ONLY=true` and `reef-config.json` mounted read-only (`:ro`). All writes and logins return `403 Forbidden`, and `requiresAuth: true` fish are always hidden.
+- `reef-control` runs on `127.0.0.1:${REEF_HOST_PORT:-3004}` (LAN/Authelia admin).
+- `reef-public` runs on `${REEF_PUBLIC_BIND:-127.0.0.1}:${REEF_PUBLIC_HOST_PORT:-3005}` with `REEF_READ_ONLY=true` and `reef-config.json` mounted read-only (`:ro`). All writes return `403 Forbidden`, and `requiresAuth: true` fish are always hidden.
 - Point your external reverse proxy or tunnel at `127.0.0.1:3005` (with `REEF_PUBLIC_ORIGIN` set to the public HTTPS URL).
 
 ### Environment variables summary
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `REEF_ADMIN_PASSWORD` | _(empty)_ | Enables built-in sign-in and protects settings/private fish. Empty = open LAN mode. |
-| `REEF_AUTH_SECRET` | _(derived from password)_ | Optional stable HMAC secret for `reef_session` cookies. |
-| `REEF_AUTH_TTL_DAYS` | `365` | Sign-in cookie lifetime in days. |
-| `REEF_READ_ONLY` | `false` | When `true`, disables login and all config writes and hides private fish. |
-| `REEF_PUBLIC_ORIGIN` | `http://localhost:3004` | Exact external origin for write CSRF checks and `Secure` cookie detection. |
+| `REEF_AUTH_MODE` | `none` | Set to `proxy` (or `authelia`) to trust Authelia forward-auth headers. `none` = open LAN mode. |
+| `REEF_AUTH_USER_HEADER` | `Remote-User` | Header containing the authenticated username from Authelia. |
+| `REEF_AUTH_ALLOWED_USERS` | _(empty)_ | Optional comma-separated username allowlist (empty = any signed-in user). |
+| `REEF_AUTH_GROUPS_HEADER` | `Remote-Groups` | Header containing authenticated groups from Authelia. |
+| `REEF_AUTH_ALLOWED_GROUPS` | _(empty)_ | Optional comma-separated group allowlist. |
+| `REEF_AUTH_LOGIN_URL` | `/login` | Link target for the **Sign in** button shown in Settings. |
+| `REEF_AUTH_LOGOUT_URL` | _(empty)_ | Optional link target for the **Sign out** button shown when signed in. |
+| `REEF_READ_ONLY` | `false` | When `true`, disables all config writes and always hides private fish. |
+| `REEF_PUBLIC_ORIGIN` | `http://localhost:3004` | Exact external origin for write CSRF checks. |
 | `REEF_PUBLIC_BIND` | `127.0.0.1` | Host bind address for `deploy/compose.public.yaml`. |
 | `REEF_PUBLIC_HOST_PORT` | `3005` | Host port for `deploy/compose.public.yaml`. |
 

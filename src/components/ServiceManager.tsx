@@ -45,8 +45,6 @@ type ServiceManagerProps = {
   thermometerSensors?: readonly CpuTemperatureSensor[]
   thermometerReading?: CpuTemperatureReading
   authStatus?: AuthStatus
-  onSignIn?: (password: string) => Promise<void>
-  onSignOut?: () => Promise<void>
 }
 
 const blankDraft: ServiceDraft = { name: '', url: 'https://', fishId: REEF_FISH[0].id }
@@ -97,15 +95,10 @@ export function ServiceManager({
   thermometerSensors = [],
   thermometerReading,
   authStatus = DEFAULT_AUTH_STATUS,
-  onSignIn,
-  onSignOut,
 }: ServiceManagerProps) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState<ServiceDraft>(blankDraft)
   const [displayOnly, setDisplayOnly] = useState(false)
-  const [passwordInput, setPasswordInput] = useState('')
-  const [authError, setAuthError] = useState('')
-  const [authBusy, setAuthBusy] = useState(false)
   const [formError, setFormError] = useState('')
   const [notice, setNotice] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
@@ -160,35 +153,6 @@ export function ServiceManager({
     })
     setFormError('')
     focusNameInput()
-  }
-  async function handleSignIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!onSignIn) return
-    setAuthError('')
-    setAuthBusy(true)
-    try {
-      await onSignIn(passwordInput)
-      setPasswordInput('')
-      setNotice('Signed in. You can now edit settings and see private fish.')
-    } catch (error) {
-      setAuthError(error instanceof Error ? error.message : 'Sign-in failed.')
-    } finally {
-      setAuthBusy(false)
-    }
-  }
-  async function handleSignOut() {
-    if (!onSignOut) return
-    setAuthError('')
-    setAuthBusy(true)
-    try {
-      await onSignOut()
-      resetForm()
-      setNotice('Signed out.')
-    } catch (error) {
-      setAuthError(error instanceof Error ? error.message : 'Sign-out failed.')
-    } finally {
-      setAuthBusy(false)
-    }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -312,33 +276,18 @@ export function ServiceManager({
           </div>
         )}
         {authStatus.authEnabled && !authStatus.authenticated && (
-          <form className="auth-panel" onSubmit={(event) => { void handleSignIn(event) }}>
+          <div className="auth-panel auth-panel-signed-in" role="status">
             <div className="auth-panel-copy">
               <strong>Sign in to edit</strong>
-              <span>Visitors can view public fish. Sign in once to manage services and see private fish (stays signed in for {authStatus.ttlDays} days).</span>
+              <span>Visitors can view public fish. Sign in through Authelia to manage services and see private fish.</span>
             </div>
-            <div className="auth-panel-controls">
-              <label className="sr-only" htmlFor="reef-admin-password">Admin password</label>
-              <input
-                id="reef-admin-password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Password"
-                value={passwordInput}
-                onChange={(event) => { setPasswordInput(event.target.value); setAuthError('') }}
-                disabled={authBusy}
-                required
-              />
-              <button className="save-button" type="submit" disabled={authBusy}>{authBusy ? 'Signing in…' : 'Sign in'}</button>
-            </div>
-            {authError && <p className="form-error" role="alert">{authError}</p>}
-          </form>
+            <a className="save-button auth-link-button" href={authStatus.loginUrl || '/login'}>Sign in</a>
+          </div>
         )}
         {authStatus.authEnabled && authStatus.authenticated && (
           <div className="auth-panel auth-panel-signed-in">
-            <span><strong>Signed in</strong> · Private fish and settings editing are unlocked.</span>
-            <button type="button" className="quiet-button" onClick={() => { void handleSignOut() }} disabled={authBusy}>{authBusy ? 'Signing out…' : 'Sign out'}</button>
-            {authError && <p className="form-error" role="alert">{authError}</p>}
+            <span><strong>{authStatus.user ? `Signed in as ${authStatus.user}` : 'Signed in'}</strong> · Private fish and settings editing are unlocked.</span>
+            {authStatus.logoutUrl && <a className="quiet-button auth-link-button" href={authStatus.logoutUrl}>Sign out</a>}
           </div>
         )}
         {loadError && <div className="load-warning" role="alert"><div><strong>Shared settings need attention.</strong><span>{loadError}</span></div><div className="load-actions"><button type="button" onClick={() => { void retryLoad() }} disabled={busy !== null}>{busy === 'retry' ? 'Retrying…' : 'Retry loading'}</button><button type="button" onClick={() => { void restoreExamples() }} disabled={busy !== null || !canEdit}>{busy === 'reset' ? 'Restoring…' : 'Restore examples'}</button></div></div>}

@@ -35,7 +35,7 @@ export const Route = createFileRoute('/')({ component: ReefHome })
 
 function ReefHome() {
   const { services, isLoaded, loadError, retryLoad, addService, updateService, deleteService, importServices, resetServices } = useServices()
-  const { authStatus, signIn, signOut } = useAuth()
+  const { authStatus } = useAuth()
   const [managerOpen, setManagerOpen] = useState(false)
   const [servicesOpen, setServicesOpen] = useState(false)
   const [paused, setPaused] = useState(false)
@@ -85,17 +85,7 @@ function ReefHome() {
     const sync = () => setReducedBySystem(preference.matches)
     sync()
     preference.addEventListener('change', sync)
-    async function handleSignIn(password: string) {
-    await signIn(password)
-    await retryLoad()
-  }
-
-  async function handleSignOut() {
-    await signOut()
-    await retryLoad()
-  }
-
-  return () => preference.removeEventListener('change', sync)
+    return () => preference.removeEventListener('change', sync)
   }, [])
 
   function downloadServices() {
@@ -174,16 +164,6 @@ function ReefHome() {
     writeThermometerSensorId(normalized)
   }
 
-  async function handleSignIn(password: string) {
-    await signIn(password)
-    await retryLoad()
-  }
-
-  async function handleSignOut() {
-    await signOut()
-    await retryLoad()
-  }
-
   return (
     <main className="page-shell">
       <AquariumScene
@@ -237,8 +217,6 @@ function ReefHome() {
         thermometerSensors={thermometerSensors}
         thermometerReading={thermometerReading}
         authStatus={authStatus}
-        onSignIn={handleSignIn}
-        onSignOut={handleSignOut}
       />}
     </main>
   )

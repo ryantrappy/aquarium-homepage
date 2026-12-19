@@ -18,13 +18,19 @@ services:
       - REEF_PUBLIC_ORIGIN=${REEF_PUBLIC_ORIGIN:-}
       # Optional: set path to CPU temperature hwmon sensors if mounted from a Linux host
       - REEF_CPU_HWMON_ROOT=${REEF_CPU_HWMON_ROOT:-}
-      # Optional: set a password to require sign-in before editing settings or viewing private fish
-      - REEF_ADMIN_PASSWORD=${REEF_ADMIN_PASSWORD:-}
-      # Optional: custom HMAC signing secret for session cookies (defaults to deriving from REEF_ADMIN_PASSWORD)
-      - REEF_AUTH_SECRET=${REEF_AUTH_SECRET:-}
-      # Session cookie lifetime in days (default: 365)
-      - REEF_AUTH_TTL_DAYS=${REEF_AUTH_TTL_DAYS:-365}
-      # Optional: set to true to run as a strictly read-only public view (disables sign-in and all writes)
+      # Auth mode: "none" (open LAN), or "proxy" to trust Authelia forward-auth headers from a reverse proxy
+      - REEF_AUTH_MODE=${REEF_AUTH_MODE:-none}
+      # Header containing the signed-in username from Authelia (default: Remote-User)
+      - REEF_AUTH_USER_HEADER=${REEF_AUTH_USER_HEADER:-Remote-User}
+      # Optional comma-separated allowlist of usernames (empty = any signed-in Authelia user)
+      - REEF_AUTH_ALLOWED_USERS=${REEF_AUTH_ALLOWED_USERS:-}
+      # Optional header/allowlist for Authelia groups (default header: Remote-Groups)
+      - REEF_AUTH_GROUPS_HEADER=${REEF_AUTH_GROUPS_HEADER:-Remote-Groups}
+      - REEF_AUTH_ALLOWED_GROUPS=${REEF_AUTH_ALLOWED_GROUPS:-}
+      # Optional Sign in / Sign out link targets shown in Settings when REEF_AUTH_MODE=proxy
+      - REEF_AUTH_LOGIN_URL=${REEF_AUTH_LOGIN_URL:-/login}
+      - REEF_AUTH_LOGOUT_URL=${REEF_AUTH_LOGOUT_URL:-}
+      # Optional: set to true to run as a strictly read-only public view (disables all writes and hides private fish)
       - REEF_READ_ONLY=${REEF_READ_ONLY:-false}
     volumes:
       # Persistent storage for aquarium configuration (services, fish assignments)

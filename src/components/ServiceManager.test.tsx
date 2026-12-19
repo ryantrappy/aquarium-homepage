@@ -442,30 +442,39 @@ describe('ServiceManager unlinked fish labels toggle (AQ-89.1)', () => {
 })
 
 describe('ServiceManager authentication and private fish', () => {
-  it('shows sign-in form and disables editing controls when auth is enabled and signed out', async () => {
-    const onSignIn = vi.fn(async () => undefined)
+  it('shows Authelia sign-in link and disables editing controls when signed out', async () => {
     const view = await renderManager(props({
-      authStatus: { authEnabled: true, readOnly: false, authenticated: false, canEdit: false, ttlDays: 365 },
-      onSignIn,
+      authStatus: { authEnabled: true, readOnly: false, authenticated: false, canEdit: false, loginUrl: '/login' },
     }))
 
     expect(view.textContent).toContain('Sign in to edit')
-    expect(view.textContent).toContain('365 days')
-    expect(view.querySelector<HTMLButtonElement>('button.save-button[type="submit"]')).not.toBeNull()
+    expect(view.textContent).toContain('Authelia')
+    const signInLink = view.querySelector<HTMLAnchorElement>('a.auth-link-button')
+    expect(signInLink?.getAttribute('href')).toBe('/login')
     const addButton = Array.from(view.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Add to the reef'))!
     expect(addButton.disabled).toBe(true)
+  })
 
-    const passwordInput = view.querySelector<HTMLInputElement>('#reef-admin-password')!
-    await act(async () => {
-      changeTextInput(passwordInput, 'top-secret')
-    })
-    await submitForm(view.querySelector<HTMLFormElement>('form.auth-panel')!)
-    expect(onSignIn).toHaveBeenCalledExactlyOnceWith('top-secret')
+  it('shows signed-in username and optional sign-out link when authenticated', async () => {
+    const view = await renderManager(props({
+      authStatus: {
+        authEnabled: true,
+        readOnly: false,
+        authenticated: true,
+        canEdit: true,
+        user: 'ryan',
+        logoutUrl: 'https://auth.example.com/logout',
+      },
+    }))
+
+    expect(view.textContent).toContain('Signed in as ryan')
+    const signOutLink = view.querySelector<HTMLAnchorElement>('a.auth-link-button')
+    expect(signOutLink?.getAttribute('href')).toBe('https://auth.example.com/logout')
   })
 
   it('shows read-only banner and disables editing controls in read-only mode', async () => {
     const view = await renderManager(props({
-      authStatus: { authEnabled: false, readOnly: true, authenticated: false, canEdit: false, ttlDays: 365 },
+      authStatus: { authEnabled: false, readOnly: true, authenticated: false, canEdit: false },
     }))
 
     expect(view.textContent).toContain('Read-only view')
@@ -477,7 +486,7 @@ describe('ServiceManager authentication and private fish', () => {
     const onAdd = vi.fn(async () => undefined)
     const view = await renderManager(props({
       onAdd,
-      authStatus: { authEnabled: true, readOnly: false, authenticated: true, canEdit: true, ttlDays: 365 },
+      authStatus: { authEnabled: true, readOnly: false, authenticated: true, canEdit: true, user: 'ryan' },
     }))
 
     const nameInput = view.querySelector<HTMLInputElement>('input[placeholder="e.g. Home Assistant"]')!
