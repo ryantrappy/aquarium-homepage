@@ -577,4 +577,42 @@ describe('biomechanical fish turning and curvilinear spine bending (AQ-49)', () 
     expect(cruisingCap).toBeGreaterThan(slowCap)
     expect(slowCap).toBeCloseTo(0.25 / 0.4 + 0.65, 6)
   })
+
+  it('clamps negative outside-turn pectoral flare on non-override rigs so turns never tuck the outer fin into the flank', () => {
+    const root = new THREE.Group()
+    const spine: THREE.Object3D[] = []
+    for (let index = 0; index < 6; index++) {
+      const joint = new THREE.Object3D()
+      joint.name = `spine_${index}`
+      if (index > 0) spine[index - 1].add(joint)
+      else root.add(joint)
+      spine.push(joint)
+    }
+    const left = new THREE.Object3D()
+    left.name = 'pectoral_L'
+    const right = new THREE.Object3D()
+    right.name = 'pectoral_R'
+    root.add(left, right)
+    const rig = bindFishTurningRig(root, 'copperband-butterflyfish')
+
+    const leftTurn: FishTurnKinematics = {
+      yawRateRadPerSec: 1.4,
+      smoothedYawRate: 1.4,
+      turnCurvature: 1,
+      turnCurvatureDelayed: 1,
+      turnPhase: 0.5,
+      maneuverStage: 'none',
+      exitStrokeSeconds: 0,
+      speed: 0.6,
+      startleSeconds: 0,
+    }
+    const angles = evaluateSpineTurnAngles(rig.spineJoints.length, leftTurn, rig.archetype)
+    expect(angles.pectoralLeftFlareRad).toBeGreaterThan(0)
+    expect(angles.pectoralRightFlareRad).toBeLessThan(0)
+
+    applyFishTurningRigOverlay(rig, leftTurn)
+    // Inside fin (left) flares outward as a turning brake; outside fin (right) stays un-tucked at its clip pose.
+    expect(left.quaternion.equals(new THREE.Quaternion())).toBe(false)
+    expect(right.quaternion.equals(new THREE.Quaternion())).toBe(true)
+  })
 })

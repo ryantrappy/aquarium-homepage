@@ -208,8 +208,15 @@ export function evaluateLighthillFlexParams(
       : baseAmplitude
   const amplitudeScale =
     gait.gaitMode === 'benthic_percher' ? percherAmplitudeScale(input) : 1
+  const activeFrequencyHz = lighthillFrequencyHz(u, gait)
+  // Blend frequency smoothly with speed across idle/swim boundaries so
+  // gliding into idle or accelerating from rest never creates a 1-frame Hz cliff.
+  const frequencyBlend =
+    input.state === 'idle'
+      ? smoothstep(0.08, 0.55, u)
+      : smoothstep(0, 0.25, u)
   const frequencyHz =
-    input.state === 'idle' ? gait.fMinHz : lighthillFrequencyHz(u, gait)
+    gait.fMinHz + (activeFrequencyHz - gait.fMinHz) * frequencyBlend
   return Object.freeze({
     gaitMode: gait.gaitMode,
     frequencyHz,

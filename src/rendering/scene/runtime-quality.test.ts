@@ -44,26 +44,28 @@ describe('projectedFishLengthPx (AQ-76)', () => {
 
 describe('selectFishLod (AQ-76 AC #1)', () => {
   it('uses the 6.2-13.6 depth band, not generic 10/20/50 distances', () => {
-    expect(selectFishLod(7, 100, 0)).toBe(0)
-    expect(selectFishLod(9.5, 100, 0)).toBe(1)
+    expect(selectFishLod(7, 50, 0)).toBe(0)
+    expect(selectFishLod(11.2, 50, 0)).toBe(1)
     // There is no sprite tier any more: the farthest fish only ever drops
     // to LOD1 (full GLB, half clip rate), never to a flat sprite.
-    expect(selectFishLod(12.5, 100, 0)).toBe(1)
-    expect(selectFishLod(13.6, 100, 1)).toBe(1)
-    // Mid-range depths are the common case for this tank, not "far".
-    expect(selectFishLod(LOD_NEAR_DEPTH_M, 100, 0)).toBe(0)
+    expect(selectFishLod(12.5, 50, 0)).toBe(1)
+    expect(selectFishLod(13.6, 50, 1)).toBe(1)
+    // Mid-range depths stay smooth 60 Hz LOD0 across front and mid-rear water.
+    expect(selectFishLod(LOD_NEAR_DEPTH_M, 50, 0)).toBe(0)
   })
 
   it('does not flicker at the band boundary (hysteresis)', () => {
     const justPastNear = LOD_NEAR_DEPTH_M + LOD_DEPTH_HYSTERESIS_M + 0.01
-    expect(selectFishLod(justPastNear, 100, 0)).toBe(1)
+    expect(selectFishLod(justPastNear, 50, 0)).toBe(1)
     // Same depth coming back from LOD1 does not immediately step back up.
-    expect(selectFishLod(justPastNear, 100, 1)).toBe(1)
-    expect(selectFishLod(LOD_NEAR_DEPTH_M - LOD_DEPTH_HYSTERESIS_M - 0.01, 100, 1)).toBe(0)
+    expect(selectFishLod(justPastNear, 50, 1)).toBe(1)
+    expect(selectFishLod(LOD_NEAR_DEPTH_M - LOD_DEPTH_HYSTERESIS_M - 0.01, 50, 1)).toBe(0)
   })
 
-  it('lets projected screen size override depth', () => {
-    // A big fish at far depth still reads large on screen.
+  it('lets projected screen size override depth so visible mid/large fish keep 60 Hz fins across the tank', () => {
+    // A 0.78-unit Yellow Tang or Copperband at rear depth (~70 px) and a 1.08-unit Blue Tang (~97 px) stay LOD0.
+    expect(selectFishLod(13, projectedFishLengthPx(0.78, 900, 42, 13), 1)).toBe(0)
+    expect(selectFishLod(13, projectedFishLengthPx(1.08, 900, 42, 13), 1)).toBe(0)
     expect(selectFishLod(13, 200, 1)).toBe(0)
     // A tiny fish at far depth only halves its clip rate now — it never
     // becomes a sprite, however small it projects.
@@ -72,11 +74,11 @@ describe('selectFishLod (AQ-76 AC #1)', () => {
   })
 
   it('tightens the near band under the Low-tier bias', () => {
-    expect(selectFishLod(9.5, 100, 0, 0.15)).toBe(1)
-    expect(selectFishLod(9.5, 100, 0, 0)).toBe(1)
-    // 7.5 m is LOD0 at rest but LOD1 when the Low tier tightens the near band to ~7.2 m + hysteresis.
-    expect(selectFishLod(8.2, 100, 0, 0.15)).toBe(1)
-    expect(selectFishLod(8.2, 100, 0, 0)).toBe(0)
+    expect(selectFishLod(11.2, 50, 0, 0.15)).toBe(1)
+    expect(selectFishLod(11.2, 50, 0, 0)).toBe(1)
+    // 9.8 m is LOD0 at rest (near 10.2 + 0.75 = 10.95) but LOD1 when Low tightens near to ~8.67 + 0.75 = 9.42.
+    expect(selectFishLod(9.8, 50, 0, 0.15)).toBe(1)
+    expect(selectFishLod(9.8, 50, 0, 0)).toBe(0)
   })
 })
 
