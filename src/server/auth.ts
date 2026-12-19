@@ -1,18 +1,19 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import type { VersionedConfig } from './shared-config'
 
-export const SESSION_COOKIE_NAME = 'reef_session'
-export const DEFAULT_AUTH_TTL_DAYS = 365
-
-const SESSION_VERSION = 1
-const MAX_TTL_DAYS = 3650
+export const DEFAULT_USER_HEADER = 'Remote-User'
+export const DEFAULT_GROUPS_HEADER = 'Remote-Groups'
+export const DEFAULT_LOGIN_URL = '/login'
 
 export type AuthEnv = {
-  REEF_ADMIN_PASSWORD?: string
-  REEF_AUTH_SECRET?: string
-  REEF_AUTH_TTL_DAYS?: string
+  REEF_AUTH_MODE?: string
+  REEF_AUTH_USER_HEADER?: string
+  REEF_AUTH_ALLOWED_USERS?: string
+  REEF_AUTH_GROUPS_HEADER?: string
+  REEF_AUTH_ALLOWED_GROUPS?: string
+  REEF_AUTH_LOGIN_URL?: string
+  REEF_AUTH_LOGOUT_URL?: string
   REEF_READ_ONLY?: string
-  REEF_PUBLIC_ORIGIN?: string
 }
 
 export type AuthStatus = {
@@ -20,13 +21,9 @@ export type AuthStatus = {
   readOnly: boolean
   authenticated: boolean
   canEdit: boolean
-  ttlDays: number
-}
-
-type SessionPayload = {
-  v: number
-  iat: number
-  exp: number
+  user?: string
+  loginUrl?: string
+  logoutUrl?: string
 }
 
 function getEnv(env?: AuthEnv): AuthEnv {
@@ -38,166 +35,68 @@ export function isReadOnlyMode(env?: AuthEnv): boolean {
   return value === 'true' || value === '1' || value === 'yes'
 }
 
-export function getAdminPassword(env?: AuthEnv): string | undefined {
-  const value = getEnv(env).REEF_ADMIN_PASSWORD
-  return value && value.length > 0 ? value : undefined
+export function isProxyAuthEnabled(env?: AuthEnv): boolean {
+  const value = getEnv(env).REEF_AUTH_MODE?.trim().toLowerCase()
+  return value === 'proxy' || value === 'authelia'
 }
 
-export function getAuthTtlDays(env?: AuthEnv): number {
-  const raw = getEnv(env).REEF_AUTH_TTL_DAYS?.trim()
-  if (!raw) return DEFAULT_AUTH_TTL_DAYS
-  const parsed = Number(raw)
-  if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_AUTH_TTL_DAYS
-  return Math.min(Math.floor(parsed), MAX_TTL_DAYS)
+function parseList(raw: string | undefined): string[] {
+  if (!raw) return []
+  return raw
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry.length > 0)
 }
 
-function getSigningKey(env?: AuthEnv): Buffer | undefined {
+function readAuthenticatedUser(request: Request, env?: AuthEnv): string | undefined {
   const resolved = getEnv(env)
-  const explicitSecret = resolved.REEF_AUTH_SECRET?.trim()
-  if (explicitSecret) {
-    return createHash('sha256').update(`aquarium-session-secret:${explicitSecret}`).digest()
+  const userHeader = resolved.REEF_AUTH_USER_HEADER?.trim() || DEFAULT_USER_HEADER
+  const rawUser = request.headers.get(userHeader)?.trim()
+  if (!rawUser) return undefined
+
+  const allowedUsers = parseList(resolved.REEF_AUTH_ALLOWED_USERS)
+  if (allowedUsers.length > 0 && !allowedUsers.includes(rawUser.toLowerCase())) {
+    return undefined
   }
-  const password = getAdminPassword(resolved)
-  if (!password) return undefined
-  return createHash('sha256').update(`aquarium-session-from-password:${password}`).digest()
-}
 
-export function verifyPassword(submitted: string, env?: AuthEnv): boolean {
-  const configured = getAdminPassword(env)
-  if (!configured || typeof submitted !== 'string' || submitted.length === 0) return false
-  const submittedHash = createHash('sha256').update(submitted).digest()
-  const configuredHash = createHash('sha256').update(configured).digest()
-  return timingSafeEqual(submittedHash, configuredHash)
-}
-
-export function createSessionToken(nowSeconds = Math.floor(Date.now() / 1000), env?: AuthEnv): { token: string; maxAge: number; expiresAt: number } {
-  const key = getSigningKey(env)
-  if (!key) {
-    throw new Error('Authentication is not configured. Set REEF_ADMIN_PASSWORD before creating sessions.')
-  }
-  const maxAge = getAuthTtlDays(env) * 86400
-  const expiresAt = nowSeconds + maxAge
-  const payload: SessionPayload = {
-    v: SESSION_VERSION,
-    iat: nowSeconds,
-    exp: expiresAt,
-  }
-  const encodedPayload = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')
-  const signature = createHmac('sha256', key).update(encodedPayload).digest('base64url')
-  return {
-    token: `${encodedPayload}.${signature}`,
-    maxAge,
-    expiresAt,
-  }
-}
-
-export function verifySessionToken(token: string | undefined, nowSeconds = Math.floor(Date.now() / 1000), env?: AuthEnv): boolean {
-  if (!token) return false
-  const key = getSigningKey(env)
-  if (!key) return false
-
-  const parts = token.split('.')
-  if (parts.length !== 2) return false
-  const [encodedPayload, providedSignature] = parts
-  if (!encodedPayload || !providedSignature) return false
-
-  const expectedSignature = createHmac('sha256', key).update(encodedPayload).digest()
-  let providedBuffer: Buffer
-  try {
-    providedBuffer = Buffer.from(providedSignature, 'base64url')
-  } catch {
-    return false
-  }
-  if (providedBuffer.length !== expectedSignature.length) return false
-  if (!timingSafeEqual(providedBuffer, expectedSignature)) return false
-
-  let payload: unknown
-  try {
-    payload = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8'))
-  } catch {
-    return false
-  }
-  if (!payload || typeof payload !== 'object') return false
-  const record = payload as Partial<SessionPayload>
-  if (record.v !== SESSION_VERSION) return false
-  if (typeof record.exp !== 'number' || !Number.isFinite(record.exp)) return false
-  if (typeof record.iat !== 'number' || !Number.isFinite(record.iat)) return false
-  if (record.exp <= nowSeconds) return false
-  return true
-}
-
-export function readCookie(request: Request, name = SESSION_COOKIE_NAME): string | undefined {
-  const header = request.headers.get('Cookie')
-  if (!header) return undefined
-  for (const part of header.split(';')) {
-    const index = part.indexOf('=')
-    if (index === -1) continue
-    const key = part.slice(0, index).trim()
-    if (key === name) {
-      return decodeURIComponent(part.slice(index + 1).trim())
+  const allowedGroups = parseList(resolved.REEF_AUTH_ALLOWED_GROUPS)
+  if (allowedGroups.length > 0) {
+    const groupsHeader = resolved.REEF_AUTH_GROUPS_HEADER?.trim() || DEFAULT_GROUPS_HEADER
+    const userGroups = parseList(request.headers.get(groupsHeader) ?? undefined)
+    if (!userGroups.some((group) => allowedGroups.includes(group))) {
+      return undefined
     }
   }
-  return undefined
+
+  return rawUser
 }
 
-export function isSecureRequest(request: Request, env?: AuthEnv): boolean {
-  const publicOrigin = getEnv(env).REEF_PUBLIC_ORIGIN?.trim()
-  if (publicOrigin) {
-    try {
-      return new URL(publicOrigin).protocol === 'https:'
-    } catch {
-      // Fall through to request URL inspection
-    }
-  }
-  const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase()
-  if (forwardedProto === 'https') return true
-  try {
-    return new URL(request.url).protocol === 'https:'
-  } catch {
-    return false
-  }
-}
-
-export function buildSessionCookie(request: Request, token: string, maxAge: number, env?: AuthEnv): string {
-  const parts = [
-    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
-    'Path=/',
-    'HttpOnly',
-    'SameSite=Lax',
-    `Max-Age=${maxAge}`,
-  ]
-  if (isSecureRequest(request, env)) parts.push('Secure')
-  return parts.join('; ')
-}
-
-export function buildClearSessionCookie(request: Request, env?: AuthEnv): string {
-  const parts = [
-    `${SESSION_COOKIE_NAME}=`,
-    'Path=/',
-    'HttpOnly',
-    'SameSite=Lax',
-    'Max-Age=0',
-  ]
-  if (isSecureRequest(request, env)) parts.push('Secure')
-  return parts.join('; ')
-}
-
-export function getAuthStatus(request: Request, env?: AuthEnv, nowSeconds = Math.floor(Date.now() / 1000)): AuthStatus {
-  const readOnly = isReadOnlyMode(env)
-  const passwordConfigured = Boolean(getAdminPassword(env))
-  const authEnabled = passwordConfigured && !readOnly
-  const ttlDays = getAuthTtlDays(env)
-
+export function getAuthStatus(request: Request, env?: AuthEnv): AuthStatus {
+  const resolved = getEnv(env)
+  const readOnly = isReadOnlyMode(resolved)
   if (readOnly) {
-    return { authEnabled: false, readOnly: true, authenticated: false, canEdit: false, ttlDays }
-  }
-  if (!authEnabled) {
-    return { authEnabled: false, readOnly: false, authenticated: false, canEdit: true, ttlDays }
+    return { authEnabled: false, readOnly: true, authenticated: false, canEdit: false }
   }
 
-  const token = readCookie(request)
-  const authenticated = verifySessionToken(token, nowSeconds, env)
-  return { authEnabled: true, readOnly: false, authenticated, canEdit: authenticated, ttlDays }
+  const authEnabled = isProxyAuthEnabled(resolved)
+  if (!authEnabled) {
+    return { authEnabled: false, readOnly: false, authenticated: false, canEdit: true }
+  }
+
+  const user = readAuthenticatedUser(request, resolved)
+  const authenticated = Boolean(user)
+  const loginUrl = resolved.REEF_AUTH_LOGIN_URL?.trim() || DEFAULT_LOGIN_URL
+  const logoutUrl = resolved.REEF_AUTH_LOGOUT_URL?.trim() || undefined
+
+  return {
+    authEnabled: true,
+    readOnly: false,
+    authenticated,
+    canEdit: authenticated,
+    ...(user ? { user } : {}),
+    loginUrl,
+    ...(logoutUrl ? { logoutUrl } : {}),
+  }
 }
 
 export function filterVisibleConfig(versioned: VersionedConfig, includePrivate: boolean): VersionedConfig {

@@ -1,103 +1,115 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildClearSessionCookie,
-  buildSessionCookie,
-  createSessionToken,
-  DEFAULT_AUTH_TTL_DAYS,
+  DEFAULT_LOGIN_URL,
   filterVisibleConfig,
   getAuthStatus,
-  getAuthTtlDays,
+  isProxyAuthEnabled,
   isReadOnlyMode,
-  isSecureRequest,
-  SESSION_COOKIE_NAME,
-  verifyPassword,
-  verifySessionToken,
 } from './auth'
 import type { VersionedConfig } from './shared-config'
 
-describe('server auth helpers', () => {
-  it('defaults to open mode when neither password nor read-only is set', () => {
+describe('server Authelia proxy auth helpers', () => {
+  it('defaults to open mode when REEF_AUTH_MODE is unset and read-only is disabled', () => {
     const request = new Request('http://localhost:3000/api/config')
+    expect(isProxyAuthEnabled({})).toBe(false)
     expect(getAuthStatus(request, {})).toEqual({
       authEnabled: false,
       readOnly: false,
       authenticated: false,
       canEdit: true,
-      ttlDays: DEFAULT_AUTH_TTL_DAYS,
     })
   })
 
-  it('enforces read-only mode even when a password is configured', () => {
-    const env = { REEF_READ_ONLY: 'true', REEF_ADMIN_PASSWORD: 'secret' }
-    const { token } = createSessionToken(1000, env)
+  it('enforces read-only mode even when Authelia headers are present', () => {
+    const env = { REEF_READ_ONLY: 'true', REEF_AUTH_MODE: 'proxy' }
     const request = new Request('http://localhost:3000/api/config', {
-      headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}` },
+      headers: { 'Remote-User': 'ryan' },
     })
 
     expect(isReadOnlyMode(env)).toBe(true)
-    expect(getAuthStatus(request, env, 1000)).toEqual({
+    expect(getAuthStatus(request, env)).toEqual({
       authEnabled: false,
       readOnly: true,
       authenticated: false,
       canEdit: false,
-      ttlDays: DEFAULT_AUTH_TTL_DAYS,
     })
   })
 
-  it('verifies passwords in constant time without matching wrong or empty values', () => {
-    const env = { REEF_ADMIN_PASSWORD: 'correct-horse-battery-staple' }
-    expect(verifyPassword('correct-horse-battery-staple', env)).toBe(true)
-    expect(verifyPassword('wrong-password', env)).toBe(false)
-    expect(verifyPassword('', env)).toBe(false)
-    expect(verifyPassword('correct-horse-battery-staple', {})).toBe(false)
-  })
-
-  it('creates and verifies long-lived stateless HMAC session tokens', () => {
-    const env = { REEF_ADMIN_PASSWORD: 'reef-pass', REEF_AUTH_TTL_DAYS: '180' }
-    const now = 1_700_000_000
-    const { token, maxAge, expiresAt } = createSessionToken(now, env)
-
-    expect(getAuthTtlDays(env)).toBe(180)
-    expect(maxAge).toBe(180 * 86400)
-    expect(expiresAt).toBe(now + maxAge)
-    expect(verifySessionToken(token, now, env)).toBe(true)
-    expect(verifySessionToken(token, expiresAt - 1, env)).toBe(true)
-    expect(verifySessionToken(token, expiresAt, env)).toBe(false)
-    expect(verifySessionToken(`${token}x`, now, env)).toBe(false)
-    // Changing password invalidates old tokens when no separate REEF_AUTH_SECRET is set.
-    expect(verifySessionToken(token, now, { REEF_ADMIN_PASSWORD: 'new-pass' })).toBe(false)
-  })
-
-  it('keeps tokens valid across password changes when REEF_AUTH_SECRET is set separately', () => {
-    const now = 1_700_000_000
-    const { token } = createSessionToken(now, { REEF_ADMIN_PASSWORD: 'old', REEF_AUTH_SECRET: 'stable-secret' })
-    expect(verifySessionToken(token, now, { REEF_ADMIN_PASSWORD: 'new', REEF_AUTH_SECRET: 'stable-secret' })).toBe(true)
-    expect(verifySessionToken(token, now, { REEF_ADMIN_PASSWORD: 'new', REEF_AUTH_SECRET: 'other-secret' })).toBe(false)
-  })
-
-  it('builds HttpOnly SameSite=Lax cookies and adds Secure on HTTPS origins', () => {
-    const httpReq = new Request('http://localhost:3000/api/auth/login')
-    const httpsReq = new Request('https://aquarium.example.com/api/auth/login')
-    const proxiedReq = new Request('http://reef-control:3000/api/auth/login', {
-      headers: { 'x-forwarded-proto': 'https' },
+  it('rejects unauthenticated requests in proxy mode and accepts valid Remote-User headers', () => {
+    const env = {
+      REEF_AUTH_MODE: 'proxy',
+      REEF_AUTH_LOGOUT_URL: 'https://auth.example.com/logout',
+    }
+    const anonRequest = new Request('https://aquarium.example.com/api/config')
+    expect(getAuthStatus(anonRequest, env)).toEqual({
+      authEnabled: true,
+      readOnly: false,
+      authenticated: false,
+      canEdit: false,
+      loginUrl: DEFAULT_LOGIN_URL,
+      logoutUrl: 'https://auth.example.com/logout',
     })
 
-    expect(isSecureRequest(httpReq, {})).toBe(false)
-    expect(isSecureRequest(httpsReq, {})).toBe(true)
-    expect(isSecureRequest(proxiedReq, {})).toBe(true)
-    expect(isSecureRequest(httpReq, { REEF_PUBLIC_ORIGIN: 'https://aquarium.example.com' })).toBe(true)
+    const authedRequest = new Request('https://aquarium.example.com/api/config', {
+      headers: { 'Remote-User': 'ryan' },
+    })
+    expect(getAuthStatus(authedRequest, env)).toEqual({
+      authEnabled: true,
+      readOnly: false,
+      authenticated: true,
+      canEdit: true,
+      user: 'ryan',
+      loginUrl: DEFAULT_LOGIN_URL,
+      logoutUrl: 'https://auth.example.com/logout',
+    })
+  })
 
-    const setCookie = buildSessionCookie(httpsReq, 'abc.def', 86400, {})
-    expect(setCookie).toContain('reef_session=abc.def')
-    expect(setCookie).toContain('HttpOnly')
-    expect(setCookie).toContain('SameSite=Lax')
-    expect(setCookie).toContain('Max-Age=86400')
-    expect(setCookie).toContain('Secure')
+  it('enforces REEF_AUTH_ALLOWED_USERS and REEF_AUTH_ALLOWED_GROUPS when configured', () => {
+    const env = {
+      REEF_AUTH_MODE: 'authelia',
+      REEF_AUTH_ALLOWED_USERS: 'Ryan, Alex',
+      REEF_AUTH_ALLOWED_GROUPS: 'admins, homelab',
+      REEF_AUTH_LOGIN_URL: 'https://auth.example.com/?rd=https://aquarium.example.com',
+    }
 
-    const clearCookie = buildClearSessionCookie(httpsReq, {})
-    expect(clearCookie).toContain('reef_session=')
-    expect(clearCookie).toContain('Max-Age=0')
-    expect(clearCookie).toContain('Secure')
+    const wrongUser = new Request('https://aquarium.example.com/api/config', {
+      headers: { 'Remote-User': 'guest', 'Remote-Groups': 'admins' },
+    })
+    expect(getAuthStatus(wrongUser, env).canEdit).toBe(false)
+
+    const wrongGroup = new Request('https://aquarium.example.com/api/config', {
+      headers: { 'Remote-User': 'ryan', 'Remote-Groups': 'viewers' },
+    })
+    expect(getAuthStatus(wrongGroup, env).canEdit).toBe(false)
+
+    const allowed = new Request('https://aquarium.example.com/api/config', {
+      headers: { 'Remote-User': 'ryan', 'Remote-Groups': 'users, homelab' },
+    })
+    expect(getAuthStatus(allowed, env)).toEqual({
+      authEnabled: true,
+      readOnly: false,
+      authenticated: true,
+      canEdit: true,
+      user: 'ryan',
+      loginUrl: 'https://auth.example.com/?rd=https://aquarium.example.com',
+    })
+  })
+
+  it('supports custom user and group header names', () => {
+    const env = {
+      REEF_AUTH_MODE: 'proxy',
+      REEF_AUTH_USER_HEADER: 'X-Auth-User',
+      REEF_AUTH_GROUPS_HEADER: 'X-Auth-Groups',
+      REEF_AUTH_ALLOWED_GROUPS: 'reef-owners',
+    }
+    const request = new Request('https://aquarium.example.com/api/config', {
+      headers: { 'X-Auth-User': 'ryan', 'X-Auth-Groups': 'reef-owners' },
+    })
+    expect(getAuthStatus(request, env)).toMatchObject({
+      authenticated: true,
+      canEdit: true,
+      user: 'ryan',
+    })
   })
 
   it('filters private services and recomputes revision when viewer is not authorized', () => {

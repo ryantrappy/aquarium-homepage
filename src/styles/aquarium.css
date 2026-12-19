@@ -111,13 +111,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .auth-panel { display: grid; gap: 10px; margin: 0 0 15px; padding: 12px 13px; border: 1px solid rgba(151,206,177,.28); border-radius: 8px; background: rgba(16,47,53,.72); color: #dcebe1; font-size: 11px; }
 .auth-panel strong { color: #eef8f1; font-size: 12px; }
 .auth-panel-copy { display: grid; gap: 3px; line-height: 1.4; color: #a7c7c0; }
-.auth-panel-controls { display: flex; gap: 8px; align-items: center; }
-.auth-panel-controls input { flex: 1; min-width: 0; height: 40px; padding: 0 10px; border: 1px solid rgba(199,231,208,.2); border-radius: 6px; color: #eaf4ed; background: #0c262b; font-size: 12px; }
-.auth-panel-controls .save-button { min-height: 40px; flex: 0 0 auto; }
 .auth-panel-signed-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.auth-panel-signed-in .auth-panel-copy { flex: 1 1 240px; }
+.auth-link-button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; white-space: nowrap; flex: 0 0 auto; }
 .auth-panel-signed-in .quiet-button { min-height: 36px; }
 .auth-panel-readonly { border-color: rgba(158,196,188,.3); color: #a7c7c0; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .private-badge { color: #f6c98e !important; border: 1px solid rgba(246,201,142,.38); border-radius: 4px; padding: 1px 5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .manager-list { max-height: 240px; overflow-y: auto; border-top: 1px solid var(--line); }
 .managed-service { position: relative; min-height: 66px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); }

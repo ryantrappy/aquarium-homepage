@@ -1,15 +1,21 @@
-# External Sharing & Built-in Authentication
+# External Sharing & Authelia Authentication
 
-This homepage supports sharing outside your home network without external auth providers (no OAuth, Authelia, or Authentik required).
+This homepage supports sharing outside your home network using **Authelia** forward authentication through your reverse proxy (e.g. Caddy), with no built-in password file or login page to maintain in the app.
 
-## Option 1: Single container with long-lived sign-in (Recommended)
+## Option 1: Single container with Authelia `forward_auth` (Recommended)
 
-Set `REEF_ADMIN_PASSWORD` in your `.env` (or container environment):
+Set these variables in `.env` (or your container environment):
 
 ```env
 REEF_PUBLIC_ORIGIN=https://aquarium.example.com
-REEF_ADMIN_PASSWORD=replace-with-a-strong-passphrase
-REEF_AUTH_TTL_DAYS=365
+REEF_AUTH_MODE=proxy
+REEF_AUTH_USER_HEADER=Remote-User
+# Optional: restrict editing/private fish to specific Authelia user(s)
+REEF_AUTH_ALLOWED_USERS=ryan
+# Optional: link shown in Settings (defaults to /login)
+REEF_AUTH_LOGIN_URL=/login
+# Optional: Sign out link shown when authenticated
+# REEF_AUTH_LOGOUT_URL=https://auth.example.com/logout
 ```
 
 Start with Docker Compose:
@@ -18,23 +24,66 @@ Start with Docker Compose:
 docker compose --env-file .env -f deploy/compose.yaml up -d --build
 ```
 
-How it works:
+### How it works
+
 - **Public visitors (signed out)**: Can watch the aquarium, pause/resume motion, open **Services** for public fish, and adjust browser-local preferences (thermometer placement, labels, FPS counter). All configuration write requests (`PUT`/`POST /api/config`) return `401 Unauthorized`.
 - **Private fish (`requiresAuth`)**: In Settings, check **Only show when signed in (hide URL from visitors)** on any fish/service. Unauthenticated `GET /api/config` responses filter those entries out on the server so private URLs and names never leave the server (and are excluded from the ETag hash).
-- **Signing in once**: Open Settings, enter your password, and click **Sign in**. The server issues a stateless HMAC-SHA256 `HttpOnly` cookie valid for `REEF_AUTH_TTL_DAYS` (default `365` days, with `Secure` enabled automatically on HTTPS / `REEF_PUBLIC_ORIGIN=https://...`). Sessions survive container restarts. Changing `REEF_ADMIN_PASSWORD` invalidates existing cookies unless you set a separate `REEF_AUTH_SECRET`.
+- **Signed-in user (Authelia)**: When your reverse proxy passes `Remote-User` (and optionally `Remote-Groups`) after verifying the user's Authelia session, Settings unlocks editing and `GET /api/config` returns private fish.
+- **Long-lived sessions**: Configure `expiration` / `remember_me_duration` in your Authelia `configuration.yml` (for example `remember_me_duration: 1y`).
 
-## Option 2: Strictly read-only public container
+### Example Caddy + Authelia snippet
 
-If you want your external reverse proxy or tunnel to never accept sign-ins or writes at all, add `deploy/compose.public.yaml`:
+> **Security requirement**: Keep the app container bound to `127.0.0.1:3004` (never expose port `3000` publicly), and **strip incoming `Remote-User` / `Remote-Groups` headers** from clients before invoking Authelia so nobody can spoof them.
+
+```caddyfile
+@aquarium host aquarium.example.com
+handle @aquarium {
+    # Always strip client-supplied identity headers first.
+    request_header -Remote-User
+    request_header -Remote-Groups
+    request_header -Remote-Email
+    request_header -Remote-Name
+
+    # Clicking "Sign in" in Settings visits /login, which forces Authelia auth and redirects back.
+    handle /login {
+        forward_auth authelia:9091 {
+            uri /api/authz/forward-auth
+            copy_headers Remote-User Remote-Groups
+        }
+        redir / 302
+    }
+
+    # For all other requests:
+    # Option A: Let Caddy enforce Authelia on /api/config writes (GET / and GET /api/config stay public).
+    @writes method PUT POST PATCH DELETE
+    handle @writes {
+        forward_auth authelia:9091 {
+            uri /api/authz/forward-auth
+            copy_headers Remote-User Remote-Groups
+        }
+        reverse_proxy 127.0.0.1:3004
+    }
+
+    # Note: To also pass Remote-User on GET /api/config when a user already has an Authelia cookie
+    # (so private fish show up for signed-in users without forcing login for anonymous visitors),
+    # use Authelia's non-redirecting authz check OR protect a dedicated path/subdomain with Authelia
+    # while keeping the public hostname on deploy/compose.public.yaml (Option 2).
+    reverse_proxy 127.0.0.1:3004
+}
+```
+
+## Option 2: Separate strictly read-only public container
+
+If you want your external hostname to never accept writes or expose private fish at all, add `deploy/compose.public.yaml`:
 
 ```bash
 docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.public.yaml up -d --build
 ```
 
-- `reef-control` stays on your LAN/local port (`REEF_HOST_PORT`, default `3004`).
-- `reef-public` mounts `reef-config.json` read-only (`:ro`), sets `REEF_READ_ONLY=true`, disables sign-in and all write endpoints (`403 Forbidden`), and always strips fish marked **Only show when signed in**.
-- Point your public reverse proxy (e.g., Caddy) or tunnel (e.g., Cloudflare Tunnel) to `127.0.0.1:3005`.
+- `reef-control` stays on your LAN/local port (`REEF_HOST_PORT`, default `3004`) — protect this route with full Authelia `forward_auth` or LAN-only IP rules.
+- `reef-public` mounts `reef-config.json` read-only (`:ro`), sets `REEF_READ_ONLY=true`, disables all write endpoints (`403 Forbidden`), and always strips fish marked **Only show when signed in**.
+- Point your public reverse proxy or tunnel to `127.0.0.1:3005`.
 
 ## Local development
 
-When neither `REEF_ADMIN_PASSWORD` nor `REEF_READ_ONLY` is set, the app behaves exactly as before: no sign-in prompt and open editing on your local network.
+When `REEF_AUTH_MODE` is unset/`none` and `REEF_READ_ONLY` is `false`, the app behaves exactly as before: no sign-in prompt and open editing on your local network.

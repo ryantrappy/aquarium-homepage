@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createSessionToken, SESSION_COOKIE_NAME } from '../../server/auth'
 import { authorizeConfigWrite, createConfigAnyHandler, Route, validateWriteOrigin } from './config'
 
 afterEach(() => vi.unstubAllEnvs())
@@ -89,27 +88,25 @@ describe('config write authorization guard', () => {
     expect(authorizeConfigWrite(new Request('https://reef.example/api/config', { method: 'PUT' }))).toBeUndefined()
   })
 
-  it('rejects unauthenticated writes with 401 and accepts valid session cookies when auth is enabled', async () => {
-    vi.stubEnv('REEF_ADMIN_PASSWORD', 'my-secret')
+  it('rejects unauthenticated writes with 401 and accepts trusted Remote-User headers in proxy auth mode', async () => {
+    vi.stubEnv('REEF_AUTH_MODE', 'proxy')
     const unauth = authorizeConfigWrite(new Request('https://reef.example/api/config', { method: 'PUT' }))
     expect(unauth?.status).toBe(401)
     await expect(unauth?.json()).resolves.toEqual({ error: 'Sign in required to change aquarium settings.' })
 
-    const { token } = createSessionToken()
     const authed = authorizeConfigWrite(new Request('https://reef.example/api/config', {
       method: 'PUT',
-      headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}` },
+      headers: { 'Remote-User': 'ryan' },
     }))
     expect(authed).toBeUndefined()
   })
 
-  it('rejects all writes with 403 in read-only mode even with a valid session cookie', async () => {
-    vi.stubEnv('REEF_ADMIN_PASSWORD', 'my-secret')
+  it('rejects all writes with 403 in read-only mode even with a Remote-User header', async () => {
+    vi.stubEnv('REEF_AUTH_MODE', 'proxy')
     vi.stubEnv('REEF_READ_ONLY', 'true')
-    const { token } = createSessionToken()
     const blocked = authorizeConfigWrite(new Request('https://reef.example/api/config', {
       method: 'PUT',
-      headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}` },
+      headers: { 'Remote-User': 'ryan' },
     }))
     expect(blocked?.status).toBe(403)
     await expect(blocked?.json()).resolves.toMatchObject({ error: expect.stringMatching(/read-only/i) })
