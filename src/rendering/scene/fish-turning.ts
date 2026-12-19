@@ -190,13 +190,15 @@ export function resolveTurnManeuverStage(
 /**
  * Computes the biomechanical speed multiplier during a heading change:
  * - `brake-pivot` (`|delta| >= 115°`): decelerates into the pivot while conserving smooth cosine transition.
- * - `exit-stroke`: applies a propulsive tail burst (`1.16×` cruise) accelerating out of the apex.
+ * - `exit-stroke`: smoothly ramps from the `115°` pivot floor up to a propulsive tail burst (`1.16×` cruise)
+ *   as the fish swings past `65°` out of the turn apex, eliminating an instantaneous speed step at `115°`.
  * - Normal cruise (`none`): high-floor cosine modulation (`0.82..1.0`) so routine turns glide through arcs.
  */
 export function evaluateTurnSpeedFactor(
   headingDeltaRad: number,
   startleSeconds = 0,
   maneuverStage: TurnManeuverStage = 'none',
+  smoothExitTransition = true,
 ): number {
   const absDelta = Math.min(Math.PI, Math.abs(headingDeltaRad))
   const raisedCosine = 0.5 + 0.5 * Math.cos(absDelta)
@@ -204,7 +206,15 @@ export function evaluateTurnSpeedFactor(
     return 0.78 + 0.22 * raisedCosine
   }
   if (maneuverStage === 'exit-stroke') {
-    return 1.16
+    const rampEndRad = (65 * Math.PI) / 180
+    if (!smoothExitTransition || absDelta <= rampEndRad) {
+      return 1.16
+    }
+    const pivotAtThreshold = 0.38 + 0.52 * Math.pow(0.5 + 0.5 * Math.cos(SHARP_TURN_THRESHOLD_RAD), 0.75)
+    const span = Math.max(1e-6, SHARP_TURN_THRESHOLD_RAD - rampEndRad)
+    const alignT = clamp((SHARP_TURN_THRESHOLD_RAD - absDelta) / span, 0, 1)
+    const smoothAlign = alignT * alignT * (3 - 2 * alignT)
+    return pivotAtThreshold + (1.16 - pivotAtThreshold) * smoothAlign
   }
   if (maneuverStage === 'brake-pivot' || absDelta >= SHARP_TURN_THRESHOLD_RAD) {
     return 0.38 + 0.52 * Math.pow(raisedCosine, 0.75)

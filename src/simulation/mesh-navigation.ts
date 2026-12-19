@@ -393,6 +393,38 @@ export function findMeshRoute(input: MeshNavigationInput): MeshNavigationResult 
     if (parent === undefined) return unavailable('route-parent-chain-incomplete', report())
     indices.unshift(parent)
   }
-  const path = indices.map((index) => ({ ...points.get(index)! }))
-  return { status: 'route', path, length: distances.get(routeNode)!, resolutionM: spacingM, work: report() }
+  // Safe line-of-sight string-pulling: collapse staircase lattice detours into
+  // the sparsest sequence of oracle-verified clear capsule segments without ever
+  // exceeding the caller's work budget or invalidating the verified A* path.
+  let finalIndices = indices
+  if (indices.length > 2) {
+    const pruned: number[] = [indices[0]]
+    let anchor = 0
+    while (anchor < indices.length - 1) {
+      let next = anchor + 1
+      for (let probe = indices.length - 1; probe > anchor + 1; probe--) {
+        if (requestWorkLimit || queryError
+          || work.collisionQueries >= budget.maxCollisionQueries
+          || work.nodeVisits >= budget.maxNodeVisits
+          || work.triangleTests >= budget.maxTriangleTests) {
+          break
+        }
+        const a = points.get(indices[anchor])!
+        const b = points.get(indices[probe])!
+        const mid = { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5, z: (a.z + b.z) * 0.5 }
+        if (!insideSafeWater(mid)) continue
+        if (edgeClear(indices[anchor], indices[probe])) {
+          next = probe
+          break
+        }
+      }
+      pruned.push(indices[next])
+      anchor = next
+    }
+    finalIndices = pruned
+  }
+  const path = finalIndices.map((index) => ({ ...points.get(index)! }))
+  let pathLength = 0
+  for (let i = 1; i < path.length; i++) pathLength += distance(path[i - 1], path[i])
+  return { status: 'route', path, length: pathLength, resolutionM: spacingM, work: report() }
 }

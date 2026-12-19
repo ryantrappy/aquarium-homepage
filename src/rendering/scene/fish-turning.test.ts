@@ -578,6 +578,17 @@ describe('biomechanical fish turning and curvilinear spine bending (AQ-49)', () 
     expect(slowCap).toBeCloseTo(0.25 / 0.4 + 0.65, 6)
   })
 
+  it('smoothly ramps exit-stroke speed across the 115-degree threshold instead of jumping +103% in one step', () => {
+    const justAbove = evaluateTurnSpeedFactor(SHARP_TURN_THRESHOLD_RAD + 0.005, 0, 'brake-pivot')
+    const justBelow = evaluateTurnSpeedFactor(SHARP_TURN_THRESHOLD_RAD - 0.005, 0, 'exit-stroke')
+    const midRamp = evaluateTurnSpeedFactor((90 * Math.PI) / 180, 0, 'exit-stroke')
+    const aligned = evaluateTurnSpeedFactor((60 * Math.PI) / 180, 0, 'exit-stroke')
+    expect(Math.abs(justBelow - justAbove)).toBeLessThan(0.03)
+    expect(midRamp).toBeGreaterThan(justBelow)
+    expect(midRamp).toBeLessThan(aligned)
+    expect(aligned).toBeCloseTo(1.16, 6)
+  })
+
   it('clamps negative outside-turn pectoral flare on non-override rigs so turns never tuck the outer fin into the flank', () => {
     const root = new THREE.Group()
     const spine: THREE.Object3D[] = []
