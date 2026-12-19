@@ -600,3 +600,42 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .reservoir-water { position: absolute; inset: auto 0 0; background: linear-gradient(#83dae5cf,#2a899dcc); }
 .disk-reservoir[data-status="stale"] .reservoir-water { filter: saturate(.3); }
 .reservoir-plate { display: grid; width: fit-content; max-width: 100%; padding: 3px 6px; border: 1px solid #60767b; border-radius: 3px; background: #203033ed; overflow-wrap: anywhere; }
+
+/* Flagtail grouper predation & 410 Easter egg (AQ-151) */
+.predation-settings { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid rgba(154, 212, 224, .16); }
+.predation-settings h3 { margin: 0; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: #b9e4ee; }
+.predation-setting { display: inline-flex; align-items: center; gap: 9px; font-size: 13px; color: #eef9fc; cursor: pointer; }
+.predation-settings p { margin: 0; font-size: 12px; line-height: 1.45; color: #bdd8df; }
+.predation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.predation-count { font-size: 12px; color: #f6b3a4; font-weight: 600; }
+
+.eaten-badge { margin-left: 6px; padding: 1px 6px; border: 1px solid rgba(244, 128, 108, .55); border-radius: 999px; background: rgba(124, 34, 26, .52); color: #ffd9d2; font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; vertical-align: middle; }
+.service-link.is-eaten { width: 100%; text-align: left; cursor: pointer; border-color: rgba(244, 128, 108, .42); background: rgba(66, 24, 26, .46); }
+.service-link.is-eaten:hover, .service-link.is-eaten:focus-visible { border-color: rgba(255, 162, 145, .78); background: rgba(88, 30, 32, .62); }
+.service-link.is-eaten .dock-fish img { filter: grayscale(.65) opacity(.58); }
+.service-open.is-eaten, .managed-open.is-eaten { color: #ffc5ba; background: rgba(124, 34, 26, .5); border: 1px solid rgba(244, 128, 108, .5); border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.managed-service.is-eaten { border-color: rgba(244, 128, 108, .36); background: rgba(60, 22, 24, .4); }
+.managed-service.is-eaten .managed-fish img { filter: grayscale(.65) opacity(.58); }
+
+.eaten-dns-banner { margin: 6px 0 10px; padding: 10px 12px; border: 1px solid rgba(244, 128, 108, .52); border-radius: 10px; background: rgba(34, 12, 16, .88); color: #ffe7e2; display: grid; gap: 6px; font-size: 12px; line-height: 1.45; }
+.eaten-dns-code { margin: 0; color: #ffb4a6; }
+.eaten-dns-copy { margin: 0; }
+.eaten-dns-copy code { padding: 1px 5px; border-radius: 4px; background: rgba(255, 255, 255, .1); color: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.eaten-dns-restock { justify-self: start; padding: 5px 11px; border: 1px solid rgba(154, 232, 220, .6); border-radius: 999px; background: rgba(24, 88, 92, .72); color: #edfffb; font-size: 12px; font-weight: 600; cursor: pointer; }
+.eaten-dns-restock:hover, .eaten-dns-restock:focus-visible { background: rgba(34, 114, 118, .88); }
+
+.fish-inspect-stomach { display: block; margin-top: 3px; font-size: 11px; color: #ffc5ba; }
+
+.aquarium-toast-region { position: absolute; z-index: 9; top: max(68px, calc(env(safe-area-inset-top) + 60px)); left: 50%; transform: translateX(-50%); width: min(92vw, 520px); pointer-events: none; }
+.aquarium-toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid rgba(244, 128, 108, .58); border-radius: 12px; background: rgba(16, 22, 28, .92); backdrop-filter: blur(12px); box-shadow: 0 10px 28px rgba(0, 8, 14, .48); color: #f6fbff; font-size: 13px; line-height: 1.35; pointer-events: auto; }
+.aquarium-toast-copy code { padding: 1px 5px; border-radius: 4px; background: rgba(244, 128, 108, .22); color: #ffd4cc; font-size: 11px; }
+.aquarium-toast-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.aquarium-toast-restock { padding: 4px 10px; border: 1px solid rgba(154, 232, 220, .6); border-radius: 999px; background: rgba(24, 88, 92, .75); color: #ecfffb; font-size: 12px; font-weight: 600; cursor: pointer; }
+.aquarium-toast-dismiss { width: 26px; height: 26px; border: 1px solid rgba(255, 255, 255, .24); border-radius: 999px; background: transparent; color: #f6fbff; font-size: 16px; line-height: 1; cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+  .aquarium-toast { animation: predation-toast-in 200ms ease-out; }
+}
+@keyframes predation-toast-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}

@@ -501,3 +501,46 @@ describe('ServiceManager authentication and private fish', () => {
     }))
   })
 })
+
+describe('ServiceManager predation settings and eaten rows (AQ-151)', () => {
+  it('toggles predation, offers Add display grouper when absent, marks eaten rows 410 · Eaten, and restocks', async () => {
+    const onTogglePredation = vi.fn()
+    const onAddDisplayGrouper = vi.fn().mockResolvedValue(undefined)
+    const onRestockEatenFish = vi.fn()
+    const eatenServices = [{
+      serviceId: 'router',
+      serviceName: 'Royal Router',
+      url: 'https://router.home.arpa',
+      domain: 'router.home.arpa',
+      preySpeciesId: 'royal-gramma',
+      predatorServiceId: 'grouper',
+      predatorName: 'Flagtail grouper',
+      eatenAtMs: 1000,
+    }]
+    const view = await renderManager(props({
+      services: [{ id: 'router', name: 'Royal Router', url: 'https://router.home.arpa', fishId: 'royal-gramma', isExample: false }],
+      predationEnabled: true,
+      onTogglePredation,
+      onAddDisplayGrouper,
+      eatenServices,
+      onRestockEatenFish,
+    }))
+
+    const checkbox = view.querySelector<HTMLInputElement>('#predation-enabled-checkbox')!
+    expect(checkbox.checked).toBe(true)
+    await act(async () => { checkbox.click() })
+    expect(onTogglePredation).toHaveBeenCalledWith(false)
+
+    expect(view.querySelector('.managed-open.is-eaten')?.textContent).toBe('410 · Eaten')
+    expect(view.querySelector('.managed-service a.managed-open')).toBeNull()
+    expect(view.textContent).toContain('eaten')
+
+    const addGrouperBtn = Array.from(view.querySelectorAll('button')).find(b => b.textContent === 'Add display grouper')!
+    await act(async () => { addGrouperBtn.click() })
+    expect(onAddDisplayGrouper).toHaveBeenCalledTimes(1)
+
+    const restockBtn = Array.from(view.querySelectorAll('button')).find(b => b.textContent === 'Restock eaten fish')!
+    await act(async () => { restockBtn.click() })
+    expect(onRestockEatenFish).toHaveBeenCalledTimes(1)
+  })
+})

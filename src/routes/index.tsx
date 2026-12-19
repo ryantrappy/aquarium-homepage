@@ -8,6 +8,12 @@ import { ServiceManager } from '../components/ServiceManager'
 import { exportServices } from '../lib/services'
 import { readFpsCounterEnabled, writeFpsCounterEnabled } from '../lib/debug-settings'
 import { readShowUnlinkedLabels, writeShowUnlinkedLabels } from '../lib/label-settings'
+import { FLAGTAIL_GROUPER_ID } from '../lib/fish'
+import {
+  readPredationEnabled,
+  writePredationEnabled,
+  type EatenServiceRecord,
+} from '../lib/predation-settings'
 import {
   DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
   DEFAULT_THERMOMETER_PLACEMENT,
@@ -40,6 +46,9 @@ function ReefHome() {
   // read is gone. The badge itself is also mount-gated in AquariumScene.
   const [fpsCounterEnabled, setFpsCounterEnabled] = useState(false)
   const [showUnlinkedLabels, setShowUnlinkedLabels] = useState(false)
+  const [predationEnabled, setPredationEnabled] = useState(false)
+  const [eatenServices, setEatenServices] = useState<readonly EatenServiceRecord[]>([])
+  const [restockSignal, setRestockSignal] = useState(0)
   const [thermometerPlacement, setThermometerPlacement] = useState<ThermometerPlacement>(DEFAULT_THERMOMETER_PLACEMENT)
   const [thermometerSensorId, setThermometerSensorId] = useState<string>(DEFAULT_CPU_TEMPERATURE_SENSOR_ID)
   const [thermometerPrefsLoaded, setThermometerPrefsLoaded] = useState(false)
@@ -49,6 +58,7 @@ function ReefHome() {
   useEffect(() => {
     setFpsCounterEnabled(readFpsCounterEnabled())
     setShowUnlinkedLabels(readShowUnlinkedLabels())
+    setPredationEnabled(readPredationEnabled())
     setThermometerPlacement(readThermometerPlacement())
     setThermometerSensorId(readThermometerSensorId())
     setThermometerPrefsLoaded(true)
@@ -137,6 +147,21 @@ function ReefHome() {
     writeShowUnlinkedLabels(enabled)
   }
 
+  function togglePredation(enabled: boolean) {
+    setPredationEnabled(enabled)
+    writePredationEnabled(enabled)
+    if (!enabled) setEatenServices([])
+  }
+
+  function restockEatenFish() {
+    setRestockSignal((value) => value + 1)
+    setEatenServices([])
+  }
+
+  async function addDisplayGrouper() {
+    await addService({ name: 'Flagtail grouper', url: '', fishId: FLAGTAIL_GROUPER_ID })
+  }
+
   function changeThermometerPlacement(placement: ThermometerPlacement) {
     const normalized = normalizeThermometerPlacement(placement)
     setThermometerPlacement(normalized)
@@ -171,6 +196,11 @@ function ReefHome() {
         thermometerPlacement={thermometerPlacement}
         thermometerSensorId={thermometerSensorId}
         thermometerReading={thermometerReading}
+        predationEnabled={predationEnabled}
+        eatenServices={eatenServices}
+        onEatenServicesChange={setEatenServices}
+        restockSignal={restockSignal}
+        onRestockEatenFish={restockEatenFish}
       />
       <DiskReservoir reservoir={reservoir} />
       <div className="aquarium-controls" role="group" aria-label="Aquarium controls">
@@ -178,7 +208,7 @@ function ReefHome() {
         <button className="scene-control icon-control" type="button" onClick={() => setPaused(!paused)} aria-pressed={motionStopped} disabled={reducedBySystem} aria-label={reducedBySystem ? 'Reduced motion enabled by system' : paused ? 'Resume fish movement' : 'Pause fish movement'} title={reducedBySystem ? 'Reduced motion' : paused ? 'Resume motion' : 'Pause motion'}><PauseIcon paused={paused && !reducedBySystem} /></button>
         <button className="scene-control icon-control" type="button" onClick={openManager} aria-label="Service settings" aria-haspopup="dialog" title="Manage services"><SettingsIcon /></button>
       </div>
-      {servicesOpen && <ServicesDialog services={services} onClose={() => closeServices()} onManage={manageFromServices} />}
+      {servicesOpen && <ServicesDialog services={services} eatenServices={eatenServices} onRestockEatenFish={restockEatenFish} onClose={() => closeServices()} onManage={manageFromServices} />}
       {managerOpen && <ServiceManager
         equipmentSettings={<DiskReservoirSettings reservoir={reservoir} />}
         services={services}
@@ -195,6 +225,11 @@ function ReefHome() {
         onToggleFpsCounter={toggleFpsCounter}
         showUnlinkedLabels={showUnlinkedLabels}
         onToggleShowUnlinkedLabels={toggleShowUnlinkedLabels}
+        predationEnabled={predationEnabled}
+        onTogglePredation={togglePredation}
+        eatenServices={eatenServices}
+        onRestockEatenFish={restockEatenFish}
+        onAddDisplayGrouper={addDisplayGrouper}
         thermometerPlacement={thermometerPlacement}
         onChangeThermometerPlacement={changeThermometerPlacement}
         thermometerSensorId={thermometerSensorId}

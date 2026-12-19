@@ -9,6 +9,7 @@ export type ReefFish = {
 }
 
 export const SNOWFLAKE_MORAY_EEL_ID = 'snowflake-moray-eel'
+export const FLAGTAIL_GROUPER_ID = 'flagtail-grouper'
 
 export const INVERTEBRATE_SPECIES_IDS = [
   'banded-trochus-snail',
@@ -146,6 +147,13 @@ export const REEF_FISH: ReefFish[] = [
     habitat: 'Solitary reef-dweller that shelters among rock and coral crevices.',
     thumbnail: '/fish/snowflake-moray-eel.webp',
     uniqueService: true,
+  },
+  {
+    id: FLAGTAIL_GROUPER_ID,
+    commonName: 'Flagtail grouper',
+    scientificName: 'Cephalopholis urodeta',
+    habitat: 'Compact Indo-Pacific coral-reef grouper sheltering under ledges and patrolling lower reef slopes.',
+    thumbnail: '/fish/flagtail-grouper.webp',
   },
   {
     id: 'banded-trochus-snail',

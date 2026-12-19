@@ -1,15 +1,18 @@
 import { useEffect, useRef } from 'react'
 import type { ServiceConfig } from '../lib/services'
+import type { EatenServiceRecord } from '../lib/predation-settings'
 import { ServiceDock } from './ServiceDock'
 import { CloseIcon } from './Icons'
 
 type ServicesDialogProps = {
   services: ServiceConfig[]
+  eatenServices?: readonly EatenServiceRecord[]
+  onRestockEatenFish?: () => void
   onClose: () => void
   onManage: () => void
 }
 
-export function ServicesDialog({ services, onClose, onManage }: ServicesDialogProps) {
+export function ServicesDialog({ services, eatenServices = [], onRestockEatenFish, onClose, onManage }: ServicesDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -27,7 +30,7 @@ export function ServicesDialog({ services, onClose, onManage }: ServicesDialogPr
           <button className="icon-button close-button" type="button" onClick={onClose} aria-label="Close services"><CloseIcon /></button>
         </div>
       </header>
-      <ServiceDock services={services} />
+      <ServiceDock services={services} eatenServices={eatenServices} onRestockEatenFish={onRestockEatenFish} />
     </dialog>
   )
 }
