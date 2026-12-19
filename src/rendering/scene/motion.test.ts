@@ -1473,6 +1473,81 @@ describe('flank school stations and whole-tank distribution (AQ-104)', () => {
   })
 })
 
+describe('natural large-fish pacing and lateral pass avoidance', () => {
+  it('biases large open-reef cruisers in full metric tanks toward lateral, gently sloped passes', () => {
+    const clear: CapsuleClearanceQuery = () => ({ status: 'clear', work: { nodeVisits: 0, triangleTests: 0 } })
+    const wideMetricHabitat: WaterHabitat = {
+      bounds: { min: { x: -5.0, y: -2.2, z: -4.2 }, max: { x: 5.0, y: 2.4, z: 2.6 } },
+      obstacles: [],
+      anchors: [],
+      meshNavigation: {
+        units: 'meter',
+        spacingM: 0.5,
+        budget: { ...meshBudget },
+        movementBudget: { ...movementBudget },
+        queryCapsule: clear,
+      },
+    }
+    let lateralPasses = 0
+    let gentleSlopePasses = 0
+    const trials = 24
+    for (let i = 0; i < trials; i++) {
+      const fish = createSwimmingFish(`lateral-sailfin-${i}`, 'desjardins-sailfin-tang', { x: -1.5 + (i % 4), y: 0.4, z: 0.4 }, 1.01, undefined, { collisionRadiusM: 0.04, initialYaw: Math.PI / 2 })
+      fish.behavior = { ...fish.behavior, state: 'swim', stateElapsedSeconds: 0, stateDurationSeconds: 100, targetAnchor: undefined }
+      fish.routeGeneration = fish.behavior.navigationGeneration
+      fish.speed = 0.5
+      stepSwimmingFish(fish, wideMetricHabitat, 1 / 60)
+      const dest = fish.route[fish.route.length - 1]
+      expect(dest).toBeDefined()
+      if (!dest) continue
+      const dx = Math.abs(dest.x - fish.position.x)
+      const dy = Math.abs(dest.y - fish.position.y)
+      const dz = Math.abs(dest.z - fish.position.z)
+      const horiz = Math.hypot(dx, dz)
+      if (dx >= dz * 0.8) lateralPasses++
+      if (horiz > 0.2 && dy / horiz <= 0.45) gentleSlopePasses++
+    }
+    expect(lateralPasses).toBeGreaterThanOrEqual(16)
+    expect(gentleSlopePasses).toBeGreaterThanOrEqual(18)
+  })
+
+  it('curves two head-on large tangs around each other via heading deflection in metric school stepping', () => {
+    const clear: CapsuleClearanceQuery = () => ({ status: 'clear', work: { nodeVisits: 0, triangleTests: 0 } })
+    const wideMetricHabitat: WaterHabitat = {
+      bounds: { min: { x: -5.0, y: -2.2, z: -4.2 }, max: { x: 5.0, y: 2.4, z: 2.6 } },
+      obstacles: [],
+      anchors: [],
+      meshNavigation: {
+        units: 'meter',
+        spacingM: 0.5,
+        budget: { ...meshBudget },
+        movementBudget: { ...movementBudget },
+        queryCapsule: clear,
+      },
+    }
+    const sailfin = createSwimmingFish('avoid-sailfin', 'desjardins-sailfin-tang', { x: -0.9, y: 0.5, z: 0.4 }, 1.01, undefined, { collisionRadiusM: 0.04, initialYaw: Math.PI / 2 })
+    const blue = createSwimmingFish('avoid-blue', 'blue-tang', { x: 0.9, y: 0.5, z: 0.4 }, 0.77, undefined, { collisionRadiusM: 0.04, initialYaw: -Math.PI / 2 })
+    for (const f of [sailfin, blue]) {
+      f.behavior = { ...f.behavior, state: 'swim', stateElapsedSeconds: 0, stateDurationSeconds: 100, targetAnchor: undefined }
+      f.routeGeneration = f.behavior.navigationGeneration
+      f.speed = 0.6
+    }
+    sailfin.route = [{ ...sailfin.position }, { x: 2.5, y: 0.5, z: 0.4 }]
+    blue.route = [{ ...blue.position }, { x: -2.5, y: 0.5, z: 0.4 }]
+    sailfin.waypoint = 1
+    blue.waypoint = 1
+
+    let minCenterDist = Infinity
+    for (let i = 0; i < 180; i++) {
+      stepSwimmingSchool([sailfin, blue], wideMetricHabitat, 1 / 60)
+      minCenterDist = Math.min(minCenterDist, distance(sailfin.position, blue.position))
+    }
+    // Without large-fish avoidance, head-on paths at identical y/z pass directly through dist = 0.
+    expect(minCenterDist).toBeGreaterThan(0.35)
+    expect(Math.abs(sailfin.position.z - blue.position.z)).toBeGreaterThan(0.15)
+  })
+})
+
 describe('smooth fish angular kinematics', () => {
   it('bounds angular acceleration and feathers smoothly to zero error without bang-bang snaps', () => {
     const dt = 1 / 60

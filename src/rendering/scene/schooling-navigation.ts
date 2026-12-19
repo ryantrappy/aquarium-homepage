@@ -1,4 +1,5 @@
 import { getSpeciesBehaviorProfile, type SpeciesBehaviorId } from '../../lib/fish-behavior'
+import { fishRenderLength } from './fish-scale'
 import {
   isWaterSegmentSafe,
   type AxisAlignedBox,
@@ -317,6 +318,78 @@ export function evaluateSchoolingSteering(input: {
     cohesion: { x: cohesion.x * scale, y: cohesion.y * scale, z: cohesion.z * scale },
     alignment: { x: alignment.x * scale, y: alignment.y * scale, z: alignment.z * scale },
   }
+}
+
+export const LARGE_FISH_AVOIDANCE_MIN_LENGTH_M = 0.44
+
+/**
+ * Computes a horizontal heading-deflection vector for mid/large reef fish
+ * (tangs, butterflyfish, angelfish) so they gracefully arc around each other's
+ * rendered body envelopes instead of passing through each other or popping
+ * sideways. Preserves AQ-85 physical body-radius separation untouched (returns
+ * heading influence only, never positional translation).
+ */
+export function evaluateLargeFishAvoidanceHeading(input: {
+  self: SchoolingPeer
+  peers: readonly SchoolingPeer[]
+  paused?: boolean
+  reducedMotion?: boolean
+}): { dx: number; dz: number; weight: number } {
+  const { self, peers, paused, reducedMotion } = input
+  if (paused || reducedMotion || self.startleSeconds > 0) {
+    return { dx: 0, dz: 0, weight: 0 }
+  }
+  const selfLen = fishRenderLength(self.speciesId)
+  if (selfLen < LARGE_FISH_AVOIDANCE_MIN_LENGTH_M) {
+    return { dx: 0, dz: 0, weight: 0 }
+  }
+  const fwdX = Math.sin(self.yaw)
+  const fwdZ = Math.cos(self.yaw)
+  let outX = 0
+  let outZ = 0
+  let maxWeight = 0
+
+  for (const peer of peers) {
+    if (peer.id === self.id) continue
+    const peerLen = fishRenderLength(peer.speciesId)
+    if (peerLen < LARGE_FISH_AVOIDANCE_MIN_LENGTH_M) continue
+    const toPeerX = peer.position.x - self.position.x
+    const toPeerY = peer.position.y - self.position.y
+    const toPeerZ = peer.position.z - self.position.z
+    const verticalEnvelope = Math.max(0.42, (selfLen + peerLen) * 0.28)
+    if (Math.abs(toPeerY) >= verticalEnvelope) continue
+    const horizDist = Math.hypot(toPeerX, toPeerZ)
+    if (horizDist <= 1e-5) continue
+    const avoidDist = (selfLen + peerLen) * 0.56 + 0.22
+    if (horizDist >= avoidDist) continue
+
+    const dirX = toPeerX / horizDist
+    const dirZ = toPeerZ / horizDist
+    const forwardDot = fwdX * dirX + fwdZ * dirZ
+    // Only steer around peers that are ahead or abeam — ignore fish already behind the tail.
+    if (forwardDot < -0.15) continue
+
+    const radialT = 1 - horizDist / avoidDist
+    const verticalT = 1 - Math.abs(toPeerY) / verticalEnvelope
+    const aheadT = clamp((forwardDot + 0.15) / 1.15, 0, 1)
+    const w = radialT * verticalT * (0.35 + 0.65 * aheadT)
+    if (w <= 1e-4) continue
+
+    // Use a consistent starboard-passing rule (`passSide = 1`, maritime convention)
+    // so two approaching large fish always curve smoothly past each other on opposite
+    // sides without yaw-feedback sign flips when nearly head-on.
+    const tangentX = -dirZ
+    const tangentZ = dirX
+    outX += (-dirX * 0.5 + tangentX * 0.86) * w
+    outZ += (-dirZ * 0.5 + tangentZ * 0.86) * w
+    maxWeight = Math.max(maxWeight, w)
+  }
+
+  const mag = Math.hypot(outX, outZ)
+  if (mag <= 1e-6 || maxWeight <= 1e-4) {
+    return { dx: 0, dz: 0, weight: 0 }
+  }
+  return { dx: outX / mag, dz: outZ / mag, weight: clamp(maxWeight, 0, 1) }
 }
 
 /**

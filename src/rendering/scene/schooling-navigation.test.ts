@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   benchmarkSchoolingStep,
+  evaluateLargeFishAvoidanceHeading,
   evaluateSchoolingSteering,
   isGroupSchoolingSpecies,
   type SchoolingPeer,
@@ -372,5 +373,49 @@ describe('fish-to-fish personal-space separation scales to physical body radius 
     // Overlapping at 0.1m: separation pushes them apart.
     const closeB = peer({ id: 'aq85-b', position: { x: 0.1, y: 0.8, z: 1.0 } })
     expect(steer(a, [a, closeB]).separation.x).toBeLessThan(0)
+  })
+})
+
+describe('large-fish heading-deflection avoidance', () => {
+  it('steers approaching large reef cruisers smoothly around each other without modifying AQ-85 separation', () => {
+    const sailfin: SchoolingPeer = {
+      id: 'sailfin-1',
+      speciesId: 'desjardins-sailfin-tang',
+      position: { x: -0.45, y: 0.5, z: 0.5 },
+      yaw: Math.PI / 2, // Facing +X toward blue tang
+      speed: 0.55,
+      clearanceRadius: 1.01,
+      bodyRadiusM: 0.08,
+      startleSeconds: 0,
+    }
+    const blueTang: SchoolingPeer = {
+      id: 'blue-tang-1',
+      speciesId: 'blue-tang',
+      position: { x: 0.45, y: 0.5, z: 0.5 },
+      yaw: -Math.PI / 2, // Facing -X toward sailfin
+      speed: 0.65,
+      clearanceRadius: 0.77,
+      bodyRadiusM: 0.08,
+      startleSeconds: 0,
+    }
+
+    const sailfinAvoid = evaluateLargeFishAvoidanceHeading({ self: sailfin, peers: [sailfin, blueTang] })
+    const blueAvoid = evaluateLargeFishAvoidanceHeading({ self: blueTang, peers: [sailfin, blueTang] })
+    expect(sailfinAvoid.weight).toBeGreaterThan(0.2)
+    expect(blueAvoid.weight).toBeGreaterThan(0.2)
+    // Consistent starboard passing sends head-on fish to opposite Z sides (one +Z, one -Z).
+    expect(Math.sign(sailfinAvoid.dz)).toBe(-Math.sign(blueAvoid.dz))
+
+    // AQ-85 physical separation stays zero at 0.90m center-to-center distance.
+    const rawSteer = evaluateSchoolingSteering({ self: sailfin, peers: [sailfin, blueTang], waterBounds, obstacles: [], dt: 1 / 60 })
+    expect(rawSteer.separation).toEqual({ x: 0, y: 0, z: 0 })
+
+    // Paused, reducedMotion, small species, and rear peers produce zero avoidance.
+    expect(evaluateLargeFishAvoidanceHeading({ self: sailfin, peers: [sailfin, blueTang], paused: true }).weight).toBe(0)
+    expect(evaluateLargeFishAvoidanceHeading({ self: sailfin, peers: [sailfin, blueTang], reducedMotion: true }).weight).toBe(0)
+    const smallChromis: SchoolingPeer = { ...sailfin, id: 'chromis-1', speciesId: 'blue-green-chromis' }
+    expect(evaluateLargeFishAvoidanceHeading({ self: smallChromis, peers: [smallChromis, blueTang] }).weight).toBe(0)
+    const facingAway: SchoolingPeer = { ...sailfin, yaw: -Math.PI / 2 }
+    expect(evaluateLargeFishAvoidanceHeading({ self: facingAway, peers: [facingAway, blueTang] }).weight).toBe(0)
   })
 })

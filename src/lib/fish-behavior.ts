@@ -281,7 +281,7 @@ const profiles = {
   'blue-tang': {
     speciesId: 'blue-tang', habitatMode: 'open-reef-cruise', preferredZone: 'midwater', depthRange: [0.22, 0.62],
     anchors: ['schoolCenter', 'branchingCoralRefuge'],
-    locomotion: { gait: 'pectoral-cruise', speedTankWidthsPerSecond: [0.055, 0.14], turnDegreesPerSecond: [58, 118], higherEffortGaits: ['body-caudal-undulation'] },
+    locomotion: { gait: 'pectoral-cruise', speedTankWidthsPerSecond: [0.038, 0.082], turnDegreesPerSecond: [48, 96], higherEffortGaits: ['body-caudal-undulation'] },
     states: {
       idle: { cue: 'Hold loosely above the reef with small fin corrections.', durationSeconds: [1.2, 3.6], anchor: 'schoolCenter', speedMultiplier: 0.2 },
       swim: { cue: 'Cruise above the reef in open water.', durationSeconds: [3.4, 8.2], speedMultiplier: 1 },
@@ -389,7 +389,7 @@ const profiles = {
   'six-line-wrasse': {
     speciesId: 'six-line-wrasse', habitatMode: 'near-cover-search', preferredZone: 'reef-edge', depthRange: [0.35, 0.78],
     anchors: ['rockCrevice', 'branchingCoralShelter', 'foragingPatch'],
-    locomotion: { gait: 'sinuous-cover-search', speedTankWidthsPerSecond: [0.032, 0.105], turnDegreesPerSecond: [70, 145] },
+    locomotion: { gait: 'sinuous-cover-search', speedTankWidthsPerSecond: [0.026, 0.072], turnDegreesPerSecond: [55, 118] },
     states: {
       idle: { cue: 'Pause within coral cover and inspect a nearby crevice.', durationSeconds: [0.8, 2.8], anchor: 'rockCrevice', speedMultiplier: 0.18 },
       swim: { cue: 'Weave quickly between cover and nearby search points.', durationSeconds: [2.2, 5.7], anchor: 'branchingCoralShelter', speedMultiplier: 1 },
@@ -437,7 +437,7 @@ const profiles = {
   'flame-angelfish': {
     speciesId: 'flame-angelfish', habitatMode: 'sheltered-reef', preferredZone: 'reef-edge', depthRange: [0.4, 0.82],
     anchors: ['rockCrevice', 'grazingSurface'],
-    locomotion: { gait: 'compact-reef-orbit', speedTankWidthsPerSecond: [0.024, 0.075], turnDegreesPerSecond: [42, 96] },
+    locomotion: { gait: 'compact-reef-orbit', speedTankWidthsPerSecond: [0.022, 0.058], turnDegreesPerSecond: [34, 78] },
     states: {
       idle: { cue: 'Pause near shelter before resuming a compact loop.', durationSeconds: [1.2, 3.6], anchor: 'rockCrevice', speedMultiplier: 0.18 },
       swim: { cue: 'Make a confident compact loop tied to nearby shelter.', durationSeconds: [2.6, 6.1], anchor: 'rockCrevice', speedMultiplier: 0.95 },
@@ -474,7 +474,7 @@ const profiles = {
   'desjardins-sailfin-tang': {
     speciesId: 'desjardins-sailfin-tang', habitatMode: 'open-reef-cruise', preferredZone: 'reef-edge', depthRange: [0.24, 0.74],
     anchors: ['grazingSurface'],
-    locomotion: { gait: 'pectoral-cruise', speedTankWidthsPerSecond: [0.04, 0.11], turnDegreesPerSecond: [32, 78], higherEffortGaits: ['body-caudal-undulation', 'burst-and-coast'] },
+    locomotion: { gait: 'pectoral-cruise', speedTankWidthsPerSecond: [0.03, 0.064], turnDegreesPerSecond: [30, 70], higherEffortGaits: ['body-caudal-undulation', 'burst-and-coast'] },
     states: {
       idle: { cue: 'Pause in a steady hover near reef structure, sails raised.', durationSeconds: [1.6, 4.4], speedMultiplier: 0.15 },
       swim: { cue: 'Cruise steadily with pectoral-driven fin beats, sails tall.', durationSeconds: [3.8, 9.2], speedMultiplier: 1 },
