@@ -238,4 +238,45 @@ describe('fish animation clean-pose mixer owner', () => {
     expect(computeFishClipPlaybackRate(Number.NaN, Number.NaN, Number.NaN)).toBeGreaterThan(0)
     expect(computeFishClipPlaybackRate(fishRenderLength('blue-tang'), -5, -2)).toBe(0)
   })
+
+  it('blends a one-shot clip cleanly over the swim loop, freezes on pause, and restores swim afterward', () => {
+    const { root, bones } = makeRig()
+    const swimClip = makeSwimClip()
+    const strikeEnd = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.9)
+    const oneShot = new THREE.AnimationClip('strike-test', 0.4, [
+      new THREE.QuaternionKeyframeTrack('body.quaternion', [0, 0.2, 0.4], [0, 0, 0, 1, ...strikeEnd.toArray(), 0, 0, 0, 1]),
+    ])
+    const player = createFishClipPlayer(root, swimClip)
+    expect(player.isPlayingOneShot()).toBe(false)
+
+    player.playOneShot(oneShot, { fadeInSeconds: 0.05, fadeOutSeconds: 0.05 })
+    expect(player.isPlayingOneShot()).toBe(true)
+
+    player.advance(0.2)
+    expect(player.isPlayingOneShot()).toBe(true)
+    const midPose = bones.body.quaternion.clone()
+    expectQuaternionNear(midPose, strikeEnd, 4)
+
+    // Zero-delta pause preserves current pose and one-shot state.
+    overlay(bones.body, 0.1)
+    const pausedPose = bones.body.quaternion.clone()
+    player.advance(0)
+    expect(player.isPlayingOneShot()).toBe(true)
+    expectQuaternionNear(bones.body.quaternion, pausedPose, 12)
+
+    // Finishing the one-shot clears it and restores full swim-clip control.
+    player.advance(0.25)
+    expect(player.isPlayingOneShot()).toBe(false)
+    player.advance(0.05)
+    expectQuaternionNear(bones.body.quaternion, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.2), 5)
+
+    // Stopping early and disposing both clean up cleanly.
+    player.playOneShot(oneShot)
+    expect(player.isPlayingOneShot()).toBe(true)
+    player.stopOneShot()
+    expect(player.isPlayingOneShot()).toBe(false)
+    player.playOneShot(oneShot)
+    player.dispose()
+    expect(player.isPlayingOneShot()).toBe(false)
+  })
 })

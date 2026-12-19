@@ -87,6 +87,7 @@ export const TIERED_VERTICAL_DEPTH_ZONES: Readonly<Record<VerticalDepthZoneTier,
       'six-line-wrasse',
       'banggai-cardinalfish',
       'ocellaris-clownfish',
+      'flagtail-grouper',
     ]),
   }),
   benthic: Object.freeze({

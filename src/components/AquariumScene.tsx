@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
 import { hasServiceUrl, type ServiceConfig } from '../lib/services'
 import { getFishById } from '../lib/fish'
+import { isPredatorSpecies, type EatenServiceRecord } from '../lib/predation-settings'
 import { FishFigure } from './FishFigure'
 import type { ReefWebGPU } from '../rendering/scene/webgpu'
 import type { AquariumController, SceneStatus } from '../rendering/scene/aquarium'
@@ -23,6 +24,11 @@ type AquariumSceneProps = {
   thermometerPlacement?: ThermometerPlacement
   thermometerSensorId?: string
   thermometerReading?: CpuTemperatureReading
+  predationEnabled?: boolean
+  eatenServices?: readonly EatenServiceRecord[]
+  onEatenServicesChange?: (records: readonly EatenServiceRecord[]) => void
+  restockSignal?: number
+  onRestockEatenFish?: () => void
 }
 
 function setNativeFishLink(anchor: HTMLAnchorElement, service: ServiceConfig) {
@@ -47,6 +53,11 @@ export function AquariumScene({
   thermometerPlacement = DEFAULT_THERMOMETER_PLACEMENT,
   thermometerSensorId = DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
   thermometerReading,
+  predationEnabled = false,
+  eatenServices = [],
+  onEatenServicesChange,
+  restockSignal = 0,
+  onRestockEatenFish,
 }: AquariumSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null)
   const fpsBadgeRef = useRef<HTMLDivElement>(null)
@@ -56,6 +67,14 @@ export function AquariumScene({
   const [useFallback, setUseFallback] = useState(false)
   const [zoomed, setZoomed] = useState(false)
   const [focusedServiceId, setFocusedServiceId] = useState<string | undefined>(undefined)
+  const [toastRecord, setToastRecord] = useState<EatenServiceRecord | undefined>(undefined)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const seenEatenIdsRef = useRef<Set<string>>(new Set())
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const lastRestockSignalRef = useRef(restockSignal)
+  const onEatenChangeRef = useRef(onEatenServicesChange)
+  onEatenChangeRef.current = onEatenServicesChange
+  const eatenById = new Map(eatenServices.map(record => [record.serviceId, record]))
   // Debug FPS counter (AQ-83): the badge renders only after mount, so the
   // server HTML and the first client render agree (no badge) even when the
   // counter is enabled in localStorage. Rendering it on the first client
@@ -126,6 +145,7 @@ export function AquariumScene({
           if (gpu && value === 'failed') fallback()
           else setStatus(value)
         }, () => current.current.focusFallbackRef?.current ?? null, undefined, onFrameRate, current.current.configurationReady, gpu)
+        controller.current.setPredation?.(predationEnabled, records => onEatenChangeRef.current?.(records))
       } catch (error) {
         if (!gpu) throw error
         gpu.dispose()
@@ -141,6 +161,36 @@ export function AquariumScene({
       setFocusedServiceId(undefined)
     }
   }, [services, paused, focusedServiceId, configurationReady])
+  useEffect(() => {
+    if (status !== 'ready') return
+    controller.current?.setPredation?.(predationEnabled, records => onEatenChangeRef.current?.(records))
+  }, [predationEnabled, status])
+  useEffect(() => {
+    if (restockSignal === lastRestockSignalRef.current) return
+    lastRestockSignalRef.current = restockSignal
+    controller.current?.restockEatenFish?.()
+    setToastRecord(undefined)
+  }, [restockSignal])
+  useEffect(() => {
+    const currentIds = new Set(eatenServices.map(record => record.serviceId))
+    const newlyEaten = eatenServices.find(record => !seenEatenIdsRef.current.has(record.serviceId))
+    seenEatenIdsRef.current = currentIds
+    if (newlyEaten) {
+      setToastRecord(newlyEaten)
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+      toastTimerRef.current = setTimeout(() => setToastRecord(undefined), 7000)
+    } else if (toastRecord && !currentIds.has(toastRecord.serviceId)) {
+      setToastRecord(undefined)
+    }
+  }, [eatenServices, toastRecord])
+  useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current) }, [])
+  useEffect(() => {
+    const syncDialog = () => setDialogOpen(Boolean(document.querySelector('dialog[open]')))
+    syncDialog()
+    const observer = new MutationObserver(syncDialog)
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] })
+    return () => observer.disconnect()
+  }, [])
   useEffect(() => { if (status !== 'ready') overlayRef.current?.querySelectorAll<HTMLAnchorElement>('a').forEach(anchor => { anchor.tabIndex = 0; anchor.removeAttribute('aria-hidden'); delete anchor.dataset.occluded }) }, [status])
 
   function captionAtPoint(x: number, y: number) {
@@ -186,6 +236,11 @@ export function AquariumScene({
       }
     }
     const clickedAnchor = event.currentTarget
+    if (eatenById.has(selected.id)) {
+      event.preventDefault()
+      clickedAnchor.removeAttribute('href')
+      return undefined
+    }
     if (!hasServiceUrl(selected)) {
       event.preventDefault()
       clickedAnchor.removeAttribute('href')
@@ -227,6 +282,10 @@ export function AquariumScene({
   }
   const focusedService = focusedServiceId ? services.find(candidate => candidate.id === focusedServiceId) : undefined
   const focusedSpecies = focusedService ? getFishById(focusedService.fishId) : undefined
+  const focusedEatenRecord = focusedService ? eatenById.get(focusedService.id) : undefined
+  const stomachContents = focusedService && isPredatorSpecies(focusedService.fishId)
+    ? eatenServices.filter(record => record.predatorServiceId === focusedService.id)
+    : []
   return (
     <section className={`aquarium-scene aquarium-three ${status === 'ready' ? 'is-rendered' : 'is-fallback'}${paused ? ' is-paused' : ''}${mounted && showUnlinkedLabels ? ' show-unlinked-labels' : ''}`} aria-label="Aquarium with clickable service fish" onClick={onSceneClick}>
       <canvas key={useFallback ? 'fallback' : 'primary'} ref={canvasRef} className="aquarium-canvas" aria-hidden="true" />
@@ -253,18 +312,41 @@ export function AquariumScene({
       {status === 'ready' && focusedService && focusedSpecies && (
         <aside className="fish-inspect-card" aria-label={`Inspecting ${focusedService.name}`}>
           <div className="fish-inspect-details">
-            <span className="fish-inspect-title"><i className={`fish-status-dot${hasServiceUrl(focusedService) ? '' : ' is-unlinked'}`} aria-hidden="true" /><span>{focusedService.name}</span>{!hasServiceUrl(focusedService) && <small className="no-link-badge">no link</small>}</span>
+            <span className="fish-inspect-title"><i className={`fish-status-dot${hasServiceUrl(focusedService) && !focusedEatenRecord ? '' : ' is-unlinked'}`} aria-hidden="true" /><span>{focusedService.name}</span>{focusedEatenRecord ? <small className="eaten-badge">410 · eaten</small> : !hasServiceUrl(focusedService) && <small className="no-link-badge">no link</small>}</span>
             <span className="fish-inspect-species">{focusedSpecies.commonName}</span>
+            {stomachContents.length > 0 && (
+              <span className="fish-inspect-stomach">Stomach contents: {stomachContents.map(record => record.serviceName).join(', ')}</span>
+            )}
           </div>
           <div className="fish-inspect-actions">
-            {hasServiceUrl(focusedService) ? (
+            {focusedEatenRecord ? (
+              <span className="fish-inspect-unlinked">410 Gone · Eaten by {focusedEatenRecord.predatorName}</span>
+            ) : hasServiceUrl(focusedService) ? (
               <a className="fish-inspect-launch" href={focusedService.url} target="_blank" rel="noreferrer">Open {focusedService.name}</a>
             ) : (
               <span className="fish-inspect-unlinked">No link associated</span>
             )}
+            {stomachContents.length > 0 && onRestockEatenFish && (
+              <button className="fish-inspect-reset" type="button" onClick={onRestockEatenFish}>Restock</button>
+            )}
             <button className="fish-inspect-reset" type="button" onClick={resetPanoramaView}>Reset view</button>
           </div>
         </aside>
+      )}
+      {mounted && toastRecord && !dialogOpen && (
+        <div className="aquarium-toast-region" role="region" aria-label="Aquarium events">
+          <div className="aquarium-toast" role="status" aria-live="polite">
+            <span className="aquarium-toast-copy">
+              <strong>{toastRecord.predatorName}</strong> swallowed <em>{toastRecord.serviceName}</em> ({toastRecord.domain}) — <code>410 Gone</code>
+            </span>
+            <div className="aquarium-toast-actions">
+              {onRestockEatenFish && (
+                <button type="button" className="aquarium-toast-restock" onClick={onRestockEatenFish}>Restock</button>
+              )}
+              <button type="button" className="aquarium-toast-dismiss" aria-label="Dismiss notification" onClick={() => setToastRecord(undefined)}>×</button>
+            </div>
+          </div>
+        </div>
       )}
       {status === 'ready' && <div className="aquarium-zoom-controls" role="group" aria-label="Camera zoom">
         <button className="scene-control icon-control" type="button" onClick={() => { const isZoomed = controller.current?.zoomIn(); if (isZoomed !== undefined) setZoomed(isZoomed) }} aria-label="Zoom in" title="Zoom in"><span aria-hidden="true">+</span></button>

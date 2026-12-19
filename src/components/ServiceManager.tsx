@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ZodError } from 'zod'
 import { REEF_FISH, getFishById } from '../lib/fish'
+import { isPredatorSpecies, type EatenServiceRecord } from '../lib/predation-settings'
 import { hasServiceUrl, type ServiceConfig, type ServiceDraft } from '../lib/services'
 import { DEFAULT_AUTH_STATUS, type AuthStatus } from '../lib/auth'
 import { CloseIcon } from './Icons'
@@ -32,6 +33,11 @@ type ServiceManagerProps = {
   onToggleFpsCounter: (enabled: boolean) => void
   showUnlinkedLabels?: boolean
   onToggleShowUnlinkedLabels?: (enabled: boolean) => void
+  predationEnabled?: boolean
+  onTogglePredation?: (enabled: boolean) => void
+  eatenServices?: readonly EatenServiceRecord[]
+  onRestockEatenFish?: () => void
+  onAddDisplayGrouper?: () => Promise<void>
   thermometerPlacement?: ThermometerPlacement
   onChangeThermometerPlacement?: (placement: ThermometerPlacement) => void
   thermometerSensorId?: string
@@ -79,6 +85,11 @@ export function ServiceManager({
   onToggleFpsCounter,
   showUnlinkedLabels = false,
   onToggleShowUnlinkedLabels,
+  predationEnabled = false,
+  onTogglePredation,
+  eatenServices = [],
+  onRestockEatenFish,
+  onAddDisplayGrouper,
   thermometerPlacement = DEFAULT_THERMOMETER_PLACEMENT,
   onChangeThermometerPlacement,
   thermometerSensorId = DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
@@ -282,6 +293,8 @@ export function ServiceManager({
   for (const service of services) {
     speciesCounts.set(service.fishId, (speciesCounts.get(service.fishId) ?? 0) + 1)
   }
+  const eatenById = new Map(eatenServices.map((record) => [record.serviceId, record]))
+  const hasGrouper = services.some((service) => isPredatorSpecies(service.fishId))
   const selectedCount = speciesCounts.get(selectedFish.id) ?? 0
 
   return (
@@ -333,10 +346,11 @@ export function ServiceManager({
           {services.map((service) => {
             const fish = getFishById(service.fishId)
             const linked = hasServiceUrl(service)
-            return <article className={`managed-service${linked ? '' : ' is-unlinked'}`} key={service.id}>
+            const eaten = eatenById.get(service.id)
+            return <article className={`managed-service${linked ? '' : ' is-unlinked'}${eaten ? ' is-eaten' : ''}`} key={service.id}>
               <span className={`managed-fish managed-${service.fishId}`}><img src={fish?.thumbnail} alt="" /></span>
-              <div className="managed-details"><strong>{service.name}{service.requiresAuth && <small className="private-badge">private</small>}{!linked && <small className="no-link-badge">no link</small>}{service.isExample && <small>example</small>}</strong><span>{linked ? service.url : 'No link · Display fish'}</span><em>{fish?.commonName}</em></div>
-              <div className="row-actions">{linked ? <a className="managed-open" href={service.url} target="_blank" rel="noreferrer" aria-label={`Open ${service.name} in a new tab`}>Open</a> : <span className="managed-open is-unlinked" aria-label={`${service.name} has no link`}>No link</span>}<button type="button" onClick={() => beginEdit(service)} disabled={formDisabled} aria-label={`Edit ${service.name}`}>Edit</button><button ref={(element) => { if (element) removeButtonRefs.current.set(service.id, element); else removeButtonRefs.current.delete(service.id) }} type="button" className="remove-action" onClick={() => setConfirmDelete(service.id)} disabled={formDisabled} aria-label={`Remove ${service.name}`}>Remove</button></div>
+              <div className="managed-details"><strong>{service.name}{eaten && <small className="eaten-badge">eaten</small>}{service.requiresAuth && <small className="private-badge">private</small>}{!linked && <small className="no-link-badge">no link</small>}{service.isExample && <small>example</small>}</strong><span>{eaten ? `Swallowed by ${eaten.predatorName} · 410 Gone` : linked ? service.url : 'No link · Display fish'}</span><em>{fish?.commonName}</em></div>
+              <div className="row-actions">{eaten ? <span className="managed-open is-eaten" aria-label={`${service.name} was eaten by ${eaten.predatorName}`}>410 · Eaten</span> : linked ? <a className="managed-open" href={service.url} target="_blank" rel="noreferrer" aria-label={`Open ${service.name} in a new tab`}>Open</a> : <span className="managed-open is-unlinked" aria-label={`${service.name} has no link`}>No link</span>}<button type="button" onClick={() => beginEdit(service)} disabled={formDisabled} aria-label={`Edit ${service.name}`}>Edit</button><button ref={(element) => { if (element) removeButtonRefs.current.set(service.id, element); else removeButtonRefs.current.delete(service.id) }} type="button" className="remove-action" onClick={() => setConfirmDelete(service.id)} disabled={formDisabled} aria-label={`Remove ${service.name}`}>Remove</button></div>
               {confirmDelete === service.id && <div className="delete-confirm"><span>Remove {service.name}?</span><button type="button" onClick={() => { void removeService(service.id) }} disabled={busy !== null}>{busy === 'delete' ? 'Removing…' : 'Remove'}</button><button type="button" onClick={() => { setConfirmDelete(null); scheduleFocus(() => removeButtonRefs.current.get(service.id) ?? null) }} disabled={busy !== null}>Keep</button></div>}
             </article>
           })}
@@ -477,6 +491,44 @@ export function ServiceManager({
             <span>Always show labels for unlinked fish</span>
           </label>
           <p>Display-only fish without a service URL reveal their label on hover, keyboard focus, or click. Turn this on to keep them visible at rest; saved on this device.</p>
+        </section>
+        <section className="predation-settings" aria-labelledby="predation-settings-title">
+          <h3 id="predation-settings-title">Predation</h3>
+          <label className="predation-setting" htmlFor="predation-enabled-checkbox">
+            <input
+              id="predation-enabled-checkbox"
+              type="checkbox"
+              checked={predationEnabled}
+              onChange={(event) => onTogglePredation?.(event.target.checked)}
+            />
+            <span>Enable grouper predation</span>
+          </label>
+          <p>Flagtail groupers occasionally ambush the smallest fish (2.75 in or smaller). Eaten links return <code>410 · Eaten</code> until restocked; your saved config is never modified. Saved on this device.</p>
+          <div className="predation-actions">
+            {predationEnabled && !hasGrouper && onAddDisplayGrouper && (
+              <button
+                type="button"
+                className="quiet-button"
+                disabled={formDisabled}
+                onClick={() => {
+                  setFormError('')
+                  setBusy('save')
+                  void onAddDisplayGrouper()
+                    .then(() => setNotice('Display Flagtail grouper added.'))
+                    .catch((error) => setFormError(readableError(error)))
+                    .finally(() => setBusy(null))
+                }}
+              >
+                Add display grouper
+              </button>
+            )}
+            {eatenServices.length > 0 && onRestockEatenFish && (
+              <>
+                <span className="predation-count">{eatenServices.length} {eatenServices.length === 1 ? 'fish' : 'fish'} eaten</span>
+                <button type="button" className="quiet-button" onClick={onRestockEatenFish}>Restock eaten fish</button>
+              </>
+            )}
+          </div>
         </section>
         <section className="debug-settings" aria-labelledby="debug-settings-title">
           <h3 id="debug-settings-title">Debug</h3>

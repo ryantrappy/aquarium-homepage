@@ -237,6 +237,16 @@ export const SPECIES_OPTICAL_PROFILES: Readonly<Record<string, SpeciesOpticalPro
     sheen: 0.04,
     sheenColorHex: 0xa89888,
   },
+  'flagtail-grouper': {
+    normalStrength: 0.55,
+    iridescence: 0.10,
+    iridescenceIOR: 1.83,
+    iridescenceThicknessRange: [185, 310],
+    clearcoat: 0.14,
+    clearcoatRoughness: 0.82,
+    sheen: 0.06,
+    sheenColorHex: 0xd85842,
+  },
 }
 
 /**

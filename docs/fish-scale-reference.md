@@ -42,6 +42,7 @@ FishBase maxima rechecked 2026-11-05 (AQ-60). Summary-page content was directly 
 | `copperband-butterflyfish` | 6–7 / 15–18 | [7.9 / 20 TL](https://www.fishbase.se/summary/Chelmon-rostratus) | 6.5 | ~2.2× |
 | `desjardins-sailfin-tang` | 12–14 / 30–35 | [15.7 / 40 TL](https://www.fishbase.se/summary/Zebrasoma-desjardinii) | 12 | 4.0× |
 | `snowflake-moray-eel` | 24 / 61 (AQ-106 project reference, not a typical-size claim) | [39.4 / 100 cm TL male/unsexed (Ref. 48635); common length 19.7 / 50 cm TL male/unsexed (Ref. 3258)](https://www.fishbase.se/summary/Echidna-nebulosa) | 9 | 3.0× |
+| `flagtail-grouper` | 8–10 / 20–25 (unverified) | [11.0 / 28 TL](https://www.fishbase.se/summary/Cephalopholis-urodeta) | 9.5 | ~3.2× |
 | `banded-trochus-snail` | Unverified project staging target | [SeaLifeBase summary](https://www.sealifebase.se/summary/Trochus-histrio) | 1.75 | ~0.6× |
 | `scarlet-reef-hermit-crab` | Unverified project staging target | [SeaLifeBase summary](https://www.sealifebase.se/summary/Paguristes-cadenati) | 2 | ~0.7× |
 | `emerald-mithrax-crab` | Unverified project staging target | [SeaLifeBase summary](https://www.sealifebase.se/summary/Mithraculus-sculptus) | 2 | ~0.7× |

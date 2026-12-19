@@ -24,6 +24,7 @@ export const SPECIES_BEHAVIOR_IDS = [
   'copperband-butterflyfish',
   'desjardins-sailfin-tang',
   'snowflake-moray-eel',
+  'flagtail-grouper',
   'banded-trochus-snail',
   'scarlet-reef-hermit-crab',
   'emerald-mithrax-crab',
@@ -501,6 +502,25 @@ const profiles = {
     transitions: transitionsFor(),
     individuality: { phaseOffsetRadians: [0, Math.PI * 2], homeOffsetTankWidths: [0, 0.001] },
     evidence: { kind: 'habitat-staging-inference', summary: 'FishBase describes a solitary reef moray associated with rocky crevices; permanent residence and ventilation-only movement are staging choices for the supplied partial model, not claims about wild movement.', sourceRefs: ['https://www.fishbase.se/summary/Echidna-nebulosa'] },
+  },
+  'flagtail-grouper': {
+    speciesId: 'flagtail-grouper', habitatMode: 'sheltered-reef', preferredZone: 'lower-reef', depthRange: [0.34, 0.82],
+    anchors: ['rockCrevice', 'coralOutcrop', 'foragingPatch', 'reefSlopeRubble'],
+    locomotion: { gait: 'reef-slope-patrol', speedTankWidthsPerSecond: [0.018, 0.056], turnDegreesPerSecond: [32, 76], higherEffortGaits: ['burst-and-coast'] },
+    states: {
+      idle: { cue: 'Hover close to a rock ledge keeping watch across the reef slope.', durationSeconds: [2.2, 5.8], anchor: 'rockCrevice', speedMultiplier: 0.14 },
+      swim: { cue: 'Patrol smoothly along lower reef ledges and coral outcrops.', durationSeconds: [3.2, 7.6], anchor: 'reefSlopeRubble', speedMultiplier: 0.86 },
+      forage: { cue: 'Pause and angle toward rubble crevices watching for small prey.', durationSeconds: [1.4, 3.8], anchor: 'foragingPatch', speedMultiplier: 0.36 },
+      burst: { cue: 'Make a short ambush surge across open water, then coast back to cover.', durationSeconds: [0.35, 0.95], speedMultiplier: 2.35 },
+    },
+    transitions: transitionsFor([
+      { from: 'swim', to: 'forage', trigger: 'foraging-opportunity', selectionWeight: 0.42 },
+      { from: 'forage', to: 'swim', trigger: 'foraging-window-complete', selectionWeight: 0.88 },
+      { from: 'swim', to: 'burst', trigger: 'high-effort-cue', selectionWeight: 0.09 },
+      { from: 'burst', to: 'swim', trigger: 'effort-window-complete', selectionWeight: 1 },
+    ]),
+    individuality: { phaseOffsetRadians: [0, Math.PI * 2], homeOffsetTankWidths: [0.018, 0.068] },
+    evidence: { kind: 'documented-behavior', summary: 'Small epinephelid reef grouper (max 28 cm TL) sheltering near ledges and preying on small fishes and crustaceans; patrol speeds and ambush timing are visual tuning.', sourceRefs: ['https://www.fishbase.se/summary/Cephalopholis-urodeta'] },
   },
   'banded-trochus-snail': {
     speciesId: 'banded-trochus-snail', habitatMode: 'substrate-foraging', preferredZone: 'substrate', depthRange: [0.88, 0.98],

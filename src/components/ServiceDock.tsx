@@ -1,21 +1,32 @@
 import { useMemo, useState } from 'react'
 import { hasServiceUrl, type ServiceConfig } from '../lib/services'
 import { getFishById } from '../lib/fish'
+import type { EatenServiceRecord } from '../lib/predation-settings'
 import { SearchIcon } from './Icons'
 
-type ServiceDockProps = { services: ServiceConfig[] }
+type ServiceDockProps = {
+  services: ServiceConfig[]
+  eatenServices?: readonly EatenServiceRecord[]
+  onRestockEatenFish?: () => void
+}
 
-export function ServiceDock({ services }: ServiceDockProps) {
+export function ServiceDock({ services, eatenServices = [], onRestockEatenFish }: ServiceDockProps) {
   const [query, setQuery] = useState('')
+  const [expandedEatenId, setExpandedEatenId] = useState<string | null>(null)
+  const eatenById = useMemo(
+    () => new Map(eatenServices.map((record) => [record.serviceId, record])),
+    [eatenServices],
+  )
   const matches = useMemo(() => {
     const term = query.trim().toLocaleLowerCase()
     if (!term) return services
     return services.filter((service) => {
       const fish = getFishById(service.fishId)
-      const linkText = hasServiceUrl(service) ? service.url : 'no link display fish'
+      const eaten = eatenById.get(service.id)
+      const linkText = eaten ? `eaten 410 ${eaten.domain}` : hasServiceUrl(service) ? service.url : 'no link display fish'
       return `${service.name} ${linkText} ${fish?.commonName ?? ''}`.toLocaleLowerCase().includes(term)
     })
-  }, [query, services])
+  }, [eatenById, query, services])
 
   return (
     <nav className="service-dock" aria-label="Services">
@@ -30,6 +41,45 @@ export function ServiceDock({ services }: ServiceDockProps) {
           {matches.map((service) => {
             const fish = getFishById(service.fishId)
             if (!fish) return null
+            const eaten = eatenById.get(service.id)
+            if (eaten) {
+              const expanded = expandedEatenId === service.id
+              return (
+                <li key={service.id}>
+                  <button
+                    type="button"
+                    className="service-link is-eaten"
+                    aria-expanded={expanded}
+                    onClick={() => setExpandedEatenId(expanded ? null : service.id)}
+                  >
+                    <span className={`dock-fish dock-${fish.id}`} aria-hidden="true"><img src={fish.thumbnail} alt="" /></span>
+                    <span className="service-text">
+                      <span className="service-name">{service.name}<small className="eaten-badge">410 · Eaten</small></span>
+                      <span className="service-species">Swallowed by {eaten.predatorName}</span>
+                    </span>
+                    <span className="service-open is-eaten" aria-hidden="true">410</span>
+                  </button>
+                  {expanded && (
+                    <div className="eaten-dns-banner" role="alert">
+                      <p className="eaten-dns-code"><strong>ERR_FISH_EATEN</strong> · HTTP 410 Gone · Digestive Name System</p>
+                      <p className="eaten-dns-copy"><code>{eaten.domain}</code> is temporarily unreachable — swallowed whole by {eaten.predatorName}.</p>
+                      {onRestockEatenFish && (
+                        <button
+                          type="button"
+                          className="eaten-dns-restock"
+                          onClick={() => {
+                            setExpandedEatenId(null)
+                            onRestockEatenFish()
+                          }}
+                        >
+                          Restock tank
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </li>
+              )
+            }
             const linked = hasServiceUrl(service)
             if (!linked) {
               return <li key={service.id}><div className="service-link is-unlinked" aria-label={`${service.name} (${fish.commonName}, no link)`}>

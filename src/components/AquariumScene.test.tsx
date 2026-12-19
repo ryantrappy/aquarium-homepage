@@ -522,3 +522,50 @@ describe('unlinked fish label visibility (AQ-89.1)', () => {
     expect(scene.classList.contains('show-unlinked-labels')).toBe(true)
   })
 })
+
+describe('predation toast and grouper stomach contents (AQ-151)', () => {
+  it('shows a dismissible predation toast and stomach contents on the grouper inspect card', async () => {
+    const grouperServices: ServiceConfig[] = [
+      ...services,
+      { id: 'grouper', name: 'Big Red', url: '', fishId: 'flagtail-grouper', isExample: false },
+    ]
+    const eaten = [{
+      serviceId: 'clown',
+      serviceName: 'Home',
+      url: services[0].url,
+      domain: new URL(services[0].url).hostname,
+      preySpeciesId: 'ocellaris-clownfish',
+      predatorServiceId: 'grouper',
+      predatorName: 'Big Red',
+      eatenAtMs: 5000,
+    }]
+    const onRestockEatenFish = vi.fn()
+    await act(async () => {
+      root.render(
+        <AquariumScene
+          services={grouperServices}
+          paused={false}
+          predationEnabled
+          eatenServices={eaten}
+          onRestockEatenFish={onRestockEatenFish}
+        />,
+      )
+    })
+
+    const toast = container.querySelector('.aquarium-toast')
+    expect(toast).not.toBeNull()
+    expect(toast!.textContent).toContain('Big Red')
+    expect(toast!.textContent).toContain('Home')
+    expect(toast!.textContent).toContain('410 Gone')
+
+    mock.serviceAt.mockReturnValue('grouper')
+    await act(async () => { pointerClick(anchor('grouper')) })
+    const card = container.querySelector('.fish-inspect-card')
+    expect(card).not.toBeNull()
+    expect(card!.textContent).toContain('Stomach contents: Home')
+
+    const dismissBtn = container.querySelector<HTMLButtonElement>('.aquarium-toast-dismiss')!
+    await act(async () => { dismissBtn.click() })
+    expect(container.querySelector('.aquarium-toast')).toBeNull()
+  })
+})
