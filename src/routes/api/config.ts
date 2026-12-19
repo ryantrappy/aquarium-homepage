@@ -1,13 +1,33 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { filterVisibleConfig, getAuthStatus } from '../../server/auth'
 import { ConfigConflictError, ConfigUnavailableError, readSharedConfig, resetSharedConfig, writeSharedConfig } from '../../server/shared-config'
+
+export function authorizeConfigWrite(request: Request): Response | undefined {
+  const status = getAuthStatus(request)
+  if (status.readOnly) {
+    return Response.json(
+      { error: 'This aquarium is running in read-only mode. Settings cannot be changed here.' },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
+  if (status.authEnabled && !status.authenticated) {
+    return Response.json(
+      { error: 'Sign in required to change aquarium settings.' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
+  return undefined
+}
 
 export const Route = createFileRoute('/api/config')({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
         try {
           const current = await readSharedConfig()
-          return Response.json(current, { headers: { ETag: `"${current.revision}"`, 'Cache-Control': 'no-store' } })
+          const auth = getAuthStatus(request)
+          const visible = filterVisibleConfig(current, auth.canEdit)
+          return Response.json(visible, { headers: { ETag: `"${visible.revision}"`, 'Cache-Control': 'no-store' } })
         } catch (error) {
           return Response.json({ error: messageFor(error) }, { status: 503, headers: { 'Cache-Control': 'no-store' } })
         }
@@ -15,6 +35,8 @@ export const Route = createFileRoute('/api/config')({
       PUT: async ({ request }) => {
         const originError = validateWriteOrigin(request)
         if (originError) return Response.json({ error: originError }, { status: 403, headers: { 'Cache-Control': 'no-store' } })
+        const authError = authorizeConfigWrite(request)
+        if (authError) return authError
         const expectedRevision = request.headers.get('If-Match')?.replace(/^"|"$/g, '')
         if (!expectedRevision) {
           return Response.json({ error: 'Reload the shared configuration before saving.' }, { status: 428 })
@@ -48,6 +70,8 @@ export const Route = createFileRoute('/api/config')({
       POST: async ({ request }) => {
         const originError = validateWriteOrigin(request)
         if (originError) return Response.json({ error: originError }, { status: 403, headers: { 'Cache-Control': 'no-store' } })
+        const authError = authorizeConfigWrite(request)
+        if (authError) return authError
         let body: unknown
         try {
           body = await request.json()

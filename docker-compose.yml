@@ -18,6 +18,14 @@ services:
       - REEF_PUBLIC_ORIGIN=${REEF_PUBLIC_ORIGIN:-}
       # Optional: set path to CPU temperature hwmon sensors if mounted from a Linux host
       - REEF_CPU_HWMON_ROOT=${REEF_CPU_HWMON_ROOT:-}
+      # Optional: set a password to require sign-in before editing settings or viewing private fish
+      - REEF_ADMIN_PASSWORD=${REEF_ADMIN_PASSWORD:-}
+      # Optional: custom HMAC signing secret for session cookies (defaults to deriving from REEF_ADMIN_PASSWORD)
+      - REEF_AUTH_SECRET=${REEF_AUTH_SECRET:-}
+      # Session cookie lifetime in days (default: 365)
+      - REEF_AUTH_TTL_DAYS=${REEF_AUTH_TTL_DAYS:-365}
+      # Optional: set to true to run as a strictly read-only public view (disables sign-in and all writes)
+      - REEF_READ_ONLY=${REEF_READ_ONLY:-false}
     volumes:
       # Persistent storage for aquarium configuration (services, fish assignments)
       - aquarium-data:/var/lib/reef-control

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createConfigAnyHandler, Route, validateWriteOrigin } from './config'
+import { createSessionToken, SESSION_COOKIE_NAME } from '../../server/auth'
+import { authorizeConfigWrite, createConfigAnyHandler, Route, validateWriteOrigin } from './config'
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -80,5 +81,37 @@ describe('config unsupported method handler', () => {
     expect(response.status).toBe(405)
     expect(response.headers.get('Allow')).toBe('GET, HEAD, PUT, POST')
     await expect(response.json()).resolves.toEqual({ error: 'Method not allowed.' })
+  })
+})
+
+describe('config write authorization guard', () => {
+  it('allows writes when auth is not configured and read-only is disabled', () => {
+    expect(authorizeConfigWrite(new Request('https://reef.example/api/config', { method: 'PUT' }))).toBeUndefined()
+  })
+
+  it('rejects unauthenticated writes with 401 and accepts valid session cookies when auth is enabled', async () => {
+    vi.stubEnv('REEF_ADMIN_PASSWORD', 'my-secret')
+    const unauth = authorizeConfigWrite(new Request('https://reef.example/api/config', { method: 'PUT' }))
+    expect(unauth?.status).toBe(401)
+    await expect(unauth?.json()).resolves.toEqual({ error: 'Sign in required to change aquarium settings.' })
+
+    const { token } = createSessionToken()
+    const authed = authorizeConfigWrite(new Request('https://reef.example/api/config', {
+      method: 'PUT',
+      headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}` },
+    }))
+    expect(authed).toBeUndefined()
+  })
+
+  it('rejects all writes with 403 in read-only mode even with a valid session cookie', async () => {
+    vi.stubEnv('REEF_ADMIN_PASSWORD', 'my-secret')
+    vi.stubEnv('REEF_READ_ONLY', 'true')
+    const { token } = createSessionToken()
+    const blocked = authorizeConfigWrite(new Request('https://reef.example/api/config', {
+      method: 'PUT',
+      headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}` },
+    }))
+    expect(blocked?.status).toBe(403)
+    await expect(blocked?.json()).resolves.toMatchObject({ error: expect.stringMatching(/read-only/i) })
   })
 })
