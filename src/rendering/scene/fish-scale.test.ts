@@ -28,6 +28,7 @@ const runtimeModels: Record<string, string> = {
   'copperband-butterflyfish': 'src/rendering/assets/splat-fish/copperband-butterflyfish.glb',
   'desjardins-sailfin-tang': 'src/rendering/assets/fish/download_testing_copies/zebrasoma_desjardinii-copy.glb',
   'snowflake-moray-eel': 'src/rendering/assets/fish/snowflake-moray-eel.glb',
+  'flagtail-grouper': 'src/rendering/assets/fish/flagtail-grouper.glb',
   'banded-trochus-snail': 'src/rendering/assets/invertebrates/invertebrate-banded-trochus-snail.glb',
   'scarlet-reef-hermit-crab': 'src/rendering/assets/invertebrates/invertebrate-scarlet-reef-hermit-crab.glb',
   'emerald-mithrax-crab': 'src/rendering/assets/invertebrates/invertebrate-emerald-mithrax-crab.glb',

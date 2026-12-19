@@ -102,6 +102,21 @@ describe('Lighthill travelling-wave body flex (AQ-12 / AQ-49)', () => {
     expect(idle.tailAmplitudeBL).toBeGreaterThan(0)
   })
 
+  it('blends frequency smoothly with speed across swim/idle boundaries without 1-frame Hz cliffs', () => {
+    const glidingSwim = evaluateLighthillFlexParams(subcarangiform, { ...swimInput, state: 'swim', speedNorm: 0.6 })
+    const glidingIdle = evaluateLighthillFlexParams(subcarangiform, { ...swimInput, state: 'idle', speedNorm: 0.6 })
+    expect(Math.abs(glidingSwim.frequencyHz - glidingIdle.frequencyHz)).toBeLessThan(0.05)
+
+    const idleStopped = evaluateLighthillFlexParams(subcarangiform, { ...swimInput, state: 'idle', speedNorm: 0 })
+    const swimStarting = evaluateLighthillFlexParams(subcarangiform, { ...swimInput, state: 'swim', speedNorm: 0.01 })
+    expect(Math.abs(swimStarting.frequencyHz - idleStopped.frequencyHz)).toBeLessThan(0.05)
+
+    // Decelerating in idle glides monotonically down to fMinHz.
+    const idleMid = evaluateLighthillFlexParams(subcarangiform, { ...swimInput, state: 'idle', speedNorm: 0.3 })
+    expect(idleMid.frequencyHz).toBeGreaterThan(idleStopped.frequencyHz)
+    expect(idleMid.frequencyHz).toBeLessThan(glidingIdle.frequencyHz)
+  })
+
   it('maps the full catalog to finite gaits and leaves the fixed moray neutral', () => {
     expect(Object.keys(SPECIES_LOCOMOTION_SIGNATURES).sort()).toEqual([...SPECIES_BEHAVIOR_IDS].sort())
     for (const speciesId of SPECIES_BEHAVIOR_IDS) {

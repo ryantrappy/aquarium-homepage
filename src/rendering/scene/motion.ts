@@ -3,13 +3,13 @@ import { isInvertebrateSpecies } from '../../lib/fish'
 import { getSpeciesBehaviorProfile, type BehaviorState, type HabitatAnchor } from '../../lib/fish-behavior'
 import { INVERTEBRATE_MAX_SAND_Z } from './aragonite-sand'
 import { advanceFishBehavior, createFishBehaviorInstance, dispatchBehaviorEvent, getMotionIntent, getNavigationRequest, reportNavigationOutcome, type FishBehaviorInstance } from '../../simulation/behavior-runtime'
-import { evaluateSchoolingSteering, isGroupSchoolingSpecies, type SchoolingPeer } from './schooling-navigation'
+import { evaluateLargeFishAvoidanceHeading, evaluateSchoolingSteering, isGroupSchoolingSpecies, LARGE_FISH_AVOIDANCE_MIN_LENGTH_M, type SchoolingPeer } from './schooling-navigation'
 import { evaluateAnchorInteractionOffset, isSpeciesCompatibleWithAnchor, resolveSafeAnchorInteractionTarget } from './habitat-anchor-interactions'
 import { createFishExtensionRuntime, EMPTY_FISH_EXTENSIONS, type FishExtensionConfig, type FishExtensionSnapshot } from '../../simulation/fish-extensions'
 import { findWaterRoute, isWaterSegmentSafe, isWithinDepthAwareWaterBounds, orderHabitatAnchorsForRequest, resolveHabitatRoute, type AxisAlignedBox, type HabitatAnchorLocation, type MaxAbsXAtDepth, type SolidObstacleVolume, type Vec3 } from '../../simulation/habitat-navigation'
 import { findMeshRoute, type CapsuleClearanceQuery, type MeshNavigationBudget, type MeshNavigationWorkBudget, type MeshNavigationWorkReport } from '../../simulation/mesh-navigation'
 import { simulationSubsteps } from './clock'
-import { fishBodyRadiusM, ANCHOR_APPROACH_MARGIN_M } from './fish-scale'
+import { fishBodyRadiusM, fishRenderLength, ANCHOR_APPROACH_MARGIN_M } from './fish-scale'
 import { evaluateTieredVerticalDepthRange } from './fish-spawn'
 import {
   computeCurvilinearStepVector,
@@ -581,15 +581,37 @@ function sampleFreeWaterTarget(
     const zFraction = clamp(station.zFraction + (random(fish) - 0.5) * 0.12, 0.75, 0.96)
     z = min.z + clearance + zFraction * zSpan
   } else {
-    const depth = depthRange[0] + random(fish) * (depthRange[1] - depthRange[0])
-    y = clamp(max.y - depth * (max.y - min.y), min.y + clearance, max.y - clearance)
+    const bandMaxY = clamp(max.y - depthRange[0] * (max.y - min.y), min.y + clearance, max.y - clearance)
+    const bandMinY = clamp(max.y - depthRange[1] * (max.y - min.y), min.y + clearance, max.y - clearance)
+    const isLargeCruiser = habitat.meshNavigation !== undefined
+      && (max.x - min.x) >= 4.0
+      && !localLoiter
+      && !isInvertebrate
+      && fishRenderLength(fish.speciesId) >= LARGE_FISH_AVOIDANCE_MIN_LENGTH_M
+    if (isLargeCruiser && bandMaxY > bandMinY) {
+      // Bias large open-reef cruisers toward gentle elevation changes around their
+      // current depth rather than diving across the full vertical band every leg.
+      const stepY = (random(fish) - 0.5) * Math.min(1.15, (bandMaxY - bandMinY) * 0.75)
+      y = clamp(fish.position.y + stepY, bandMinY, bandMaxY)
+    } else {
+      const depth = depthRange[0] + random(fish) * (depthRange[1] - depthRange[0])
+      y = clamp(max.y - depth * (max.y - min.y), min.y + clearance, max.y - clearance)
+    }
     const zDraw = random(fish)
     const zFraction = preferForeReefZ
       ? zDraw < 0.25
         ? 0.14 + zDraw * 1.1
         : 0.68 + (zDraw - 0.25) * 0.36
       : zDraw
-    z = min.z + clearance + zFraction * zSpan
+    const sampledZ = min.z + clearance + zFraction * zSpan
+    if (isLargeCruiser && zSpan > 1.2) {
+      // Blend toward the fish's current depth plane so large tangs/angelfish make
+      // sweeping lateral reef passes rather than repeatedly running head-on at the glass.
+      const localZ = clamp(fish.position.z + (random(fish) - 0.5) * 1.45, min.z + clearance, effectiveMaxZ - clearance)
+      z = zDraw < 0.72 ? localZ : sampledZ
+    } else {
+      z = sampledZ
+    }
   }
 
   const safeRange = safeLateralRange(habitat, z, lateralClearanceForFish(fish, habitat, clearance))
@@ -883,10 +905,19 @@ function selectFreeWaterAttemptTarget(
   const forwardCheckAttempts = isSchool ? 2 : 6
   if (fish.startleSeconds <= 0 && attempt < forwardCheckAttempts && fish.speed > 0.05) {
     const toDx = target.x - fish.position.x
+    const toDy = target.y - fish.position.y
     const toDz = target.z - fish.position.z
     const toHoriz = Math.hypot(toDx, toDz)
     const forwardDot = toHoriz > 1e-6 ? (toDx * Math.sin(fish.yaw) + toDz * Math.cos(fish.yaw)) / toHoriz : 1
     if (forwardDot < 0.25) return undefined
+    // For large reef cruisers in metric mode, favor sweeping lateral passes with
+    // gentle vertical slopes on early attempts, relaxing freely on later attempts.
+    if (habitat.meshNavigation !== undefined && (habitat.bounds.max.x - habitat.bounds.min.x) >= 4.0
+      && !isSchool && !effectiveLoiter
+      && fishRenderLength(fish.speciesId) >= LARGE_FISH_AVOIDANCE_MIN_LENGTH_M && attempt < 5) {
+      if (Math.abs(toDx) < Math.abs(toDz) * 0.85) return undefined
+      if (toHoriz > 0.2 && Math.abs(toDy) / toHoriz > 0.42) return undefined
+    }
   }
   return target
 }
@@ -1136,6 +1167,7 @@ export type SchoolingHeadingInfluence = {
   dx: number
   dz: number
   cruiseSpeed?: number
+  avoidance?: { dx: number; dz: number; weight: number }
 }
 
 function schoolingPeer(fish: SwimmingFish): SchoolingPeer {
@@ -1205,9 +1237,24 @@ export function stepSwimmingSchool(
       // distance by swimming forward along its new heading.
       const schoolDx = steering.cohesion.x + steering.alignment.x
       const schoolDz = steering.cohesion.z + steering.alignment.z
+      const avoidance = habitat.meshNavigation !== undefined
+        ? evaluateLargeFishAvoidanceHeading({
+            self: peers[peerIndex],
+            peers,
+            paused: options.paused,
+            reducedMotion: options.reducedMotion,
+          })
+        : { dx: 0, dz: 0, weight: 0 }
+      const hasSchool = Math.hypot(schoolDx, schoolDz) > 1e-9
+      const hasAvoid = avoidance.weight > 1e-4
       const schooling: SchoolingHeadingInfluence | undefined =
-        Math.hypot(schoolDx, schoolDz) > 1e-9
-          ? { dx: schoolDx, dz: schoolDz, cruiseSpeed: meanConspecificPeerSpeed(peers, fish) }
+        hasSchool || hasAvoid
+          ? {
+              dx: hasSchool ? schoolDx : 0,
+              dz: hasSchool ? schoolDz : 0,
+              cruiseSpeed: hasSchool ? meanConspecificPeerSpeed(peers, fish) : undefined,
+              avoidance: hasAvoid ? avoidance : undefined,
+            }
           : undefined
       const substepStart = { ...fish.position }
       integrateSwimmingFish(fish, habitat, dt, schooling)
@@ -1477,7 +1524,24 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
   const dx = steerTarget.x - fish.position.x, dy = steerTarget.y - fish.position.y, dz = steerTarget.z - fish.position.z
   const steerHoriz = Math.hypot(dx, dz)
   const anchorDocking = fish.navigationAnchor !== undefined && rawRemaining < 0.35
-  const heading = Math.atan2(dx, dz)
+  let steerDx = dx
+  let steerDz = dz
+  const avoid = schooling?.avoidance
+  if (avoid && avoid.weight > 1e-4 && !anchorDocking && fish.startleSeconds <= 0) {
+    const horizLen = Math.max(0.25, steerHoriz)
+    const blend = clamp(avoid.weight * 0.65, 0, 0.65)
+    steerDx = dx * (1 - blend) + avoid.dx * horizLen * blend
+    steerDz = dz * (1 - blend) + avoid.dz * horizLen * blend
+  }
+  let heading = Math.atan2(steerDx, steerDz)
+  if (habitat.meshNavigation === undefined && Math.hypot(steerDx, steerDz) < 0.05) {
+    const nextWp = fish.route[fish.waypoint + 1]
+    if (nextWp && Math.hypot(nextWp.x - fish.position.x, nextWp.z - fish.position.z) > 0.05) {
+      heading = Math.atan2(nextWp.x - fish.position.x, nextWp.z - fish.position.z)
+    } else {
+      heading = fish.yaw
+    }
+  }
   let delta = Math.atan2(Math.sin(heading - fish.yaw), Math.cos(heading - fish.yaw))
   // Near the ±π branch cut, continue turning in the active angular-velocity
   // direction instead of braking and reversing across 180°.
@@ -1629,7 +1693,14 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
     // within the remaining turn and angular-acceleration budget so recovery never snaps.
     fish.speed *= Math.exp(-dt * (slid ? 1.5 : 5))
     fish.lookaheadBlend = Math.max(0, (fish.lookaheadBlend ?? 0) - dt * 12)
-    const chordYaw = Math.atan2(chordDir.x, chordDir.z)
+    // When a waypoint sits nearly straight above/below the fish, atan2(chordDir.x, chordDir.z)
+    // is numerical noise that can pin the nose against the tank wall; steer toward open interior.
+    const chordHoriz = Math.hypot(chordDir.x, chordDir.z)
+    const chordYaw = chordHoriz > 0.15
+      ? Math.atan2(chordDir.x, chordDir.z)
+      : habitat.meshNavigation === undefined && Math.hypot(fish.position.x, fish.position.z) > 0.25
+        ? Math.atan2(-fish.position.x, -fish.position.z)
+        : fish.yaw
     const recoveryDelta = Math.atan2(Math.sin(chordYaw - fish.yaw), Math.cos(chordYaw - fish.yaw))
     const remainingBudget = Math.max(0, Math.min(maxTurn * (slid ? 0.45 : 0.35), maxTurn - Math.abs(turn) - Math.abs(schoolTurn)))
     const maxVelTotal = prevYawVel + yawMaxAccel * dt

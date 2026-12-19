@@ -17,6 +17,7 @@ export const POLISHED_FISH_SPECIES = new Set<string>([
   'flame-angelfish',
   'royal-gramma',
   'six-line-wrasse',
+  'flagtail-grouper',
 ])
 
 export type PolishedFishSpeciesId =
@@ -29,6 +30,7 @@ export type PolishedFishSpeciesId =
   | 'flame-angelfish'
   | 'royal-gramma'
   | 'six-line-wrasse'
+  | 'flagtail-grouper'
 
 const speciesByMaterial = new WeakMap<Material, PolishedFishSpeciesId>()
 
@@ -248,6 +250,27 @@ export function applyWebGPUSpeciesPolish(
     node.roughnessNode = float(isFin ? 0.24 : 0.28)
     const velvet = vec3(0.95, 0.28, 0.14).mul(rim.pow(2.4)).mul(0.18)
     return { color, emission: emission.add(velvet) }
+  }
+
+  if (species === 'flagtail-grouper') {
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return {
+        color: baseColor,
+        emission: emission.add(vec3(0.95, 0.78, 0.32).mul(sun.mul(0.22).add(rim.pow(3.2).mul(0.26)))),
+      }
+    }
+    // Cephalopholis urodeta: rich vermilion-crimson anterior fading to deep wine-red posterior,
+    // crisp white broomtail V-stripes preserved cleanly against 16,000K reef light.
+    const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
+    const whiteMask = smoothstep(0.58, 0.82, luma)
+    const warmRedMask = smoothstep(0.08, 0.32, baseColor.r.sub(baseColor.b))
+    const enriched = baseColor.pow(vec3(1.06, 1.08, 1.12)).mul(vec3(1.16, 0.94, 0.90))
+    const color = mix(mix(baseColor, enriched, warmRedMask), baseColor.mul(vec3(0.98, 1.0, 1.02)), whiteMask)
+    node.roughnessNode = float(isFin ? 0.22 : 0.28)
+    const warmSss = vec3(0.86, 0.20, 0.12).mul(sun.oneMinus().mul(0.18).add(below.mul(0.14))).mul(warmRedMask)
+    const wetRim = vec3(0.62, 0.76, 0.88).mul(rim.pow(2.8)).mul(isFin ? 0.22 : 0.12)
+    return { color, emission: emission.add(warmSss).add(wetRim) }
   }
 
   // Royal Gramma & Six-Line Wrasse: rich velvety bi-color iridescence & sleek wet sheen.

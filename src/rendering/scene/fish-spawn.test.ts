@@ -540,7 +540,7 @@ describe('safe aquarium fish spawning', () => {
   it.each([['phone 402x874', 402, 874], ['laptop 1440x900', 1440, 900]])('stages every mobile catalog species inside its ecological vertical interval at %s', (_label, width, height) => {
     const bounds = waterBounds(Number(width), Number(height))
     const columnHeight = bounds.max.y - bounds.min.y
-    expect(REEF_FISH.length).toBe(21)
+    expect(REEF_FISH.length).toBe(22)
 
     for (const fish of REEF_FISH) {
       if (getSpeciesBehaviorProfile(fish.id)?.habitatMode === 'crevice-resident') {

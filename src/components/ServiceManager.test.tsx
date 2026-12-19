@@ -440,3 +440,107 @@ describe('ServiceManager unlinked fish labels toggle (AQ-89.1)', () => {
     expect(onToggleShowUnlinkedLabels).toHaveBeenCalledExactlyOnceWith(true)
   })
 })
+
+describe('ServiceManager authentication and private fish', () => {
+  it('shows sign-in form and disables editing controls when auth is enabled and signed out', async () => {
+    const onSignIn = vi.fn(async () => undefined)
+    const view = await renderManager(props({
+      authStatus: { authEnabled: true, readOnly: false, authenticated: false, canEdit: false, ttlDays: 365 },
+      onSignIn,
+    }))
+
+    expect(view.textContent).toContain('Sign in to edit')
+    expect(view.textContent).toContain('365 days')
+    expect(view.querySelector<HTMLButtonElement>('button.save-button[type="submit"]')).not.toBeNull()
+    const addButton = Array.from(view.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Add to the reef'))!
+    expect(addButton.disabled).toBe(true)
+
+    const passwordInput = view.querySelector<HTMLInputElement>('#reef-admin-password')!
+    await act(async () => {
+      changeTextInput(passwordInput, 'top-secret')
+    })
+    await submitForm(view.querySelector<HTMLFormElement>('form.auth-panel')!)
+    expect(onSignIn).toHaveBeenCalledExactlyOnceWith('top-secret')
+  })
+
+  it('shows read-only banner and disables editing controls in read-only mode', async () => {
+    const view = await renderManager(props({
+      authStatus: { authEnabled: false, readOnly: true, authenticated: false, canEdit: false, ttlDays: 365 },
+    }))
+
+    expect(view.textContent).toContain('Read-only view')
+    const addButton = Array.from(view.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Add to the reef'))!
+    expect(addButton.disabled).toBe(true)
+  })
+
+  it('submits requiresAuth when "Only show when signed in" is checked', async () => {
+    const onAdd = vi.fn(async () => undefined)
+    const view = await renderManager(props({
+      onAdd,
+      authStatus: { authEnabled: true, readOnly: false, authenticated: true, canEdit: true, ttlDays: 365 },
+    }))
+
+    const nameInput = view.querySelector<HTMLInputElement>('input[placeholder="e.g. Home Assistant"]')!
+    const urlInput = view.querySelector<HTMLInputElement>('input[type="url"]')!
+    const privateToggle = Array.from(view.querySelectorAll<HTMLLabelElement>('label.display-only-toggle'))
+      .find((label) => label.textContent?.includes('Only show when signed in'))
+      ?.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+
+    expect(privateToggle).not.toBeUndefined()
+    await act(async () => {
+      changeTextInput(nameInput, 'Private NAS')
+      changeTextInput(urlInput, 'http://192.168.1.10:5000')
+      privateToggle.click()
+    })
+    await submitForm(view.querySelector<HTMLFormElement>('form.service-form')!)
+
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Private NAS',
+      url: 'http://192.168.1.10:5000',
+      requiresAuth: true,
+    }))
+  })
+})
+
+describe('ServiceManager predation settings and eaten rows (AQ-151)', () => {
+  it('toggles predation, offers Add display grouper when absent, marks eaten rows 410 · Eaten, and restocks', async () => {
+    const onTogglePredation = vi.fn()
+    const onAddDisplayGrouper = vi.fn().mockResolvedValue(undefined)
+    const onRestockEatenFish = vi.fn()
+    const eatenServices = [{
+      serviceId: 'router',
+      serviceName: 'Royal Router',
+      url: 'https://router.home.arpa',
+      domain: 'router.home.arpa',
+      preySpeciesId: 'royal-gramma',
+      predatorServiceId: 'grouper',
+      predatorName: 'Flagtail grouper',
+      eatenAtMs: 1000,
+    }]
+    const view = await renderManager(props({
+      services: [{ id: 'router', name: 'Royal Router', url: 'https://router.home.arpa', fishId: 'royal-gramma', isExample: false }],
+      predationEnabled: true,
+      onTogglePredation,
+      onAddDisplayGrouper,
+      eatenServices,
+      onRestockEatenFish,
+    }))
+
+    const checkbox = view.querySelector<HTMLInputElement>('#predation-enabled-checkbox')!
+    expect(checkbox.checked).toBe(true)
+    await act(async () => { checkbox.click() })
+    expect(onTogglePredation).toHaveBeenCalledWith(false)
+
+    expect(view.querySelector('.managed-open.is-eaten')?.textContent).toBe('410 · Eaten')
+    expect(view.querySelector('.managed-service a.managed-open')).toBeNull()
+    expect(view.textContent).toContain('eaten')
+
+    const addGrouperBtn = Array.from(view.querySelectorAll('button')).find(b => b.textContent === 'Add display grouper')!
+    await act(async () => { addGrouperBtn.click() })
+    expect(onAddDisplayGrouper).toHaveBeenCalledTimes(1)
+
+    const restockBtn = Array.from(view.querySelectorAll('button')).find(b => b.textContent === 'Restock eaten fish')!
+    await act(async () => { restockBtn.click() })
+    expect(onRestockEatenFish).toHaveBeenCalledTimes(1)
+  })
+})

@@ -248,6 +248,15 @@ rubric, variant, support and rendering-budget requirements remain open.
   - `invertebrate-scarlet-skunk-cleaner-shrimp.glb`: `3,880` triangles, `511,932` bytes, `13` joints, clip `cleaner_shrimp_rock`, thumbnail `public/fish/scarlet-skunk-cleaner-shrimp.webp`
 - Runtime species/locomotion/UI integration (`AQ-109` Phase 2) and Root visual review remain pending.
 
+## Flagtail grouper & premade predation strike clip — `AQ-151`
+
+- Original **$0** sculpted, 11-joint rigged (`spine_0..5`, `pectoral_L/R`, `jaw`, `operculum_L/R`), animated, and `512×512` procedural PBR-textured (`BaseColor RGBA`, `Normal RGB`, packed `ORM RGB`) **Flagtail grouper** (*Cephalopholis urodeta*) authored in Blender 5.2.3 LTS (`src/rendering/modeling/build_fish_flagtail_grouper.py`).
+- Packed uncompressed `.blend` source containing both `flagtail_grouper_swim` and `flagtail_grouper_strike` Actions: `src/rendering/assets/splat-fish/blend/flagtail-grouper.blend` (plus texture PNGs under `blend/flagtail-grouper-textures/`).
+- Canonical single-mesh, shared-vertex-buffer, 2-primitive GLB (`flagtail_grouper_swim` clip only): `src/rendering/assets/fish/flagtail-grouper.glb` (identical copy in `src/rendering/assets/splat-fish/overrides/flagtail-grouper.glb`): `7,382` triangles, `4,001` vertices, `1,272,520` bytes, SHA-256 `3edb85c15e518f9c31a361be81c7b5beddb9c5533ad393f3172e12432cba3b83`, inspection record `src/rendering/assets/splat-fish/overrides/fish-flagtail-grouper-inspection.json`.
+- Companion premade strike clip JSON (`flagtail_grouper_strike`, `2.666667` s, `11` rotation-only `LINEAR` quaternion tracks): `src/rendering/assets/fish/flagtail-grouper-strike-clip.json`.
+- Studio Cycles transparent `600×400` thumbnail: `public/fish/flagtail-grouper.webp` (`12,664` bytes, SHA-256 `22831fd4e8f56d681a601822837cd36d4741ae4ec7f3e7c1cdb952ba29d76ab9`, `alpha_visible_width_fraction: 0.846667`).
+- Frozen `splat-fish/manifest.json`, `fish/manifest.json`, `corals/manifest.json`, and `learned-shape-guide.json` remain untouched.
+
 ## Negative Space Aquascape (NSA) modular live-rock library — `AQ-94`
 
 - Original **$0** procedural calcium-carbonate live-rock geometry and shared `2048×2048` 4-quadrant PBR trim sheet (`textures/reef-nsa-trim-2048-{albedo,normal,orm}.jpg`) authored from scratch in Blender (`reef_nsa_trim_sheet.py`, `build_reef_nsa_*.py`; packed sources in `src/rendering/assets/splat-fish/blend/` and overrides in `src/rendering/assets/splat-fish/overrides/`). Canonical `corals/`, `corals/manifest.json`, `splat-fish/manifest.json`, and `reef-center-arch.glb` remain untouched.

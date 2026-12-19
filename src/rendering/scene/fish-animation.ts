@@ -4,12 +4,59 @@ const MAX_SKIN_BONES = 32
 const MAX_UNIT_QUATERNION_DEVIATION = 1e-3
 const MIN_QUATERNION_LENGTH = 1e-12
 
+const CLIP_CADENCE_REFERENCE_BODY_LENGTH = 0.42
+const CLIP_CADENCE_MIN_BODY_LENGTH = 0.24
+const CLIP_CADENCE_MIN_SIZE_TEMPO = 0.66
+const CLIP_CADENCE_MAX_SIZE_TEMPO = 1.08
+const CLIP_CADENCE_SIZE_EXPONENT = 0.28
+const CLIP_CADENCE_BASE_GAIN = 0.62
+const CLIP_CADENCE_SPEED_GAIN = 0.54
+const CLIP_CADENCE_MAX_SPEED_BOOST = 1.18
+
+/**
+ * Scales authored 2-second swim clips from world speed (m/s) and rendered body
+ * length into body-length-normalized cadence (BL/s) with inverse size-tempo
+ * scaling. Large reef cruisers (Sailfin, Blue, and Yellow Tangs; Copperband)
+ * beat stately instead of accelerating raw m/s into frantic strokes, while
+ * small reef schoolers keep crisp, agile fin cadence.
+ */
+export function computeFishClipPlaybackRate(
+  bodyLengthWorld: number,
+  speedMps: number,
+  animationPlaybackRate = 1,
+): number {
+  const safeSpeed = Number.isFinite(speedMps) ? Math.max(0, speedMps) : 0
+  const safePlayback = Number.isFinite(animationPlaybackRate) ? Math.max(0, animationPlaybackRate) : 1
+  const bodyLength = Math.max(
+    CLIP_CADENCE_MIN_BODY_LENGTH,
+    Number.isFinite(bodyLengthWorld) && bodyLengthWorld > 0 ? bodyLengthWorld : CLIP_CADENCE_REFERENCE_BODY_LENGTH,
+  )
+  const blPerSec = safeSpeed / bodyLength
+  const sizeTempo = Math.min(
+    CLIP_CADENCE_MAX_SIZE_TEMPO,
+    Math.max(
+      CLIP_CADENCE_MIN_SIZE_TEMPO,
+      Math.pow(CLIP_CADENCE_REFERENCE_BODY_LENGTH / bodyLength, CLIP_CADENCE_SIZE_EXPONENT),
+    ),
+  )
+  const speedGain =
+    CLIP_CADENCE_BASE_GAIN +
+    Math.min(CLIP_CADENCE_MAX_SPEED_BOOST, Math.sqrt(blPerSec) * CLIP_CADENCE_SPEED_GAIN)
+  return speedGain * sizeTempo * safePlayback
+}
+
 export type FishClipPlayer = Readonly<{
   skinBoneCount: number
   /** Advances the sole full-weight clip, leaving a normalized clean pose for the caller's overlay. */
   advance(dtSeconds: number): void
   /** Repositions the clip deterministically without retaining a procedural overlay. */
   seek(timeSeconds: number): void
+  /** Plays a one-shot clip (such as a grouper strike) blended cleanly over the swim loop. */
+  playOneShot(clip: THREE.AnimationClip, options?: { fadeInSeconds?: number; fadeOutSeconds?: number }): void
+  /** Cancels any active one-shot clip and restores full swim-clip weight. */
+  stopOneShot(): void
+  /** Returns true while a one-shot clip is actively playing. */
+  isPlayingOneShot(): boolean
   /** Stops the action and releases mixer bindings for this root and clip. */
   dispose(): void
 }>
@@ -38,14 +85,15 @@ export function createFishClipPlayer(
   const mixer = new THREE.AnimationMixer(root)
   const initialPose = new Map(bones.map(bone => [bone, bone.quaternion.clone()]))
   const cleanPose = new Map<THREE.Bone, THREE.Quaternion>()
+  let swimAction: THREE.AnimationAction
   try {
-    const action = mixer.clipAction(clip, root)
-    action.reset()
-    action.enabled = true
-    action.setEffectiveWeight(1)
-    action.setEffectiveTimeScale(1)
-    action.setLoop(THREE.LoopRepeat, Infinity)
-    action.play()
+    swimAction = mixer.clipAction(clip, root)
+    swimAction.reset()
+    swimAction.enabled = true
+    swimAction.setEffectiveWeight(1)
+    swimAction.setEffectiveTimeScale(1)
+    swimAction.setLoop(THREE.LoopRepeat, Infinity)
+    swimAction.play()
 
     mixer.setTime(initialTimeSeconds)
     captureCleanPose(bones, cleanPose)
@@ -58,6 +106,30 @@ export function createFishClipPlayer(
   }
 
   let disposed = false
+  let activeOneShot: {
+    clip: THREE.AnimationClip
+    action: THREE.AnimationAction
+    elapsed: number
+    fadeInSeconds: number
+    fadeOutSeconds: number
+  } | undefined
+
+  function clearOneShot(): void {
+    if (!activeOneShot) return
+    const prev = activeOneShot
+    activeOneShot = undefined
+    prev.action.stop()
+    mixer.uncacheClip(prev.clip)
+    swimAction.setEffectiveWeight(1)
+  }
+
+  function oneShotWeight(elapsed: number, duration: number, fadeIn: number, fadeOut: number): number {
+    if (duration <= 0) return 0
+    const enter = fadeIn > 0 ? Math.min(1, elapsed / fadeIn) : 1
+    const remaining = Math.max(0, duration - elapsed)
+    const exit = fadeOut > 0 ? Math.min(1, remaining / fadeOut) : 1
+    return Math.max(0, Math.min(1, Math.min(enter, exit)))
+  }
 
   return Object.freeze({
     skinBoneCount: bones.length,
@@ -71,8 +143,23 @@ export function createFishClipPlayer(
 
       restoreCleanPose(bones, cleanPose)
       try {
+        if (activeOneShot) {
+          const nextElapsed = Math.min(activeOneShot.clip.duration, activeOneShot.elapsed + dtSeconds)
+          const weight = oneShotWeight(
+            nextElapsed,
+            activeOneShot.clip.duration,
+            activeOneShot.fadeInSeconds,
+            activeOneShot.fadeOutSeconds,
+          )
+          activeOneShot.elapsed = nextElapsed
+          activeOneShot.action.setEffectiveWeight(weight)
+          swimAction.setEffectiveWeight(1 - weight)
+        }
         mixer.update(dtSeconds)
         captureCleanPose(bones, cleanPose)
+        if (activeOneShot && activeOneShot.elapsed >= activeOneShot.clip.duration) {
+          clearOneShot()
+        }
       } catch (error) {
         // Keep the last known clean pose if the mixer emits an invalid quaternion.
         restoreCleanPose(bones, cleanPose)
@@ -85,6 +172,7 @@ export function createFishClipPlayer(
       if (!Number.isFinite(timeSeconds) || timeSeconds < 0) {
         throw new RangeError('Fish clip seek time must be finite and nonnegative.')
       }
+      clearOneShot()
       restoreCleanPose(bones, cleanPose)
       try {
         mixer.setTime(timeSeconds)
@@ -95,12 +183,50 @@ export function createFishClipPlayer(
       }
     },
 
+    playOneShot(
+      oneShotClip: THREE.AnimationClip,
+      options: { fadeInSeconds?: number; fadeOutSeconds?: number } = {},
+    ): void {
+      if (disposed) throw new Error('Cannot play a one-shot clip on a disposed fish clip player.')
+      if (!(oneShotClip instanceof THREE.AnimationClip) || !Number.isFinite(oneShotClip.duration) || oneShotClip.duration <= 0) {
+        throw new TypeError('One-shot fish clip requires a valid Three.js AnimationClip with positive duration.')
+      }
+      clearOneShot()
+      const fadeInSeconds = Math.max(0, Number.isFinite(options.fadeInSeconds) ? options.fadeInSeconds! : 0.1)
+      const fadeOutSeconds = Math.max(0, Number.isFinite(options.fadeOutSeconds) ? options.fadeOutSeconds! : 0.18)
+      const action = mixer.clipAction(oneShotClip, root)
+      action.reset()
+      action.enabled = true
+      action.setLoop(THREE.LoopOnce, 1)
+      action.clampWhenFinished = true
+      action.setEffectiveTimeScale(1)
+      action.setEffectiveWeight(fadeInSeconds > 0 ? 0 : 1)
+      action.play()
+      swimAction.setEffectiveWeight(fadeInSeconds > 0 ? 1 : 0)
+      activeOneShot = { clip: oneShotClip, action, elapsed: 0, fadeInSeconds, fadeOutSeconds }
+    },
+
+    stopOneShot(): void {
+      if (disposed) return
+      clearOneShot()
+    },
+
+    isPlayingOneShot(): boolean {
+      return !disposed && activeOneShot !== undefined
+    },
+
     dispose(): void {
       if (disposed) return
       disposed = true
       // Releasing mixer bindings restores their original bind values. Preserve
       // the current pose when retiring an invalid clip in a still-visible fish.
       const finalPose = bones.map(bone => bone.quaternion.clone())
+      if (activeOneShot) {
+        const prev = activeOneShot
+        activeOneShot = undefined
+        prev.action.stop()
+        mixer.uncacheClip(prev.clip)
+      }
       mixer.stopAllAction()
       mixer.uncacheClip(clip)
       mixer.uncacheRoot(root)

@@ -567,14 +567,19 @@ export function applyFishTurningRigOverlay(
   }
 
   if (rig.pectoralStroke) return
+  // Non-procedural rigs already keyframe a full pectoral sweep down near the body flank;
+  // keep outward inside-turn braking flare, but never rotate the outside pectoral further
+  // inward into the torso during turns.
   if (rig.pectoralLeft && (Math.abs(angles.pectoralLeftFlareRad) > 1e-5 || Math.abs(angles.pectoralLeftPitchRad) > 1e-5)) {
-    tempDeltaQuat.setFromAxisAngle(LOCAL_PECTORAL_FLARE_AXIS, -angles.pectoralLeftFlareRad)
+    const leftFlareRad = Math.max(0, angles.pectoralLeftFlareRad)
+    tempDeltaQuat.setFromAxisAngle(LOCAL_PECTORAL_FLARE_AXIS, -leftFlareRad)
     tempPectoralPitchQuat.setFromAxisAngle(LOCAL_PECTORAL_PITCH_AXIS, angles.pectoralLeftPitchRad)
     normalizeFiniteQuaternion(rig.pectoralLeft.quaternion.multiply(tempDeltaQuat).multiply(tempPectoralPitchQuat))
   }
 
   if (rig.pectoralRight && (Math.abs(angles.pectoralRightFlareRad) > 1e-5 || Math.abs(angles.pectoralRightPitchRad) > 1e-5)) {
-    tempDeltaQuat.setFromAxisAngle(LOCAL_PECTORAL_FLARE_AXIS, angles.pectoralRightFlareRad)
+    const rightFlareRad = Math.max(0, angles.pectoralRightFlareRad)
+    tempDeltaQuat.setFromAxisAngle(LOCAL_PECTORAL_FLARE_AXIS, rightFlareRad)
     tempPectoralPitchQuat.setFromAxisAngle(LOCAL_PECTORAL_PITCH_AXIS, angles.pectoralRightPitchRad)
     normalizeFiniteQuaternion(rig.pectoralRight.quaternion.multiply(tempDeltaQuat).multiply(tempPectoralPitchQuat))
   }

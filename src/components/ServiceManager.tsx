@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ZodError } from 'zod'
 import { REEF_FISH, getFishById } from '../lib/fish'
+import { isPredatorSpecies, type EatenServiceRecord } from '../lib/predation-settings'
 import { hasServiceUrl, type ServiceConfig, type ServiceDraft } from '../lib/services'
+import { DEFAULT_AUTH_STATUS, type AuthStatus } from '../lib/auth'
 import { CloseIcon } from './Icons'
 import assetCreditsUrl from '../rendering/proof/ASSET_NOTICES.md?url'
 import {
@@ -31,12 +33,20 @@ type ServiceManagerProps = {
   onToggleFpsCounter: (enabled: boolean) => void
   showUnlinkedLabels?: boolean
   onToggleShowUnlinkedLabels?: (enabled: boolean) => void
+  predationEnabled?: boolean
+  onTogglePredation?: (enabled: boolean) => void
+  eatenServices?: readonly EatenServiceRecord[]
+  onRestockEatenFish?: () => void
+  onAddDisplayGrouper?: () => Promise<void>
   thermometerPlacement?: ThermometerPlacement
   onChangeThermometerPlacement?: (placement: ThermometerPlacement) => void
   thermometerSensorId?: string
   onChangeThermometerSensorId?: (sensorId: string) => void
   thermometerSensors?: readonly CpuTemperatureSensor[]
   thermometerReading?: CpuTemperatureReading
+  authStatus?: AuthStatus
+  onSignIn?: (password: string) => Promise<void>
+  onSignOut?: () => Promise<void>
 }
 
 const blankDraft: ServiceDraft = { name: '', url: 'https://', fishId: REEF_FISH[0].id }
@@ -75,16 +85,27 @@ export function ServiceManager({
   onToggleFpsCounter,
   showUnlinkedLabels = false,
   onToggleShowUnlinkedLabels,
+  predationEnabled = false,
+  onTogglePredation,
+  eatenServices = [],
+  onRestockEatenFish,
+  onAddDisplayGrouper,
   thermometerPlacement = DEFAULT_THERMOMETER_PLACEMENT,
   onChangeThermometerPlacement,
   thermometerSensorId = DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
   onChangeThermometerSensorId,
   thermometerSensors = [],
   thermometerReading,
+  authStatus = DEFAULT_AUTH_STATUS,
+  onSignIn,
+  onSignOut,
 }: ServiceManagerProps) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState<ServiceDraft>(blankDraft)
   const [displayOnly, setDisplayOnly] = useState(false)
+  const [passwordInput, setPasswordInput] = useState('')
+  const [authError, setAuthError] = useState('')
+  const [authBusy, setAuthBusy] = useState(false)
   const [formError, setFormError] = useState('')
   const [notice, setNotice] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
@@ -131,9 +152,43 @@ export function ServiceManager({
     const unlinked = !hasServiceUrl(service)
     setEditingId(service.id)
     setDisplayOnly(unlinked)
-    setDraft({ name: service.name, url: unlinked ? '' : service.url, fishId: service.fishId })
+    setDraft({
+      name: service.name,
+      url: unlinked ? '' : service.url,
+      fishId: service.fishId,
+      ...(service.requiresAuth ? { requiresAuth: true } : {}),
+    })
     setFormError('')
     focusNameInput()
+  }
+  async function handleSignIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!onSignIn) return
+    setAuthError('')
+    setAuthBusy(true)
+    try {
+      await onSignIn(passwordInput)
+      setPasswordInput('')
+      setNotice('Signed in. You can now edit settings and see private fish.')
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Sign-in failed.')
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+  async function handleSignOut() {
+    if (!onSignOut) return
+    setAuthError('')
+    setAuthBusy(true)
+    try {
+      await onSignOut()
+      resetForm()
+      setNotice('Signed out.')
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Sign-out failed.')
+    } finally {
+      setAuthBusy(false)
+    }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -231,12 +286,15 @@ export function ServiceManager({
     }
   }
 
-  const formDisabled = Boolean(loadError) || busy !== null
+  const canEdit = authStatus.canEdit
+  const formDisabled = Boolean(loadError) || busy !== null || !canEdit
   const selectedFish = getFishById(draft.fishId) ?? REEF_FISH[0]
   const speciesCounts = new Map<string, number>()
   for (const service of services) {
     speciesCounts.set(service.fishId, (speciesCounts.get(service.fishId) ?? 0) + 1)
   }
+  const eatenById = new Map(eatenServices.map((record) => [record.serviceId, record]))
+  const hasGrouper = services.some((service) => isPredatorSpecies(service.fishId))
   const selectedCount = speciesCounts.get(selectedFish.id) ?? 0
 
   return (
@@ -247,15 +305,52 @@ export function ServiceManager({
           <button className="icon-button close-button" onClick={onClose} type="button" aria-label="Close service settings"><CloseIcon /></button>
         </header>
         <p className="manager-intro">Choose a fish for every shortcut. Your list is shared across your devices.</p>
-        {loadError && <div className="load-warning" role="alert"><div><strong>Shared settings need attention.</strong><span>{loadError}</span></div><div className="load-actions"><button type="button" onClick={() => { void retryLoad() }} disabled={busy !== null}>{busy === 'retry' ? 'Retrying…' : 'Retry loading'}</button><button type="button" onClick={() => { void restoreExamples() }} disabled={busy !== null}>{busy === 'reset' ? 'Restoring…' : 'Restore examples'}</button></div></div>}
+        {authStatus.readOnly && (
+          <div className="auth-panel auth-panel-readonly" role="status">
+            <strong>Read-only view</strong>
+            <span>This shared aquarium cannot be edited here. Device display preferences below still apply only to this browser.</span>
+          </div>
+        )}
+        {authStatus.authEnabled && !authStatus.authenticated && (
+          <form className="auth-panel" onSubmit={(event) => { void handleSignIn(event) }}>
+            <div className="auth-panel-copy">
+              <strong>Sign in to edit</strong>
+              <span>Visitors can view public fish. Sign in once to manage services and see private fish (stays signed in for {authStatus.ttlDays} days).</span>
+            </div>
+            <div className="auth-panel-controls">
+              <label className="sr-only" htmlFor="reef-admin-password">Admin password</label>
+              <input
+                id="reef-admin-password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="Password"
+                value={passwordInput}
+                onChange={(event) => { setPasswordInput(event.target.value); setAuthError('') }}
+                disabled={authBusy}
+                required
+              />
+              <button className="save-button" type="submit" disabled={authBusy}>{authBusy ? 'Signing in…' : 'Sign in'}</button>
+            </div>
+            {authError && <p className="form-error" role="alert">{authError}</p>}
+          </form>
+        )}
+        {authStatus.authEnabled && authStatus.authenticated && (
+          <div className="auth-panel auth-panel-signed-in">
+            <span><strong>Signed in</strong> · Private fish and settings editing are unlocked.</span>
+            <button type="button" className="quiet-button" onClick={() => { void handleSignOut() }} disabled={authBusy}>{authBusy ? 'Signing out…' : 'Sign out'}</button>
+            {authError && <p className="form-error" role="alert">{authError}</p>}
+          </div>
+        )}
+        {loadError && <div className="load-warning" role="alert"><div><strong>Shared settings need attention.</strong><span>{loadError}</span></div><div className="load-actions"><button type="button" onClick={() => { void retryLoad() }} disabled={busy !== null}>{busy === 'retry' ? 'Retrying…' : 'Retry loading'}</button><button type="button" onClick={() => { void restoreExamples() }} disabled={busy !== null || !canEdit}>{busy === 'reset' ? 'Restoring…' : 'Restore examples'}</button></div></div>}
         <div className="manager-list">
           {services.map((service) => {
             const fish = getFishById(service.fishId)
             const linked = hasServiceUrl(service)
-            return <article className={`managed-service${linked ? '' : ' is-unlinked'}`} key={service.id}>
+            const eaten = eatenById.get(service.id)
+            return <article className={`managed-service${linked ? '' : ' is-unlinked'}${eaten ? ' is-eaten' : ''}`} key={service.id}>
               <span className={`managed-fish managed-${service.fishId}`}><img src={fish?.thumbnail} alt="" /></span>
-              <div className="managed-details"><strong>{service.name}{!linked && <small className="no-link-badge">no link</small>}{service.isExample && <small>example</small>}</strong><span>{linked ? service.url : 'No link · Display fish'}</span><em>{fish?.commonName}</em></div>
-              <div className="row-actions">{linked ? <a className="managed-open" href={service.url} target="_blank" rel="noreferrer" aria-label={`Open ${service.name} in a new tab`}>Open</a> : <span className="managed-open is-unlinked" aria-label={`${service.name} has no link`}>No link</span>}<button type="button" onClick={() => beginEdit(service)} disabled={formDisabled} aria-label={`Edit ${service.name}`}>Edit</button><button ref={(element) => { if (element) removeButtonRefs.current.set(service.id, element); else removeButtonRefs.current.delete(service.id) }} type="button" className="remove-action" onClick={() => setConfirmDelete(service.id)} disabled={formDisabled} aria-label={`Remove ${service.name}`}>Remove</button></div>
+              <div className="managed-details"><strong>{service.name}{eaten && <small className="eaten-badge">eaten</small>}{service.requiresAuth && <small className="private-badge">private</small>}{!linked && <small className="no-link-badge">no link</small>}{service.isExample && <small>example</small>}</strong><span>{eaten ? `Swallowed by ${eaten.predatorName} · 410 Gone` : linked ? service.url : 'No link · Display fish'}</span><em>{fish?.commonName}</em></div>
+              <div className="row-actions">{eaten ? <span className="managed-open is-eaten" aria-label={`${service.name} was eaten by ${eaten.predatorName}`}>410 · Eaten</span> : linked ? <a className="managed-open" href={service.url} target="_blank" rel="noreferrer" aria-label={`Open ${service.name} in a new tab`}>Open</a> : <span className="managed-open is-unlinked" aria-label={`${service.name} has no link`}>No link</span>}<button type="button" onClick={() => beginEdit(service)} disabled={formDisabled} aria-label={`Edit ${service.name}`}>Edit</button><button ref={(element) => { if (element) removeButtonRefs.current.set(service.id, element); else removeButtonRefs.current.delete(service.id) }} type="button" className="remove-action" onClick={() => setConfirmDelete(service.id)} disabled={formDisabled} aria-label={`Remove ${service.name}`}>Remove</button></div>
               {confirmDelete === service.id && <div className="delete-confirm"><span>Remove {service.name}?</span><button type="button" onClick={() => { void removeService(service.id) }} disabled={busy !== null}>{busy === 'delete' ? 'Removing…' : 'Remove'}</button><button type="button" onClick={() => { setConfirmDelete(null); scheduleFocus(() => removeButtonRefs.current.get(service.id) ?? null) }} disabled={busy !== null}>Keep</button></div>}
             </article>
           })}
@@ -281,6 +376,22 @@ export function ServiceManager({
               }}
             />
             <span>Display-only fish (no link)</span>
+          </label>
+          <label className="display-only-toggle">
+            <input
+              type="checkbox"
+              checked={Boolean(draft.requiresAuth)}
+              disabled={formDisabled}
+              onChange={(event) => {
+                const next = event.target.checked
+                setDraft((prev) => ({
+                  ...prev,
+                  requiresAuth: next ? true : undefined,
+                }))
+                setFormError('')
+              }}
+            />
+            <span>Only show when signed in (hide URL from visitors)</span>
           </label>
           <label>{displayOnly ? 'Display name (optional)' : 'Service name'}<input ref={nameInput} value={draft.name} onChange={(e) => { setDraft({ ...draft, name: e.target.value }); setFormError('') }} maxLength={80} placeholder={displayOnly ? selectedFish.commonName : 'e.g. Home Assistant'} required={!displayOnly} disabled={formDisabled} /></label>
           {!displayOnly && <label>Web address (optional — leave blank for display fish)<input type="url" value={draft.url} onChange={(e) => { setDraft({ ...draft, url: e.target.value }); setFormError('') }} placeholder="https://example.com or leave blank" disabled={formDisabled} /></label>}
@@ -381,6 +492,44 @@ export function ServiceManager({
           </label>
           <p>Display-only fish without a service URL reveal their label on hover, keyboard focus, or click. Turn this on to keep them visible at rest; saved on this device.</p>
         </section>
+        <section className="predation-settings" aria-labelledby="predation-settings-title">
+          <h3 id="predation-settings-title">Predation</h3>
+          <label className="predation-setting" htmlFor="predation-enabled-checkbox">
+            <input
+              id="predation-enabled-checkbox"
+              type="checkbox"
+              checked={predationEnabled}
+              onChange={(event) => onTogglePredation?.(event.target.checked)}
+            />
+            <span>Enable grouper predation</span>
+          </label>
+          <p>Flagtail groupers occasionally ambush the smallest fish (2.75 in or smaller). Eaten links return <code>410 · Eaten</code> until restocked; your saved config is never modified. Saved on this device.</p>
+          <div className="predation-actions">
+            {predationEnabled && !hasGrouper && onAddDisplayGrouper && (
+              <button
+                type="button"
+                className="quiet-button"
+                disabled={formDisabled}
+                onClick={() => {
+                  setFormError('')
+                  setBusy('save')
+                  void onAddDisplayGrouper()
+                    .then(() => setNotice('Display Flagtail grouper added.'))
+                    .catch((error) => setFormError(readableError(error)))
+                    .finally(() => setBusy(null))
+                }}
+              >
+                Add display grouper
+              </button>
+            )}
+            {eatenServices.length > 0 && onRestockEatenFish && (
+              <>
+                <span className="predation-count">{eatenServices.length} {eatenServices.length === 1 ? 'fish' : 'fish'} eaten</span>
+                <button type="button" className="quiet-button" onClick={onRestockEatenFish}>Restock eaten fish</button>
+              </>
+            )}
+          </div>
+        </section>
         <section className="debug-settings" aria-labelledby="debug-settings-title">
           <h3 id="debug-settings-title">Debug</h3>
           <label className="debug-setting">
@@ -392,7 +541,7 @@ export function ServiceManager({
         <footer className="manager-footer">
           <a className="text-action" href={assetCreditsUrl} target="_blank" rel="noreferrer">Asset credits</a>
           <button type="button" className="text-action" onClick={() => { try { onExport(); setNotice('Service list downloaded.') } catch (error) { setFormError(readableError(error)); focusFormError() } }} disabled={busy !== null}>Export list</button>
-          <button ref={importTriggerRef} type="button" className="text-action" onClick={() => { setShowImport(!showImport); setFormError('') }} disabled={busy !== null}>{showImport ? 'Close import' : 'Import list'}</button>
+          <button ref={importTriggerRef} type="button" className="text-action" onClick={() => { setShowImport(!showImport); setFormError('') }} disabled={busy !== null || !canEdit}>{showImport ? 'Close import' : 'Import list'}</button>
         </footer>
         {showImport && <form className="import-form" onSubmit={(event) => { void importList(event) }}><label htmlFor="import-services">Paste a service list (JSON)</label><textarea id="import-services" value={importText} onChange={(e) => setImportText(e.target.value)} rows={5} placeholder='[{"id":"my-service","name":"My service","url":"https://example.com","fishId":"yellow-tang","isExample":false}]' required disabled={busy !== null} /><button type="submit" className="save-button" disabled={busy !== null}>{busy === 'import' ? 'Importing…' : 'Import services'}</button></form>}
       </section>

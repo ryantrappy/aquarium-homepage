@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { createFishClipPlayer } from './fish-animation'
+import { computeFishClipPlaybackRate, createFishClipPlayer } from './fish-animation'
+import { fishRenderLength } from './fish-scale'
 
 function makeRig(): {
   root: THREE.Group
@@ -211,5 +212,71 @@ describe('fish animation clean-pose mixer owner', () => {
     expect(() => player.advance(-0.1)).toThrow(/finite and nonnegative/i)
     expect(() => player.advance(Number.POSITIVE_INFINITY)).toThrow(/finite and nonnegative/i)
     player.dispose()
+  })
+
+  it('normalizes swim clip playback rate by body length so large cruisers beat stately and small schoolers stay brisk', () => {
+    const sailfinCruise = computeFishClipPlaybackRate(fishRenderLength('desjardins-sailfin-tang'), 0.85, 1.29)
+    const blueTangCruise = computeFishClipPlaybackRate(fishRenderLength('blue-tang'), 1.11, 1.45)
+    const yellowTangCruise = computeFishClipPlaybackRate(fishRenderLength('yellow-tang'), 0.94, 1.33)
+    const chromisCruise = computeFishClipPlaybackRate(fishRenderLength('blue-green-chromis'), 0.67, 1.33)
+    const anthiasCruise = computeFishClipPlaybackRate(fishRenderLength('lyretail-anthias'), 0.77, 1.45)
+
+    // Large reef cruisers stay calm and stately (< 1.5x) rather than running at ~3x clip speed.
+    expect(sailfinCruise).toBeGreaterThan(0.75)
+    expect(sailfinCruise).toBeLessThan(1.15)
+    expect(blueTangCruise).toBeLessThan(1.45)
+    expect(yellowTangCruise).toBeLessThan(1.5)
+    // Smaller fast schoolers beat noticeably faster than large tangs.
+    expect(chromisCruise).toBeGreaterThan(blueTangCruise)
+    expect(anthiasCruise).toBeGreaterThan(yellowTangCruise)
+
+    // Monotonic from hover through cruise to burst, and finite for malformed inputs.
+    const tangHover = computeFishClipPlaybackRate(fishRenderLength('blue-tang'), 0.02, 0.82)
+    const tangBurst = computeFishClipPlaybackRate(fishRenderLength('blue-tang'), 2.0, 1.65)
+    expect(tangHover).toBeLessThan(blueTangCruise)
+    expect(blueTangCruise).toBeLessThan(tangBurst)
+    expect(computeFishClipPlaybackRate(Number.NaN, Number.NaN, Number.NaN)).toBeGreaterThan(0)
+    expect(computeFishClipPlaybackRate(fishRenderLength('blue-tang'), -5, -2)).toBe(0)
+  })
+
+  it('blends a one-shot clip cleanly over the swim loop, freezes on pause, and restores swim afterward', () => {
+    const { root, bones } = makeRig()
+    const swimClip = makeSwimClip()
+    const strikeEnd = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.9)
+    const oneShot = new THREE.AnimationClip('strike-test', 0.4, [
+      new THREE.QuaternionKeyframeTrack('body.quaternion', [0, 0.2, 0.4], [0, 0, 0, 1, ...strikeEnd.toArray(), 0, 0, 0, 1]),
+    ])
+    const player = createFishClipPlayer(root, swimClip)
+    expect(player.isPlayingOneShot()).toBe(false)
+
+    player.playOneShot(oneShot, { fadeInSeconds: 0.05, fadeOutSeconds: 0.05 })
+    expect(player.isPlayingOneShot()).toBe(true)
+
+    player.advance(0.2)
+    expect(player.isPlayingOneShot()).toBe(true)
+    const midPose = bones.body.quaternion.clone()
+    expectQuaternionNear(midPose, strikeEnd, 4)
+
+    // Zero-delta pause preserves current pose and one-shot state.
+    overlay(bones.body, 0.1)
+    const pausedPose = bones.body.quaternion.clone()
+    player.advance(0)
+    expect(player.isPlayingOneShot()).toBe(true)
+    expectQuaternionNear(bones.body.quaternion, pausedPose, 12)
+
+    // Finishing the one-shot clears it and restores full swim-clip control.
+    player.advance(0.25)
+    expect(player.isPlayingOneShot()).toBe(false)
+    player.advance(0.05)
+    expectQuaternionNear(bones.body.quaternion, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.2), 5)
+
+    // Stopping early and disposing both clean up cleanly.
+    player.playOneShot(oneShot)
+    expect(player.isPlayingOneShot()).toBe(true)
+    player.stopOneShot()
+    expect(player.isPlayingOneShot()).toBe(false)
+    player.playOneShot(oneShot)
+    player.dispose()
+    expect(player.isPlayingOneShot()).toBe(false)
   })
 })

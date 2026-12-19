@@ -19,6 +19,58 @@ The persisted envelope is versioned and reef-only: `{ "version": 1, "mode": "ree
 
 The add-service URL field starts with `https://` to make secure public URLs easy to enter. Replace the prefix with an HTTP or HTTPS address as needed. The launcher does not check service health.
 
+## External sharing & authentication
+
+To share the homepage outside your LAN without external auth providers, see [docs/external-sharing.md](docs/external-sharing.md).
+
+### Option 1: Single container with long-lived sign-in (recommended)
+
+Set these variables in `.env` (see [.env.example](.env.example)):
+
+```env
+REEF_PUBLIC_ORIGIN=https://aquarium.example.com
+REEF_ADMIN_PASSWORD=replace-with-a-strong-passphrase
+# Optional: defaults to 365 days
+REEF_AUTH_TTL_DAYS=365
+# Optional: separate HMAC secret (defaults to deriving from REEF_ADMIN_PASSWORD)
+# REEF_AUTH_SECRET=
+```
+
+Run with Docker Compose:
+
+```sh
+docker compose --env-file .env -f deploy/compose.yaml up -d --build
+```
+
+- Signed-out visitors can view the aquarium, pause/resume motion, and see public fish only. `PUT`/`POST /api/config` return `401 Unauthorized`.
+- Fish checked **Only show when signed in (hide URL from visitors)** (`requiresAuth: true`) are stripped server-side from unauthenticated `GET /api/config` responses (and excluded from the ETag hash) so private URLs and names are never exposed over the network.
+- Signing in once via Settings (`POST /api/auth/login`) sets a stateless HMAC-SHA256 `HttpOnly` cookie (`reef_session`, `SameSite=Lax`, `Secure` on HTTPS / `REEF_PUBLIC_ORIGIN=https://...`) valid for `REEF_AUTH_TTL_DAYS` (default `365`). Sessions survive container restarts; changing `REEF_ADMIN_PASSWORD` invalidates them unless `REEF_AUTH_SECRET` is set.
+- Auth status and logout endpoints: `GET /api/auth/session`, `POST /api/auth/logout`.
+
+### Option 2: Separate strictly read-only public container
+
+To keep editing strictly on your LAN while exposing a read-only mirror externally:
+
+```sh
+docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.public.yaml up -d --build
+```
+
+- `reef-control` runs on `127.0.0.1:${REEF_HOST_PORT:-3004}` (LAN/admin).
+- `reef-public` runs on `${REEF_PUBLIC_BIND:-127.0.0.1}:${REEF_PUBLIC_HOST_PORT:-3005}` with `REEF_READ_ONLY=true` and `reef-config.json` mounted read-only (`:ro`). All writes and logins return `403 Forbidden`, and `requiresAuth: true` fish are always hidden.
+- Point your external reverse proxy or tunnel at `127.0.0.1:3005` (with `REEF_PUBLIC_ORIGIN` set to the public HTTPS URL).
+
+### Environment variables summary
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `REEF_ADMIN_PASSWORD` | _(empty)_ | Enables built-in sign-in and protects settings/private fish. Empty = open LAN mode. |
+| `REEF_AUTH_SECRET` | _(derived from password)_ | Optional stable HMAC secret for `reef_session` cookies. |
+| `REEF_AUTH_TTL_DAYS` | `365` | Sign-in cookie lifetime in days. |
+| `REEF_READ_ONLY` | `false` | When `true`, disables login and all config writes and hides private fish. |
+| `REEF_PUBLIC_ORIGIN` | `http://localhost:3004` | Exact external origin for write CSRF checks and `Secure` cookie detection. |
+| `REEF_PUBLIC_BIND` | `127.0.0.1` | Host bind address for `deploy/compose.public.yaml`. |
+| `REEF_PUBLIC_HOST_PORT` | `3005` | Host port for `deploy/compose.public.yaml`. |
+
 ## Design
 
 The current editable OpenPencil design is [design/reef-control-v2.fig](design/reef-control-v2.fig), with the [main aquarium preview](design/reef-control-v2-preview.png), the [On the reef modal preview](design/reef-control-v2-modal-preview.png), and the [reproducible builder script](design/build-openpencil.js). The original concept remains in [design/reef-control.fig](design/reef-control.fig) with its [preview](design/reef-control-preview.png).

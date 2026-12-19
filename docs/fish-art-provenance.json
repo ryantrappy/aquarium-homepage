@@ -526,8 +526,21 @@
       "alpha_visible_width_fraction": 0.458333,
       "license": "original",
       "source": "Project-original Blender 5.2.3 LTS Cycles transparent render (build_invertebrate_scarlet_skunk_cleaner_shrimp.py); encoded with cwebp -q 88."
+    },
+    {
+      "species_id": "flagtail-grouper",
+      "path": "public/fish/flagtail-grouper.webp",
+      "sha256": "22831fd4e8f56d681a601822837cd36d4741ae4ec7f3e7c1cdb952ba29d76ab9",
+      "bytes": 12664,
+      "dimensions_px": [
+        600,
+        400
+      ],
+      "alpha_visible_width_fraction": 0.846667,
+      "license": "original",
+      "source": "Project-original Blender 5.2.3 LTS Cycles transparent render (build_fish_flagtail_grouper.py); encoded with cwebp -q 88."
     }
   ],
   "archived_original_png_total_bytes": 6446063,
-  "active_fish_thumbnail_total_bytes": 695298
+  "active_fish_thumbnail_total_bytes": 707962
 }
