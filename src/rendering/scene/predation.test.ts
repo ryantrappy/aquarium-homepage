@@ -3,6 +3,7 @@ import { FLAGTAIL_GROUPER_ID } from '../../lib/fish'
 import type { ServiceConfig } from '../../lib/services'
 import type { AxisAlignedBox } from '../../simulation/habitat-navigation'
 import { GROUPER_STRIKE_TIMING } from './grouper-strike-clip'
+import { fishRenderLength } from './fish-scale'
 import {
   INITIAL_HUNT_COOLDOWN_S,
   MIN_SUCTION_SCALE,
@@ -55,7 +56,7 @@ describe('predation choreography controller (AQ-151)', () => {
     const callbacks = { onStartStrike, onStopStrike, onPreyEaten, onEatenChange, nowMs: () => 12345 }
 
     controller.setEnabled(true, callbacks)
-    let actors = makeActors()
+    const actors = makeActors()
 
     // Consume initial cooldown.
     let res = controller.step(INITIAL_HUNT_COOLDOWN_S, actors, bounds, callbacks)
@@ -89,8 +90,16 @@ describe('predation choreography controller (AQ-151)', () => {
       eatenAtMs: 12345,
     })
 
-    // Finishing the clip returns to cooldown.
-    res = controller.step(GROUPER_STRIKE_TIMING.durationS, actors, bounds, callbacks)
+    // The live scene omits eaten swimmers on the very next simulation step.
+    const survivors = actors.filter(actor => !controller.isEaten(actor.service.id))
+    const gulpX = res.overrides.get('svc-grouper')!.position.x
+    res = controller.step(0.5, survivors, bounds, callbacks)
+    expect(res.phase).toBe('strike')
+    expect(res.overrides.get('svc-grouper')!.position.x).toBeGreaterThan(gulpX)
+    expect(res.overrides.has('svc-gramma')).toBe(false)
+    expect(onStopStrike).not.toHaveBeenCalled()
+    expect(onPreyEaten).toHaveBeenCalledTimes(1)
+    res = controller.step(GROUPER_STRIKE_TIMING.durationS, survivors, bounds, callbacks)
     expect(res.phase).toBe('cooldown')
     expect(controller.isPredatorStriking('svc-grouper')).toBe(false)
 
@@ -99,6 +108,22 @@ describe('predation choreography controller (AQ-151)', () => {
     expect(controller.isEaten('svc-gramma')).toBe(false)
     expect(controller.getEatenRecords()).toHaveLength(0)
     expect(onEatenChange).toHaveBeenLastCalledWith([])
+  })
+
+  it('draws prey below the snout into the tilted open jaw before the gulp', () => {
+    const controller = createPredationController()
+    const actors = makeActors(undefined, { x: -0.48, y: 0.18, z: 0.5 })
+    controller.setEnabled(true)
+    controller.step(INITIAL_HUNT_COOLDOWN_S, actors, bounds)
+    const { overrides } = controller.step(GROUPER_STRIKE_TIMING.gulpMomentS - 0.001, actors, bounds)
+    const head = overrides.get(grouperService.id)!
+    const prey = overrides.get(preyService.id)!.position
+    const forward = (prey.x - head.position.x) * Math.sin(head.yaw) + (prey.z - head.position.z) * Math.cos(head.yaw)
+    const up = prey.y - head.position.y
+    const length = fishRenderLength(FLAGTAIL_GROUPER_ID)
+    // Undo the head pitch to check the capture point in the mesh's frame.
+    expect((forward * Math.cos(head.pitch) - up * Math.sin(head.pitch)) / length).toBeCloseTo(0.43, 3)
+    expect((forward * Math.sin(head.pitch) + up * Math.cos(head.pitch)) / length).toBeCloseTo(-0.084, 3)
   })
 
   it('prunes eaten records and cancels active hunts when services are removed', () => {

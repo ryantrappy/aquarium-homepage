@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { validateAssetContract } from './contract'
 
 const root = resolve(__dirname, '../../..')
 const runtimeGlbPath = resolve(root, 'src/rendering/assets/fish/flagtail-grouper.glb')
@@ -33,7 +34,7 @@ function readGlbJson(bytes: Buffer): GlbDoc {
   return JSON.parse(bytes.subarray(20, 20 + jsonLength).toString('utf8')) as GlbDoc
 }
 
-describe('Flagtail grouper assets (AQ-151)', () => {
+describe('Flagtail grouper assets (AQ-152)', () => {
   it('ships identical canonical runtime and override GLBs within envelope and budget contracts', () => {
     expect(existsSync(runtimeGlbPath)).toBe(true)
     expect(existsSync(overrideGlbPath)).toBe(true)
@@ -53,12 +54,16 @@ describe('Flagtail grouper assets (AQ-151)', () => {
     expect(p1.attributes.WEIGHTS_0).toBe(p0.attributes.WEIGHTS_0)
 
     const triCount = doc.meshes[0].primitives.reduce((sum, p) => sum + doc.accessors[p.indices].count / 3, 0)
-    expect(triCount).toBe(7382)
+    expect(triCount).toBe(13328)
 
     expect(doc.skins).toHaveLength(1)
     expect(doc.skins[0].joints).toHaveLength(11)
     const jointNames = doc.skins[0].joints.map(i => doc.nodes[i].name)
-    expect(jointNames).toEqual(expect.arrayContaining(['spine_0', 'jaw', 'operculum_L', 'operculum_R', 'pectoral_L', 'pectoral_R']))
+    // The shape-guide extractor reads the pectorals at palette slots 6 and 7.
+    expect(jointNames).toEqual([
+      'spine_0', 'spine_1', 'spine_2', 'spine_3', 'spine_4', 'spine_5',
+      'pectoral_L', 'pectoral_R', 'jaw', 'operculum_L', 'operculum_R',
+    ])
 
     expect(doc.animations).toHaveLength(1)
     expect(doc.animations[0].name).toBe('flagtail_grouper_swim')
@@ -82,7 +87,11 @@ describe('Flagtail grouper assets (AQ-151)', () => {
       extras: { reefAsset: { id: string; dimensionsM: number[] } }
       boundsM: { min: number[]; max: number[] }
     }
-    expect(inspection.extras.reefAsset.id).toBe('fish-flagtail-grouper')
+    expect(validateAssetContract(inspection).valid).toBe(true)
+    expect(inspection.extras.reefAsset).toEqual(reefAsset)
+    expect(reefAsset).toMatchObject({
+      provenance: { sourceSha256: sha256(readFileSync(resolve(root, 'src/rendering/modeling/build_fish_flagtail_grouper.py'))) },
+    })
     for (let axis = 0; axis < 3; axis++) {
       expect(inspection.extras.reefAsset.dimensionsM[axis]).toBeCloseTo(reefAsset!.dimensionsM[axis], 5)
       expect(inspection.boundsM.max[axis] - inspection.boundsM.min[axis]).toBeCloseTo(reefAsset!.dimensionsM[axis], 4)
@@ -96,6 +105,15 @@ describe('Flagtail grouper assets (AQ-151)', () => {
 
     expect(existsSync(webpPath)).toBe(true)
     expect(statSync(webpPath).size).toBeLessThan(75 * 1024)
+    const provenance = JSON.parse(readFileSync(resolve(root, 'docs/fish-art-provenance.json'), 'utf8'))
+    const profile = provenance.new_generated_png_candidates.find((item: { species_id: string }) => item.species_id === 'flagtail-grouper')
+    expect(sha256(readFileSync(resolve(root, profile.archived_original_path)))).toBe(profile.sha256)
+    expect(sha256(readFileSync(webpPath))).toBe(profile.optimized_webp.sha256)
+    // Extended WebP stores canvas dimensions minus one and flags alpha in bit 4.
+    const webp = readFileSync(webpPath)
+    expect(webp.toString('ascii', 12, 16)).toBe('VP8X')
+    expect(webp[20] & 0x10).toBe(0x10)
+    expect([webp.readUIntLE(24, 3) + 1, webp.readUIntLE(27, 3) + 1]).toEqual([600, 400])
   })
 
   it('ships a valid unit-quaternion premade predation strike clip JSON', () => {

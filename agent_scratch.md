@@ -648,3 +648,12 @@ Root resume review 2026-12-17. All retained dispositions stand. Individual motio
 ### 2026-12-19 — PR 102 merge review
 
 Root reviewed the retained entries. Local delivery, asset preservation, Blender persistence, and WebGPU review remain current policy. Completed checkpoints are actioned, older work orders are superseded, and open acceptance criteria remain pending as recorded. For PR 102, the three conflicts with main at `8630c8d` were resolved by retaining large-fish heading avoidance alongside the PR's route smoothing and wall sliding, with regression tests from both branches.
+
+### 2026-12-19 — AQ-152 Photorealistic Flagtail grouper redo (`feat/photorealistic-flagtail-grouper`)
+*Startup review 2026-12-19: inspected all retained entries in `agent_scratch.md` (standing local delivery, asset preservation, `$0` original provenance, packed Blender persistence, and Max-first `1440×900` WebGPU laptop review—current policy; earlier completed checkpoints through `AQ-151` and PR #102 merge review—actioned; historical work orders—superseded; open backlog acceptance criteria—pending). Branched cleanly off `main` (`97ddfdd`) per user request to redo the Flagtail grouper model for photorealism and open a PR.*
+- Rebuilding `flagtail-grouper` (*Cephalopholis urodeta*) from a project-original photorealistic lateral studio reference with accurate anatomy, posteriorly converging white caudal bands, sculpted 3D eyes/opercula, flush-closed split-seam hinged lower jaw + internal dark oral cavity for predation strikes, translucent 3D pectoral fins, high-res biological PBR maps, and full test/WebGPU verification.
+
+
+Root resume review 2026-12-19. Reviewed retained entries. Completed work through AQ-151 and the PR 102 merge review is actioned, earlier work orders superseded, local work, asset preservation and Max-first WebGPU review current policy. AQ-152 resumed from the local v8 study and original profile. Other open acceptance gates remain pending.
+
+Root resume review 2026-12-20. Prior dispositions stand. AQ-152 initial model and WebGPU baseline actioned, movement pending user-requested research and iteration. Local-only candidate studies preserved. Push each reviewed group to the same PR, no deployment.

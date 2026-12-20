@@ -14,7 +14,7 @@ import type { ServiceConfig } from '../../lib/services'
 import type { EatenServiceRecord } from '../../lib/predation-settings'
 import { createPredationController, type PredationCallbacks } from './predation'
 import { getGrouperStrikeClip } from './grouper-strike-clip'
-import { getFishById, isInvertebrateSpecies, SNOWFLAKE_MORAY_EEL_ID } from '../../lib/fish'
+import { FLAGTAIL_GROUPER_ID, getFishById, isInvertebrateSpecies, SNOWFLAKE_MORAY_EEL_ID } from '../../lib/fish'
 import {
   DEFAULT_LEFT_ISLAND_MOUNTS,
   WIDE_ISLAND_ENCRUSTING_SITES,
@@ -649,6 +649,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let coralElapsedSec = 0
   const reducedMotionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
   let disposed = false, failed = false, loaded = false, paused = initialPaused, services = initialServices, fish: Inhabitant[] = []
+  // Preserve the AQ-151 mesh and measured swim axis on the WebGL fallback.
+  const legacyGrouper = (id: string) => !gpu && id === FLAGTAIL_GROUPER_ID
   const predation = createPredationController()
   const suctionScales = new Map<string, number>()
   let predationEatenListener: ((records: readonly EatenServiceRecord[]) => void) | undefined
@@ -1561,7 +1563,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // clip player + turning rig + body flex. Shared with the lazy-load
   // sprite-to-GLB swap below, so the two paths can never drift apart.
   function bindGlbToInhabitant(item: Inhabitant, base: GLTF) {
-    const model = clone(base.scene); model.scale.setScalar(fishModelScale(item.service.fishId))
+    const model = clone(base.scene)
+    const { fishId } = item.service
+    model.scale.setScalar(legacyGrouper(fishId) ? fishRenderLength(fishId) / 1.991844 : fishModelScale(fishId))
     applyEnvironmentMapIntensity(model, envIntensity.fish, environmentMap?.texture)
     // Only service fish get a serviceId on their meshes (AQ-41 AC #4 / AQ-13):
     // schoolmates must never be pickable, so their meshes stay anonymous.
@@ -2776,7 +2780,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const lookDevKey = `fish:${id}`
     beginLookDevAsset(lookDevKey)
     try {
-      const model = await loader.loadAsync(modelUrls[id])
+      const url = legacyGrouper(id)
+        ? new URL('../assets/fish/flagtail-grouper-webgl.glb', import.meta.url).href
+        : modelUrls[id]
+      const model = await loader.loadAsync(url)
       if (disposed || failed) { disposeTree(model.scene, environmentMap?.texture); finishLookDevAsset(lookDevKey); return undefined }
       gpu?.prepareFish(id, model.scene)
       loadedAssets.add(model)

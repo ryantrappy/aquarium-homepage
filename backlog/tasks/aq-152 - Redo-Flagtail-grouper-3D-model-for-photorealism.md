@@ -1,0 +1,54 @@
+---
+id: AQ-152
+title: Redo Flagtail grouper 3D model for photorealism
+status: In Progress
+assignee:
+  - '@root'
+created_date: '2026-12-19 20:24'
+updated_date: '2026-12-20 06:22'
+labels:
+  - modeling
+  - enhancement
+dependencies: []
+type: enhancement
+ordinal: 206000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The AQ-151 Flagtail grouper model (Cephalopholis urodeta) used fully procedural geometry and textures, producing an unrealistic cartoon silhouette, mouth slit, and reversed caudal stripes. Rebuild the model and thumbnail from a photorealistic project-original studio profile reference with accurate Cephalopholis urodeta anatomy, posteriorly converging white caudal bands, sculpted 3D eyes/opercula, clean flush-closed articulated jaw with internal oral cavity for predation strikes, translucent 3D pectoral fins, and realistic wet PBR maps.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Project-original photorealistic Flagtail grouper studio profile artwork and 600px alpha-preserving WebP thumbnail replace the cartoon thumbnail with accurate Cephalopholis urodeta anatomy and posteriorly converging white caudal stripes
+- [ ] #2 Packed uncompressed Blender source, identical runtime and override GLBs (<= 1.5 MB, single shared-buffer 2-primitive mesh, 11-bone rig, rotation-only swim clip), inspection JSON, and strike clip JSON are rebuilt and pass all contract/envelope/scale/manifest checks
+- [ ] #3 Closed-mouth rest pose renders seamlessly with photographic scales and glossy 3D eyes, while the premade predation strike animation cleanly opens the jaw and flares the opercula into an internal dark oral cavity with zero gaps or tearing
+- [ ] #4 All unit tests, typecheck, manifest checks, runtime clip check, production build, and live 1440x900 WebGPU browser review pass, and a PR is opened against main
+- [ ] #5 Cruising, approach, capture and recovery follow documented real grouper observations. Verify movement on the actual WebGPU model including normal-speed and slow-motion evidence.
+<!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Generate photorealistic Cephalopholis urodeta side-profile studio reference via built-in Nano Banana and extract clean alpha cutout + 600px WebP thumbnail. 2. Rewrite build_fish_flagtail_grouper.py to construct a muscular watertight 3D grouper body from the photographic SDF contour with 3D head/eye/operculum sculpting, flush-closed split-seam hinged lower jaw + recessed dark oral cavity + maxillary cheek webs, translucent 3D pectoral fins, flank pectoral inpainting, high-res biological PBR maps, and 11-bone swim + strike clips. 3. Visually inspect profile, 3/4 head, and open-jaw strike Cycles renders in Blender 5.2.3 LTS and iterate until photorealistic. 4. Update fish-scale.ts, fish-art-provenance.json, ASSET_NOTICES.md, flagtail-grouper.test.ts, and WebGPU species polish if needed. 5. Run full automated verification and live 1440x900 WebGPU browser review (cruising + inspect + strike), commit scoped files, finalize task, push, and create PR.
+
+6. Continue the supplied head study and original profile on the existing rig. Validate the mouth through recovery, compare with other swimmers on Max WebGPU, remove the temporary photo loader and include screenshot and in-engine capture in the PR.
+
+7. Keep the verified model as the PR baseline. Review primary research and real grouper footage, address the user’s movement feedback across cruising, stalking, capture and recovery, then push each reviewed change group to that PR with updated evidence.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Root took over the local AQ-152 iteration at the user's request. The v8 photo variant is above budget and uses a separate projection. Preserve candidate files locally and use the project-original AQ-152 profile for the shipped maps.
+
+Root review 2026-12-19. The v8 study rendered a second fin on the body, an exposed hinge and broken tail markings. Kept the short underbite and high forehead, built sections and fin UVs from the supplied AQ-152 v6 profile, and kept the original AQ-151 GLB on WebGL. Corrected pectoral palette slots before running node scripts/sync-blender-override.mjs --learn-guide in a clean output tree. The 13 roster GLBs and manifest matched byte for byte. Imported the grouper guide only to preserve unrelated inspection references.
+
+The first Max capture showed suction aimed at the snout and recovery ending on removal of the prey. Re-aimed in local jaw coordinates and retained the swallowed prey snapshot until coast completes. Reopened Blender 5.2.3 LTS source and checked 11 bones, 3 packed maps, 49 swim and 65 strike samples. All 108 sampled mouth seam groups stayed coincident. The jaw tip moved 0.2443 model units on strike and 0.0078 swimming. Review screenshots and slower playback are in docs/asset-evidence/aq152/.
+
+WebGPU production build in Chrome on Apple Metal at 1440 × 900, 2x, Max with five display-only services. Inspected the moving grouper, paused, resumed, opened settings, saw royal-gramma in stomach contents and successfully restocked. The evidence capture separately fixes starting positions, camera and simulation steps for framing the same in-engine strike.
+
+User requests a PR now and a push after each change group. The initial capture is a baseline for movement iteration. All 1,337 initial unit tests passed with a 30 s allowance. The unrelated histogram timeout passed on its default-timeout rerun along with 18 focused checks. Typecheck, production build, manifests, all 22 runtime clips, WebGPU live hunt and restock, and WebGL fallback controls passed.
+<!-- SECTION:NOTES:END -->
