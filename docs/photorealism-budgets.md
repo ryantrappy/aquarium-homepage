@@ -4,9 +4,9 @@
 Category: Specification / Budgets
 Status: Active
 Authority: Active Specification
-Backlog: AQ-70.3, AQ-76, AQ-106, AQ-123
+Backlog: AQ-70.3, AQ-76, AQ-106, AQ-123, AQ-153
 Owner: @Sol
-Updated: 2026-12-12
+Updated: 2026-12-20
 Upstream: docs/requirements.md, docs/asset-contract.md, docs/rendering.md
 Downstream: src/rendering/assets/budgets.ts, src/rendering/assets/budgets.test.ts
 -->
@@ -161,9 +161,12 @@ records every frame interval in `aquarium.ts` `tick()`, evaluates ~2 s
 windows, steps down High → Balanced → Low after 2 consecutive slow windows
 (EMA > 19 ms or p95 > 22 ms), steps back up after 3 fast windows
 (EMA <17.5ms and p95 ≤22ms), with a5s cooldown. The former13ms recovery condition was unreachable on a healthy60Hz vsynced browser (~16.67ms intervals). Recovery now admits that observation while retaining a1.5ms hysteresis gap below the19ms slow EMA. A vsync-capped interval cannot establish spare GPU capacity; this is a bounded probe and the unchanged overload rules may lower quality again. Neither the16.7ms target nor the22ms p95limit is relaxed. Tiers lower cost automatically:
-High caps pixel ratio at 1.5 with shadows on, Balanced caps it at 1.0,
-Low additionally disables the key-light shadow pass and tightens the LOD
-depth bands 15%. Hidden, paused and prefers-reduced-motion frames never
+Standard caps pixel ratio at 1.5 on High and 1.0 on Balanced and Low.
+Low tightens the LOD depth bands by 15%. On WebGPU, Low halves the
+normal shadow refresh rate from once every three rendered frames to
+once every six, keeping the last map visible between updates (AQ-153).
+The WebGL fallback still disables key-light shadows on Low.
+Hidden, paused and prefers-reduced-motion frames never
 count as load. The controller's thresholds are asserted against
 `FRAME_TIME_BUDGET` in `budgets.test.ts`, so the doc and the code cannot
 drift apart silently. The original mechanism was delivered by PR #22 (AQ-76); the2026-11-14 recovery-policy correction is tracked under AQ-76. [Recovery evidence](asset-evidence/aq76/recovery-20261114/README.md) separates helper correctness from native runtime-budget acceptance.

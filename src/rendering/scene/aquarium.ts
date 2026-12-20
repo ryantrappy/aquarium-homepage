@@ -997,7 +997,6 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let shaftPassFailed = false
   let shadowFrameCounter = 0
   let shadowRefreshRequired = true
-  const shadowRefreshCadence = elevatedReefQuality ? 4 : 3
   const devPerf = import.meta.env.DEV ? {
     frames: 0,
     intervalCount: 0,
@@ -2104,7 +2103,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     // hides the plane; Balanced shows the upgraded plane; Low shows it
     // at half alpha. The tier is the adaptive controller's, with the
     // same step-down/step-up thresholds as everything else.
-    const shaftMode = shaftModeForTier(qualityTier)
+    // Use the hidden loading draws to prepare the Standard WebGPU plane
+    // and output pass. Their first use during swimming can stall the GPU.
+    const shaftMode = gpu && !elevatedReefQuality && !loaded ? 'plane' : shaftModeForTier(qualityTier)
     shaftPlane.visible = shaftMode !== 'raymarch'
     shaftUniforms.uShaftAlpha.value =
       shaftMode === 'reduced' ? optics.lightShaftMaxAlpha * 0.5 : optics.lightShaftMaxAlpha
@@ -2313,6 +2314,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     let depthPassMs = 0
     let mainPassMs = 0
     let shaftPassMs = 0
+    const shadowRefreshCadence = elevatedReefQuality ? 4 : QUALITY_TIERS[qualityTier].shadowRefreshFrames
     const shouldRefreshShadows = Boolean(
       renderer.shadowMap.enabled
       && keyLight.castShadow
@@ -2327,8 +2329,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           shaftPass = new RaymarchedShaftPass(gl, {
             nonOccluders: [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, glassEnclosure.group],
           })
-          const bufferSize = renderer.getDrawingBufferSize(new THREE.Vector2())
-          shaftPass.setSize(bufferSize.x, bufferSize.y)
+          resizeShaftPass()
         } catch (error) {
           console.warn('Raymarched shafts unavailable; falling back to the shaft plane', error)
           shaftPassFailed = true
@@ -2471,16 +2472,24 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   }
   // Adaptive quality (AQ-76 AC #3): sample every rAF interval, but never
   // let hidden/paused/reduced-motion frames count as load — the controller
-  // drops those and clears its window. Tier changes apply the pixel-ratio
-  // cap and shadow toggle, then re-apply the stored size via resize().
+  // drops those and clears its window.
   let lastTickTimestamp: number | undefined
   function applyQualityTier(tier: QualityTier) {
     qualityTier = tier
     const spec = QUALITY_TIERS[tier]
-    renderer.setPixelRatio(Math.min(devicePixelRatio, spec.pixelRatioCap))
-    keyLight.castShadow = spec.shadows
-    shadowRefreshRequired = true
-    resize()
+    // Both renderers resize the drawing buffer in setPixelRatio. A full
+    // resize() would also revalidate the habitat and draw a second frame.
+    const ratio = Math.min(devicePixelRatio, spec.pixelRatioCap)
+    if (renderer.getPixelRatio() !== ratio) {
+      renderer.setPixelRatio(ratio)
+      resizeShaftPass()
+    }
+    // WebGPU includes castShadow in every lit pipeline's cache key.
+    // Keep sampling the existing map and adapt its refresh cadence instead.
+    if (gl && keyLight.castShadow !== spec.webglShadows) {
+      keyLight.castShadow = spec.webglShadows
+      shadowRefreshRequired = true
+    }
   }
   // Debug FPS counter (AQ-83 AC #2/#4): a read-only observer of the same
   // frame intervals the adaptive-quality controller already consumes. It
@@ -2513,7 +2522,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         onFrameRate(frameRateSampler.sample())
       }
       const nextTier = qualityController?.evaluate(now) ?? qualityTier
-      if (nextTier !== qualityTier) applyQualityTier(nextTier)
+      // A pixel-ratio change clears the canvas. Apply it on a drawing tick.
+      if (steps && nextTier !== qualityTier) applyQualityTier(nextTier)
     }
     lastTickTimestamp = now
     if (steps) render(steps)
@@ -2535,6 +2545,11 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     else renderer.setAnimationLoop(tick)
   }
   let narrow = false
+  function resizeShaftPass() {
+    if (!shaftPass) return
+    const bufferSize = renderer.getDrawingBufferSize(new THREE.Vector2())
+    shaftPass.setSize(bufferSize.x, bufferSize.y)
+  }
   function resize() {
     if (disposed || failed) return
     const nextWidth = Math.max(1, canvas.parentElement!.clientWidth), nextHeight = Math.max(1, canvas.parentElement!.clientHeight)
@@ -2547,10 +2562,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     }
     width = nextWidth; height = nextHeight
     camera.aspect = width / height; camera.updateProjectionMatrix(); renderer.setSize(width, height, false)
-    if (shaftPass) {
-      const bufferSize = renderer.getDrawingBufferSize(new THREE.Vector2())
-      shaftPass.setSize(bufferSize.x, bufferSize.y)
-    }
+    resizeShaftPass()
     const wantedLayout = reefLayoutForWidth(width)
     const layoutChanged = loaded && activeReefLayout !== wantedLayout && readyReefLayouts.has(wantedLayout)
     if (loaded && activeReefLayout !== wantedLayout && !layoutChanged && failedReefLayout !== wantedLayout) {

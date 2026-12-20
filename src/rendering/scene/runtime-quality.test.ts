@@ -332,9 +332,10 @@ describe('AdaptiveQualityController (AQ-76 AC #3)', () => {
   })
 
   it('tiers apply the documented pixel-ratio and shadow settings', () => {
-    expect(QUALITY_TIERS.high).toEqual({ pixelRatioCap: 1.5, shadows: true, lodBias: 0, shafts: 'raymarch' })
-    expect(QUALITY_TIERS.balanced).toEqual({ pixelRatioCap: 1.0, shadows: true, lodBias: 0, shafts: 'plane' })
-    expect(QUALITY_TIERS.low.shadows).toBe(false)
+    expect(QUALITY_TIERS.high).toEqual({ pixelRatioCap: 1.5, shadowRefreshFrames: 3, webglShadows: true, lodBias: 0, shafts: 'raymarch' })
+    expect(QUALITY_TIERS.balanced).toEqual({ pixelRatioCap: 1.0, shadowRefreshFrames: 3, webglShadows: true, lodBias: 0, shafts: 'plane' })
+    expect(QUALITY_TIERS.low.webglShadows).toBe(false)
+    expect(QUALITY_TIERS.low.shadowRefreshFrames).toBe(6)
     expect(QUALITY_TIERS.low.pixelRatioCap).toBe(1.0)
     expect(QUALITY_TIERS.low.lodBias).toBeGreaterThan(0)
     expect(QUALITY_TIERS.low.shafts).toBe('reduced')
