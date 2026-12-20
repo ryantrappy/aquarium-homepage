@@ -11,6 +11,7 @@ import { computeFishClipPlaybackRate, type FishClipPlayer } from './fish-animati
 import { fishRenderLength } from './fish-scale'
 import { refreshFishLink } from './fish-inhabitants'
 import { createAquarium, type AquariumController, type SceneStatus } from './aquarium'
+import type { ReefWebGPU } from './webgpu'
 import { DEFAULT_CAMERA_DISTANCE_M, OVERVIEW_CAMERA_FOV_DEGREES, zoomStateForFocalArea } from './camera-zoom'
 import { ENVIRONMENT_MAP_INTENSITY } from './environment-map'
 import { CENTER_ARCH_MOUNTS } from './reef-arch'
@@ -127,7 +128,7 @@ vi.mock('three/addons/loaders/GLTFLoader.js', async () => {
         root.add(mesh)
         return { scene: root, animations: [] }
       }
-      if (url.includes('reef-fresh/corals/')) {
+      if (url.includes('reef-fresh/corals/') || url.includes('reef-fresh/branches-webgpu/')) {
         const geom = new T.BoxGeometry(0.3, 0.25, 0.3)
         const count = geom.getAttribute('position').count
         geom.setAttribute('uv1', new T.Float32BufferAttribute(new Float32Array(count * 2).fill(0.5), 2))
@@ -1378,7 +1379,61 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(key.shadow.radius).toBe(15)
     expect(key.shadow.blurSamples).toBe(12)
   })
-  it('reduces render cost after sustained slow animation frames', async () => {
+  it('keeps the WebGPU shadow map live through overload and recovery without extra scene draws', async () => {
+    vi.stubGlobal('devicePixelRatio', 2)
+    const renderer = Object.assign(new THREE.WebGLRenderer({}), { getMaxAnisotropy: () => 1 })
+    const render = vi.fn((scene: THREE.Scene, camera: THREE.Camera, _time: number, _raymarch: boolean) =>
+      renderer.render(scene, camera))
+    const gpu = {
+      renderer, environment: () => undefined, prepare: vi.fn(), capture: vi.fn(), particles: vi.fn(),
+      getBufferSizes: vi.fn(), setFishShadows: vi.fn(), dispose: vi.fn(), render,
+    } as unknown as ReefWebGPU
+    controller = createAquarium(host.querySelector('canvas')!, overlay, [], false, status,
+      undefined, undefined, undefined, true, gpu)
+    await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith('ready'))
+    const key = state.renderer!.scene!.children.find((o): o is THREE.DirectionalLight =>
+      o instanceof THREE.DirectionalLight && o.castShadow)!
+    expect(key.shadow.autoUpdate).toBe(false)
+    const tick = state.renderer!.loop!
+    const resize = vi.spyOn(renderer, 'setSize')
+    const ratio = vi.spyOn(renderer, 'setPixelRatio')
+    expect(render.mock.calls[0][3]).toBe(false) // Warm the cheap output pass during loading.
+    let now = 0
+    tick(now)
+    function advanceFrames(count: number, interval: number) {
+      render.mockClear()
+      let updates = 0
+      for (let i = 0; i < count; i++) {
+        key.shadow.needsUpdate = false // Three consumes this flag during the draw.
+        tick(now += interval)
+        if (key.shadow.needsUpdate) updates++
+      }
+      expect(render).toHaveBeenCalledTimes(count)
+      return updates
+    }
+
+    expect(advanceFrames(12, 30)).toBe(4)
+    expect(render.mock.lastCall![3]).toBe(true)
+    advanceFrames(160, 30)
+    expect(renderer.getPixelRatio()).toBe(1)
+    expect(render.mock.lastCall![3]).toBe(false)
+    expect(advanceFrames(12, 30)).toBe(4)
+    advanceFrames(180, 30)
+    expect(window.__AQUARIUM_PERF__!.qualityTier).toBe('low')
+    expect(key.castShadow).toBe(true)
+    expect(advanceFrames(12, 30)).toBe(2)
+    advanceFrames(450, 1000 / 60)
+    expect(window.__AQUARIUM_PERF__!.qualityTier).toBe('balanced')
+    expect(key.castShadow).toBe(true)
+    expect(advanceFrames(12, 1000 / 60)).toBe(4)
+    expect(ratio.mock.calls).toEqual([[1]])
+    advanceFrames(360, 1000 / 60)
+    expect(window.__AQUARIUM_PERF__!.qualityTier).toBe('high')
+    expect(render.mock.lastCall![3]).toBe(true)
+    expect(ratio.mock.calls).toEqual([[1], [1.5]])
+    expect(resize).not.toHaveBeenCalled()
+  })
+  it('reduces WebGL render cost after sustained slow animation frames', async () => {
     vi.stubGlobal('devicePixelRatio', 2)
     await start()
     const renderer = state.renderer!

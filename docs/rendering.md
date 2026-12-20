@@ -4,9 +4,9 @@
 Category: Architecture / Rendering
 Status: Active
 Authority: Active Architectural Specification
-Backlog: AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-77, AQ-5, AQ-38, AQ-12, AQ-34, AQ-13, AQ-70.2, AQ-70.3, AQ-76, AQ-89, AQ-103
+Backlog: AQ-153, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-77, AQ-5, AQ-38, AQ-12, AQ-34, AQ-13, AQ-70.2, AQ-70.3, AQ-76, AQ-89, AQ-103
 Owner: @root
-Updated: 2026-12-13
+Updated: 2026-12-20
 Upstream: docs/requirements.md, docs/design-principles.md
 Downstream: src/rendering/scene/aquarium.ts, src/rendering/scene/webgpu.ts, src/rendering/scene/webgpu-surfaces.ts, src/rendering/scene/webgpu-lighting.ts, src/rendering/scene/retina-antialias.ts, src/rendering/scene/light-shafts.ts, src/rendering/scene/water-surface.ts, src/rendering/scene/water-surface.test.ts, src/components/AquariumScene.tsx, src/rendering/proof/*
 -->
@@ -152,7 +152,7 @@ Open `/?reefQuality=max` to try native rendering in a secure context such as loc
 
 The two backends read the same GLBs, rig transforms, simulation time and material inputs. `surface-inputs.ts` associates live values with the original materials without serializing textures into their user data. The WebGPU library uses Three.js node materials and WGSL for the fish flex, coral sway, pigmentation, water and light response. The visibility volume uses RGBA8 on WebGPU. Instanced quads preserve the size and texture of motes and bubbles. A cube capture of the reef supplies both the water and the side panes. WebGL uses its separate wall reflectors.
 
-At high quality `webgpu-lighting.ts` draws the scene once into a linear half-float target. The depth attachment bounds a lower-resolution shaft raymarch. At 2× Max, the final pass filters edges in linear light, applies tone mapping and adds the shafts. The WebGL path retains the [AQ-146–148 optimizations](asset-evidence/reef-webgl-20261213/README.md) with a post-tone-map filter. Different material and blending calculations affect highlights, fine edges and coral color. Lower quality tiers can use the shaft plane on both backends.
+On WebGPU, `webgpu-lighting.ts` draws the scene once into the same linear half-float target at every tier. On High, the depth attachment bounds a lower-resolution shaft raymarch. At 2× Max, the final pass also filters edges in linear light. Balanced and Low use a shaft plane and only apply tone mapping and color conversion to the finished scene. The adaptive Standard renderer prepares these cheaper passes during the hidden loading frames. The WebGL path retains the [AQ-146–148 optimizations](asset-evidence/reef-webgl-20261213/README.md) with a post-tone-map filter. Different material and blending calculations affect highlights, fine edges and coral color. Lower quality tiers can use the shaft plane on both backends.
 
 ## Runtime LOD, lazy loading, and adaptive quality (AQ-76)
 
@@ -162,7 +162,9 @@ Measured on `gemini_control` at the AQ-76 implementation (base tip `85e7623`, PR
 
 **Distance LOD.** The single band is calibrated to the real camera geometry (camera z = 9, fish z in −4.6…2.8, depth 6.2–13.6): LOD0 full GLB below ~8.5 m, LOD1 full GLB at half clip rate beyond ~8.5 m, with ±0.75 m hysteresis and a projected-screen-size override (≥140 px stays LOD0). There is no sprite tier any more: the LOD2 thumbnail-sprite swap (far fish replaced by a flat 2D sprite above ~11 m) was removed 2026-11-09 at Ryan's direction — it read as a visible snap from a lifelike 3D fish to a flat model. Fish keep their full GLB at every depth; LOD is animation-rate only, so the scene renders ~133k triangles regardless of fish distance. The thumbnail sprite survives only as the no-GLB fallback before a lazy load lands. No decimated `*_lod1.glb` assets are generated: decimating skinned GLBs risks breaking the skeleton/clip/turning-rig binding, and LOD1 is animation-rate only by design.
 
-**Adaptive quality.** Tiers: High (pixel ratio min(devicePixelRatio, 1.5), shadows on), Balanced (pixel ratio 1.0), Low (pixel ratio 1.0 + `keyLight.castShadow = false`, LOD bands tightened 15%). Step down after2consecutive ~2s windows with EMA >19ms or p95 >22ms; step up after3consecutive windows with EMA <17.5ms and p95 ≤22ms;5s cooldown; hidden/paused/reduced-motion frames never count as load. The recovery threshold admits a healthy60Hz vsync stream (~16.67ms) that could never meet the former13ms condition. It is a bounded quality-recovery probe, not proof of spare GPU capacity or a relaxed frame budget: the target remains16.7ms and the p95limit22ms; unchanged overload rules can lower the tier again. The shadow toggle is not a no-op: reef meshes set `castShadow = true` (`reef-assembly.ts`, rock/coral assembly).
+**Adaptive quality (AQ-76, AQ-153).** Standard starts on High with a pixel ratio cap of 1.5. Balanced and Low cap it at 1.0. Low also tightens fish animation LOD bands by 15%. WebGPU keeps the key light casting shadows throughout. High and Balanced refresh the map every third rendered frame. Low refreshes it every sixth frame and reuses the current map in between. Forced draws such as Pause and layout changes still refresh immediately. Toggling the light's `castShadow` flag would rebuild lit pipelines across the scene. Only the WebGL fallback disables shadows on Low.
+
+The controller steps down after two slow windows (EMA above 19 ms or p95 above 22 ms) and probes recovery after three fast windows (EMA below 17.5 ms and p95 at most 22 ms). Windows cover 120 samples or at least 30 samples spanning two seconds. Changes have a five-second cooldown. Hidden, paused and reduced-motion frames are excluded. See the [frame-time budgets](photorealism-budgets.md#3-frame-time-budgets-both-viewports) for the separate 16.7 ms target.
 
 **Not yet measured.** Browser frame intervals (median/p95) and `renderer.info.render` triangle counts before/after at 1440×900 and 402×874, time-to-first-fish, and screenshot pairs for LOD transitions and sprite→GLB swaps still need a live browser run and Root visual review; the unit tests cover the controller thresholds, hysteresis, queue ordering, and failure isolation, not live frame rates.
 

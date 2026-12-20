@@ -31,9 +31,9 @@
  *   The scene is ~133k triangles, so the extra far-fish geometry is
  *   small. The thumbnail sprite survives only as the no-GLB fallback
  *   (before a lazy load lands), never as a distance swap.
- * - Shadow toggle is NOT a no-op: reef meshes set `castShadow = true`
- *   (`reef-assembly.ts`, rock/coral assembly), so the Low tier's
- *   `keyLight.castShadow = false` genuinely skips the shadow pass.
+ * - WebGPU reuses its last shadow map between updates. Changing the
+ *   light's castShadow flag rebuilds the material pipelines (AQ-153).
+ *   Only the WebGL fallback switches shadows off on Low.
  */
 
 /** Fish depth (camera z minus fish z) below which a fish is LOD0. */
@@ -84,10 +84,16 @@ export type QualityTier = 'high' | 'balanced' | 'low'
  * - `reduced`: the same plane at half alpha (Low — shafts cost ~0). */
 export type ShaftMode = 'raymarch' | 'plane' | 'reduced'
 
-export const QUALITY_TIERS: Readonly<Record<QualityTier, { pixelRatioCap: number; shadows: boolean; lodBias: number; shafts: ShaftMode }>> = Object.freeze({
-  high: { pixelRatioCap: 1.5, shadows: true, lodBias: 0, shafts: 'raymarch' },
-  balanced: { pixelRatioCap: 1.0, shadows: true, lodBias: 0, shafts: 'plane' },
-  low: { pixelRatioCap: 1.0, shadows: false, lodBias: ADAPTIVE_LOW_LOD_BIAS, shafts: 'reduced' },
+export const QUALITY_TIERS: Readonly<Record<QualityTier, {
+  pixelRatioCap: number
+  shadowRefreshFrames: number
+  webglShadows: boolean
+  lodBias: number
+  shafts: ShaftMode
+}>> = Object.freeze({
+  high: { pixelRatioCap: 1.5, shadowRefreshFrames: 3, webglShadows: true, lodBias: 0, shafts: 'raymarch' },
+  balanced: { pixelRatioCap: 1.0, shadowRefreshFrames: 3, webglShadows: true, lodBias: 0, shafts: 'plane' },
+  low: { pixelRatioCap: 1.0, shadowRefreshFrames: 6, webglShadows: false, lodBias: ADAPTIVE_LOW_LOD_BIAS, shafts: 'reduced' },
 })
 
 /** Shaft rendering mode for a tier (the tier contract's shaft half). */

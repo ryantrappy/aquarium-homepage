@@ -100,12 +100,8 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
     render(scene: Scene, camera: PerspectiveCamera, seconds: number, shafts: boolean) {
       if (failed || disposed) return
       try {
-        if (!shafts) {
-          renderer.render(scene, camera)
-          return
-        }
         lighting ??= createWebGPULighting(renderer, scene, camera)
-        lighting.render(seconds)
+        lighting.render(seconds, shafts)
       } catch (error) {
         recover(error)
       }

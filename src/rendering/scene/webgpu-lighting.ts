@@ -141,8 +141,12 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
   const image = renderOutput(vec4(color.add(smoothShafts).add(bloomPass.rgb), 1), renderer.toneMapping, renderer.outputColorSpace)
   const pipeline = new RenderPipeline(renderer, vec4(image.rgb, 1))
   pipeline.outputColorTransform = false
+  // Keep the same HDR scene target on every tier. Switching the scene to
+  // the canvas would rebuild the pipelines for all its materials. The
+  // cheaper tiers only need the final tone mapping and color conversion.
+  const direct = new RenderPipeline(renderer, vec4(source.rgb, 1))
   return {
-    render(seconds: number) {
+    render(seconds: number, raymarch: boolean) {
       renderer.getDrawingBufferSize(size)
       reef.setSize(size.x, size.y)
       const previous = renderer.getRenderTarget()
@@ -151,6 +155,10 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
         renderer.render(scene, camera)
       } finally {
         renderer.setRenderTarget(previous)
+      }
+      if (!raymarch) {
+        direct.render()
+        return
       }
       time.value = seconds
       const target = computeShaftTargetSize(size.x, size.y)
@@ -165,6 +173,7 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
       }
     },
     dispose() {
+      direct.dispose()
       pipeline.dispose()
       bloomPass.dispose()
       shafts.dispose()
