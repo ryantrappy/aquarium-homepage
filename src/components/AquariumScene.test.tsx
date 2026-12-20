@@ -8,7 +8,7 @@ import type { Window as HappyWindow } from 'happy-dom'
 import { applyFishLinkVisibility } from '../rendering/scene/fish-link-focus'
 
 const mock = vi.hoisted(() => ({
-  update: vi.fn(), activate: vi.fn(), serviceAt: vi.fn<(x: number, y: number) => string | undefined>(), canActivate: vi.fn(() => true), dispose: vi.fn(), focusServiceFish: vi.fn(() => true), resetZoom: vi.fn(() => false),
+  update: vi.fn(), activate: vi.fn(), serviceAt: vi.fn<(x: number, y: number) => string | undefined>(), canActivate: vi.fn(() => true), dispose: vi.fn(), focusServiceFish: vi.fn(() => true), resetZoom: vi.fn(() => false), feedFish: vi.fn(() => true),
 }))
 const focusHandoff = vi.hoisted(() => ({ get: undefined as (() => HTMLElement | null) | undefined, status: undefined as ((value: string) => void) | undefined }))
 const frameRateHandoff = vi.hoisted(() => ({ onFrameRate: undefined as ((sample: { fps: number; frameTimeMs: number } | null) => void) | undefined }))
@@ -20,7 +20,7 @@ const services: ServiceConfig[] = [
 let container: HTMLDivElement, root: Root, previousChildNavigation: boolean
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  vi.clearAllMocks(); mock.canActivate.mockReturnValue(true); mock.serviceAt.mockReturnValue(undefined)
+  vi.clearAllMocks(); mock.canActivate.mockReturnValue(true); mock.serviceAt.mockReturnValue(undefined); mock.feedFish.mockReturnValue(true)
   // Happy DOM has no layout hit testing; supply the browser's measured stack.
   Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: vi.fn(() => []) })
   const navigation = (window as unknown as HappyWindow).happyDOM.settings.navigation
@@ -567,5 +567,99 @@ describe('predation toast and grouper stomach contents (AQ-151)', () => {
     const dismissBtn = container.querySelector<HTMLButtonElement>('.aquarium-toast-dismiss')!
     await act(async () => { dismissBtn.click() })
     expect(container.querySelector('.aquarium-toast')).toBeNull()
+  })
+})
+
+describe('interactive fish feeding controls (AQ-154)', () => {
+  it('triggers controller.feedFish and onFeedDropped when feedSignal increments while active, and ignores when paused', async () => {
+    const onFeedDropped = vi.fn()
+    await act(async () => {
+      root.render(<AquariumScene services={services} paused={false} feedSignal={1} onFeedDropped={onFeedDropped} />)
+    })
+    expect(mock.feedFish).toHaveBeenCalledTimes(1)
+    expect(onFeedDropped).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      root.render(<AquariumScene services={services} paused feedSignal={2} onFeedDropped={onFeedDropped} />)
+    })
+    expect(mock.feedFish).toHaveBeenCalledTimes(1)
+    expect(onFeedDropped).toHaveBeenCalledTimes(1)
+  })
+
+  it('supports the F keyboard shortcut with pointer targeting while ignoring modifiers, inputs, open dialogs, and pause', async () => {
+    const onFeedDropped = vi.fn()
+    await act(async () => {
+      root.render(<AquariumScene services={services} paused={false} onFeedDropped={onFeedDropped} />)
+    })
+    const scene = container.querySelector<HTMLElement>('.aquarium-scene')!
+    await act(async () => {
+      scene.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 420, clientY: 160 }))
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }))
+    })
+    expect(mock.feedFish).toHaveBeenLastCalledWith({ clientX: 420, clientY: 160 })
+    expect(onFeedDropped).toHaveBeenCalledTimes(1)
+
+    // Modifier chords (e.g., browser Find) must never drop food.
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', metaKey: true, bubbles: true }))
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true }))
+    })
+    expect(mock.feedFish).toHaveBeenCalledTimes(1)
+
+    // Typing inside an input or having an open dialog blocks the shortcut.
+    const input = document.createElement('input')
+    document.body.append(input)
+    input.focus()
+    try {
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }))
+      })
+      expect(mock.feedFish).toHaveBeenCalledTimes(1)
+    } finally {
+      input.remove()
+    }
+
+    const dialog = document.createElement('dialog')
+    dialog.setAttribute('open', '')
+    document.body.append(dialog)
+    try {
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }))
+      })
+      expect(mock.feedFish).toHaveBeenCalledTimes(1)
+    } finally {
+      dialog.remove()
+    }
+  })
+
+  it('drops food when tapping the upper water-surface zone unzoomed, without breaking lower clicks or zoom reset', async () => {
+    const onFeedDropped = vi.fn()
+    await act(async () => {
+      root.render(<AquariumScene services={services} paused={false} onFeedDropped={onFeedDropped} />)
+    })
+    const scene = container.querySelector<HTMLElement>('.aquarium-scene')!
+    vi.spyOn(scene, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1440, 900))
+
+    // Lower tank click should not drop food.
+    await act(async () => {
+      scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 600, clientY: 500 }))
+    })
+    expect(mock.feedFish).not.toHaveBeenCalled()
+
+    // Upper 20% water-surface tap drops food at cursor coordinates.
+    await act(async () => {
+      scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 640, clientY: 90 }))
+    })
+    expect(mock.feedFish).toHaveBeenCalledExactlyOnceWith({ clientX: 640, clientY: 90 })
+    expect(onFeedDropped).toHaveBeenCalledTimes(1)
+
+    // When a fish is focused/zoomed, tapping resets zoom instead of dropping food.
+    mock.serviceAt.mockReturnValue('clown')
+    await act(async () => { pointerClick(anchor('clown')) })
+    await act(async () => {
+      scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 640, clientY: 90 }))
+    })
+    expect(mock.resetZoom).toHaveBeenCalled()
+    expect(mock.feedFish).toHaveBeenCalledTimes(1)
   })
 })

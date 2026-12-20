@@ -667,3 +667,8 @@ Root review 2026-12-20. AQ-152 model, movement, strike and rounded tail feedback
 Root review 2026-12-20 for AQ-153. Reviewed all retained entries on the starting checkpoint and main. Recorded milestones through AQ-152 are actioned. Earlier work orders are superseded. Local WebGPU laptop checks, WebGL fallback compatibility, asset preservation and user deployment remain current policy. Open art and performance gates remain pending.
 
 Root review 2026-12-20. AQ-153 actioned. Native WebGPU kept the shadow beneath the arch through slow frames and recovery. The local 14-fish production checks passed on Standard, Max and the WebGL fallback. Earlier dispositions stand. No deployment.
+
+
+### 2026-12-20 — AQ-154 Interactive fish feeding (`feat/feed-the-fish`)
+*Startup review 2026-12-20: inspected all retained entries in `agent_scratch.md` (standing local delivery, asset preservation, `$0` original provenance, packed Blender persistence, WebGPU-first laptop `1440×900` review with unchanged WebGL fallback baseline—current policy; completed milestones through `AQ-153`—actioned; historical work orders—superseded; unrelated open Backlog acceptance gates—pending). Branched cleanly off `origin/main` (`302a5a0`) on `feat/feed-the-fish` after stashing the two local `AQ-152` debug lines and preserving all untracked study assets on disk.*
+- Implementing `AQ-154`: compact `Feed` control + `F` shortcut + upper-water drop, sinking pellets and fluttering reef flakes with surface ripples/bubbles, species-aware obstacle-safe feeding behavior across swimming fish, schoolmates, and benthic invertebrates, full test coverage, and live WebGPU + WebGL verification for PR.

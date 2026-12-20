@@ -21,3 +21,17 @@ export function CloseIcon(props: IconProps) {
 export function PauseIcon({ paused, ...props }: IconProps & { paused: boolean }) {
   return paused ? <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}><path d="m9 6 9 6-9 6V6Z" fill="currentColor"/></svg> : <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}><path d="M8 6v12M16 6v12" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/></svg>
 }
+
+export function FeedIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <circle cx="9.2" cy="5.8" r="1.4" fill="currentColor" />
+      <circle cx="14.5" cy="7.2" r="1.2" fill="currentColor" />
+      <circle cx="11.6" cy="10.4" r="1.35" fill="currentColor" />
+      <circle cx="7.4" cy="11.2" r="1.05" fill="currentColor" />
+      <circle cx="15.8" cy="11.8" r="1.15" fill="currentColor" />
+      <path d="M4.2 16.4c1.6-1 3.2-1 4.8 0s3.2 1 4.8 0 3.2-1 6 0" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      <path d="M6.4 19.6c1.4-.7 2.8-.7 4.2 0s2.8.7 4.2 0 1.8-.5 2.8-.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity=".72" />
+    </svg>
+  )
+}

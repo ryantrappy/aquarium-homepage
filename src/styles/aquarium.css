@@ -46,6 +46,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .scene-control svg { width: 17px; height: 17px; }
 .services-control { color: #fff; font-size: 12px; font-weight: 600; }
 .services-control svg { color: #bfead6; }
+.feed-control { color: #fff; font-size: 12px; font-weight: 600; }
+.feed-control svg { color: #f4c890; }
+.feed-control[aria-disabled="true"] { opacity: .52; cursor: default; }
+.feed-control[aria-disabled="true"]:hover { border-color: transparent; background: transparent; }
+.feed-control.is-feeding { border-color: rgba(244, 200, 144, .48); background: rgba(244, 200, 144, .16); }
+@media (prefers-reduced-motion: no-preference) {
+  .feed-control.is-feeding svg { animation: feed-sprinkle-pop 520ms ease-out; }
+}
+@keyframes feed-sprinkle-pop {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-2px) scale(1.12); }
+  100% { transform: translateY(0) scale(1); }
+}
 .icon-control { width: 44px; padding: 0; color: #dff4e9; }
 .fish-school { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .swimming-fish { position: absolute; display: flex; flex-direction: column; align-items: center; text-decoration: none; pointer-events: auto; transform-origin: center; animation: drift-swim var(--swim-duration, 34s) ease-in-out var(--swim-delay, 0s) infinite alternate; will-change: transform; }

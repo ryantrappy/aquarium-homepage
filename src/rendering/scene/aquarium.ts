@@ -13,6 +13,8 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { ServiceConfig } from '../../lib/services'
 import type { EatenServiceRecord } from '../../lib/predation-settings'
 import { createPredationController, type PredationCallbacks } from './predation'
+import { createFeedingController, type FeedingCallbacks, type FeedingDropOptions } from './feeding'
+import { createFeedingVisuals } from './feeding-visuals'
 import { getGrouperStrikeClip } from './grouper-strike-clip'
 import { FLAGTAIL_GROUPER_ID, getFishById, isInvertebrateSpecies, SNOWFLAKE_MORAY_EEL_ID } from '../../lib/fish'
 import {
@@ -158,7 +160,7 @@ const modelUrls: Record<string, string> = {
   'scarlet-skunk-cleaner-shrimp': new URL('../assets/invertebrates/invertebrate-scarlet-skunk-cleaner-shrimp.glb', import.meta.url).href,
 }
 export type SceneStatus = 'loading' | 'ready' | 'failed'
-export type AquariumController = { update(services: ServiceConfig[], paused: boolean, configurationReady?: boolean): void; activate(id: string): void; serviceAt(x: number, y: number): string | undefined; canActivate(id: string, x?: number, y?: number): boolean; dispose(): void; zoomIn(): boolean; zoomOut(): boolean; zoomToFocalArea(id: FocalAreaId): boolean; resetZoom(): boolean; isZoomed(): boolean; getCameraZoom(): CameraZoomState; focusServiceFish?(id: string): boolean; getFocusedServiceId?(): string | undefined; setPredation?(enabled: boolean, onEatenChange?: (records: readonly EatenServiceRecord[]) => void): void; restockEatenFish?(): void }
+export type AquariumController = { update(services: ServiceConfig[], paused: boolean, configurationReady?: boolean): void; activate(id: string): void; serviceAt(x: number, y: number): string | undefined; canActivate(id: string, x?: number, y?: number): boolean; dispose(): void; zoomIn(): boolean; zoomOut(): boolean; zoomToFocalArea(id: FocalAreaId): boolean; resetZoom(): boolean; isZoomed(): boolean; getCameraZoom(): CameraZoomState; focusServiceFish?(id: string): boolean; getFocusedServiceId?(): string | undefined; setPredation?(enabled: boolean, onEatenChange?: (records: readonly EatenServiceRecord[]) => void): void; restockEatenFish?(): void; feedFish?(options?: { clientX?: number; clientY?: number }): boolean; getActiveFoodCount?(): number }
 declare global {
   interface Window {
     __AQUARIUM_LOOKDEV__?: LookDevBridge
@@ -652,6 +654,38 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // Preserve the AQ-151 mesh and measured swim axis on the WebGL fallback.
   const legacyGrouper = (id: string) => !gpu && id === FLAGTAIL_GROUPER_ID
   const predation = createPredationController()
+  const feeding = createFeedingController()
+  const feedingVisuals = createFeedingVisuals()
+  const feedDropPlane = new THREE.Plane()
+  const feedDropHit = new THREE.Vector3()
+  scene.add(feedingVisuals.group)
+  const feedingCallbacks: FeedingCallbacks = {
+    canSwim(id, end) {
+      const actor = [...fish, ...schoolmates].find(item => item.service.id === id)
+      return !!actor && movementSafety(actor.motion, habitat, end) === 'clear'
+    },
+    isFoodClear(pos) {
+      if (habitat.meshNavigation?.queryCapsule) {
+        return habitat.meshNavigation.queryCapsule(
+          pos,
+          pos,
+          0.035,
+          { ...habitat.meshNavigation.movementBudget },
+        ).status === 'clear'
+      }
+      return !habitat.obstacles.some(obs =>
+        pos.x >= obs.bounds.min.x - 0.03 && pos.x <= obs.bounds.max.x + 0.03
+        && pos.y >= obs.bounds.min.y - 0.03 && pos.y <= obs.bounds.max.y + 0.03
+        && pos.z >= obs.bounds.min.z - 0.03 && pos.z <= obs.bounds.max.z + 0.03
+      )
+    },
+    sandHeightAt(x, z) {
+      return evaluateAragoniteSandWorldY(x, z, width < 600, contactFootprints)
+    },
+    maxAbsXAtDepth(z) {
+      return habitat.maxAbsXAtDepth ? habitat.maxAbsXAtDepth(z) : Math.max(Math.abs(habitat.bounds.min.x), Math.abs(habitat.bounds.max.x))
+    },
+  }
   let predationEatenListener: ((records: readonly EatenServiceRecord[]) => void) | undefined
   const predationCallbacks: PredationCallbacks = {
     canSwim(id, end) {
@@ -741,7 +775,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const loadedAssets = new Set<GLTF>()
   const glassEnclosure = createGlassEnclosure({
     surfaceY: optics.surfaceY,
-    excludeFromReflections: () => [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, ...fish.map(item => item.root), ...schoolmates.map(item => item.root)],
+    excludeFromReflections: () => [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, feedingVisuals.group, ...fish.map(item => item.root), ...schoolmates.map(item => item.root)],
   })
   scene.add(glassEnclosure.group)
   gpu?.prepare(scene)
@@ -755,6 +789,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     foregroundParticles,
     backgroundParticles,
     bubbles,
+    feedingVisuals.group,
   ]
   const waterRadianceProbe = gl && new WaterRadianceProbeManager(gl, scene, probeExclusions)
   function captureWaterRadianceForHabitatLayout() {
@@ -2172,13 +2207,66 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       // so the whole school — service fish and visual-only schoolmates — is
       // stepped together instead of one fish at a time.
       const swimmers = [...fish, ...schoolmates].filter(item => !predation.isEaten(item.service.id))
-      const stoppedFlags = swimmers.map(item => {
+      const feedingActive = !paused && !document.hidden && !reducedMotion && !lookDevConfig && feeding.hasActiveEffects()
+      const focusStoppedFlags = swimmers.map(item => {
         const focused = document.activeElement === item.anchor
         if (!focused) item.releasedFocus = false
+        return focused && !item.releasedFocus
+      })
+      const stoppedFlags = swimmers.map((item, index) => {
         const controlledByPredation = predation.isHunting(item.service.id) || predation.isPreyBeingCaptured(item.service.id)
-        return paused || document.hidden || (!lookDevConfig && reducedMotion) || (focused && !item.releasedFocus) || controlledByPredation
+        const controlledByFeeding = feedingActive && !controlledByPredation && !focusStoppedFlags[index] && item.motion.startleSeconds <= 0 && feeding.isFishFeeding(item.service.id)
+        return paused || document.hidden || (!lookDevConfig && reducedMotion) || focusStoppedFlags[index]! || controlledByPredation || controlledByFeeding
       })
       stepSwimmingSchool(swimmers.map(item => item.motion), habitat, SIMULATION_STEP_SECONDS, stoppedFlags, { reducedMotion })
+      const tankWidthM = Math.max(1, habitat.bounds.max.x - habitat.bounds.min.x)
+      const feedingStep = feedingActive
+        ? feeding.step(
+          SIMULATION_STEP_SECONDS,
+          swimmers.map((item, index) => {
+            const controlledByPredation = predation.isHunting(item.service.id) || predation.isPreyBeingCaptured(item.service.id)
+            return {
+              id: item.service.id,
+              speciesId: item.service.fishId,
+              position: item.motion.position,
+              yaw: item.motion.yaw,
+              pitch: item.motion.pitch,
+              bank: item.motion.bank,
+              speed: item.motion.speed,
+              yawVelocityRadPerSec: item.motion.yawVelocityRadPerSec ?? 0,
+              pitchVelocityRadPerSec: item.motion.pitchVelocityRadPerSec ?? 0,
+              cruiseSpeed: item.motion.behavior.variation.cruiseSpeedTankWidthsPerSecond * tankWidthM,
+              turnDegreesPerSecond: item.motion.behavior.variation.turnDegreesPerSecond,
+              stopped: focusStoppedFlags[index]! || controlledByPredation || item.motion.startleSeconds > 0,
+            }
+          }),
+          habitat.bounds,
+          feedingCallbacks,
+        )
+        : undefined
+      if (feedingStep) {
+        for (const [fishId, override] of feedingStep.overrides) {
+          const target = swimmers.find(item => item.service.id === fishId)
+          if (!target) continue
+          const motion = target.motion
+          const yawDelta = override.yaw - motion.yaw
+          const turn = Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta))
+          motion.turnKinematics = stepFishTurnKinematics(motion.turnKinematics, turn, SIMULATION_STEP_SECONDS, override.speed)
+          motion.yawVelocityRadPerSec = override.yawVelocityRadPerSec
+          motion.pitchVelocityRadPerSec = override.pitchVelocityRadPerSec
+          if (motion.route.length) {
+            motion.route = []
+            motion.waypoint = 0
+            motion.navigationAnchor = undefined
+            motion.targetWait = 0.15
+          }
+          motion.position = { ...override.position }
+          motion.yaw = override.yaw
+          motion.pitch = override.pitch
+          motion.bank = override.bank
+          motion.speed = Math.max(0, override.speed)
+        }
+      }
       const predationActive = !paused && !document.hidden && !reducedMotion && !lookDevConfig && predation.isEnabled()
       const predationStep = predationActive
         ? predation.step(
@@ -2223,8 +2311,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       }
       swimmers.forEach((item, index) => {
         const controlled = predationStep?.overrides.get(item.service.id)
+        const feedOverride = controlled ? undefined : feedingStep?.overrides.get(item.service.id)
         const isStriking = predation.isPredatorStriking(item.service.id) || item.clipPlayer?.isPlayingOneShot() === true
-        const stopped = stoppedFlags[index] && !controlled
+        const stopped = stoppedFlags[index] && !controlled && !feedOverride
         let animationState = animationDeltas.get(item.motion)
         if (!animationState) {
           animationState = createLodAnimationDeltaState(item.lod)
@@ -2233,13 +2322,17 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         // On the last stalk step the clip has just started at time zero.
         // From the next step both actors run on the same 60 Hz physics clock.
         const starting = isStriking && predationStep?.phase === 'stalk'
-        const animationDt = consumeLodAnimationDelta(animationState, SIMULATION_STEP_SECONDS, controlled ? 0 : item.lod, stopped || starting)
+        const animationDt = consumeLodAnimationDelta(animationState, SIMULATION_STEP_SECONDS, (controlled || feedOverride) ? 0 : item.lod, stopped || starting)
         if (animationDt > 0) {
           try {
             // The regular behaviour timer can still be in its idle window
             // when a hunt starts. Drive the pursuit at its actual speed.
             const length = fishRenderLength(item.service.fishId)
-            const effort = controlled ? 1 + .4 * Math.min(1, item.motion.speed / length) : item.motion.animationPlaybackRate
+            const effort = controlled
+              ? 1 + .4 * Math.min(1, item.motion.speed / length)
+              : feedOverride
+                ? Math.max(item.motion.animationPlaybackRate, feedOverride.effortMultiplier)
+                : item.motion.animationPlaybackRate
             const playbackRate = isStriking ? 1 : computeFishClipPlaybackRate(length, item.motion.speed, effort)
             item.clipPlayer?.advance(animationDt * playbackRate)
           } catch (error) {
@@ -2263,7 +2356,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
               * (habitat.bounds.max.x - habitat.bounds.min.x)
             updateFishFlex(item.flex, item.service.fishId, {
               speedNorm: cruiseSpeedWorld > 0 ? item.motion.speed / cruiseSpeedWorld : 0,
-              state: item.motion.behavior.state,
+              state: feedOverride ? 'forage' : item.motion.behavior.state,
               maneuverStage: item.motion.turnKinematics.maneuverStage,
               startleSeconds: item.motion.startleSeconds,
             }, animationDt, reducedMotion || isStriking, tailGain)
@@ -2271,6 +2364,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         }
       })
     }
+    feedingVisuals.update(feeding.getSnapshot())
     for (const item of [...fish, ...schoolmates]) {
       applyInhabitantRootTransform(item)
       item.root.updateMatrix()
@@ -2327,7 +2421,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (!shaftPass) {
         try {
           shaftPass = new RaymarchedShaftPass(gl, {
-            nonOccluders: [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, glassEnclosure.group],
+            nonOccluders: [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, glassEnclosure.group, feedingVisuals.group],
           })
           resizeShaftPass()
         } catch (error) {
@@ -3112,6 +3206,35 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const restoredIds = predation.restockAll(predationCallbacks)
       restoreRestockedFish(restoredIds)
     },
+    feedFish(options) {
+      if (disposed || failed || paused || document.hidden || Boolean(reducedMotionQuery?.matches) || !loaded || spawnUnavailable || lookDevConfig) {
+        return false
+      }
+      let dropOptions: FeedingDropOptions = { surfaceY: optics.surfaceY }
+      if (options?.clientX !== undefined && options?.clientY !== undefined && Number.isFinite(options.clientX) && Number.isFinite(options.clientY)) {
+        const ndc = zoomNdc(options.clientX, options.clientY)
+        ray.setFromCamera(ndcSample.set(ndc.x, ndc.y), camera)
+        const minZ = habitat.bounds.min.z + 0.45
+        const maxZ = Math.min(habitat.bounds.max.z - 0.45, 0.75)
+        // Project cursor onto the sunlit fore-reef drop column so food enters right in view
+        // beneath the shimmering waterline and falls across the open reef arch.
+        const targetZ = Math.min(maxZ, Math.max(minZ, isOverviewZoomState(cameraZoomCurrent) ? -0.12 : cameraZoomCurrent.targetZ + 0.25))
+        feedDropPlane.setComponents(0, 0, 1, -targetZ)
+        if (ray.ray.intersectPlane(feedDropPlane, feedDropHit)) {
+          dropOptions = { x: feedDropHit.x, z: targetZ, surfaceY: optics.surfaceY }
+        }
+      } else if (!isOverviewZoomState(cameraZoomCurrent)) {
+        const zoomZ = Math.min(habitat.bounds.max.z - 0.35, Math.max(habitat.bounds.min.z + 0.45, cameraZoomCurrent.targetZ + 0.35))
+        dropOptions = { x: cameraZoomCurrent.targetX, z: zoomZ, surfaceY: optics.surfaceY }
+      }
+      const spawned = feeding.dropFood(habitat.bounds, dropOptions, feedingCallbacks)
+      if (spawned <= 0) return false
+      feedingVisuals.update(feeding.getSnapshot())
+      return true
+    },
+    getActiveFoodCount() {
+      return feeding.getActiveFoodCount()
+    },
     dispose() {
       if (disposed) return; disposed = true; abort.abort(); observer.disconnect(); hudObserver?.disconnect(); if (hudRepositionFrame && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(hudRepositionFrame); hudRepositionFrame = 0 }; renderer.setAnimationLoop(null); lazyQueue = []
       rejectLookDevWaiters(new Error('Aquarium was disposed before look-dev capture readiness.'))
@@ -3125,6 +3248,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (import.meta.env.DEV && lookDevBridge && window.__AQUARIUM_LOOKDEV__ === lookDevBridge) delete window.__AQUARIUM_LOOKDEV__
       if (devPerfHandle && typeof window !== 'undefined' && window.__AQUARIUM_PERF__ === devPerfHandle) delete window.__AQUARIUM_PERF__
       retinaAA?.dispose()
+      feeding.clear(); scene.remove(feedingVisuals.group); feedingVisuals.dispose()
       removeFish(); waterRadianceProbe?.dispose(); loadedAssets.forEach(model => disposeTree(model.scene, environmentMap?.texture)); loadedAssets.clear(); sandBed.dispose(); rear.geometry.dispose(); rear.material.dispose(); hazePlane.geometry.dispose(); hazeMaterial.dispose(); shaftPlane.geometry.dispose(); shaftMaterial.dispose(); waterSurfaceController.dispose(); shaftPass?.dispose(); shaftPass = null; foregroundParticleGeometry.dispose(); foregroundParticleMaterial.dispose(); backgroundParticleGeometry.dispose(); backgroundParticleMaterial.dispose(); bubbleGeometry.dispose(); bubbleMaterial.dispose(); caustics.dispose(); environmentMap?.dispose()
       if (gpu) gpu.dispose()
       else { gl?.dispose(); gl?.forceContextLoss() }

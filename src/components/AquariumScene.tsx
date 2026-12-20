@@ -29,6 +29,8 @@ type AquariumSceneProps = {
   onEatenServicesChange?: (records: readonly EatenServiceRecord[]) => void
   restockSignal?: number
   onRestockEatenFish?: () => void
+  feedSignal?: number
+  onFeedDropped?: () => void
 }
 
 function setNativeFishLink(anchor: HTMLAnchorElement, service: ServiceConfig) {
@@ -58,12 +60,14 @@ export function AquariumScene({
   onEatenServicesChange,
   restockSignal = 0,
   onRestockEatenFish,
+  feedSignal = 0,
+  onFeedDropped,
 }: AquariumSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null)
   const fpsBadgeRef = useRef<HTMLDivElement>(null)
   const controller = useRef<AquariumController | undefined>(undefined)
-  const current = useRef({ services, paused, configurationReady, focusFallbackRef }); current.current = { services, paused, configurationReady, focusFallbackRef }
   const [status, setStatus] = useState<SceneStatus>('loading')
+  const current = useRef({ services, paused, configurationReady, focusFallbackRef, status }); current.current = { services, paused, configurationReady, focusFallbackRef, status }
   const [useFallback, setUseFallback] = useState(false)
   const [zoomed, setZoomed] = useState(false)
   const [focusedServiceId, setFocusedServiceId] = useState<string | undefined>(undefined)
@@ -72,8 +76,12 @@ export function AquariumScene({
   const seenEatenIdsRef = useRef<Set<string>>(new Set())
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const lastRestockSignalRef = useRef(restockSignal)
+  const lastFeedSignalRef = useRef(feedSignal)
+  const lastPointerRef = useRef<{ clientX: number; clientY: number } | undefined>(undefined)
   const onEatenChangeRef = useRef(onEatenServicesChange)
   onEatenChangeRef.current = onEatenServicesChange
+  const onFeedDroppedRef = useRef(onFeedDropped)
+  onFeedDroppedRef.current = onFeedDropped
   const eatenById = new Map(eatenServices.map(record => [record.serviceId, record]))
   // Debug FPS counter (AQ-83): the badge renders only after mount, so the
   // server HTML and the first client render agree (no badge) even when the
@@ -91,11 +99,32 @@ export function AquariumScene({
   // Camera zoom reset (AQ-62 AC #3 / AQ-100 AC #3): Esc returns to the
   // full-tank overview and clears any focused fish inspect card, unless a
   // dialog is open — then Esc belongs to the dialog.
+  // Fish feeding shortcut (AQ-154): pressing F drops a pinch of reef food
+  // at the pointer's current column when no dialog or text control is active.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (event.defaultPrevented) return
       if (document.querySelector('dialog[open]')) return
-      resetPanoramaView()
+      if (event.key === 'Escape') {
+        resetPanoramaView()
+        return
+      }
+      if (
+        (event.key === 'f' || event.key === 'F')
+        && !event.ctrlKey
+        && !event.metaKey
+        && !event.altKey
+        && current.current.status === 'ready'
+        && !current.current.paused
+      ) {
+        const active = document.activeElement
+        if (active instanceof HTMLElement && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) {
+          return
+        }
+        if (controller.current?.feedFish?.(lastPointerRef.current)) {
+          onFeedDroppedRef.current?.()
+        }
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -171,6 +200,14 @@ export function AquariumScene({
     controller.current?.restockEatenFish?.()
     setToastRecord(undefined)
   }, [restockSignal])
+  useEffect(() => {
+    if (feedSignal === lastFeedSignalRef.current) return
+    lastFeedSignalRef.current = feedSignal
+    if (status !== 'ready' || paused) return
+    if (controller.current?.feedFish?.()) {
+      onFeedDroppedRef.current?.()
+    }
+  }, [feedSignal, paused, status])
   useEffect(() => {
     const currentIds = new Set(eatenServices.map(record => record.serviceId))
     const newlyEaten = eatenServices.find(record => !seenEatenIdsRef.current.has(record.serviceId))
@@ -276,9 +313,27 @@ export function AquariumScene({
     acknowledgments.current.add(timer)
   }
   function onSceneClick(event: MouseEvent<HTMLElement>) {
-    if (status !== 'ready') return
-    if (event.target instanceof Element && event.target.closest('a, button, .fish-inspect-card, .aquarium-zoom-controls')) return
-    if (focusedServiceId || zoomed) resetPanoramaView()
+    if (status !== 'ready' || event.defaultPrevented) return
+    if (event.target instanceof Element && event.target.closest('a, button, dialog, .fish-inspect-card, .aquarium-zoom-controls, .aquarium-controls, .aquarium-toast-region')) return
+    if (focusedServiceId || zoomed) {
+      resetPanoramaView()
+      return
+    }
+    // AQ-154: tapping the shimmering upper water-surface zone drops a pinch right at the tap.
+    if (!paused) {
+      const rect = event.currentTarget.getBoundingClientRect()
+      if (rect.height > 0 && event.clientY - rect.top <= rect.height * 0.2) {
+        if (controller.current?.feedFish?.({ clientX: event.clientX, clientY: event.clientY })) {
+          onFeedDroppedRef.current?.()
+        }
+      }
+    }
+  }
+  function onScenePointerMove(event: MouseEvent<HTMLElement>) {
+    lastPointerRef.current = { clientX: event.clientX, clientY: event.clientY }
+  }
+  function onScenePointerLeave() {
+    lastPointerRef.current = undefined
   }
   const focusedService = focusedServiceId ? services.find(candidate => candidate.id === focusedServiceId) : undefined
   const focusedSpecies = focusedService ? getFishById(focusedService.fishId) : undefined
@@ -287,7 +342,7 @@ export function AquariumScene({
     ? eatenServices.filter(record => record.predatorServiceId === focusedService.id)
     : []
   return (
-    <section className={`aquarium-scene aquarium-three ${status === 'ready' ? 'is-rendered' : 'is-fallback'}${paused ? ' is-paused' : ''}${mounted && showUnlinkedLabels ? ' show-unlinked-labels' : ''}`} aria-label="Aquarium with clickable service fish" onClick={onSceneClick}>
+    <section className={`aquarium-scene aquarium-three ${status === 'ready' ? 'is-rendered' : 'is-fallback'}${paused ? ' is-paused' : ''}${mounted && showUnlinkedLabels ? ' show-unlinked-labels' : ''}`} aria-label="Aquarium with clickable service fish" onClick={onSceneClick} onPointerMove={onScenePointerMove} onPointerLeave={onScenePointerLeave}>
       <canvas key={useFallback ? 'fallback' : 'primary'} ref={canvasRef} className="aquarium-canvas" aria-hidden="true" />
       <div ref={overlayRef} className="aquarium-link-layer">
         {services.map(service => {

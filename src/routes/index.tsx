@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { DiskReservoir, DiskReservoirSettings, useDiskReservoir } from '../components/DiskReservoir'
 import { AquariumScene } from '../components/AquariumScene'
-import { PauseIcon, ServicesIcon, SettingsIcon } from '../components/Icons'
+import { FeedIcon, PauseIcon, ServicesIcon, SettingsIcon } from '../components/Icons'
 import { ServicesDialog } from '../components/ServicesDialog'
 import { ServiceManager } from '../components/ServiceManager'
 import { exportServices } from '../lib/services'
@@ -49,6 +49,11 @@ function ReefHome() {
   const [predationEnabled, setPredationEnabled] = useState(false)
   const [eatenServices, setEatenServices] = useState<readonly EatenServiceRecord[]>([])
   const [restockSignal, setRestockSignal] = useState(0)
+  const [feedSignal, setFeedSignal] = useState(0)
+  const [feedPulse, setFeedPulse] = useState(false)
+  const [feedAnnouncement, setFeedAnnouncement] = useState('')
+  const feedPulseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const feedDropCount = useRef(0)
   const [thermometerPlacement, setThermometerPlacement] = useState<ThermometerPlacement>(DEFAULT_THERMOMETER_PLACEMENT)
   const [thermometerSensorId, setThermometerSensorId] = useState<string>(DEFAULT_CPU_TEMPERATURE_SENSOR_ID)
   const [thermometerPrefsLoaded, setThermometerPrefsLoaded] = useState(false)
@@ -137,6 +142,29 @@ function ReefHome() {
     writeShowUnlinkedLabels(enabled)
   }
 
+  useEffect(() => () => {
+    if (feedPulseTimer.current) clearTimeout(feedPulseTimer.current)
+  }, [])
+
+  function triggerFeed() {
+    if (motionStopped) return
+    setFeedSignal((value) => value + 1)
+  }
+
+  function handleFeedDropped() {
+    feedDropCount.current += 1
+    setFeedPulse(false)
+    window.requestAnimationFrame(() => setFeedPulse(true))
+    if (feedPulseTimer.current) clearTimeout(feedPulseTimer.current)
+    feedPulseTimer.current = setTimeout(() => setFeedPulse(false), 680)
+    // Vary announcement slightly on consecutive drops so screen readers re-announce cleanly.
+    setFeedAnnouncement(
+      feedDropCount.current % 2 === 1
+        ? 'Dropped a pinch of reef food into the aquarium.'
+        : 'Sprinkled another pinch of reef food into the aquarium.',
+    )
+  }
+
   function togglePredation(enabled: boolean) {
     setPredationEnabled(enabled)
     writePredationEnabled(enabled)
@@ -181,10 +209,14 @@ function ReefHome() {
         onEatenServicesChange={setEatenServices}
         restockSignal={restockSignal}
         onRestockEatenFish={restockEatenFish}
+        feedSignal={feedSignal}
+        onFeedDropped={handleFeedDropped}
       />
       <DiskReservoir reservoir={reservoir} />
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{feedAnnouncement}</div>
       <div className="aquarium-controls" role="group" aria-label="Aquarium controls">
         <button ref={servicesTrigger} className="scene-control services-control" type="button" onClick={openServices} aria-haspopup="dialog" aria-expanded={servicesOpen} title="Open service shortcuts"><ServicesIcon /><span>Services</span></button>
+        <button className={`scene-control feed-control${feedPulse ? ' is-feeding' : ''}`} type="button" onClick={triggerFeed} aria-disabled={motionStopped || undefined} aria-label={reducedBySystem ? 'Feed fish (unavailable while reduced motion is enabled)' : paused ? 'Feed fish (resume motion to feed)' : 'Feed fish'} title={reducedBySystem ? 'Reduced motion enabled' : paused ? 'Resume motion to feed fish' : 'Feed fish (F)'}><FeedIcon /><span>Feed</span></button>
         <button className="scene-control icon-control" type="button" onClick={() => setPaused(!paused)} aria-pressed={motionStopped} disabled={reducedBySystem} aria-label={reducedBySystem ? 'Reduced motion enabled by system' : paused ? 'Resume fish movement' : 'Pause fish movement'} title={reducedBySystem ? 'Reduced motion' : paused ? 'Resume motion' : 'Pause motion'}><PauseIcon paused={paused && !reducedBySystem} /></button>
         <button className="scene-control icon-control" type="button" onClick={openManager} aria-label="Service settings" aria-haspopup="dialog" title="Manage services"><SettingsIcon /></button>
       </div>

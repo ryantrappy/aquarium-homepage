@@ -1804,4 +1804,49 @@ describe('camera zoom (AQ-62)', () => {
     expect(state.reefLoads).toEqual(['reef-fresh-medium'])
     expect(state.renderer!.pixelRatio).toBeLessThanOrEqual(2)
   })
+
+  it('drops food, renders non-interactive instanced food visuals, advances feeding, and freezes on pause/reduced-motion (AQ-154)', async () => {
+    const initial = [service('first'), service('second', 'yellow-tang')]
+    await start(initial)
+    expect(controller.getActiveFoodCount?.()).toBe(0)
+    const feedingGroup = state.renderer!.scene!.getObjectByName('AquariumFeedingVisuals')!
+    expect(feedingGroup).toBeDefined()
+    expect(feedingGroup.visible).toBe(false)
+
+    expect(controller.feedFish?.()).toBe(true)
+    expect(controller.getActiveFoodCount?.()).toBeGreaterThan(0)
+    expect(feedingGroup.visible).toBe(true)
+
+    const pellets = feedingGroup.getObjectByName('AquariumFoodPellets') as THREE.InstancedMesh
+    const flakes = feedingGroup.getObjectByName('AquariumFoodFlakes') as THREE.InstancedMesh
+    expect(pellets.count).toBeGreaterThan(0)
+    expect(flakes.count).toBeGreaterThan(0)
+
+    // Targeted water-surface drop succeeds as well.
+    const beforeSecond = controller.getActiveFoodCount!()
+    expect(controller.feedFish?.({ clientX: 720, clientY: 90 })).toBe(true)
+    expect(controller.getActiveFoodCount!()).toBeGreaterThan(beforeSecond)
+
+    // Advance several simulation frames and confirm feeding ticks cleanly without errors.
+    tickFrames(20)
+    expect(feedingGroup.visible).toBe(true)
+
+    // Pausing freezes feeding and rejects new feed drops.
+    controller.update(initial, true)
+    expect(controller.feedFish?.()).toBe(false)
+    const frozenCount = controller.getActiveFoodCount!()
+    expect(state.renderer!.loop).toBeNull()
+    expect(controller.getActiveFoodCount!()).toBe(frozenCount)
+
+    // Disposal detaches and cleans up feeding visuals cleanly.
+    controller.dispose()
+    expect(state.renderer!.scene!.getObjectByName('AquariumFeedingVisuals')).toBeUndefined()
+  })
+
+  it('rejects feedFish under prefers-reduced-motion (AQ-154)', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    await start()
+    expect(controller.feedFish?.()).toBe(false)
+    expect(controller.getActiveFoodCount?.()).toBe(0)
+  })
 })
