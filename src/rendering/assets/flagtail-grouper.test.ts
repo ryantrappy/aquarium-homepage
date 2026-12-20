@@ -55,7 +55,7 @@ describe('Flagtail grouper assets (AQ-152)', () => {
     expect(p1.attributes.WEIGHTS_0).toBe(p0.attributes.WEIGHTS_0)
 
     const triCount = doc.meshes[0].primitives.reduce((sum, p) => sum + doc.accessors[p.indices].count / 3, 0)
-    expect(triCount).toBe(13328)
+    expect(triCount).toBe(14112)
 
     expect(doc.skins).toHaveLength(1)
     expect(doc.skins[0].joints).toHaveLength(11)

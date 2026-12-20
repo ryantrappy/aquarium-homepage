@@ -1,11 +1,11 @@
 ---
 id: AQ-152
 title: Redo Flagtail grouper 3D model for photorealism
-status: In Progress
+status: Done
 assignee:
   - '@root'
 created_date: '2026-12-19 20:24'
-updated_date: '2026-12-20 07:07'
+updated_date: '2026-12-20 14:22'
 labels:
   - modeling
   - enhancement
@@ -22,11 +22,12 @@ The AQ-151 Flagtail grouper model (Cephalopholis urodeta) used fully procedural 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Project-original photorealistic Flagtail grouper studio profile artwork and 600px alpha-preserving WebP thumbnail replace the cartoon thumbnail with accurate Cephalopholis urodeta anatomy and posteriorly converging white caudal stripes
-- [ ] #2 Packed uncompressed Blender source, identical runtime and override GLBs (<= 1.5 MB, single shared-buffer 2-primitive mesh, 11-bone rig, rotation-only swim clip), inspection JSON, and strike clip JSON are rebuilt and pass all contract/envelope/scale/manifest checks
-- [ ] #3 Closed-mouth rest pose renders seamlessly with photographic scales and glossy 3D eyes, while the premade predation strike animation cleanly opens the jaw and flares the opercula into an internal dark oral cavity with zero gaps or tearing
-- [ ] #4 All unit tests, typecheck, manifest checks, runtime clip check, production build, and live 1440x900 WebGPU browser review pass, and a PR is opened against main
-- [ ] #5 Cruising, approach, capture and recovery follow documented real grouper observations. Verify movement on the actual WebGPU model including normal-speed and slow-motion evidence.
+- [x] #1 Project-original photorealistic Flagtail grouper studio profile artwork and 600px alpha-preserving WebP thumbnail replace the cartoon thumbnail with accurate Cephalopholis urodeta anatomy and posteriorly converging white caudal stripes
+- [x] #2 Packed uncompressed Blender source, identical runtime and override GLBs (<= 1.5 MB, single shared-buffer 2-primitive mesh, 11-bone rig, rotation-only swim clip), inspection JSON, and strike clip JSON are rebuilt and pass all contract/envelope/scale/manifest checks
+- [x] #3 Closed-mouth rest pose renders seamlessly with photographic scales and glossy 3D eyes, while the premade predation strike animation cleanly opens the jaw and flares the opercula into an internal dark oral cavity with zero gaps or tearing
+- [x] #4 All unit tests, typecheck, manifest checks, runtime clip check, production build, and live 1440x900 WebGPU browser review pass, and a PR is opened against main
+- [x] #5 Cruising, approach, capture and recovery follow documented real grouper observations. Verify movement on the actual WebGPU model including normal-speed and slow-motion evidence.
+- [x] #6 The trailing edge of the caudal fin has a slight continuous outward arc in profile and throughout the swim, with the white bands still meeting at the rear.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -57,4 +58,14 @@ PR 109 baseline 0762eb3. Root movement review found a slow inherited loop, a sec
 Root movement review, group 3. Replaced the slow stationary gulp and repeated chews with a single ram, cranial lift, hinged jaw, lagging opercula, fin brake and coast. Used Collins ch. 4 timing from E. itajara as a proxy, with capture, peak gape and closure 83/125/250 ms from onset. The moving prey keeps its size. The controller leads it, turns before advancing, can scull back for room and checks glass and reef clearance before launch. Reopened packed Blender source, both actions, 108 seam groups with zero separation and the canonical sync. Verified the real GLTFLoader skin at 60 Hz against the simulated lip intercept, 108 focused tests, typecheck, 16 asset/inspection pairs and 22 runtime clips. Five of five free-swimming WebGPU hunts completed, two after a retry. Reviewed 30 fps hunt.webp and the quarter-speed strike.gif from the same staged encounter on Apple Metal at 1440x900. Final production review pending.
 
 Root review of 012680d. A git archive of the PR passed 1,344 tests in 123 files (three workers, 30 s timeout), typecheck and 22 script syntax checks, production build, all 16 manifest pairs and 22 GLTFLoader runtime checks. Ran this production build in fresh Chrome profiles at 1440×900, 2×, with five example fish and no real service URLs. Apple Metal WebGPU loaded the new mesh and completed a hunt, inspection and Restock. The WebGL pass loaded the retained original. Both passed pause/resume and settings without console errors. Reviewed downloaded files. Re-encoded the two real-time previews with independent frames to remove background blocking during the turn, preserving 204 frames / 6.8 s and 82 frames / 2.733 s. Checking the shape of the snout through the turn before final signoff.
+
+User review on 2026-12-20. The trailing edge looks too straight. Form a shallow continuous arc in the actual caudal rays, hold the center and length, keep the converging white bands, and check it in motion as well as in profile. Root will review and push this group to PR 109.
+
+Root review of the rounded caudal edge. Compared three radii against the prior profile and reviewed both flanks, the turn, and the strike at 1440×900, 2× in Max WebGPU on Apple Metal. Checked all 49 swim and 37 strike poses on reopening the packed Blender source. The center projects 0.03534 model units behind the chord across the middle two thirds of the fin, retaining the white chevron, original body length and 108 closed seams. A new regression test checks curvature throughout the skinned swim. Rebuilt the alpha picker from the same geometry. Both GLBs match at 979,036 bytes. The override sync matched all 13 roster GLBs and their manifest, updating only the grouper measurements in the learned guide. All 1,345 tests in 123 files passed with four workers and a 30 s timeout, plus typecheck, 22 runtime clips, 16 asset pairs, production build and a byte comparison of its emitted GLB. Inspected all five refreshed captures including decoded animation frames.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Rebuilt the flagtail grouper from original art with a shallow rounded tail, a packed 11-joint rig and a matching picker. The WebGPU swim shifts from paired fin sculling to tail-driven bursts, with coordinated turns, a forward strike through moving prey and a braking stroke. Related grouper observations guide the timing. The hunt is opt-in. PR 109 contains the close-up, five-fish comparison, real-time swim and hunt, and a quarter-speed GIF. Root review passed all six criteria. Deployment remains with the user.
+<!-- SECTION:FINAL_SUMMARY:END -->

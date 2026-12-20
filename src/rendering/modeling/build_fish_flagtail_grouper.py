@@ -9,7 +9,7 @@ Builds a photorealistic, anatomically detailed serranid reef predator with:
 - Separate hinged lower mandible (projecting underbite + thick fleshy lips) weighted to `jaw`
 - Sculpted curved opercular gill covers weighted to `operculum_L` / `operculum_R`
 - Recessed orbital sockets with glossy convex golden-amber eyes & dark pupils
-- Continuous spiny-to-soft dorsal fin, rounded anal fin, paired pelvic fins, broomtail caudal fin
+- Continuous spiny-to-soft dorsal fin, rounded anal fin, paired pelvic fins, gently rounded caudal fin
 - Paired rounded translucent pectoral fins (Material Slot 1, alphaMode BLEND)
 - Original profile with baked scale relief and packed occlusion/roughness maps
 - 11-bone canonical armature: spine_0..5, pectoral_L/R, jaw, operculum_L/R
@@ -24,7 +24,7 @@ Exports:
 - `src/rendering/assets/splat-fish/overrides/fish-flagtail-grouper-inspection.json`
 - `src/rendering/assets/fish/flagtail-grouper-strike-clip.json` (bit-exact glTF rotation tracks)
 - `public/fish/flagtail-grouper.webp` (600x400 transparent studio profile)
-- 4 scratch inspection renders in `SCRATCH_DIR`.
+- Four inspection views and the picker render in `SCRATCH_DIR`.
 """
 from __future__ import annotations
 
@@ -408,9 +408,19 @@ def build_grouper_geometry():
     dorsal = webbing + [dorsal[-1]]
     fan(median_root(dorsal, 333, 1, 14), dorsal, centered, .013)
     fan(median_root(anal, 385, 2, -14), anal, centered, .011)
-    caudal = [(185, 308), (148, 286), (108, 262), (80, 250), (65, 249), (56, 258),
-              (47, 285), (41, 320), (39, 353), (37, 401), (41, 447), (45, 488),
-              (51, 519), (60, 544), (72, 550), (97, 544), (129, 528), (160, 511), (185, 498)]
+    # Keep the central ray at the white chevron and shorten the outer
+    # rays along a circular arc. Round both shoulders into the peduncle.
+    # Coordinates stay in profile space so neither band bends at the rim.
+    radius = 260
+    rim = [(37 + radius - math.sqrt(radius**2 - dy**2), 401 + dy)
+           for dy in range(-130, 131, 10)]
+    caudal = [
+        (185, 308), (158, 288), (137, 272), (117, 258), (105, 252),
+        (96, 249), (90, 249), (85, 251), (80, 256), (76, 264),
+        *rim,
+        (75, 536), (79, 542), (84, 547), (90, 550), (97, 550),
+        (105, 548), (117, 543), (135, 532), (159, 516), (185, 498),
+    ]
     fan([(232, 342 + 125 * i / (len(caudal) - 1)) for i in range(len(caudal))],
         caudal, centered, .021)
     for side, suffix in [(1, "L"), (-1, "R")]:
@@ -1137,11 +1147,30 @@ def render_inspections_and_thumbnail(arm_obj: bpy.types.Object, swim_action: bpy
     scene.render.filepath = str(prof_png)
     bpy.ops.render.render(write_still=True)
 
-    # Use the archived silhouette for the catalog and sprite fallback.
+    # 2. Keep the picker and the 3D caudal outline in sync. Use a true
+    # broadside in the bind pose so a tail beat cannot shorten the fish.
+    thumb_png = SCRATCH_DIR / f"{SPECIES_ID}-thumbnail.png"
+    arm_obj.data.pose_position = "REST"
+    cam.location = Vector((-3.4, 0, 0))
+    cam.rotation_euler = Vector((1, 0, 0)).to_track_quat("-Z", "Y").to_euler()
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = WIDTH / 566
+    scene.render.resolution_x, scene.render.resolution_y = WIDTH, HEIGHT
+    scene.render.film_transparent = True
+    # Match the brighter sRGB picker art. Keep the inspection lighting
+    # and the saved scene's color settings independent of the thumbnail.
+    view = scene.view_settings
+    original_view = view.view_transform, view.exposure
+    view.view_transform, view.exposure = "Standard", .7
+    scene.render.filepath = str(thumb_png)
+    bpy.ops.render.render(write_still=True)
+    view.view_transform, view.exposure = original_view
+    cam.data.type = "PERSP"
+    arm_obj.data.pose_position = "POSE"
     webp_path = PUBLIC_FISH_DIR / f"{SPECIES_ID}.webp"
     cwebp = shutil.which("cwebp") or "/opt/homebrew/bin/cwebp"
     subprocess.run([cwebp, "-resize", "600", "400", "-q", "90", "-alpha_q", "100",
-                    "-m", "6", "-metadata", "none", str(PROFILE), "-o", str(webp_path)], check=True)
+                    "-m", "6", "-metadata", "none", str(thumb_png), "-o", str(webp_path)], check=True)
     img = bpy.data.images.load(str(webp_path), check_existing=False)
     tw, th = img.size
     px = np.array(img.pixels[:], dtype=np.float32).reshape(th, tw, 4)
@@ -1187,7 +1216,7 @@ def render_inspections_and_thumbnail(arm_obj: bpy.types.Object, swim_action: bpy
         "webpBytes": len(webp_bytes),
         "webpSha256": hashlib.sha256(webp_bytes).hexdigest(),
         "alphaWidthFraction": alpha_width_fraction,
-        "renders": [str(prof_png), str(head_png), str(strike_png), str(front_png)],
+        "renders": [str(prof_png), str(thumb_png), str(head_png), str(strike_png), str(front_png)],
     }
 
 

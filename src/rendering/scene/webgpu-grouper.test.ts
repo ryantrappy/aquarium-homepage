@@ -102,6 +102,37 @@ it('trails the head through both turns without carrying the bend into the next g
   player.dispose()
 })
 
+it('keeps a gently rounded trailing edge through the tail beat', async () => {
+  const { player, gait, body, scene } = await loadGrouper()
+  const positions = body.geometry.getAttribute('position')
+  // Follow five rays on one face of the membrane. Measure the tip from
+  // each chord midpoint so a sideways tail beat cannot flatten the result.
+  const rays = [-.17, -.085, 0, .083, .167].map(height => {
+    let tip = -1
+    for (const i of body.geometry.index!.array) {
+      if (positions.getX(i) <= 0 || Math.abs(positions.getY(i) - height) > .006) continue
+      if (tip < 0 || positions.getZ(i) < positions.getZ(tip)) tip = i
+    }
+    expect(tip).toBeGreaterThanOrEqual(0)
+    return tip
+  })
+  const points = rays.map(() => new THREE.Vector3())
+  for (let frame = 0; frame < 48; frame++) {
+    player.advance(1 / 24)
+    gait.afterClip!(.24, false, 1 / 24)
+    scene.updateMatrixWorld(true)
+    rays.forEach((i, j) => body.getVertexPosition(i, points[j]))
+    const [bottom, low, tip, high, top] = points
+    const bow = tip.distanceTo(bottom.lerp(top, .5))
+    expect(bow).toBeGreaterThan(.028)
+    expect(bow).toBeLessThan(.04)
+    // Halving the span of a shallow circular arc gives about a quarter
+    // of the bow. A pointed corner would give half.
+    expect(tip.distanceTo(low.lerp(high, .5)) / bow).toBeCloseTo(.25, 1)
+  }
+  player.dispose()
+})
+
 it('opens the skinned lips at the predicted contact point and closes them once', async () => {
   const { player, gait, body, scene } = await loadGrouper()
   // The opposite edges of the lip seam overlap slightly in the bind pose.

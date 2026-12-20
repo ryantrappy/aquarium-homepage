@@ -659,3 +659,7 @@ Root resume review 2026-12-19. Reviewed retained entries. Completed work through
 Root resume review 2026-12-20. Prior dispositions stand. AQ-152 initial model and WebGPU baseline actioned, movement pending user-requested research and iteration. Local-only candidate studies preserved. Push each reviewed group to the same PR, no deployment.
 
 Root resume review 2026-12-20. Reviewed all retained entries. Standing project guidance is current policy. Completed work through AQ-151, PR 102 and the AQ-152 model and swimming pass are actioned, historical directions superseded. AQ-152 strike review and final checks remain pending, as do unrelated open Backlog gates.
+
+Root resume review 2026-12-20. Reviewed retained entries. Standing local-only delivery, original assets and packed Blender persistence are current policy. Prior milestones including the AQ-152 swim and hunt review are actioned, historical work orders superseded. The user-requested caudal edge rounding and final verification remain pending.
+
+Root review 2026-12-20. AQ-152 model, movement, strike and rounded tail feedback actioned. The Max WebGPU evidence for PR 109 includes the revised fin in both real-time clips and the slow-motion GIF. Earlier dispositions stand. No deployment.

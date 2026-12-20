@@ -1,7 +1,7 @@
 {
   "schema": "splat-fish-learned-shape-guide-v1",
   "note": "Extracted from hand-edited Blender .glb overrides in src/rendering/assets/splat-fish/overrides/ to guide procedural fish generation across species.",
-  "updatedAt": "2026-12-20T06:32:23.899Z",
+  "updatedAt": "2026-12-20T14:17:13.332Z",
   "guidesBySpecies": {
     "banggai-cardinalfish": {
       "sourceSpeciesId": "banggai-cardinalfish",
@@ -270,13 +270,13 @@
     "flagtail-grouper": {
       "sourceSpeciesId": "flagtail-grouper",
       "archetypeGroup": "fusiform_reef_swimmer",
-      "extractedAt": "2026-12-20T06:32:23.880Z",
+      "extractedAt": "2026-12-20T14:17:13.307Z",
       "measuredMaxHalfWidthM": 0.20119,
       "nS": 16,
       "nV": 10,
       "longitudinalMultipliers": [
-        1.0054,
-        1.122,
+        1.0071,
+        1.1232,
         1.45,
         1.45,
         1.45,
