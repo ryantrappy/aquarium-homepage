@@ -15,7 +15,7 @@ Builds a photorealistic, anatomically detailed serranid reef predator with:
 - 11-bone canonical armature: spine_0..5, pectoral_L/R, jaw, operculum_L/R
 - Two fake-user Actions persisted in the packed uncompressed `.blend`:
     1. `flagtail_grouper_swim` (48 frames @ 24 fps = 2.0s seamless loop)
-    2. `flagtail_grouper_strike` (64 frames @ 24 fps = 2.667s premade predation strike & gulp)
+    2. `flagtail_grouper_strike` (36 frames @ 24 fps = 1.5s ambush, ram and recovery)
 
 Exports:
 - `src/rendering/assets/splat-fish/blend/flagtail-grouper.blend` (packed, uncompressed)
@@ -55,7 +55,8 @@ SWIM_CLIP_NAME = "flagtail_grouper_swim"
 STRIKE_CLIP_NAME = "flagtail_grouper_strike"
 FPS = 24
 SWIM_FRAMES = 48
-STRIKE_FRAMES = 64
+STRIKE_FRAMES = 36
+LAUNCH, OPEN, CAPTURE, PEAK, SWALLOW, CLOSED = 5, 8, 10, 11, 12, 14
 
 # Body coordinate mapping: Blender -Y = snout (-1.0), +Y = tail tip (+1.0), +Z = dorsal up, +X = fish left
 # Spine bones sit along Blender Y: head bone `spine_0` at snout-side anchor, posterior joints down tail.
@@ -640,82 +641,60 @@ def author_actions(arm_obj: bpy.types.Object) -> tuple[bpy.types.Action, bpy.typ
             pb.rotation_quaternion = _world_axis_quat_for_bone(arm_obj, bn, Vector((0, 0, 1)), -side * operc_rad)
             pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
 
-    # --- Action 2: flagtail_grouper_strike (64 frames @ 24 fps = 2.667s premade predation strike) ---
+    # Action 2. For a moving target, keep advancing through capture. At
+    # 24 fps the centre crosses the lips 83 ms after opening, peak gape is
+    # at 125 ms and the jaws close at 250 ms. See Collins, Table 4.1 in
+    # ASSET_NOTICES.md. The remaining frames are fin braking and recovery.
     strike_action = bpy.data.actions.new(name=STRIKE_CLIP_NAME)
     strike_action.use_fake_user = True
     arm_obj.animation_data.action = strike_action
 
-    # Keyframe schedule (frame, jaw_deg, operc_deg, coil_deg, pect_flare_deg)
-    def eval_strike_pose(frame: int) -> tuple[float, float, list[float], float]:
-        # Jaw open (deg), operculum flare (deg), spine cumulative angles (deg), pectoral flare back (deg)
-        if frame <= 13:
-            # S-coil ambush crouch & jaw cracks open
-            u = smoothstep(0.0, 13.0, float(frame))
-            jaw_d = 10.0 * u
-            op_d = 2.0 * u
-            s_angles = [0.0, -4.0 * u, -10.5 * u, -4.0 * u, 13.5 * u, 17.5 * u]
-            p_flare = 28.0 * u
-        elif frame <= 22:
-            # Explosive strike lunge + cavernous buccal suction gape (55 deg jaw, 13 deg opercula)!
-            u = (frame - 13.0) / 9.0
-            su = math.sin(min(1.0, u / 0.78) * math.pi * 0.5)
-            jaw_d = 10.0 + 45.0 * su  # peaks at 55 deg around frame 20!
-            op_d = 2.0 + 11.0 * (math.sin(min(1.0, max(0.0, (u - 0.1) / 0.85)) * math.pi * 0.5) ** 0.85)
-            snap = smoothstep(0.0, 0.55, u)
-            kick = math.sin(u * math.pi)
-            s_angles = [
-                0.0,
-                -4.0 * (1.0 - snap),
-                -10.5 * (1.0 - snap) + 5.5 * kick,
-                -4.0 * (1.0 - snap) + 12.0 * kick,
-                13.5 * (1.0 - snap) - 10.0 * kick,
-                17.5 * (1.0 - snap) - 16.0 * kick,
-            ]
-            p_flare = 28.0 * (1.0 - snap) + 10.0 * kick
-        elif frame <= 27:
-            # Crisp jaw snap shut!
-            u = smoothstep(22.0, 27.0, float(frame))
-            jaw_d = 55.0 * (1.0 - u) + 3.0 * u
-            op_d = 13.0 * (1.0 - u) + 6.0 * u
-            s_angles = [0.0, 0.0, 2.0 * (1.0 - u), 4.0 * (1.0 - u), -3.0 * (1.0 - u), -5.0 * (1.0 - u)]
-            p_flare = 18.0 * u
-        elif frame <= 52:
-            # 3 rhythmic swallowing gulps with 90-deg lagged opercular bellows
-            u = (frame - 27.0) / 25.0
-            decay = 1.0 - 0.55 * u
-            gulp_ph = u * 3.0 * 2.0 * math.pi
-            jaw_d = 2.0 + (15.0 * decay) * (0.5 - 0.5 * math.cos(gulp_ph))
-            op_d = 2.0 + (12.0 * decay) * (0.5 - 0.5 * math.cos(gulp_ph - math.pi * 0.5))
-            sw = 3.5 * decay * math.sin(u * 2.0 * math.pi)
-            s_angles = [0.0, 0.2 * sw, 0.6 * sw, 1.2 * sw, 2.0 * sw, 2.8 * sw]
-            p_flare = 18.0 + 14.0 * (0.5 - 0.5 * math.cos(gulp_ph * 0.5))
-        else:
-            # Smooth settle back to neutral frame 0
-            u = smoothstep(52.0, 64.0, float(frame))
-            jaw_d = 2.0 * (1.0 - u)
-            op_d = 2.0 * (1.0 - u)
-            s_angles = [0.0] * 6
-            p_flare = 18.0 * (1.0 - u)
-        return jaw_d, op_d, s_angles, p_flare
+    # Frame, jaw, operculum, cranial lift, pectoral sweep, cumulative yaw.
+    # Angles in degrees. Blender eases between these poses before sampling.
+    poses = [
+        (0,       1,  2,  0, 13, [0,  0,   0,   0,   0,   0]),
+        (3,       0,  1, -1, 22, [0, -3, -10, -14,   0,  20]),
+        (LAUNCH,  0,  1, -2, 18, [0, -5, -15, -14,  20,  46]),
+        (7,       0,  0, -1, -5, [0,  2,   5,  14,  22,  12]),
+        (OPEN,    1,  0,  0, -9, [0,  2,   7,  13,   3, -21]),
+        (9,      23,  2,  5, -9, [0,  1,   4,   2, -14, -36]),
+        (CAPTURE,49,  7,  9, -8, [0,  0,  -2,  -7, -16, -24]),
+        (PEAK,   58, 11, 11, -5, [0, -1,  -4,  -7,  -4,   3]),
+        (SWALLOW,49, 13,  9,  3, [0, -1,  -2,  -1,   7,  17]),
+        (13,     19, 11,  5, 18, [0,  0,   1,   4,   9,  14]),
+        (CLOSED,  1,  8,  2, 31, [0,  1,   2,   4,   4,   1]),
+        (16,      0,  3,  0, 41, [0,  0,   0,  -1,  -5, -10]),
+        (19,      1,  1, -1, 31, [0,  0,  -1,  -1,   0,   1]),
+        (22,      4,  3,  0, 16, [0,  0,   0,   1,   3,   6]),
+        (25,      1,  5,  1,  6, [0,  0,   0,   0,   1,   2]),
+        (30,      0,  2,  0, 19, [0,  0,   0,  -1,  -2,  -4]),
+        (STRIKE_FRAMES, 1, 1, 0, 11, [0, 0, 0, 0, 0, 0]),
+    ]
 
-    for frame in range(0, STRIKE_FRAMES + 1, 2):
-        jaw_d, op_d, s_cum, p_flare = eval_strike_pose(frame)
-        rels = [s_cum[0]] + [s_cum[i] - s_cum[i - 1] for i in range(1, 6)]
-        for i, bn in enumerate(SPINE_NAMES):
-            pb = arm_obj.pose.bones[bn]
-            pb.rotation_quaternion = _world_axis_quat_for_bone(arm_obj, bn, Vector((0, 0, 1)), math.radians(rels[i]))
-            pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
-        for bn, side in (("pectoral_L", 1.0), ("pectoral_R", -1.0)):
-            pb = arm_obj.pose.bones[bn]
-            pb.rotation_quaternion = _world_axis_quat_for_bone(arm_obj, bn, Vector((0, 0, 1)), -side * math.radians(p_flare))
-            pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
-        pb_j = arm_obj.pose.bones["jaw"]
-        pb_j.rotation_quaternion = _world_axis_quat_for_bone(arm_obj, "jaw", Vector((1, 0, 0)), math.radians(jaw_d))
-        pb_j.keyframe_insert(data_path="rotation_quaternion", frame=frame)
-        for bn, side in (("operculum_L", 1.0), ("operculum_R", -1.0)):
-            pb = arm_obj.pose.bones[bn]
-            pb.rotation_quaternion = _world_axis_quat_for_bone(arm_obj, bn, Vector((0, 0, 1)), -side * math.radians(op_d))
-            pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
+    def key(name, rotation, frame):
+        pb = arm_obj.pose.bones[name]
+        pb.rotation_quaternion = rotation
+        pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
+
+    for frame, jaw, flare, lift, sweep, yaw in poses:
+        # Raise the skull about the shoulder, then counter-rotate the body.
+        # Heading stays on the prey even as the peduncle changes direction.
+        for i, name in enumerate(SPINE_NAMES):
+            bend = yaw[i] - (yaw[i - 1] if i else 0)
+            pitch = lift * (-1, .70, .30, 0, 0, 0)[i]
+            key(name, Quaternion((1, 0, 0), math.radians(pitch)) @
+                Quaternion((0, 0, 1), math.radians(bend)), frame)
+        key("jaw", _world_axis_quat_for_bone(arm_obj, "jaw", Vector((1, 0, 0)), math.radians(jaw)), frame)
+        for suffix, side in (("L", 1), ("R", -1)):
+            fin, gill = "pectoral_" + suffix, "operculum_" + suffix
+            # Feather on the braking stroke. The far fin starts recovering
+            # a little earlier, as it does while sculling over the reef.
+            brake = smoothstep(11, 15, frame) * (1 - smoothstep(17, 23, frame))
+            q = _world_axis_quat_for_bone(arm_obj, fin, Vector((0, 0, 1)),
+                                          math.radians(-side * sweep + brake * 4))
+            key(fin, q @ _world_axis_quat_for_bone(arm_obj, fin, Vector((1, 0, 0)), -.22 * brake), frame)
+            key(gill, _world_axis_quat_for_bone(arm_obj, gill, Vector((0, 0, 1)),
+                                               math.radians(-side * flare)), frame)
 
     bpy.ops.object.mode_set(mode="OBJECT")
     arm_obj.animation_data.action = swim_action
@@ -1080,9 +1059,12 @@ def extract_strike_clip_json(strike_glb: Path, out_json: Path) -> dict:
         "clipName": STRIKE_CLIP_NAME,
         "fps": FPS,
         "duration": round(max_t, 6),
-        "lungeStartS": 0.54,
-        "suctionStartS": 0.64,
-        "gulpMomentS": 0.92,
+        "lungeStartS": LAUNCH / FPS,
+        "suctionStartS": OPEN / FPS,
+        "captureS": CAPTURE / FPS,
+        "peakGapeS": PEAK / FPS,
+        "gulpMomentS": SWALLOW / FPS,
+        "closedS": CLOSED / FPS,
         "tracks": tracks,
     }
     out_json.parent.mkdir(parents=True, exist_ok=True)
@@ -1177,9 +1159,9 @@ def render_inspections_and_thumbnail(arm_obj: bpy.types.Object, swim_action: bpy
     scene.render.filepath = str(head_png)
     bpy.ops.render.render(write_still=True)
 
-    # 4. Strike open-jaw suction close-up (frame 20: jaw ~55 deg, opercula ~13 deg flared!)
+    # 4. Open-jaw close-up at maximum gape.
     arm_obj.animation_data.action = strike_action
-    scene.frame_set(20)
+    scene.frame_set(PEAK)
     cam.location = Vector((-1.25, -1.55, 0.16))
     cam.rotation_euler = (Vector((0.0, -0.76, -0.06)) - cam.location).to_track_quat("-Z", "Y").to_euler()
     strike_png = SCRATCH_DIR / f"{SPECIES_ID}-strike-open-jaw.png"

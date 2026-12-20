@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { isInvertebrateSpecies } from '../../lib/fish'
+import { FLAGTAIL_GROUPER_ID, isInvertebrateSpecies } from '../../lib/fish'
 import { getSpeciesBehaviorProfile, type BehaviorState, type HabitatAnchor } from '../../lib/fish-behavior'
 import { INVERTEBRATE_MAX_SAND_Z } from './aragonite-sand'
 import { advanceFishBehavior, createFishBehaviorInstance, dispatchBehaviorEvent, getMotionIntent, getNavigationRequest, reportNavigationOutcome, type FishBehaviorInstance } from '../../simulation/behavior-runtime'
@@ -1109,7 +1109,7 @@ function plan(fish: SwimmingFish, habitat: WaterHabitat) {
   }
   fish.targetWait = .7
 }
-function movementSafety(fish: SwimmingFish, habitat: WaterHabitat, target: Vec3, clearanceOverride?: number, startOverride?: Vec3): 'clear' | 'blocked' | 'unavailable' {
+export function movementSafety(fish: SwimmingFish, habitat: WaterHabitat, target: Vec3, clearanceOverride?: number, startOverride?: Vec3): 'clear' | 'blocked' | 'unavailable' {
   const start = startOverride ? { ...startOverride } : { ...fish.position }
   if (habitat.meshNavigation === undefined) return isWaterSegmentSafe({ ...routeInput(fish, habitat, target, clearanceOverride), start }) ? 'clear' : 'blocked'
   if (!validMeshNavigation(fish, habitat)) return 'unavailable'
@@ -1601,11 +1601,15 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
   }
   const desiredPitch = clamp(rawDesiredPitch, -pitchCap, pitchCap)
   if (habitat.meshNavigation !== undefined) {
+    // A hovering grouper eases back onto the reef slope. A distant waypoint
+    // below it should not nose the whole body down at full pursuit speed.
+    const holding = fish.speciesId === FLAGTAIL_GROUPER_ID && fish.startleSeconds <= 0
+      ? 1 - clamp(fish.speed / (.35 * fishRenderLength(fish.speciesId)), 0, 1) : 0
     const pitchStep = stepDampedAngularAxis({
       errorRad: desiredPitch - fish.pitch,
       currentVelocityRadPerSec: fish.pitchVelocityRadPerSec ?? 0,
-      maxRateRadPerSec: MAX_PITCH_RATE_RAD_PER_SEC_METRIC,
-      maxAccelRadPerSec2: largeCruiser ? 3.2 : 4.8,
+      maxRateRadPerSec: MAX_PITCH_RATE_RAD_PER_SEC_METRIC * (1 - .74 * holding),
+      maxAccelRadPerSec2: (largeCruiser ? 3.2 : 4.8) * (1 - .72 * holding),
       proportionalGain: largeCruiser ? 3.2 : 4.0,
       dt,
     })

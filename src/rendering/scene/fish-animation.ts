@@ -53,6 +53,8 @@ export type FishClipPlayer = Readonly<{
   seek(timeSeconds: number): void
   /** Plays a one-shot clip (such as a grouper strike) blended cleanly over the swim loop. */
   playOneShot(clip: THREE.AnimationClip, options?: { fadeInSeconds?: number; fadeOutSeconds?: number }): void
+  /** Fade procedural steering and fin rotations out and back with a one-shot. */
+  blendOneShotOverlay(): void
   /** Cancels any active one-shot clip and restores full swim-clip weight. */
   stopOneShot(): void
   /** Returns true while a one-shot clip is actively playing. */
@@ -144,7 +146,8 @@ export function createFishClipPlayer(
       restoreCleanPose(bones, cleanPose)
       try {
         if (activeOneShot) {
-          const nextElapsed = Math.min(activeOneShot.clip.duration, activeOneShot.elapsed + dtSeconds)
+          const elapsed = activeOneShot.elapsed + dtSeconds
+          const nextElapsed = elapsed >= activeOneShot.clip.duration - 1e-9 ? activeOneShot.clip.duration : elapsed
           const weight = oneShotWeight(
             nextElapsed,
             activeOneShot.clip.duration,
@@ -204,6 +207,14 @@ export function createFishClipPlayer(
       action.play()
       swimAction.setEffectiveWeight(fadeInSeconds > 0 ? 1 : 0)
       activeOneShot = { clip: oneShotClip, action, elapsed: 0, fadeInSeconds, fadeOutSeconds }
+    },
+
+    blendOneShotOverlay(): void {
+      if (!activeOneShot) return
+      // The mixer has already blended the two authored animations. Reduce
+      // only the procedural delta relative to that clean, blended pose.
+      const weight = activeOneShot.action.getEffectiveWeight()
+      for (const [bone, clean] of cleanPose) bone.quaternion.slerp(clean, weight)
     },
 
     stopOneShot(): void {

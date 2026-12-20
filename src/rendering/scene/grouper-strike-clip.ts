@@ -1,25 +1,14 @@
 import * as THREE from 'three'
 import strikeData from '../assets/fish/flagtail-grouper-strike-clip.json'
 
-type StrikeClipJson = {
-  schema: string
-  speciesId: string
-  clipName: string
-  fps: number
-  duration: number
-  lungeStartS: number
-  suctionStartS: number
-  gulpMomentS: number
-  tracks: Array<{ bone: string; times: number[]; values: number[] }>
-}
-
-const data = strikeData as StrikeClipJson
-
 export const GROUPER_STRIKE_TIMING = Object.freeze({
-  durationS: data.duration,
-  lungeStartS: data.lungeStartS,
-  suctionStartS: data.suctionStartS,
-  gulpMomentS: data.gulpMomentS,
+  durationS: strikeData.duration,
+  lungeStartS: strikeData.lungeStartS,
+  suctionStartS: strikeData.suctionStartS,
+  captureS: strikeData.captureS,
+  peakGapeS: strikeData.peakGapeS,
+  gulpMomentS: strikeData.gulpMomentS,
+  closedS: strikeData.closedS,
 })
 
 let cachedStrikeClip: THREE.AnimationClip | undefined
@@ -27,9 +16,9 @@ let cachedStrikeClip: THREE.AnimationClip | undefined
 /** Returns a cached Three.js AnimationClip for the premade Flagtail grouper predation strike. */
 export function getGrouperStrikeClip(): THREE.AnimationClip {
   if (cachedStrikeClip) return cachedStrikeClip
-  const tracks = data.tracks.map(
+  const tracks = strikeData.tracks.map(
     track => new THREE.QuaternionKeyframeTrack(`${track.bone}.quaternion`, track.times, track.values),
   )
-  cachedStrikeClip = new THREE.AnimationClip(data.clipName, data.duration, tracks)
+  cachedStrikeClip = new THREE.AnimationClip(strikeData.clipName, strikeData.duration, tracks)
   return cachedStrikeClip
 }

@@ -74,9 +74,9 @@ import { createWaterSurface } from './water-surface'
 import { WaterRadianceProbeManager } from './water-radiance-probe'
 import { collectHudObstacleRects, estimateCaptionRect, resolveLabelDeconflicts, type LabelRect } from './fish-label-layout'
 import { ENVIRONMENT_MAP_INTENSITY, applyEnvironmentMapIntensity, createAquariumEnvironmentMap } from './environment-map'
-import { meshQueryForSpecies, createSwimmingFish, seedForId, startleFish, stepSwimmingSchool, type SwimmingFish, type WaterHabitat } from './motion'
+import { meshQueryForSpecies, movementSafety, createSwimmingFish, seedForId, startleFish, stepSwimmingSchool, type SwimmingFish, type WaterHabitat } from './motion'
 import { measureRockPerches, createReefMeshNavigation, createRockFallbackObstacles, createMountedCoralFallbackObstacles, createSurfaceCoralObstacles, MESH_NAVIGATION_COLLISION_RADIUS_M, type ReefMeshIslandInput } from './reef-mesh-navigation'
-import { applyFishTurningRigOverlay, bindFishTurningRig, evaluateSpriteTurnScaleX, type FishTurningRig } from './fish-turning'
+import { applyFishTurningRigOverlay, bindFishTurningRig, stepFishTurnKinematics, evaluateSpriteTurnScaleX, type FishTurningRig } from './fish-turning'
 import { SPRITE_PLANE_WIDTH, fishBodyRadiusM, fishClearanceRadius, fishModelScale, fishRenderLength, fishSpriteScale } from './fish-scale'
 import { canRunFishSceneLoop, evaluateTieredVerticalDepthRange, findSafeFishHeading, findSafeFishSpawn, fishSceneStatus, fishSpawnPreference, fishSpawnSlotsForServices, initialSwimYaw, isSafeFishPosition } from './fish-spawn'
 import { EMPTY_FISH_EXTENSIONS, type FishExtensionConfig } from '../../simulation/fish-extensions'
@@ -652,14 +652,17 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // Preserve the AQ-151 mesh and measured swim axis on the WebGL fallback.
   const legacyGrouper = (id: string) => !gpu && id === FLAGTAIL_GROUPER_ID
   const predation = createPredationController()
-  const suctionScales = new Map<string, number>()
   let predationEatenListener: ((records: readonly EatenServiceRecord[]) => void) | undefined
   const predationCallbacks: PredationCallbacks = {
+    canSwim(id, end) {
+      const actor = fish.find(item => item.service.id === id)
+      return !!actor && movementSafety(actor.motion, habitat, end) === 'clear'
+    },
     onStartStrike(predatorServiceId) {
       const predator = fish.find(item => item.service.id === predatorServiceId)
       if (!predator?.clipPlayer) return
       try {
-        predator.clipPlayer.playOneShot(getGrouperStrikeClip())
+        predator.clipPlayer.playOneShot(getGrouperStrikeClip(), { fadeInSeconds: .125, fadeOutSeconds: .34 })
       } catch (error) {
         console.warn('Could not play grouper strike clip', error)
       }
@@ -669,7 +672,6 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       predator?.clipPlayer?.stopOneShot()
     },
     onPreyEaten(record) {
-      suctionScales.delete(record.serviceId)
       const prey = fish.find(item => item.service.id === record.serviceId)
       if (prey) {
         prey.root.visible = false
@@ -696,7 +698,6 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         bodyRadiusM: fishBodyRadiusM(item.service.fishId),
       }))
     for (const id of restoredIds) {
-      suctionScales.delete(id)
       const item = fish.find(candidate => candidate.service.id === id)
       if (!item) continue
       const bodyRadius = fishBodyRadiusM(item.service.fishId)
@@ -881,7 +882,6 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const presentationYaw = inspectionYaw(item)
     const pose = item.motion
     const yaw = presentationYaw ?? pose.yaw
-    const suctionScale = suctionScales.get(item.service.id) ?? 1
     if (isInvertebrateSpecies(item.service.fishId)) {
       const narrow = width < 600
       const clampedSandZ = Math.min(pose.position.z, INVERTEBRATE_MAX_SAND_Z)
@@ -889,24 +889,24 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       item.root.position.set(pose.position.x, sandY, clampedSandZ)
       if (item.fallback) {
         item.root.rotation.set(0, 0, 0)
-        item.root.scale.set((presentationYaw !== undefined ? 1 : evaluateSpriteTurnScaleX(yaw)) * suctionScale, suctionScale, suctionScale)
+        item.root.scale.set(presentationYaw !== undefined ? 1 : evaluateSpriteTurnScaleX(yaw), 1, 1)
       } else {
         const tilt = evaluateAragoniteSandTilt(pose.position.x, clampedSandZ, yaw, narrow, contactFootprints)
         item.root.rotation.set(tilt.pitch, yaw, tilt.roll, 'YXZ')
-        item.root.scale.set(suctionScale, suctionScale, suctionScale)
+        item.root.scale.setScalar(1)
       }
       return
     }
     item.root.position.set(pose.position.x, pose.position.y, pose.position.z)
     if (item.fallback) {
       item.root.rotation.set(0, 0, 0)
-      item.root.scale.set((presentationYaw !== undefined ? 1 : evaluateSpriteTurnScaleX(yaw)) * suctionScale, suctionScale, suctionScale)
+      item.root.scale.set(presentationYaw !== undefined ? 1 : evaluateSpriteTurnScaleX(yaw), 1, 1)
     } else if (item.service.fishId === SNOWFLAKE_MORAY_EEL_ID || presentationYaw !== undefined) {
       item.root.rotation.set(0, yaw, 0, 'YXZ')
-      item.root.scale.set(suctionScale, suctionScale, suctionScale)
+      item.root.scale.setScalar(1)
     } else {
       item.root.rotation.set(pose.pitch, yaw, pose.bank, 'YXZ')
-      item.root.scale.set(suctionScale, suctionScale, suctionScale)
+      item.root.scale.setScalar(1)
     }
   }
   function applyLookDevPresentation() {
@@ -2174,7 +2174,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const stoppedFlags = swimmers.map(item => {
         const focused = document.activeElement === item.anchor
         if (!focused) item.releasedFocus = false
-        const controlledByPredation = predation.isPredatorStriking(item.service.id) || predation.isPreyBeingCaptured(item.service.id)
+        const controlledByPredation = predation.isHunting(item.service.id) || predation.isPreyBeingCaptured(item.service.id)
         return paused || document.hidden || (!lookDevConfig && reducedMotion) || (focused && !item.releasedFocus) || controlledByPredation
       })
       stepSwimmingSchool(swimmers.map(item => item.motion), habitat, SIMULATION_STEP_SECONDS, stoppedFlags, { reducedMotion })
@@ -2196,39 +2196,50 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           predationCallbacks,
         )
         : undefined
-      suctionScales.clear()
       if (predationStep) {
         for (const [serviceId, override] of predationStep.overrides) {
           const target = fish.find(item => item.service.id === serviceId)
           if (!target) continue
-          target.motion.position = { ...override.position }
-          target.motion.yaw = override.yaw
-          target.motion.pitch = override.pitch
-          target.motion.bank = override.bank
-          target.motion.speed = override.speed
-          if (override.scale !== 1) suctionScales.set(serviceId, override.scale)
+          // The hunt takes over translation, but the body still needs the
+          // measured turn. Discard the old route before returning to patrol.
+          const motion = target.motion
+          const yawDelta = override.yaw - motion.yaw
+          const turn = Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta))
+          motion.turnKinematics = stepFishTurnKinematics(motion.turnKinematics, turn, SIMULATION_STEP_SECONDS, override.speed)
+          motion.yawVelocityRadPerSec = turn / SIMULATION_STEP_SECONDS
+          motion.pitchVelocityRadPerSec = (override.pitch - motion.pitch) / SIMULATION_STEP_SECONDS
+          if (motion.route.length) {
+            motion.route = []
+            motion.waypoint = 0
+            motion.navigationAnchor = undefined
+            motion.targetWait = 0
+          }
+          Object.assign(motion, override)
+          // A brief reverse scull is a signed fin cue, not a negative
+          // cruising speed to carry into the general route integrator.
+          motion.speed = Math.max(0, override.speed)
         }
       }
       swimmers.forEach((item, index) => {
-        const isStriking = predation.isPredatorStriking(item.service.id)
-        const stopped = isStriking
-          ? paused || document.hidden || (!lookDevConfig && reducedMotion)
-          : stoppedFlags[index]
+        const controlled = predationStep?.overrides.get(item.service.id)
+        const isStriking = predation.isPredatorStriking(item.service.id) || item.clipPlayer?.isPlayingOneShot() === true
+        const stopped = stoppedFlags[index] && !controlled
         let animationState = animationDeltas.get(item.motion)
         if (!animationState) {
           animationState = createLodAnimationDeltaState(item.lod)
           animationDeltas.set(item.motion, animationState)
         }
-        const animationDt = consumeLodAnimationDelta(animationState, SIMULATION_STEP_SECONDS, item.lod, stopped)
-        if (!stopped) {
-        // Distant fish sample less often, but consume all active elapsed
-        // time so their fins and body flex keep the same swimming speed.
-        const animateThisStep = animationDt > 0
-        if (animateThisStep) {
+        // On the last stalk step the clip has just started at time zero.
+        // From the next step both actors run on the same 60 Hz physics clock.
+        const starting = isStriking && predationStep?.phase === 'stalk'
+        const animationDt = consumeLodAnimationDelta(animationState, SIMULATION_STEP_SECONDS, controlled ? 0 : item.lod, stopped || starting)
+        if (animationDt > 0) {
           try {
-            const playbackRate = isStriking
-              ? 1
-              : computeFishClipPlaybackRate(fishRenderLength(item.service.fishId), item.motion.speed, item.motion.animationPlaybackRate)
+            // The regular behaviour timer can still be in its idle window
+            // when a hunt starts. Drive the pursuit at its actual speed.
+            const length = fishRenderLength(item.service.fishId)
+            const effort = controlled ? 1 + .4 * Math.min(1, item.motion.speed / length) : item.motion.animationPlaybackRate
+            const playbackRate = isStriking ? 1 : computeFishClipPlaybackRate(length, item.motion.speed, effort)
             item.clipPlayer?.advance(animationDt * playbackRate)
           } catch (error) {
             // The player has restored its complete last clean pose. Retire this
@@ -2237,19 +2248,15 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
             item.flex?.dispose(); item.flex = undefined
             console.warn('Fish animation stopped after invalid clip output', item.service.id, error)
           }
-          const tailGain = isStriking
-            ? 0
-            : item.turningRig?.pectoralStroke?.afterClip?.(
-              item.motion.speed,
-              item.motion.startleSeconds > 0 || item.motion.turnKinematics.maneuverStage === 'exit-stroke',
-              animationDt,
-            )
+          const tailGain = item.turningRig?.pectoralStroke?.afterClip?.(
+            controlled?.speed ?? item.motion.speed,
+            item.motion.startleSeconds > 0 || item.motion.turnKinematics.maneuverStage === 'exit-stroke',
+            animationDt,
+          )
           item.motion.strokeThrust = isStriking ? undefined : item.turningRig?.pectoralStroke?.thrust
-          // Lighthill body flex runs last in the frame: after the clip advance
-          // and the turning overlay, on the same simulation dt, so clip, bone
-          // bend, and vertex wave share one clock. Paused / hidden / focused
-          // frames never reach this block, so the wave freezes with the clip;
-          // prefers-reduced-motion neutralises the amplitude inside update.
+          if (item.turningRig) applyFishTurningRigOverlay(item.turningRig, item.motion.turnKinematics, false, animationDt)
+          if (isStriking) item.clipPlayer?.blendOneShotOverlay()
+          // Flex runs on the same clock as the clip and steering overlay.
           if (item.flex) {
             const cruiseSpeedWorld = item.motion.behavior.variation.cruiseSpeedTankWidthsPerSecond
               * (habitat.bounds.max.x - habitat.bounds.min.x)
@@ -2260,8 +2267,6 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
               startleSeconds: item.motion.startleSeconds,
             }, animationDt, reducedMotion || isStriking, tailGain)
           }
-        }
-        if (animateThisStep && item.turningRig && !isStriking) applyFishTurningRigOverlay(item.turningRig, item.motion.turnKinematics, stopped, animationDt)
         }
       })
     }

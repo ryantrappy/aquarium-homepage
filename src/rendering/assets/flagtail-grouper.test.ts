@@ -137,17 +137,25 @@ describe('Flagtail grouper assets (AQ-152)', () => {
       duration: number
       lungeStartS: number
       suctionStartS: number
+      captureS: number
+      peakGapeS: number
       gulpMomentS: number
+      closedS: number
       tracks: Array<{ bone: string; times: number[]; values: number[] }>
     }
     expect(clip.schema).toBe('fish-strike-clip-v1')
     expect(clip.speciesId).toBe('flagtail-grouper')
     expect(clip.clipName).toBe('flagtail_grouper_strike')
-    expect(clip.duration).toBeGreaterThan(2)
     expect(clip.lungeStartS).toBeGreaterThan(0)
     expect(clip.suctionStartS).toBeGreaterThan(clip.lungeStartS)
-    expect(clip.gulpMomentS).toBeGreaterThan(clip.suctionStartS)
-    expect(clip.gulpMomentS).toBeLessThan(clip.duration)
+    // The live prey crosses the lips before peak gape. The bite is much
+    // shorter than the subsequent brake and handoff to cruising.
+    expect(clip.captureS - clip.suctionStartS).toBeCloseTo(2 / 24)
+    expect(clip.peakGapeS - clip.suctionStartS).toBeCloseTo(.125)
+    expect(clip.gulpMomentS).toBeGreaterThan(clip.peakGapeS)
+    expect(clip.gulpMomentS).toBeLessThan(clip.closedS)
+    expect(clip.closedS - clip.suctionStartS).toBeCloseTo(.25)
+    expect(clip.duration - clip.closedS).toBeGreaterThan(.75)
 
     expect(clip.tracks).toHaveLength(11)
     const bones = clip.tracks.map(t => t.bone)

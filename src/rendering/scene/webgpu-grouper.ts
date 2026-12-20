@@ -9,12 +9,13 @@ const length = fishRenderLength('flagtail-grouper')
 // aquarium speeds in body lengths/s, not measured thresholds for C. urodeta.
 export function grouperDrive(speed: number, escape: boolean) {
   const lengths = Math.max(0, speed) / length
+  const reverse = MathUtils.smoothstep(-speed / length, .005, .08)
   const patrol = MathUtils.smoothstep(lengths, .035, .24)
   const burst = escape ? 1 : MathUtils.smoothstep(lengths, .32, .82)
   return {
     spine: .055 + .74 * patrol + .205 * burst,
-    hz: 1.06 + .36 * patrol - .39 * burst,
-    sweep: (.62 + .29 * patrol) * (1 - .89 * burst),
+    hz: 1.06 + .36 * patrol - .39 * burst - 2.48 * reverse,
+    sweep: (.62 + .29 * patrol + .21 * reverse) * (1 - .89 * burst),
   }
 }
 

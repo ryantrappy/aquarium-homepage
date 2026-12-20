@@ -657,3 +657,5 @@ Root reviewed the retained entries. Local delivery, asset preservation, Blender 
 Root resume review 2026-12-19. Reviewed retained entries. Completed work through AQ-151 and the PR 102 merge review is actioned, earlier work orders superseded, local work, asset preservation and Max-first WebGPU review current policy. AQ-152 resumed from the local v8 study and original profile. Other open acceptance gates remain pending.
 
 Root resume review 2026-12-20. Prior dispositions stand. AQ-152 initial model and WebGPU baseline actioned, movement pending user-requested research and iteration. Local-only candidate studies preserved. Push each reviewed group to the same PR, no deployment.
+
+Root resume review 2026-12-20. Reviewed all retained entries. Standing project guidance is current policy. Completed work through AQ-151, PR 102 and the AQ-152 model and swimming pass are actioned, historical directions superseded. AQ-152 strike review and final checks remain pending, as do unrelated open Backlog gates.

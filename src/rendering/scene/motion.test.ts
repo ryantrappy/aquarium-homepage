@@ -558,6 +558,20 @@ describe('rendered fish travel adapter', () => {
     // Pitch must have actually approached the legacy cap, not stayed level.
     expect(maxAbsPitch).toBeGreaterThan(.2)
   })
+  it('eases a hovering grouper onto a diving route after its forward coast', () => {
+    const water = meshHabitat(() => ({ status: 'clear', work: { nodeVisits: 0, triangleTests: 0 } }))
+    const fish = createSwimmingFish('coast', 'flagtail-grouper', { x: 0, y: 0, z: 0 }, .15, undefined,
+      { collisionRadiusM: .05, initialYaw: 0 })
+    fish.behavior = { ...fish.behavior, state: 'idle', stateElapsedSeconds: 0, stateDurationSeconds: 4, targetAnchor: undefined }
+    fish.routeGeneration = fish.behavior.navigationGeneration
+    fish.route = [{ x: 0, y: -.6, z: .7 }]
+    fish.waypoint = 0
+    fish.speed = .08
+    for (let i = 0; i < 24; i++) stepSwimmingFish(fish, water, 1 / 60)
+    expect(fish.pitch).toBeGreaterThan(.04)
+    expect(fish.pitch).toBeLessThan(.19)
+    expect(fish.position.z).toBeGreaterThan(0)
+  })
   it('bounds metric pitch to ±π/2, rate-limits it, and follows a ~0.53 rad route (AQ-49 AC #6)', () => {
     const alwaysClear: CapsuleClearanceQuery = () => ({ status: 'clear', work: { nodeVisits: 0, triangleTests: 0 } })
     const fish = createSwimmingFish('metric-diagonal-pitch', 'ocellaris-clownfish', { x: 0, y: 0, z: 0 }, .5, undefined, { collisionRadiusM: .04 })

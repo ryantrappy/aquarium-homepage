@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import { computeFishClipPlaybackRate, createFishClipPlayer } from './fish-animation'
 import { fishRenderLength } from './fish-scale'
 import { applyFishTurningRigOverlay, bindFishTurningRig } from './fish-turning'
+import { getGrouperStrikeClip, GROUPER_STRIKE_TIMING } from './grouper-strike-clip'
 import { bindGrouperGait } from './webgpu-grouper'
 
 const species = 'flagtail-grouper'
@@ -67,7 +68,7 @@ async function loadGrouper() {
       meanTail: tail.reduce((a, b) => a + b) / tail.length, asymmetry: Math.max(...asymmetry),
     }
   }
-  return { run, player, gait }
+  return { run, player, gait, body, scene }
 }
 
 it('sculls while hovering, drives with the tail on patrol and tucks the paired fins for a dart', async () => {
@@ -98,5 +99,49 @@ it('trails the head through both turns without carrying the bend into the next g
   expect(left.meanTail).toBeGreaterThan(.18)
   expect(right.meanTail).toBeLessThan(-.18)
   expect(Math.abs(glide.meanTail)).toBeLessThan(.01)
+  player.dispose()
+})
+
+it('opens the skinned lips at the predicted contact point and closes them once', async () => {
+  const { player, gait, body, scene } = await loadGrouper()
+  // The opposite edges of the lip seam overlap slightly in the bind pose.
+  // Find them geometrically so vertex reordering does not invalidate the test.
+  const positions = body.geometry.getAttribute('position')
+  const joints = body.geometry.getAttribute('skinIndex')
+  const lip = (y: number, joint: string) => {
+    for (const i of body.geometry.index!.array) {
+      if (body.skeleton.bones[joints.getX(i)].name === joint
+        && Math.abs(positions.getX(i)) < .001 && Math.abs(positions.getY(i) - y) < .0005
+        && Math.abs(positions.getZ(i) - .977) < .0005) return i
+    }
+    throw new Error('Missing lip edge in the grouper mesh')
+  }
+  const top = lip(-.0282, 'spine_0'), bottom = lip(-.0256, 'jaw')
+  const upper = new THREE.Vector3(), lower = new THREE.Vector3()
+  const { durationS, captureS, peakGapeS, closedS } = GROUPER_STRIKE_TIMING
+  player.playOneShot(getGrouperStrikeClip(), { fadeInSeconds: .125, fadeOutSeconds: .34 })
+  const gape = [0]
+  for (let step = 1; step <= durationS * 60; step++) {
+    player.advance(1 / 60)
+    gait.afterClip!(.18, false, 1 / 60)
+    player.blendOneShotOverlay()
+    scene.updateMatrixWorld(true)
+    body.getVertexPosition(top, upper)
+    body.getVertexPosition(bottom, lower)
+    gape.push(upper.y - lower.y)
+    if (step === captureS * 60) {
+      // The model is two units long. Compare the midpoint in body lengths
+      // with the intercept used by the controller in predation.test.ts.
+      expect((upper.z + lower.z) / 4).toBeCloseTo(.488, 3)
+      expect((upper.y + lower.y) / 4).toBeCloseTo(-.033, 3)
+      expect(upper.y - lower.y).toBeGreaterThan(.20)
+    }
+  }
+  expect(Math.max(...gape)).toBeGreaterThan(.24)
+  expect(Math.abs(gape.indexOf(Math.max(...gape)) - peakGapeS * 60)).toBeLessThan(1)
+  expect(gape[closedS * 60]).toBeLessThan(.004)
+  // Allow the small respiratory pulse at frame 22, below 1% of body length.
+  expect(Math.max(...gape.slice(closedS * 60))).toBeLessThan(.02)
+  expect(player.isPlayingOneShot()).toBe(false)
   player.dispose()
 })
