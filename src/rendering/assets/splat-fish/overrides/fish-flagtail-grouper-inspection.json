@@ -15,7 +15,7 @@
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "8bddce0c4c6852caa0d936511c46d743871048dd7fd634f7734267e799775153",
+        "sourceSha256": "bef67aa1b075f3c728a6097ca7de83c2c1f64559d0568d1f7474a32d6a4b964e",
         "recipe": "blender --background --python src/rendering/modeling/build_fish_flagtail_grouper.py",
         "attribution": "Original $0 sculpted, rigged, and animated Flagtail grouper (Cephalopholis urodeta) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-152 studio profile."
       }

@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@root'
 created_date: '2026-12-19 20:24'
-updated_date: '2026-12-20 06:22'
+updated_date: '2026-12-20 06:40'
 labels:
   - modeling
   - enhancement
@@ -51,4 +51,6 @@ The first Max capture showed suction aimed at the snout and recovery ending on r
 WebGPU production build in Chrome on Apple Metal at 1440 × 900, 2x, Max with five display-only services. Inspected the moving grouper, paused, resumed, opened settings, saw royal-gramma in stomach contents and successfully restocked. The evidence capture separately fixes starting positions, camera and simulation steps for framing the same in-engine strike.
 
 User requests a PR now and a push after each change group. The initial capture is a baseline for movement iteration. All 1,337 initial unit tests passed with a 30 s allowance. The unrelated histogram timeout passed on its default-timeout rerun along with 18 focused checks. Typecheck, production build, manifests, all 22 runtime clips, WebGPU live hunt and restock, and WebGL fallback controls passed.
+
+PR 109 baseline 0762eb3. Root movement review found a slow inherited loop, a second shader-driven tail rhythm, rigid fin roots and a tail that crossed in front of the head on turns. Reviewed C. argus reef footage at 4.6–6.4 s and 16–17.5 s and Au et al. on grouper postures. Reworked the packed swim action and WebGPU gait. Apple Metal at 1440 × 900 Max confirmed the second turn bent in the wrong direction. Reversed the signed spine response independently of steering fins and verified the third pass. Mesh tests measured peak-to-peak tail travel of 1.0%, 12.5% and 17.8% of length in hover, patrol and dart. 169 focused checks, typecheck, 22 runtime clip checks, packed source, 108 seam groups and isolated sync passed. Updated only the grouper guide. Next review the approach, quick ram, prey entry and recovery.
 <!-- SECTION:NOTES:END -->

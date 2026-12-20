@@ -2244,6 +2244,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
               item.motion.startleSeconds > 0 || item.motion.turnKinematics.maneuverStage === 'exit-stroke',
               animationDt,
             )
+          item.motion.strokeThrust = isStriking ? undefined : item.turningRig?.pectoralStroke?.thrust
           // Lighthill body flex runs last in the frame: after the clip advance
           // and the turning overlay, on the same simulation dt, so clip, bone
           // bend, and vertex wave share one clock. Paused / hidden / focused

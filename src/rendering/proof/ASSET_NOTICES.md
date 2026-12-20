@@ -6,7 +6,7 @@ Status: Active
 Authority: Evidentiary
 Backlog: AQ-12, AQ-40, AQ-70.10, AQ-70.11, AQ-70.12, AQ-94, AQ-151, AQ-152
 Owner: @root
-Updated: 2026-12-19
+Updated: 2026-12-20
 Upstream: docs/requirements.md, src/rendering/proof/asset-manifest.json
 Downstream: Rendering study assets and candidate attribution
 -->
@@ -254,9 +254,13 @@ The WebGPU fish uses the project-original Gemini [studio profile](../../../docs/
 
 Run `blender --background --factory-startup --python src/rendering/modeling/build_fish_flagtail_grouper.py` with Blender 5.2.3 LTS, `cjpeg` and `cwebp` installed. The builder fits the body and fins to the profile, separates the moving pectorals from the flank and builds a recessed mouth lining. It packs lossless maps and both actions into [flagtail-grouper.blend](../assets/splat-fish/blend/flagtail-grouper.blend).
 
-- [WebGPU model](../assets/fish/flagtail-grouper.glb) and [override](../assets/splat-fish/overrides/flagtail-grouper.glb) are identical. Each contains 13,328 triangles, 6,802 shared vertices, two primitives, 11 joints and the rotation-only swim clip. Each file is 953,000 bytes with SHA-256 `f04a9f0c33e7d77bf433f0231beda80d9cac2ffaae28d232f5c47e115497c306`.
+- [WebGPU model](../assets/fish/flagtail-grouper.glb) and [override](../assets/splat-fish/overrides/flagtail-grouper.glb) are identical. Each contains 13,328 triangles, 6,802 shared vertices, two primitives, 11 joints and the rotation-only swim clip. Each file is 953,948 bytes with SHA-256 `8068e3e5ee60f714e9bcb2b6ab1306b04f799e7c1227d82fde8c5105c19920e6`.
 - Runtime maps include 1024 × 683 color in JPEG and 603 × 402 normal and occlusion/roughness/metallic maps in PNG. The [inspection record](../assets/splat-fish/overrides/fish-flagtail-grouper-inspection.json) includes measured bounds, source hash and silhouette comparison. The [strike clip](../assets/fish/flagtail-grouper-strike-clip.json) carries 11 quaternion tracks over 2.667 seconds.
 - [WebGL fallback](../assets/fish/flagtail-grouper-webgl.glb) retains the AQ-151 original with procedural 512 × 512 maps, 7,382 triangles, 4,001 vertices and 1,272,520 bytes. SHA-256 remains `3edb85c15e518f9c31a361be81c7b5beddb9c5533ad393f3172e12432cba3b83`.
+
+### Movement references
+
+The [species account](https://fishesofaustralia.net.au/home/species/4659) identifies small fishes and crustaceans as prey. For the [patrol and turn](../../../docs/asset-evidence/aq152/swim.webp) we used two related grouper references. [Kora27's reef footage of *Cephalopholis argus*](https://commons.wikimedia.org/wiki/File:Cephalopholis_argus_-_Павлинья_гаруппа_и_%28Pygoplites_diacanthus%29_DSCF0803.webm) shows the head turning ahead of the tail at 4.6–5.6 s and the paired fins working separately around cover at 16–17 s. [Au et al., section 2.5.2.1](https://onlinelibrary.wiley.com/doi/10.1002/aff2.70256) describe slow, level hovering and tucked fins during fast swimming in juvenile hybrid groupers. The WebGPU rig scales the authored tail stroke with speed, uses an independent sculling rhythm, and reduces drive during the glide. Angles, rates and thresholds are aquarium tuning. No reference footage is bundled.
 
 ## Negative Space Aquascape (NSA) modular live-rock library — `AQ-94`
 

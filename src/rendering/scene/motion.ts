@@ -130,6 +130,8 @@ export type SwimmingFish = {
   route: readonly Vec3[]; waypoint: number; random: number; startleSeconds: number
   routeGeneration: number; targetWait: number; navigationAnchor?: HabitatAnchor
   extensions: ReturnType<typeof createFishExtensionRuntime>; animationPlaybackRate: number
+  /** Power through a stroke, applied before speed damping and collision checks. */
+  strokeThrust?: number
   turnKinematics: FishTurnKinematics
   /** Explicit world-meter query radius; legacy `clearance` is not metric. */
   collisionRadiusM?: number
@@ -1639,7 +1641,7 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
     habitat.meshNavigation !== undefined,
   )
   const arrivalSlowdown = isFinalWaypoint ? Math.min(1, rawRemaining / 0.18) : 1.0
-  const wanted = effectiveCruise * effort * turnSpeedFactor * arrivalSlowdown
+  const wanted = effectiveCruise * effort * turnSpeedFactor * arrivalSlowdown * (fish.strokeThrust ?? 1)
   fish.speed += (wanted - fish.speed) * Math.min(1, dt * (fish.startleSeconds > 0 ? 8 : 3.2))
 
   const travel = Math.min(rawRemaining, Math.max(.015, fish.speed) * dt)

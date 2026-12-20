@@ -362,7 +362,12 @@ def build_grouper_geometry():
                     uv, skin = None, None
                     if paddle:
                         uv = (x - 590, y - 370)
-                        skin = {paddle: 1}
+                        # Pin the socket to the flank. The first few rows of
+                        # rays bend into the stroke instead of exposing a
+                        # rigid hinge as the blade opens and feathers.
+                        bend = smoothstep(0, .64, f)
+                        skin = {k: (1 - bend) * w for k, w in spine_weights(station(x0)).items()}
+                        skin[paddle] = bend
                     row.append(point(x, y, side * radius, skin, uv))
                 if grid:
                     join(grid[-1], row, int(bool(paddle)))
@@ -593,31 +598,43 @@ def author_actions(arm_obj: bpy.types.Object) -> tuple[bpy.types.Action, bpy.typ
     swim_action = bpy.data.actions.new(name=SWIM_CLIP_NAME)
     swim_action.use_fake_user = True
     arm_obj.animation_data.action = swim_action
-    amps = [0.0, 0.7, 2.0, 4.4, 8.0, 12.6]
-    lags = [0.0, 0.55, 1.15, 1.85, 2.55, 3.25]
-    for frame in range(0, SWIM_FRAMES + 1, 4):
+    # The head holds its course. A power stroke and progressively softer
+    # beats travel down the peduncle, with a brief trailing glide. Delay the
+    # envelope with the wave so the tail finishes each push after the trunk.
+    # A small counter-yaw balances the tail without swinging the snout.
+    amps = [-1.6, 1.2, 4.6, 11, 20, 32]
+    lags = [1.64, .38, .96, 1.58, 2.24, 2.98]
+    for frame in range(SWIM_FRAMES + 1):
         phase = 2.0 * math.pi * (frame / SWIM_FRAMES)
-        cum = [math.radians(amps[i]) * math.sin(phase - lags[i]) for i in range(6)]
+        cum = []
+        for amplitude, lag in zip(amps, lags):
+            cycle = phase - lag / 3
+            drive = 1 - .78 * (.5 + .5 * math.cos(cycle + .46))**3
+            cum.append(math.radians(amplitude) * drive * math.sin(3 * cycle + .18 * math.sin(cycle)))
         rels = [cum[0]] + [cum[i] - cum[i - 1] for i in range(1, 6)]
         for i, bn in enumerate(SPINE_NAMES):
             pb = arm_obj.pose.bones[bn]
             pb.rotation_quaternion = _world_axis_quat_for_bone(arm_obj, bn, Vector((0, 0, 1)), rels[i])
             pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
-        # Outward-only pectoral rowing
-        sweep = math.radians(22.0) * (0.5 - 0.5 * math.cos(phase))
-        feather = math.radians(11.0) * math.sin(phase)
+        # Rounded pectorals lead with the upper edge, scull out and back
+        # then fold against the flank. WebGPU varies this with swim effort.
         for bn, side in (("pectoral_L", 1.0), ("pectoral_R", -1.0)):
+            row = 3 * phase + side * .37 + .2 * math.sin(phase)
+            sweep = math.radians(13 - 16 * math.cos(row))
+            feather = math.radians(14 * math.sin(row))
             pb = arm_obj.pose.bones[bn]
             q_s = _world_axis_quat_for_bone(arm_obj, bn, Vector((0, 0, 1)), -side * sweep)
             q_f = _world_axis_quat_for_bone(arm_obj, bn, Vector((0, 1, 0)), side * feather)
-            pb.rotation_quaternion = q_s @ q_f
+            q_l = _world_axis_quat_for_bone(arm_obj, bn, Vector((1, 0, 0)), .19 * math.sin(row))
+            pb.rotation_quaternion = q_s @ q_l @ q_f
             pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
         # Gentle respiratory buccal pumping (jaw + 90-deg lagged opercula)
-        jaw_rad = math.radians(1.6) * (0.5 - 0.5 * math.cos(phase))
+        breath = 2 * phase + .2 * math.sin(phase)
+        jaw_rad = math.radians(2.4) * (0.5 - 0.5 * math.cos(breath))
         pb_j = arm_obj.pose.bones["jaw"]
         pb_j.rotation_quaternion = _world_axis_quat_for_bone(arm_obj, "jaw", Vector((1, 0, 0)), jaw_rad)
         pb_j.keyframe_insert(data_path="rotation_quaternion", frame=frame)
-        operc_rad = math.radians(2.1) * (0.5 - 0.5 * math.cos(phase - math.pi * 0.5))
+        operc_rad = math.radians(3.5) * (0.5 - 0.5 * math.cos(breath - math.pi * 0.5))
         for bn, side in (("operculum_L", 1.0), ("operculum_R", -1.0)):
             pb = arm_obj.pose.bones[bn]
             pb.rotation_quaternion = _world_axis_quat_for_bone(arm_obj, bn, Vector((0, 0, 1)), -side * operc_rad)

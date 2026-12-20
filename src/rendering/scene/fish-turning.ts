@@ -14,6 +14,8 @@ export type TurnManeuverStage = 'none' | 'brake-pivot' | 'exit-stroke'
 export type FishTurningRig = {
   archetype: FishRigArchetype
   spineJoints: THREE.Object3D[]
+  /** Signed spine response, independent of the inside braking fin. */
+  spineTurnScale?: number
   pectoralStroke?: PectoralStroke
   pectoralLeft?: THREE.Object3D
   pectoralRight?: THREE.Object3D
@@ -442,6 +444,7 @@ export function evaluateSpineTurnAngles(
   spineJointCount: number,
   kinematics: FishTurnKinematics,
   archetype: FishRigArchetype = 'subcarangiform_schooler',
+  spineTurnScale = 1,
 ): {
   spineBendRad: number[]
   spineRollRad: number
@@ -485,7 +488,7 @@ export function evaluateSpineTurnAngles(
     const s = (i - firstFlexIndex + 1) / Math.max(1, count - firstFlexIndex)
     const normalizedWeight = normalizedWeights[i]
     // Anterior segments track immediate turnCurvature; posterior caudal segments blend toward turnCurvatureDelayed
-    const segmentCurvature = curvature * (1 - s * 0.55) + delayed * (s * 0.55) + exitPulse * s
+    const segmentCurvature = (curvature * (1 - s * 0.55) + delayed * (s * 0.55)) * spineTurnScale + exitPulse * s
     const travelingWave = 1 + (MAX_TRAVELING_WAVE_GAIN - 1) * Math.sin(phase - s * 1.85) * Math.abs(curvature)
     const angle = clamp(segmentCurvature * maxBend, -maxBend * SPINE_SEGMENT_CLAMP_GAIN, maxBend * SPINE_SEGMENT_CLAMP_GAIN) * normalizedWeight * travelingWave
     spineBendRad[i] = clamp(angle, -caps[i], caps[i])
@@ -544,7 +547,7 @@ export function applyFishTurningRigOverlay(
 ): void {
   if (stopped || rig.spineJoints.length <= 1 || rig.spineJoints.length > MAX_TURNING_SPINE_JOINTS) return
 
-  const angles = evaluateSpineTurnAngles(rig.spineJoints.length, kinematics, rig.archetype)
+  const angles = evaluateSpineTurnAngles(rig.spineJoints.length, kinematics, rig.archetype, rig.spineTurnScale)
   rig.pectoralStroke?.advance(dtSeconds, angles)
   const hasSpineBend = angles.spineBendRad.some(angle => Math.abs(angle) > 1e-5)
   const hasSpineRoll = Math.abs(angles.spineRollRad) > 1e-5

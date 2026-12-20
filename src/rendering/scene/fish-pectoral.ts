@@ -10,6 +10,8 @@ type Steering = {
 export type PectoralStroke = {
   seek(seconds: number): void
   advance(dt: number, steering: Steering, effort?: number): void
+  /** Optional relative drive for the next swim step. */
+  readonly thrust?: number
   /** After each fresh clip pose, coordinate fin propulsion with the spine
    * and return the remaining gain for the procedural tail wave (undefined leaves
    * the default Lighthill gain untouched). */

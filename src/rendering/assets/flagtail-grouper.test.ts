@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { validateAssetContract } from './contract'
+import { analyzeFishClipEnvelope } from './fish-clip-envelope'
 
 const root = resolve(__dirname, '../../..')
 const runtimeGlbPath = resolve(root, 'src/rendering/assets/fish/flagtail-grouper.glb')
@@ -79,6 +80,17 @@ describe('Flagtail grouper assets (AQ-152)', () => {
     expect(reefAsset!.id).toBe('fish-flagtail-grouper')
 
     const posAcc = doc.accessors[p0.attributes.POSITION]
+    const envelope = analyzeFishClipEnvelope(runtimeBytes, {
+      expectedSha256: sha256(runtimeBytes),
+      clipName: doc.animations[0].name,
+      sourceReference: {
+        lengthAxis: '+Z', lengthM: posAcc.max![2] - posAcc.min![2],
+        authority: 'AQ-152 Blender profile from caudal tip to snout',
+      },
+      adultLengthM: 9.5 * .0254,
+      composition: 'single-clip',
+    })
+    expect(envelope.status, envelope.status === 'unavailable' ? envelope.reason : '').toBe('ready')
     for (let axis = 0; axis < 3; axis++) {
       expect(posAcc.max![axis] - posAcc.min![axis]).toBeCloseTo(reefAsset!.dimensionsM[axis], 5)
     }

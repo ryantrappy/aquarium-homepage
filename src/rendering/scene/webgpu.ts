@@ -12,6 +12,7 @@ import { createWebGPULighting } from './webgpu-lighting'
 import type { FishTurningRig } from './fish-turning'
 import { bindYellowTangGait, prepareYellowTang } from './webgpu-yellow-tang'
 import { BLUE_TANG_FIN, bindBlueTangGait, prepareBlueTang } from './webgpu-blue-tang'
+import { bindGrouperGait } from './webgpu-grouper'
 import { WEBGPU_FIXTURE } from './webgpu-fixture'
 import { createLedReflection } from './webgpu-led-reflection'
 import { createSurfaceLibrary } from './webgpu-surfaces'
@@ -89,6 +90,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
       tagWebGPUFishSpecies(id, model)
     },
     bindPectorals(id: string, model: Object3D, rig: FishTurningRig) {
+      if (id === 'flagtail-grouper') return bindGrouperGait(rig)
       if (id === 'yellow-tang') return bindYellowTangGait(rig)
       if (id === 'blue-tang' && model.getObjectByName(BLUE_TANG_FIN)) {
         return bindBlueTangGait(rig)
