@@ -4,9 +4,9 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
-Updated: 2026-12-17
+Updated: 2026-12-20
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
 Downstream: Current implementation and review work
 -->
@@ -17,6 +17,10 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Flagtail grouper review — 2026-12-20
+
+[PR 109](https://github.com/ryantrappy/aquarium-homepage/pull/109) contains the reviewed AQ-152 work on `feat/photorealistic-flagtail-grouper`. Compare the [Max WebGPU close-up](docs/asset-evidence/aq152/flagtail-grouper.jpg) and [five-fish view](docs/asset-evidence/aq152/reef.jpg). Review [patrol and turn](docs/asset-evidence/aq152/swim.webp) and the [royal gramma hunt](docs/asset-evidence/aq152/hunt.webp) in real time. The [quarter-speed GIF](docs/asset-evidence/aq152/strike.gif) shows the same staged encounter from tail preload to braking. The simulation drives both fish. The picker now shows the same rounded tail as the model. Root checked the arc across both Blender actions and verified 1,345 tests, typecheck, production build, asset checks and Max WebGPU motion on Apple Metal at 1440 × 900 and 2×. Predation remains opt-in. WebGL retains the AQ-151 mesh. The [asset notes](src/rendering/proof/ASSET_NOTICES.md#flagtail-grouper-and-predation--aq-151-and-aq-152) link the packed source and builder. Leave deployment to the user.
 
 ## Reef Fresh coral and clownfish review — 2026-12-16
 

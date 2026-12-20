@@ -9,13 +9,13 @@ Builds a photorealistic, anatomically detailed serranid reef predator with:
 - Separate hinged lower mandible (projecting underbite + thick fleshy lips) weighted to `jaw`
 - Sculpted curved opercular gill covers weighted to `operculum_L` / `operculum_R`
 - Recessed orbital sockets with glossy convex golden-amber eyes & dark pupils
-- Continuous spiny-to-soft dorsal fin, rounded anal fin, paired pelvic fins, broomtail caudal fin
+- Continuous spiny-to-soft dorsal fin, rounded anal fin, paired pelvic fins, gently rounded caudal fin
 - Paired rounded translucent pectoral fins (Material Slot 1, alphaMode BLEND)
-- 512x512 original procedural PBR maps (BaseColor RGBA, Normal RGB, packed ORM RGB)
+- Original profile with baked scale relief and packed occlusion/roughness maps
 - 11-bone canonical armature: spine_0..5, pectoral_L/R, jaw, operculum_L/R
 - Two fake-user Actions persisted in the packed uncompressed `.blend`:
     1. `flagtail_grouper_swim` (48 frames @ 24 fps = 2.0s seamless loop)
-    2. `flagtail_grouper_strike` (64 frames @ 24 fps = 2.667s premade predation strike & gulp)
+    2. `flagtail_grouper_strike` (36 frames @ 24 fps = 1.5s ambush, ram and recovery)
 
 Exports:
 - `src/rendering/assets/splat-fish/blend/flagtail-grouper.blend` (packed, uncompressed)
@@ -23,8 +23,8 @@ Exports:
 - `src/rendering/assets/splat-fish/overrides/flagtail-grouper.glb` (identical copy)
 - `src/rendering/assets/splat-fish/overrides/fish-flagtail-grouper-inspection.json`
 - `src/rendering/assets/fish/flagtail-grouper-strike-clip.json` (bit-exact glTF rotation tracks)
-- `public/fish/flagtail-grouper.webp` (600x400 transparent Cycles studio thumbnail)
-- 3 scratch inspection renders in `SCRATCH_DIR`.
+- `public/fish/flagtail-grouper.webp` (600x400 transparent studio profile)
+- Four inspection views and the picker render in `SCRATCH_DIR`.
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ from pathlib import Path
 
 import bpy
 import numpy as np
-from mathutils import Euler, Matrix, Quaternion, Vector
+from mathutils import Quaternion, Vector
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SPECIES_ID = "flagtail-grouper"
@@ -49,40 +49,20 @@ OVERRIDES_DIR = REPO_ROOT / "src/rendering/assets/splat-fish/overrides"
 FISH_ASSETS_DIR = REPO_ROOT / "src/rendering/assets/fish"
 TEX_DIR = BLEND_DIR / f"{SPECIES_ID}-textures"
 PUBLIC_FISH_DIR = REPO_ROOT / "public/fish"
-SCRATCH_DIR = Path("/Users/ryantrapp/.gemini/antigravity/brain/c8e5dedf-2700-4489-a111-1aa01426b3aa/scratch")
+SCRATCH_DIR = Path(tempfile.gettempdir()) / "aq152-renders"
 
 SWIM_CLIP_NAME = "flagtail_grouper_swim"
 STRIKE_CLIP_NAME = "flagtail_grouper_strike"
 FPS = 24
 SWIM_FRAMES = 48
-STRIKE_FRAMES = 64
-TEX_RES = 512
+STRIKE_FRAMES = 36
+LAUNCH, OPEN, CAPTURE, PEAK, SWALLOW, CLOSED = 5, 8, 10, 11, 12, 14
 
 # Body coordinate mapping: Blender -Y = snout (-1.0), +Y = tail tip (+1.0), +Z = dorsal up, +X = fish left
 # Spine bones sit along Blender Y: head bone `spine_0` at snout-side anchor, posterior joints down tail.
 SPINE_Y = [-0.52, -0.22, 0.08, 0.36, 0.62, 0.84]
 SPINE_NAMES = [f"spine_{i}" for i in range(6)]
-JAW_PIVOT_BL = Vector((0.0, -0.68, -0.095))
-OPERC_PIVOT_Y = -0.68
-OPERC_PIVOT_Z = -0.015
-OPERC_PIVOT_X = 0.132
-EYE_CENTER_Y = -0.775
-EYE_CENTER_Z = 0.062
-PECT_ROOT_Y = -0.44
-PECT_ROOT_Z = -0.105
-
-# Dedicated non-overlapping top-down UV atlas regions (v_topdown = 1 - v_bl = glTF v)
-# Body lateral UV occupies u in [0.02, 0.98], v_td in [0.21, 0.98]
-# Pectoral fin corner patch: u in [0.01, 0.165], v_td in [0.01, 0.165]
-# Dedicated golden-amber eye iris/pupil patch: u in [0.42, 0.58], v_td in [0.01, 0.165]
-# Oral cavity / gill-arch dark patch: u in [0.835, 0.99], v_td in [0.01, 0.165]
-BODY_U0, BODY_U1 = 0.02, 0.98
-BODY_V0, BODY_V1 = 0.21, 0.98  # top-down v range
-PECT_UV0, PECT_UV1 = 0.01, 0.165
-EYE_U0, EYE_U1 = 0.42, 0.58
-EYE_V0, EYE_V1 = 0.01, 0.165
-ORAL_U0, ORAL_U1 = 0.835, 0.99
-ORAL_V0, ORAL_V1 = 0.01, 0.165
+JOINT_NAMES = SPINE_NAMES + ["pectoral_L", "pectoral_R", "jaw", "operculum_L", "operculum_R"]
 
 
 def clamp(x: float, lo: float = 0.0, hi: float = 1.0) -> float:
@@ -103,16 +83,6 @@ def np_smoothstep(e0: float | np.ndarray, e1: float | np.ndarray, x: np.ndarray)
     t = np.clip((x - lo) / np.maximum(1e-6, hi - lo), 0.0, 1.0)
     s = t * t * (3.0 - 2.0 * t)
     return np.where(inv, 1.0 - s, s)
-
-
-def np_fbm(u: np.ndarray, v: np.ndarray) -> np.ndarray:
-    n = (
-        0.48 * np.sin(u * 27.0 + np.cos(v * 21.0) * 1.7) * np.cos(v * 33.0 - np.sin(u * 19.0) * 1.3)
-        + 0.28 * np.sin(u * 61.0 + v * 53.0 + 1.1) * np.cos(u * 47.0 - v * 59.0)
-        + 0.15 * np.sin(u * 127.0 - v * 113.0 + 2.3)
-        + 0.09 * np.cos(u * 239.0 + v * 211.0 + 0.5)
-    )
-    return np.clip(n, -1.0, 1.0)
 
 
 def clear_scene() -> None:
@@ -154,122 +124,6 @@ def write_png(filepath: Path, topdown_arr: np.ndarray, alpha: bool = False) -> N
     filepath.write_bytes(b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", ihdr) + _png_chunk(b"IDAT", idat) + _png_chunk(b"IEND", b""))
 
 
-# ---------------------------------------------------------------------------
-# Anatomical Profile Functions (Cephalopholis urodeta — Flagtail grouper)
-# ---------------------------------------------------------------------------
-# Parameter `s` = 0.0 at snout tip (y_bl = -1.0), 1.0 at tail tip (y_bl = +1.0)
-# Body trunk ends at caudal peduncle base (y_bl = +0.64); caudal fan spans [0.64, 1.00].
-
-def body_dorsal_z(y_bl: float) -> float:
-    """Upper trunk contour (without dorsal fin membrane)."""
-    if y_bl < -0.965:
-        t = clamp((y_bl + 0.965) / 0.035, -1.0, 0.0)
-        return 0.015 + 0.028 * math.sqrt(max(0.0, 1.0 - t * t))
-    if y_bl <= 0.65:
-        t = clamp((y_bl + 0.965) / (0.65 + 0.965))
-        # Predatory sloped brow rising smoothly to muscular back arch, tapering to stout peduncle
-        rise = math.sin(min(1.0, t / 0.44) * math.pi * 0.5) ** 0.72 if t < 0.44 else 1.0
-        fall = math.cos(max(0.0, (t - 0.44) / 0.56) * math.pi * 0.5) ** 0.85 if t >= 0.44 else 1.0
-        # Subtle supraorbital brow ridge over eye
-        brow = 0.016 * math.exp(-(((y_bl + 0.785) / 0.09) ** 2))
-        return 0.092 + 0.148 * rise * fall + brow - 0.068 * ((1.0 - t) ** 3.2)
-    return 0.092
-
-
-def body_ventral_z(y_bl: float) -> float:
-    """Lower trunk contour (for y_bl >= -0.66; mouth/jaw region is sculpted separately)."""
-    if y_bl <= 0.65:
-        t = clamp((y_bl + 0.965) / (0.65 + 0.965))
-        # Full serranid belly arch tapering into sturdy caudal peduncle
-        arch = math.sin(math.pow(t, 0.82) * math.pi) ** 0.66
-        return -0.092 - 0.142 * arch
-    return -0.092
-
-
-def body_half_width(y_bl: float, z_rel: float) -> float:
-    """Muscular grouper cross-section half-width at Blender Y and normalized height z_rel in [-1, 1]."""
-    t = clamp((y_bl + 0.97) / (0.66 + 0.97))
-    if t < 0.30:
-        u = t / 0.30
-        long_w = 0.068 + 0.097 * (math.sin(u * math.pi * 0.5) ** 0.68)
-    elif t < 0.55:
-        u = (t - 0.30) / 0.25
-        long_w = 0.165 - 0.015 * smoothstep(0.0, 1.0, u)
-    else:
-        u = (t - 0.55) / 0.45
-        long_w = 0.150 * (1.0 - 0.76 * (u ** 1.18))
-    # Slightly fuller upper shoulders/cheeks, rounder belly than deep tang discs
-    dv = math.sqrt(max(0.0, 1.0 - (clamp(z_rel, -1.0, 1.0) ** 2)))
-    shoulder = 1.0 + 0.08 * math.exp(-(((z_rel - 0.22) / 0.45) ** 2))
-    return max(0.008, long_w * (dv ** 0.74) * shoulder)
-
-
-def mouth_roof_z(y_bl: float) -> float:
-    """Upper lip/maxilla curve in Blender Z for y_bl in [-0.97, -0.66]."""
-    t = clamp((y_bl + 0.97) / (-0.66 + 0.97))
-    # Gently downturned predatory gape line meeting closed lower mandible cleanly
-    return -0.044 - 0.046 * (t ** 1.15)
-
-
-def dorsal_fin_top_z(y_bl: float) -> float:
-    """Continuous spiny-to-soft dorsal fin edge (sloping spiny rays, rounded soft lobe)."""
-    if y_bl < -0.58 or y_bl > 0.63:
-        return body_dorsal_z(y_bl)
-    t = (y_bl + 0.58) / (0.63 + 0.58)
-    base = body_dorsal_z(y_bl)
-    lead_in = smoothstep(0.0, 0.11, t)
-    if t < 0.56:
-        # 9 spiny dorsal rays sweeping gently upward from nape with subtle notches
-        sp = t / 0.56
-        env = lead_in * (0.068 + 0.058 * (sp ** 0.55))
-        dip = 0.013 * (0.5 - 0.5 * math.cos(sp * 9.0 * 2.0 * math.pi)) * smoothstep(0.08, 0.20, sp)
-        return base + env - dip
-    # Rounded lush soft dorsal lobe extending slightly back over peduncle
-    st = (t - 0.56) / 0.44
-    lobe = math.sin(st * math.pi) ** 0.50
-    return base + 0.044 + 0.124 * lobe
-
-
-def anal_fin_bottom_z(y_bl: float) -> float:
-    """Rounded serranid anal fin contour."""
-    if y_bl < 0.14 or y_bl > 0.61:
-        return body_ventral_z(y_bl)
-    t = (y_bl - 0.14) / (0.61 - 0.14)
-    base = body_ventral_z(y_bl)
-    env = math.sin(t * math.pi) ** 0.55
-    return base - 0.132 * env
-
-
-def caudal_edge_z(y_bl: float) -> float:
-    """Rounded convex broomtail caudal fin half-height for y_bl in [0.60, 1.00]."""
-    t = clamp((y_bl - 0.60) / 0.40)
-    # Full fan smoothly rounded across rear corners (no pointy peak)
-    if t < 0.78:
-        return 0.095 + 0.175 * (math.sin((t / 0.78) * math.pi * 0.5) ** 0.76)
-    return 0.095 + 0.175 * math.sqrt(max(0.0, 1.0 - (((t - 0.78) / 0.22) ** 2) * 0.65))
-
-
-def lateral_uv(y_bl: float, z_bl: float) -> tuple[float, float]:
-    """Map Blender (y_bl in [-1, 1], z_bl in [-0.38, 0.40]) -> Blender UV (u, v_bl)."""
-    u = BODY_U0 + (BODY_U1 - BODY_U0) * clamp((y_bl + 1.0) / 2.0)
-    v_td = BODY_V0 + (BODY_V1 - BODY_V0) * clamp((0.40 - z_bl) / 0.78)
-    return (u, 1.0 - v_td)
-
-
-def eye_uv(dy_norm: float, dz_norm: float) -> tuple[float, float]:
-    """Map normalized circular eye coordinates [-1, 1]^2 into dedicated eye UV patch."""
-    u = 0.5 * (EYE_U0 + EYE_U1) + 0.5 * (EYE_U1 - EYE_U0) * clamp(dy_norm, -1.0, 1.0)
-    v_td = 0.5 * (EYE_V0 + EYE_V1) + 0.5 * (EYE_V1 - EYE_V0) * clamp(-dz_norm, -1.0, 1.0)
-    return (u, 1.0 - v_td)
-
-
-def oral_uv(s_u: float, s_v: float) -> tuple[float, float]:
-    """Map normalized [0,1]^2 into deep crimson oral cavity corner patch."""
-    u = ORAL_U0 + (ORAL_U1 - ORAL_U0) * clamp(s_u)
-    v_td = ORAL_V0 + (ORAL_V1 - ORAL_V0) * clamp(s_v)
-    return (u, 1.0 - v_td)
-
-
 def spine_weights(y_bl: float) -> dict[str, float]:
     if y_bl <= SPINE_Y[0]:
         return {"spine_0": 1.0}
@@ -282,611 +136,305 @@ def spine_weights(y_bl: float) -> dict[str, float]:
     return {"spine_5": 1.0}
 
 
-# ---------------------------------------------------------------------------
-# Procedural 512x512 Original $0 PBR Textures
-# ---------------------------------------------------------------------------
+# Work in the profile's pixel coordinates until the final projection. The same
+# landmarks drive the silhouette, UVs and the joint origins on both sides.
+PROFILE = REPO_ROOT / "docs/asset-evidence/aq152/originals/flagtail-grouper.png"
+WIDTH, HEIGHT = 1206, 804
+
+
+def station(x: float) -> float:
+    return (603 - x) / 566
+
+
+def elevation(y: float) -> float:
+    return (400 - y) / 595
+
+
+JAW_PIVOT_BL = Vector((0.0, station(1010), elevation(458)))
+OPERC_PIVOT_Y = station(930)
+OPERC_PIVOT_Z = elevation(393)
+OPERC_PIVOT_X = 0.159
+PECT_ROOT_Y = station(811)
+PECT_ROOT_Z = elevation(465)
+PECT_ROOT_X = 0.158
+
 
 def generate_pbr_maps(out_dir: Path) -> tuple[Path, Path, Path]:
+    """Bake the original profile onto the skin, leaving two free UV islands."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    res = TEX_RES
-    xs = (np.arange(res, dtype=np.float32) + 0.5) / res
-    ys = (np.arange(res, dtype=np.float32) + 0.5) / res  # top-down v (0=top, 1=bottom)
-    u, v = np.meshgrid(xs, ys)
+    source = bpy.data.images.load(str(PROFILE), check_existing=False)
+    assert tuple(source.size) == (WIDTH, HEIGHT)
+    source.colorspace_settings.name = "Non-Color"
+    data = np.empty(WIDTH * HEIGHT * 4, dtype=np.float32)
+    source.pixels.foreach_get(data)
+    bpy.data.images.remove(source)
+    rgba = data.reshape(HEIGHT, WIDTH, 4)[::-1]
+    # Extend the nearest pigment under the edges for filtering at small mips.
+    rgb = rgba[:, :, :3].copy()
+    filled = rgba[:, :, 3] > .85
+    rgb[~filled] = (.38, .14, .10)
+    for _ in range(12):
+        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            fringe = ~filled & np.roll(filled, step, axis)
+            rgb[fringe] = np.roll(rgb, step, axis)[fringe]
+            filled |= fringe
 
-    # Invert lateral_uv to recover biological y_bl and z_bl across the body region
-    y_bl = -1.0 + 2.0 * np.clip((u - BODY_U0) / (BODY_U1 - BODY_U0), 0.0, 1.0)
-    z_bl = 0.40 - 0.78 * np.clip((v - BODY_V0) / (BODY_V1 - BODY_V0), 0.0, 1.0)
+    # The rowing paddle gets its own UVs. Continue the mottled scales behind
+    # it with a feathered patch from the adjacent flank, shading the socket.
+    rgb[10:180, 10:255] = rgb[380:550, 600:845]
+    y, x = np.mgrid[:HEIGHT, :WIDTH]
+    edge = np.interp(x, [614, 627, 645, 680, 725, 781, 816, 826],
+                     [0, 40, 60, 72, 69, 53, 34, 0])
+    center = np.interp(x, [614, 675, 750, 815], [455, 463, 476, 471])
+    mask = np_smoothstep(-5, 9, edge - abs(y - center)) * np_smoothstep(605, 622, x) * np_smoothstep(808, 775, x)
+    socket = np.exp(-((x - 796) / 48)**2 - ((y - 467) / 55)**2)
+    flank = np.roll(rgb, 205, axis=1) * (1 - .16 * socket[:, :, None])
+    rgb += (flank - rgb) * mask[:, :, None]
 
-    noise = np_fbm(u, v)
-    finer = np_fbm(u * 3.1 + 0.4, v * 2.9 - 0.3)
+    # Mouth lining runs from lip pigment into a shaded pharynx.
+    depth = np.linspace(0, 1, 160)
+    rgb[32:112, 960:1120] = np.array([.075, .012, .025]) + (1 - depth[:, None])**3 * [.44, .15, .12]
 
-    # Rich Cephalopholis urodeta palette:
-    # Anterior head & cheeks bright vermilion/brick-red -> posterior deep mahogany-crimson
-    post_t = np_smoothstep(-0.35, 0.55, y_bl)
-    dorsal_t = np_smoothstep(-0.08, 0.24, z_bl)
-    belly_t = np_smoothstep(0.02, -0.22, z_bl)
-
-    col_red_head = np.array([0.86, 0.22, 0.14], dtype=np.float32)
-    col_brick_mid = np.array([0.66, 0.16, 0.11], dtype=np.float32)
-    col_dark_rear = np.array([0.34, 0.10, 0.09], dtype=np.float32)
-    col_pale_belly = np.array([0.88, 0.42, 0.30], dtype=np.float32)
-    col_saddle = np.array([0.20, 0.06, 0.06], dtype=np.float32)
-
-    rgb = (
-        col_red_head[None, None, :] * (1.0 - post_t)[:, :, None]
-        + col_dark_rear[None, None, :] * post_t[:, :, None]
-    )
-    mid_band = np.exp(-(((y_bl + 0.02) / 0.45) ** 2))
-    rgb = rgb * (1.0 - 0.42 * mid_band[:, :, None]) + col_brick_mid[None, None, :] * (0.42 * mid_band[:, :, None])
-    rgb = rgb * (1.0 - 0.42 * belly_t[:, :, None]) + col_pale_belly[None, None, :] * (0.42 * belly_t[:, :, None])
-
-    # 6 subtle darker vertical dorsal saddles characteristic of Cephalopholis urodeta
-    bar_phase = np.cos((y_bl + 0.60 + 0.03 * np.sin(z_bl * 16.0)) / 0.22 * math.pi * 2.0)
-    saddle_mask = np_smoothstep(0.25, 0.85, bar_phase) * (0.42 + 0.58 * dorsal_t) * np_smoothstep(-0.78, -0.45, y_bl) * np_smoothstep(0.70, 0.56, y_bl)
-    rgb = rgb * (1.0 - 0.46 * saddle_mask[:, :, None]) + col_saddle[None, None, :] * (0.46 * saddle_mask[:, :, None])
-
-    # Scattered vivid scarlet-orange spots over head, cheeks, snout, and operculum (iconic C. urodeta trait)
-    cu = np.round(u * 68.0) / 68.0
-    cv = np.round(v * 52.0) / 52.0
-    ju = 0.0045 * np.sin(cu * 371.0 + cv * 227.0)
-    jv = 0.0055 * np.cos(cu * 293.0 - cv * 461.0)
-    d_spot = np.hypot((u - (cu + ju)) * 1.45, v - (cv + jv))
-    spot = np.exp(-((d_spot / 0.0052) ** 2))
-    head_region = np_smoothstep(-0.32, -0.58, y_bl) * np_smoothstep(-0.24, -0.02, z_bl)
-    col_scarlet = np.array([0.96, 0.30, 0.14], dtype=np.float32)
-    rgb = rgb * (1.0 - 0.62 * spot * head_region)[:, :, None] + col_scarlet[None, None, :] * (0.62 * spot * head_region)[:, :, None]
-
-    # Subtle paler pearl flecks along flanks
-    flank_region = np_smoothstep(-0.48, -0.20, y_bl) * np_smoothstep(0.58, 0.36, y_bl) * np_smoothstep(0.18, -0.06, z_bl)
-    col_fleck = np.array([0.86, 0.56, 0.44], dtype=np.float32)
-    fleck_sel = (np.sin(cu * 191.0 + cv * 317.0) > 0.45).astype(np.float32)
-    rgb = rgb * (1.0 - 0.28 * spot * flank_region * fleck_sel)[:, :, None] + col_fleck[None, None, :] * (0.28 * spot * flank_region * fleck_sel)[:, :, None]
-
-    # Organic ctenoid scale micro-texture (subtle overlapping diamond grid)
-    su = (y_bl * 34.0) % 1.0 - 0.5
-    sv = (z_bl * 48.0 + 0.5 * (np.floor(y_bl * 34.0) % 2.0)) % 1.0 - 0.5
-    scale_dist = np.hypot(su * 1.15, sv * 1.0)
-    scale_rim = np_smoothstep(0.32, 0.56, scale_dist) * (1.0 - np_smoothstep(0.54, 0.68, scale_dist))
-    scale_mask = np_smoothstep(-0.62, -0.45, y_bl) * np_smoothstep(0.66, 0.56, y_bl) * np_smoothstep(0.24, 0.16, z_bl) * np_smoothstep(-0.24, -0.14, z_bl)
-    rgb *= (1.0 - 0.14 * scale_rim * scale_mask)[:, :, None]
-
-    # Characteristic dark burgundy/charcoal dorsal, anal, and caudal fins with CRISP white V-tail stripes ("Flagtail")!
-    in_tail = np_smoothstep(0.59, 0.65, y_bl)
-    col_tail_dark = np.array([0.16, 0.04, 0.05], dtype=np.float32)
-    col_white = np.array([0.96, 0.96, 0.94], dtype=np.float32)
-    col_pale_rim = np.array([0.82, 0.90, 0.94], dtype=np.float32)
-
-    # Twin crisp diagonal white V-stripes converging rearward on the broomtail!
-    # At y=0.66, stripes start at z = +/-0.125; at y=0.98, they angle inward to z = +/-0.025 (or crisp chevron margins)
-    t_tail = np.clip((y_bl - 0.63) / 0.35, 0.0, 1.0)
-    z_upper_stripe = 0.095 + 0.115 * t_tail  # diverges slightly outward to rear corners like real C. urodeta!
-    d_up_v = np.abs(z_bl - z_upper_stripe)
-    d_lo_v = np.abs(z_bl + z_upper_stripe)
-    stripe_mask = np.maximum(
-        1.0 - np_smoothstep(0.011, 0.022, d_up_v),
-        1.0 - np_smoothstep(0.011, 0.022, d_lo_v),
-    ) * np_smoothstep(0.63, 0.66, y_bl) * np_smoothstep(0.995, 0.96, y_bl)
-
-    # Thin outer red/dark triangle outside the white V bars, rich deep dark crimson core inside
-    tail_rgb = col_tail_dark[None, None, :] * (0.85 + 0.25 * (1.0 - t_tail))[:, :, None]
-    tail_rays = 0.5 + 0.5 * np.sin((z_bl / np.maximum(0.05, 0.12 + 0.18 * t_tail)) * 42.0)
-    tail_rgb *= (0.88 + 0.18 * tail_rays)[:, :, None]
-    # Classic bright translucent white/blue outer corner edge of the tail
-    outside_v = np_smoothstep(0.012, 0.032, np.abs(z_bl) - z_upper_stripe)
-    tail_corner = np.array([0.52, 0.12, 0.10], dtype=np.float32)
-    tail_rgb = tail_rgb * (1.0 - 0.65 * outside_v[:, :, None]) + tail_corner[None, None, :] * (0.65 * outside_v[:, :, None])
-    tail_rgb = tail_rgb * (1.0 - 0.94 * stripe_mask[:, :, None]) + col_white[None, None, :] * (0.94 * stripe_mask[:, :, None])
-    rgb = rgb * (1.0 - in_tail[:, :, None]) + tail_rgb * in_tail[:, :, None]
-
-    # Dorsal & anal fin dusky burgundy + pale icy margin edge
-    in_dorsal_fin = np_smoothstep(0.18, 0.24, z_bl) * np_smoothstep(-0.62, -0.50, y_bl) * np_smoothstep(0.65, 0.56, y_bl)
-    in_anal_fin = np_smoothstep(-0.18, -0.24, z_bl) * np_smoothstep(0.12, 0.18, y_bl) * np_smoothstep(0.63, 0.56, y_bl)
-    fin_rays = 0.5 + 0.5 * np.sin(y_bl * 95.0)
-    median_fin_rgb = np.array([0.28, 0.06, 0.06], dtype=np.float32)[None, None, :] * (0.85 + 0.28 * fin_rays)[:, :, None]
-    # Pale bluish-white outer rim on soft dorsal & anal lobes
-    soft_dorsal_edge = np_smoothstep(0.29, 0.34, z_bl) * np_smoothstep(0.08, 0.26, y_bl) * np_smoothstep(0.64, 0.54, y_bl)
-    soft_anal_edge = np_smoothstep(-0.27, -0.32, z_bl) * np_smoothstep(0.18, 0.30, y_bl) * np_smoothstep(0.62, 0.54, y_bl)
-    median_fin_rgb = median_fin_rgb * (1.0 - 0.55 * np.maximum(soft_dorsal_edge, soft_anal_edge))[:, :, None] + col_pale_rim[None, None, :] * (0.55 * np.maximum(soft_dorsal_edge, soft_anal_edge))[:, :, None]
-    median_fin_mask = np.maximum(in_dorsal_fin, in_anal_fin)
-    rgb = rgb * (1.0 - 0.78 * median_fin_mask[:, :, None]) + median_fin_rgb * (0.78 * median_fin_mask[:, :, None])
-
-    # Dark opercular gill-slit crease shadow hint (curved arc matching sculpted operculum rear edge)
-    gill_crease = np.exp(-(((y_bl + 0.485 - 0.12 * ((z_bl + 0.015) ** 2) * 8.0) / 0.016) ** 2)) * np_smoothstep(-0.15, -0.08, z_bl) * np_smoothstep(0.12, 0.05, z_bl)
-    rgb *= (1.0 - 0.42 * gill_crease)[:, :, None]
-
-    # Subtle mouth lip darkening
-    mouth_lip = np.exp(-(((z_bl + 0.044 + 0.046 * np.clip((y_bl + 0.97) / 0.31, 0.0, 1.0)) / 0.016) ** 2)) * np_smoothstep(-0.62, -0.72, y_bl)
-    rgb = rgb * (1.0 - 0.22 * mouth_lip[:, :, None]) + np.array([0.90, 0.38, 0.30], dtype=np.float32)[None, None, :] * (0.22 * mouth_lip[:, :, None])
-
-    # Dark subtle eye-socket ring on head skin (NO painted iris on skin so 3D eyes never double up!)
-    r_eye_sock = np.hypot((y_bl - EYE_CENTER_Y) / 0.048, (z_bl - EYE_CENTER_Z) / 0.048)
-    sock_shadow = (1.0 - np_smoothstep(0.82, 1.16, r_eye_sock))
-    rgb *= (1.0 - 0.45 * sock_shadow)[:, :, None]
-
-    # Subtle biological pigment variation
-    rgb = np.clip(rgb * (1.0 + 0.06 * noise[:, :, None] + 0.03 * finer[:, :, None]), 0.0, 1.0)
-
-    # Alpha channel: 1.0 everywhere on body/eye/oral cavity, custom translucent fan on pectoral corner patch
-    alpha = np.ones((res, res), dtype=np.float32)
-
-    # --- Corner Patch 1: Pectoral fin (top-left: u in [0.01, 0.165], v in [0.01, 0.165]) ---
-    in_pect_patch = (u >= 0.0) & (u <= 0.185) & (v >= 0.0) & (v <= 0.185)
-    pu = np.clip((u - PECT_UV0) / (PECT_UV1 - PECT_UV0), 0.0, 1.0)  # 0=base, 1=outer margin
-    pv = np.clip((v - PECT_UV0) / (PECT_UV1 - PECT_UV0), 0.0, 1.0)  # 0..1 across fan width
-    p_rays = 0.5 + 0.5 * np.sin((pv - 0.5) * 48.0)
-    # Warm translucent terracotta-red pectoral fin with pale orange-yellow outer halo!
-    pect_base_col = np.array([0.84, 0.28, 0.16], dtype=np.float32)
-    pect_edge_col = np.array([0.96, 0.68, 0.36], dtype=np.float32)
-    pect_rgb = (
-        pect_base_col[None, None, :] * (1.0 - pu)[:, :, None]
-        + pect_edge_col[None, None, :] * pu[:, :, None]
-    ) * (0.76 + 0.32 * p_rays[:, :, None])
-    pect_a = np.clip(0.88 - 0.42 * pu + 0.22 * p_rays * (1.0 - 0.45 * pu), 0.14, 0.96)
-    # Fade outer tip softly so rounded fin membrane blends naturally in water
-    pect_a *= (1.0 - 0.35 * np_smoothstep(0.82, 1.0, pu))
-    rgb = np.where(in_pect_patch[:, :, None], np.clip(pect_rgb, 0.0, 1.0), rgb)
-    alpha = np.where(in_pect_patch, pect_a, alpha)
-
-    # --- Top-Center Patch: Dedicated Golden-Amber Eye Iris & Pupil (u in [0.42, 0.58], v in [0.01, 0.165]) ---
-    in_eye_patch = (u >= 0.40) & (u <= 0.60) & (v >= 0.0) & (v <= 0.185)
-    eu = (u - 0.5 * (EYE_U0 + EYE_U1)) / (0.5 * (EYE_U1 - EYE_U0))
-    ev = (v - 0.5 * (EYE_V0 + EYE_V1)) / (0.5 * (EYE_V1 - EYE_V0))
-    r_eye = np.hypot(eu, ev)
-    ang_eye = np.arctan2(-ev, eu)
-    iris_spokes = 0.5 + 0.5 * np.sin(ang_eye * 24.0 + 1.4 * noise)
-    iris_mask = (1.0 - np_smoothstep(0.80, 1.02, r_eye)) * np_smoothstep(0.40, 0.52, r_eye)
-    limbal = np_smoothstep(0.72, 0.96, r_eye) * (1.0 - np_smoothstep(0.95, 1.12, r_eye))
-    eye_sclera = np.array([0.28, 0.09, 0.07], dtype=np.float32)
-    iris_col = (
-        np.array([0.66, 0.40, 0.08], dtype=np.float32)[None, None, :] * (0.45 + 0.55 * (1.0 - iris_spokes))[:, :, None]
-        + np.array([0.98, 0.78, 0.22], dtype=np.float32)[None, None, :] * (0.55 * iris_spokes)[:, :, None]
-    ) * (1.0 - 0.58 * limbal)[:, :, None]
-    pupil_mask = 1.0 - np_smoothstep(0.38, 0.48, r_eye)
-    eye_rgb = eye_sclera[None, None, :] * (1.0 - iris_mask)[:, :, None] + iris_col * iris_mask[:, :, None]
-    eye_rgb = eye_rgb * (1.0 - pupil_mask)[:, :, None] + np.array([0.02, 0.02, 0.03], dtype=np.float32)[None, None, :] * pupil_mask[:, :, None]
-    rgb = np.where(in_eye_patch[:, :, None], np.clip(eye_rgb, 0.0, 1.0), rgb)
-    alpha = np.where(in_eye_patch, 1.0, alpha)
-
-    # --- Corner Patch 2: Deep crimson oral cavity / pharynx (top-right: u in [0.835, 0.99], v in [0.01, 0.165]) ---
-    in_oral_patch = (u >= 0.78) & (u <= 1.0) & (v >= 0.0) & (v <= 0.20)
-    ou = np.clip((u - ORAL_U0) / (ORAL_U1 - ORAL_U0), 0.0, 1.0)  # 0=outer lip edge, 1=deep throat
-    ov = np.clip((v - ORAL_V0) / (ORAL_V1 - ORAL_V0), 0.0, 1.0)
-    col_lip_in = np.array([0.48, 0.12, 0.13], dtype=np.float32)
-    col_throat = np.array([0.07, 0.015, 0.025], dtype=np.float32)
-    oral_depth = np_smoothstep(0.05, 0.78, ou)
-    oral_rgb = (
-        col_lip_in[None, None, :] * (1.0 - oral_depth)[:, :, None]
-        + col_throat[None, None, :] * oral_depth[:, :, None]
-    ) * (0.90 + 0.15 * np.sin(ov * 34.0 + ou * 18.0))[:, :, None]
-    rgb = np.where(in_oral_patch[:, :, None], np.clip(oral_rgb, 0.0, 1.0), rgb)
-    alpha = np.where(in_oral_patch, 1.0, alpha)
-
-    base_rgba = np.dstack([rgb, alpha]).astype(np.float32)
-
-    # --- Normal map (tangent-space RGB) from combined height field ---
-    height = (
-        0.18 * scale_rim * scale_mask
-        + 0.28 * fin_rays * median_fin_mask
-        + 0.24 * tail_rays * in_tail
-        + 0.14 * np_fbm(u * 1.8, v * 1.8)
-        - 0.38 * gill_crease
-    )
-    height = np.where(in_eye_patch, 0.45 * (1.0 - np.minimum(1.0, r_eye ** 2)) * (r_eye < 1.0), height)
-    height = np.where(in_pect_patch, 0.35 * p_rays, height)
-    height = np.where(in_oral_patch, 0.08 * np.sin(ov * 34.0), height)
-    gx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * 2.2
-    gy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * 2.2
-    nx, ny, nz = -gx, gy, np.ones_like(height)
-    nlen = np.sqrt(nx * nx + ny * ny + nz * nz)
-    norm_rgb = np.dstack([
-        0.5 + 0.5 * (nx / nlen),
-        0.5 + 0.5 * (ny / nlen),
-        0.5 + 0.5 * (nz / nlen),
-    ]).astype(np.float32)
-
-    # --- ORM packed map (R=AO, G=Roughness, B=Metallic) ---
-    ao = np.clip(1.0 - 0.52 * gill_crease - 0.20 * scale_rim * scale_mask, 0.35, 1.0)
-    ao = np.where(in_eye_patch, np.clip(1.0 - 0.20 * limbal, 0.65, 1.0), ao)
-    ao = np.where(in_oral_patch, np.clip(0.55 - 0.42 * oral_depth, 0.10, 0.65), ao)
-    ao = np.where(in_pect_patch, 0.92, ao)
-
-    rough = np.full((res, res), 0.30, dtype=np.float32) + 0.04 * finer
-    rough = rough * (1.0 - median_fin_mask) + 0.22 * median_fin_mask
-    rough = rough * (1.0 - in_tail) + 0.22 * in_tail
-    rough = np.where(in_eye_patch, 0.05, rough)
-    rough = np.where(in_pect_patch, 0.20, rough)
-    rough = np.where(in_oral_patch, 0.16, rough)
-    rough = np.clip(rough, 0.05, 0.95)
-
-    metal = np.full((res, res), 0.04, dtype=np.float32)
-    metal = np.where(in_eye_patch & (r_eye < 1.0), 0.08, metal)
-    metal = np.where(in_oral_patch | in_pect_patch, 0.0, metal)
-    orm_rgb = np.dstack([ao, rough, metal]).astype(np.float32)
-
-    base_path = out_dir / f"{SPECIES_ID}-basecolor.png"
-    norm_path = out_dir / f"{SPECIES_ID}-normal.png"
-    orm_path = out_dir / f"{SPECIES_ID}-orm.png"
-    write_png(base_path, base_rgba, alpha=True)
-    write_png(norm_path, norm_rgb, alpha=False)
-    write_png(orm_path, orm_rgb, alpha=False)
-    return base_path, norm_path, orm_path
+    # Derive subtle scale relief from local luminance, with a smooth, wet
+    # cornea. Green stores roughness, red stores contact occlusion.
+    luma = rgb.reshape(HEIGHT // 2, 2, WIDTH // 2, 2, 3).mean(axis=(1, 3)) @ [.30, .56, .14]
+    eye = np_smoothstep(31, 20, np.hypot(x[::2, ::2] - 1047, y[::2, ::2] - 358))
+    dy, dx = np.gradient(luma)
+    strength = 1.7 * (1 - eye)
+    normal = np.stack((-dx * strength, dy * strength, np.ones_like(dx)), axis=-1)
+    normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
+    roughness = (.54 - .20 * luma) * (1 - eye) + .09 * eye
+    orm = np.stack((1 - .09 * socket[::2, ::2], roughness, np.zeros_like(luma)), axis=-1)
+    # Filter the color bake to the 1024 px texture cap before packing.
+    bake = bpy.data.images.new("Grouper color", width=WIDTH, height=HEIGHT, float_buffer=True)
+    rgba[:, :, :3] = rgb
+    rgba[:, :, 3] = 1
+    bake.pixels.foreach_set(data)
+    bake.scale(1024, 683)
+    pixels = np.empty(1024 * 683 * 4, dtype=np.float32)
+    bake.pixels.foreach_get(pixels)
+    rgb = pixels.reshape(683, 1024, 4)[::-1, :, :3]
+    bpy.data.images.remove(bake)
+    paths = tuple(out_dir / f"{SPECIES_ID}-{suffix}.png" for suffix in ("basecolor", "normal", "orm"))
+    for path, pixels in zip(paths, (rgb, .5 * normal + .5, orm)):
+        write_png(path, pixels)
+    return paths
 
 
-# ---------------------------------------------------------------------------
-# Anatomical 3D Mesh Builder (Body + Oral Cavity + Hinged Jaw + Opercula + Fins)
-# ---------------------------------------------------------------------------
+# Snout to peduncle cross sections (profile x, crown, belly, half-width).
+# The anterior sections retain the high brow and short underbite of study v8.
+SECTIONS = np.array([
+    (1156, 411, 437, .001), (1153, 404, 450, .026), (1146, 395, 458, .043),
+    (1133, 382, 467, .060), (1115, 368, 480, .078), (1090, 349, 494, .099),
+    (1068, 332, 505, .115), (1046, 317, 516, .128), (1010, 295, 531, .145),
+    (980, 279, 542, .154), (930, 251, 558, .167), (865, 229, 571, .182),
+    (810, 219, 576, .190), (740, 215, 577, .194), (655, 219, 571, .190),
+    (565, 235, 552, .174), (470, 266, 527, .149), (385, 301, 500, .115),
+    (309, 331, 477, .081), (271, 338, 470, .065), (239, 335, 473, .049),
+    (208, 322, 487, .032), (182, 307, 503, .021), (166, 310, 499, .016), (150, 322, 486, .009),
+])[::-1]
 
-def build_grouper_geometry() -> tuple[list[tuple[float, float, float]], list[tuple[int, int, int]], list[tuple[float, float]], list[dict[str, float]], list[int]]:
-    """Build combined mesh data: verts, tris, uvs (Blender), bone weight dicts, material_index per tri."""
-    verts: list[tuple[float, float, float]] = []
-    tris: list[tuple[int, int, int]] = []
-    uvs: list[tuple[float, float]] = []
-    weights: list[dict[str, float]] = []
-    mat_idx: list[int] = []
 
-    def add_vert(co: tuple[float, float, float], uv: tuple[float, float], w: dict[str, float]) -> int:
-        idx = len(verts)
-        verts.append((float(co[0]), float(co[1]), float(co[2])))
-        uvs.append((float(uv[0]), float(uv[1])))
-        weights.append(w)
-        return idx
+def build_grouper_geometry():
+    verts, tris, uvs, weights, mat_idx = [], [], [], [], []
 
-    def add_tri(a: int, b: int, c: int, m: int = 0) -> None:
-        tris.append((a, b, c))
-        mat_idx.append(m)
+    def point(x, y, lateral, skin=None, uv=None):
+        u, v = uv if uv is not None else (x, y)
+        verts.append((lateral, station(x), elevation(y)))
+        uvs.append((u / WIDTH, 1 - v / HEIGHT))
+        weights.append(skin if skin is not None else spine_weights(station(x)))
+        return len(verts) - 1
 
-    def add_quad(a: int, b: int, c: int, d: int, m: int = 0) -> None:
-        add_tri(a, b, c, m)
-        add_tri(a, c, d, m)
+    def join(a, b, material=0):
+        for p, q, r, s in zip(a, a[1:], b[1:], b):
+            for tri in ((p, q, r), (p, r, s)):
+                if len(set(tri)) == 3:
+                    tris.append(tri)
+                    mat_idx.append(material)
 
-    # 1. Main Trunk & Upper Cranium (y_bl from -0.965 snout to +0.65 peduncle)
-    n_rings = 46
-    n_seg = 28
-    ring_ids: list[list[int]] = []
-    for ir in range(n_rings + 1):
-        t = ir / n_rings
-        y_bl = -0.965 + t * (0.65 - (-0.965))
-        zd = body_dorsal_z(y_bl)
-        zv_full = body_ventral_z(y_bl)
-        # In mouth zone (y_bl < -0.66), flatten lower belly cleanly up to the mouth roof/palate
-        # so the hinged mandible fits snugly beneath without intersecting/seaming.
-        if y_bl < -0.66:
-            zv = mouth_roof_z(y_bl)
-        elif y_bl < -0.58:
-            bt = smoothstep(-0.66, -0.58, y_bl)
-            zv = mouth_roof_z(-0.66) * (1.0 - bt) + zv_full * bt
+    def hinged(name, weight):
+        return {"spine_0": 1 - weight, name: weight}
+
+    # Two half sections meet at the mouth corner. Behind it the outer skin
+    # shares vertices all the way down to the tail. The jaw weight fades into
+    # the gular fold, while the opercular ridge lifts out of the same surface.
+    xs = [1156, 1155, 1153, 1150, 1146, 1140, 1133, 1124, 1115, 1105, 1096,
+          *range(1090, 1009, -5), 1000, 990, 980, 966, 950, 936, 923, 910,
+          896, 882, 869, 857, 846, 836, 826, 816, 806, 794, 778, 760, 740,
+          *range(717, 240, -23), 239, 223, 208, 195, 182, 166, 150]
+    upper_steps, lower_steps = 17, 9
+    lip = {}
+    midline = {}
+    for side, suffix in [(1, "L"), (-1, "R")]:
+        previous = None
+        lip[side] = []
+        for x in xs:
+            crown, belly, width = [np.interp(x, SECTIONS[:, 0], column) for column in SECTIONS.T[1:]]
+            seam = np.interp(x, [182, 850, 960, 1010, 1025, 1046, 1075, 1104, 1125, 1140, 1156],
+                             [405, 425, 441, 460, 447, 436, 426, 414, 405, 400, 416])
+            split = math.acos(clamp(1 - 2 * (seam - crown) / (belly - crown), -.99, .99))
+            top, bottom = [], []
+            for lower, count, row in [(False, upper_steps, top), (True, lower_steps, bottom)]:
+                for i in range(count + 1):
+                    if lower and i == 0 and x <= 1010:
+                        row.append(top[-1])
+                        continue
+                    if i == (count if lower else 0) and side == -1:
+                        row.append(midline[x, lower])
+                        continue
+                    f = i / count
+                    angle = split + (math.pi - split) * f if lower else split * f
+                    y = crown + (belly - crown) * (.5 - .5 * math.cos(angle))
+                    chin = smoothstep(1104, 1156, x) if lower else 0
+                    px = x + chin * 13 * math.sin(math.pi * f)**.75
+                    y += chin * math.sin(math.pi * f) * 2
+                    radius = width * math.sin(angle)**.88
+                    # Tuck the jaw beneath the upper lip at rest.
+                    if x > 1010:
+                        rim = smoothstep(1010, 1050, x) * (1 - f if lower else f)**9
+                        radius += rim * (.002 if not lower else -.001) * min(1, width / .05) * smoothstep(1156, 1148, x)
+                        y += rim * (-.8 if lower else .8)
+                    eye = math.hypot((x - 1047) / 33, (y - 358) / 31)
+                    radius += .021 * math.exp(-2.6 * eye**2) + .005 * math.exp(-((eye - .97) / .23)**2)
+                    radius -= .004 * math.exp(-((eye - 1.25) / .20)**2)
+                    skin = spine_weights(station(x))
+                    if lower and x > 960:
+                        jaw = smoothstep(960, 1050, x) * smoothstep(1010, 1045, x + 50 * f)
+                        skin = hinged("jaw", jaw)
+                    if 790 < x < 930:
+                        edge_x = 809 + .0034 * (y - 398)**2
+                        gill = smoothstep(-12, 10, x - edge_x) * smoothstep(930, 838, x)
+                        gill *= smoothstep(280, 371, y) * smoothstep(531, 436, y)
+                        radius += .013 * gill
+                        skin = hinged("operculum_" + suffix, gill)
+                    idx = point(px, y, side * radius, skin)
+                    if i == (count if lower else 0):
+                        midline[x, lower] = idx
+                    row.append(idx)
+            if x >= 1010:
+                lip[side].append((top[-1], bottom[0]))
+            if previous:
+                join(previous[0], top)
+                join(previous[1], bottom)
+            else:
+                nose = (top, bottom)
+            previous = (top, bottom)
+        if side == 1:
+            far_nose, far_tail = nose, previous
         else:
-            zv = zv_full
-        yc = 0.5 * (zd + zv)
-        hy = max(0.012, 0.5 * (zd - zv))
-        bw_dict = spine_weights(y_bl)
-        row: list[int] = []
-        for isg in range(n_seg):
-            ang = 2.0 * math.pi * isg / n_seg  # 0=+Z dorsal, pi/2=+X left, pi=-Z ventral, 3pi/2=-X right
-            z_local = math.cos(ang)
-            x_sign = math.sin(ang)
-            zb = yc + z_local * hy
-            # Map width against full trunk height so upper skull remains robustly thick above mouth
-            z_rel_full = clamp((zb - 0.5 * (zd + zv_full)) / max(0.01, 0.5 * (zd - zv_full)), -1.0, 1.0)
-            hw = body_half_width(y_bl, z_rel_full)
-            if y_bl < -0.66 and z_local < -0.25:
-                # Slight flattening of upper maxilla rim along mouth gape
-                hw *= 0.96
-            xb = x_sign * hw
-            # Keep outer lip rim in lateral UV so no atlas seam stretches across the cheek!
-            uv = lateral_uv(y_bl, zb)
-            row.append(add_vert((xb, y_bl, zb), uv, bw_dict))
-        ring_ids.append(row)
+            for a, b in zip(far_nose + far_tail, nose + previous):
+                join(a, b)
 
-    for ir in range(n_rings):
-        r0, r1 = ring_ids[ir], ring_ids[ir + 1]
-        for isg in range(n_seg):
-            sn = (isg + 1) % n_seg
-            add_quad(r0[isg], r0[sn], r1[sn], r1[isg], 0)
+    # Fold the palate and floor back into the skull. Rows along both cheeks
+    # share the exact edge positions and bone weights of the split lips.
+    # Duplicating only the UV seam keeps oral pigment off the outer skin.
+    last = None
+    for upper, lower in lip[1][::-1] + lip[-1]:
+        row = []
+        for i in range(13):
+            f = i / 12
+            a, b = verts[upper], verts[lower]
+            depth = math.sin(math.pi * f)**.72 if i not in (0, 12) else 0
+            lateral, longitudinal, z = (s + (t - s) * f for s, t in zip(a, b))
+            inset = smoothstep(station(1010), station(1156), longitudinal)
+            longitudinal += depth * (station(1010) - longitudinal) * (.44 + .45 * inset)
+            lateral *= 1 - .35 * depth * inset
+            z += .024 * math.sin(2 * math.pi * f) * inset
+            jaw = weights[lower].get("jaw", 0) * f
+            row.append(point(603 - longitudinal * 566, 400 - z * 595, lateral,
+                             hinged("jaw", jaw), (962 + 154 * depth, 39 + 64 * f)))
+        if last:
+            join(last, row)
+        last = row
 
-    # Cap snout front neatly
-    snout_center = add_vert((0.0, -0.972, 0.5 * (body_dorsal_z(-0.965) + mouth_roof_z(-0.965))), lateral_uv(-0.972, 0.01), {"spine_0": 1.0})
-    for isg in range(n_seg):
-        sn = (isg + 1) % n_seg
-        add_tri(snout_center, ring_ids[0][sn], ring_ids[0][isg], 0)
+    # Loft thin membranes between traced roots and free edges. A shallow
+    # corrugation follows the rays. Give each fin a closed leading/trailing rim.
+    def fan(root, edge, base, thickness, *, paddle=None, side=1):
+        surfaces = []
+        for face in (1, -1):
+            grid = []
+            for i in range(7):
+                f = i / 6
+                row = []
+                for j, ((x0, y0), (x1, y1)) in enumerate(zip(root, edge)):
+                    x, y = x0 + f * (x1 - x0), y0 + f * (y1 - y0)
+                    ripple = .002 * math.sin(j * 2.7) * math.sin(math.pi * f)
+                    radius = base(f, j) + face * thickness * (1 - .90 * f) + ripple
+                    uv, skin = None, None
+                    if paddle:
+                        uv = (x - 590, y - 370)
+                        # Pin the socket to the flank. The first few rows of
+                        # rays bend into the stroke instead of exposing a
+                        # rigid hinge as the blade opens and feathers.
+                        bend = smoothstep(0, .64, f)
+                        skin = {k: (1 - bend) * w for k, w in spine_weights(station(x0)).items()}
+                        skin[paddle] = bend
+                    row.append(point(x, y, side * radius, skin, uv))
+                if grid:
+                    join(grid[-1], row, int(bool(paddle)))
+                grid.append(row)
+            surfaces.append(grid)
+        for a, b in (surfaces, [list(zip(*grid)) for grid in surfaces]):
+            for i in (0, -1):
+                join(a[i], b[i], int(bool(paddle)))
 
-    # Cap peduncle rear cleanly
-    ped_center = add_vert((0.0, 0.66, 0.0), lateral_uv(0.66, 0.0), {"spine_5": 1.0})
-    for isg in range(n_seg):
-        sn = (isg + 1) % n_seg
-        add_tri(ped_center, ring_ids[-1][isg], ring_ids[-1][sn], 0)
+    dorsal = [(810, 222), (802, 181), (789, 206), (775, 159), (757, 185),
+              (742, 169), (723, 132), (709, 161), (691, 146), (680, 130),
+              (661, 162), (650, 155), (638, 138), (626, 163), (605, 153),
+              (596, 172), (569, 158), (564, 177), (537, 165), (529, 181),
+              (503, 173), (493, 184), (471, 176), (458, 183), (437, 174),
+              (408, 174), (375, 182), (345, 195), (314, 214), (285, 239),
+              (267, 261), (262, 281), (270, 306), (288, 321), (308, 328)]
+    anal = [(516, 541), (491, 564), (454, 596), (422, 598), (387, 607),
+            (352, 607), (315, 594), (289, 576), (275, 554), (272, 535),
+            (281, 513), (294, 498), (317, 489), (347, 485)]
 
-    # 2. Recessed dark throat / oral cavity pocket tucked strictly inside the rear skull (never protrudes!)
-    throat_rings: list[list[int]] = []
-    n_tseg = 16
-    for ti in range(5):
-        tf = ti / 4.0
-        ty = -0.69 + tf * 0.24  # -0.69 (behind hinge plane) -> -0.45 (deep dark pharynx)
-        tzc = -0.075 - 0.025 * tf
-        trx = 0.066 * (1.0 - 0.42 * tf)
-        trz = 0.058 * (1.0 - 0.38 * tf)
-        trow: list[int] = []
-        for isg in range(n_tseg):
-            ang = 2.0 * math.pi * isg / n_tseg
-            px = math.sin(ang) * trx
-            pz = tzc + math.cos(ang) * trz
-            trow.append(add_vert((px, ty, pz), oral_uv(0.28 + 0.68 * tf, 0.5 + 0.42 * math.sin(ang)), {"spine_0": 1.0}))
-        throat_rings.append(trow)
-    for ti in range(4):
-        r0, r1 = throat_rings[ti], throat_rings[ti + 1]
-        for isg in range(n_tseg):
-            sn = (isg + 1) % n_tseg
-            # Reverse winding so normals face INWARD into mouth when viewed from front!
-            add_quad(r0[isg], r1[isg], r1[sn], r0[sn], 0)
-    throat_cap = add_vert((0.0, -0.44, -0.10), oral_uv(0.98, 0.5), {"spine_0": 1.0})
-    for isg in range(n_tseg):
-        sn = (isg + 1) % n_tseg
-        add_tri(throat_cap, throat_rings[-1][sn], throat_rings[-1][isg], 0)
+    def median_root(edge, end, column, inset):
+        root = []
+        for i, (x, _) in enumerate(edge):
+            px = x + (end - x) * (i / (len(edge) - 1))**3
+            root.append((px, np.interp(px, SECTIONS[:, 0], SECTIONS[:, column]) + inset))
+        return root
 
-    # 3. Hinged Lower Mandible (classic projecting grouper underbite fitting snugly against upper lip)
-    n_jy = 16
-    n_js = 18
-    jaw_rings: list[list[int]] = []
-    for iy in range(n_jy + 1):
-        tj = iy / n_jy  # 0 = projecting chin tip (-0.985), 1 = throat rear (-0.55)
-        yb = -0.985 + tj * 0.435
-        # Jaw hinge weight blends smoothly into spine_0 behind pivot so gular skin stretches naturally!
-        jw = 1.0 - smoothstep(-0.67, -0.56, yb)
-        w_dict = {"jaw": jw, "spine_0": 1.0 - jw} if jw > 0.01 and jw < 0.99 else ({"jaw": 1.0} if jw >= 0.99 else {"spine_0": 1.0})
+    def centered(f, j):
+        return 0
 
-        z_top = mouth_roof_z(max(-0.97, min(-0.64, yb))) + 0.016 * (1.0 - smoothstep(0.0, 0.45, tj))
-        if yb > -0.66:
-            z_top = -0.056 - 0.024 * smoothstep(-0.66, -0.55, yb)
-        z_bot = -0.082 - 0.132 * (math.sin(clamp((tj + 0.14) / 1.18) * math.pi * 0.58) ** 0.72)
-        zc = 0.5 * (z_top + z_bot)
-        hz = max(0.022, 0.5 * (z_top - z_bot))
-        # Match width closely to upper skull so mouth corner sits flush with zero gap
-        hw = 0.058 + 0.092 * (math.sin(min(1.0, tj / 0.80) * math.pi * 0.5) ** 0.62)
-        jrow: list[int] = []
-        for isg in range(n_js):
-            ang = 2.0 * math.pi * isg / n_js
-            cz = math.cos(ang)
-            sx = math.sin(ang)
-            if cz > 0.0:
-                zb = zc + (0.68 * cz + 0.32 * (cz ** 0.45)) * hz
-                uv = oral_uv(clamp(tj * 0.85), 0.5 + 0.42 * sx) if cz > 0.78 and yb < -0.67 else lateral_uv(yb, zb)
-            else:
-                zb = zc + cz * hz
-                uv = lateral_uv(yb, zb)
-            xb = sx * hw * (0.96 if cz > 0.3 else 1.0)
-            jrow.append(add_vert((xb, yb, zb), uv, w_dict))
-        jaw_rings.append(jrow)
-
-    for iy in range(n_jy):
-        r0, r1 = jaw_rings[iy], jaw_rings[iy + 1]
-        for isg in range(n_js):
-            sn = (isg + 1) % n_js
-            add_quad(r0[isg], r0[sn], r1[sn], r1[isg], 0)
-    chin_cap = add_vert((0.0, -0.992, -0.068), lateral_uv(-0.992, -0.068), {"jaw": 1.0})
-    for isg in range(n_js):
-        sn = (isg + 1) % n_js
-        add_tri(chin_cap, jaw_rings[0][sn], jaw_rings[0][isg], 0)
-    rear_jcap = add_vert((0.0, -0.545, -0.155), lateral_uv(-0.545, -0.155), {"spine_0": 1.0})
-    for isg in range(n_js):
-        sn = (isg + 1) % n_js
-        add_tri(rear_jcap, jaw_rings[-1][isg], jaw_rings[-1][sn], 0)
-
-    # 4. Organic Crescent Opercular Gill Covers (seated cleanly behind mouth hinge, flush into cheek)
-    for b_name, side in (("operculum_L", 1.0), ("operculum_R", -1.0)):
-        n_ou, n_ov = 9, 11
-        outer_o: list[list[int]] = []
-        inner_o: list[list[int]] = []
-        for iu in range(n_ou):
-            fu = iu / (n_ou - 1)  # 0=anterior hinge embedded in solid cheek (-0.61), 1=rounded gill flap edge (-0.45)
-            yb = -0.61 + fu * 0.16
-            # Smoothly hinge anterior edge into spine_0 so flap swings out seamlessly
-            ow = smoothstep(0.12, 0.48, fu)
-            w_dict = {b_name: ow, "spine_0": 1.0 - ow} if 0.01 < ow < 0.99 else ({b_name: 1.0} if ow >= 0.99 else {"spine_0": 1.0})
-            # Taper vertical span into a smooth crescent lobe
-            span_env = 0.58 + 0.42 * math.sin(fu * math.pi * 0.88)
-            z_lo = -0.028 - 0.102 * span_env
-            z_hi = -0.018 + 0.112 * span_env
-            o_row, i_row = [], []
-            for iv in range(n_ov):
-                fv = iv / (n_ov - 1)
-                z_curve = z_lo + fv * (z_hi - z_lo)
-                arch_back = 0.032 * math.sin(fv * math.pi)
-                y_cur = yb + arch_back * fu
-                z_rel = clamp(z_curve / 0.24, -1.0, 1.0)
-                hw = body_half_width(y_cur, z_rel)
-                # Anterior edge starts flush inside cheek surface so there is zero vertical seam
-                edge_fade = smoothstep(0.0, 0.35, fu) * math.sin(fv * math.pi) ** 0.50
-                bulge = 0.008 * math.sin(fu * math.pi * 0.90) * edge_fade
-                ox = side * (hw - 0.004 * (1.0 - edge_fade) + bulge)
-                ix = side * (hw - 0.009)
-                o_row.append(add_vert((ox, y_cur, z_curve), lateral_uv(y_cur, z_curve), w_dict))
-                i_row.append(add_vert((ix, y_cur, z_curve), oral_uv(0.65 + 0.3 * fu, fv), w_dict))
-            outer_o.append(o_row)
-            inner_o.append(i_row)
-        for iu in range(n_ou - 1):
-            for iv in range(n_ov - 1):
-                if side > 0:
-                    add_quad(outer_o[iu][iv], outer_o[iu + 1][iv], outer_o[iu + 1][iv + 1], outer_o[iu][iv + 1], 0)
-                    add_quad(inner_o[iu][iv], inner_o[iu][iv + 1], inner_o[iu + 1][iv + 1], inner_o[iu + 1][iv], 0)
-                else:
-                    add_quad(outer_o[iu][iv], outer_o[iu][iv + 1], outer_o[iu + 1][iv + 1], outer_o[iu + 1][iv], 0)
-                    add_quad(inner_o[iu][iv], inner_o[iu + 1][iv], inner_o[iu + 1][iv + 1], inner_o[iu][iv + 1], 0)
-        # Close posterior edge cleanly
-        for iv in range(n_ov - 1):
-            if side > 0:
-                add_quad(outer_o[-1][iv], inner_o[-1][iv], inner_o[-1][iv + 1], outer_o[-1][iv + 1], 0)
-            else:
-                add_quad(outer_o[-1][iv], outer_o[-1][iv + 1], inner_o[-1][iv + 1], inner_o[-1][iv], 0)
-
-    # 5. Sleek Glossy Convex Eyes seated laterally in brow sockets using dedicated Eye UV patch
-    for side in (1.0, -1.0):
-        hw_eye = body_half_width(EYE_CENTER_Y, 0.28)
-        eye_cx = side * (hw_eye - 0.015)
-        er_y, er_z, er_x = 0.039, 0.039, 0.022
-        n_lat, n_lon = 7, 14
-        rings_e: list[list[int]] = []
-        for il in range(n_lat):
-            phi = (il / (n_lat - 1)) * (math.pi * 0.50)  # 0=apex, pi/2=socket rim
-            row_e = []
-            for ig in range(n_lon):
-                th = 2.0 * math.pi * ig / n_lon
-                dy_n = math.sin(phi) * math.cos(th)
-                dz_n = math.sin(phi) * math.sin(th)
-                ex = eye_cx + side * er_x * math.cos(phi)
-                ey = EYE_CENTER_Y + er_y * dy_n
-                ez = EYE_CENTER_Z + er_z * dz_n
-                row_e.append(add_vert((ex, ey, ez), eye_uv(dy_n, dz_n), {"spine_0": 1.0}))
-            rings_e.append(row_e)
-        apex = add_vert((eye_cx + side * er_x, EYE_CENTER_Y, EYE_CENTER_Z), eye_uv(0.0, 0.0), {"spine_0": 1.0})
-        for ig in range(n_lon):
-            ign = (ig + 1) % n_lon
-            if side > 0:
-                add_tri(apex, rings_e[1][ig], rings_e[1][ign], 0)
-            else:
-                add_tri(apex, rings_e[1][ign], rings_e[1][ig], 0)
-        for il in range(1, n_lat - 1):
-            for ig in range(n_lon):
-                ign = (ig + 1) % n_lon
-                if side > 0:
-                    add_quad(rings_e[il][ig], rings_e[il + 1][ig], rings_e[il + 1][ign], rings_e[il][ign], 0)
-                else:
-                    add_quad(rings_e[il][ig], rings_e[il][ign], rings_e[il + 1][ign], rings_e[il + 1][ig], 0)
-
-    # Helper to build watertight sculpted median fin blades (dorsal / anal / caudal)
-    def add_fin_blade(y_vals: list[float], base_z_fn, tip_z_fn, base_half_t: float = 0.013, tip_half_t: float = 0.002) -> None:
-        n_y = len(y_vals)
-        n_h = 6
-        left_g, right_g = [], []
-        for iy, yb in enumerate(y_vals):
-            zb0 = base_z_fn(yb)
-            zb1 = tip_z_fn(yb)
-            bw_d = spine_weights(yb)
-            l_row, r_row = [], []
-            for ih in range(n_h):
-                fh = ih / (n_h - 1)
-                zc = zb0 + (zb1 - zb0) * fh
-                half_t = base_half_t * (1.0 - fh) + tip_half_t * fh
-                # Subtle organic ray ripple along membrane
-                ray_r = 0.0025 * math.sin(yb * 92.0) * math.sin(fh * math.pi)
-                uv = lateral_uv(yb, zc)
-                l_row.append(add_vert((half_t + ray_r, yb, zc), uv, bw_d))
-                r_row.append(add_vert((-half_t + ray_r, yb, zc), uv, bw_d))
-            left_g.append(l_row)
-            right_g.append(r_row)
-        flip = tip_z_fn(y_vals[n_y // 2]) < base_z_fn(y_vals[n_y // 2])
-        for iy in range(n_y - 1):
-            for ih in range(n_h - 1):
-                if not flip:
-                    add_quad(left_g[iy][ih], left_g[iy + 1][ih], left_g[iy + 1][ih + 1], left_g[iy][ih + 1], 0)
-                    add_quad(right_g[iy][ih], right_g[iy][ih + 1], right_g[iy + 1][ih + 1], right_g[iy + 1][ih], 0)
-                else:
-                    add_quad(left_g[iy][ih], left_g[iy][ih + 1], left_g[iy + 1][ih + 1], left_g[iy + 1][ih], 0)
-                    add_quad(right_g[iy][ih], right_g[iy + 1][ih], right_g[iy + 1][ih + 1], right_g[iy][ih + 1], 0)
-        # Close outer distal rim
-        for iy in range(n_y - 1):
-            if not flip:
-                add_quad(left_g[iy][-1], left_g[iy + 1][-1], right_g[iy + 1][-1], right_g[iy][-1], 0)
-            else:
-                add_quad(left_g[iy][-1], right_g[iy][-1], right_g[iy + 1][-1], left_g[iy + 1][-1], 0)
-
-    # 6. Continuous Spiny-to-Soft Dorsal Fin
-    d_ys = [-0.58 + i * (1.21 / 34.0) for i in range(35)]
-    add_fin_blade(d_ys, lambda y: body_dorsal_z(y) - 0.015, dorsal_fin_top_z, 0.015, 0.0025)
-
-    # 7. Rounded Anal Fin
-    a_ys = [0.14 + i * (0.47 / 16.0) for i in range(17)]
-    add_fin_blade(a_ys, lambda y: body_ventral_z(y) + 0.015, anal_fin_bottom_z, 0.014, 0.0025)
-
-    # 8. Rounded Broomtail Caudal Fin (y_bl in [0.60, 1.00])
-    n_cy, n_cz = 14, 18
-    cl_g, cr_g = [], []
-    for iy in range(n_cy):
-        fc = iy / (n_cy - 1)
-        yb = 0.60 + fc * 0.40
-        cz_span = caudal_edge_z(yb)
-        bw_d = spine_weights(yb)
-        l_row, r_row = [], []
-        for iz in range(n_cz):
-            fz = (iz / (n_cz - 1)) * 2.0 - 1.0
-            # Slight graceful rounding along posterior edge
-            y_round = yb - 0.045 * (fz ** 2) * (fc ** 1.4)
-            zc = fz * cz_span
-            half_t = (0.024 * (1.0 - fc) + 0.0025 * fc) * (0.45 + 0.55 * math.sqrt(max(0.0, 1.0 - fz * fz)))
-            ray_w = 0.002 * math.sin(fz * 24.0) * fc
-            uv = lateral_uv(y_round, zc)
-            l_row.append(add_vert((half_t + ray_w, y_round, zc), uv, bw_d))
-            r_row.append(add_vert((-half_t + ray_w, y_round, zc), uv, bw_d))
-        cl_g.append(l_row)
-        cr_g.append(r_row)
-    for iy in range(n_cy - 1):
-        for iz in range(n_cz - 1):
-            add_quad(cl_g[iy][iz], cl_g[iy + 1][iz], cl_g[iy + 1][iz + 1], cl_g[iy][iz + 1], 0)
-            add_quad(cr_g[iy][iz], cr_g[iy][iz + 1], cr_g[iy + 1][iz + 1], cr_g[iy + 1][iz], 0)
-    # Close caudal posterior/top/bottom edges cleanly
-    for iz in range(n_cz - 1):
-        add_quad(cl_g[-1][iz], cr_g[-1][iz], cr_g[-1][iz + 1], cl_g[-1][iz + 1], 0)
-    for iy in range(n_cy - 1):
-        add_quad(cl_g[iy][-1], cl_g[iy + 1][-1], cr_g[iy + 1][-1], cr_g[iy][-1], 0)
-        add_quad(cl_g[iy][0], cr_g[iy][0], cr_g[iy + 1][0], cl_g[iy + 1][0], 0)
-
-    # 9. Paired Pelvic Fins (graceful rounded triangular paddle fins tucked under chest, material slot 0)
-    for side in (1.0, -1.0):
-        n_pr, n_pa = 6, 9
-        pl_g, pr_g = [], []
-        for ir in range(n_pr):
-            fr = ir / (n_pr - 1)
-            lr, rr = [], []
-            for ia in range(n_pa):
-                fa = ia / (n_pa - 1)
-                fan_spread = (fa - 0.5) * 0.14 * fr
-                py = -0.44 + fr * (0.20 + 0.08 * math.sin(fa * math.pi)) + fan_spread * 0.45
-                pz = -0.20 - fr * (0.095 + 0.032 * math.sin(fa * math.pi)) * (0.55 + 0.45 * (1.0 - fa))
-                px = side * (0.025 + fr * 0.055 + (fa - 0.5) * 0.026 * fr)
-                half_t = 0.0045 * (1.0 - fr) + 0.0012 * fr
-                uv = lateral_uv(py, pz)
-                w_d = spine_weights(py)
-                lr.append(add_vert((px + half_t, py, pz), uv, w_d))
-                rr.append(add_vert((px - half_t, py, pz), uv, w_d))
-            pl_g.append(lr)
-            pr_g.append(rr)
-        for ir in range(n_pr - 1):
-            for ia in range(n_pa - 1):
-                add_quad(pl_g[ir][ia], pl_g[ir + 1][ia], pl_g[ir + 1][ia + 1], pl_g[ir][ia + 1], 0)
-                add_quad(pr_g[ir][ia], pr_g[ir][ia + 1], pr_g[ir + 1][ia + 1], pr_g[ir + 1][ia], 0)
-
-    # 10. Paired Rounded Translucent Pectoral Fins (Material Slot 1, alphaMode BLEND, corner UV patch!)
-    for b_name, side in (("pectoral_L", 1.0), ("pectoral_R", -1.0)):
-        base_x = side * (body_half_width(PECT_ROOT_Y, -0.40) * 0.92)
-        n_rad, n_ang = 8, 12
-        out_g, in_g = [], []
-        for ir in range(n_rad):
-            fr = ir / (n_rad - 1)
-            orow, irow = [], []
-            for ia in range(n_ang):
-                fa = ia / (n_ang - 1)  # 0=upper margin, 1=lower margin
-                fan_ang = (fa - 0.5) * 1.18
-                # Rounded paddle silhouette typical of Epinephelidae groupers
-                reach = 0.285 * (0.68 + 0.32 * math.sin(fa * math.pi))
-                py = PECT_ROOT_Y + fr * reach * math.cos(fan_ang)
-                pz = PECT_ROOT_Z + fr * reach * math.sin(fan_ang) * 0.86 - 0.025 * fr
-                px = base_x + side * (0.012 + fr * 0.095 + 0.016 * math.sin(fr * math.pi))
-                half_t = 0.004 * (1.0 - fr) + 0.0012 * fr
-                uv_p = (
-                    PECT_UV0 + fr * (PECT_UV1 - PECT_UV0),
-                    1.0 - (PECT_UV0 + fa * (PECT_UV1 - PECT_UV0)),
-                )
-                orow.append(add_vert((px + side * half_t, py, pz), uv_p, {b_name: 1.0}))
-                irow.append(add_vert((px - side * half_t, py, pz), uv_p, {b_name: 1.0}))
-            out_g.append(orow)
-            in_g.append(irow)
-        for ir in range(n_rad - 1):
-            for ia in range(n_ang - 1):
-                if side > 0:
-                    add_quad(out_g[ir][ia], out_g[ir + 1][ia], out_g[ir + 1][ia + 1], out_g[ir][ia + 1], 1)
-                    add_quad(in_g[ir][ia], in_g[ir][ia + 1], in_g[ir + 1][ia + 1], in_g[ir + 1][ia], 1)
-                else:
-                    add_quad(out_g[ir][ia], out_g[ir][ia + 1], out_g[ir + 1][ia + 1], out_g[ir + 1][ia], 1)
-                    add_quad(in_g[ir][ia], in_g[ir + 1][ia], in_g[ir + 1][ia + 1], in_g[ir][ia + 1], 1)
+    # A concave membrane between rays breaks up the straight sawtooth edge.
+    webbing = []
+    for a, b in zip(dorsal, dorsal[1:]):
+        webbing.append(a)
+        if a[0] > 505 and abs(a[1] - b[1]) > 9:
+            webbing.append(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .23 * abs(a[1] - b[1])))
+    dorsal = webbing + [dorsal[-1]]
+    fan(median_root(dorsal, 333, 1, 14), dorsal, centered, .013)
+    fan(median_root(anal, 385, 2, -14), anal, centered, .011)
+    # Keep the central ray at the white chevron and shorten the outer
+    # rays along a circular arc. Round both shoulders into the peduncle.
+    # Coordinates stay in profile space so neither band bends at the rim.
+    radius = 260
+    rim = [(37 + radius - math.sqrt(radius**2 - dy**2), 401 + dy)
+           for dy in range(-130, 131, 10)]
+    caudal = [
+        (185, 308), (158, 288), (137, 272), (117, 258), (105, 252),
+        (96, 249), (90, 249), (85, 251), (80, 256), (76, 264),
+        *rim,
+        (75, 536), (79, 542), (84, 547), (90, 550), (97, 550),
+        (105, 548), (117, 543), (135, 532), (159, 516), (185, 498),
+    ]
+    fan([(232, 342 + 125 * i / (len(caudal) - 1)) for i in range(len(caudal))],
+        caudal, centered, .021)
+    for side, suffix in [(1, "L"), (-1, "R")]:
+        pelvic = [(816, 570), (801, 591), (773, 620), (733, 648), (704, 664),
+                  (683, 671), (677, 666), (682, 641), (696, 609), (716, 582)]
+        fan([(817 - i * 10, 557) for i in range(len(pelvic))], pelvic,
+            lambda f, j: .036 + .057 * f, .005, side=side)
+        paddle = [(798, 443), (782, 433), (747, 417), (715, 409), (686, 405),
+                  (662, 409), (644, 418), (633, 431), (627, 450), (629, 469),
+                  (640, 489), (654, 504), (676, 519), (700, 529), (724, 532),
+                  (754, 529), (775, 522), (789, 517), (798, 508)]
+        fan([(825 - .7 * i, 450 + 2.4 * i) for i in range(len(paddle))], paddle,
+            lambda f, j: PECT_ROOT_X + (.132 - .050 * ((j - 9) / 9)**2) * f + .010 * math.sin(math.pi * f),
+            .004, paddle="pectoral_" + suffix, side=side)
 
     return verts, tris, uvs, weights, mat_idx
 
@@ -961,7 +509,7 @@ def build_armature_and_mesh(
 
         nt.links.new(tex_b.outputs["Color"], bsdf.inputs["Base Color"])
         if blend:
-            nt.links.new(tex_b.outputs["Alpha"], bsdf.inputs["Alpha"])
+            bsdf.inputs["Alpha"].default_value = .83
             if hasattr(mat, "blend_method"):
                 mat.blend_method = "BLEND"
         else:
@@ -997,7 +545,7 @@ def build_armature_and_mesh(
 
     # Pectorals parented to spine_1
     for name, side in (("pectoral_L", 1.0), ("pectoral_R", -1.0)):
-        px = side * (body_half_width(PECT_ROOT_Y, -0.40) * 0.90)
+        px = side * PECT_ROOT_X
         eb = arm_data.edit_bones.new(name)
         eb.head = (px, PECT_ROOT_Y, PECT_ROOT_Z)
         eb.tail = (px + side * 0.09, PECT_ROOT_Y + 0.24, PECT_ROOT_Z - 0.02)
@@ -1031,8 +579,7 @@ def build_armature_and_mesh(
     mesh_obj.parent = arm_obj
     mod = mesh_obj.modifiers.new(name="Armature", type="ARMATURE")
     mod.object = arm_obj
-    bone_names = SPINE_NAMES + ["pectoral_L", "pectoral_R", "jaw", "operculum_L", "operculum_R"]
-    vgs = {n: mesh_obj.vertex_groups.new(name=n) for n in bone_names}
+    vgs = {n: mesh_obj.vertex_groups.new(name=n) for n in JOINT_NAMES}
     for vi, wd in enumerate(weights):
         total = sum(wd.values()) or 1.0
         for bn, w in wd.items():
@@ -1062,112 +609,102 @@ def author_actions(arm_obj: bpy.types.Object) -> tuple[bpy.types.Action, bpy.typ
     swim_action = bpy.data.actions.new(name=SWIM_CLIP_NAME)
     swim_action.use_fake_user = True
     arm_obj.animation_data.action = swim_action
-    amps = [0.0, 0.7, 2.0, 4.4, 8.0, 12.6]
-    lags = [0.0, 0.55, 1.15, 1.85, 2.55, 3.25]
-    for frame in range(0, SWIM_FRAMES + 1, 4):
+    # The head holds its course. A power stroke and progressively softer
+    # beats travel down the peduncle, with a brief trailing glide. Delay the
+    # envelope with the wave so the tail finishes each push after the trunk.
+    # A small counter-yaw balances the tail without swinging the snout.
+    amps = [-1.6, 1.2, 4.6, 11, 20, 32]
+    lags = [1.64, .38, .96, 1.58, 2.24, 2.98]
+    for frame in range(SWIM_FRAMES + 1):
         phase = 2.0 * math.pi * (frame / SWIM_FRAMES)
-        cum = [math.radians(amps[i]) * math.sin(phase - lags[i]) for i in range(6)]
+        cum = []
+        for amplitude, lag in zip(amps, lags):
+            cycle = phase - lag / 3
+            drive = 1 - .78 * (.5 + .5 * math.cos(cycle + .46))**3
+            cum.append(math.radians(amplitude) * drive * math.sin(3 * cycle + .18 * math.sin(cycle)))
         rels = [cum[0]] + [cum[i] - cum[i - 1] for i in range(1, 6)]
         for i, bn in enumerate(SPINE_NAMES):
             pb = arm_obj.pose.bones[bn]
             pb.rotation_quaternion = _world_axis_quat_for_bone(arm_obj, bn, Vector((0, 0, 1)), rels[i])
             pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
-        # Outward-only pectoral rowing
-        sweep = math.radians(22.0) * (0.5 - 0.5 * math.cos(phase))
-        feather = math.radians(11.0) * math.sin(phase)
+        # Rounded pectorals lead with the upper edge, scull out and back
+        # then fold against the flank. WebGPU varies this with swim effort.
         for bn, side in (("pectoral_L", 1.0), ("pectoral_R", -1.0)):
+            row = 3 * phase + side * .37 + .2 * math.sin(phase)
+            sweep = math.radians(13 - 16 * math.cos(row))
+            feather = math.radians(14 * math.sin(row))
             pb = arm_obj.pose.bones[bn]
             q_s = _world_axis_quat_for_bone(arm_obj, bn, Vector((0, 0, 1)), -side * sweep)
             q_f = _world_axis_quat_for_bone(arm_obj, bn, Vector((0, 1, 0)), side * feather)
-            pb.rotation_quaternion = q_s @ q_f
+            q_l = _world_axis_quat_for_bone(arm_obj, bn, Vector((1, 0, 0)), .19 * math.sin(row))
+            pb.rotation_quaternion = q_s @ q_l @ q_f
             pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
         # Gentle respiratory buccal pumping (jaw + 90-deg lagged opercula)
-        jaw_rad = math.radians(4.2) * (0.5 - 0.5 * math.cos(phase))
+        breath = 2 * phase + .2 * math.sin(phase)
+        jaw_rad = math.radians(2.4) * (0.5 - 0.5 * math.cos(breath))
         pb_j = arm_obj.pose.bones["jaw"]
         pb_j.rotation_quaternion = _world_axis_quat_for_bone(arm_obj, "jaw", Vector((1, 0, 0)), jaw_rad)
         pb_j.keyframe_insert(data_path="rotation_quaternion", frame=frame)
-        operc_rad = math.radians(3.4) * (0.5 - 0.5 * math.cos(phase - math.pi * 0.5))
+        operc_rad = math.radians(3.5) * (0.5 - 0.5 * math.cos(breath - math.pi * 0.5))
         for bn, side in (("operculum_L", 1.0), ("operculum_R", -1.0)):
             pb = arm_obj.pose.bones[bn]
             pb.rotation_quaternion = _world_axis_quat_for_bone(arm_obj, bn, Vector((0, 0, 1)), -side * operc_rad)
             pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
 
-    # --- Action 2: flagtail_grouper_strike (64 frames @ 24 fps = 2.667s premade predation strike) ---
+    # Action 2. For a moving target, keep advancing through capture. At
+    # 24 fps the centre crosses the lips 83 ms after opening, peak gape is
+    # at 125 ms and the jaws close at 250 ms. See Collins, Table 4.1 in
+    # ASSET_NOTICES.md. The remaining frames are fin braking and recovery.
     strike_action = bpy.data.actions.new(name=STRIKE_CLIP_NAME)
     strike_action.use_fake_user = True
     arm_obj.animation_data.action = strike_action
 
-    # Keyframe schedule (frame, jaw_deg, operc_deg, coil_deg, pect_flare_deg)
-    def eval_strike_pose(frame: int) -> tuple[float, float, list[float], float]:
-        # Jaw open (deg), operculum flare (deg), spine cumulative angles (deg), pectoral flare back (deg)
-        if frame <= 13:
-            # S-coil ambush crouch & jaw cracks open
-            u = smoothstep(0.0, 13.0, float(frame))
-            jaw_d = 10.0 * u
-            op_d = 2.0 * u
-            s_angles = [0.0, -4.0 * u, -10.5 * u, -4.0 * u, 13.5 * u, 17.5 * u]
-            p_flare = 28.0 * u
-        elif frame <= 22:
-            # Explosive strike lunge + cavernous buccal suction gape (55 deg jaw, 22 deg opercula)!
-            u = (frame - 13.0) / 9.0
-            su = math.sin(min(1.0, u / 0.78) * math.pi * 0.5)
-            jaw_d = 10.0 + 45.0 * su  # peaks at 55 deg around frame 20!
-            op_d = 2.0 + 20.0 * (math.sin(min(1.0, max(0.0, (u - 0.1) / 0.85)) * math.pi * 0.5) ** 0.85)
-            snap = smoothstep(0.0, 0.55, u)
-            kick = math.sin(u * math.pi)
-            s_angles = [
-                0.0,
-                -4.0 * (1.0 - snap),
-                -10.5 * (1.0 - snap) + 5.5 * kick,
-                -4.0 * (1.0 - snap) + 12.0 * kick,
-                13.5 * (1.0 - snap) - 10.0 * kick,
-                17.5 * (1.0 - snap) - 16.0 * kick,
-            ]
-            p_flare = 28.0 * (1.0 - snap) + 10.0 * kick
-        elif frame <= 27:
-            # Crisp jaw snap shut!
-            u = smoothstep(22.0, 27.0, float(frame))
-            jaw_d = 55.0 * (1.0 - u) + 3.0 * u
-            op_d = 22.0 * (1.0 - u) + 6.0 * u
-            s_angles = [0.0, 0.0, 2.0 * (1.0 - u), 4.0 * (1.0 - u), -3.0 * (1.0 - u), -5.0 * (1.0 - u)]
-            p_flare = 18.0 * u
-        elif frame <= 52:
-            # 3 rhythmic swallowing gulps with 90-deg lagged opercular bellows
-            u = (frame - 27.0) / 25.0
-            decay = 1.0 - 0.55 * u
-            gulp_ph = u * 3.0 * 2.0 * math.pi
-            jaw_d = 2.0 + (15.0 * decay) * (0.5 - 0.5 * math.cos(gulp_ph))
-            op_d = 2.0 + (12.0 * decay) * (0.5 - 0.5 * math.cos(gulp_ph - math.pi * 0.5))
-            sw = 3.5 * decay * math.sin(u * 2.0 * math.pi)
-            s_angles = [0.0, 0.2 * sw, 0.6 * sw, 1.2 * sw, 2.0 * sw, 2.8 * sw]
-            p_flare = 18.0 + 14.0 * (0.5 - 0.5 * math.cos(gulp_ph * 0.5))
-        else:
-            # Smooth settle back to neutral frame 0
-            u = smoothstep(52.0, 64.0, float(frame))
-            jaw_d = 2.0 * (1.0 - u)
-            op_d = 2.0 * (1.0 - u)
-            s_angles = [0.0] * 6
-            p_flare = 18.0 * (1.0 - u)
-        return jaw_d, op_d, s_angles, p_flare
+    # Frame, jaw, operculum, cranial lift, pectoral sweep, cumulative yaw.
+    # Angles in degrees. Blender eases between these poses before sampling.
+    poses = [
+        (0,       1,  2,  0, 13, [0,  0,   0,   0,   0,   0]),
+        (3,       0,  1, -1, 22, [0, -3, -10, -14,   0,  20]),
+        (LAUNCH,  0,  1, -2, 18, [0, -5, -15, -14,  20,  46]),
+        (7,       0,  0, -1, -5, [0,  2,   5,  14,  22,  12]),
+        (OPEN,    1,  0,  0, -9, [0,  2,   7,  13,   3, -21]),
+        (9,      23,  2,  5, -9, [0,  1,   4,   2, -14, -36]),
+        (CAPTURE,49,  7,  9, -8, [0,  0,  -2,  -7, -16, -24]),
+        (PEAK,   58, 11, 11, -5, [0, -1,  -4,  -7,  -4,   3]),
+        (SWALLOW,49, 13,  9,  3, [0, -1,  -2,  -1,   7,  17]),
+        (13,     19, 11,  5, 18, [0,  0,   1,   4,   9,  14]),
+        (CLOSED,  1,  8,  2, 31, [0,  1,   2,   4,   4,   1]),
+        (16,      0,  3,  0, 41, [0,  0,   0,  -1,  -5, -10]),
+        (19,      1,  1, -1, 31, [0,  0,  -1,  -1,   0,   1]),
+        (22,      4,  3,  0, 16, [0,  0,   0,   1,   3,   6]),
+        (25,      1,  5,  1,  6, [0,  0,   0,   0,   1,   2]),
+        (30,      0,  2,  0, 19, [0,  0,   0,  -1,  -2,  -4]),
+        (STRIKE_FRAMES, 1, 1, 0, 11, [0, 0, 0, 0, 0, 0]),
+    ]
 
-    for frame in range(0, STRIKE_FRAMES + 1, 2):
-        jaw_d, op_d, s_cum, p_flare = eval_strike_pose(frame)
-        rels = [s_cum[0]] + [s_cum[i] - s_cum[i - 1] for i in range(1, 6)]
-        for i, bn in enumerate(SPINE_NAMES):
-            pb = arm_obj.pose.bones[bn]
-            pb.rotation_quaternion = _world_axis_quat_for_bone(arm_obj, bn, Vector((0, 0, 1)), math.radians(rels[i]))
-            pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
-        for bn, side in (("pectoral_L", 1.0), ("pectoral_R", -1.0)):
-            pb = arm_obj.pose.bones[bn]
-            pb.rotation_quaternion = _world_axis_quat_for_bone(arm_obj, bn, Vector((0, 0, 1)), -side * math.radians(p_flare))
-            pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
-        pb_j = arm_obj.pose.bones["jaw"]
-        pb_j.rotation_quaternion = _world_axis_quat_for_bone(arm_obj, "jaw", Vector((1, 0, 0)), math.radians(jaw_d))
-        pb_j.keyframe_insert(data_path="rotation_quaternion", frame=frame)
-        for bn, side in (("operculum_L", 1.0), ("operculum_R", -1.0)):
-            pb = arm_obj.pose.bones[bn]
-            pb.rotation_quaternion = _world_axis_quat_for_bone(arm_obj, bn, Vector((0, 0, 1)), -side * math.radians(op_d))
-            pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
+    def key(name, rotation, frame):
+        pb = arm_obj.pose.bones[name]
+        pb.rotation_quaternion = rotation
+        pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
+
+    for frame, jaw, flare, lift, sweep, yaw in poses:
+        # Raise the skull about the shoulder, then counter-rotate the body.
+        # Heading stays on the prey even as the peduncle changes direction.
+        for i, name in enumerate(SPINE_NAMES):
+            bend = yaw[i] - (yaw[i - 1] if i else 0)
+            pitch = lift * (-1, .70, .30, 0, 0, 0)[i]
+            key(name, Quaternion((1, 0, 0), math.radians(pitch)) @
+                Quaternion((0, 0, 1), math.radians(bend)), frame)
+        key("jaw", _world_axis_quat_for_bone(arm_obj, "jaw", Vector((1, 0, 0)), math.radians(jaw)), frame)
+        for suffix, side in (("L", 1), ("R", -1)):
+            fin, gill = "pectoral_" + suffix, "operculum_" + suffix
+            # Feather on the braking stroke. The far fin starts recovering
+            # a little earlier, as it does while sculling over the reef.
+            brake = smoothstep(11, 15, frame) * (1 - smoothstep(17, 23, frame))
+            q = _world_axis_quat_for_bone(arm_obj, fin, Vector((0, 0, 1)),
+                                          math.radians(-side * sweep + brake * 4))
+            key(fin, q @ _world_axis_quat_for_bone(arm_obj, fin, Vector((1, 0, 0)), -.22 * brake), frame)
+            key(gill, _world_axis_quat_for_bone(arm_obj, gill, Vector((0, 0, 1)),
+                                               math.radians(-side * flare)), frame)
 
     bpy.ops.object.mode_set(mode="OBJECT")
     arm_obj.animation_data.action = swim_action
@@ -1283,8 +820,6 @@ def repack_canonical_single_mesh_glb(
     has_fin = len(fin_idx_list) > 0
     fin_indices = np.concatenate(fin_idx_list).astype(body_indices.dtype) if has_fin else None
 
-    p_min = [round(float(x), 6) for x in positions.min(axis=0)]
-    p_max = [round(float(x), 6) for x in positions.max(axis=0)]
     # Exact float bounds from stored float32 array for strict envelope check
     exact_min = [float(x) for x in positions.min(axis=0)]
     exact_max = [float(x) for x in positions.max(axis=0)]
@@ -1292,7 +827,12 @@ def repack_canonical_single_mesh_glb(
 
     # Build node mapping: [0] identity root, [1] identity mesh, [2..2+J-1] joints from src_doc
     src_skin = src_doc["skins"][0]
-    src_joint_ids: list[int] = list(src_skin["joints"])
+    # Keep the canonical spine and pectoral slots used by the override
+    # shape-guide extractor, independent of Blender's bone traversal order.
+    source_names = [src_doc["nodes"][i]["name"] for i in src_skin["joints"]]
+    order = [source_names.index(name) for name in JOINT_NAMES]
+    src_joint_ids = [src_skin["joints"][i] for i in order]
+    joints = np.argsort(order).astype(np.uint8)[joints]
     old_to_new = {old_id: 2 + i for i, old_id in enumerate(src_joint_ids)}
     joint_set = set(src_joint_ids)
 
@@ -1322,7 +862,7 @@ def repack_canonical_single_mesh_glb(
         if src_parent.get(old_id) not in joint_set:
             root_children.append(2 + i)
 
-    ibms = _read_accessor(src_doc, src_bin, src_skin["inverseBindMatrices"]).astype(np.float32)
+    ibms = _read_accessor(src_doc, src_bin, src_skin["inverseBindMatrices"])[order].astype(np.float32)
 
     # Builder for bufferViews + accessors
     bin_chunks: list[bytes] = []
@@ -1388,11 +928,16 @@ def repack_canonical_single_mesh_glb(
         samplers.append({"input": acc_t, "interpolation": "LINEAR", "output": acc_q})
         channels.append({"sampler": len(samplers) - 1, "target": {"node": old_to_new[target["node"]], "path": "rotation"}})
 
-    # Embed 3 exact 512x512 PNG images
+    # Keep lossless packed Blender maps. Use 4:4:4 JPEG only for runtime color.
     images: list[dict] = []
     for img_path, img_name in ((base_png, f"{SPECIES_ID}-basecolor"), (norm_png, f"{SPECIES_ID}-normal"), (orm_png, f"{SPECIES_ID}-orm")):
-        bv_img = add_bv(img_path.read_bytes())
-        images.append({"bufferView": bv_img, "mimeType": "image/png", "name": img_name})
+        mime = "image/png"
+        data = img_path.read_bytes()
+        if img_path == base_png:
+            cjpeg = shutil.which("cjpeg") or "/opt/homebrew/bin/cjpeg"
+            data = subprocess.check_output([cjpeg, "-quality", "95", "-sample", "1x1", "-optimize"], input=data)
+            mime = "image/jpeg"
+        images.append({"bufferView": add_bv(data), "mimeType": mime, "name": img_name})
 
     reef_asset = {
         "schema": "reef-asset-v1",
@@ -1407,7 +952,7 @@ def repack_canonical_single_mesh_glb(
             "creator": "Aquarium project",
             "sourceSha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
             "recipe": recipe_str,
-            "attribution": "Original $0 sculpted, rigged, and animated Flagtail grouper (Cephalopholis urodeta) authored in Blender 5.2.3 LTS with embedded procedural PBR maps.",
+            "attribution": "Original $0 sculpted, rigged, and animated Flagtail grouper (Cephalopholis urodeta) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-152 studio profile.",
         },
     }
 
@@ -1446,6 +991,7 @@ def repack_canonical_single_mesh_glb(
                 "alphaMode": "BLEND",
                 "doubleSided": True,
                 "pbrMetallicRoughness": {
+                    "baseColorFactor": [1, 1, 1, .83],
                     "baseColorTexture": {"index": 0},
                     "metallicRoughnessTexture": {"index": 2},
                     "metallicFactor": 0.0,
@@ -1523,9 +1069,12 @@ def extract_strike_clip_json(strike_glb: Path, out_json: Path) -> dict:
         "clipName": STRIKE_CLIP_NAME,
         "fps": FPS,
         "duration": round(max_t, 6),
-        "lungeStartS": 0.54,
-        "suctionStartS": 0.64,
-        "gulpMomentS": 0.92,
+        "lungeStartS": LAUNCH / FPS,
+        "suctionStartS": OPEN / FPS,
+        "captureS": CAPTURE / FPS,
+        "peakGapeS": PEAK / FPS,
+        "gulpMomentS": SWALLOW / FPS,
+        "closedS": CLOSED / FPS,
         "tracks": tracks,
     }
     out_json.parent.mkdir(parents=True, exist_ok=True)
@@ -1541,7 +1090,7 @@ def setup_studio(center: Vector, radius: float) -> None:
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
-    scene.cycles.samples = 28
+    scene.cycles.samples = 8
     scene.cycles.use_denoising = True
     scene.render.threads_mode = "FIXED"
     scene.render.threads = 4
@@ -1598,24 +1147,36 @@ def render_inspections_and_thumbnail(arm_obj: bpy.types.Object, swim_action: bpy
     scene.render.filepath = str(prof_png)
     bpy.ops.render.render(write_still=True)
 
-    # 2. Transparent 600x400 thumbnail facing RIGHT -> WebP
-    scene.render.resolution_x = 600
-    scene.render.resolution_y = 400
+    # 2. Keep the picker and the 3D caudal outline in sync. Use a true
+    # broadside in the bind pose so a tail beat cannot shorten the fish.
+    thumb_png = SCRATCH_DIR / f"{SPECIES_ID}-thumbnail.png"
+    arm_obj.data.pose_position = "REST"
+    cam.location = Vector((-3.4, 0, 0))
+    cam.rotation_euler = Vector((1, 0, 0)).to_track_quat("-Z", "Y").to_euler()
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = WIDTH / 566
+    scene.render.resolution_x, scene.render.resolution_y = WIDTH, HEIGHT
     scene.render.film_transparent = True
-    tmp_thumb_png = SCRATCH_DIR / f"{SPECIES_ID}-thumb-tmp.png"
-    scene.render.filepath = str(tmp_thumb_png)
+    # Match the brighter sRGB picker art. Keep the inspection lighting
+    # and the saved scene's color settings independent of the thumbnail.
+    view = scene.view_settings
+    original_view = view.view_transform, view.exposure
+    view.view_transform, view.exposure = "Standard", .7
+    scene.render.filepath = str(thumb_png)
     bpy.ops.render.render(write_still=True)
+    view.view_transform, view.exposure = original_view
+    cam.data.type = "PERSP"
+    arm_obj.data.pose_position = "POSE"
     webp_path = PUBLIC_FISH_DIR / f"{SPECIES_ID}.webp"
     cwebp = shutil.which("cwebp") or "/opt/homebrew/bin/cwebp"
-    subprocess.run([cwebp, "-q", "88", str(tmp_thumb_png), "-o", str(webp_path)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-    # Measure exact alpha > 0.2 horizontal width fraction directly from rendered PNG (matches WebP alpha)
-    img = bpy.data.images.load(str(tmp_thumb_png), check_existing=False)
-    tw, th = int(img.size[0]), int(img.size[1])
+    subprocess.run([cwebp, "-resize", "600", "400", "-q", "90", "-alpha_q", "100",
+                    "-m", "6", "-metadata", "none", str(thumb_png), "-o", str(webp_path)], check=True)
+    img = bpy.data.images.load(str(webp_path), check_existing=False)
+    tw, th = img.size
     px = np.array(img.pixels[:], dtype=np.float32).reshape(th, tw, 4)
     bpy.data.images.remove(img, do_unlink=True)
     xs_vis = np.where(px[:, :, 3] > 0.2)[1]
-    alpha_width_fraction = round(float(xs_vis.max() - xs_vis.min() + 1) / float(tw), 6) if len(xs_vis) else 0.9
+    alpha_width_fraction = round(float(xs_vis.max() - xs_vis.min() + 1) / tw, 6)
 
     # 3. Head close-up (neutral)
     scene.render.film_transparent = False
@@ -1627,13 +1188,19 @@ def render_inspections_and_thumbnail(arm_obj: bpy.types.Object, swim_action: bpy
     scene.render.filepath = str(head_png)
     bpy.ops.render.render(write_still=True)
 
-    # 4. Strike open-jaw suction close-up (frame 20: jaw ~55 deg, opercula ~22 deg flared!)
+    # 4. Open-jaw close-up at maximum gape.
     arm_obj.animation_data.action = strike_action
-    scene.frame_set(20)
+    scene.frame_set(PEAK)
     cam.location = Vector((-1.25, -1.55, 0.16))
     cam.rotation_euler = (Vector((0.0, -0.76, -0.06)) - cam.location).to_track_quat("-Z", "Y").to_euler()
     strike_png = SCRATCH_DIR / f"{SPECIES_ID}-strike-open-jaw.png"
     scene.render.filepath = str(strike_png)
+    bpy.ops.render.render(write_still=True)
+
+    cam.location = Vector((.17, -2.0, -.07))
+    cam.rotation_euler = (Vector((0, -.74, -.08)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    front_png = SCRATCH_DIR / f"{SPECIES_ID}-strike-front.png"
+    scene.render.filepath = str(front_png)
     bpy.ops.render.render(write_still=True)
 
     # Clean studio camera & lights out before saving final .blend
@@ -1649,7 +1216,7 @@ def render_inspections_and_thumbnail(arm_obj: bpy.types.Object, swim_action: bpy
         "webpBytes": len(webp_bytes),
         "webpSha256": hashlib.sha256(webp_bytes).hexdigest(),
         "alphaWidthFraction": alpha_width_fraction,
-        "renders": [str(prof_png), str(head_png), str(strike_png)],
+        "renders": [str(prof_png), str(thumb_png), str(head_png), str(strike_png), str(front_png)],
     }
 
 
@@ -1715,10 +1282,13 @@ def main() -> None:
             recipe_str,
         )
 
-    # Render visual inspection PNGs & transparent studio thumbnail (then remove lights/camera)
+    # Render visual checks and encode the catalog thumbnail.
     render_meta = render_inspections_and_thumbnail(arm_obj, swim_action, strike_action)
 
-    # Save packed uncompressed .blend with BOTH actions persisted
+    # Save both actions, using relative paths for the packed source maps.
+    for img in bpy.data.images:
+        if img.packed_file:
+            img.filepath = "//" + str(Path(img.filepath).relative_to(BLEND_DIR))
     BLEND_DIR.mkdir(parents=True, exist_ok=True)
     blend_path = BLEND_DIR / f"{SPECIES_ID}.blend"
     bpy.context.preferences.filepaths.save_version = 0
@@ -1727,7 +1297,7 @@ def main() -> None:
     # Write contract-valid inspection JSON
     dims = glb_meta["dimensionsM"]
     measured_h_to_l = round(dims[1] / dims[2], 6)
-    ref_h_to_l = 0.37
+    ref_h_to_l = (675 - 127) / (1169 - 37)
     inspection = {
         "extras": {"reefAsset": glb_meta["reefAsset"]},
         "rootTransform": {"translation": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
@@ -1744,8 +1314,8 @@ def main() -> None:
         "sockets": [],
         "collisionParts": [],
         "silhouetteReference": {
-            "source": "FishBase Cephalopholis urodeta lateral profile",
-            "sourceUrl": "https://www.fishbase.se/summary/Cephalopholis-urodeta",
+            "source": "AQ-152 original studio profile, including extended fins",
+            "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq152/originals/flagtail-grouper.png",
             "referenceHeightToLength": ref_h_to_l,
             "measuredHeightToLength": measured_h_to_l,
             "relativeDeviationPct": round(abs(measured_h_to_l - ref_h_to_l) / ref_h_to_l * 100.0, 2),

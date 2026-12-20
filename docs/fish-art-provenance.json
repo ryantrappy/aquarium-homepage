@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "purpose": "Provenance for current aquarium fish art. Current thumbnails are alpha-preserving WebP; four high-resolution project-original PNG sources are archived outside public distribution. The AQ-106 snowflake-moray picker thumbnail is separately recorded with its unverified source status.",
-  "asset_policy": "Project-original imagegen outputs, or exact documented CC0/CC BY 4.0. No third-party image was used as an input for these four generated candidates. The pre-existing AQ-106 thumbnail has no recorded creator or external-source/license evidence; this entry does not assert third-party license verification.",
+  "purpose": "Provenance for current aquarium fish art. Current thumbnails are alpha-preserving WebP; five high-resolution project-original PNG sources are archived outside public distribution. The AQ-106 snowflake-moray picker thumbnail is separately recorded with its unverified source status.",
+  "asset_policy": "Project-original artwork and Blender renders, or exact documented CC0/CC BY 4.0. No third-party image was used as an input for the four AQ-66 generated candidates. The pre-existing AQ-106 thumbnail has no recorded creator or external-source/license evidence; this entry does not assert third-party license verification.",
   "known_imagegen_webp_canonicals": [
     {
       "species_id": "ocellaris-clownfish",
@@ -422,6 +422,35 @@
         "encoder": "cwebp -resize 600 0 -q 90 -alpha_q 100 -m 6 -metadata none",
         "alpha_preserved": true
       }
+    },
+    {
+      "species_id": "flagtail-grouper",
+      "generation_date": "2026-12-19",
+      "tool_mode": "Project-original Gemini studio profile v6 with extracted alpha (AQ-152)",
+      "license": "original",
+      "archived_original_path": "docs/asset-evidence/aq152/originals/flagtail-grouper.png",
+      "sha256": "a7e368b508e80971781755b13d7382e1f769c6cdd16f20809109c684bb7eb90b",
+      "bytes": 1116861,
+      "dimensions_px": [
+        1206,
+        804
+      ],
+      "format": "PNG",
+      "mode": "RGBA",
+      "alpha_channel_present": true,
+      "alpha_visible_width_fraction": 0.94,
+      "optimized_webp": {
+        "path": "public/fish/flagtail-grouper.webp",
+        "sha256": "ae2ea21becb700224c574917e2dbbde1d3878b4c4bfae4024e3bb6cc5cdfdfeb",
+        "bytes": 26524,
+        "dimensions_px": [
+          600,
+          400
+        ],
+        "source": "Blender orthographic bind-pose render from build_fish_flagtail_grouper.py, using the original profile for the material",
+        "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
+        "alpha_preserved": true
+      }
     }
   ],
   "existing_user_supplied_selection_thumbnails": [
@@ -526,21 +555,8 @@
       "alpha_visible_width_fraction": 0.458333,
       "license": "original",
       "source": "Project-original Blender 5.2.3 LTS Cycles transparent render (build_invertebrate_scarlet_skunk_cleaner_shrimp.py); encoded with cwebp -q 88."
-    },
-    {
-      "species_id": "flagtail-grouper",
-      "path": "public/fish/flagtail-grouper.webp",
-      "sha256": "22831fd4e8f56d681a601822837cd36d4741ae4ec7f3e7c1cdb952ba29d76ab9",
-      "bytes": 12664,
-      "dimensions_px": [
-        600,
-        400
-      ],
-      "alpha_visible_width_fraction": 0.846667,
-      "license": "original",
-      "source": "Project-original Blender 5.2.3 LTS Cycles transparent render (build_fish_flagtail_grouper.py); encoded with cwebp -q 88."
     }
   ],
-  "archived_original_png_total_bytes": 6446063,
-  "active_fish_thumbnail_total_bytes": 707962
+  "archived_original_png_total_bytes": 7562924,
+  "active_fish_thumbnail_total_bytes": 734684
 }

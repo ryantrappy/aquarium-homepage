@@ -11,11 +11,7 @@ import { GROUPER_STRIKE_TIMING } from './grouper-strike-clip'
 
 export const INITIAL_HUNT_COOLDOWN_S = 4.5
 export const BETWEEN_HUNTS_COOLDOWN_S = 11.0
-export const MAX_STALK_SECONDS = 4.8
-export const STRIKE_TRIGGER_DISTANCE = 0.85
-export const STALK_FALLBACK_TRIGGER_DISTANCE = 1.25
-export const STAGING_OFFSET_DISTANCE = 0.68
-export const MIN_SUCTION_SCALE = 0.22
+export const MAX_STALK_SECONDS = 9
 
 export type PredationActor = Readonly<{
   service: ServiceConfig
@@ -26,16 +22,10 @@ export type PredationActor = Readonly<{
   speed: number
 }>
 
-export type PredationPoseOverride = Readonly<{
-  position: Vec3
-  yaw: number
-  pitch: number
-  bank: number
-  speed: number
-  scale: number
-}>
+export type PredationPoseOverride = Omit<PredationActor, 'service'>
 
 export type PredationCallbacks = Readonly<{
+  canSwim?: (serviceId: string, end: Vec3) => boolean
   onStartStrike?: (predatorServiceId: string) => void
   onStopStrike?: (predatorServiceId: string) => void
   onPreyEaten?: (record: EatenServiceRecord) => void
@@ -48,25 +38,27 @@ export type PredationStepResult = Readonly<{
   phase: 'disabled' | 'cooldown' | 'stalk' | 'strike'
 }>
 
-type ActiveHunt =
-  | {
-      phase: 'stalk'
-      predatorId: string
-      preyId: string
-      elapsed: number
-    }
-  | {
-      phase: 'strike'
-      predatorId: string
-      preyId: string
-      elapsed: number
-      gulped: boolean
-      startPredPos: Vec3
-      startPreyPos: Vec3
-      strikeYaw: number
-      strikePitch: number
-      mouthOffset: number
-    }
+type Strike = {
+  phase: 'strike'
+  predatorId: string
+  preyId: string
+  elapsed: number
+  gulped: boolean
+  start: PredationPoseOverride
+  preyAtStrike: PredationActor
+  yaw: number
+  pitch: number
+  ramDistance: number
+  length: number
+}
+
+type ActiveHunt = Strike | {
+  phase: 'stalk'
+  predatorId: string
+  preyId: string
+  elapsed: number
+  velocity: number
+}
 
 export type PredationController = Readonly<{
   setEnabled(enabled: boolean, callbacks?: PredationCallbacks): void
@@ -80,6 +72,7 @@ export type PredationController = Readonly<{
     callbacks?: PredationCallbacks,
   ): PredationStepResult
   isEaten(serviceId: string): boolean
+  isHunting(serviceId: string): boolean
   isPredatorStriking(serviceId: string): boolean
   isPreyBeingCaptured(serviceId: string): boolean
   getEatenRecords(): readonly EatenServiceRecord[]
@@ -105,16 +98,134 @@ function lerpAngle(from: number, to: number, alpha: number): number {
   return wrapAngle(from + wrapAngle(to - from) * clamp(alpha, 0, 1))
 }
 
-function clampToBounds(pos: Vec3, bounds: AxisAlignedBox, margin = 0.28): Vec3 {
+function advance(pos: Vec3, yaw: number, pitch: number, distance: number, drop = 0): Vec3 {
+  const horizontal = distance * Math.cos(pitch) - drop * Math.sin(pitch)
   return {
-    x: clamp(pos.x, bounds.min.x + margin, bounds.max.x - margin),
-    y: clamp(pos.y, bounds.min.y + margin * 0.7, bounds.max.y - margin * 0.7),
-    z: clamp(pos.z, bounds.min.z + margin * 0.6, bounds.max.z - margin * 0.6),
+    x: pos.x + Math.sin(yaw) * horizontal,
+    y: pos.y - distance * Math.sin(pitch) - drop * Math.cos(pitch),
+    z: pos.z + Math.cos(yaw) * horizontal,
   }
 }
 
 function distance3(a: Vec3, b: Vec3): number {
   return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)
+}
+
+function inWater(p: Vec3, bounds: AxisAlignedBox): boolean {
+  return p.x >= bounds.min.x && p.x <= bounds.max.x && p.y >= bounds.min.y && p.y <= bounds.max.y
+    && p.z >= bounds.min.z && p.z <= bounds.max.z
+}
+
+// Positions in body lengths measured between the two lip rims of the
+// packed rig at frame 10. The skull rises as the lower jaw swings down.
+const LIP_OFFSET = .488
+const LIP_DROP = .033
+const { lungeStartS, suctionStartS, captureS, gulpMomentS, durationS } = GROUPER_STRIKE_TIMING
+
+function aim(from: Vec3, target: Vec3, length: number) {
+  const dx = target.x - from.x, dy = target.y - from.y, dz = target.z - from.z
+  const range = Math.hypot(dx, dy, dz)
+  const drop = length * LIP_DROP
+  return {
+    range,
+    yaw: Math.atan2(dx, dz),
+    pitch: -Math.atan2(dy, Math.hypot(dx, dz)) - Math.asin(Math.min(1, drop / Math.max(range, drop))),
+    ramDistance: Math.sqrt(Math.max(0, range * range - drop * drop)) - length * LIP_OFFSET,
+  }
+}
+
+// Predict the short free run of a moving target. Preserve its heading
+// through the wind-up, with a last small escape kick as the tail fires.
+function preyRun(prey: PredationActor, t: number) {
+  const run = clamp(prey.speed, 0, .68) * t
+  const kick = .1 * fishRenderLength(prey.service.fishId) * smoothstep01((t - lungeStartS) / (captureS - lungeStartS))
+  return advance(prey.position, prey.yaw, prey.pitch, run + kick)
+}
+
+function stalk(predator: PredationActor, prey: PredationActor, target: Vec3, velocity: number, length: number, dt: number): PredationPoseOverride {
+  const goal = aim(predator.position, target, length)
+  // Turn first. Even when the chosen fish starts behind us every metre
+  // of travel follows the grouper's actual heading.
+  const yawError = wrapAngle(goal.yaw - predator.yaw)
+  const turn = clamp(yawError * (1 - Math.exp(-6 * dt)), -1.85 * dt, 1.85 * dt)
+  const yaw = predator.yaw + turn
+  const pitchError = clamp(goal.pitch, -.98, .98) - predator.pitch
+  const pitch = predator.pitch + clamp(pitchError * (1 - Math.exp(-5 * dt)), -1.18 * dt, 1.18 * dt)
+  const alignment = Math.max(0, Math.cos(yawError) * Math.cos(pitchError))
+  // A crossing fish can end up inside the launch distance. Scull back
+  // while facing it, and leave room for both its tail and our follow-through.
+  const clearance = Math.min(goal.range / length, distance3(predator.position, prey.position) / length + .09)
+  const close = smoothstep01((clearance - .79) / .2)
+  const back = smoothstep01((.8 - clearance) / .18)
+  const approach = clamp(.3 + (goal.range / length - .8) * .88, .22, 1.15)
+  const wanted = length * (approach * close - .245 * back) * alignment * alignment
+  const speed = velocity + (wanted - velocity) * (1 - Math.exp(-dt * 5))
+  const bank = predator.bank + (clamp(-turn / dt * .11, -.16, .16) - predator.bank) * (1 - Math.exp(-6 * dt))
+  return { position: advance(predator.position, yaw, pitch, speed * dt), yaw, pitch, bank, speed }
+}
+
+// Integrated velocity, continuous through the preload, ram and braking
+// stroke. The centre of the prey crosses the lip plane at captureS. The
+// grouper keeps moving after contact instead of braking at the target.
+function ram(hunt: Strike, t: number) {
+  const { start, length, ramDistance } = hunt
+  const creep = Math.min(start.speed, .1 * length)
+  const preload = (start.speed + creep) * .5 * lungeStartS
+  if (t < lungeStartS) {
+    const speed = start.speed + (creep - start.speed) * t / lungeStartS
+    return { travel: (start.speed + speed) * .5 * t, speed }
+  }
+  const interval = captureS - lungeStartS
+  const gain = ((ramDistance - preload) / interval - creep) * Math.PI / 2
+  if (t < captureS) {
+    const u = (t - lungeStartS) / interval
+    const phase = Math.PI * .5 * u
+    const travel = preload + interval * (creep * u + gain * (1 - Math.cos(phase)) * 2 / Math.PI)
+    return { travel, speed: creep + gain * Math.sin(phase) }
+  }
+  const coast = .068 * length
+  const brake = 10
+  const elapsed = t - captureS
+  const decay = Math.exp(-brake * elapsed)
+  const excess = creep + gain - coast
+  const travel = ramDistance + coast * elapsed + excess * (1 - decay) / brake
+  return { travel, speed: coast + excess * decay }
+}
+
+function strikePose(hunt: Strike, t: number): PredationPoseOverride {
+  const { start, yaw, pitch } = hunt
+  const { travel, speed } = ram(hunt, t)
+  const align = smoothstep01(t / lungeStartS)
+  const settle = smoothstep01((t - gulpMomentS) / .72)
+  return {
+    position: advance(start.position, yaw, pitch, travel),
+    yaw: lerpAngle(start.yaw, yaw, align),
+    pitch: start.pitch + (pitch - start.pitch) * align - pitch * .74 * settle,
+    bank: start.bank * (1 - align),
+    speed,
+  }
+}
+
+function preyPose(hunt: Strike, predator: PredationPoseOverride, t: number): PredationPoseOverride {
+  const { preyAtStrike: prey, yaw, pitch, length } = hunt
+  const backwards = Math.cos(prey.yaw - yaw) < 0
+  const lineUp = smoothstep01((t - lungeStartS) / (captureS - lungeStartS))
+  const run = preyRun(prey, t)
+  const draw = smoothstep01((t - captureS) / (gulpMomentS - captureS))
+  // Let the advancing mouth occlude the full-sized prey. Finish inside
+  // the throat only after it has crossed the lips, with no scale animation.
+  const inside = advance(predator.position, yaw, pitch, length * .275, length * LIP_DROP)
+  return {
+    position: {
+      x: run.x + (inside.x - run.x) * draw,
+      y: run.y + (inside.y - run.y) * draw,
+      z: run.z + (inside.z - run.z) * draw,
+    },
+    yaw: lerpAngle(prey.yaw, backwards ? yaw + Math.PI : yaw, lineUp),
+    pitch: prey.pitch + ((backwards ? -pitch : pitch) - prey.pitch) * lineUp,
+    bank: prey.bank * (1 - lineUp),
+    speed: prey.speed + .38 * smoothstep01((t - lungeStartS) / (suctionStartS - lungeStartS)),
+  }
 }
 
 export function createPredationController(): PredationController {
@@ -222,175 +333,65 @@ export function createPredationController(): PredationController {
           predatorId: bestPair.predator.service.id,
           preyId: bestPair.prey.service.id,
           elapsed: 0,
+          velocity: bestPair.predator.speed,
         }
+        // The school already advanced both fish on this step.
+        return { overrides, phase: 'stalk' }
       }
 
       const predator = byId.get(activeHunt.predatorId)
-      const prey = byId.get(activeHunt.preyId)
-      if (!predator || !prey || eatenRecords.has(prey.service.id) && !(activeHunt.phase === 'strike' && activeHunt.gulped)) {
+      // The scene drops eaten fish from the actor list immediately. The
+      // grouper still owns its coast and swallowing animation after the gulp.
+      const swallowedPrey = activeHunt.phase === 'strike' && activeHunt.gulped ? activeHunt.preyAtStrike : undefined
+      const prey = swallowedPrey ?? byId.get(activeHunt.preyId)
+      if (!predator || !prey || (!swallowedPrey && eatenRecords.has(activeHunt.preyId))) {
         cancelHunt(callbacks)
         cooldownRemaining = BETWEEN_HUNTS_COOLDOWN_S * 0.5
         return { overrides, phase: 'cooldown' }
       }
 
       if (activeHunt.phase === 'stalk') {
+        const id = predator.service.id
+        const length = fishRenderLength(predator.service.fishId)
+        const target = preyRun(prey, captureS)
+        const next = stalk(predator, prey, target, activeHunt.velocity, length, dtSeconds)
+        activeHunt.velocity = next.speed
+        const clear = (p: Vec3) => inWater(p, bounds) && (callbacks?.canSwim?.(id, p) ?? true)
         activeHunt.elapsed += dtSeconds
-        const dx = prey.position.x - predator.position.x
-        const dy = prey.position.y - predator.position.y
-        const dz = prey.position.z - predator.position.z
-        const dist = Math.hypot(dx, dy, dz)
-        const horiz = Math.hypot(dx, dz)
-        const targetYaw = horiz > 1e-4 ? Math.atan2(dx, dz) : predator.yaw
-        const targetPitch = Math.atan2(-dy, Math.max(0.05, horiz)) * 0.65
-
-        const dirX = dist > 1e-4 ? dx / dist : Math.sin(targetYaw)
-        const dirY = dist > 1e-4 ? dy / dist : 0
-        const dirZ = dist > 1e-4 ? dz / dist : Math.cos(targetYaw)
-
-        const stagingDist = Math.max(0.15, dist - STAGING_OFFSET_DISTANCE)
-        const stalkSpeed = clamp(0.75 + stagingDist * 0.85, 0.72, 1.95)
-        const stepLen = Math.min(stalkSpeed * dtSeconds, Math.max(0, dist - STAGING_OFFSET_DISTANCE * 0.65))
-        const nextPos = clampToBounds({
-          x: predator.position.x + dirX * stepLen,
-          y: predator.position.y + dirY * stepLen,
-          z: predator.position.z + dirZ * stepLen,
-        }, bounds)
-        const nextYaw = lerpAngle(predator.yaw, targetYaw, dtSeconds * 6.5)
-        const nextPitch = predator.pitch + (targetPitch - predator.pitch) * clamp(dtSeconds * 5.5, 0, 1)
-
-        overrides.set(predator.service.id, {
-          position: nextPos,
-          yaw: nextYaw,
-          pitch: nextPitch,
-          bank: 0,
-          speed: stalkSpeed,
-          scale: 1,
-        })
-
-        const newDist = distance3(nextPos, prey.position)
-        const canTrigger =
-          newDist <= STRIKE_TRIGGER_DISTANCE
-          || (activeHunt.elapsed >= MAX_STALK_SECONDS && newDist <= STALK_FALLBACK_TRIGGER_DISTANCE)
-
-        if (canTrigger) {
-          const sdx = prey.position.x - nextPos.x
-          const sdy = prey.position.y - nextPos.y
-          const sdz = prey.position.z - nextPos.z
-          const shoriz = Math.hypot(sdx, sdz)
-          const mouthOffset = fishRenderLength(predator.service.fishId) * 0.44
-          activeHunt = {
-            phase: 'strike',
-            predatorId: predator.service.id,
-            preyId: prey.service.id,
-            elapsed: 0,
-            gulped: false,
-            startPredPos: nextPos,
-            startPreyPos: { ...prey.position },
-            strikeYaw: shoriz > 1e-4 ? Math.atan2(sdx, sdz) : nextYaw,
-            strikePitch: clamp(Math.atan2(-sdy, Math.max(0.05, shoriz)) * 0.6, -0.55, 0.55),
-            mouthOffset,
-          }
-          callbacks?.onStartStrike?.(predator.service.id)
-        } else if (activeHunt.elapsed >= MAX_STALK_SECONDS + 2.5) {
+        if (!clear(next.position) || activeHunt.elapsed > MAX_STALK_SECONDS) {
           cancelHunt(callbacks)
-          cooldownRemaining = BETWEEN_HUNTS_COOLDOWN_S * 0.5
+          cooldownRemaining = INITIAL_HUNT_COOLDOWN_S
           return { overrides, phase: 'cooldown' }
+        }
+        overrides.set(id, next)
+        const goal = aim(next.position, target, length)
+        const aligned = Math.abs(wrapAngle(goal.yaw - next.yaw)) < .09 && Math.abs(goal.pitch - next.pitch) < .09
+        const room = distance3(next.position, prey.position) > .64 * length
+        if (aligned && room && goal.range > .73 * length && goal.range <= .86 * length && inWater(target, bounds)) {
+          const strike: Strike = {
+            phase: 'strike', predatorId: id, preyId: prey.service.id, elapsed: 0, gulped: false,
+            start: { ...next, speed: Math.max(0, next.speed) },
+            yaw: goal.yaw, pitch: goal.pitch, ramDistance: goal.ramDistance, length,
+            preyAtStrike: { ...prey, position: { ...prey.position } },
+          }
+          // Test the entire straight ram and coast against the same rock
+          // and glass clearance used by ordinary swimming before committing.
+          if (clear(strikePose(strike, durationS).position) && (callbacks?.canSwim?.(strike.preyId, target) ?? true)) {
+            activeHunt = strike
+            callbacks?.onStartStrike?.(id)
+          }
         }
         return { overrides, phase: 'stalk' }
       }
 
-      // Active strike phase driven by premade clip timing.
-      activeHunt.elapsed += dtSeconds
-      const { lungeStartS, suctionStartS, gulpMomentS, durationS } = GROUPER_STRIKE_TIMING
+      activeHunt.elapsed = Math.min(durationS, activeHunt.elapsed + dtSeconds)
+      // Snap exact event boundaries after repeated 1/60 s additions.
       const t = activeHunt.elapsed
-      const fx = Math.sin(activeHunt.strikeYaw) * Math.cos(activeHunt.strikePitch)
-      const fy = -Math.sin(activeHunt.strikePitch)
-      const fz = Math.cos(activeHunt.strikeYaw) * Math.cos(activeHunt.strikePitch)
-
-      const lungeDist = Math.max(
-        0.18,
-        Math.min(
-          0.95,
-          distance3(activeHunt.startPredPos, activeHunt.startPreyPos) - activeHunt.mouthOffset * 0.85,
-        ),
-      )
-
-      let predPos: Vec3
-      let predSpeed = 0.25
-      if (t < lungeStartS) {
-        // Brief S-coil anticipation slightly pulled back along heading.
-        const coilT = smoothstep01(t / Math.max(0.01, lungeStartS))
-        const pullback = -0.06 * coilT
-        predPos = clampToBounds({
-          x: activeHunt.startPredPos.x + fx * pullback,
-          y: activeHunt.startPredPos.y + fy * pullback,
-          z: activeHunt.startPredPos.z + fz * pullback,
-        }, bounds)
-        predSpeed = 0.15
-      } else if (t < gulpMomentS) {
-        const lungeT = smoothstep01((t - lungeStartS) / Math.max(0.01, gulpMomentS - lungeStartS))
-        const travel = -0.06 * (1 - lungeT) + lungeDist * lungeT
-        predPos = clampToBounds({
-          x: activeHunt.startPredPos.x + fx * travel,
-          y: activeHunt.startPredPos.y + fy * travel,
-          z: activeHunt.startPredPos.z + fz * travel,
-        }, bounds)
-        predSpeed = 2.6
-      } else {
-        // Gentle forward coast during the 3 swallowing gulps.
-        const coastT = smoothstep01((t - gulpMomentS) / Math.max(0.01, durationS - gulpMomentS))
-        const travel = lungeDist + 0.16 * coastT
-        predPos = clampToBounds({
-          x: activeHunt.startPredPos.x + fx * travel,
-          y: activeHunt.startPredPos.y + fy * travel,
-          z: activeHunt.startPredPos.z + fz * travel,
-        }, bounds)
-        predSpeed = 0.22 * (1 - coastT * 0.7)
-      }
-
-      overrides.set(predator.service.id, {
-        position: predPos,
-        yaw: activeHunt.strikeYaw,
-        pitch: activeHunt.strikePitch * (t >= gulpMomentS ? 0.35 : 1),
-        bank: 0,
-        speed: predSpeed,
-        scale: 1,
-      })
-
-      // Buccal suction pulls the prey into the open grouper mouth and shrinks it before the gulp.
-      if (!activeHunt.gulped && t < gulpMomentS) {
-        const mouthPos: Vec3 = {
-          x: predPos.x + fx * activeHunt.mouthOffset,
-          y: predPos.y + fy * activeHunt.mouthOffset,
-          z: predPos.z + fz * activeHunt.mouthOffset,
-        }
-        if (t >= suctionStartS) {
-          const suctionT = smoothstep01((t - suctionStartS) / Math.max(0.01, gulpMomentS - suctionStartS))
-          overrides.set(prey.service.id, {
-            position: {
-              x: activeHunt.startPreyPos.x + (mouthPos.x - activeHunt.startPreyPos.x) * suctionT,
-              y: activeHunt.startPreyPos.y + (mouthPos.y - activeHunt.startPreyPos.y) * suctionT,
-              z: activeHunt.startPreyPos.z + (mouthPos.z - activeHunt.startPreyPos.z) * suctionT,
-            },
-            yaw: prey.yaw,
-            pitch: prey.pitch,
-            bank: prey.bank,
-            speed: prey.speed,
-            scale: 1 - (1 - MIN_SUCTION_SCALE) * suctionT,
-          })
-        } else {
-          overrides.set(prey.service.id, {
-            position: activeHunt.startPreyPos,
-            yaw: prey.yaw,
-            pitch: prey.pitch,
-            bank: prey.bank,
-            speed: 0.1,
-            scale: 1,
-          })
-        }
-      }
-
-      if (!activeHunt.gulped && t >= gulpMomentS) {
+      const pose = strikePose(activeHunt, t)
+      overrides.set(predator.service.id, pose)
+      if (!activeHunt.gulped && t < gulpMomentS - 1e-9) {
+        overrides.set(prey.service.id, preyPose(activeHunt, pose, t))
+      } else if (!activeHunt.gulped) {
         activeHunt.gulped = true
         const record: EatenServiceRecord = Object.freeze({
           serviceId: prey.service.id,
@@ -407,7 +408,7 @@ export function createPredationController(): PredationController {
         emitEaten(callbacks)
       }
 
-      if (t >= durationS) {
+      if (t >= durationS - 1e-9) {
         activeHunt = undefined
         cooldownRemaining = BETWEEN_HUNTS_COOLDOWN_S
         return { overrides, phase: 'cooldown' }
@@ -418,6 +419,10 @@ export function createPredationController(): PredationController {
 
     isEaten(serviceId: string): boolean {
       return eatenRecords.has(serviceId)
+    },
+
+    isHunting(serviceId: string): boolean {
+      return activeHunt?.predatorId === serviceId
     },
 
     isPredatorStriking(serviceId: string): boolean {

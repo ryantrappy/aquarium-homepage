@@ -267,9 +267,10 @@ export function applyWebGPUSpeciesPolish(
     const warmRedMask = smoothstep(0.08, 0.32, baseColor.r.sub(baseColor.b))
     const enriched = baseColor.pow(vec3(1.06, 1.08, 1.12)).mul(vec3(1.16, 0.94, 0.90))
     const color = mix(mix(baseColor, enriched, warmRedMask), baseColor.mul(vec3(0.98, 1.0, 1.02)), whiteMask)
-    node.roughnessNode = float(isFin ? 0.22 : 0.28)
+    // The eye shares the skin atlas. Preserve its lower mapped roughness
+    // from shadeWebGPUFish instead of flattening the whole body to one value.
     const warmSss = vec3(0.86, 0.20, 0.12).mul(sun.oneMinus().mul(0.18).add(below.mul(0.14))).mul(warmRedMask)
-    const wetRim = vec3(0.62, 0.76, 0.88).mul(rim.pow(2.8)).mul(isFin ? 0.22 : 0.12)
+    const wetRim = vec3(0.62, 0.76, 0.88).mul(rim.pow(2.8)).mul(isFin ? 0.10 : 0.05)
     return { color, emission: emission.add(warmSss).add(wetRim) }
   }
 

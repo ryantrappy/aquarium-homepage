@@ -8,16 +8,16 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.503703,
-        0.657682,
-        1.991844
+        0.5808,
+        0.909244,
+        1.999738
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "52ec63ae6fa5ac29c829e342d389d2f31265d7bc24955aaec71f4db88fbad7c7",
+        "sourceSha256": "15cf38c30772e6c104ce0073fd4bef3aa17b015afcfb2bececc2989356499e75",
         "recipe": "blender --background --python src/rendering/modeling/build_fish_flagtail_grouper.py",
-        "attribution": "Original $0 sculpted, rigged, and animated Flagtail grouper (Cephalopholis urodeta) authored in Blender 5.2.3 LTS with embedded procedural PBR maps."
+        "attribution": "Original $0 sculpted, rigged, and animated Flagtail grouper (Cephalopholis urodeta) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-152 studio profile."
       }
     }
   },
@@ -41,31 +41,31 @@
   },
   "boundsM": {
     "min": [
-      -0.251851,
-      -0.310233,
-      -0.999844
+      -0.2904,
+      -0.455462,
+      -1.0
     ],
     "max": [
-      0.251851,
-      0.34745,
-      0.992
+      0.2904,
+      0.453782,
+      0.999738
     ]
   },
   "primitives": [
     {
       "id": "flagtail_grouper_body",
       "role": "fish",
-      "vertexCount": 4001,
+      "vertexCount": 7194,
       "boundsM": {
         "min": [
-          -0.251851,
-          -0.310233,
-          -0.999844
+          -0.2904,
+          -0.455462,
+          -1.0
         ],
         "max": [
-          0.251851,
-          0.34745,
-          0.992
+          0.2904,
+          0.453782,
+          0.999738
         ]
       },
       "material": {
@@ -78,10 +78,10 @@
   "sockets": [],
   "collisionParts": [],
   "silhouetteReference": {
-    "source": "FishBase Cephalopholis urodeta lateral profile",
-    "sourceUrl": "https://www.fishbase.se/summary/Cephalopholis-urodeta",
-    "referenceHeightToLength": 0.37,
-    "measuredHeightToLength": 0.330188,
-    "relativeDeviationPct": 10.76
+    "source": "AQ-152 original studio profile, including extended fins",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq152/originals/flagtail-grouper.png",
+    "referenceHeightToLength": 0.4840989399293286,
+    "measuredHeightToLength": 0.454682,
+    "relativeDeviationPct": 6.08
   }
 }

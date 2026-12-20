@@ -4,9 +4,9 @@
 Category: Evidence / Asset Attribution
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-12, AQ-40, AQ-70.10, AQ-70.11, AQ-70.12, AQ-94
+Backlog: AQ-12, AQ-40, AQ-70.10, AQ-70.11, AQ-70.12, AQ-94, AQ-151, AQ-152
 Owner: @root
-Updated: 2026-12-12
+Updated: 2026-12-20
 Upstream: docs/requirements.md, src/rendering/proof/asset-manifest.json
 Downstream: Rendering study assets and candidate attribution
 -->
@@ -248,14 +248,23 @@ rubric, variant, support and rendering-budget requirements remain open.
   - `invertebrate-scarlet-skunk-cleaner-shrimp.glb`: `3,880` triangles, `511,932` bytes, `13` joints, clip `cleaner_shrimp_rock`, thumbnail `public/fish/scarlet-skunk-cleaner-shrimp.webp`
 - Runtime species/locomotion/UI integration (`AQ-109` Phase 2) and Root visual review remain pending.
 
-## Flagtail grouper & premade predation strike clip — `AQ-151`
+## Flagtail grouper and predation — AQ-151 and AQ-152
 
-- Original **$0** sculpted, 11-joint rigged (`spine_0..5`, `pectoral_L/R`, `jaw`, `operculum_L/R`), animated, and `512×512` procedural PBR-textured (`BaseColor RGBA`, `Normal RGB`, packed `ORM RGB`) **Flagtail grouper** (*Cephalopholis urodeta*) authored in Blender 5.2.3 LTS (`src/rendering/modeling/build_fish_flagtail_grouper.py`).
-- Packed uncompressed `.blend` source containing both `flagtail_grouper_swim` and `flagtail_grouper_strike` Actions: `src/rendering/assets/splat-fish/blend/flagtail-grouper.blend` (plus texture PNGs under `blend/flagtail-grouper-textures/`).
-- Canonical single-mesh, shared-vertex-buffer, 2-primitive GLB (`flagtail_grouper_swim` clip only): `src/rendering/assets/fish/flagtail-grouper.glb` (identical copy in `src/rendering/assets/splat-fish/overrides/flagtail-grouper.glb`): `7,382` triangles, `4,001` vertices, `1,272,520` bytes, SHA-256 `3edb85c15e518f9c31a361be81c7b5beddb9c5533ad393f3172e12432cba3b83`, inspection record `src/rendering/assets/splat-fish/overrides/fish-flagtail-grouper-inspection.json`.
-- Companion premade strike clip JSON (`flagtail_grouper_strike`, `2.666667` s, `11` rotation-only `LINEAR` quaternion tracks): `src/rendering/assets/fish/flagtail-grouper-strike-clip.json`.
-- Studio Cycles transparent `600×400` thumbnail: `public/fish/flagtail-grouper.webp` (`12,664` bytes, SHA-256 `22831fd4e8f56d681a601822837cd36d4741ae4ec7f3e7c1cdb952ba29d76ab9`, `alpha_visible_width_fraction: 0.846667`).
-- Frozen `splat-fish/manifest.json`, `fish/manifest.json`, `corals/manifest.json`, and `learned-shape-guide.json` remain untouched.
+The WebGPU fish uses the project-original Gemini [studio profile](../../../docs/asset-evidence/aq152/originals/flagtail-grouper.png) of *Cephalopholis urodeta*. The [art record](../../../docs/fish-art-provenance.json) identifies the archived alpha cutout and the 600 × 400 WebP picker image. The picker uses a transparent orthographic render of the rig at rest, so it shows the same shallow arc on the tail as the swimming model. The outer rays shorten toward both corners while the central ray stays at the point of the white chevron. The local photo-projection studies were comparison material only. Their source photograph by Ioannis Magouras is [Flagtail Grouper in Japan](https://commons.wikimedia.org/wiki/File:Cephalopholis_urodeta_427266313.jpg), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The shipped textures use the original studio artwork.
+
+Run `blender --background --factory-startup --python src/rendering/modeling/build_fish_flagtail_grouper.py` with Blender 5.2.3 LTS, `cjpeg` and `cwebp` installed. The builder fits the body and fins to the profile, separates the moving pectorals from the flank and builds a recessed mouth lining. It packs lossless maps and both actions into [flagtail-grouper.blend](../assets/splat-fish/blend/flagtail-grouper.blend).
+
+- [WebGPU model](../assets/fish/flagtail-grouper.glb) and [override](../assets/splat-fish/overrides/flagtail-grouper.glb) are identical. Each contains 14,112 triangles, 7,194 shared vertices, two primitives, 11 joints and the rotation-only swim clip. Each file is 979,036 bytes with SHA-256 `b016333673b001f5abca548d8299ab451d99e0ab2a30ec69eb344ee8e79e60db`.
+- Runtime maps include 1024 × 683 color in JPEG and 603 × 402 normal and occlusion/roughness/metallic maps in PNG. The [inspection record](../assets/splat-fish/overrides/fish-flagtail-grouper-inspection.json) includes measured bounds, source hash and silhouette comparison. The [strike clip](../assets/fish/flagtail-grouper-strike-clip.json) carries 11 quaternion tracks over 1.5 seconds.
+- [WebGL fallback](../assets/fish/flagtail-grouper-webgl.glb) retains the AQ-151 original with procedural 512 × 512 maps, 7,382 triangles, 4,001 vertices and 1,272,520 bytes. SHA-256 remains `3edb85c15e518f9c31a361be81c7b5beddb9c5533ad393f3172e12432cba3b83`.
+
+### Movement references
+
+The [species account](https://fishesofaustralia.net.au/home/species/4659) identifies small fishes and crustaceans as prey. For the [patrol and turn](../../../docs/asset-evidence/aq152/swim.webp) we used two related grouper references. [Kora27's reef footage of *Cephalopholis argus*](https://commons.wikimedia.org/wiki/File:Cephalopholis_argus_-_Павлинья_гаруппа_и_%28Pygoplites_diacanthus%29_DSCF0803.webm) shows the head turning ahead of the tail at 4.6–5.6 s and the paired fins working separately around cover at 16–17 s. [Au et al., section 2.5.2.1](https://onlinelibrary.wiley.com/doi/10.1002/aff2.70256) describe slow, level hovering and tucked fins during fast swimming in juvenile hybrid groupers. The WebGPU rig scales the authored tail stroke with speed, uses an independent sculling rhythm, and reduces drive during the glide. Angles, rates and thresholds are aquarium tuning. No reference footage is bundled.
+
+The [real-time hunt](../../../docs/asset-evidence/aq152/hunt.webp) and [quarter-speed strike](../../../docs/asset-evidence/aq152/strike.gif) show the same staged WebGPU encounter with a royal gramma. The simulation drives both fish from their initial positions and route. When a target gets too close, the grouper can scull backward with its paired fins, a behavior recorded in [Atlantic goliath grouper, Table 2](https://www.mdpi.com/1424-8220/21/19/6392).
+
+[Collins (2014), chapter 4, Table 4.1](https://archive.myfwc.com/Archive/Research/Saltwater/Grouper/collinsa_2014-dissertation.pdf) reports mean times of 77 ms to capture, 121 ms to peak gape and 246 ms for the whole bite in Atlantic goliath grouper feeding on moving prey. We use this larger species as a timing reference. At 24 fps the flagtail animation reaches those events 2, 3 and 6 frames after the mouth starts opening (83, 125 and 250 ms). The predator keeps moving through contact. The prey crosses the raised skull and lowered jaw at its normal size, then passes behind the lips before they close. The rest of the clip covers the initial tail stroke, braking and recovery.
 
 ## Negative Space Aquascape (NSA) modular live-rock library — `AQ-94`
 

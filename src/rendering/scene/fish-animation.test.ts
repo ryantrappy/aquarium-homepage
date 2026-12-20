@@ -239,6 +239,24 @@ describe('fish animation clean-pose mixer owner', () => {
     expect(computeFishClipPlaybackRate(fishRenderLength('blue-tang'), -5, -2)).toBe(0)
   })
 
+  it('fades only the procedural delta as a one-shot takes over and releases the fins', () => {
+    const { root, bones } = makeRig()
+    const player = createFishClipPlayer(root, makeSwimClip())
+    const oneShot = new THREE.AnimationClip('strike', .5, [
+      new THREE.QuaternionKeyframeTrack('pectoral_L.quaternion', [0, .5], [0, 0, 0, 1, 0, 0, 0, 1]),
+    ])
+    player.playOneShot(oneShot, { fadeInSeconds: .1, fadeOutSeconds: .1 })
+    for (const [dt, delta] of [[.05, .1], [.2, 0], [.2, .1], [.05, .2]]) {
+      player.advance(dt)
+      const clean = bones.fin.quaternion.clone()
+      overlay(bones.fin, .2)
+      player.blendOneShotOverlay()
+      expect(clean.angleTo(bones.fin.quaternion)).toBeCloseTo(delta, 5)
+    }
+    expect(player.isPlayingOneShot()).toBe(false)
+    player.dispose()
+  })
+
   it('blends a one-shot clip cleanly over the swim loop, freezes on pause, and restores swim afterward', () => {
     const { root, bones } = makeRig()
     const swimClip = makeSwimClip()
