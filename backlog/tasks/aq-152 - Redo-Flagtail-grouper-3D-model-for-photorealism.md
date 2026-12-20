@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@root'
 created_date: '2026-12-19 20:24'
-updated_date: '2026-12-20 07:02'
+updated_date: '2026-12-20 07:07'
 labels:
   - modeling
   - enhancement
@@ -55,4 +55,6 @@ User requests a PR now and a push after each change group. The initial capture i
 PR 109 baseline 0762eb3. Root movement review found a slow inherited loop, a second shader-driven tail rhythm, rigid fin roots and a tail that crossed in front of the head on turns. Reviewed C. argus reef footage at 4.6–6.4 s and 16–17.5 s and Au et al. on grouper postures. Reworked the packed swim action and WebGPU gait. Apple Metal at 1440 × 900 Max confirmed the second turn bent in the wrong direction. Reversed the signed spine response independently of steering fins and verified the third pass. Mesh tests measured peak-to-peak tail travel of 1.0%, 12.5% and 17.8% of length in hover, patrol and dart. 169 focused checks, typecheck, 22 runtime clip checks, packed source, 108 seam groups and isolated sync passed. Updated only the grouper guide. Next review the approach, quick ram, prey entry and recovery.
 
 Root movement review, group 3. Replaced the slow stationary gulp and repeated chews with a single ram, cranial lift, hinged jaw, lagging opercula, fin brake and coast. Used Collins ch. 4 timing from E. itajara as a proxy, with capture, peak gape and closure 83/125/250 ms from onset. The moving prey keeps its size. The controller leads it, turns before advancing, can scull back for room and checks glass and reef clearance before launch. Reopened packed Blender source, both actions, 108 seam groups with zero separation and the canonical sync. Verified the real GLTFLoader skin at 60 Hz against the simulated lip intercept, 108 focused tests, typecheck, 16 asset/inspection pairs and 22 runtime clips. Five of five free-swimming WebGPU hunts completed, two after a retry. Reviewed 30 fps hunt.webp and the quarter-speed strike.gif from the same staged encounter on Apple Metal at 1440x900. Final production review pending.
+
+Root review of 012680d. A git archive of the PR passed 1,344 tests in 123 files (three workers, 30 s timeout), typecheck and 22 script syntax checks, production build, all 16 manifest pairs and 22 GLTFLoader runtime checks. Ran this production build in fresh Chrome profiles at 1440×900, 2×, with five example fish and no real service URLs. Apple Metal WebGPU loaded the new mesh and completed a hunt, inspection and Restock. The WebGL pass loaded the retained original. Both passed pause/resume and settings without console errors. Reviewed downloaded files. Re-encoded the two real-time previews with independent frames to remove background blocking during the turn, preserving 204 frames / 6.8 s and 82 frames / 2.733 s. Checking the shape of the snout through the turn before final signoff.
 <!-- SECTION:NOTES:END -->
