@@ -5,6 +5,9 @@ import type { AxisAlignedBox } from '../../simulation/habitat-navigation'
 import { GROUPER_STRIKE_TIMING } from './grouper-strike-clip'
 import { fishRenderLength } from './fish-scale'
 import {
+  BETWEEN_HUNTS_COOLDOWN_S,
+  HUNT_CHECK_INTERVAL_S,
+  HUNT_TRIGGER_CHANCE,
   INITIAL_HUNT_COOLDOWN_S,
   createPredationController,
   type PredationActor,
@@ -27,27 +30,145 @@ function makeActors(predPos = { x: 0, y: 0, z: 0 }, preyPos = { x: 0.89, y: 0, z
   ]
 }
 
-describe('predation choreography controller (AQ-151)', () => {
+describe('predation choreography controller (AQ-151 / AQ-155)', () => {
   it('stays inert when disabled and never targets non-prey species', () => {
-    const controller = createPredationController()
+    const random = vi.fn(() => 0)
+    const controller = createPredationController({ random })
     const onStartStrike = vi.fn()
     const actors = [
       { service: grouperService, position: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0, bank: 0, speed: 0 },
       { service: tangService, position: { x: 0.3, y: 0, z: 0 }, yaw: 0, pitch: 0, bank: 0, speed: 0 },
     ]
-    const disabledStep = controller.step(10, actors, bounds, { onStartStrike })
+    const disabledStep = controller.step(HUNT_CHECK_INTERVAL_S, actors, bounds, { onStartStrike })
     expect(disabledStep.phase).toBe('disabled')
     expect(onStartStrike).not.toHaveBeenCalled()
+    expect(random).not.toHaveBeenCalled()
 
     controller.setEnabled(true)
-    const noPreyStep = controller.step(10, actors, bounds, { onStartStrike })
+    const noPreyStep = controller.step(HUNT_CHECK_INTERVAL_S, actors, bounds, { onStartStrike })
     expect(noPreyStep.phase).toBe('cooldown')
     expect(onStartStrike).not.toHaveBeenCalled()
+    expect(random).not.toHaveBeenCalled()
     expect(controller.getEatenRecords()).toHaveLength(0)
   })
 
+  it('checks predation on a 50:50 roll every 45 seconds and resets a full 45 s interval on misses', () => {
+    expect(HUNT_CHECK_INTERVAL_S).toBe(45)
+    expect(HUNT_TRIGGER_CHANCE).toBe(0.5)
+    expect(INITIAL_HUNT_COOLDOWN_S).toBe(45)
+    expect(BETWEEN_HUNTS_COOLDOWN_S).toBe(45)
+
+    // Exact 0.5 boundary misses; values strictly below 0.5 trigger a stalk.
+    const rolls = [0.5, 0.99, 0.499]
+    const random = vi.fn(() => rolls.shift() ?? 0.99)
+    const controller = createPredationController({ random })
+    const actors = makeActors()
+    controller.setEnabled(true)
+
+    // No roll occurs before the full 45 s window elapses.
+    expect(controller.step(44.99, actors, bounds).phase).toBe('cooldown')
+    expect(random).not.toHaveBeenCalled()
+
+    // First 45 s check rolls 0.5 (miss) -> stays in cooldown and resets to another 45 s.
+    expect(controller.step(0.01, actors, bounds).phase).toBe('cooldown')
+    expect(random).toHaveBeenCalledTimes(1)
+    expect(controller.isHunting(grouperService.id)).toBe(false)
+
+    // Must wait another full 45 s before rolling again.
+    expect(controller.step(44.99, actors, bounds).phase).toBe('cooldown')
+    expect(random).toHaveBeenCalledTimes(1)
+
+    // Second 45 s check rolls 0.99 (miss).
+    expect(controller.step(0.01, actors, bounds).phase).toBe('cooldown')
+    expect(random).toHaveBeenCalledTimes(2)
+
+    // Verify 60 Hz fixed-step accumulation hits the third 45 s boundary accurately (2700 * 1/60 s).
+    for (let i = 0; i < 2699; i++) {
+      expect(controller.step(1 / 60, actors, bounds).phase).toBe('cooldown')
+    }
+    expect(random).toHaveBeenCalledTimes(2)
+    expect(controller.step(1 / 60, actors, bounds).phase).toBe('stalk')
+    expect(random).toHaveBeenCalledTimes(3)
+    expect(controller.isHunting(grouperService.id)).toBe(true)
+  })
+
+  it('waits a full 45 s before rolling again after a completed strike, aborted stalk, or vanished prey', () => {
+    const random = vi.fn(() => 0)
+    const controller = createPredationController({ random })
+    const secondPrey: ServiceConfig = { id: 'svc-firefish', name: 'Firefish DNS', url: 'https://dns.home.arpa', fishId: 'firefish', isExample: false }
+    const actors: PredationActor[] = [
+      ...makeActors(),
+      { service: secondPrey, position: { x: 1.4, y: 0, z: 0 }, yaw: Math.PI / 2, pitch: 0, bank: 0, speed: 0.1 },
+    ]
+    controller.setEnabled(true)
+
+    // 1. Trigger hunt #1 and abort stalk on blocked water.
+    expect(controller.step(HUNT_CHECK_INTERVAL_S, actors, bounds).phase).toBe('stalk')
+    expect(random).toHaveBeenCalledTimes(1)
+    expect(controller.step(1 / 60, actors, bounds, { canSwim: () => false }).phase).toBe('cooldown')
+
+    // Must wait a full 45 s after aborted stalk before rolling again.
+    expect(controller.step(44.99, actors, bounds).phase).toBe('cooldown')
+    expect(random).toHaveBeenCalledTimes(1)
+    expect(controller.step(0.01, actors, bounds).phase).toBe('stalk')
+    expect(random).toHaveBeenCalledTimes(2)
+
+    // 2. Prey disappears mid-stalk -> cancels and waits a full 45 s.
+    const withoutPrey = actors.filter(actor => actor.service.id !== preyService.id)
+    expect(controller.step(1 / 60, withoutPrey, bounds).phase).toBe('cooldown')
+    expect(controller.step(44.99, actors, bounds).phase).toBe('cooldown')
+    expect(random).toHaveBeenCalledTimes(2)
+    expect(controller.step(0.01, actors, bounds).phase).toBe('stalk')
+    expect(random).toHaveBeenCalledTimes(3)
+
+    // 3. Complete full strike and gulp, then confirm full 45 s cooldown before next roll.
+    controller.step(0.1, actors, bounds)
+    expect(controller.isPredatorStriking(grouperService.id)).toBe(true)
+    controller.step(GROUPER_STRIKE_TIMING.gulpMomentS, actors, bounds)
+    expect(controller.isEaten(preyService.id)).toBe(true)
+    const survivors = actors.filter(actor => !controller.isEaten(actor.service.id))
+    expect(controller.step(GROUPER_STRIKE_TIMING.durationS, survivors, bounds).phase).toBe('cooldown')
+
+    expect(controller.step(44.99, survivors, bounds).phase).toBe('cooldown')
+    expect(random).toHaveBeenCalledTimes(3)
+    expect(controller.step(0.01, survivors, bounds).phase).toBe('stalk')
+    expect(random).toHaveBeenCalledTimes(4)
+  })
+
+  it('defaults to Math.random and resets the 45 s timer on restock or re-enable', () => {
+    const mathRandomSpy = vi.spyOn(Math, 'random').mockReturnValueOnce(0.75).mockReturnValueOnce(0.25)
+    try {
+      const controller = createPredationController()
+      const actors = makeActors()
+      controller.setEnabled(true)
+
+      // Advance partway through the 45 s timer, then restock -> resets timer to a full 45 s.
+      expect(controller.step(30, actors, bounds).phase).toBe('cooldown')
+      controller.restockAll()
+      expect(controller.step(44.99, actors, bounds).phase).toBe('cooldown')
+      expect(mathRandomSpy).not.toHaveBeenCalled()
+
+      // First check rolls 0.75 (miss) -> resets to 45 s.
+      expect(controller.step(0.01, actors, bounds).phase).toBe('cooldown')
+      expect(mathRandomSpy).toHaveBeenCalledTimes(1)
+
+      // Advance partway, disable and re-enable -> resets timer to a full 45 s.
+      expect(controller.step(20, actors, bounds).phase).toBe('cooldown')
+      controller.setEnabled(false)
+      controller.setEnabled(true)
+      expect(controller.step(44.99, actors, bounds).phase).toBe('cooldown')
+      expect(mathRandomSpy).toHaveBeenCalledTimes(1)
+
+      // Second check rolls 0.25 (hit) -> enters stalk.
+      expect(controller.step(0.01, actors, bounds).phase).toBe('stalk')
+      expect(mathRandomSpy).toHaveBeenCalledTimes(2)
+    } finally {
+      mathRandomSpy.mockRestore()
+    }
+  })
+
   it('completes cooldown -> stalk -> strike -> suction -> gulp and restores on disable/restock', () => {
-    const controller = createPredationController()
+    const controller = createPredationController({ random: () => 0 })
     const onStartStrike = vi.fn()
     const onStopStrike = vi.fn()
     const onPreyEaten = vi.fn()
@@ -112,7 +233,7 @@ describe('predation choreography controller (AQ-151)', () => {
   })
 
   it('steers towards prey behind the fish before committing and intercepts at the tilted lip plane', () => {
-    const controller = createPredationController()
+    const controller = createPredationController({ random: () => 0 })
     const actors = makeActors(undefined, { x: -.92, y: .18, z: .68 })
     controller.setEnabled(true)
     controller.step(INITIAL_HUNT_COOLDOWN_S, actors, bounds)
@@ -142,7 +263,7 @@ describe('predation choreography controller (AQ-151)', () => {
   })
 
   it('aborts a blocked approach and checks the entire runout before starting the clip', () => {
-    const controller = createPredationController()
+    const controller = createPredationController({ random: () => 0 })
     const actors = makeActors()
     const onStartStrike = vi.fn()
     controller.setEnabled(true)
@@ -157,7 +278,7 @@ describe('predation choreography controller (AQ-151)', () => {
   })
 
   it('backs away on its fins when a crossing prey leaves too little space to open the jaw', () => {
-    const controller = createPredationController()
+    const controller = createPredationController({ random: () => 0 })
     const actors = makeActors(undefined, { x: .57, y: -.04, z: 0 })
     actors[0] = { ...actors[0], speed: .03 }
     actors[1] = { ...actors[1], speed: 0 }
@@ -177,7 +298,7 @@ describe('predation choreography controller (AQ-151)', () => {
   })
 
   it('prunes eaten records and cancels active hunts when services are removed', () => {
-    const controller = createPredationController()
+    const controller = createPredationController({ random: () => 0 })
     const onStopStrike = vi.fn()
     controller.setEnabled(true)
     const actors = makeActors()
