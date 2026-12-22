@@ -29,13 +29,13 @@ export const FISH_LABEL_CAPTION_HEIGHT_PX = 28
 export const FISH_LABEL_CAPTION_MAX_WIDTH_PX = 150
 export const FISH_LABEL_CLEARANCE_PX = 8
 export const FISH_LABEL_MAX_LIFT_PX = 48
-/** Breathing margin around fixed HUD controls (zoom bar, thermometer, top-right pill, inspect card, disk reservoir). */
+/** Breathing margin around fixed HUD controls (zoom bar, thermometer, top-right pill, inspect card, disk reservoir, network pump). */
 export const HUD_OBSTACLE_MARGIN_PX = 10
 /** Stable obstacle id prefix marking fixed HUD chrome rects for HUD-aware side/above label escapes. */
 export const HUD_OBSTACLE_ID_PREFIX = '__ui_chrome_'
 /** Selectors for compact fixed HUD elements that floating fish/invertebrate service captions should dodge. */
 export const HUD_OBSTACLE_SELECTOR =
-  '.aquarium-zoom-controls, .aquarium-controls, .aquarium-thermometer, .fish-inspect-card, .fps-counter-badge, .disk-reservoir'
+  '.aquarium-zoom-controls, .aquarium-controls, .aquarium-thermometer, .fish-inspect-card, .fps-counter-badge, .disk-reservoir, .network-pump'
 
 /**
  * Measures visible fixed HUD chrome rectangles relative to the aquarium host

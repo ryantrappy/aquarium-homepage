@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@root'
 created_date: '2026-11-03T04:25:00Z'
-updated_date: '2026-12-03 22:25'
+updated_date: '2026-12-22 15:57'
 labels: []
 dependencies: []
 references:
@@ -25,12 +25,12 @@ Add an aquarium top-off reservoir whose level represents actual remaining disk c
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A selected single-disk scope shows actual free and total capacity and the corresponding remaining percentage.
-- [ ] #2 An all-disks scope aggregates free and total capacity across unique disks and computes the percentage as summed free capacity divided by summed total capacity.
-- [ ] #3 Duplicate mounts are not counted more than once in the aggregate, and the selected disk or aggregate scope is obvious to the user.
+- [x] #1 A selected single-disk scope shows actual free and total capacity and the corresponding remaining percentage.
+- [x] #2 An all-disks scope aggregates free and total capacity across unique disks and computes the percentage as summed free capacity divided by summed total capacity.
+- [x] #3 Duplicate mounts are not counted more than once in the aggregate, and the selected disk or aggregate scope is obvious to the user.
 - [ ] #4 The reservoir is visually embedded as aquarium equipment rather than presented as a conventional dashboard card or overlay.
-- [ ] #5 Unavailable and stale source data are identified clearly; no simulated or fabricated healthy-looking disk level is shown.
-- [ ] #6 Reading telemetry does not modify server, disk, or mount configuration.
+- [x] #5 Unavailable and stale source data are identified clearly; no simulated or fabricated healthy-looking disk level is shown.
+- [x] #6 Reading telemetry does not modify server, disk, or mount configuration.
 - [ ] #7 The reservoir water level physically corresponds to the remaining-space percentage: it is fuller when more free space remains and lowers as the disk fills.
 <!-- AC:END -->
 
@@ -54,6 +54,8 @@ Expose the existing Linux capacity adapter via a same-origin, read-only endpoint
 Read-only source inventory on trappserv.er (2026-11-03): findmnt and df are available. Mounted local block filesystems include the root LVM ext4 volume (also shown as a duplicate /usr/share/hunspell submount), NVMe boot/EFI partitions, and mounted SATA ext3/ext4 data volumes under /media/internal; pseudo filesystems, snap loop images, Docker overlay mounts, and network namespace mounts are also visible and must be excluded. AQ16 adapter proposal: build candidates from the host mount table and block-device identity; count each eligible filesystem/device once (dedupe source/major:minor, normalize LVM subvolume suffixes), exclude pseudo/loop/overlay/snap/boot-only scopes as agreed, and obtain byte free/total via statfs/df on explicit read-only mount paths. Aggregate as sum(free)/sum(total), label the chosen scope, surface inaccessible/stale data. Avoid exposing a broad host-root mount just to inspect usage; make the required disk mount paths explicit and read-only. No mount or server config was changed.
 
 Bounded math packet AQ16.1 is Root-reviewed Done. Parent still needs actual read-only source adapter/API/settings/reservoir and live-source evidence. No mount/server/deployment changes have been made.
+
+2026-12-22 Backlog audit sync: objectively verified backend math, read-only statfs adapter, deduplication, stale/unavailable handling, and read-only GET API via vitest (disk-capacity-math.test.ts 21/21, disk-capacity.test.ts 16/16, -disk-capacity.test.ts 1/1). ACs #4 and #7 (live browser visual/fill confirmation on a configured disk source) and DoD #1 remain unchecked pending live host verification and Root review.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

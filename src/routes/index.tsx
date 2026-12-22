@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { DiskReservoir, DiskReservoirSettings, useDiskReservoir } from '../components/DiskReservoir'
+import { NetworkPump, NetworkPumpSettings, useNetworkPump } from '../components/NetworkPump'
 import { AquariumScene } from '../components/AquariumScene'
 import { FeedIcon, PauseIcon, ServicesIcon, SettingsIcon } from '../components/Icons'
 import { ServicesDialog } from '../components/ServicesDialog'
@@ -130,6 +131,7 @@ function ReefHome() {
   }
 
   const reservoir = useDiskReservoir()
+  const pump = useNetworkPump()
   const motionStopped = paused || reducedBySystem
 
   function toggleFpsCounter(enabled: boolean) {
@@ -213,6 +215,7 @@ function ReefHome() {
         onFeedDropped={handleFeedDropped}
       />
       <DiskReservoir reservoir={reservoir} />
+      <NetworkPump pump={pump} paused={motionStopped} />
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{feedAnnouncement}</div>
       <div className="aquarium-controls" role="group" aria-label="Aquarium controls">
         <button ref={servicesTrigger} className="scene-control services-control" type="button" onClick={openServices} aria-haspopup="dialog" aria-expanded={servicesOpen} title="Open service shortcuts"><ServicesIcon /><span>Services</span></button>
@@ -222,7 +225,7 @@ function ReefHome() {
       </div>
       {servicesOpen && <ServicesDialog services={services} eatenServices={eatenServices} onRestockEatenFish={restockEatenFish} onClose={() => closeServices()} onManage={manageFromServices} />}
       {managerOpen && <ServiceManager
-        equipmentSettings={<DiskReservoirSettings reservoir={reservoir} />}
+        equipmentSettings={<><DiskReservoirSettings reservoir={reservoir} /><NetworkPumpSettings pump={pump} /></>}
         services={services}
         onClose={closeManager}
         onAdd={addService}
