@@ -70,39 +70,43 @@ function shadePlate(
 ) {
   const detail = corallites(map, .0084)
   const top = smoothstep(-.62, .52, up)
-  // Pick out the pale rose-ivory calcifying growth margin along thin outer plate lips.
-  const marginSignal = base.r.mul(.38).add(base.g.mul(.62)).add(rim.mul(.26)).add(detail.b.mul(.14).sub(.07))
-  const lip = smoothstep(.42, .86, marginSignal).mul(smoothstep(-.15, .35, up))
-  const flesh = base.mul(vec3(1.16, .86, .72)).min(vec3(.74, .22, .15)).add(vec3(.13, .028, .024))
-  const plate = mix(flesh, vec3(1.14, .82, .74), lip.mul(.85))
-  const stipple = detail.b.mul(.52).add(.78).add(detail.r.mul(.62)).sub(detail.g.mul(.66))
-  const color = plate.mul(stipple).mul(top.mul(.48).add(.56))
-  node.normalNode = reliefNormal(detail.a.mul(.0052))
-  node.roughnessNode = detail.a.mul(-.18).add(.58).sub(lip.mul(.08))
-  const rimSss = vec3(.96, .58, .50).mul(rim.pow(2.1).mul(.24).add(lip.mul(.28)))
-  return { color, emission: color.mul(top.mul(.08).add(.18)).add(rimSss.mul(top.mul(.65).add(.35))) }
+  // Rich deep burgundy-terracotta Montipora capricornis body contrasted against a crisp,
+  // narrow luminous blush-ivory calcifying outer growth rim (matching the reef guide).
+  const marginSignal = base.r.mul(.38).add(base.g.mul(.62)).add(rim.mul(.26)).add(detail.b.mul(.12).sub(.06))
+  const lip = smoothstep(.60, .92, marginSignal).mul(smoothstep(-.10, .38, up))
+  const velvetBase = base.mul(vec3(0.88, 0.34, 0.30)).min(vec3(0.58, 0.12, 0.11)).add(vec3(0.14, 0.022, 0.024))
+  const polypNodules = vec3(0.76, 0.24, 0.22).mul(detail.r.mul(0.42))
+  const flesh = velvetBase.add(polypNodules)
+  const plate = mix(flesh, vec3(1.06, 0.86, 0.80), lip.mul(.88))
+  const stipple = detail.b.mul(.48).add(.78).add(detail.r.mul(.44)).sub(detail.g.mul(.70))
+  const color = plate.mul(stipple).mul(top.mul(.46).add(.54))
+  node.normalNode = reliefNormal(detail.a.mul(.0056))
+  node.roughnessNode = detail.a.mul(-.18).add(.54).sub(lip.mul(.10))
+  const rimSss = vec3(.98, .56, .48).mul(rim.pow(2.2).mul(.20).add(lip.mul(.32)))
+  return { color, emission: color.mul(top.mul(.07).add(.12)).add(rimSss.mul(top.mul(.68).add(.32))) }
 }
 
 // The short filaments already have a pinned base and two moving rows.
-// Let their very ends catch the light above the olive skeleton.
+// Carve deep shaded emerald polyp valleys so sunlit emerald-chartreuse tips read individually.
 function shadeCushion(node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>) {
-  const detail = corallites(map, .0086)
+  const detail = corallites(map, .0092)
   const extension = uv(1).x, seed = uv(1).y
-  const tip = smoothstep(.30, 1, extension)
-  const light = smoothstep(-.64, .64, up)
+  const tip = smoothstep(.34, 1, extension)
+  const light = smoothstep(-.60, .64, up)
   const p = positionGeometry.mul(31)
-  const patch = p.x.add(p.z.sin()).sin().mul(p.z.sub(p.y).cos()).mul(.42).add(.46)
-  const olive = mix(vec3(.146, .267, .019), vec3(.047, .275, .091), patch)
-  const base = vertexColor().rgb.mul(vec3(.75, .86, .67)).add(olive.mul(.64))
-  const pigment = mix(vec3(.13, .24, .042), vec3(.48, .52, .136), seed)
-  const rimColor = mix(vec3(.239, .391, .086), vec3(.21, .474, .27), patch)
-  const scales = detail.b.mul(.72).add(.68).sub(detail.g.mul(.71))
-  const color = base.mul(scales).add(rimColor.mul(detail.r)).add(pigment.mul(tip).mul(.68))
+  const patch = p.x.add(p.z.sin()).sin().mul(p.z.sub(p.y).cos()).mul(.44).add(.48)
+  const deepValley = mix(vec3(.028, .115, .036), vec3(.018, .145, .072), patch)
+  const base = vertexColor().rgb.mul(vec3(.42, .62, .40)).add(deepValley.mul(.78))
+  const pigment = mix(vec3(.14, .62, .20), vec3(.58, .82, .14), seed)
+  const rimColor = mix(vec3(.20, .54, .16), vec3(.16, .62, .34), patch)
+  const valleyShade = detail.b.mul(.68).add(.58).sub(detail.g.mul(.84)).clamp(0.18, 1.35)
+  const color = base.mul(valleyShade).add(rimColor.mul(detail.r).mul(.62)).add(pigment.mul(tip).mul(.76))
+    .mul(light.mul(.34).add(.66))
   node.vertexColors = false
-  node.roughnessNode = mix(float(.73), float(.51), tip)
-  node.normalNode = reliefNormal(detail.a.mul(.0031))
-  const glow = light.mul(.19).add(.21).add(rim.pow(2).mul(.29))
-  return { color, emission: color.mul(tip.mul(glow).add(detail.r.mul(.26)).add(.192)) }
+  node.roughnessNode = mix(float(.76), float(.44), tip)
+  node.normalNode = reliefNormal(detail.a.mul(.0042))
+  const glow = light.mul(.22).add(.14).add(rim.pow(2.1).mul(.30))
+  return { color, emission: color.mul(tip.mul(glow).add(detail.r.mul(.20)).add(light.mul(.055).add(.045))) }
 }
 
 // Use the same coordinates as the oral disc for this pattern. Filter fine
@@ -137,30 +141,38 @@ function shadeZoanthids(node: MeshStandardNodeMaterial, map: DataTexture, up: No
   const tissue = vertexColor().rgb, weight = uv(1).x, seed = uv(1).y
   const disc = oralDisc(uv(), seed) as Node<'vec3'>
   const hue = seed.mul(28).cos().mul(.5).add(.5)
+  // Colony-scale morph selector from spatial clusters so neighboring zoa mats show distinct
+  // reef morphs (tangerine/emerald "Bam Bam" vs royal-violet/gold "Rasta") like the reef guide.
+  const morph = positionGeometry.x.mul(5.2).add(positionGeometry.z.mul(4.6)).sin().mul(.5).add(.5)
   const mouth = smoothstep(.056, .225, disc.x).oneMinus()
   const lip = smoothstep(.61, .98, disc.x)
   const column = smoothstep(.14, .31, weight)
   const lash = smoothstep(.33, .4, weight)
-  const center = mix(vec3(.15, .68, .373), vec3(.495, .76, .127), hue)
-  const fringe = tissue.mul(vec3(.84, .85, .57)).add(vec3(.093, .053, .017))
-  // Keep oral discs fleshy plum-indigo rather than pitch-black holes inside bright rings.
-  const violet = mix(vec3(.14, .058, .125), tissue.mul(.38), hue.mul(.18).add(.10))
+  const center = mix(
+    mix(vec3(.12, .76, .46), vec3(.58, .86, .14), hue),
+    mix(vec3(.96, .52, .10), vec3(.14, .82, .72), hue),
+    morph,
+  )
+  const morphFringe = mix(vec3(.92, .38, .08), vec3(.86, .68, .12), morph)
+  const fringe = mix(tissue.mul(vec3(.88, .86, .56)).add(vec3(.09, .05, .02)), morphFringe, 0.44)
+  // Keep oral discs velvety plum-indigo or deep marine-violet rather than flat black holes.
+  const violet = mix(vec3(.16, .06, .18), vec3(.08, .10, .24), morph).add(tissue.mul(hue.mul(.14).add(.08)))
   const eye = smoothstep(.12, .28, disc.x).mul(smoothstep(.29, .65, disc.x).oneMinus())
-  let face = violet.add(vec3(.039, .087, .127).mul(eye)).add(vec3(.19, .15, .102).mul(disc.y.mul(.24)))
+  let face = violet.add(mix(vec3(.06, .14, .22), vec3(.24, .10, .20), morph).mul(eye)).add(vec3(.22, .16, .10).mul(disc.y.mul(.26)))
   face = mix(face, center.mul(disc.z.mul(-.44).add(1)), mouth)
-  const edge = fringe.mul(hue.mul(.41).add(.62)).mul(weight.mul(.53).add(.53))
+  const edge = fringe.mul(hue.mul(.38).add(.64)).mul(weight.mul(.50).add(.54))
   let color = mix(face, edge, lip)
   const grain = corallites(map, .014).b.mul(2).sub(1)
-  const stalk = mix(vec3(.135, .078, .095), vec3(.105, .068, .092), hue)
+  const stalk = mix(vec3(.125, .074, .092), vec3(.098, .064, .088), hue)
   color = mix(stalk.add(tissue.mul(.078)).add(disc.y.mul(.011)), color, column)
     .mul(grain.mul(column.mul(-.35).add(.61)).add(1))
-  color = color.add(vec3(.22, .19, .072).mul(smoothstep(.39, .97, weight)))
+  color = color.add(mix(vec3(.26, .16, .05), vec3(.20, .24, .08), morph).mul(smoothstep(.42, .97, weight)))
   const sun = smoothstep(-.28, .46, up)
   const sunGate = sun.mul(.78).add(.22)
   const wrap = rim.mul(rim).mul(.32).add(sun.mul(.28).add(.14))
-  const crownGlow = mouth.mul(.82).add(lash.mul(.26)).add(wrap).mul(sunGate)
+  const crownGlow = mouth.mul(.88).add(lash.mul(.28)).add(wrap).mul(sunGate)
   const glow = crownGlow.mul(column).add(column.oneMinus().mul(.14).mul(sunGate))
-  node.roughnessNode = mix(float(.66), float(.53), column)
+  node.roughnessNode = mix(float(.66), float(.50), column)
   const sky = attribute('exposure', 'float')
   return {
     color: color.mul(sun.mul(.18).add(.82)).mul(sky.mul(.62).add(.38)),
@@ -220,33 +232,34 @@ function shadeAcan(node: MeshStandardNodeMaterial, map: DataTexture, base: Node<
   return { color, emission }
 }
 
-// A wide hammer face has a pigmented centre and a thinner luminous
-// margin. The elliptic section keeps that border around the folded ends.
+// A wide hammer face has a glowing translucent emerald-jade / mint-gold crescent tip over
+// deep fleshy olive-umber stalks — never opaque flat creamy-yellow tubes.
 function shadeHammer(node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>) {
   node.vertexColors = false
   const tissue = vertexColor(), t = uv(1).x, seed = uv(1).y
   const thin = tissue.a.oneMinus()
   const sun = smoothstep(-.63, .71, up)
   const { grain, stripe } = tentacleDetail(map)
-  const exposed = smoothstep(.31, .77, t)
-  const face = t.add(uv().x.mul(uv().x).mul(.023)).add(grain.mul(.012))
-  const lip = smoothstep(.71, .879, face)
-  const center = smoothstep(.883, .987, face.sub(seed.mul(.021)))
-  const mint = mix(vec3(.16, .39, .204), vec3(.57, .41, .093), seed)
-  const honey = mix(vec3(.45, .51, .077), vec3(1.08, .49, .025), seed)
-  const shaft = mix(tissue.rgb, vec3(.194, .132, .058), smoothstep(.42, .8, t).mul(.86))
-  const stalk = mix(shaft, mint, exposed.mul(.29).add(stripe.mul(.16)))
-  const tip = mix(vec3(.057, .286, .283), honey, center)
-  const color = mix(stalk, tip, lip).mul(grain.mul(.26).add(1)).add(stripe.mul(.029))
-  const edge = rim.pow(1.75).mul(exposed)
-  const fill = thin.mul(1.06).add(lip.mul(.30)).add(edge.mul(.48))
-  const glow = lip.mul(center.oneMinus().mul(.54).add(.11)).add(edge.mul(.54))
-  node.opacityNode = thin.mul(rim.mul(-.34).add(.82)).mul(lip.mul(-.93).add(1)).oneMinus()
-  node.roughnessNode = mix(float(.54), float(.36), lip)
-  const tipGlowTint = mix(vec3(.18, .66, .52), vec3(.78, .72, .22), seed.mul(.55))
-  const emission = color.mul(fill).add(tipGlowTint.mul(glow).mul(sun.mul(.36).add(.64)))
+  const exposed = smoothstep(.30, .78, t)
+  const face = t.add(uv().x.mul(uv().x).mul(.024)).add(grain.mul(.012))
+  const lip = smoothstep(.70, .875, face)
+  const center = smoothstep(.875, .985, face.sub(seed.mul(.022)))
+  const jadeStem = mix(vec3(.07, .28, .22), vec3(.14, .34, .16), seed)
+  const hammerRim = mix(vec3(.06, .58, .44), vec3(.18, .72, .38), seed)
+  const hammerCore = mix(vec3(.22, .84, .46), vec3(.66, .88, .28), seed)
+  const shaft = mix(tissue.rgb.mul(vec3(.45, .42, .36)), vec3(.14, .10, .055), smoothstep(.35, .78, t).mul(.88))
+  const stalk = mix(shaft, jadeStem, exposed.mul(.34).add(stripe.mul(.16)))
+  const tip = mix(hammerRim, hammerCore, center)
+  const color = mix(stalk, tip, lip).mul(grain.mul(.24).add(1)).add(stripe.mul(.026))
+  const edge = rim.pow(1.85).mul(exposed)
+  const fill = thin.mul(0.56).add(lip.mul(.22)).add(edge.mul(.42))
+  const glow = lip.mul(center.oneMinus().mul(.52).add(.16)).add(edge.mul(.48))
+  node.opacityNode = thin.mul(rim.mul(-.36).add(.84)).mul(lip.mul(-.92).add(1)).oneMinus()
+  node.roughnessNode = mix(float(.52), float(.28), lip)
+  const tipGlowTint = mix(vec3(.12, .76, .54), vec3(.48, .82, .26), seed.mul(.65))
+  const emission = color.mul(fill).add(tipGlowTint.mul(glow).mul(sun.mul(.42).add(.58)))
   const sky = attribute('exposure', 'float')
-  return { color: color.mul(sky.mul(.74).add(.26)), emission: emission.mul(sky.mul(.60).add(.40)) }
+  return { color: color.mul(sky.mul(.84).add(.16)), emission: emission.mul(sky.mul(.66).add(.34)) }
 }
 
 export function shadeCoralTissue(
