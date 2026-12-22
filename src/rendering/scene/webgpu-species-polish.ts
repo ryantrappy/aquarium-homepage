@@ -16,6 +16,7 @@ export const POLISHED_FISH_SPECIES = new Set<string>([
   'copperband-butterflyfish',
   'flame-angelfish',
   'royal-gramma',
+  'banggai-cardinalfish',
   'six-line-wrasse',
   'flagtail-grouper',
 ])
@@ -29,6 +30,7 @@ export type PolishedFishSpeciesId =
   | 'copperband-butterflyfish'
   | 'flame-angelfish'
   | 'royal-gramma'
+  | 'banggai-cardinalfish'
   | 'six-line-wrasse'
   | 'flagtail-grouper'
 
@@ -149,40 +151,30 @@ export function applyWebGPUSpeciesPolish(
         emission: emission.add(vec3(0.45, 0.34, 0.05).mul(rim.mul(0.5).add(0.5))),
       }
     }
-    // Snowflake Moray (Echidna nebulosa) uses a single authored material (`Mat_SnowflakeMorayEel`)
-    // without body-flex (`inputs.fish` is undefined). Preserve the authored pink inner mouth and
-    // bright yellow iris while sharpening crisp charcoal snowflake rosettes and golden-ochre cores
-    // across warm creamy-ivory wet skin.
+    // Snowflake Moray (Echidna nebulosa) uses a single authored Cycles-baked material
+    // (`Mat_SnowflakeMorayEel`) with authentic dendritic black-and-gold rosettes, creamy-ivory
+    // flanks, pink inner mouth mucosa, and bright golden iris. Enhance contrast directly on the
+    // authored Cycles bake (zero procedural plaid overlay!) while giving wet mucus sheen & eye glint.
     const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
-    const mouthMask = smoothstep(0.06, 0.18, baseColor.r.sub(baseColor.g))
-    const irisMask = smoothstep(0.12, 0.30, baseColor.r.min(baseColor.g).sub(baseColor.b))
-    const skinMask = mouthMask.oneMinus().mul(irisMask.oneMinus())
+    const mouthMask = smoothstep(0.06, 0.16, baseColor.r.sub(baseColor.g)).mul(smoothstep(0.45, 0.15, luma))
+    const goldMask = smoothstep(0.14, 0.34, baseColor.r.min(baseColor.g).sub(baseColor.b))
+    const irisMask = goldMask.mul(smoothstep(0.32, 0.52, luma))
+    const darkRosetteMask = smoothstep(0.34, 0.12, luma).mul(mouthMask.oneMinus())
+    const ivoryMask = smoothstep(0.42, 0.68, luma).mul(goldMask.oneMinus())
 
-    const ang = p.x.mul(54.0)
-    const vert = p.y.mul(46.0)
-    const len = p.z.mul(24.0)
-    const primary = len.add(vert.sin().mul(1.7)).add(ang.cos().mul(1.4)).sin()
-      .mul(vert.sub(ang.mul(0.8)).cos())
-    const dendrite = p.z.mul(52.0).sin().mul(p.x.mul(96.0).cos()).mul(p.y.mul(84.0).sin())
-    const field = primary.mul(0.55).add(0.45).add(dendrite.mul(0.26))
-    const rosette = smoothstep(0.56, 0.78, field)
-    const goldSpeck = smoothstep(0.79, 0.93, field)
+    const crispIvory = baseColor.mul(vec3(1.06, 1.02, 0.90))
+    const crispRosette = baseColor.pow(vec3(1.38)).mul(vec3(0.62, 0.60, 0.64))
+    const richGold = baseColor.pow(vec3(0.95, 1.02, 1.24)).mul(vec3(1.18, 1.02, 0.56))
+    const mouthColor = baseColor.mul(vec3(1.12, 0.86, 0.88))
 
-    const creamySkin = baseColor.pow(vec3(1.12)).mul(vec3(1.06, 0.99, 0.84))
-    const darkBlotch = vec3(0.025, 0.024, 0.028)
-    const goldCenter = vec3(0.96, 0.74, 0.18)
-    const spotted = mix(creamySkin, darkBlotch, rosette.mul(smoothstep(0.16, 0.52, luma)).mul(0.86))
-    const skinColor = mix(spotted, goldCenter, goldSpeck.mul(0.55))
+    let color = mix(baseColor, crispIvory, ivoryMask)
+    color = mix(color, crispRosette, darkRosetteMask)
+    color = mix(color, richGold, goldMask)
+    color = mix(color, mouthColor, mouthMask).mul(sun.mul(0.18).add(0.84))
 
-    const mouthColor = baseColor.mul(vec3(1.04, 0.88, 0.86))
-    const irisColor = mix(baseColor, vec3(1.0, 0.82, 0.16), 0.55)
-    let color = mix(baseColor, skinColor, skinMask)
-    color = mix(color, mouthColor, mouthMask)
-    color = mix(color, irisColor, irisMask).mul(sun.mul(0.20).add(0.80))
-
-    node.roughnessNode = mix(float(0.18), float(0.06), irisMask)
-    const wetSheen = vec3(0.68, 0.76, 0.74).mul(rim.pow(2.5)).mul(sun.mul(0.55).add(0.45)).mul(skinMask).mul(0.18)
-    const irisGlow = vec3(0.58, 0.44, 0.06).mul(irisMask).mul(0.55)
+    node.roughnessNode = mix(float(0.22), float(0.05), irisMask)
+    const wetSheen = vec3(0.74, 0.82, 0.84).mul(rim.pow(2.4)).mul(sun.mul(0.55).add(0.45)).mul(mouthMask.oneMinus()).mul(0.18)
+    const irisGlow = vec3(0.72, 0.54, 0.08).mul(irisMask).mul(0.42)
     return { color, emission: emission.add(wetSheen).add(irisGlow) }
   }
 
@@ -274,7 +266,41 @@ export function applyWebGPUSpeciesPolish(
     return { color, emission: emission.add(warmSss).add(wetRim) }
   }
 
-  // Royal Gramma & Six-Line Wrasse: rich velvety bi-color iridescence & sleek wet sheen.
+  if (species === 'royal-gramma') {
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return { color: baseColor, emission: emission.add(vec3(0.86, 0.88, 1.0).mul(sun.mul(0.18).add(rim.pow(3.2).mul(0.22)))) }
+    }
+    // Gramma loreto: preserve luminous royal purple-magenta anterior and warm sunshine-gold
+    // posterior under 16,000K reef light while retaining the mapped ORM eye cornea roughness.
+    const yellowTailMask = smoothstep(0.10, 0.36, baseColor.r.min(baseColor.g).sub(baseColor.b))
+    const purpleFrontMask = smoothstep(0.08, 0.32, baseColor.r.min(baseColor.b).sub(baseColor.g))
+    const magentaFront = baseColor.pow(vec3(1.02, 1.08, 0.98)).mul(vec3(1.12, 0.94, 1.10))
+    const goldBack = baseColor.pow(vec3(0.96, 1.02, 1.18)).mul(vec3(1.16, 1.02, 0.72))
+    let color = mix(baseColor, magentaFront, purpleFrontMask)
+    color = mix(color, goldBack, yellowTailMask)
+    const warmSss = vec3(0.96, 0.72, 0.14).mul(sun.oneMinus().mul(0.18).add(below.mul(0.16))).mul(yellowTailMask)
+    const magentaGlow = vec3(0.76, 0.24, 0.88).mul(rim.pow(2.2).mul(0.16).add(below.mul(0.10))).mul(purpleFrontMask)
+    return { color, emission: emission.add(warmSss).add(magentaGlow) }
+  }
+
+  if (species === 'banggai-cardinalfish') {
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return { color: baseColor, emission: emission.add(vec3(0.88, 0.94, 1.0).mul(sun.mul(0.20).add(rim.pow(3.2).mul(0.24)))) }
+    }
+    // Pterapogon kauderni: crisp jet-black vertical bars, luminous silvery-platinum scales,
+    // and shimmering pearlescent white fin dots while preserving the mapped ORM roughness.
+    const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
+    const silverMask = smoothstep(0.32, 0.68, luma)
+    const darkBarMask = smoothstep(0.24, 0.08, luma)
+    let color = mix(baseColor, baseColor.mul(vec3(0.98, 1.01, 1.06)), silverMask)
+    color = mix(color, baseColor.pow(vec3(1.25)).mul(vec3(0.78, 0.80, 0.84)), darkBarMask)
+    const pearlSheen = vec3(0.78, 0.88, 0.98).mul(rim.pow(2.2).mul(0.20).add(below.mul(0.10))).mul(silverMask)
+    return { color, emission: emission.add(pearlSheen) }
+  }
+
+  // Six-Line Wrasse: rich velvety bi-color iridescence & sleek wet sheen.
   if (isEye) return { color: baseColor, emission }
   const color = baseColor.pow(vec3(1.12)).mul(vec3(1.02, 0.98, 1.04))
   node.roughnessNode = float(isFin ? 0.22 : 0.26)
