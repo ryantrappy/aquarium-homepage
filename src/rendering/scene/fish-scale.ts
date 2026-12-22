@@ -59,8 +59,8 @@ export const SNOWFLAKE_MORAY_HEAD_BONE_BIND_POSITION = Object.freeze({ x: 0, y: 
  */
 export const MODEL_SWIM_AXIS_LENGTH: Readonly<Record<string, number>> = Object.freeze({
   'ocellaris-clownfish': 2, // src/rendering/assets/fish/download_testing_copies/clownfish-copy.glb, z -1 … 1
-  'yellow-tang': 1.985423, // src/rendering/proof/candidate-real-tang.glb, z -0.999266 … 0.986158
-  'blue-tang': 2, // src/rendering/assets/splat-fish/blue-tang.glb, z -1 … 1
+  'yellow-tang': 1.9866028428, // src/rendering/assets/fish/yellow-tang.glb, z -0.9866028428 … 1
+  'blue-tang': 1.9815157056, // src/rendering/assets/fish/blue-tang.glb, z -0.9815157056 … 1
   'royal-gramma': 2, // src/rendering/assets/splat-fish/royal-gramma.glb, z -1 … 1
   'banggai-cardinalfish': 1.999464, // src/rendering/assets/splat-fish/banggai-cardinalfish.glb, z -0.999464 … 1
   'mandarin-dragonet': 2, // src/rendering/assets/splat-fish/mandarin-dragonet.glb, z -1 … 1
@@ -91,8 +91,8 @@ export const SPRITE_PLANE_WIDTH = .95
  */
 export const SPRITE_ARTWORK_LENGTH_FRACTION: Readonly<Record<string, number>> = Object.freeze({
   'ocellaris-clownfish': .975,
-  'yellow-tang': .923333,
-  'blue-tang': .981667,
+  'yellow-tang': .87,
+  'blue-tang': .926667,
   'royal-gramma': .96,
   'banggai-cardinalfish': .92,
   'blue-green-chromis': .96,

@@ -91,9 +91,11 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
     },
     bindPectorals(id: string, model: Object3D, rig: FishTurningRig) {
       if (id === 'flagtail-grouper') return bindGrouperGait(rig)
-      if (id === 'yellow-tang') return bindYellowTangGait(rig)
-      if (id === 'blue-tang' && model.getObjectByName(BLUE_TANG_FIN)) {
-        return bindBlueTangGait(rig)
+      if (id === 'yellow-tang') {
+        return bindYellowTangGait(rig, !model.getObjectByName('Experimental_pectoral_membrane'))
+      }
+      if (id === 'blue-tang') {
+        return bindBlueTangGait(rig, !model.getObjectByName(BLUE_TANG_FIN))
       }
     },
     getBufferSizes: () => lighting?.getBufferSizes(),
