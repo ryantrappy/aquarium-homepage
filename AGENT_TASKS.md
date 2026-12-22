@@ -4,9 +4,9 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-156, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
-Updated: 2026-12-20
+Updated: 2026-12-22
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
 Downstream: Current implementation and review work
 -->
@@ -17,6 +17,12 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Mouse approach — 2026-12-22
+
+AQ-156 gives swimming fish a brief dodge when the mouse approaches through open water in WebGPU. [Mouse input](src/rendering/scene/aquarium.ts) uses the same projected bodies as the labels. [The response](src/rendering/scene/mouse-avoidance.ts) lasts up to 0.48 seconds and allows another stroke after 1.25 seconds of continued pursuit. [Swimming](src/rendering/scene/motion.ts) retains the planned route and normal clearance checks. Aiming at a fish or its label releases the extra steering. Touch, inspection and WebGL keep their previous behavior.
+
+Root compared matched Max WebGPU runs at 1440 × 900 and 2×. The blue tang dipped 12.46 CSS pixels below its unchased path after one second. Body, caption and keyboard activation selected the expected services. Pause and resume passed, as did all 1,374 tests with two workers, typecheck and the production build.
 
 ## WebGPU reef shadows — 2026-12-20
 

@@ -1379,18 +1379,81 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(key.shadow.radius).toBe(15)
     expect(key.shadow.blurSamples).toBe(12)
   })
-  it('keeps the WebGPU shadow map live through overload and recovery without extra scene draws', async () => {
-    vi.stubGlobal('devicePixelRatio', 2)
+  async function startWebGPU(services: ServiceConfig[]) {
+    anchors(services)
     const renderer = Object.assign(new THREE.WebGLRenderer({}), { getMaxAnisotropy: () => 1 })
     const render = vi.fn((scene: THREE.Scene, camera: THREE.Camera, _time: number, _raymarch: boolean) =>
       renderer.render(scene, camera))
     const gpu = {
       renderer, environment: () => undefined, prepare: vi.fn(), capture: vi.fn(), particles: vi.fn(),
-      getBufferSizes: vi.fn(), setFishShadows: vi.fn(), dispose: vi.fn(), render,
+      prepareFish: vi.fn(), bindPectorals: vi.fn(), getBufferSizes: vi.fn(), setFishShadows: vi.fn(), dispose: vi.fn(), render,
     } as unknown as ReefWebGPU
-    controller = createAquarium(host.querySelector('canvas')!, overlay, [], false, status,
+    controller = createAquarium(host.querySelector('canvas')!, overlay, services, false, status,
       undefined, undefined, undefined, true, gpu)
     await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith('ready'))
+    return { renderer, render }
+  }
+
+  it.each(['webgpu', 'webgl'])('only reacts to a free mouse approaching a fish on WebGPU (%s)', async renderer => {
+    const media = { matches: false }
+    vi.stubGlobal('matchMedia', () => media)
+    const layout = vi.spyOn(labelLayout, 'resolveLabelDeconflicts')
+    const services = [service('mouse-tang', 'blue-tang')]
+    if (renderer === 'webgpu') await startWebGPU(services)
+    else await start(services)
+    const tick = state.renderer!.loop!
+    // Stage the fish in front of the fixture reef before testing pointer input.
+    Object.assign(state.created[0].position, { x: 0, y: 1, z: 2 })
+    controller.update(services, true)
+    controller.update(services, false)
+    tick(0)
+    let now = 0
+    expect(overlay.querySelector('a')?.dataset.occluded).toBe('false')
+    const dodge = () => {
+      tick(now += 20)
+      return vi.mocked(stepSwimmingSchool).mock.lastCall?.[4]?.mouseDodges?.get('mouse-tang')
+    }
+    function approach(pointerType: string, buttons = 0) {
+      const body = layout.mock.lastCall![0][0].body
+      for (const gap of [120, 50]) {
+        host.dispatchEvent(new PointerEvent('pointermove', {
+          pointerType, buttons, clientX: body.x + body.width / 2, clientY: body.y - gap,
+        }))
+      }
+    }
+    approach('touch')
+    expect(dodge()).toBeUndefined()
+    approach('mouse', 1)
+    expect(dodge()).toBeUndefined()
+    approach('mouse')
+    if (renderer === 'webgl') {
+      expect(dodge()).toBeUndefined()
+      return
+    }
+    expect(dodge()?.y).toBeCloseTo(-1)
+    overlay.querySelector('.fish-name')!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))
+    expect(dodge()).toBeUndefined()
+    approach('mouse')
+    media.matches = true
+    expect(dodge()).toBeUndefined()
+    approach('mouse')
+    media.matches = false
+    expect(dodge()).toBeUndefined()
+    approach('mouse')
+    host.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
+    expect(dodge()).toBeUndefined()
+    approach('mouse')
+    expect(dodge()).toBeDefined()
+    controller.update(services, true)
+    approach('mouse')
+    controller.update(services, false)
+    tick(now += 20)
+    expect(dodge()).toBeUndefined()
+  })
+
+  it('keeps the WebGPU shadow map live through overload and recovery without extra scene draws', async () => {
+    vi.stubGlobal('devicePixelRatio', 2)
+    const { renderer, render } = await startWebGPU([])
     const key = state.renderer!.scene!.children.find((o): o is THREE.DirectionalLight =>
       o instanceof THREE.DirectionalLight && o.castShadow)!
     expect(key.shadow.autoUpdate).toBe(false)

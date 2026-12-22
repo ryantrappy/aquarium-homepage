@@ -13,6 +13,7 @@ import { findMeshRoute, type CapsuleClearanceQuery, type MeshNavigationBudget } 
 import { advanceFishBehavior, dispatchBehaviorEvent, getNavigationRequest } from '../../simulation/behavior-runtime'
 import type { FishExtensionConfig } from '../../simulation/fish-extensions'
 import { overviewHalfWidthAtDepth } from './camera-zoom'
+import { advanceMouseDodges } from './mouse-avoidance'
 
 const habitat: WaterHabitat = { bounds: { min: { x: -5, y: -2.4, z: -3 }, max: { x: 5, y: 2.8, z: 2.8 } }, obstacles: [{ id: 'real-reef-envelope', bounds: { min: { x: -1.2, y: -2.8, z: -.8 }, max: { x: 1.2, y: .1, z: .8 } } }], anchors: [] }
 const meshWater = { min: { x: -1, y: -1, z: -1 }, max: { x: 1, y: 1, z: 1 } }
@@ -1602,6 +1603,61 @@ describe('natural large-fish pacing and lateral pass avoidance', () => {
     // Without large-fish avoidance, head-on paths at identical y/z pass directly through dist = 0.
     expect(minCenterDist).toBeGreaterThan(0.35)
     expect(Math.abs(sailfin.position.z - blue.position.z)).toBeGreaterThan(0.15)
+  })
+})
+
+describe('gentle mouse avoidance', () => {
+  function swim(x: number, y: number, blockedBelow = -1) {
+    const water = meshHabitat((_start, end) => ({
+      status: end.y < blockedBelow ? 'blocked' : 'clear', work: { nodeVisits: 0, triangleTests: 0 },
+    }))
+    water.bounds = habitat.bounds
+    const fish = createSwimmingFish('tang', 'blue-tang', { x: -2, y: 0, z: 0 }, .5,
+      undefined, { collisionRadiusM: .04, initialYaw: Math.PI / 2 })
+    fish.behavior = { ...fish.behavior, state: 'swim', stateDurationSeconds: 100, targetAnchor: undefined }
+    fish.behavior.variation.cruiseSpeedTankWidthsPerSecond = .08
+    fish.routeGeneration = fish.behavior.navigationGeneration
+    fish.speed = .8
+    fish.route = [fish.position, { x: 2, y: 0, z: 0 }]
+    const mouseDodges = new Map([['tang', { x, y, strength: 1, age: 0 }]])
+    const advance = (steps: number) => {
+      for (let i = 0; i < steps; i++) {
+        stepSwimmingSchool([fish], water, 1 / 60, false, { mouseDodges })
+        advanceMouseDodges(mouseDodges, 1 / 60)
+      }
+    }
+    return { fish, advance }
+  }
+
+  it('ducks away from above and levels out on the same route without a click startle', () => {
+    const { fish, advance } = swim(0, -1)
+    const route = fish.route
+    advance(26)
+    expect(fish.position.y).toBeLessThan(-.025)
+    expect(fish.position.y).toBeGreaterThan(-.1)
+    expect(fish.pitch).toBeGreaterThan(.1)
+    advance(64)
+    expect(Math.abs(fish.pitch)).toBeLessThan(.05)
+    expect(fish.speed).toBeCloseTo(.8, 1)
+    expect(fish.route).toBe(route)
+    expect(fish.startleSeconds).toBe(0)
+  })
+
+  it('quickens when followed and brakes when approached from ahead, without reversing', () => {
+    const behind = swim(1, 0), ahead = swim(-1, 0)
+    behind.advance(20)
+    ahead.advance(20)
+    expect(behind.fish.speed).toBeGreaterThan(.9)
+    expect(behind.fish.speed).toBeLessThan(1.1)
+    expect(ahead.fish.speed).toBeLessThan(.8)
+    expect(ahead.fish.position.x).toBeGreaterThan(-2)
+  })
+
+  it('still rejects dodge segments that would cross the reef', () => {
+    const { fish, advance } = swim(0, -1, 0)
+    advance(30)
+    expect(fish.position.y).toBeGreaterThanOrEqual(0)
+    expect(fish.position.x).toBeGreaterThan(-2)
   })
 })
 

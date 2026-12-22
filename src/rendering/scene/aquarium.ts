@@ -77,6 +77,7 @@ import { WaterRadianceProbeManager } from './water-radiance-probe'
 import { collectHudObstacleRects, estimateCaptionRect, resolveLabelDeconflicts, type LabelRect } from './fish-label-layout'
 import { ENVIRONMENT_MAP_INTENSITY, applyEnvironmentMapIntensity, createAquariumEnvironmentMap } from './environment-map'
 import { meshQueryForSpecies, movementSafety, createSwimmingFish, seedForId, startleFish, stepSwimmingSchool, type SwimmingFish, type WaterHabitat } from './motion'
+import { advanceMouseDodges, mouseApproach, type MouseDodge, type MousePoint } from './mouse-avoidance'
 import { measureRockPerches, createReefMeshNavigation, createRockFallbackObstacles, createMountedCoralFallbackObstacles, createSurfaceCoralObstacles, MESH_NAVIGATION_COLLISION_RADIUS_M, type ReefMeshIslandInput } from './reef-mesh-navigation'
 import { applyFishTurningRigOverlay, bindFishTurningRig, stepFishTurnKinematics, evaluateSpriteTurnScaleX, type FishTurningRig } from './fish-turning'
 import { SPRITE_PLANE_WIDTH, fishBodyRadiusM, fishClearanceRadius, fishModelScale, fishRenderLength, fishSpriteScale } from './fish-scale'
@@ -1980,12 +1981,20 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     hudObserver.observe(overlay.parentElement, { childList: true })
     if (scopeEl !== overlay.parentElement) hudObserver.observe(scopeEl, { childList: true })
   }
+  // Keep the last rendered silhouettes for mouse approaches between frames.
+  const bodies = new Map<Inhabitant, LabelRect>()
+  const mouseDodges = new Map<string, MouseDodge>()
+  let lastMouse: MousePoint | undefined
+  function resetMouse() {
+    lastMouse = undefined
+    mouseDodges.clear()
+  }
   function positionLabels(force = false) {
     // Read all DOM metrics (caption sizes + HUD chrome bounds) BEFORE any style writes
     // to avoid forced synchronous layout reflow every animation frame (AQ-118).
     camera.updateMatrixWorld(true)
     if (force || uiObstaclesDirty) refreshUiObstacles()
-    const bodies = new Map<Inhabitant, LabelRect>()
+    bodies.clear()
     for (const item of [...fish, ...schoolmates]) {
       if (isInvertebrateSpecies(item.service.fishId) && !item.fallback) {
         const linkPt = fishLinkPoint(item)
@@ -2103,6 +2112,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const frameStartMs = devPerf ? performance.now() : 0
     const habitatStopped = paused || document.hidden
     const reducedMotion = Boolean(reducedMotionQuery?.matches)
+    if (habitatStopped || reducedMotion || focusedServiceId) resetMouse()
     if (lookDevConfig) applyLookDevPresentation()
     // Camera zoom (AQ-62 AC #1/#5): damp toward the desired state while the
     // scene is running; snap instantly on reduced motion or while paused /
@@ -2218,7 +2228,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const controlledByFeeding = feedingActive && !controlledByPredation && !focusStoppedFlags[index] && item.motion.startleSeconds <= 0 && feeding.isFishFeeding(item.service.id)
         return paused || document.hidden || (!lookDevConfig && reducedMotion) || focusStoppedFlags[index]! || controlledByPredation || controlledByFeeding
       })
-      stepSwimmingSchool(swimmers.map(item => item.motion), habitat, SIMULATION_STEP_SECONDS, stoppedFlags, { reducedMotion })
+      stepSwimmingSchool(swimmers.map(item => item.motion), habitat, SIMULATION_STEP_SECONDS, stoppedFlags, { reducedMotion, mouseDodges })
+      if (mouseDodges.size) advanceMouseDodges(mouseDodges, SIMULATION_STEP_SECONDS)
       const tankWidthM = Math.max(1, habitat.bounds.max.x - habitat.bounds.min.x)
       const feedingStep = feedingActive
         ? feeding.step(
@@ -2624,6 +2635,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   }
   function syncLoop() {
     if (disposed || failed) return
+    resetMouse()
     suspendFrameClock(clock)
     if (lookDevConfig) {
       renderer.setAnimationLoop(document.hidden || lookDevContextLost ? null : tick)
@@ -2740,7 +2752,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let zoomDragDistancePx = 0
   let zoomPinchDistance: number | undefined
   let zoomPinchMidpoint: { x: number; y: number } | undefined
-  function zoomNdc(clientX: number, clientY: number) {
+  function canvasFractions(clientX: number, clientY: number) {
     const box = canvas.getBoundingClientRect()
     // A degenerate rect (zero size) falls back to the scene's known size so
     // cursor math never divides by zero.
@@ -2752,15 +2764,21 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     // zooms about the screen centre instead of producing NaN targets.
     const x = Number.isFinite(clientX) ? clientX : left + w / 2
     const y = Number.isFinite(clientY) ? clientY : top + h / 2
-    return { x: ((x - left) / w) * 2 - 1, y: 1 - ((y - top) / h) * 2 }
+    return { x: (x - left) / w, y: (y - top) / h }
+  }
+  function zoomNdc(clientX: number, clientY: number) {
+    const point = canvasFractions(clientX, clientY)
+    return { x: point.x * 2 - 1, y: 1 - point.y * 2 }
   }
   zoomHost.addEventListener('wheel', event => {
+    resetMouse()
     event.preventDefault()
     const ndc = zoomNdc(event.clientX, event.clientY)
     const nextDistance = cameraZoomDesired.distance * Math.exp(event.deltaY * 0.0012)
     setCameraZoomDesired(zoomToCursor(cameraZoomDesired, camera.aspect, camera.fov, ndc.x, ndc.y, nextDistance))
   }, { passive: false, signal: abort.signal })
   zoomHost.addEventListener('pointerdown', event => {
+    resetMouse()
     if (event.target instanceof Element && event.target.closest('a')) return
     if (zoomPointers.size === 0) { zoomDragged = false; zoomDragDistancePx = 0 }
     zoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -2770,6 +2788,34 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       zoomPinchMidpoint = { x: (first!.x + second!.x) / 2, y: (first!.y + second!.y) / 2 }
     }
   }, { signal: abort.signal })
+  if (gpu && !lookDevConfig) {
+    zoomHost.addEventListener('pointerleave', resetMouse, { signal: abort.signal })
+    zoomHost.addEventListener('pointercancel', resetMouse, { signal: abort.signal })
+    window.addEventListener('blur', resetMouse, { signal: abort.signal })
+    zoomHost.addEventListener('pointermove', event => {
+      // Only open water starts an approach. Entering a link or its caption
+      // releases the steering immediately, before the native click.
+      if (!loaded || paused || document.hidden || reducedMotionQuery?.matches || focusedServiceId
+        || event.pointerType !== 'mouse' || event.buttons || zoomPointers.size
+        || (event.target !== zoomHost && event.target !== canvas)) {
+        resetMouse()
+        return
+      }
+      const cursor = canvasFractions(event.clientX, event.clientY)
+      const point = { x: cursor.x * width, y: cursor.y * height, time: event.timeStamp }
+      const from = lastMouse
+      if (from && Math.hypot(point.x - from.x, point.y - from.y) < 3) return
+      lastMouse = point
+      if (!from) return
+      for (const [item, body] of bodies) {
+        const { id, fishId } = item.service
+        if (mouseDodges.has(id) || (!item.visible && !item.schoolmate)
+          || isInvertebrateSpecies(fishId) || fishId === SNOWFLAKE_MORAY_EEL_ID) continue
+        const dodge = mouseApproach(from, point, body)
+        if (dodge) mouseDodges.set(id, dodge)
+      }
+    }, { signal: abort.signal })
+  }
   zoomHost.addEventListener('pointermove', event => {
     const previous = zoomPointers.get(event.pointerId)
     if (!previous) return
@@ -3236,6 +3282,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       return feeding.getActiveFoodCount()
     },
     dispose() {
+      bodies.clear()
+      resetMouse()
       if (disposed) return; disposed = true; abort.abort(); observer.disconnect(); hudObserver?.disconnect(); if (hudRepositionFrame && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(hudRepositionFrame); hudRepositionFrame = 0 }; renderer.setAnimationLoop(null); lazyQueue = []
       rejectLookDevWaiters(new Error('Aquarium was disposed before look-dev capture readiness.'))
       rockDetailMap?.dispose()

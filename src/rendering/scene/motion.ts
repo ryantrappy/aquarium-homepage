@@ -9,6 +9,7 @@ import { createFishExtensionRuntime, EMPTY_FISH_EXTENSIONS, type FishExtensionCo
 import { findWaterRoute, isWaterSegmentSafe, isWithinDepthAwareWaterBounds, orderHabitatAnchorsForRequest, resolveHabitatRoute, type AxisAlignedBox, type HabitatAnchorLocation, type MaxAbsXAtDepth, type SolidObstacleVolume, type Vec3 } from '../../simulation/habitat-navigation'
 import { findMeshRoute, type CapsuleClearanceQuery, type MeshNavigationBudget, type MeshNavigationWorkBudget, type MeshNavigationWorkReport } from '../../simulation/mesh-navigation'
 import { simulationSubsteps } from './clock'
+import type { MouseDodge } from './mouse-avoidance'
 import { fishBodyRadiusM, fishRenderLength, ANCHOR_APPROACH_MARGIN_M } from './fish-scale'
 import { evaluateTieredVerticalDepthRange } from './fish-spawn'
 import {
@@ -1155,6 +1156,7 @@ export type SchoolStepOptions = {
   /** Pause/reduced-motion freeze the steering nudge (the FSM route still advances, as in stepSwimmingFish). */
   paused?: boolean
   reducedMotion?: boolean
+  mouseDodges?: ReadonlyMap<string, MouseDodge>
 }
 
 /**
@@ -1259,7 +1261,8 @@ export function stepSwimmingSchool(
             }
           : undefined
       const substepStart = { ...fish.position }
-      integrateSwimmingFish(fish, habitat, dt, schooling)
+      const dodge = options.paused || options.reducedMotion ? undefined : options.mouseDodges?.get(fish.id)
+      integrateSwimmingFish(fish, habitat, dt, schooling, dodge)
       // AQ-84: only separation still moves the body directly, as a small
       // bounded nudge while fish overlap; regular cohesion/alignment never
       // translate the fish. Verify both the incremental nudge and the combined
@@ -1315,7 +1318,7 @@ export function disturbSchool(fishes: readonly SwimmingFish[], speciesId: string
     fish.behavior = dispatchBehaviorEvent(fish.behavior, { type: 'group-disturbance', instanceIds, trigger })
   }
 }
-function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: number, schooling?: SchoolingHeadingInfluence) {
+function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: number, schooling?: SchoolingHeadingInfluence, mouse?: MouseDodge) {
   // Configured mesh mode is fail-closed. Invalidate stale routes before they
   // can trigger arrival or movement through a legacy AABB fallback.
   if (habitat.meshNavigation !== undefined && !validMeshNavigation(fish, habitat)) {
@@ -1544,6 +1547,17 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
       heading = fish.yaw
     }
   }
+  // Bend the existing swim path, leaving route, acceleration and clearance
+  // checks in charge. A broadside fish can duck past a head-on approach
+  // without having to reverse, or pick up the pace if chased from behind.
+  const dodge = mouse?.strength && !anchorDocking && !urgentTransition && fish.startleSeconds <= 0
+    && !isInvertebrateSpecies(fish.speciesId) ? mouse : undefined
+  let pitchOffset = 0
+  if (dodge) {
+    heading += .42 * dodge.strength * dodge.x * Math.cos(heading)
+    const awayY = Math.abs(dodge.y) < .2 ? (fish.position.y > 0 ? -.7 : .7) : dodge.y
+    pitchOffset = -.38 * dodge.strength * awayY
+  }
   let delta = Math.atan2(Math.sin(heading - fish.yaw), Math.cos(heading - fish.yaw))
   // Near the ±π branch cut, continue turning in the active angular-velocity
   // direction instead of braking and reversing across 180°.
@@ -1599,7 +1613,7 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
       pitchCap = detourCap
     }
   }
-  const desiredPitch = clamp(rawDesiredPitch, -pitchCap, pitchCap)
+  const desiredPitch = clamp(rawDesiredPitch + pitchOffset, -pitchCap, pitchCap)
   if (habitat.meshNavigation !== undefined) {
     // A hovering grouper eases back onto the reef slope. A distant waypoint
     // below it should not nose the whole body down at full pursuit speed.
@@ -1637,6 +1651,10 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
   const effectiveCruise = schoolCruise !== undefined && Number.isFinite(schoolCruise)
     ? cruise * 0.75 + Math.min(Math.max(0, schoolCruise), cruise * 1.2) * 0.25
     : cruise
+  if (dodge) {
+    const behind = dodge.x * Math.sin(fish.yaw)
+    multiplier *= 1 + dodge.strength * (.1 + .32 * behind)
+  }
   const effort = fish.startleSeconds > 0 ? 2.8 : multiplier
   const turnSpeedFactor = evaluateTurnSpeedFactor(
     delta,
