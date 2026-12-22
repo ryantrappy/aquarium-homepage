@@ -9,8 +9,10 @@ import type { AxisAlignedBox, Vec3 } from '../../simulation/habitat-navigation'
 import { fishRenderLength } from './fish-scale'
 import { GROUPER_STRIKE_TIMING } from './grouper-strike-clip'
 
-export const INITIAL_HUNT_COOLDOWN_S = 4.5
-export const BETWEEN_HUNTS_COOLDOWN_S = 11.0
+export const HUNT_CHECK_INTERVAL_S = 45
+export const HUNT_TRIGGER_CHANCE = 0.5
+export const INITIAL_HUNT_COOLDOWN_S = HUNT_CHECK_INTERVAL_S
+export const BETWEEN_HUNTS_COOLDOWN_S = HUNT_CHECK_INTERVAL_S
 export const MAX_STALK_SECONDS = 9
 
 export type PredationActor = Readonly<{
@@ -59,6 +61,11 @@ type ActiveHunt = Strike | {
   elapsed: number
   velocity: number
 }
+
+export type PredationControllerOptions = Readonly<{
+  /** Uniform random source in `[0, 1)`; defaults to `Math.random`. */
+  random?: () => number
+}>
 
 export type PredationController = Readonly<{
   setEnabled(enabled: boolean, callbacks?: PredationCallbacks): void
@@ -228,7 +235,8 @@ function preyPose(hunt: Strike, predator: PredationPoseOverride, t: number): Pre
   }
 }
 
-export function createPredationController(): PredationController {
+export function createPredationController(options?: PredationControllerOptions): PredationController {
+  const random = options?.random ?? Math.random
   let enabled = false
   let cooldownRemaining = INITIAL_HUNT_COOLDOWN_S
   let activeHunt: ActiveHunt | undefined
@@ -305,7 +313,7 @@ export function createPredationController(): PredationController {
 
       const byId = new Map(actors.map(actor => [actor.service.id, actor]))
 
-      // Start a new hunt when cooldown expires.
+      // Check for a new hunt once each cooldown interval elapses.
       if (!activeHunt) {
         const predators = actors.filter(actor => isPredatorSpecies(actor.service.fishId))
         const preyCandidates = actors.filter(
@@ -315,7 +323,7 @@ export function createPredationController(): PredationController {
           return { overrides, phase: 'cooldown' }
         }
         cooldownRemaining = Math.max(0, cooldownRemaining - dtSeconds)
-        if (cooldownRemaining > 0) {
+        if (cooldownRemaining > 1e-9) {
           return { overrides, phase: 'cooldown' }
         }
         let bestPair: { predator: PredationActor; prey: PredationActor; dist: number } | undefined
@@ -328,6 +336,10 @@ export function createPredationController(): PredationController {
           }
         }
         if (!bestPair) return { overrides, phase: 'cooldown' }
+        if (!(random() < HUNT_TRIGGER_CHANCE)) {
+          cooldownRemaining = HUNT_CHECK_INTERVAL_S
+          return { overrides, phase: 'cooldown' }
+        }
         activeHunt = {
           phase: 'stalk',
           predatorId: bestPair.predator.service.id,
@@ -346,7 +358,7 @@ export function createPredationController(): PredationController {
       const prey = swallowedPrey ?? byId.get(activeHunt.preyId)
       if (!predator || !prey || (!swallowedPrey && eatenRecords.has(activeHunt.preyId))) {
         cancelHunt(callbacks)
-        cooldownRemaining = BETWEEN_HUNTS_COOLDOWN_S * 0.5
+        cooldownRemaining = BETWEEN_HUNTS_COOLDOWN_S
         return { overrides, phase: 'cooldown' }
       }
 
@@ -360,7 +372,7 @@ export function createPredationController(): PredationController {
         activeHunt.elapsed += dtSeconds
         if (!clear(next.position) || activeHunt.elapsed > MAX_STALK_SECONDS) {
           cancelHunt(callbacks)
-          cooldownRemaining = INITIAL_HUNT_COOLDOWN_S
+          cooldownRemaining = BETWEEN_HUNTS_COOLDOWN_S
           return { overrides, phase: 'cooldown' }
         }
         overrides.set(id, next)
