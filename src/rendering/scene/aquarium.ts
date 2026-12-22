@@ -123,7 +123,7 @@ import {
 } from './lookdev'
 
 const modelUrls: Record<string, string> = {
-  'ocellaris-clownfish': new URL('../assets/fish/download_testing_copies/clownfish-copy.glb', import.meta.url).href,
+  'ocellaris-clownfish': new URL('../assets/fish/ocellaris-clownfish.glb', import.meta.url).href,
   // Restored 2026-11-09 (Ryan's sailfin decision): the yellow tang goes back
   // to the licensed proof candidate (JayNmeGaming, CC BY 4.0 — see
   // src/rendering/proof/ASSET_NOTICES.md). The sailfin copy that stood in
@@ -651,8 +651,18 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let coralElapsedSec = 0
   const reducedMotionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
   let disposed = false, failed = false, loaded = false, paused = initialPaused, services = initialServices, fish: Inhabitant[] = []
-  // Preserve the AQ-151 mesh and measured swim axis on the WebGL fallback.
-  const legacyGrouper = (id: string) => !gpu && id === FLAGTAIL_GROUPER_ID
+  // Preserve prior WebGL fallback meshes and measured swim axes when WebGPU is unavailable.
+  const webglFallbackModels: Record<string, { url: string; swimAxisLength: number }> = {
+    'ocellaris-clownfish': {
+      url: new URL('../assets/fish/download_testing_copies/clownfish-copy.glb', import.meta.url).href,
+      swimAxisLength: 2,
+    },
+    [FLAGTAIL_GROUPER_ID]: {
+      url: new URL('../assets/fish/flagtail-grouper-webgl.glb', import.meta.url).href,
+      swimAxisLength: 1.991844,
+    },
+  }
+  const webglFallbackFor = (id: string) => (!gpu ? webglFallbackModels[id] : undefined)
   const predation = createPredationController()
   const feeding = createFeedingController()
   const feedingVisuals = createFeedingVisuals()
@@ -1599,7 +1609,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   function bindGlbToInhabitant(item: Inhabitant, base: GLTF) {
     const model = clone(base.scene)
     const { fishId } = item.service
-    model.scale.setScalar(legacyGrouper(fishId) ? fishRenderLength(fishId) / 1.991844 : fishModelScale(fishId))
+    const fallbackModel = webglFallbackFor(fishId)
+    model.scale.setScalar(fallbackModel ? fishRenderLength(fishId) / fallbackModel.swimAxisLength : fishModelScale(fishId))
     applyEnvironmentMapIntensity(model, envIntensity.fish, environmentMap?.texture)
     // Only service fish get a serviceId on their meshes (AQ-41 AC #4 / AQ-13):
     // schoolmates must never be pickable, so their meshes stay anonymous.
@@ -2892,9 +2903,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const lookDevKey = `fish:${id}`
     beginLookDevAsset(lookDevKey)
     try {
-      const url = legacyGrouper(id)
-        ? new URL('../assets/fish/flagtail-grouper-webgl.glb', import.meta.url).href
-        : modelUrls[id]
+      const url = webglFallbackFor(id)?.url ?? modelUrls[id]
       const model = await loader.loadAsync(url)
       if (disposed || failed) { disposeTree(model.scene, environmentMap?.texture); finishLookDevAsset(lookDevKey); return undefined }
       gpu?.prepareFish(id, model.scene)

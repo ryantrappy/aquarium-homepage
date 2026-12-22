@@ -8,6 +8,7 @@ import {
 import { float, mix, positionGeometry, smoothstep, vec3 } from 'three/tsl'
 
 export const POLISHED_FISH_SPECIES = new Set<string>([
+  'ocellaris-clownfish',
   'yellow-tang',
   'blue-tang',
   'snowflake-moray-eel',
@@ -21,6 +22,7 @@ export const POLISHED_FISH_SPECIES = new Set<string>([
 ])
 
 export type PolishedFishSpeciesId =
+  | 'ocellaris-clownfish'
   | 'yellow-tang'
   | 'blue-tang'
   | 'snowflake-moray-eel'
@@ -94,6 +96,30 @@ export function applyWebGPUSpeciesPolish(
   const sun = smoothstep(-0.25, 0.65, up)
   const below = up.negate().max(0)
   const p = positionGeometry
+
+  if (species === 'ocellaris-clownfish') {
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return {
+        color: baseColor,
+        emission: emission.add(vec3(0.96, 0.80, 0.36).mul(sun.mul(0.22).add(rim.pow(3.2).mul(0.26)))),
+      }
+    }
+    // Amphiprion ocellaris: preserve vivid tangerine-orange flanks against 16,000K reef LEDs,
+    // keep the three snow-white bars crisp pearl-white, and retain mapped cornea gloss from ORM.
+    const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
+    const sat = baseColor.r.max(baseColor.g).max(baseColor.b).sub(baseColor.r.min(baseColor.g).min(baseColor.b))
+    const whiteBarMask = smoothstep(0.56, 0.82, luma).mul(smoothstep(0.24, 0.08, sat))
+    const orangeMask = smoothstep(0.14, 0.38, baseColor.r.sub(baseColor.b)).mul(whiteBarMask.oneMinus())
+    const tangerine = baseColor.pow(vec3(0.96, 1.03, 1.18)).mul(vec3(1.18, 0.98, 0.78))
+    const pearlBar = baseColor.mul(vec3(0.96, 0.99, 1.03))
+    let color = mix(baseColor, tangerine, orangeMask)
+    color = mix(color, pearlBar, whiteBarMask)
+    const warmSss = vec3(0.95, 0.34, 0.06).mul(sun.oneMinus().mul(0.22).add(below.mul(0.18))).mul(orangeMask)
+    const barBounce = vec3(0.56, 0.72, 0.84).mul(below.mul(0.16)).mul(whiteBarMask)
+    const wetRim = vec3(0.78, 0.84, 0.90).mul(rim.pow(2.8)).mul(isFin ? 0.14 : 0.07)
+    return { color, emission: emission.add(warmSss).add(barBounce).add(wetRim) }
+  }
 
   if (species === 'yellow-tang') {
     if (isEye) {

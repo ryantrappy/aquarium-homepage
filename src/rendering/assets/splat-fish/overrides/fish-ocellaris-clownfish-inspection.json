@@ -8,16 +8,16 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.398748,
-        0.999194,
-        2
+        0.68308,
+        1.0831,
+        2.0
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "173d767ebdd241b6983c05b0e527af1176fe2f3c5cdccabfcb0af164ec791ef3",
-        "recipe": "blender --background --python src/rendering/modeling/build_starter_fish_overrides.py",
-        "attribution": "Original photorealistic 3D rigged and animated fish asset (Amphiprion ocellaris (Ocellaris Clownfish)) reconstructed from project-original public/fish/ocellaris-clownfish.webp with embedded PBR textures."
+        "sourceSha256": "7c55b878c6b8c4dfb598376b09f5eb6a9b8b4306566438f673efa0f0ba835ff8",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_ocellaris_clownfish.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Ocellaris clownfish (Amphiprion ocellaris) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-70.9 studio profile."
       }
     }
   },
@@ -41,31 +41,31 @@
   },
   "boundsM": {
     "min": [
-      -0.199374,
-      -0.499597,
-      -1
+      -0.34154,
+      -0.519141,
+      -1.0
     ],
     "max": [
-      0.199374,
-      0.499597,
-      1
+      0.34154,
+      0.563959,
+      1.0
     ]
   },
   "primitives": [
     {
       "id": "ocellaris_clownfish_body",
       "role": "fish",
-      "vertexCount": 6296,
+      "vertexCount": 4414,
       "boundsM": {
         "min": [
-          -0.199374,
-          -0.499597,
-          -1
+          -0.34154,
+          -0.519141,
+          -1.0
         ],
         "max": [
-          0.199374,
-          0.499597,
-          1
+          0.34154,
+          0.563959,
+          1.0
         ]
       },
       "material": {
@@ -78,10 +78,10 @@
   "sockets": [],
   "collisionParts": [],
   "silhouetteReference": {
-    "source": "FishBase Amphiprion ocellaris & project-original public/fish/ocellaris-clownfish.webp silhouette",
-    "sourceUrl": "https://www.fishbase.se/summary/Amphiprion-ocellaris",
-    "referenceHeightToLength": 0.4996,
-    "measuredHeightToLength": 0.499597,
-    "relativeDeviationPct": 0
+    "source": "AQ-70.9 original studio profile, including extended fins",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq70-9/originals/ocellaris-clownfish.png",
+    "referenceHeightToLength": 0.54155,
+    "measuredHeightToLength": 0.54155,
+    "relativeDeviationPct": 0.0
   }
 }

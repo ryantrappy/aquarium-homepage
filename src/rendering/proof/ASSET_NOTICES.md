@@ -313,3 +313,14 @@ The default islands and their rubble use a local texture derived from Rob Tuytel
 ## Sand substrate photogrammetry — AQ-70.12
 
 The legacy development view uses color, OpenGL normal and roughness derivatives of Ground052 from ambientCG under CC0 1.0 Universal. The maps were reduced to 512 × 512 and graded for submerged sand. [Source files, license and hashes](../assets/substrate/README.md).
+
+## Photorealistic Ocellaris clownfish — AQ-70.9
+
+- **Species**: *Amphiprion ocellaris* (Ocellaris clownfish), 3.0 in render target.
+- **License**: Project-original `$0` artwork and Blender 5.2.3 LTS sculpted model (replaces the `CC BY-NC 4.0` `clownfish-copy.glb` runtime mapping on WebGPU while retaining `clownfish-copy.glb` strictly for unchanged WebGL fallback compatibility).
+- **Sources & exports**:
+  - Original studio profile: `docs/asset-evidence/aq70-9/originals/ocellaris-clownfish.png` (`1206 × 804`, SHA-256 `5a52dd2c8351c26b7a9ef52feba928168c3932e5cfcaad3461531884a9586660`)
+  - Builder script: `src/rendering/modeling/build_fish_ocellaris_clownfish.py`
+  - Packed uncompressed Blender source: `src/rendering/assets/splat-fish/blend/ocellaris-clownfish.blend`
+  - Canonical runtime & override GLB: `src/rendering/assets/fish/ocellaris-clownfish.glb` & `src/rendering/assets/splat-fish/overrides/ocellaris-clownfish.glb` (`8,696` triangles, `692,212` bytes, 11-bone skeleton, shared-buffer 2-primitive body + `BLEND` pectoral fins)
+  - Picker thumbnail: `public/fish/ocellaris-clownfish.webp` (`600 × 400`, `23,226` bytes)
