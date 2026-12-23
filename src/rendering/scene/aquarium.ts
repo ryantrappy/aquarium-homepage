@@ -1533,7 +1533,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         habitat.meshNavigation = result.meshNavigation
         readyMeshIslandIds = new Set(result.diagnostics.islands.map(island => island.islandId))
         if (isReefFresh && result.meshNavigation.queryCapsule) {
-          habitat.anchors.push(...createReefFreshHabitatAnchors(meshIslands, habitat.bounds, habitat.maxAbsXAtDepth, result.meshNavigation.queryCapsule, width < 600))
+          habitat.anchors.push(...createReefFreshHabitatAnchors(
+            meshIslands,
+            habitat.bounds,
+            habitat.maxAbsXAtDepth,
+            result.meshNavigation.queryCapsule,
+            width < 600,
+            result.meshNavigation.queryCapsuleForSpecies,
+          ))
         } else if (kit && result.meshNavigation.queryCapsule) {
           habitat.anchors.push(...createNsaHabitatAnchors(meshIslands, habitat.bounds, habitat.maxAbsXAtDepth, result.meshNavigation.queryCapsule))
         } else if (result.meshNavigation.queryCapsule) {

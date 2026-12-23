@@ -3,10 +3,12 @@ import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
+  BRANCHING_SPS_SHELTER_SPECIES,
   createMountedCoralFallbackObstacles,
   createRockFallbackObstacles,
   createSurfaceCoralObstacles,
   createReefMeshNavigation,
+  isBranchingSpsCoralAsset,
   MESH_NAVIGATION_COLLISION_RADIUS_M,
   MESH_NAVIGATION_MOVEMENT_BUDGET,
   segmentIntersectsInflatedBox,
@@ -284,6 +286,87 @@ describe('createReefMeshNavigation (synthetic reef)', () => {
   it('fails closed with no islands', async () => {
     const result = await createReefMeshNavigation([])
     expect(result.status).toBe('unavailable')
+  })
+
+  it('permits compatible branching-SPS shelter species into upper coral canopies while blocking calcified bases, non-branching corals, and solid rock (AQ-82 AC #3)', async () => {
+    expect(isBranchingSpsCoralAsset('coral_01_acropora_staghorn_left')).toBe(true)
+    expect(isBranchingSpsCoralAsset('reef-acropora-antler')).toBe(true)
+    expect(isBranchingSpsCoralAsset('coral_14_anemone_goniopora_rightfront')).toBe(false)
+    expect(BRANCHING_SPS_SHELTER_SPECIES).toEqual(expect.arrayContaining([
+      'blue-green-chromis', 'banggai-cardinalfish', 'lyretail-anthias', 'six-line-wrasse', 'blue-tang',
+    ]))
+    expect(BRANCHING_SPS_SHELTER_SPECIES).not.toContain('ocellaris-clownfish')
+    expect(BRANCHING_SPS_SHELTER_SPECIES).not.toContain('yellow-tang')
+
+    const reef = new THREE.Group()
+    reef.add(boxRock(1))
+
+    // Mount a branching SPS colony above the rock (y in [0.6, 1.6]) with tight bounds
+    const spsGeom = new THREE.BoxGeometry(0.8, 1.0, 0.8)
+    spsGeom.computeBoundingBox()
+    spsGeom.computeBoundingSphere()
+    spsGeom.userData.reefFreshSwayMarginM = 0
+    const spsMesh = new THREE.Mesh(spsGeom)
+    spsMesh.position.set(0, 1.1, 0)
+    spsMesh.userData.reefFreshTightBounds = true
+    spsMesh.userData.reefPrimitive = { id: 'coral_01_acropora_staghorn_left', role: 'coral-rigid' }
+    const spsRoot = new THREE.Group()
+    spsRoot.add(spsMesh)
+    reef.add(spsRoot)
+
+    // Mount a soft host anemone in front of the rock (z in [0.8, 1.4])
+    const anemGeom = new THREE.BoxGeometry(0.5, 0.4, 0.6)
+    anemGeom.computeBoundingBox()
+    anemGeom.computeBoundingSphere()
+    anemGeom.userData.reefFreshSwayMarginM = 0
+    const anemMesh = new THREE.Mesh(anemGeom)
+    anemMesh.position.set(0, 0.2, 1.1)
+    anemMesh.userData.reefFreshTightBounds = true
+    anemMesh.userData.reefPrimitive = { id: 'anemone_tentacle_crown', role: 'coral-soft' }
+    const anemRoot = new THREE.Group()
+    anemRoot.add(anemMesh)
+    reef.add(anemRoot)
+
+    const result = await createReefMeshNavigation([{
+      reef,
+      islandId: 'reef-sps-zone',
+      mountedCorals: [
+        { socketName: 'socket_sps_crest_01', coralAssetId: 'coral_01_acropora_staghorn_left', root: spsRoot, materialControllers: [] },
+        { socketName: 'socket_anemone_crevice_01', coralAssetId: 'coral_14_anemone_goniopora_rightfront', root: anemRoot, materialControllers: [] },
+      ],
+    }])
+    expect(result.status).toBe('ready')
+    if (result.status !== 'ready') return
+    const budget = () => ({ ...MESH_NAVIGATION_MOVEMENT_BUDGET })
+    const defaultQ = result.meshNavigation.queryCapsule!
+    const chromisQ = result.meshNavigation.queryCapsuleForSpecies!['blue-green-chromis']!
+    const wrasseQ = result.meshNavigation.queryCapsuleForSpecies!['six-line-wrasse']!
+    const cardinalQ = result.meshNavigation.queryCapsuleForSpecies!['banggai-cardinalfish']!
+    const clownQ = result.meshNavigation.queryCapsuleForSpecies!['ocellaris-clownfish']!
+
+    // Upper branching SPS canopy (y = 1.35): permeable to chromis/cardinalfish/wrasse, blocked for default & clownfish
+    const upperCanopy = p(0, 1.35, 0)
+    expect(defaultQ(upperCanopy, upperCanopy, 0.04, budget())).toMatchObject({ status: 'blocked', reason: 'coral-envelope' })
+    expect(clownQ(upperCanopy, upperCanopy, 0.04, budget())).toMatchObject({ status: 'blocked', reason: 'coral-envelope' })
+    expect(chromisQ(upperCanopy, upperCanopy, 0.04, budget()).status).toBe('clear')
+    expect(wrasseQ(upperCanopy, upperCanopy, 0.04, budget()).status).toBe('clear')
+    expect(cardinalQ(upperCanopy, upperCanopy, 0.04, budget()).status).toBe('clear')
+
+    // Rigid calcified SPS stalk base (y = 0.72, center): blocked for EVERY species including chromis
+    const calcifiedBase = p(0, 0.72, 0)
+    expect(defaultQ(calcifiedBase, calcifiedBase, 0.04, budget())).toMatchObject({ status: 'blocked', reason: 'coral-envelope' })
+    expect(chromisQ(calcifiedBase, calcifiedBase, 0.04, budget())).toMatchObject({ status: 'blocked', reason: 'coral-envelope' })
+
+    // Solid live rock interior (0, 0, 0): blocked for EVERY species
+    const rockCore = p(0, 0, 0)
+    expect(chromisQ(rockCore, rockCore, 0.04, budget())).toMatchObject({ status: 'blocked', reason: 'inside-solid' })
+    expect(clownQ(rockCore, rockCore, 0.04, budget())).toMatchObject({ status: 'blocked', reason: 'inside-solid' })
+
+    // Host anemone crown (0, 0.2, 1.1): clear for clownfish, blocked for chromis & default
+    const anemoneHeart = p(0, 0.2, 1.1)
+    expect(clownQ(anemoneHeart, anemoneHeart, 0.04, budget()).status).toBe('clear')
+    expect(chromisQ(anemoneHeart, anemoneHeart, 0.04, budget())).toMatchObject({ status: 'blocked', reason: 'coral-envelope' })
+    expect(defaultQ(anemoneHeart, anemoneHeart, 0.04, budget())).toMatchObject({ status: 'blocked', reason: 'coral-envelope' })
   })
 })
 

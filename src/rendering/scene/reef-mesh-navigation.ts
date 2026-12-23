@@ -31,6 +31,7 @@ import type {
 } from '../../simulation/mesh-navigation'
 import type { AxisAlignedBox, HabitatAnchorLocation, MaxAbsXAtDepth, SolidObstacleVolume } from '../../simulation/habitat-navigation'
 import type { MeshNavigationConfig } from './motion'
+import { getSpeciesBehaviorProfile, SPECIES_BEHAVIOR_IDS, type SpeciesBehaviorId } from '../../lib/fish-behavior'
 import { isHostAnemoneCoralAsset } from './anemone-host'
 import { evaluateTieredVerticalDepthRange, isSafeFishPosition } from './fish-spawn'
 import { measuredCoralShaderMargin, type AssembledCoralBinding } from './reef-assembly'
@@ -103,7 +104,34 @@ export type ReefMeshNavigationResult =
   | { status: 'unavailable'; reason: string; diagnostics: ReefMeshNavigationDiagnostics }
 
 type Vec3 = { x: number; y: number; z: number }
-type Box = { min: Vec3; max: Vec3; softAnemone?: boolean }
+type Box = {
+  min: Vec3
+  max: Vec3
+  softAnemone?: boolean
+  /** Tight lower calcified stalk/base box for branching SPS corals; the upper crown is permeable to compatible shelter species (AQ-82 AC #3). */
+  branchingSpsBase?: { min: Vec3; max: Vec3 }
+}
+
+/** Identifies branching SPS coral colonies whose upper branch canopy forms a permeable shelter zone above a solid calcified base/stalk (AQ-82 AC #3). */
+export function isBranchingSpsCoralAsset(coralAssetId: string): boolean {
+  const lower = coralAssetId.toLowerCase()
+  return lower.includes('acropora')
+    || lower.includes('smallbranching')
+    || lower.includes('stylophora')
+    || lower.includes('pocillopora')
+}
+
+/** Species whose behavior profiles declare branching-coral shelter/refuge/outcrop usage (damselfish, cardinalfish, wrasses, anthias, blue tang). */
+export const BRANCHING_SPS_SHELTER_SPECIES: readonly SpeciesBehaviorId[] = Object.freeze(
+  SPECIES_BEHAVIOR_IDS.filter(speciesId => {
+    const anchors = getSpeciesBehaviorProfile(speciesId)?.anchors
+    return Boolean(anchors && (
+      anchors.includes('branchingCoralShelter')
+      || anchors.includes('branchingCoralRefuge')
+      || anchors.includes('coralOutcrop')
+    ))
+  }),
+)
 
 export type RockFallbackObstaclesResult =
   | { status: 'ready'; obstacles: SolidObstacleVolume[] }
@@ -430,8 +458,23 @@ function coralMeshBoxes(mountedCorals: readonly AssembledCoralBinding[], tight =
       const primitive = node.userData.reefPrimitive ?? node.parent?.userData.reefPrimitive
       const softAnemone = isHostAnemoneCoralAsset(mounted.coralAssetId) && primitive?.role === 'coral-soft'
         && ['anemone_column_disc', 'anemone_tentacle_crown'].includes(primitive.id)
+      let branchingSpsBase: { min: Vec3; max: Vec3 } | undefined
+      if (!softAnemone && isBranchingSpsCoralAsset(mounted.coralAssetId)) {
+        const dx = bounds.max.x - bounds.min.x
+        const dy = bounds.max.y - bounds.min.y
+        const dz = bounds.max.z - bounds.min.z
+        const cx = (bounds.min.x + bounds.max.x) * 0.5
+        const cz = (bounds.min.z + bounds.max.z) * 0.5
+        // Lower 32% height and central 56% lateral stalk stay solid calcified skeleton;
+        // upper branches remain permeable to compatible SPS-sheltering species (AQ-82 AC #3).
+        branchingSpsBase = {
+          min: { x: cx - dx * 0.28, y: bounds.min.y, z: cz - dz * 0.28 },
+          max: { x: cx + dx * 0.28, y: bounds.min.y + dy * 0.32, z: cz + dz * 0.28 },
+        }
+      }
       boxes.push({
         ...(softAnemone ? { softAnemone: true } : {}),
+        ...(branchingSpsBase ? { branchingSpsBase } : {}),
         min: { x: bounds.min.x, y: bounds.min.y, z: bounds.min.z },
         max: { x: bounds.max.x, y: bounds.max.y, z: bounds.max.z },
       })
@@ -612,18 +655,28 @@ export async function createReefMeshNavigation(
   }
 
   const meshQuery = createMeshClearanceQuery(colliders)
-  const queryForResident = (resident: boolean): CapsuleClearanceQuery => (start, end, radiusM, remainingWork) => {
+  const queryForZone = (zone: 'default' | 'anemone-resident' | 'branching-sps-shelter'): CapsuleClearanceQuery => (start, end, radiusM, remainingWork) => {
     const noWork = { nodeVisits: 0, triangleTests: 0 }
     if (!finiteVec3(start) || !finiteVec3(end) || !Number.isFinite(radiusM) || radiusM < 0 || !validWorkBudget(remainingWork)) {
       return { status: 'indeterminate', reason: 'invalid-capsule-query', work: noWork }
     }
-    for (const box of resident ? residentCoralBoxes : coralBoxes) {
-      if (resident && box.softAnemone) continue
-      if (segmentIntersectsInflatedBox(start, end, box, radiusM)) {
+    const activeBoxes = zone === 'default' ? coralBoxes : residentCoralBoxes
+    for (const box of activeBoxes) {
+      if (zone === 'anemone-resident' && box.softAnemone) continue
+      const volume = zone === 'branching-sps-shelter' && box.branchingSpsBase ? box.branchingSpsBase : box
+      if (segmentIntersectsInflatedBox(start, end, volume, radiusM)) {
         return { status: 'blocked', reason: 'coral-envelope', work: noWork }
       }
     }
     return meshQuery(start, end, radiusM, remainingWork)
+  }
+
+  const branchingQuery = queryForZone('branching-sps-shelter')
+  const queryCapsuleForSpecies: Record<string, CapsuleClearanceQuery> = {
+    'ocellaris-clownfish': queryForZone('anemone-resident'),
+  }
+  for (const speciesId of BRANCHING_SPS_SHELTER_SPECIES) {
+    queryCapsuleForSpecies[speciesId] = branchingQuery
   }
 
   return finish({
@@ -633,8 +686,8 @@ export async function createReefMeshNavigation(
       spacingM: MESH_NAVIGATION_SPACING_M,
       budget: { ...MESH_NAVIGATION_PLANNER_BUDGET },
       movementBudget: { ...MESH_NAVIGATION_MOVEMENT_BUDGET },
-      queryCapsule: queryForResident(false),
-      queryCapsuleForSpecies: { 'ocellaris-clownfish': queryForResident(true) },
+      queryCapsule: queryForZone('default'),
+      queryCapsuleForSpecies,
     },
     diagnostics,
   })
