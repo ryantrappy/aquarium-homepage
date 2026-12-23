@@ -1,0 +1,69 @@
+{
+  "task": "AQ-45",
+  "generatedAt": "2026-12-23",
+  "categories": {
+    "hostAnemoneSymbiosis": {
+      "species": "ocellaris-clownfish",
+      "anchorId": "reef-host-anemone",
+      "minDistanceToHostM": 0.0242,
+      "maxSubstepM": 0.016,
+      "solidRockPenetrations": 0
+    },
+    "sandBurrowHoverBolt": {
+      "species": "firefish",
+      "anchorId": "reef-burrow-firefish",
+      "hoverY": -1.8377,
+      "retreatY": -1.9988,
+      "retreatPitchRad": -0.2399,
+      "reverseRetreat": false
+    },
+    "sandBurrowLookoutBackIn": {
+      "species": "yellow-watchman-goby",
+      "anchorId": "reef-burrow-goby",
+      "lookoutZ": 1.01,
+      "retreatZ": 0.87,
+      "outwardYawSin": 0,
+      "reverseRetreat": true
+    },
+    "rockPerchStation": {
+      "species": "tailspot-blenny",
+      "anchorId": "reef-rock-perch",
+      "perchPitchRad": 0.1193,
+      "distanceToPerchM": 0.02
+    },
+    "profileForagingOpportunity": {
+      "compatibleSpecies": "flame-angelfish",
+      "stateNearGrazingSurface": "forage",
+      "foragePitchRad": -0.2117,
+      "stateNearIncompatibleAnemone": "swim"
+    },
+    "blockedTargetOmission": {
+      "species": "yellow-tang",
+      "blockedAnchorId": "blocked-graze",
+      "navigationAnchorAfterBlock": null
+    },
+    "coralAnchoredSchooling": {
+      "chromis": {
+        "anchorId": "reef-right-acropora-refuge",
+        "centroid": {
+          "x": 2.684372467420586,
+          "y": 0.7697891646763487,
+          "z": -0.22885215984286647
+        },
+        "disturbedRetreatAnchor": "branchingCoralRefuge"
+      },
+      "anthias": {
+        "anchorId": "reef-left-acropora-outcrop",
+        "centroid": {
+          "x": -2.2607591908131366,
+          "y": 0.5879015058930064,
+          "z": -0.6352874446668573
+        }
+      }
+    },
+    "pauseAndReducedMotion": {
+      "pausedPositionUnchanged": true,
+      "reducedMotionOffsetDeterministic": true
+    }
+  }
+}

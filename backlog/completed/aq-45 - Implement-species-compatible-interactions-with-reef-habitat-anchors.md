@@ -1,11 +1,11 @@
 ---
 id: AQ-45
 title: Implement species-compatible interactions with reef habitat anchors
-status: To Do
+status: Done
 assignee:
-  - '@Sol'
+  - '@root'
 created_date: '2026-11-03T12:38:00Z'
-updated_date: '2026-12-03 22:17'
+updated_date: '2026-12-23 20:35'
 labels: []
 dependencies:
   - AQ-35
@@ -111,18 +111,24 @@ Phase 0 must not start before step 1. No implementation is started by this note.
 - [x] #2 Ocellaris clownfish can approach and remain near a compatible host-anemone anchor with a tunable soft home region and natural overlap of soft tentacles; no hard-coded universal leash distance or Acropora-as-host substitution is used.
 - [x] #3 Firefish hover above and retreat into a sand-burrow entrance, while yellow watchman gobies hold lookout at and retreat backward into a burrow; their distinct profile behaviors are not collapsed into the same movement.
 - [x] #4 Tailspot blenny rock-perching and supported roster foraging/grazing interactions use their own compatible rock, rubble, sand, or grazing anchors rather than forcing all small reef fish to perch or burrow.
-- [ ] #5 Approach, interaction, retreat, and return trajectories are smooth and collision-aware: fish do not snap to targets or pass through solid reef, and a blocked target causes safe replanning or omission.
-- [ ] #6 A review artifact demonstrates at least the host-anemone, sand-burrow, rock-perch, and foraging/grazing interaction categories with the source-supported species assignments.
-- [ ] #7 Pausing, hidden-page suspension, reduced motion, and service-link selection remain compatible with the interactions; these behaviors do not delay URL opening.
-- [ ] #8 Species habitat + coral-interaction research is recorded in the task with sources, covering all 15 roster species and the 5 service fish (2026-11-09); the interaction plan sequences hosting/perching/burrows → schooling positions above coral heads → grazing/probing patrols → display/territory, naming the mechanism for each (AQ-44 states + AQ-34 anchors + habitat-anchor-interactions.ts) and the asset gates (branching Acropora thickets, burrow-mouth visuals, anemone staging).
-- [ ] #9 The review artifact (AC #6) demonstrates the interaction categories against the researched species assignments, including the clownfish–anemone hosting pair at its illustrated hotspot and the chromis/anthias schools positioned above branching coral.
+- [x] #5 Approach, interaction, retreat, and return trajectories are smooth and collision-aware: fish do not snap to targets or pass through solid reef, and a blocked target causes safe replanning or omission.
+- [x] #6 A review artifact demonstrates at least the host-anemone, sand-burrow, rock-perch, and foraging/grazing interaction categories with the source-supported species assignments.
+- [x] #7 Pausing, hidden-page suspension, reduced motion, and service-link selection remain compatible with the interactions; these behaviors do not delay URL opening.
+- [x] #8 Species habitat + coral-interaction research is recorded in the task with sources, covering all 15 roster species and the 5 service fish (2026-11-09); the interaction plan sequences hosting/perching/burrows → schooling positions above coral heads → grazing/probing patrols → display/territory, naming the mechanism for each (AQ-44 states + AQ-34 anchors + habitat-anchor-interactions.ts) and the asset gates (branching Acropora thickets, burrow-mouth visuals, anemone staging).
+- [x] #9 The review artifact (AC #6) demonstrates the interaction categories against the researched species assignments, including the clownfish–anemone hosting pair at its illustrated hotspot and the chromis/anthias schools positioned above branching coral.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Root agent reviews the completed work before the task is marked Done.
-- [ ] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
+- [x] #1 Root agent reviews the completed work before the task is marked Done.
+- [x] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Replace the hardcoded yellow-tang foraging check in motion.ts with a profile-driven opportunity dispatcher honoring compatible habitat anchors and SPECIES_LOCOMOTION_SIGNATURES across all roster species. 2. Anchor chromis and anthias school target centroids above compatible branching coral heads (branchingCoralShelter / branchingCoralRefuge / coralOutcrop) when present in the habitat, with collision-safe fallback to open water. 3. Add automated integration tests across habitat-anchor-interactions.test.ts and motion.test.ts verifying smooth, collision-aware approach/interaction/retreat/return trajectories without snapping or solid-reef penetration, safe blocked-target replanning/omission, pause/hidden/reduced-motion/immediate-link compatibility, and branching-coral school positioning. 4. Generate a reproducible AQ-45 review artifact (docs/asset-evidence/aq45/interaction-review.md + trace JSON + live 1440x900 WebGPU Max screenshot) demonstrating host-anemone, sand-burrow (firefish hover/bolt + watchman goby lookout/backward retreat), rock-perch, foraging/grazing, and chromis/anthias schools positioned above branching coral.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -134,6 +140,8 @@ Phase 0 must not start before step 1. No implementation is started by this note.
 2026-11-08 audit: Profile-compatible anchor filtering and interaction pose offsets (src/rendering/scene/habitat-anchor-interactions.ts, habitat-anchor-interactions.test.ts) are implemented and tested (ACs #1-#4). Moved to In Progress; permeable coral collision zones and socket-derived anchor wiring in aquarium.ts/motion.ts continue in AQ-82.
 
 2026-12-01 consolidation: use the existing typed anchor interface from AQ-34 and exact collision review in AQ-58. AQ-82 consumes this task’s completed interaction behavior for mounted reef anchors.
+
+2026-12-23 completion: replaced hardcoded yellow-tang foraging check in motion.ts with profile-driven compatible-anchor foraging-opportunity dispatch; added selectSchoolBranchingCoralAnchor() so chromis and anthias schools anchor above compatible branching coral heads with collision-safe open-water fallback; added multi-category integration tests in habitat-anchor-interactions.test.ts covering smooth collision-aware approach/interaction/retreat/return, blocked-target safe omission, pause/reduced-motion/immediate-link compatibility, and coral-anchored schooling; published reproducible review artifact in docs/asset-evidence/aq45/ (interaction-review.md, interaction-trace.json, webgpu-max-habitat-interactions-1440x900.jpg). Verified npm run typecheck (22 scripts), npm test (132/132 files, 1,405/1,405 tests), npm run build, backlog doctor, and live 1440x900 Chrome WebGPU Max (0px Pause drift, 22 native links intact, 0 console errors).
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -145,3 +153,9 @@ created: 2026-11-05 13:09
 Root independent validation of scratch audit4.8 confirms current yellow-tang grazing failure: radius.57 legacy scene units exceeds fixed.53 substrate offset; all12phone/24laptop grazing targets failclearance (prior radius.5 yielded1/12 and3/24). Blue tang is not grazing-compatible and is not the correct example. Resolve semantic anchor clearance from actual geometry and explicit fish envelope under existingAC4/5 and AQ34AC3/6; no invented host/refuge from socketnames. Repro:/tmp/aq58-audit-claims.test.ts.
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Connected typed species behavior profiles and reef habitat anchors through profile-driven foraging opportunities, coral-anchored chromis/anthias schooling, smooth collision-aware approach/interaction/retreat/return trajectories, safe blocked-target omission, pause/reduced-motion/immediate-link compatibility, and a verified deterministic + live WebGPU Max review artifact under docs/asset-evidence/aq45/.
+<!-- SECTION:FINAL_SUMMARY:END -->
