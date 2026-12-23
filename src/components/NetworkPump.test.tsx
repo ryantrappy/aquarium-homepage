@@ -26,6 +26,8 @@ afterEach(() => {
   container = undefined
   localStorage.clear()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 function mount(element: React.ReactNode) {
@@ -159,17 +161,54 @@ describe('NetworkPump visual indicator (AQ-17)', () => {
     expect(pumpEl.textContent).not.toContain('B/s')
   })
 
+  it('stops showing live traffic if a refresh stalls beyond the request timeout, then recovers', async () => {
+    vi.useFakeTimers()
+    const fresh = () => Response.json({
+      sources,
+      reading: {
+        status: 'fresh', sourceId: 'enp4s0', label: 'LAN',
+        ingressBytesPerSecond: 2800, egressBytesPerSecond: 0,
+        unit: 'B/s', observedAt: new Date().toISOString(), ageMs: 0,
+      },
+    })
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(fresh())
+      .mockImplementation((_url: string, { signal }: RequestInit) =>
+        new Promise<Response>((_, reject) => {
+          signal!.addEventListener('abort', () => reject(signal!.reason), { once: true })
+        }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+
+    function Harness() {
+      return <NetworkPump pump={useNetworkPump()} paused={false} />
+    }
+    const host = mount(<Harness />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    const indicator = host.querySelector<HTMLElement>('.network-pump')!
+    expect(indicator.dataset.active).toBe('true')
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_001) })
+    expect(indicator.dataset.status).toBe('stale')
+    expect(indicator.dataset.active).toBe('false')
+    expect(indicator.textContent).toContain('2.8 KB/s')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    fetchMock.mockResolvedValueOnce(fresh())
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+    expect(indicator.dataset.active).toBe('true')
+  })
+
   it('renders an accessible Settings interface selector and persists user choices', async () => {
     const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
       const url = String(input)
       const isWg = url.includes('sourceId=wg0')
+      const isAutoId = url.includes('sourceId=auto')
       return new Response(
         JSON.stringify({
-          sources,
+          sources: [...sources, { id: 'auto', label: 'Auto NIC' }],
           reading: {
             status: 'fresh',
-            sourceId: isWg ? 'wg0' : 'enp4s0',
-            label: isWg ? 'WireGuard' : 'enp4s0 (LAN)',
+            sourceId: isWg ? 'wg0' : isAutoId ? 'auto' : 'enp4s0',
+            label: isWg ? 'WireGuard' : isAutoId ? 'Auto NIC' : 'enp4s0 (LAN)',
             ingressBytesPerSecond: isWg ? 12_000 : 2_500_000,
             egressBytesPerSecond: isWg ? 8_000 : 600_000,
             unit: 'B/s',
@@ -219,5 +258,16 @@ describe('NetworkPump visual indicator (AQ-17)', () => {
     expect(host.textContent).toContain('WireGuard')
     expect(host.textContent).toContain('12 KB/s')
     expect(host.textContent).toContain('8 KB/s')
+
+    // Source IDs may be named "auto" without selecting the first interface.
+    await act(async () => {
+      select.value = 'auto'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/telemetry/network-traffic?sourceId=auto',
+      expect.objectContaining({ cache: 'no-store' }),
+    )
+    expect(host.querySelector('.network-pump-label')?.textContent).toBe('Auto NIC')
   })
 })

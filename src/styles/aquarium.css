@@ -629,6 +629,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   color: #e6f6f2;
   font: 11px/1.3 var(--font-ui);
 }
+.page-shell:has(.fps-counter-badge) .network-pump {
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 34px);
+}
 .network-pump-fixture {
   width: 176px;
   height: 74px;

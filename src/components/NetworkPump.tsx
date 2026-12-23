@@ -35,7 +35,7 @@ export function useNetworkPump(options: UseNetworkPumpOptions = {}) {
     if (!selection || selection === NETWORK_PUMP_HIDDEN) return
     let active = true
     let request: AbortController | undefined
-    let warmupTimer: number | undefined
+    let timer: number | undefined
 
     function markDegraded(message: string) {
       setReading((previous) => {
@@ -56,12 +56,9 @@ export function useNetworkPump(options: UseNetworkPumpOptions = {}) {
     }
 
     async function poll() {
-      if (document.hidden) return
-      if (warmupTimer !== undefined) {
-        window.clearTimeout(warmupTimer)
-        warmupTimer = undefined
-      }
-      request?.abort()
+      if (!active || document.hidden || request) return
+      window.clearTimeout(timer)
+      let nextDelay = pollIntervalMs
       const controller = new AbortController()
       request = controller
       const timeout = window.setTimeout(() => controller.abort(), 10000)
@@ -92,10 +89,7 @@ export function useNetworkPump(options: UseNetworkPumpOptions = {}) {
         setReading(data.reading)
 
         if (data.sources.length > 0 && isWarmingUpReading(data.reading)) {
-          warmupTimer = window.setTimeout(() => {
-            warmupTimer = undefined
-            if (active) void poll()
-          }, warmupDelayMs)
+          nextDelay = warmupDelayMs
         }
       } catch {
         if (active && request === controller) {
@@ -103,23 +97,33 @@ export function useNetworkPump(options: UseNetworkPumpOptions = {}) {
         }
       } finally {
         window.clearTimeout(timeout)
+        // A slow refresh must reach its own timeout before the next poll starts.
+        if (active && request === controller) {
+          request = undefined
+          timer = window.setTimeout(poll, nextDelay)
+        }
       }
     }
 
     void poll()
-    const timer = window.setInterval(() => {
-      void poll()
-    }, pollIntervalMs)
     const onVisibilityChange = () => {
-      if (!document.hidden) void poll()
+      if (!document.hidden) {
+        void poll()
+        return
+      }
+      window.clearTimeout(timer)
+      request?.abort()
+      request = undefined
+      setReading(previous => previous?.status === 'fresh'
+        ? { ...previous, status: 'stale', message: 'Waiting for an updated network traffic sample.' }
+        : previous)
     }
     document.addEventListener('visibilitychange', onVisibilityChange)
 
     return () => {
       active = false
       request?.abort()
-      window.clearInterval(timer)
-      if (warmupTimer !== undefined) window.clearTimeout(warmupTimer)
+      window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [pollIntervalMs, selection, warmupDelayMs])

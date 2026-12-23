@@ -1,11 +1,11 @@
 ---
 id: AQ-17
 title: Represent network traffic with an aquarium pump flow indicator
-status: In Progress
+status: Done
 assignee:
   - '@root'
 created_date: '2026-11-03T04:25:00Z'
-updated_date: '2026-12-22 15:57'
+updated_date: '2026-12-23 01:05'
 labels: []
 dependencies: []
 references:
@@ -36,8 +36,8 @@ Add a pump gear or flow element that visualizes actual network traffic rates fro
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Root agent reviews the completed result before the task is marked Done.
-- [ ] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
+- [x] #1 Root agent reviews the completed result before the task is marked Done.
+- [x] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -54,6 +54,8 @@ Add a pump gear or flow element that visualizes actual network traffic rates fro
 7. Add aquarium circulation pump UI, Settings source selector, and polling hook in src/components/NetworkPump.tsx wired into src/routes/index.tsx, src/rendering/scene/fish-label-layout.ts, and src/styles/aquarium.css.
 
 8. Verify unit/component tests, typecheck, build, and live 1440x900 WebGPU browser rendering with real rate updates, pause freeze, and HUD deconfliction.
+
+Root review for PR 116. Exercise slow and stalled requests, hidden-tab recovery and source switching. Keep readings scoped to the selected source, stop motion on stale data and verify against the local production build.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -70,6 +72,10 @@ Root review round 1 addressed: identical concurrent reads now share one in-fligh
 Root review round 2 addressed: cached stale-result branches now pass the absolute monotonic sample time to age calculation. Added regression coverage for a failed read at t=3500 cached and read again at t=3600 (age 2600 ms), and for a cached last-good value already beyond the stale window. Validation: focused network sampler tests 13/13 passed; `npm run typecheck` passed.
 
 2026-12-22 UI & multi-source slice (branch feat/network-traffic-pump-and-backlog-sync): implemented src/lib/network-pump.ts, src/components/NetworkPump.tsx, optional REEF_NETWORK_SOURCES multi-interface env support in src/routes/api/telemetry/network-traffic.ts (preserving single-source REEF_NETWORK_SOURCE_* fallback), HUD deconfliction (.network-pump in HUD_OBSTACLE_SELECTOR), and glass-mounted circulation pump styles in src/styles/aquarium.css (compositor-only transform/opacity animations opted in via prefers-reduced-motion: no-preference and frozen on global Pause). Verified: npm run typecheck, full npm test (127/127 files, 1377/1377 tests including network-pump.test.ts 6/6, NetworkPump.test.tsx 4/4, -network-traffic.test.ts 11/11, network-traffic.test.ts 15/15, fish-label-layout.test.ts 33/33), npm run build, and live 1440x900 2x Chrome WebGPU verification with live mock rx_bytes/tx_bytes counters (240 KB/s IN, 48 KB/s OUT, independent animation speeds 2.01s/2.31s, Pause freeze -> animationName none, Settings switch enp4s0 -> wg0 persisted to localStorage, 0 console errors, archived screenshot docs/asset-evidence/aq17/network-pump-webgpu.jpg). Status kept In Progress pending PR review and Root DoD #1 sign-off.
+
+Root found the 5 s interval aborts every slower request before its 10 s timeout. The abort handler drops superseded errors, leaving the prior sample marked fresh and animated indefinitely. The Auto option also collides with a valid source ID named auto.
+
+Root review for PR 116. Reproduced the false fresh state in a timed regression test. Serial polling now lets a hung refresh time out and marks the reading stale until recovery. Selection uses a reserved ID for Auto, and positive sub-byte rates stay distinct from zero. Tested with two local counter directories on production Chrome Metal at 1440 × 900 and 2×. Observed both currents on LAN and only intake on the second source named auto. Pause, reduced motion and malformed counters each stopped all three animations. Settings persisted the second source, and neither the FPS badge nor zoom controls overlapped equipment. No host config changes, no subagents. All 1,386 tests, typecheck, 22 script checks, production build and 32 manifest files passed.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -112,3 +118,9 @@ Root accepts the backend sampler slice after two review rounds: fixed-file trust
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Added a read-only circulation pump with source selection, independent measured flow and explicit stale and unavailable states. Verified source changes, timeout recovery, paused motion and layout with 70 focused checks and a local production browser run. The combined suite passed 1,386 tests.
+<!-- SECTION:FINAL_SUMMARY:END -->

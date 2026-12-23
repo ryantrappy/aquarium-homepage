@@ -78,6 +78,7 @@ describe('formatTrafficRate', () => {
     expect(formatTrafficRate(-42)).toBe('0 B/s')
     expect(formatTrafficRate(Number.NaN)).toBe('0 B/s')
     expect(formatTrafficRate(Number.POSITIVE_INFINITY)).toBe('0 B/s')
+    expect(formatTrafficRate(0.2)).toBe('<1 B/s')
     expect(formatTrafficRate(512)).toBe('512 B/s')
     expect(formatTrafficRate(999.7)).toBe('1 KB/s')
     expect(formatTrafficRate(1_450)).toBe('1.5 KB/s')

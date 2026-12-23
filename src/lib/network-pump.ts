@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 export const NETWORK_PUMP_STORAGE_KEY = 'aquarium.network-pump-source'
-export const NETWORK_PUMP_AUTO = 'auto'
+export const NETWORK_PUMP_AUTO = ':auto'
 export const NETWORK_PUMP_HIDDEN = ':hidden'
 
 const networkSourceSchema = z.object({
@@ -78,6 +78,8 @@ const RATE_UNITS = ['B/s', 'KB/s', 'MB/s', 'GB/s', 'TB/s'] as const
  */
 export function formatTrafficRate(bytesPerSecond: number): string {
   if (!Number.isFinite(bytesPerSecond) || bytesPerSecond <= 0) return '0 B/s'
+
+  if (bytesPerSecond < 1) return '<1 B/s'
 
   let unitIndex = 0
   let value = bytesPerSecond
