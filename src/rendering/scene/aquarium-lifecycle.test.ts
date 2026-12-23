@@ -42,6 +42,7 @@ const state = vi.hoisted(() => ({
   standardFishMaterials: false,
   blockedSpawn: false, throwCreateForId: '', beforeCreateFailure: undefined as (() => void) | undefined,
   forceLabelExposure: false,
+  highPolyReefFreshRock: false,
 }))
 vi.mock('./reef-visibility', async importOriginal => ({
   ...await importOriginal<typeof import('./reef-visibility')>(),
@@ -115,7 +116,8 @@ vi.mock('three/addons/loaders/GLTFLoader.js', async () => {
       }
       if (url.includes('reef-fresh-liverock.glb')) {
         state.reefLoads.push('reef-fresh')
-        const mesh = new T.Mesh(new T.BoxGeometry(4.5, 0.8, 1.3), new T.MeshStandardMaterial())
+        const geom = state.highPolyReefFreshRock ? new T.BoxGeometry(4.5, 0.8, 1.3, 22, 22, 22) : new T.BoxGeometry(4.5, 0.8, 1.3)
+        const mesh = new T.Mesh(geom, new T.MeshStandardMaterial())
         mesh.name = 'reef_fresh_live_rock'
         mesh.userData.reefPrimitive = { id: 'reef_fresh_live_rock', role: 'rock' }
         root.add(mesh)
@@ -396,6 +398,7 @@ beforeEach(() => {
   state.fakeEnvironmentMap = undefined
   state.standardFishMaterials = false
   state.forceLabelExposure = false
+  state.highPolyReefFreshRock = false
   vi.mocked(stepSwimmingSchool).mockClear()
   vi.stubGlobal('devicePixelRatio', 1)
   vi.stubGlobal('ResizeObserver', class { constructor(callback: () => void) { state.resizeCallback = callback } observe() {} disconnect() {} })
@@ -1848,5 +1851,117 @@ describe('camera zoom (AQ-62)', () => {
     await start()
     expect(controller.feedFish?.()).toBe(false)
     expect(controller.getActiveFoodCount?.()).toBe(0)
+  })
+
+  it('suppresses occluded fish labels and click targets behind solid reef BVH while preserving visible native links and hosting clownfish visibility (AQ-58)', async () => {
+    state.highPolyReefFreshRock = true
+    const blockedBox = { minX: -2.6, maxX: -1.4, minY: -0.6, maxY: 0.6 }
+    const hostBox = { minX: 1.4, maxX: 2.6, minY: -0.6, maxY: 0.6 }
+    const inRegion = (p: { x: number; y: number }, r: typeof blockedBox) =>
+      p.x >= r.minX && p.x <= r.maxX && p.y >= r.minY && p.y <= r.maxY
+    const work = { nodeVisits: 4, triangleTests: 2 }
+    const generalQuery = (_start: { x: number; y: number; z: number }, end: { x: number; y: number; z: number }) => {
+      if (inRegion(end, blockedBox)) return { status: 'blocked' as const, reason: 'surface-contact', work }
+      if (inRegion(end, hostBox)) return { status: 'blocked' as const, reason: 'coral-envelope', work }
+      return { status: 'clear' as const, reason: 'all-static-meshes-clear', work }
+    }
+    const clownQuery = (_start: { x: number; y: number; z: number }, end: { x: number; y: number; z: number }) => {
+      if (inRegion(end, blockedBox)) return { status: 'blocked' as const, reason: 'surface-contact', work }
+      return { status: 'clear' as const, reason: 'all-static-meshes-clear', work }
+    }
+    state.meshNavigationResult = {
+      status: 'ready',
+      diagnostics: { islands: [{ islandId: 'reef-fresh-arch' }] },
+      meshNavigation: {
+        movementBudget: { maxNodeVisits: 2048, maxTriangleTests: 4096 },
+        queryCapsule: generalQuery,
+        queryCapsuleForSpecies: { 'ocellaris-clownfish': clownQuery },
+      },
+    }
+
+    const services = [
+      service('occluded-tang', 'yellow-tang'),
+      service('visible-tang', 'blue-tang'),
+      service('hosting-clown', 'ocellaris-clownfish'),
+    ]
+    await start(services)
+    await vi.waitFor(() => expect(state.reefNavigationIslandIds.length).toBeGreaterThan(0))
+    await new Promise(resolve => setTimeout(resolve, 0))
+
+    // Place all three fish in front of the mock rock box at distinct X lanes facing +Z so raycasting hits each mesh,
+    // while the BVH query represents solid reef occlusion on occluded-tang and host-anemone envelope on hosting-clown.
+    const canvas = host.querySelector('canvas')!
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, width: 1440, height: 900, right: 1440, bottom: 900, x: 0, y: 0, toJSON() { return {} },
+    })
+    const occludedFish = state.created.find(f => f.id === 'occluded-tang')!
+    const visibleFish = state.created.find(f => f.id === 'visible-tang')!
+    const hostingClown = state.created.find(f => f.id === 'hosting-clown')!
+    occludedFish.position = { x: -2.0, y: 0.0, z: 1.5 }; occludedFish.yaw = 0
+    visibleFish.position = { x: 0.0, y: 0.0, z: 1.5 }; visibleFish.yaw = 0
+    hostingClown.position = { x: 2.0, y: 0.0, z: 1.5 }; hostingClown.yaw = 0
+    for (const [id, fish] of [['occluded-tang', occludedFish], ['visible-tang', visibleFish], ['hosting-clown', hostingClown]] as const) {
+      const root = rootFor(id)
+      root.position.set(fish.position.x, fish.position.y, fish.position.z)
+      root.rotation.set(0, 0, 0)
+      root.updateMatrixWorld(true)
+    }
+    // Pause so positions stay fixed during visibility and click-picking checks.
+    controller.update(services, true)
+
+    const occludedAnchor = overlay.querySelector<HTMLAnchorElement>('a[data-service-id="occluded-tang"]')!
+    const visibleAnchor = overlay.querySelector<HTMLAnchorElement>('a[data-service-id="visible-tang"]')!
+    const clownAnchor = overlay.querySelector<HTMLAnchorElement>('a[data-service-id="hosting-clown"]')!
+
+    // Occluded fish: label suppressed, removed from tab order/a11y tree, cannot activate.
+    expect(occludedAnchor.dataset.occluded).toBe('true')
+    expect(occludedAnchor.getAttribute('aria-hidden')).toBe('true')
+    expect(occludedAnchor.tabIndex).toBe(-1)
+    expect(occludedAnchor.querySelector<HTMLElement>('.fish-name')!.style.visibility).toBe('hidden')
+    expect(controller.canActivate('occluded-tang')).toBe(false)
+
+    // Visible open-water fish: label visible, focusable, native href intact.
+    expect(visibleAnchor.dataset.occluded).toBe('false')
+    expect(visibleAnchor.getAttribute('aria-hidden')).toBe('false')
+    expect(visibleAnchor.tabIndex).toBe(0)
+    expect(visibleAnchor.querySelector<HTMLElement>('.fish-name')!.style.visibility).toBe('visible')
+    expect(visibleAnchor.href).toBe('https://visible-tang.example.test/')
+    expect(controller.canActivate('visible-tang')).toBe(true)
+
+    // Hosting clownfish inside its soft host anemone: remains visible and keeps its native href.
+    expect(clownAnchor.dataset.occluded).toBe('false')
+    expect(clownAnchor.getAttribute('aria-hidden')).toBe('false')
+    expect(clownAnchor.tabIndex).toBe(0)
+    expect(clownAnchor.href).toBe('https://hosting-clown.example.test/')
+    expect(controller.canActivate('hosting-clown')).toBe(true)
+
+    // Verify pointer body picking at each fish's exact projected skinned triangle centroid:
+    // occluded-tang's body click is rejected by the BVH check, while visible-tang and hosting-clown resolve cleanly.
+    const zoom = controller.getCameraZoom()
+    const cam = new THREE.PerspectiveCamera(OVERVIEW_CAMERA_FOV_DEGREES, 1440 / 900, 0.1, 60)
+    cam.position.set(zoom.targetX, zoom.targetY, zoom.targetZ + zoom.distance)
+    cam.lookAt(zoom.targetX, zoom.targetY, zoom.targetZ)
+    cam.updateMatrixWorld(true)
+    const toClient = (id: string) => {
+      const mesh = meshFor(id)
+      mesh.updateWorldMatrix(true, false)
+      const centroid = new THREE.Vector3()
+      const v = new THREE.Vector3()
+      for (let i = 0; i < 3; i++) {
+        mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld)
+        centroid.add(v)
+      }
+      centroid.multiplyScalar(1 / 3).project(cam)
+      return { x: (centroid.x * 0.5 + 0.5) * 1440, y: (1 - (centroid.y * 0.5 + 0.5)) * 900 }
+    }
+    const occludedPt = toClient('occluded-tang')
+    const visiblePt = toClient('visible-tang')
+    const clownPt = toClient('hosting-clown')
+    expect(controller.serviceAt(occludedPt.x, occludedPt.y)).toBeUndefined()
+    expect(controller.canActivate('occluded-tang', occludedPt.x, occludedPt.y)).toBe(false)
+    expect(controller.serviceAt(visiblePt.x, visiblePt.y)).toBe('visible-tang')
+    expect(controller.canActivate('visible-tang', visiblePt.x, visiblePt.y)).toBe(true)
+    expect(controller.serviceAt(clownPt.x, clownPt.y)).toBe('hosting-clown')
+    expect(controller.canActivate('hosting-clown', clownPt.x, clownPt.y)).toBe(true)
   })
 })
