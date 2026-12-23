@@ -26,6 +26,7 @@ async function makeSource({ chip = 'coretemp', label = 'Package id 0' }: { chip?
 }
 
 afterEach(async () => {
+  vi.unstubAllEnvs()
   await Promise.all(roots.splice(0).map((rootPath) => rm(rootPath, { recursive: true, force: true })))
 })
 
@@ -91,5 +92,43 @@ describe('CPU temperature API handler', () => {
     expect(resolveCpuHwmonRoots({ REEF_CPU_HWMON_ROOT: '' })).toEqual(DEFAULT_CPU_HWMON_ROOTS)
     expect(resolveCpuHwmonRoots({ REEF_CPU_HWMON_ROOT: '   ' })).toEqual(DEFAULT_CPU_HWMON_ROOTS)
     expect(resolveCpuHwmonRoots({ REEF_CPU_HWMON_ROOT: ' /run/custom-sensors ' })).toBe('/run/custom-sensors')
+  })
+
+  it('rejects unauthenticated and read-only CPU temperature requests without reading sensors, and allows authenticated users', async () => {
+    const store = await makeSource()
+    const readSpy = vi.spyOn(store, 'read')
+    const sensorsSpy = vi.spyOn(store, 'getSensors')
+    const handler = createCpuTemperatureGetHandler(store)
+
+    vi.stubEnv('REEF_AUTH_MODE', 'proxy')
+    const unauth = await handler({
+      request: new Request('https://aquarium.example.com/api/telemetry/cpu-temperature'),
+    })
+    expect(unauth.status).toBe(401)
+    expect(unauth.headers.get('Cache-Control')).toBe('no-store')
+    expect(readSpy).not.toHaveBeenCalled()
+    expect(sensorsSpy).not.toHaveBeenCalled()
+
+    const authed = await handler({
+      request: new Request('https://aquarium.example.com/api/telemetry/cpu-temperature', {
+        headers: { 'Remote-User': 'ryan' },
+      }),
+    })
+    expect(authed.status).toBe(200)
+    await expect(authed.json()).resolves.toMatchObject({
+      reading: { status: 'fresh', value: 44.75 },
+    })
+
+    readSpy.mockClear()
+    sensorsSpy.mockClear()
+    vi.stubEnv('REEF_READ_ONLY', 'true')
+    const readOnly = await handler({
+      request: new Request('https://aquarium.example.com/api/telemetry/cpu-temperature', {
+        headers: { 'Remote-User': 'ryan' },
+      }),
+    })
+    expect(readOnly.status).toBe(403)
+    expect(readSpy).not.toHaveBeenCalled()
+    expect(sensorsSpy).not.toHaveBeenCalled()
   })
 })

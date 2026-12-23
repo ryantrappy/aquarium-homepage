@@ -12,11 +12,13 @@ import {
 } from '../lib/network-pump'
 
 type UseNetworkPumpOptions = {
+  enabled?: boolean
   pollIntervalMs?: number
   warmupDelayMs?: number
 }
 
 export function useNetworkPump(options: UseNetworkPumpOptions = {}) {
+  const enabled = options.enabled ?? true
   const pollIntervalMs = options.pollIntervalMs ?? 5000
   const warmupDelayMs = options.warmupDelayMs ?? 1000
   const [selection, setSelection] = useState<string>()
@@ -32,6 +34,11 @@ export function useNetworkPump(options: UseNetworkPumpOptions = {}) {
   }, [])
 
   useEffect(() => {
+    if (!enabled) {
+      setSources([])
+      setReading(undefined)
+      return
+    }
     if (!selection || selection === NETWORK_PUMP_HIDDEN) return
     let active = true
     let request: AbortController | undefined
@@ -126,7 +133,7 @@ export function useNetworkPump(options: UseNetworkPumpOptions = {}) {
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [pollIntervalMs, selection, warmupDelayMs])
+  }, [enabled, pollIntervalMs, selection, warmupDelayMs])
 
   function select(value: string) {
     setReading(undefined)
@@ -152,6 +159,7 @@ export function useNetworkPump(options: UseNetworkPumpOptions = {}) {
           : undefined
 
   return {
+    enabled,
     selection: effectiveSelection,
     sources,
     reading: scopedReading,
@@ -159,7 +167,9 @@ export function useNetworkPump(options: UseNetworkPumpOptions = {}) {
   }
 }
 
-export type NetworkPumpState = ReturnType<typeof useNetworkPump>
+export type NetworkPumpState = Omit<ReturnType<typeof useNetworkPump>, 'enabled'> & {
+  enabled?: boolean
+}
 
 function formatPumpSettingsSummary(pump: NetworkPumpState): string {
   const { selection, sources, reading } = pump
@@ -221,8 +231,8 @@ export function NetworkPump({
   pump: NetworkPumpState
   paused: boolean
 }) {
-  const { selection, sources, reading } = pump
-  if (selection === NETWORK_PUMP_HIDDEN || (!sources.length && selection === NETWORK_PUMP_AUTO)) {
+  const { enabled = true, selection, sources, reading } = pump
+  if (!enabled || selection === NETWORK_PUMP_HIDDEN || (!sources.length && selection === NETWORK_PUMP_AUTO)) {
     return null
   }
 

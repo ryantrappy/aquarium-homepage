@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { filterVisibleConfig, getAuthStatus } from '../../server/auth'
+import { getAuthStatus, getDemoVersionedConfig } from '../../server/auth'
 import { ConfigConflictError, ConfigUnavailableError, readSharedConfig, resetSharedConfig, writeSharedConfig } from '../../server/shared-config'
 
 export function authorizeConfigWrite(request: Request): Response | undefined {
@@ -23,11 +23,14 @@ export const Route = createFileRoute('/api/config')({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        const auth = getAuthStatus(request)
+        if (!auth.canEdit) {
+          const demo = getDemoVersionedConfig()
+          return Response.json(demo, { headers: { ETag: `"${demo.revision}"`, 'Cache-Control': 'no-store' } })
+        }
         try {
           const current = await readSharedConfig()
-          const auth = getAuthStatus(request)
-          const visible = filterVisibleConfig(current, auth.canEdit)
-          return Response.json(visible, { headers: { ETag: `"${visible.revision}"`, 'Cache-Control': 'no-store' } })
+          return Response.json(current, { headers: { ETag: `"${current.revision}"`, 'Cache-Control': 'no-store' } })
         } catch (error) {
           return Response.json({ error: messageFor(error) }, { status: 503, headers: { 'Cache-Control': 'no-store' } })
         }

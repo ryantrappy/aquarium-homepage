@@ -441,21 +441,42 @@ describe('ServiceManager unlinked fish labels toggle (AQ-89.1)', () => {
   })
 })
 
-describe('ServiceManager authentication and private fish', () => {
-  it('shows Authelia sign-in link and disables editing controls when signed out', async () => {
+describe('ServiceManager authentication, demo stocking, and telemetry gating', () => {
+  it('shows demo fish controls and Authelia sign-in link while hiding editing, CPU thermometer, and pump settings when signed out', async () => {
+    const onChangeDemoFishCount = vi.fn()
+    const onToggleDemoMaxFish = vi.fn()
     const view = await renderManager(props({
       authStatus: { authEnabled: true, readOnly: false, authenticated: false, canEdit: false, loginUrl: '/login' },
+      equipmentSettings: <section className="mock-pump-settings">Circulation pump</section>,
+      demoFishCount: 5,
+      demoMaxFish: false,
+      onChangeDemoFishCount,
+      onToggleDemoMaxFish,
     }))
 
-    expect(view.textContent).toContain('Sign in to edit')
+    expect(view.textContent).toContain('Demo aquarium')
     expect(view.textContent).toContain('Authelia')
     const signInLink = view.querySelector<HTMLAnchorElement>('a.auth-link-button')
     expect(signInLink?.getAttribute('href')).toBe('/login')
-    const addButton = Array.from(view.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Add to the reef'))!
-    expect(addButton.disabled).toBe(true)
+    expect(view.querySelector('form.service-form')).toBeNull()
+    expect(view.querySelector('.thermometer-settings')).toBeNull()
+    expect(view.querySelector('.mock-pump-settings')).toBeNull()
+
+    const slider = view.querySelector<HTMLInputElement>('.demo-fish-slider')!
+    expect(slider).not.toBeNull()
+    expect(slider.value).toBe('5')
+
+    const maxCheckbox = view.querySelector<HTMLInputElement>('.demo-max-toggle input[type="checkbox"]')!
+    expect(maxCheckbox.checked).toBe(false)
+    await act(async () => { maxCheckbox.click() })
+    expect(onToggleDemoMaxFish).toHaveBeenCalledWith(true)
+
+    const addOne = view.querySelector<HTMLButtonElement>('button[aria-label="Add one demo fish"]')!
+    await act(async () => { addOne.click() })
+    expect(onChangeDemoFishCount).toHaveBeenCalledWith(6)
   })
 
-  it('shows signed-in username and optional sign-out link when authenticated', async () => {
+  it('shows signed-in username, optional sign-out link, editing form, thermometer, and equipment settings when authenticated', async () => {
     const view = await renderManager(props({
       authStatus: {
         authEnabled: true,
@@ -465,21 +486,29 @@ describe('ServiceManager authentication and private fish', () => {
         user: 'ryan',
         logoutUrl: 'https://auth.example.com/logout',
       },
+      equipmentSettings: <section className="mock-pump-settings">Circulation pump</section>,
     }))
 
     expect(view.textContent).toContain('Signed in as ryan')
     const signOutLink = view.querySelector<HTMLAnchorElement>('a.auth-link-button')
     expect(signOutLink?.getAttribute('href')).toBe('https://auth.example.com/logout')
+    expect(view.querySelector('form.service-form')).not.toBeNull()
+    expect(view.querySelector('.thermometer-settings')).not.toBeNull()
+    expect(view.querySelector('.mock-pump-settings')).not.toBeNull()
+    expect(view.querySelector('.demo-stocking-section')).toBeNull()
   })
 
-  it('shows read-only banner and disables editing controls in read-only mode', async () => {
+  it('shows public demo banner and demo stocking controls while hiding editing and telemetry in read-only mode', async () => {
     const view = await renderManager(props({
       authStatus: { authEnabled: false, readOnly: true, authenticated: false, canEdit: false },
+      equipmentSettings: <section className="mock-pump-settings">Circulation pump</section>,
     }))
 
-    expect(view.textContent).toContain('Read-only view')
-    const addButton = Array.from(view.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Add to the reef'))!
-    expect(addButton.disabled).toBe(true)
+    expect(view.textContent).toContain('Public demo view')
+    expect(view.querySelector('form.service-form')).toBeNull()
+    expect(view.querySelector('.thermometer-settings')).toBeNull()
+    expect(view.querySelector('.mock-pump-settings')).toBeNull()
+    expect(view.querySelector('.demo-stocking-section')).not.toBeNull()
   })
 
   it('submits requiresAuth when "Only show when signed in" is checked', async () => {

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  authorizePrivateAccess,
   DEFAULT_LOGIN_URL,
   filterVisibleConfig,
   getAuthStatus,
+  getDemoVersionedConfig,
   isProxyAuthEnabled,
   isReadOnlyMode,
 } from './auth'
@@ -112,26 +114,54 @@ describe('server Authelia proxy auth helpers', () => {
     })
   })
 
-  it('filters private services and recomputes revision when viewer is not authorized', () => {
+  it('returns only the public demo popular-sites config when viewer is not authorized and preserves all saved links when authorized', () => {
     const versioned: VersionedConfig = {
       revision: 'original-hash',
       config: {
         version: 1,
         mode: 'reef',
         services: [
-          { id: 'pub', name: 'Public', url: 'https://example.com', fishId: 'yellow-tang', isExample: false },
+          { id: 'lan', name: 'Home Assistant', url: 'http://homeassistant.local:8123', fishId: 'yellow-tang', isExample: false },
           { id: 'priv', name: 'Secret NAS', url: 'http://192.168.1.50:5000', fishId: 'blue-tang', isExample: false, requiresAuth: true },
         ],
       },
     }
 
-    const hidden = filterVisibleConfig(versioned, false)
-    expect(hidden.config.services.map((service) => service.id)).toEqual(['pub'])
-    expect(hidden.revision).not.toBe(versioned.revision)
-    expect(JSON.stringify(hidden)).not.toContain('192.168.1.50')
+    const demo = filterVisibleConfig(versioned, false)
+    expect(demo).toEqual(getDemoVersionedConfig())
+    expect(demo.config.services.map((service) => service.name)).toEqual([
+      'GitHub',
+      'Google',
+      'YouTube',
+      'Wikipedia',
+      'Internet Archive',
+    ])
+    expect(demo.revision).not.toBe(versioned.revision)
+    expect(JSON.stringify(demo)).not.toContain('192.168.1.50')
+    expect(JSON.stringify(demo)).not.toContain('homeassistant.local')
 
     const visible = filterVisibleConfig(versioned, true)
     expect(visible).toBe(versioned)
-    expect(visible.config.services.map((service) => service.id)).toEqual(['pub', 'priv'])
+    expect(visible.config.services.map((service) => service.id)).toEqual(['lan', 'priv'])
+  })
+
+  it('gates private telemetry endpoints by auth mode and read-only status', async () => {
+    const req = new Request('https://aquarium.example.com/api/telemetry/cpu-temperature')
+    expect(authorizePrivateAccess(req, 'CPU temperature telemetry', {})).toBeUndefined()
+
+    const unauth = authorizePrivateAccess(req, 'CPU temperature telemetry', { REEF_AUTH_MODE: 'proxy' })
+    expect(unauth?.status).toBe(401)
+    expect(unauth?.headers.get('Cache-Control')).toBe('no-store')
+
+    const authedReq = new Request('https://aquarium.example.com/api/telemetry/cpu-temperature', {
+      headers: { 'Remote-User': 'ryan' },
+    })
+    expect(authorizePrivateAccess(authedReq, 'CPU temperature telemetry', { REEF_AUTH_MODE: 'proxy' })).toBeUndefined()
+
+    const readOnly = authorizePrivateAccess(authedReq, 'CPU temperature telemetry', {
+      REEF_AUTH_MODE: 'proxy',
+      REEF_READ_ONLY: 'true',
+    })
+    expect(readOnly?.status).toBe(403)
   })
 })

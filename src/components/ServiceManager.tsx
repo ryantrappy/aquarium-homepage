@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ZodError } from 'zod'
 import { REEF_FISH, getFishById } from '../lib/fish'
+import { DEFAULT_DEMO_FISH_COUNT } from '../lib/demo-services'
 import { isPredatorSpecies, type EatenServiceRecord } from '../lib/predation-settings'
 import { hasServiceUrl, type ServiceConfig, type ServiceDraft } from '../lib/services'
 import { DEFAULT_AUTH_STATUS, type AuthStatus } from '../lib/auth'
+import { DemoStockingControls } from './DemoStockingControls'
 import { CloseIcon } from './Icons'
 import assetCreditsUrl from '../rendering/proof/ASSET_NOTICES.md?url'
 import {
@@ -45,6 +47,10 @@ type ServiceManagerProps = {
   thermometerSensors?: readonly CpuTemperatureSensor[]
   thermometerReading?: CpuTemperatureReading
   authStatus?: AuthStatus
+  demoFishCount?: number
+  demoMaxFish?: boolean
+  onChangeDemoFishCount?: (count: number) => void
+  onToggleDemoMaxFish?: (maxFish: boolean) => void
 }
 
 const blankDraft: ServiceDraft = { name: '', url: 'https://', fishId: REEF_FISH[0].id }
@@ -95,6 +101,10 @@ export function ServiceManager({
   thermometerSensors = [],
   thermometerReading,
   authStatus = DEFAULT_AUTH_STATUS,
+  demoFishCount = DEFAULT_DEMO_FISH_COUNT,
+  demoMaxFish = false,
+  onChangeDemoFishCount,
+  onToggleDemoMaxFish,
 }: ServiceManagerProps) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState<ServiceDraft>(blankDraft)
@@ -106,6 +116,7 @@ export function ServiceManager({
   const [showImport, setShowImport] = useState(false)
   const [busy, setBusy] = useState<'save' | 'delete' | 'import' | 'reset' | 'retry' | null>(null)
   const nameInput = useRef<HTMLInputElement>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
   const formErrorRef = useRef<HTMLParagraphElement>(null)
   const focusAfterSaveRef = useRef<(() => HTMLElement | null) | null>(null)
   const importTriggerRef = useRef<HTMLButtonElement>(null)
@@ -115,7 +126,8 @@ export function ServiceManager({
   useEffect(() => {
     const dialog = dialogRef.current
     if (dialog && !dialog.open) dialog.showModal()
-    nameInput.current?.focus()
+    if (nameInput.current) nameInput.current.focus()
+    else closeButtonRef.current?.focus()
     return () => { if (dialog?.open) dialog.close() }
   }, [])
 
@@ -251,6 +263,7 @@ export function ServiceManager({
   }
 
   const canEdit = authStatus.canEdit
+  const isDemoMode = !canEdit
   const formDisabled = Boolean(loadError) || busy !== null || !canEdit
   const selectedFish = getFishById(draft.fishId) ?? REEF_FISH[0]
   const speciesCounts = new Map<string, number>()
@@ -265,32 +278,47 @@ export function ServiceManager({
     <dialog ref={dialogRef} className="service-manager-dialog" aria-labelledby="manager-title" onCancel={(event) => { event.preventDefault(); onClose() }} onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section className="service-manager" aria-labelledby="manager-title">
         <header className="manager-header">
-          <div><p className="manager-kicker">Reef keeper</p><h2 id="manager-title">Your services</h2></div>
-          <button className="icon-button close-button" onClick={onClose} type="button" aria-label="Close service settings"><CloseIcon /></button>
+          <div><p className="manager-kicker">{isDemoMode ? 'Demo reef' : 'Reef keeper'}</p><h2 id="manager-title">{isDemoMode ? 'Demo aquarium' : 'Your services'}</h2></div>
+          <button ref={closeButtonRef} className="icon-button close-button" onClick={onClose} type="button" aria-label="Close service settings"><CloseIcon /></button>
         </header>
-        <p className="manager-intro">Choose a fish for every shortcut. Your list is shared across your devices.</p>
+        <p className="manager-intro">
+          {isDemoMode
+            ? 'Explore the reef aquarium with popular public links. Sign in to see your internal services, CPU temperature, and circulation pump.'
+            : 'Choose a fish for every shortcut. Your list is shared across your devices.'}
+        </p>
         {authStatus.readOnly && (
           <div className="auth-panel auth-panel-readonly" role="status">
-            <strong>Read-only view</strong>
-            <span>This shared aquarium cannot be edited here. Device display preferences below still apply only to this browser.</span>
+            <strong>Public demo view</strong>
+            <span>Internal links, CPU temperature, and circulation pump telemetry are hidden unless signed in. Demo fish and display preferences below apply only to this browser.</span>
           </div>
         )}
         {authStatus.authEnabled && !authStatus.authenticated && (
           <div className="auth-panel auth-panel-signed-in" role="status">
             <div className="auth-panel-copy">
-              <strong>Sign in to edit</strong>
-              <span>Visitors can view public fish. Sign in through Authelia to manage services and see private fish.</span>
+              <strong>Demo mode · Sign in for private reef</strong>
+              <span>Visitors see popular demo links only. Sign in through Authelia to view internal links, CPU temperature, circulation pump, and edit services.</span>
             </div>
             <a className="save-button auth-link-button" href={authStatus.loginUrl || '/login'}>Sign in</a>
           </div>
         )}
         {authStatus.authEnabled && authStatus.authenticated && (
           <div className="auth-panel auth-panel-signed-in">
-            <span><strong>{authStatus.user ? `Signed in as ${authStatus.user}` : 'Signed in'}</strong> · Private fish and settings editing are unlocked.</span>
+            <span><strong>{authStatus.user ? `Signed in as ${authStatus.user}` : 'Signed in'}</strong> · Internal links, tank telemetry, and settings editing are unlocked.</span>
             {authStatus.logoutUrl && <a className="quiet-button auth-link-button" href={authStatus.logoutUrl}>Sign out</a>}
           </div>
         )}
-        {loadError && <div className="load-warning" role="alert"><div><strong>Shared settings need attention.</strong><span>{loadError}</span></div><div className="load-actions"><button type="button" onClick={() => { void retryLoad() }} disabled={busy !== null}>{busy === 'retry' ? 'Retrying…' : 'Retry loading'}</button><button type="button" onClick={() => { void restoreExamples() }} disabled={busy !== null || !canEdit}>{busy === 'reset' ? 'Restoring…' : 'Restore examples'}</button></div></div>}
+        {isDemoMode && (
+          <section className="demo-stocking-section" aria-labelledby="demo-stocking-title">
+            <h3 id="demo-stocking-title">Demo fish</h3>
+            <DemoStockingControls
+              fishCount={demoFishCount}
+              maxFish={demoMaxFish}
+              onChangeFishCount={onChangeDemoFishCount ?? (() => undefined)}
+              onToggleMaxFish={onToggleDemoMaxFish ?? (() => undefined)}
+            />
+          </section>
+        )}
+        {canEdit && loadError && <div className="load-warning" role="alert"><div><strong>Shared settings need attention.</strong><span>{loadError}</span></div><div className="load-actions"><button type="button" onClick={() => { void retryLoad() }} disabled={busy !== null}>{busy === 'retry' ? 'Retrying…' : 'Retry loading'}</button><button type="button" onClick={() => { void restoreExamples() }} disabled={busy !== null || !canEdit}>{busy === 'reset' ? 'Restoring…' : 'Restore examples'}</button></div></div>}
         <div className="manager-list">
           {services.map((service) => {
             const fish = getFishById(service.fishId)
@@ -299,73 +327,57 @@ export function ServiceManager({
             return <article className={`managed-service${linked ? '' : ' is-unlinked'}${eaten ? ' is-eaten' : ''}`} key={service.id}>
               <span className={`managed-fish managed-${service.fishId}`}><img src={fish?.thumbnail} alt="" /></span>
               <div className="managed-details"><strong>{service.name}{eaten && <small className="eaten-badge">eaten</small>}{service.requiresAuth && <small className="private-badge">private</small>}{!linked && <small className="no-link-badge">no link</small>}{service.isExample && <small>example</small>}</strong><span>{eaten ? `Swallowed by ${eaten.predatorName} · 410 Gone` : linked ? service.url : 'No link · Display fish'}</span><em>{fish?.commonName}</em></div>
-              <div className="row-actions">{eaten ? <span className="managed-open is-eaten" aria-label={`${service.name} was eaten by ${eaten.predatorName}`}>410 · Eaten</span> : linked ? <a className="managed-open" href={service.url} target="_blank" rel="noreferrer" aria-label={`Open ${service.name} in a new tab`}>Open</a> : <span className="managed-open is-unlinked" aria-label={`${service.name} has no link`}>No link</span>}<button type="button" onClick={() => beginEdit(service)} disabled={formDisabled} aria-label={`Edit ${service.name}`}>Edit</button><button ref={(element) => { if (element) removeButtonRefs.current.set(service.id, element); else removeButtonRefs.current.delete(service.id) }} type="button" className="remove-action" onClick={() => setConfirmDelete(service.id)} disabled={formDisabled} aria-label={`Remove ${service.name}`}>Remove</button></div>
-              {confirmDelete === service.id && <div className="delete-confirm"><span>Remove {service.name}?</span><button type="button" onClick={() => { void removeService(service.id) }} disabled={busy !== null}>{busy === 'delete' ? 'Removing…' : 'Remove'}</button><button type="button" onClick={() => { setConfirmDelete(null); scheduleFocus(() => removeButtonRefs.current.get(service.id) ?? null) }} disabled={busy !== null}>Keep</button></div>}
+              <div className="row-actions">{eaten ? <span className="managed-open is-eaten" aria-label={`${service.name} was eaten by ${eaten.predatorName}`}>410 · Eaten</span> : linked ? <a className="managed-open" href={service.url} target="_blank" rel="noreferrer" aria-label={`Open ${service.name} in a new tab`}>Open</a> : <span className="managed-open is-unlinked" aria-label={`${service.name} has no link`}>No link</span>}{canEdit && <><button type="button" onClick={() => beginEdit(service)} disabled={formDisabled} aria-label={`Edit ${service.name}`}>Edit</button><button ref={(element) => { if (element) removeButtonRefs.current.set(service.id, element); else removeButtonRefs.current.delete(service.id) }} type="button" className="remove-action" onClick={() => setConfirmDelete(service.id)} disabled={formDisabled} aria-label={`Remove ${service.name}`}>Remove</button></>}</div>
+              {canEdit && confirmDelete === service.id && <div className="delete-confirm"><span>Remove {service.name}?</span><button type="button" onClick={() => { void removeService(service.id) }} disabled={busy !== null}>{busy === 'delete' ? 'Removing…' : 'Remove'}</button><button type="button" onClick={() => { setConfirmDelete(null); scheduleFocus(() => removeButtonRefs.current.get(service.id) ?? null) }} disabled={busy !== null}>Keep</button></div>}
             </article>
           })}
           {!services.length && <p className="manager-empty">The reef is quiet. Add a service to give a fish somewhere to swim.</p>}
         </div>
-        <form className="service-form" onSubmit={(event) => { void submit(event) }}>
-          <h3>{editingId ? 'Edit service' : 'Add a service'}</h3>
-          {notice && <p className="manager-notice" role="status" aria-live="polite">{notice}</p>}
-          {formError && <p ref={formErrorRef} className="form-error" role="alert" aria-live="assertive" tabIndex={-1}>{formError}</p>}
-          <label className="display-only-toggle">
-            <input
-              type="checkbox"
-              checked={displayOnly}
-              disabled={formDisabled}
-              onChange={(event) => {
-                const next = event.target.checked
-                setDisplayOnly(next)
-                setDraft((prev) => ({
-                  ...prev,
-                  url: next ? '' : prev.url.trim() ? prev.url : 'https://',
-                }))
-                setFormError('')
-              }}
-            />
-            <span>Display-only fish (no link)</span>
-          </label>
-          <label className="display-only-toggle">
-            <input
-              type="checkbox"
-              checked={Boolean(draft.requiresAuth)}
-              disabled={formDisabled}
-              onChange={(event) => {
-                const next = event.target.checked
-                setDraft((prev) => ({
-                  ...prev,
-                  requiresAuth: next ? true : undefined,
-                }))
-                setFormError('')
-              }}
-            />
-            <span>Only show when signed in (hide URL from visitors)</span>
-          </label>
-          <label>{displayOnly ? 'Display name (optional)' : 'Service name'}<input ref={nameInput} value={draft.name} onChange={(e) => { setDraft({ ...draft, name: e.target.value }); setFormError('') }} maxLength={80} placeholder={displayOnly ? selectedFish.commonName : 'e.g. Home Assistant'} required={!displayOnly} disabled={formDisabled} /></label>
-          {!displayOnly && <label>Web address (optional — leave blank for display fish)<input type="url" value={draft.url} onChange={(e) => { setDraft({ ...draft, url: e.target.value }); setFormError('') }} placeholder="https://example.com or leave blank" disabled={formDisabled} /></label>}
-          <fieldset className="fish-picker" disabled={formDisabled}>
-            <legend>Choose a fish</legend>
-            <div className="fish-picker-selected" aria-live="polite">
-              <img
-                src={selectedFish.thumbnail}
-                alt=""
-                aria-hidden="true"
-                onError={(event) => {
-                  event.currentTarget.hidden = true
+        {canEdit && (
+          <form className="service-form" onSubmit={(event) => { void submit(event) }}>
+            <h3>{editingId ? 'Edit service' : 'Add a service'}</h3>
+            {notice && <p className="manager-notice" role="status" aria-live="polite">{notice}</p>}
+            {formError && <p ref={formErrorRef} className="form-error" role="alert" aria-live="assertive" tabIndex={-1}>{formError}</p>}
+            <label className="display-only-toggle">
+              <input
+                type="checkbox"
+                checked={displayOnly}
+                disabled={formDisabled}
+                onChange={(event) => {
+                  const next = event.target.checked
+                  setDisplayOnly(next)
+                  setDraft((prev) => ({
+                    ...prev,
+                    url: next ? '' : prev.url.trim() ? prev.url : 'https://',
+                  }))
+                  setFormError('')
                 }}
-                onLoad={(event) => { event.currentTarget.hidden = false }}
               />
-              <span><strong>{selectedFish.commonName}</strong><em>{selectedFish.scientificName}</em><small className="fish-picker-count">{selectedCount > 0 ? `${selectedCount} in tank` : 'None in tank'}</small></span>
-            </div>
-            <div className="fish-picker-options">
-              {REEF_FISH.map((fish) => {
-                const count = speciesCounts.get(fish.id) ?? 0
-                const assignedElsewhere = Boolean(fish.uniqueService && services.some(service => service.id !== editingId && service.fishId === fish.id))
-                return <label className={`fish-picker-option${draft.fishId === fish.id ? ' is-selected' : ''}${assignedElsewhere ? ' is-unavailable' : ''}`} key={fish.id}>
-                <input type="radio" name="service-fish" value={fish.id} checked={draft.fishId === fish.id} required disabled={assignedElsewhere} onChange={() => { setDraft({ ...draft, fishId: fish.id }); setFormError('') }} />
+              <span>Display-only fish (no link)</span>
+            </label>
+            <label className="display-only-toggle">
+              <input
+                type="checkbox"
+                checked={Boolean(draft.requiresAuth)}
+                disabled={formDisabled}
+                onChange={(event) => {
+                  const next = event.target.checked
+                  setDraft((prev) => ({
+                    ...prev,
+                    requiresAuth: next ? true : undefined,
+                  }))
+                  setFormError('')
+                }}
+              />
+              <span>Only show when signed in (hide URL from visitors)</span>
+            </label>
+            <label>{displayOnly ? 'Display name (optional)' : 'Service name'}<input ref={nameInput} value={draft.name} onChange={(e) => { setDraft({ ...draft, name: e.target.value }); setFormError('') }} maxLength={80} placeholder={displayOnly ? selectedFish.commonName : 'e.g. Home Assistant'} required={!displayOnly} disabled={formDisabled} /></label>
+            {!displayOnly && <label>Web address (optional — leave blank for display fish)<input type="url" value={draft.url} onChange={(e) => { setDraft({ ...draft, url: e.target.value }); setFormError('') }} placeholder="https://example.com or leave blank" disabled={formDisabled} /></label>}
+            <fieldset className="fish-picker" disabled={formDisabled}>
+              <legend>Choose a fish</legend>
+              <div className="fish-picker-selected" aria-live="polite">
                 <img
-                  src={fish.thumbnail}
+                  src={selectedFish.thumbnail}
                   alt=""
                   aria-hidden="true"
                   onError={(event) => {
@@ -373,61 +385,81 @@ export function ServiceManager({
                   }}
                   onLoad={(event) => { event.currentTarget.hidden = false }}
                 />
-                <span><strong>{fish.commonName}</strong><em>{fish.scientificName}</em>{count > 0 && <small className="fish-picker-count">{count} in tank</small>}{assignedElsewhere && <small>Already assigned to another service</small>}</span>
-              </label>})}
+                <span><strong>{selectedFish.commonName}</strong><em>{selectedFish.scientificName}</em><small className="fish-picker-count">{selectedCount > 0 ? `${selectedCount} in tank` : 'None in tank'}</small></span>
+              </div>
+              <div className="fish-picker-options">
+                {REEF_FISH.map((fish) => {
+                  const count = speciesCounts.get(fish.id) ?? 0
+                  const assignedElsewhere = Boolean(fish.uniqueService && services.some(service => service.id !== editingId && service.fishId === fish.id))
+                  return <label className={`fish-picker-option${draft.fishId === fish.id ? ' is-selected' : ''}${assignedElsewhere ? ' is-unavailable' : ''}`} key={fish.id}>
+                  <input type="radio" name="service-fish" value={fish.id} checked={draft.fishId === fish.id} required disabled={assignedElsewhere} onChange={() => { setDraft({ ...draft, fishId: fish.id }); setFormError('') }} />
+                  <img
+                    src={fish.thumbnail}
+                    alt=""
+                    aria-hidden="true"
+                    onError={(event) => {
+                      event.currentTarget.hidden = true
+                    }}
+                    onLoad={(event) => { event.currentTarget.hidden = false }}
+                  />
+                  <span><strong>{fish.commonName}</strong><em>{fish.scientificName}</em>{count > 0 && <small className="fish-picker-count">{count} in tank</small>}{assignedElsewhere && <small>Already assigned to another service</small>}</span>
+                </label>})}
+              </div>
+            </fieldset>
+            <div className="form-actions"><button type="button" className="quiet-button" onClick={() => { resetForm(); focusNameInput() }} disabled={busy !== null}>{editingId ? 'Cancel edit' : 'Clear'}</button><button className="save-button" type="submit" disabled={formDisabled}>{busy === 'save' ? 'Saving…' : editingId ? 'Save changes' : 'Add to the reef'}</button></div>
+          </form>
+        )}
+        {canEdit && equipmentSettings}
+        {canEdit && (
+          <section className="thermometer-settings" aria-labelledby="thermometer-settings-title">
+            <h3 id="thermometer-settings-title">Aquarium thermometer</h3>
+            <fieldset className="thermometer-settings-fieldset">
+              <legend>Glass placement</legend>
+              <div className="thermometer-placement-grid">
+                {THERMOMETER_PLACEMENT_OPTIONS.map((option) => {
+                  const radioId = `thermometer-placement-${option.value}`
+                  const selected = thermometerPlacement === option.value
+                  return (
+                    <div
+                      key={option.value}
+                      className={`thermometer-placement-option${selected ? ' is-selected' : ''}`}
+                    >
+                      <input
+                        id={radioId}
+                        type="radio"
+                        name="thermometer-placement"
+                        value={option.value}
+                        checked={selected}
+                        onChange={() => onChangeThermometerPlacement?.(option.value)}
+                      />
+                      <label htmlFor={radioId}>
+                        <span>{option.label}</span>
+                        <small>{option.description}</small>
+                      </label>
+                    </div>
+                  )
+                })}
+              </div>
+            </fieldset>
+            <div className="thermometer-sensor-field">
+              <label htmlFor="thermometer-sensor-select">CPU temperature sensor</label>
+              <select
+                id="thermometer-sensor-select"
+                value={thermometerSensorId}
+                onChange={(event) => onChangeThermometerSensorId?.(event.target.value)}
+              >
+                {buildCpuTemperatureSensorOptions(thermometerSensors, thermometerSensorId).map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
             </div>
-          </fieldset>
-          <div className="form-actions"><button type="button" className="quiet-button" onClick={() => { resetForm(); focusNameInput() }} disabled={busy !== null}>{editingId ? 'Cancel edit' : 'Clear'}</button><button className="save-button" type="submit" disabled={formDisabled}>{busy === 'save' ? 'Saving…' : editingId ? 'Save changes' : 'Add to the reef'}</button></div>
-        </form>
-        {equipmentSettings}
-        <section className="thermometer-settings" aria-labelledby="thermometer-settings-title">
-          <h3 id="thermometer-settings-title">Aquarium thermometer</h3>
-          <fieldset className="thermometer-settings-fieldset">
-            <legend>Glass placement</legend>
-            <div className="thermometer-placement-grid">
-              {THERMOMETER_PLACEMENT_OPTIONS.map((option) => {
-                const radioId = `thermometer-placement-${option.value}`
-                const selected = thermometerPlacement === option.value
-                return (
-                  <div
-                    key={option.value}
-                    className={`thermometer-placement-option${selected ? ' is-selected' : ''}`}
-                  >
-                    <input
-                      id={radioId}
-                      type="radio"
-                      name="thermometer-placement"
-                      value={option.value}
-                      checked={selected}
-                      onChange={() => onChangeThermometerPlacement?.(option.value)}
-                    />
-                    <label htmlFor={radioId}>
-                      <span>{option.label}</span>
-                      <small>{option.description}</small>
-                    </label>
-                  </div>
-                )
-              })}
-            </div>
-          </fieldset>
-          <div className="thermometer-sensor-field">
-            <label htmlFor="thermometer-sensor-select">CPU temperature sensor</label>
-            <select
-              id="thermometer-sensor-select"
-              value={thermometerSensorId}
-              onChange={(event) => onChangeThermometerSensorId?.(event.target.value)}
-            >
-              {buildCpuTemperatureSensorOptions(thermometerSensors, thermometerSensorId).map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <p className="thermometer-status-summary">
-            {`${thermometerPlacement === 'hidden' ? 'Hidden on tank glass · ' : ''}${formatThermometerLcd(thermometerReading, thermometerSensorId).ariaText} Read-only; saved on this device.`}
-          </p>
-        </section>
+            <p className="thermometer-status-summary">
+              {`${thermometerPlacement === 'hidden' ? 'Hidden on tank glass · ' : ''}${formatThermometerLcd(thermometerReading, thermometerSensorId).ariaText} Read-only; saved on this device.`}
+            </p>
+          </section>
+        )}
         <section className="label-settings" aria-labelledby="label-settings-title">
           <h3 id="label-settings-title">Fish labels</h3>
           <label className="label-setting" htmlFor="show-unlinked-labels-checkbox">
@@ -454,7 +486,7 @@ export function ServiceManager({
           </label>
           <p>Flagtail groupers occasionally ambush the smallest fish (2.75 in or smaller). Eaten links return <code>410 · Eaten</code> until restocked; your saved config is never modified. Saved on this device.</p>
           <div className="predation-actions">
-            {predationEnabled && !hasGrouper && onAddDisplayGrouper && (
+            {canEdit && predationEnabled && !hasGrouper && onAddDisplayGrouper && (
               <button
                 type="button"
                 className="quiet-button"
@@ -470,6 +502,9 @@ export function ServiceManager({
               >
                 Add display grouper
               </button>
+            )}
+            {isDemoMode && predationEnabled && !hasGrouper && (
+              <span className="predation-hint">Check Max fish or raise the fish count to 18 to include the Flagtail grouper.</span>
             )}
             {eatenServices.length > 0 && onRestockEatenFish && (
               <>
@@ -490,9 +525,9 @@ export function ServiceManager({
         <footer className="manager-footer">
           <a className="text-action" href={assetCreditsUrl} target="_blank" rel="noreferrer">Asset credits</a>
           <button type="button" className="text-action" onClick={() => { try { onExport(); setNotice('Service list downloaded.') } catch (error) { setFormError(readableError(error)); focusFormError() } }} disabled={busy !== null}>Export list</button>
-          <button ref={importTriggerRef} type="button" className="text-action" onClick={() => { setShowImport(!showImport); setFormError('') }} disabled={busy !== null || !canEdit}>{showImport ? 'Close import' : 'Import list'}</button>
+          {canEdit && <button ref={importTriggerRef} type="button" className="text-action" onClick={() => { setShowImport(!showImport); setFormError('') }} disabled={busy !== null || !canEdit}>{showImport ? 'Close import' : 'Import list'}</button>}
         </footer>
-        {showImport && <form className="import-form" onSubmit={(event) => { void importList(event) }}><label htmlFor="import-services">Paste a service list (JSON)</label><textarea id="import-services" value={importText} onChange={(e) => setImportText(e.target.value)} rows={5} placeholder='[{"id":"my-service","name":"My service","url":"https://example.com","fishId":"yellow-tang","isExample":false}]' required disabled={busy !== null} /><button type="submit" className="save-button" disabled={busy !== null}>{busy === 'import' ? 'Importing…' : 'Import services'}</button></form>}
+        {canEdit && showImport && <form className="import-form" onSubmit={(event) => { void importList(event) }}><label htmlFor="import-services">Paste a service list (JSON)</label><textarea id="import-services" value={importText} onChange={(e) => setImportText(e.target.value)} rows={5} placeholder='[{"id":"my-service","name":"My service","url":"https://example.com","fishId":"yellow-tang","isExample":false}]' required disabled={busy !== null} /><button type="submit" className="save-button" disabled={busy !== null}>{busy === 'import' ? 'Importing…' : 'Import services'}</button></form>}
       </section>
     </dialog>
   )

@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { authorizePrivateAccess } from '../../../server/auth'
 import { createCpuTemperatureStore, DEFAULT_CPU_TEMPERATURE_SENSOR_ID } from '../../../server/cpu-temperature'
 
 export const DEFAULT_CPU_HWMON_ROOTS = [
@@ -22,6 +23,8 @@ export function createCpuTemperatureGetHandler(
   source: ReturnType<typeof createCpuTemperatureStore> = store,
 ) {
   return async ({ request }: { request: Request }) => {
+    const authError = authorizePrivateAccess(request, 'CPU temperature telemetry')
+    if (authError) return authError
     const url = new URL(request.url)
     const sensorId = url.searchParams.get('sensorId') ?? DEFAULT_CPU_TEMPERATURE_SENSOR_ID
     const [sensors, reading] = await Promise.all([source.getSensors(), source.read(sensorId)])

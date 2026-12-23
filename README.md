@@ -45,8 +45,8 @@ docker compose --env-file .env -f deploy/compose.yaml up -d --build
 ```
 
 - Keep the container bound to `127.0.0.1:3004` behind your reverse proxy, and **strip client-supplied `Remote-User` / `Remote-Groups` headers** before running Authelia `forward_auth`.
-- Signed-out visitors (no trusted `Remote-User` header) can view the aquarium, pause/resume motion, and see public fish only. `PUT`/`POST /api/config` return `401 Unauthorized`.
-- Fish checked **Only show when signed in (hide URL from visitors)** (`requiresAuth: true`) are stripped server-side from unauthenticated `GET /api/config` responses (and excluded from the ETag hash) so private URLs and names are never exposed over the network.
+- Signed-out visitors (no trusted `Remote-User` header) see a public **demo aquarium** linking to popular websites (GitHub, Google, YouTube, Wikipedia, Internet Archive, etc.) with controls to choose the number of fish (ordered from most common reef species) or check **Max fish** to add all fish and invertebrates. Saved internal links from `reef-config.json` are never returned to unauthenticated callers, and `PUT`/`POST /api/config` return `401 Unauthorized`.
+- CPU temperature thermometer and network circulation pump widgets, polling, Settings panels, and API endpoints (`/api/telemetry/cpu-temperature` and `/api/telemetry/network-traffic`) stay hidden and return `401`/`403` unless authenticated.
 - Configure long-lived sessions (`remember_me_duration` / `expiration`) in Authelia's `configuration.yml`.
 - Auth status endpoint: `GET /api/auth/session`.
 
@@ -59,7 +59,7 @@ docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.public.y
 ```
 
 - `reef-control` runs on `127.0.0.1:${REEF_HOST_PORT:-3004}` (LAN/Authelia admin).
-- `reef-public` runs on `${REEF_PUBLIC_BIND:-127.0.0.1}:${REEF_PUBLIC_HOST_PORT:-3005}` with `REEF_READ_ONLY=true` and `reef-config.json` mounted read-only (`:ro`). All writes return `403 Forbidden`, and `requiresAuth: true` fish are always hidden.
+- `reef-public` runs on `${REEF_PUBLIC_BIND:-127.0.0.1}:${REEF_PUBLIC_HOST_PORT:-3005}` with `REEF_READ_ONLY=true`. All writes and CPU/pump telemetry endpoints return `403 Forbidden`, saved internal links are never exposed, and visitors interact with the public demo aquarium.
 - Point your external reverse proxy or tunnel at `127.0.0.1:3005` (with `REEF_PUBLIC_ORIGIN` set to the public HTTPS URL).
 
 ### Environment variables summary
@@ -73,7 +73,7 @@ docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.public.y
 | `REEF_AUTH_ALLOWED_GROUPS` | _(empty)_ | Optional comma-separated group allowlist. |
 | `REEF_AUTH_LOGIN_URL` | `/login` | Link target for the **Sign in** button shown in Settings. |
 | `REEF_AUTH_LOGOUT_URL` | _(empty)_ | Optional link target for the **Sign out** button shown when signed in. |
-| `REEF_READ_ONLY` | `false` | When `true`, disables all config writes and always hides private fish. |
+| `REEF_READ_ONLY` | `false` | When `true`, runs in public demo mode: disables config writes, hides internal links, and hides CPU temperature and circulation pump telemetry. |
 | `REEF_PUBLIC_ORIGIN` | `http://localhost:3004` | Exact external origin for write CSRF checks. |
 | `REEF_PUBLIC_BIND` | `127.0.0.1` | Host bind address for `deploy/compose.public.yaml`. |
 | `REEF_PUBLIC_HOST_PORT` | `3005` | Host port for `deploy/compose.public.yaml`. |
