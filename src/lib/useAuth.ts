@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { DEFAULT_AUTH_STATUS, fetchAuthStatus, type AuthStatus } from './auth'
+import { fetchAuthStatus, UNAUTHENTICATED_AUTH_STATUS, type AuthStatus } from './auth'
 
 export function useAuth() {
-  const [status, setStatus] = useState<AuthStatus>(DEFAULT_AUTH_STATUS)
+  const [status, setStatus] = useState<AuthStatus>(UNAUTHENTICATED_AUTH_STATUS)
   const [isLoaded, setIsLoaded] = useState(false)
 
   const refresh = useCallback(async () => {
@@ -10,7 +10,8 @@ export function useAuth() {
       const next = await fetchAuthStatus()
       setStatus(next)
     } catch {
-      // Keep default status if auth endpoint is temporarily unreachable.
+      // Fail closed to demo/read-only mode if auth status cannot be verified.
+      setStatus(UNAUTHENTICATED_AUTH_STATUS)
     } finally {
       setIsLoaded(true)
     }

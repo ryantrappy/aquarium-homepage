@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { authorizePrivateAccess } from '../../../server/auth'
 import {
   createNetworkTrafficStore,
   type NetworkTrafficReading,
@@ -56,6 +57,8 @@ export function createNetworkTrafficGetHandler(
   source: ReturnType<typeof createNetworkTrafficStore> = store,
 ) {
   return async ({ request }: { request: Request }) => {
+    const authError = authorizePrivateAccess(request, 'Network traffic telemetry')
+    if (authError) return authError
     const url = new URL(request.url)
     const sources = source.getSources()
     const requestedSourceId = url.searchParams.has('sourceId')

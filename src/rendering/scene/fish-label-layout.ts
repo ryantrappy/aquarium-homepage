@@ -35,7 +35,7 @@ export const HUD_OBSTACLE_MARGIN_PX = 10
 export const HUD_OBSTACLE_ID_PREFIX = '__ui_chrome_'
 /** Selectors for compact fixed HUD elements that floating fish/invertebrate service captions should dodge. */
 export const HUD_OBSTACLE_SELECTOR =
-  '.aquarium-zoom-controls, .aquarium-controls, .aquarium-thermometer, .fish-inspect-card, .fps-counter-badge, .disk-reservoir, .network-pump'
+  '.aquarium-zoom-controls, .aquarium-controls, .demo-stocking-popover, .aquarium-thermometer, .fish-inspect-card, .fps-counter-badge, .disk-reservoir, .network-pump'
 
 /**
  * Measures visible fixed HUD chrome rectangles relative to the aquarium host

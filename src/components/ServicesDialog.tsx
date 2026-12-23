@@ -10,9 +10,10 @@ type ServicesDialogProps = {
   onRestockEatenFish?: () => void
   onClose: () => void
   onManage: () => void
+  demoMode?: boolean
 }
 
-export function ServicesDialog({ services, eatenServices = [], onRestockEatenFish, onClose, onManage }: ServicesDialogProps) {
+export function ServicesDialog({ services, eatenServices = [], onRestockEatenFish, onClose, onManage, demoMode = false }: ServicesDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -24,9 +25,9 @@ export function ServicesDialog({ services, eatenServices = [], onRestockEatenFis
   return (
     <dialog ref={dialogRef} className="services-dialog" aria-labelledby="services-title" onCancel={(event) => { event.preventDefault(); onClose() }} onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <header className="services-dialog-header">
-        <div><p>Find a shortcut</p><h2 id="services-title">On the reef</h2><span>{services.length} {services.length === 1 ? 'service' : 'services'}</span></div>
+        <div><p>{demoMode ? 'Demo shortcuts' : 'Find a shortcut'}</p><h2 id="services-title">On the reef</h2><span>{services.length} {services.length === 1 ? (demoMode ? 'demo link' : 'service') : (demoMode ? 'demo links' : 'services')}</span></div>
         <div className="services-dialog-actions">
-          <button className="dialog-manage-button" type="button" onClick={onManage}>Manage</button>
+          <button className="dialog-manage-button" type="button" onClick={onManage}>{demoMode ? 'Customize' : 'Manage'}</button>
           <button className="icon-button close-button" type="button" onClick={onClose} aria-label="Close services"><CloseIcon /></button>
         </div>
       </header>

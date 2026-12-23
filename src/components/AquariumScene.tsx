@@ -314,7 +314,7 @@ export function AquariumScene({
   }
   function onSceneClick(event: MouseEvent<HTMLElement>) {
     if (status !== 'ready' || event.defaultPrevented) return
-    if (event.target instanceof Element && event.target.closest('a, button, dialog, .fish-inspect-card, .aquarium-zoom-controls, .aquarium-controls, .aquarium-toast-region')) return
+    if (event.target instanceof Element && event.target.closest('a, button, dialog, .fish-inspect-card, .aquarium-zoom-controls, .aquarium-controls, .demo-stocking-popover, .aquarium-toast-region')) return
     if (focusedServiceId || zoomed) {
       resetPanoramaView()
       return

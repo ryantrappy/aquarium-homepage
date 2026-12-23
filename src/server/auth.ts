@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { DEFAULT_DEMO_STOCKING_PREFS, selectDemoServices } from '../lib/demo-services'
 import type { VersionedConfig } from './shared-config'
 
 export const DEFAULT_USER_HEADER = 'Remote-User'
@@ -99,11 +100,47 @@ export function getAuthStatus(request: Request, env?: AuthEnv): AuthStatus {
   }
 }
 
+export function canAccessPrivateAquarium(status: AuthStatus): boolean {
+  return status.canEdit
+}
+
+export function authorizePrivateAccess(
+  request: Request,
+  resourceLabel: string,
+  env?: AuthEnv,
+): Response | undefined {
+  const status = getAuthStatus(request, env)
+  if (status.readOnly) {
+    return Response.json(
+      { error: `${resourceLabel} is unavailable in public demo mode.` },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
+  if (status.authEnabled && !status.authenticated) {
+    return Response.json(
+      { error: `Sign in required to access ${resourceLabel.toLowerCase()}.` },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } },
+    )
+  }
+  return undefined
+}
+
+let cachedDemoVersionedConfig: VersionedConfig | undefined
+
+export function getDemoVersionedConfig(): VersionedConfig {
+  if (!cachedDemoVersionedConfig) {
+    const config: VersionedConfig['config'] = {
+      version: 1,
+      mode: 'reef',
+      services: selectDemoServices(DEFAULT_DEMO_STOCKING_PREFS),
+    }
+    const revision = createHash('sha256').update(JSON.stringify(config)).digest('hex')
+    cachedDemoVersionedConfig = { config, revision }
+  }
+  return cachedDemoVersionedConfig
+}
+
 export function filterVisibleConfig(versioned: VersionedConfig, includePrivate: boolean): VersionedConfig {
   if (includePrivate) return versioned
-  const visibleServices = versioned.config.services.filter((service) => !service.requiresAuth)
-  if (visibleServices.length === versioned.config.services.length) return versioned
-  const filteredConfig = { ...versioned.config, services: visibleServices }
-  const revision = createHash('sha256').update(JSON.stringify(filteredConfig)).digest('hex')
-  return { config: filteredConfig, revision }
+  return getDemoVersionedConfig()
 }
