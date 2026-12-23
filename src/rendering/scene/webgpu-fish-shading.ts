@@ -3,6 +3,7 @@ import {
   float, materialRoughness, mix, smoothstep, vec3,
 } from 'three/tsl'
 import type { SurfaceInputs } from './surface-inputs'
+import { applyWebGPUFishFinOptics } from './webgpu-fish-fins'
 
 /** Target wet-mucus flank roughness range replacing the legacy 0.54 matte chalk floor. */
 export const WEBGPU_FISH_EYE_ROUGHNESS_RANGE = Object.freeze([0.04, 0.14] as const)
@@ -38,10 +39,11 @@ export function evaluateWebGPUFishRoughness(
 }
 
 /**
- * Upgrades fish surface shading exclusively on WebGPU (`AQ-70.8.4`):
+ * Upgrades fish surface shading exclusively on WebGPU (`AQ-70.8.4` / `AQ-72`):
  * - Replaces the chalky `0.54` roughness floor with wet mucus over scales (`0.24–0.38`).
- * - Adds delicate backlit translucent fin-margin transmission across all roster species.
- * - Adds subtle dorsal LED water-shimmer coupled to `uCausticTime` (freezes on pause/reduced-motion).
+ * - Applies species-authentic translucent rayed pectoral, dorsal, anal, and caudal fin
+ *   optics plus restrained view-angle guanine iridescence (`webgpu-fish-fins.ts`).
+ * - Leaves dorsal water caustics to the shared wave-coupled caustic field (`webgpu-caustics.ts`).
  */
 export function shadeWebGPUFish(
   node: MeshStandardNodeMaterial,
@@ -51,7 +53,8 @@ export function shadeWebGPUFish(
   rim: Node<'float'>,
   alpha: Node<'float'>,
   emission: Node<'vec3'>,
-): Node<'vec3'> {
+  speciesId?: string,
+): { color: Node<'vec3'>; emission: Node<'vec3'> } {
   const isEye = Boolean(node.defines?.FISH_EYE)
   const isFin = Boolean(node.defines?.FISH_FIN)
   const skin = isEye ? float(0) : smoothstep(0.09, 0.23, materialRoughness)
@@ -72,12 +75,13 @@ export function shadeWebGPUFish(
     node.roughnessNode = mix(materialRoughness, wetFlank, skin)
   }
 
-  // Natural sand-bounce fill beneath the belly + delicate backlit translucent fin transmission.
+  // Natural sand-bounce fill beneath the belly + delicate wet-mucus grazing catchlight.
   const below = up.negate().max(0)
   const bounce = below.mul(0.38).add(0.08)
   const sandBounceTint = mix(vec3(1.0, 1.0, 1.0), vec3(0.84, 0.96, 1.06), below.mul(0.75))
   const sun = smoothstep(-0.18, 0.62, up)
 
+  let nextColor = color
   let nextEmission = emission
   if (isEye) {
     // Crisp wet corneal catchlight from overhead reef LEDs + subtle aqueous lens rim.
@@ -85,25 +89,37 @@ export function shadeWebGPUFish(
       smoothstep(0.28, 0.88, up).mul(0.22).add(rim.pow(3.6).mul(0.24)),
     )
     nextEmission = nextEmission.add(corneaCatch)
-  } else if (isFin) {
-    const finBacklight = bounce.add(0.28).add(below.mul(0.24)).add(rim.pow(1.65).mul(0.32)).add(sun.mul(0.12))
-    const aquaRim = vec3(0.22, 0.36, 0.46).mul(rim.pow(2.4)).mul(sun.mul(0.55).add(0.45)).mul(0.24)
-    nextEmission = nextEmission.add(color.mul(sandBounceTint).mul(skin).mul(finBacklight)).add(aquaRim)
-  } else {
+  } else if (!isFin) {
     // Subtle wet mucus grazing catchlight along arched dorsal & flank silhouettes.
     const wetRim = vec3(0.56, 0.74, 0.88).mul(rim.pow(3.0)).mul(sun.mul(0.65).add(0.35)).mul(skin).mul(0.16)
     nextEmission = nextEmission.add(color.mul(sandBounceTint).mul(skin).mul(bounce)).add(wetRim)
   }
 
-  // Dorsal water caustics now come directly from the shared wave-coupled caustic field
-  // (`applyWebGPUCaustics` in `webgpu-caustics.ts`), avoiding an uncoupled synthetic sine shimmer.
-  void inputs
-
-  if (node.defines?.CARDINAL_FIN) {
+  // Apply species-accurate translucent rayed fin optics & guanine iridescence (AQ-72).
+  if (inputs.fish) {
+    const finned = applyWebGPUFishFinOptics(
+      node,
+      inputs.fish,
+      speciesId,
+      isEye,
+      isFin,
+      nextColor,
+      up,
+      below,
+      sun,
+      rim,
+      skin,
+      alpha,
+      sandBounceTint,
+      nextEmission,
+    )
+    nextColor = finned.color
+    nextEmission = finned.emission
+  } else if (isFin && node.defines?.CARDINAL_FIN) {
     const finAlpha = alpha.mul(2.15).min(0.78)
     node.opacityNode = finAlpha
     nextEmission = nextEmission.add(vec3(0.24, 0.28, 0.32).mul(finAlpha))
   }
 
-  return nextEmission
+  return { color: nextColor, emission: nextEmission }
 }
