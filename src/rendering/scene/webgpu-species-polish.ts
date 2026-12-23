@@ -128,17 +128,14 @@ export function applyWebGPUSpeciesPolish(
         emission: emission.add(vec3(0.84, 0.92, 1.0).mul(sun.mul(0.20).add(rim.pow(3.4).mul(0.24)))),
       }
     }
-    // Paracanthurus hepatus: preserve authentic velvety matte-satin surgeonfish skin & fibrous
-    // yellow caudal fin roughness from the authored ORM atlas (overriding the generic wet-lacquer
-    // 0.24-0.38 clamp so neither the black palette back nor the canary-yellow tail looks plasticy),
-    // while keeping the authored 0.05 eye cornea glossy wet!
+    // The body and cornea share a material. Use the authored roughness map
+    // to keep the eye glossy while softening reflections on the flank and tail.
     const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
     const blueMask = smoothstep(0.09, 0.32, baseColor.b.sub(baseColor.r))
     const tailMask = smoothstep(0.12, 0.36, baseColor.r.min(baseColor.g).sub(baseColor.b))
-    const darkPaletteMask = smoothstep(0.22, 0.09, luma).mul(blueMask.oneMinus()).mul(tailMask.oneMinus())
-    const eyeCornea = smoothstep(0.14, 0.07, materialRoughness)
+    const darkPaletteMask = smoothstep(0.09, 0.22, luma).oneMinus().mul(blueMask.oneMinus()).mul(tailMask.oneMinus())
+    const eyeCornea = smoothstep(0.07, 0.14, materialRoughness).oneMinus()
 
-    // Restore velvety matte-satin ORM roughness (0.52-0.72) on body/fins/tail while keeping eye cornea at 0.05.
     const satinTarget = mix(
       materialRoughness.clamp(0.50, 0.72),
       float(0.68),
