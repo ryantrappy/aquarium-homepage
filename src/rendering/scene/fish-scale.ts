@@ -61,8 +61,8 @@ export const MODEL_SWIM_AXIS_LENGTH: Readonly<Record<string, number>> = Object.f
   'ocellaris-clownfish': 2, // src/rendering/assets/fish/download_testing_copies/clownfish-copy.glb, z -1 … 1
   'yellow-tang': 1.9866028428, // src/rendering/assets/fish/yellow-tang.glb, z -0.9866028428 … 1
   'blue-tang': 1.9815157056, // src/rendering/assets/fish/blue-tang.glb, z -0.9815157056 … 1
-  'royal-gramma': 2, // src/rendering/assets/splat-fish/royal-gramma.glb, z -1 … 1
-  'banggai-cardinalfish': 1.999464, // src/rendering/assets/splat-fish/banggai-cardinalfish.glb, z -0.999464 … 1
+  'royal-gramma': 1.9558823705, // src/rendering/assets/fish/royal-gramma.glb, z -0.9577205777 … 0.9981617928
+  'banggai-cardinalfish': 1.9858442545, // src/rendering/assets/fish/banggai-cardinalfish.glb, z -0.9878665209 … 0.9979777336
   'mandarin-dragonet': 2, // src/rendering/assets/splat-fish/mandarin-dragonet.glb, z -1 … 1
   'blue-green-chromis': 2, // src/rendering/assets/splat-fish/blue-green-chromis.glb, z -1 … 1
   firefish: 2, // src/rendering/assets/splat-fish/firefish.glb, z -1 … 1
@@ -93,8 +93,8 @@ export const SPRITE_ARTWORK_LENGTH_FRACTION: Readonly<Record<string, number>> = 
   'ocellaris-clownfish': .975,
   'yellow-tang': .87,
   'blue-tang': .926667,
-  'royal-gramma': .96,
-  'banggai-cardinalfish': .92,
+  'royal-gramma': .87,
+  'banggai-cardinalfish': .865,
   'blue-green-chromis': .96,
   firefish: .806667,
   'yellow-watchman-goby': .903333,

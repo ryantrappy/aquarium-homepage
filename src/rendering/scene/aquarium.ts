@@ -136,8 +136,8 @@ const modelUrls: Record<string, string> = {
   // source license. Root must clear or replace this asset; see the PR body.
   'desjardins-sailfin-tang': new URL('../assets/fish/download_testing_copies/zebrasoma_desjardinii-copy.glb', import.meta.url).href,
   'blue-tang': new URL('../assets/fish/blue-tang.glb', import.meta.url).href,
-  'royal-gramma': new URL('../assets/splat-fish/royal-gramma.glb', import.meta.url).href,
-  'banggai-cardinalfish': new URL('../assets/splat-fish/banggai-cardinalfish.glb', import.meta.url).href,
+  'royal-gramma': new URL('../assets/fish/royal-gramma.glb', import.meta.url).href,
+  'banggai-cardinalfish': new URL('../assets/fish/banggai-cardinalfish.glb', import.meta.url).href,
   'mandarin-dragonet': new URL('../assets/splat-fish/mandarin-dragonet.glb', import.meta.url).href,
   'blue-green-chromis': new URL('../assets/splat-fish/blue-green-chromis.glb', import.meta.url).href,
   firefish: new URL('../assets/splat-fish/firefish.glb', import.meta.url).href,
@@ -660,6 +660,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     'blue-tang': {
       url: new URL('../assets/splat-fish/blue-tang.glb', import.meta.url).href,
       swimAxisLength: 2,
+    },
+    'royal-gramma': {
+      url: new URL('../assets/splat-fish/royal-gramma.glb', import.meta.url).href,
+      swimAxisLength: 2,
+    },
+    'banggai-cardinalfish': {
+      url: new URL('../assets/splat-fish/banggai-cardinalfish.glb', import.meta.url).href,
+      swimAxisLength: 1.999464,
     },
   }
   const webglFallbackFor = (id: string) => (!gpu ? webglFallbackModels[id] : undefined)
