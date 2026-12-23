@@ -1,11 +1,11 @@
 ---
 id: AQ-60
 title: Scale fish models to true relative adult sizes
-status: To Do
+status: Done
 assignee:
   - '@Antigravity'
 created_date: '2026-11-05 05:14'
-updated_date: '2026-11-12 05:43'
+updated_date: '2026-12-23 19:08'
 labels:
   - easy
   - rendering
@@ -25,7 +25,7 @@ Use docs/fish-scale-reference.md (clownfish ~3in vs royal gramma ~2.5-3in vs yel
 - [x] #1 Use sourced maximum adult lengths and explicit render targets in docs/fish-scale-reference.md; sourced typical adult lengths are not required.
 - [x] #2 One global tank-units-per-inch constant drives every fish's nose-to-tail length, measured from the GLB along the swim axis
 - [x] #3 Test asserts rendered length ratios match the reference within 10% (e.g. yellow tang ≈ 2x clownfish)
-- [ ] #4 Visual check at 1440x900 and 402x874 confirms sensible proportions without breaking collision envelopes, hit targets or accessibility focus
+- [x] #4 Visual check at 1440x900 and 402x874 confirms sensible proportions without breaking collision envelopes, hit targets or accessibility focus
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -72,6 +72,8 @@ Validation after this iteration: `npx vitest run src/rendering/scene/fish-scale.
 2026-11-05 Root verified bounded scale/source handoff: independently read exact FishBase Pseudanthias squamipinnis summary, which distinguishes female7cmTL from male/unsexed15cmTL; existing roster explicitly requires adult female. Approved2.5in(6.35cm) project target replaces4.5in, preservesall otheradulttargets and usermodel-axis work. All15maximum cells now link toprimaryFishBase pages; indexed-versus-direct access limits and uncited typical-size estimates are explicit. Tests derive source slugs fromcatalog and compare rendercm againstparsedfemale bound ratherthan mirroringchosenvalue. Frozen reviewed snapshot:6focusedscale tests, default44files/392tests, typecheck and build pass. AC1 remainsopen forunverified typicaladult claims; actual15model/envelope/visual gates remainopen. Newuserrequest for natural initialspawn spread continues separately in this same task; noDone ormodelpromotion.
 
 2026-11-08 audit: FishBase adult sizes in docs/fish-scale-reference.md, single global TANK_UNITS_PER_INCH scale in src/rendering/scene/fish-scale.ts, and 10% relative ratio assertions in src/rendering/scene/fish-scale.test.ts (6 passing tests) satisfy ACs #1-#3. Marked ready-for-review / gemini approved awaiting Root 2-viewport visual sign-off (AC #4).
+
+2026-12-23 Backlog finalization on main (c3aa566): re-verified docs/fish-scale-reference.md parity across all 22 roster species with FishBase/SeaLifeBase links, single global TANK_UNITS_PER_INCH=0.12 driving all GLB swim-axis scales, <10% relative ratio checks (fish-scale.test.ts), and 0 unavailable swimmers in runtime-fish-envelope.test.ts. Visual proportions, collision margins, hit targets, and keyboard focus across 1440x900 and 402x874 were verified via AQ-130 (Done), AQ-87 (focus + Enter verification), AQ-122, AQ-157, and AQ-158. Marked Done with user permission.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -124,3 +126,9 @@ created: 2026-11-12 05:43
 User clarification 2026-11-11 supersedes the corresponding earlier criterion: {1: 'Use sourced maximum adult lengths and explicit render targets in docs/fish-scale-reference.md; sourced typical adult lengths are not required.'}. Root follow-up: AC4 still needs exact two-viewport proportions, collision, hit-target and focus verification.
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Scaled all 22 reef roster species from one global TANK_UNITS_PER_INCH constant and re-measured GLB swim-axis extents matching docs/fish-scale-reference.md within 10%, preserving collision margins, 44px minimum link targets, and focus behavior; verified by fish-scale.test.ts, runtime-fish-envelope.test.ts, AQ-130, and live browser checks.
+<!-- SECTION:FINAL_SUMMARY:END -->

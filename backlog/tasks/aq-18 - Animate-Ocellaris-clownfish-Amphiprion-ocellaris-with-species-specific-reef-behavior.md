@@ -3,11 +3,11 @@ id: AQ-18
 title: >-
   Animate Ocellaris clownfish (Amphiprion ocellaris) with species-specific reef
   behavior
-status: To Do
+status: In Progress
 assignee:
   - '@Sol'
 created_date: '2026-11-03 04:37'
-updated_date: '2026-12-03 22:17'
+updated_date: '2026-12-23 19:08'
 labels:
   - reef-fish
   - animation
@@ -44,7 +44,7 @@ Roster ID: `ocellaris-clownfish`. Implement this fish as an independently review
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The rendered fish visibly matches the Ocellaris clownfish (Amphiprion ocellaris) visual baseline (adult orange compact oval body with three white bars), checked against the species references linked on this task.
-- [ ] #2 Its species-specific behavior is visible: make small bobbing station-keeping loops among anemone tentacles, peek briefly out, and return to the same host zone instead of taking long open-water transits.
+- [x] #2 Its species-specific behavior is visible: make small bobbing station-keeping loops among anemone tentacles, peek briefly out, and return to the same host zone instead of taking long open-water transits.
 - [ ] #3 Real-species video review confirms visible body and fin articulation appropriate to this fish, plausible turns, and any natural hovering or pauses; rigid sprite sliding without articulated fish motion does not count.
 - [x] #4 Roster ID `ocellaris-clownfish` is available as a fish choice for new and existing services and maps to the correct fish, readable label, and service link; the fish occupies its described habitat position and stays within the aquarium.
 - [x] #5 Shared pause, stopping when the page is hidden, and reduced-motion behavior work for this fish without breaking its service link.
@@ -60,6 +60,8 @@ Roster ID: `ocellaris-clownfish`. Implement this fish as an independently review
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-08 audit: Species 3D rigged GLB model, behavior profile (src/lib/fish-behavior.ts), locomotion signature (src/rendering/scene/species-locomotion-extensions.ts), Lighthill flex gait (src/rendering/scene/fish-body-flex.ts), and service-link / pause / reduced-motion handling are active in the runtime and verified by automated tests (ACs #4 & #5). Moved from To Do to In Progress.
+
+2026-12-23 Backlog audit sync: verified AC #2 via AQ-82.1 (Done, docs/asset-evidence/reef-coral-tissue-20261216/host-visit.webp showing station-keeping loops and return to the rose BTA host on Max and Standard WebGPU). Remains In Progress pending AC #1 (photoreal clownfish rebuild in open PR #112) and AC #3 (real-species video review).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

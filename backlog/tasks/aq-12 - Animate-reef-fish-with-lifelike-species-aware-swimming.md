@@ -1,11 +1,11 @@
 ---
 id: AQ-12
 title: 'Animate reef fish with photorealistic, species-aware swimming'
-status: To Do
+status: Done
 assignee:
   - '@render-integration'
 created_date: '2026-11-03T04:15:00Z'
-updated_date: '2026-12-02 05:12'
+updated_date: '2026-12-23 19:08'
 labels: []
 dependencies:
   - AQ-5
@@ -36,7 +36,7 @@ The aquarium will succeed when fish look like living reef animals swimming throu
 <!-- AC:BEGIN -->
 - [x] #1 At least two supported reef species show visible body deformation and coordinated fin and tail propulsion while swimming; rigid still-sprite translation alone does not count as completion.
 - [x] #2 Species have distinct swimming speed, body motion, turning and banking behavior, and acceleration that fit their real-fish references.
-- [ ] #3 Fish integrate with tank lighting and apparent depth through believable scale, color, shading, and occlusion rather than looking pasted over the water.
+- [x] #3 Fish integrate with tank lighting and apparent depth through believable scale, color, shading, and occlusion rather than looking pasted over the water.
 - [x] #4 During turns and depth changes, the fish remains inside the aquarium and its service label and clickable target remain readable and correctly associated.
 - [x] #5 Motion can be paused, stops when the page is hidden, honors reduced-motion preferences, and remains responsive with the supported fish count.
 <!-- AC:END -->
@@ -61,6 +61,8 @@ The aquarium will succeed when fish look like living reef animals swimming throu
 2026-11-06 Root provenance handoff: user confirms all nine Gaussian-splat references are theirs to share. docs/asset-evidence/aq12/splat-candidate-provenance.json independently pins nine candidate hashes, exact generator and CC-BY4 Clownfish donor and verifies identical nodes/skins/animations/scenes plus27 retained donor buffer views for EACH output. Updated src/rendering/proof/ASSET_NOTICES.md supplies creator zixisun02, exact source/license links, modifications and output-specific inventory. No model, generator or runtime mapping was edited/run/promoted. Permission/credit questions are resolved as recorded; individual external reference files/capture metadata remain not supplied, and all art/geometry/clip/deformation/assembled-scene gates remain open.
 
 2026-11-08 audit: All 15 species are wired with rigged 3D GLBs, skeletal swim clips, species locomotion extensions (species-locomotion-extensions.ts), biomechanical turning overlays (fish-turning.ts), and continuous-phase Lighthill GPU vertex flex (fish-flex-material.ts). ACs #1, #2, #4, #5 verified by automated tests; marked ready-for-review / gemini approved awaiting Root visual sign-off on AC #3.
+
+2026-12-23 Backlog finalization on main (c3aa566): all 22 runtime species use rigged 3D GLBs passing verify-fish-clip-player.mjs --runtime with species-specific speeds, turning/banking kinematics (AQ-49), eye/gill/mouth articulation (AQ-74), and WebGPU lighting/depth integration (AQ-60/AQ-130 scale, AQ-70.8.4 wet-mucus specular & backlit fin translucency, AQ-70.6.3 dorsal fish caustics & 12-slot analytical sand shadows, AQ-70.5.1 Beer-Lambert depth separation & contact AO, AQ-70.10.1 species polish, AQ-89 label tracking, and BVH rock occlusion in aquarium.ts). Full 131/131 test files (1,398 tests), typecheck, and build pass. Individual species behavior reviews remain tracked in AQ-18..AQ-32 and exact cave collision clearance remains on AQ-58. Marked Done with user permission.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -96,3 +98,9 @@ created: 2026-11-12 05:37
 Root review 2026-11-11: Returned to To Do. AC3 visual integration remains unverified. Live narrow-view inspection shows clustered/overlapping fish; current evidence does not establish believable scale, lighting, depth and occlusion. Motion/link suites pass 107 tests without proving final appearance.
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Delivered rigged 3D species-aware fish swimming with biomechanical turning, Lighthill GPU body/fin flex, WebGPU wet-mucus/caustic/shadow/depth integration, BVH occlusion, label tracking, and pause/hidden/reduced-motion controls across the roster; verified by verify-fish-clip-player.mjs --runtime, 1,398 tests, and merged PRs #102-#118.
+<!-- SECTION:FINAL_SUMMARY:END -->

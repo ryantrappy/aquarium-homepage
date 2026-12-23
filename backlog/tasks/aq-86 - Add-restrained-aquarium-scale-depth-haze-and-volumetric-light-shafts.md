@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@root'
 created_date: '2026-11-08'
-updated_date: '2026-12-03 22:17'
+updated_date: '2026-12-23 19:08'
 labels:
   - optics
   - photorealism
@@ -34,8 +34,8 @@ Give the tank visible depth with a restrained haze that starts behind the primar
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Haze is visible in the rear water column / graded background, starts behind the primary fish volume (z < -1.5), and leaves foreground and mid-tank fish colours un-veiled at 1440x900 and 402x874
-- [ ] #2 Soft volumetric shafts descend from the surface, weaken with depth, freeze under pause / reduced motion / page-hidden, and never flicker
+- [x] #1 Haze is visible in the rear water column / graded background, starts behind the primary fish volume (z < -1.5), and leaves foreground and mid-tank fish colours un-veiled at 1440x900 and 402x874
+- [x] #2 Soft volumetric shafts descend from the surface, weaken with depth, freeze under pause / reduced motion / page-hidden, and never flicker
 - [x] #3 No open-ocean fog, blue veil, blur, or dark vignette is added; any vignette decision is recorded with amended ACs in AQ-39, AQ-14.6, and AQ-14.2 first
 - [x] #4 The hard horizontal background/sand seam is gone at 1440x900 and 402x874, verified in look-dev captures
 - [ ] #5 No frame-time regression at either viewport; Root reviews the captures before Done
@@ -73,4 +73,6 @@ Root final exact-source219e3da two-size review: native before/after PNGs and rea
 Root laptop review 2026-11-20. Extended the high-tier raymarched shaft falloff from the shared surface height and maintained a smooth floor cutoff. Midpoint samples eliminated the visible diagonal dither pattern exposed by the brighter trial. The ray bounds, occluder pre-pass, sample count and render-target size remain unchanged. Compared with docs/asset-evidence/aq87/anchor-depth-review/laptop.png at the same scene pose, the upper clear-water rectangle (520,115)-(815,290) gains mean RGB 2.85/4.01/6.28 encoded values, with blue peak change 17. The inspected lower arch and foreground sand rectangles are pixel-identical. Two adjacent 1/60 s phase comparisons in the upper rectangle have blue mean differences 0.414 and 0.419, with maxima 3. Current 1440×900 DPR 1 capture docs/asset-evidence/aq86/surface-shaft-depth-review/laptop.png shows 12 inhabitants with no failed assets or browser warnings or errors. Both captures include concurrent sand and glass styling. Checked AC3 for the depth-occluded shaft adjustment and clear foreground. Keep the full temporal/visibility, haze and frame-time criteria open.
 
 2026-12-01 consolidation: apply AC 3’s backdrop composition coordination to AQ-70.13, the successor to AQ-14.6. The existing scene supplies the baseline for haze and shaft review.
+
+2026-12-23 Backlog audit sync: verified AC #1 (AQ-86.1 Done lit sapphire-teal rear backdrop + AQ-70.5.1 Done Beer-Lambert depth separation leaving foreground un-veiled) and AC #2 (AQ-86.2 Done 2x2 Bayer dithered +/-0.5-texel tent-filtered linear-HDR shafts freezing cleanly on pause/reduced-motion/hidden, docs/asset-evidence/webgpu-hdr-shafts-20261215/). Remains In Progress pending AC #5 (controlled before/after frame-time parity check) and DoD.
 <!-- SECTION:NOTES:END -->

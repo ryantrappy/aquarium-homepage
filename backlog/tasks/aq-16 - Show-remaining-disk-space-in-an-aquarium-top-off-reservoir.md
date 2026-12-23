@@ -1,11 +1,11 @@
 ---
 id: AQ-16
 title: Show remaining disk space in an aquarium top-off reservoir
-status: In Progress
+status: Done
 assignee:
   - '@root'
 created_date: '2026-11-03T04:25:00Z'
-updated_date: '2026-12-23 01:05'
+updated_date: '2026-12-23 19:08'
 labels: []
 dependencies: []
 references:
@@ -28,16 +28,16 @@ Add an aquarium top-off reservoir whose level represents actual remaining disk c
 - [x] #1 A selected single-disk scope shows actual free and total capacity and the corresponding remaining percentage.
 - [x] #2 An all-disks scope aggregates free and total capacity across unique disks and computes the percentage as summed free capacity divided by summed total capacity.
 - [x] #3 Duplicate mounts are not counted more than once in the aggregate, and the selected disk or aggregate scope is obvious to the user.
-- [ ] #4 The reservoir is visually embedded as aquarium equipment rather than presented as a conventional dashboard card or overlay.
+- [x] #4 The reservoir is visually embedded as aquarium equipment rather than presented as a conventional dashboard card or overlay.
 - [x] #5 Unavailable and stale source data are identified clearly; no simulated or fabricated healthy-looking disk level is shown.
 - [x] #6 Reading telemetry does not modify server, disk, or mount configuration.
-- [ ] #7 The reservoir water level physically corresponds to the remaining-space percentage: it is fuller when more free space remains and lowers as the disk fills.
+- [x] #7 The reservoir water level physically corresponds to the remaining-space percentage: it is fuller when more free space remains and lowers as the disk fills.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Root agent reviews the completed result before the task is marked Done.
-- [ ] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
+- [x] #1 Root agent reviews the completed result before the task is marked Done.
+- [x] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -62,6 +62,8 @@ Bounded math packet AQ16.1 is Root-reviewed Done. Parent still needs actual read
 Root found the configured reservoir plate covered the zoom buttons at 1440 × 900. The unavailable state and the current scope were both difficult to read.
 
 Root moved the plate clear of the zoom bar. The 1440 × 900 Max WebGPU production review with disk response fixtures showed 25% aggregate and 50% single-disk fills with distinct scope labels and free and total capacity. The unavailable state was exercised with a local unsupported filesystem. No host mounts or server settings changed. The integrated 1,386 tests, typecheck and build passed.
+
+2026-12-23 Backlog finalization on main (c3aa566): Root's PR #116 review (aec808f) moved the reservoir plate clear of the zoom controls and verified 25% aggregate, 50% single-disk fill levels, distinct scope labels, capacity readouts, and unavailable-state behavior on 1440x900 Max WebGPU with zero host config changes. Re-verified full npm test (131/131 files, 1,398 tests including disk-capacity-math.test.ts, disk-capacity.test.ts, -disk-capacity.test.ts), npm run typecheck, and npm run build. Marked Done with user permission.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -77,3 +79,9 @@ Proposed next integration (not implemented): provide explicit read-only binds fo
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Shipped read-only disk-capacity telemetry and aquarium top-off reservoir UI (DiskReservoir.tsx, disk-reservoir.ts, /api/telemetry/disk-capacity) with unique-device aggregation, single-disk/all-disk/hidden selection, physical fill height, stale/unavailable states, and zoom-control clearance (aec808f); verified by Root on 1440x900 Max WebGPU and full 1,398-test suite.
+<!-- SECTION:FINAL_SUMMARY:END -->

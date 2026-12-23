@@ -1,11 +1,11 @@
 ---
 id: AQ-154
 title: Add interactive fish feeding to the reef aquarium
-status: In Progress
+status: Done
 assignee:
   - '@root'
 created_date: '2026-12-20 15:43'
-updated_date: '2026-12-22 15:57'
+updated_date: '2026-12-23 19:08'
 labels:
   - feature
   - behavior
@@ -28,7 +28,7 @@ Visitors can observe the living reef aquarium and open homelab service links, bu
 - [x] #2 Food morsels include sinking marine pellets and fluttering reef flakes with underwater surface entry ripples and micro-bubbles, rendered cleanly in WebGPU and WebGL with zero draw cost when idle and natural dissolution after settling on the sand.
 - [x] #3 Swimming service fish, visual schoolmates, and benthic invertebrates react with species-aware feeding behavior (smooth damped turning, obstacle-safe routing via habitat clearance checks, mouth-tip interception, subtle bite crumbs, and satiation sharing) while fixed cave residents remain anchored and predation/startle/focus priorities are preserved.
 - [x] #4 Pause, hidden-tab, and prefers-reduced-motion states freeze all food physics, ripples, and feeding fish motion cleanly and disable new feed triggers cleanly while remaining keyboard accessible.
-- [ ] #5 Automated unit, component, lifecycle, typecheck, and production build checks pass, and live 1440x900 native WebGPU plus WebGL fallback verification confirms natural food rendering, fish consumption, HUD clearance, and zero console errors.
+- [x] #5 Automated unit, component, lifecycle, typecheck, and production build checks pass, and live 1440x900 native WebGPU plus WebGL fallback verification confirms natural food rendering, fish consumption, HUD clearance, and zero console errors.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -46,4 +46,12 @@ Visitors can observe the living reef aquarium and open homelab service links, bu
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-22 Backlog audit sync: feeding mechanics, instanced visuals, Feed control, F shortcut, and pause/reduced-motion freezes are merged on main (54697c4) and verified via vitest (feeding.test.ts 10/10, feeding-visuals.test.ts 2/2, AquariumScene.test.tsx 48/48, aquarium-lifecycle.test.ts 66/66), typecheck, build, and 1440x900 Chrome WebGPU HUD inspection (0 console errors). Kept In Progress pending Root finalization of AC #5 WebGL fallback live click confirmation.
+
+2026-12-23 Backlog finalization on main (c3aa566): verified all 5 ACs with Root's 2026-12-22 WebGPU + WebGL live Feed/F/upper-water check (AGENT_TASKS.md), full npm test (131/131 files, 1,398 tests including feeding.test.ts 10/10, feeding-visuals.test.ts 2/2, AquariumScene.test.tsx, aquarium-lifecycle.test.ts 66/66), npm run typecheck (22 scripts), and npm run build. Marked Done with user permission.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Shipped interactive reef fish feeding (Feed button, F shortcut, upper-water click, instanced pellets/flakes/ripples/bubbles, species-aware obstacle-safe pursuit, and pause/hidden/reduced-motion freezes) across WebGPU and WebGL (merged in 54697c4, verified in PR #116 and full 1,398-test suite on main).
+<!-- SECTION:FINAL_SUMMARY:END -->

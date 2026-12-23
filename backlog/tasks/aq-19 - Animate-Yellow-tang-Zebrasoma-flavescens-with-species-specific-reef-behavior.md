@@ -1,11 +1,11 @@
 ---
 id: AQ-19
 title: Animate Yellow tang (Zebrasoma flavescens) with species-specific reef behavior
-status: To Do
+status: In Progress
 assignee:
   - '@render-integration'
 created_date: '2026-11-03 04:37'
-updated_date: '2026-12-03 22:17'
+updated_date: '2026-12-23 19:08'
 labels:
   - reef-fish
   - animation
@@ -35,7 +35,7 @@ Roster ID: `yellow-tang`. Implement this fish as an independently reviewable spe
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The rendered fish visibly matches the Yellow tang (Zebrasoma flavescens) visual baseline (adult saturated yellow laterally compressed oval body, pointed snout, and tall dorsal and anal fins), checked against the species references linked on this task.
+- [x] #1 The rendered fish visibly matches the Yellow tang (Zebrasoma flavescens) visual baseline (adult saturated yellow laterally compressed oval body, pointed snout, and tall dorsal and anal fins), checked against the species references linked on this task.
 - [ ] #2 Its species-specific behavior is visible: cruise broadly along the reef front powered mainly by pectoral-fin flapping; use the caudal fin for bursts and turns, make sweeping turns, and pause to graze at rock surfaces.
 - [ ] #3 Real-species video review confirms visible body and fin articulation appropriate to this fish, plausible turns, and any natural hovering or pauses; rigid sprite sliding without articulated fish motion does not count.
 - [x] #4 Roster ID `yellow-tang` is available as a fish choice for new and existing services and maps to the correct fish, readable label, and service link; the fish occupies its described habitat position and stays within the aquarium.
@@ -58,6 +58,8 @@ Roster ID: `yellow-tang`. Implement this fish as an independently reviewable spe
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-08 audit: Species 3D rigged GLB model, behavior profile (src/lib/fish-behavior.ts), locomotion signature (src/rendering/scene/species-locomotion-extensions.ts), Lighthill flex gait (src/rendering/scene/fish-body-flex.ts), and service-link / pause / reduced-motion handling are active in the runtime and verified by automated tests (ACs #4 & #5). Moved from To Do to In Progress.
+
+2026-12-23 Backlog audit sync: verified AC #1 via PR #113 (AQ-70.9 Root acceptance of rebuilt WebGPU Yellow tang yellow-tang.glb, docs/asset-evidence/aq70-9/hero-tangs-webgpu.jpg); AQ-19.1 (Done) also verified pectoral cruising vs caudal bursts/turns/escapes. Remains In Progress pending AC #2 (rock-surface grazing pause visual review) and AC #3 (real-species video review).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

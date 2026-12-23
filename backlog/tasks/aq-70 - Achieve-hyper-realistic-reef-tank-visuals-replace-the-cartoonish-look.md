@@ -1,10 +1,11 @@
 ---
 id: AQ-70
 title: Achieve hyper-realistic reef-tank visuals (replace the cartoonish look)
-status: To Do
+status: In Progress
 assignee:
   - '@root'
 created_date: '2026-11-06 02:40'
+updated_date: '2026-12-23 19:08'
 labels:
   - photorealism
   - rendering
@@ -81,3 +82,9 @@ Responsive verification uses only 1440x900 (laptop) and 402x874 CSS pixels at sc
 - [ ] #4 The scene stays within the performance and download budgets defined by the budget subtask at both target viewports.
 - [ ] #5 Baseline behavior is preserved: fish remain clickable native service links, Pause, Services and Settings work, reduced-motion and page-hidden pausing work, and no service health monitoring is added.
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23 Backlog audit sync: moved to In Progress reflecting active and completed photorealism subtasks (AQ-70.2, AQ-70.7, AQ-70.5.1/2, AQ-70.6.1-3, AQ-70.8.1-4, AQ-70.10.1, AQ-70.11.1-10, AQ-70.12.1 all Done); final rubric, budget, and independent/user sign-off ACs remain open.
+<!-- SECTION:NOTES:END -->

@@ -3,11 +3,11 @@ id: AQ-22
 title: >-
   Animate Banggai cardinalfish (Pterapogon kauderni) with species-specific reef
   behavior
-status: To Do
+status: In Progress
 assignee:
   - '@Sol'
 created_date: '2026-11-03 04:37'
-updated_date: '2026-12-03 22:17'
+updated_date: '2026-12-23 19:08'
 labels:
   - reef-fish
   - animation
@@ -34,7 +34,7 @@ Roster ID: `banggai-cardinalfish`. Implement this fish as an independently revie
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The rendered fish visibly matches the Banggai cardinalfish (Pterapogon kauderni) visual baseline (non-brooding adult silver body with black bars, white spots, tasselled first dorsal fin, and long fin rays), checked against the species references linked on this task.
+- [x] #1 The rendered fish visibly matches the Banggai cardinalfish (Pterapogon kauderni) visual baseline (non-brooding adult silver body with black bars, white spots, tasselled first dorsal fin, and long fin rays), checked against the species references linked on this task.
 - [ ] #2 Its species-specific behavior is visible: hold a composed hover with gentle fin paddling and slight vertical adjustments while keeping the long fin rays readable.
 - [ ] #3 Real-species video review confirms visible body and fin articulation appropriate to this fish, plausible turns, and any natural hovering or pauses; rigid sprite sliding without articulated fish motion does not count.
 - [x] #4 Roster ID `banggai-cardinalfish` is available as a fish choice for new and existing services and maps to the correct fish, readable label, and service link; the fish occupies its described habitat position and stays within the aquarium.
@@ -51,6 +51,8 @@ Roster ID: `banggai-cardinalfish`. Implement this fish as an independently revie
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-08 audit: Species 3D rigged GLB model, behavior profile (src/lib/fish-behavior.ts), locomotion signature (src/rendering/scene/species-locomotion-extensions.ts), Lighthill flex gait (src/rendering/scene/fish-body-flex.ts), and service-link / pause / reduced-motion handling are active in the runtime and verified by automated tests (ACs #4 & #5). Moved from To Do to In Progress.
+
+2026-12-23 Backlog audit sync: verified AC #1 via PR #114 (AQ-70.10 Root acceptance of rebuilt WebGPU Banggai cardinalfish banggai-cardinalfish.glb, docs/asset-evidence/aq70-10/gramma-cardinal-moray-webgpu.jpg). Remains In Progress pending AC #2 (hover/paddling behavior review) and AC #3 (real-species video review).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

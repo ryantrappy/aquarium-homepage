@@ -1,11 +1,11 @@
 ---
 id: AQ-20
 title: Animate Royal gramma (Gramma loreto) with species-specific reef behavior
-status: To Do
+status: In Progress
 assignee:
   - '@Sol'
 created_date: '2026-11-03 04:37'
-updated_date: '2026-12-03 22:17'
+updated_date: '2026-12-23 19:08'
 labels: []
 dependencies:
   - AQ-12
@@ -30,7 +30,7 @@ Roster ID: `royal-gramma`. Implement this fish as an independently reviewable sp
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The rendered fish visibly matches the adult Royal gramma baseline (Gramma loreto) and its diagnostic traits above, reviewed against the linked species references.
+- [x] #1 The rendered fish visibly matches the adult Royal gramma baseline (Gramma loreto) and its diagnostic traits above, reviewed against the linked species references.
 - [ ] #2 Its characteristic motion is visibly distinct and follows this task's behavior brief: hover just outside a crevice, reorient head-up or head-down against the rock plane and occasionally swim inverted, make a compact inspection loop, then return to the same refuge.
 - [ ] #3 Swimming shows coordinated body deformation, fin and tail propulsion, and biologically plausible turns rather than rigid image translation; compare motion with available real-species reference clips during review.
 - [x] #4 The fish uses its reef placement and shelter/foraging pattern described above, remains within the aquarium, and retains its correct service assignment, readable label, and usable click target.
@@ -41,6 +41,8 @@ Roster ID: `royal-gramma`. Implement this fish as an independently reviewable sp
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-08 audit: Species 3D rigged GLB model, behavior profile (src/lib/fish-behavior.ts), locomotion signature (src/rendering/scene/species-locomotion-extensions.ts), Lighthill flex gait (src/rendering/scene/fish-body-flex.ts), and service-link / pause / reduced-motion handling are active in the runtime and verified by automated tests (ACs #4 & #5). Moved from To Do to In Progress.
+
+2026-12-23 Backlog audit sync: verified AC #1 via PR #114 (AQ-70.10 Root acceptance of rebuilt WebGPU Royal gramma royal-gramma.glb, docs/asset-evidence/aq70-10/gramma-cardinal-moray-webgpu.jpg). Remains In Progress pending AC #2 (crevice/inverted rock-plane behavior review) and AC #3 (real-species video review).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

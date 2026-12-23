@@ -1,11 +1,11 @@
 ---
 id: AQ-13
 title: Startle a fish when its service link is activated
-status: In Progress
+status: Done
 assignee:
   - '@Sol'
 created_date: '2026-11-03T04:15:00Z'
-updated_date: '2026-12-03 22:26'
+updated_date: '2026-12-23 19:08'
 labels: []
 dependencies:
   - AQ-12
@@ -30,11 +30,11 @@ Extend the photorealistic fish animation system from AQ-12 with a realistic star
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Clicking or keyboard-activating a fish opens its configured URL in a new tab immediately, without waiting for or being blocked by the animation.
-- [ ] #2 Only the activated fish performs a realistic startle response through the AQ-12 animation system: a sudden species-appropriate acceleration and turn followed by a visible recovery to its normal swim.
-- [ ] #3 The response retains photorealistic body, fin, and tail motion; it does not substitute a separate rigid sprite translation or generic bounce.
+- [x] #2 Only the activated fish performs a realistic startle response through the AQ-12 animation system: a sudden species-appropriate acceleration and turn followed by a visible recovery to its normal swim.
+- [x] #3 The response retains photorealistic body, fin, and tail motion; it does not substitute a separate rigid sprite translation or generic bounce.
 - [x] #4 The fish label follows the fish and remains readable without flipping or becoming detached.
 - [x] #5 With reduced motion enabled, the link still opens and the fish gives a clear non-spatial acknowledgment instead of darting; other fish keep their normal behavior.
-- [ ] #6 Fish/service captions are small and subtle by default and brighter on hover/focus when shown. Overlapping captions may hide to avoid collisions. Preserve the 44px minimum link target and keyboard/service-list access.
+- [x] #6 Fish/service captions are small and subtle by default and brighter on hover/focus when shown. Overlapping captions may hide to avoid collisions. Preserve the 44px minimum link target and keyboard/service-list access.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -47,6 +47,8 @@ Extend the photorealistic fish animation system from AQ-12 with a realistic star
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-08 audit: Immediate new-tab navigation, single-fish startle dispatch (startleFish in motion.ts), label tracking, reduced-motion non-spatial acknowledgment, and PR #15 hover/focus affordances (with duplicate .fish-link-tooltip suppressed when .fish-name is present) are active and verified by 31 passing tests in src/components/AquariumScene.test.tsx. Marked ready-for-review / gemini approved.
+
+2026-12-23 Backlog finalization on main (c3aa566): single-fish articulated startle (aquarium.ts activate -> startleFish in motion.ts, biomechanical C-start spine bend and 2.4x effort boost in fish-turning.ts, and GPU body/fin flex in fish-flex-material.ts) is verified by motion.test.ts (sibling/schoolmate isolation, depth-band clamping, fixed-moray exclusion, recovery), AquariumScene.test.tsx (immediate new-tab navigation, reduced-motion acknowledgment, keyboard/caption handling), AQ-19.1 (measured 15.04% body-length WebGPU escape tail stroke), AQ-82.1 (clownfish activation refuge return), and AQ-89/AQ-89.1/AQ-17.2 (subtle captions brightening on hover/focus, accepted overlap hiding, 44px targets, HUD z-order). Marked Done with user permission.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -82,3 +84,9 @@ created: 2026-11-12 05:43
 User clarification 2026-11-11 supersedes the corresponding earlier criterion: {6: 'Fish/service captions are small and subtle by default and brighter on hover/focus when shown. Overlapping captions may hide to avoid collisions. Preserve the 44px minimum link target and keyboard/service-list access.'}. Root follow-up: Caption hiding is accepted; realistic articulated startle/recovery visual verification in AC2/3 remains open.
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Activating a service fish opens its URL immediately and triggers an isolated articulated 3D startle response (acceleration, C-start turn, and recovery through the rigged swimming/flex pipeline), with non-spatial acknowledgment under reduced motion and deconflicted 44px accessible captions; verified by unit/component tests and live WebGPU checks.
+<!-- SECTION:FINAL_SUMMARY:END -->

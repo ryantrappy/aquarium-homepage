@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@Sol'
 created_date: '2026-11-08 00:30'
-updated_date: '2026-12-03 22:17'
+updated_date: '2026-12-23 19:08'
 labels:
   - performance
   - rendering
@@ -36,7 +36,7 @@ Coordinate with AQ-70.3 (photoreal asset-delivery and frame-time budgets) to imp
 <!-- AC:BEGIN -->
 - [ ] #1 Distance-based LOD reduces geometry / texture cost for far fish without visible popping
 - [x] #2 Off-screen species are lazy-loaded instead of all loading up front
-- [ ] #3 Adaptive quality lowers pixel ratio / shadows under load and restores them when headroom returns
+- [x] #3 Adaptive quality lowers pixel ratio / shadows under load and restores them when headroom returns
 - [x] #4 Performance is measured at 1440x900 and 402x874 before and after, with results recorded
 <!-- AC:END -->
 
@@ -99,6 +99,8 @@ Root review2026-11-12 accepted elapsed-time adaptive windows: evaluate after120 
 2026-11-15 active-backlog review: verified AC #2 only. `npm test -- src/rendering/scene/runtime-quality.test.ts src/rendering/scene/aquarium-lifecycle.test.ts src/rendering/scene/glass-enclosure.test.ts --maxWorkers=1` passes 83/83. Aquarium lifecycle tests cover a species staying queued off-screen while a later visible species loads, plus lazy loading beyond the first three configured species. AC #1 remains open: runtime LOD retains full GLBs and only changes animation cadence, so the required geometry/texture reduction is not implemented; no sprite/asset simplification was introduced. AC #3 is not checked: unit tests cover controller thresholds/tier settings, but renderer-level pixel-ratio/shadow transitions and visual quality remain pending Root verification.
 
 2026-12-01 consolidation: removed the retired standalone schooling task AQ-41 from prerequisites. Keep realistic school populations in the existing AQ-76 runtime performance measurements.
+
+2026-12-23 Backlog audit sync: verified AC #3 via AQ-153 (Done, 2026-12-20): controlled Chrome Metal 1440x900 2x run crossed High -> Balanced -> Low -> Balanced -> High with buffer-ratio and shadow-refresh scaling, zero pipeline churn, and passing aquarium-lifecycle.test.ts regressions. Remains In Progress pending AC #1 (far-fish geometry/texture LOD vs Ryan's no-sprite-swap decision) and DoD.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
