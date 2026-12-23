@@ -5,6 +5,7 @@ status: In Progress
 assignee:
   - '@root'
 created_date: '2026-12-20 15:43'
+updated_date: '2026-12-22 15:57'
 labels:
   - feature
   - behavior
@@ -23,10 +24,10 @@ Visitors can observe the living reef aquarium and open homelab service links, bu
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A compact, aquarium-themed Feed button in the scene controls (plus the F keyboard shortcut and tapping the upper water surface when unzoomed) drops a pinch of reef food into the tank without cluttering the view or obstructing fish links.
-- [ ] #2 Food morsels include sinking marine pellets and fluttering reef flakes with underwater surface entry ripples and micro-bubbles, rendered cleanly in WebGPU and WebGL with zero draw cost when idle and natural dissolution after settling on the sand.
-- [ ] #3 Swimming service fish, visual schoolmates, and benthic invertebrates react with species-aware feeding behavior (smooth damped turning, obstacle-safe routing via habitat clearance checks, mouth-tip interception, subtle bite crumbs, and satiation sharing) while fixed cave residents remain anchored and predation/startle/focus priorities are preserved.
-- [ ] #4 Pause, hidden-tab, and prefers-reduced-motion states freeze all food physics, ripples, and feeding fish motion cleanly and disable new feed triggers cleanly while remaining keyboard accessible.
+- [x] #1 A compact, aquarium-themed Feed button in the scene controls (plus the F keyboard shortcut and tapping the upper water surface when unzoomed) drops a pinch of reef food into the tank without cluttering the view or obstructing fish links.
+- [x] #2 Food morsels include sinking marine pellets and fluttering reef flakes with underwater surface entry ripples and micro-bubbles, rendered cleanly in WebGPU and WebGL with zero draw cost when idle and natural dissolution after settling on the sand.
+- [x] #3 Swimming service fish, visual schoolmates, and benthic invertebrates react with species-aware feeding behavior (smooth damped turning, obstacle-safe routing via habitat clearance checks, mouth-tip interception, subtle bite crumbs, and satiation sharing) while fixed cave residents remain anchored and predation/startle/focus priorities are preserved.
+- [x] #4 Pause, hidden-tab, and prefers-reduced-motion states freeze all food physics, ripples, and feeding fish motion cleanly and disable new feed triggers cleanly while remaining keyboard accessible.
 - [ ] #5 Automated unit, component, lifecycle, typecheck, and production build checks pass, and live 1440x900 native WebGPU plus WebGL fallback verification confirms natural food rendering, fish consumption, HUD clearance, and zero console errors.
 <!-- AC:END -->
 
@@ -40,3 +41,9 @@ Visitors can observe the living reef aquarium and open homelab service links, bu
 5. Add automated tests across simulation, visuals, React component, and aquarium lifecycle; run full vitest, typecheck, and build.
 6. Verify live feeding visually and interactively on 1440x900 native WebGPU and WebGL fallback, finalize AQ task, commit scoped files, push branch, and open PR.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-22 Backlog audit sync: feeding mechanics, instanced visuals, Feed control, F shortcut, and pause/reduced-motion freezes are merged on main (54697c4) and verified via vitest (feeding.test.ts 10/10, feeding-visuals.test.ts 2/2, AquariumScene.test.tsx 48/48, aquarium-lifecycle.test.ts 66/66), typecheck, build, and 1440x900 Chrome WebGPU HUD inspection (0 console errors). Kept In Progress pending Root finalization of AC #5 WebGL fallback live click confirmation.
+<!-- SECTION:NOTES:END -->

@@ -1,11 +1,11 @@
 ---
 id: AQ-17
 title: Represent network traffic with an aquarium pump flow indicator
-status: To Do
+status: Done
 assignee:
-  - '@Sol'
+  - '@root'
 created_date: '2026-11-03T04:25:00Z'
-updated_date: '2026-12-03 22:17'
+updated_date: '2026-12-23 01:05'
 labels: []
 dependencies: []
 references:
@@ -25,19 +25,19 @@ Add a pump gear or flow element that visualizes actual network traffic rates fro
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The pump indicator displays actual network ingress and egress rates with units for the selected interface or source.
-- [ ] #2 The user can select or configure the interface or traffic source represented by the pump.
-- [ ] #3 Ingress and egress are visually distinguished and their numeric rate values are readable.
-- [ ] #4 The pump is visually embedded as aquarium equipment rather than presented as a conventional dashboard card or overlay.
-- [ ] #5 Unavailable and stale source data are identified clearly; no simulated or fabricated healthy-looking traffic is shown.
-- [ ] #6 Reading telemetry does not modify server or network configuration.
-- [ ] #7 The pump gear animates and visible water flow responds to actual measured traffic, distinguishes ingress from egress, and both motion and flow honor the existing global pause control.
+- [x] #1 The pump indicator displays actual network ingress and egress rates with units for the selected interface or source.
+- [x] #2 The user can select or configure the interface or traffic source represented by the pump.
+- [x] #3 Ingress and egress are visually distinguished and their numeric rate values are readable.
+- [x] #4 The pump is visually embedded as aquarium equipment rather than presented as a conventional dashboard card or overlay.
+- [x] #5 Unavailable and stale source data are identified clearly; no simulated or fabricated healthy-looking traffic is shown.
+- [x] #6 Reading telemetry does not modify server or network configuration.
+- [x] #7 The pump gear animates and visible water flow responds to actual measured traffic, distinguishes ingress from egress, and both motion and flow honor the existing global pause control.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Root agent reviews the completed result before the task is marked Done.
-- [ ] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
+- [x] #1 Root agent reviews the completed result before the task is marked Done.
+- [x] #2 Codex subagents follow the model and reasoning settings in AGENTS.md.
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -48,6 +48,14 @@ Add a pump gear or flow element that visualizes actual network traffic rates fro
 3. Preserve large integer counters exactly, compute nonnegative rates from counter deltas and elapsed time, and return honest unavailable/stale states for first samples, reset/invalid counters, unavailable reads, or invalid/stale elapsed time. Serialize/correlate concurrent samples so baselines cannot be corrupted.
 4. Add focused tests for rates, large counters, status transitions, source selection/path bounds, stale reads, and concurrent sampling; write a short source contract with units and limits.
 5. Leave API route, Compose/mount, remote deployment, UI/settings, and task Done criteria for root review/future work.
+
+6. Add client telemetry contract, human-readable unit formatting, and pause-aware flow dynamics in src/lib/network-pump.ts with unit tests.
+
+7. Add aquarium circulation pump UI, Settings source selector, and polling hook in src/components/NetworkPump.tsx wired into src/routes/index.tsx, src/rendering/scene/fish-label-layout.ts, and src/styles/aquarium.css.
+
+8. Verify unit/component tests, typecheck, build, and live 1440x900 WebGPU browser rendering with real rate updates, pause freeze, and HUD deconfliction.
+
+Root review for PR 116. Exercise slow and stalled requests, hidden-tab recovery and source switching. Keep readings scoped to the selected source, stop motion on stale data and verify against the local production build.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -62,6 +70,12 @@ Follow-up verification: expanded sampler coverage to include absolute trusted-ro
 Root review round 1 addressed: identical concurrent reads now share one in-flight same-source sample, and sequential calls within `minimumSampleIntervalMs` (default 250 ms, bounded to at most half `staleAfterMs`) receive cached results. Warm-up calls preserve the original baseline; cached fresh values carry truthful monotonic age. Source descriptors are copied on store creation and enumeration, while returned readings are cloned and expose no internal elapsed field. Added regressions for coalescing, fast warm-up/fresh cache behavior, source/config/descriptor/result mutation, and interval bound. Verification: `npx vitest run src/server/network-traffic.test.ts` (12/12 passed); `npm run typecheck` passed. No API, Compose, remote, or UI changes.
 
 Root review round 2 addressed: cached stale-result branches now pass the absolute monotonic sample time to age calculation. Added regression coverage for a failed read at t=3500 cached and read again at t=3600 (age 2600 ms), and for a cached last-good value already beyond the stale window. Validation: focused network sampler tests 13/13 passed; `npm run typecheck` passed.
+
+2026-12-22 UI & multi-source slice (branch feat/network-traffic-pump-and-backlog-sync): implemented src/lib/network-pump.ts, src/components/NetworkPump.tsx, optional REEF_NETWORK_SOURCES multi-interface env support in src/routes/api/telemetry/network-traffic.ts (preserving single-source REEF_NETWORK_SOURCE_* fallback), HUD deconfliction (.network-pump in HUD_OBSTACLE_SELECTOR), and glass-mounted circulation pump styles in src/styles/aquarium.css (compositor-only transform/opacity animations opted in via prefers-reduced-motion: no-preference and frozen on global Pause). Verified: npm run typecheck, full npm test (127/127 files, 1377/1377 tests including network-pump.test.ts 6/6, NetworkPump.test.tsx 4/4, -network-traffic.test.ts 11/11, network-traffic.test.ts 15/15, fish-label-layout.test.ts 33/33), npm run build, and live 1440x900 2x Chrome WebGPU verification with live mock rx_bytes/tx_bytes counters (240 KB/s IN, 48 KB/s OUT, independent animation speeds 2.01s/2.31s, Pause freeze -> animationName none, Settings switch enp4s0 -> wg0 persisted to localStorage, 0 console errors, archived screenshot docs/asset-evidence/aq17/network-pump-webgpu.jpg). Status kept In Progress pending PR review and Root DoD #1 sign-off.
+
+Root found the 5 s interval aborts every slower request before its 10 s timeout. The abort handler drops superseded errors, leaving the prior sample marked fresh and animated indefinitely. The Auto option also collides with a valid source ID named auto.
+
+Root review for PR 116. Reproduced the false fresh state in a timed regression test. Serial polling now lets a hung refresh time out and marks the reading stale until recovery. Selection uses a reserved ID for Auto, and positive sub-byte rates stay distinct from zero. Tested with two local counter directories on production Chrome Metal at 1440 × 900 and 2×. Observed both currents on LAN and only intake on the second source named auto. Pause, reduced motion and malformed counters each stopped all three animations. Settings persisted the second source, and neither the FPS badge nor zoom controls overlapped equipment. No host config changes, no subagents. All 1,386 tests, typecheck, 22 script checks, production build and 32 manifest files passed.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -104,3 +118,9 @@ Root accepts the backend sampler slice after two review rounds: fixed-file trust
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Added a read-only circulation pump with source selection, independent measured flow and explicit stale and unavailable states. Verified source changes, timeout recovery, paused motion and layout with 70 focused checks and a local production browser run. The combined suite passed 1,386 tests.
+<!-- SECTION:FINAL_SUMMARY:END -->

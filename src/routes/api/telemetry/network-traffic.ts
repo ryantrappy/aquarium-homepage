@@ -1,13 +1,49 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { createNetworkTrafficStore, type NetworkTrafficReading } from '../../../server/network-traffic'
+import {
+  createNetworkTrafficStore,
+  type NetworkTrafficReading,
+  type NetworkTrafficSourceConfig,
+} from '../../../server/network-traffic'
 
-const sourceId = process.env.REEF_NETWORK_SOURCE_ID
-const sourceLabel = process.env.REEF_NETWORK_SOURCE_LABEL
-const statsRootPath = process.env.REEF_NETWORK_STATS_ROOT
-const configuredSources = sourceId && sourceLabel && statsRootPath
-  ? [{ id: sourceId, label: sourceLabel, statsRootPath }]
-  : []
-const store = createNetworkTrafficStore({ sources: configuredSources })
+export function resolveNetworkTrafficSourcesFromEnv(
+  env: Record<string, string | undefined> = process.env,
+): NetworkTrafficSourceConfig[] {
+  if (env.REEF_NETWORK_SOURCES) {
+    try {
+      const parsed = JSON.parse(env.REEF_NETWORK_SOURCES)
+      if (!Array.isArray(parsed)) throw new Error('Expected an array of network traffic sources')
+      return parsed.filter(
+        (item): item is NetworkTrafficSourceConfig =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          typeof item.id === 'string' &&
+          typeof item.label === 'string' &&
+          typeof item.statsRootPath === 'string',
+      )
+    } catch {
+      console.warn('Invalid REEF_NETWORK_SOURCES. Network traffic telemetry is unavailable.')
+      return []
+    }
+  }
+
+  const sourceId = env.REEF_NETWORK_SOURCE_ID
+  const sourceLabel = env.REEF_NETWORK_SOURCE_LABEL
+  const statsRootPath = env.REEF_NETWORK_STATS_ROOT
+  return sourceId && sourceLabel && statsRootPath
+    ? [{ id: sourceId, label: sourceLabel, statsRootPath }]
+    : []
+}
+
+function configuredStore() {
+  try {
+    return createNetworkTrafficStore({ sources: resolveNetworkTrafficSourcesFromEnv() })
+  } catch {
+    console.warn('Invalid network traffic source configuration. Network traffic telemetry is unavailable.')
+    return createNetworkTrafficStore({ sources: [] })
+  }
+}
+
+const store = configuredStore()
 
 const unconfiguredReading: NetworkTrafficReading = {
   status: 'unavailable',

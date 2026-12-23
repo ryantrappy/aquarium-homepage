@@ -215,7 +215,7 @@ describe('HUD-aware service label deconfliction', () => {
     }
     const obstacles = collectHudObstacleRects(scope, { left: 10, top: 10, width: 1440, height: 900 })
     expect(queriedSelector).toBe(HUD_OBSTACLE_SELECTOR)
-    for (const token of ['.aquarium-zoom-controls', '.aquarium-controls', '.aquarium-thermometer', '.fish-inspect-card', '.fps-counter-badge', '.disk-reservoir']) {
+    for (const token of ['.aquarium-zoom-controls', '.aquarium-controls', '.aquarium-thermometer', '.fish-inspect-card', '.fps-counter-badge', '.disk-reservoir', '.network-pump']) {
       expect(HUD_OBSTACLE_SELECTOR).toContain(token)
     }
     expect(obstacles).toHaveLength(3)

@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createNetworkTrafficStore } from '../../../server/network-traffic'
-import { createNetworkTrafficGetHandler, createNetworkTrafficHandlers, Route } from './network-traffic'
+import {
+  createNetworkTrafficGetHandler,
+  createNetworkTrafficHandlers,
+  resolveNetworkTrafficSourcesFromEnv,
+  Route,
+} from './network-traffic'
 
 const roots: string[] = []
 
@@ -181,5 +186,32 @@ describe('network traffic API handler', () => {
         unit: 'B/s', message: 'The selected network traffic source could not be read.',
       },
     })
+  })
+
+  it('resolves multi-source JSON env config or single-source env vars safely', () => {
+    expect(resolveNetworkTrafficSourcesFromEnv({})).toEqual([])
+    expect(
+      resolveNetworkTrafficSourcesFromEnv({
+        REEF_NETWORK_SOURCE_ID: 'enp4s0',
+        REEF_NETWORK_SOURCE_LABEL: 'Homelab LAN',
+        REEF_NETWORK_STATS_ROOT: '/sys/class/net/enp4s0/statistics',
+      }),
+    ).toEqual([
+      { id: 'enp4s0', label: 'Homelab LAN', statsRootPath: '/sys/class/net/enp4s0/statistics' },
+    ])
+    expect(
+      resolveNetworkTrafficSourcesFromEnv({
+        REEF_NETWORK_SOURCES: JSON.stringify([
+          { id: 'enp4s0', label: 'Homelab LAN', statsRootPath: '/sys/class/net/enp4s0/statistics' },
+          { id: 'wg0', label: 'WireGuard', statsRootPath: '/sys/class/net/wg0/statistics' },
+        ]),
+      }),
+    ).toEqual([
+      { id: 'enp4s0', label: 'Homelab LAN', statsRootPath: '/sys/class/net/enp4s0/statistics' },
+      { id: 'wg0', label: 'WireGuard', statsRootPath: '/sys/class/net/wg0/statistics' },
+    ])
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(resolveNetworkTrafficSourcesFromEnv({ REEF_NETWORK_SOURCES: '{bad-json' })).toEqual([])
+    expect(warn).toHaveBeenCalled()
   })
 })
