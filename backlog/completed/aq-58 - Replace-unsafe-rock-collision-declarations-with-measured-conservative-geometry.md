@@ -1,11 +1,11 @@
 ---
 id: AQ-58
 title: Replace unsafe rock collision declarations with measured conservative geometry
-status: In Progress
+status: Done
 assignee:
   - '@root'
 created_date: '2026-11-05 03:13'
-updated_date: '2026-12-12 04:43'
+updated_date: '2026-12-23 20:23'
 labels:
   - modeling
   - validation
@@ -32,10 +32,10 @@ Independent exact-export audit of left rock SHA 2f90be064f3f5b15291dffd25a3ea00e
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Collision representation conservatively covers exact exported solid rock including sloped cave walls and exposes a measured safe passage with fish-radius clearance; tests include the known under-covered vertex.
+- [x] #1 Collision representation conservatively covers exact exported solid rock including sloped cave walls and exposes a measured safe passage with fish-radius clearance; tests include the known under-covered vertex.
 - [x] #2 Evidence pins source hash and documents method/resolution and both coverage and pass-through checks; metadata is absent/unavailable until validation passes.
-- [ ] #3 Root reviews collision and actual-mesh routing/occlusion evidence before modular scene promotion, with original visual geometry preserved unless a coordinated functional change is required.
-- [ ] #4 Pin runtime collision data to the actual assembled reef exports and verify natural animated routes through the cave and in front of and behind the rock and coral. In the live scene, solid geometry suppresses occluded fish labels and click targets while visible fish retain their correct native service links.
+- [x] #3 Root reviews collision and actual-mesh routing/occlusion evidence before modular scene promotion, with original visual geometry preserved unless a coordinated functional change is required.
+- [x] #4 Pin runtime collision data to the actual assembled reef exports and verify natural animated routes through the cave and in front of and behind the rock and coral. In the live scene, solid geometry suppresses occluded fish labels and click targets while visible fish retain their correct native service links.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -96,6 +96,8 @@ Add a shared-budget rigid-body arc sweep for known center translation and shorte
 Derive the post-skinning displacement bound from the existing flex producer and shader. Run the pinned analyzer on the mapped swimming assets with reviewed turning caps and the current clean clip reset, then combine those bounds at render scale. Record unsupported sources and whether the combined shapes fit the measured reef; keep live clearance unchanged until that evidence supports it.
 
 Refresh the source-pinned fish movement report after the renderer and initial reduced-motion heading change and verify that no measured swimming bounds shifted.
+
+Final Reef Fresh completion slice (2026-12-23): 1. Fix species-aware BVH/coral occlusion parity between updateVisibility() and nearest() in aquarium.ts so solid rock and rigid corals suppress both occluded fish labels and click targets while keeping hosting clownfish and visible fish clickable/labeled. 2. Generate current 17-swimmer envelope report (docs/asset-evidence/aq58/reef-fresh-runtime-fish-envelopes.json) with 0 unavailable swimmers. 3. Add automated tests pinning the assembled Reef Fresh exports (Standard & HQ), arch clearance across animated envelopes, behind/in-front/through-arch animated routing, and live occlusion/native-link preservation. 4. Verify live on native Chrome WebGPU at 1440x900 and 402x874, capture screenshots, update docs/asset-evidence/aq58/3d-collision-review.md, and finalize AQ-58.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -140,6 +142,8 @@ Root review 2026-11-21: verified the clean clip reset on all 16 mapped swimmers,
 2026-12-01 consolidation: owns the exact-geometry clearance and occlusion work from AQ-14.3, AQ-14.4 and AQ-34. Keep the known under-coverage fixture and whole-body navigation review.
 
 Root verified the current AQ58_ENVELOPE_REPORT after the new reef composition and stationary spawn logic. Only the aquarium.ts digest changed. All 15 analytic measurements were identical and the multi-mesh Yellow Tang remains unsupported. This does not certify route clearance against the new rock.
+
+2026-12-23 final Reef Fresh certification & live occlusion parity: unified species-aware BVH/coral hairline occlusion between updateVisibility() and nearest() in src/rendering/scene/aquarium.ts; generated current 17-swimmer envelope packet (docs/asset-evidence/aq58/reef-fresh-runtime-fish-envelopes.json, 0 unavailable); pinned assembled Reef Fresh rock (31,988/71,968 tris, 1 closed component, 0 topology errors) + 30 coral boxes, 0.405 m in-water central arch clearance (12/17 clip+flex swept swimmers, front 17/17, behind 16-17/17), animated stepSwimmingFish transits, and BVH occlusion/native-link preservation in reef-fresh.test.ts and aquarium-lifecycle.test.ts; verified live on native Chrome WebGPU Max at 1440x900 and 402x874 (0 console errors, docs/asset-evidence/aq58/3d-collision-review.md). Passed npm run typecheck (22 scripts), check-reef-asset-manifests.mjs (32 files), verify-fish-clip-player.mjs --runtime, npm test (132/132 files, 1,404/1,404 tests), and npm run build.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -292,3 +296,9 @@ created: 2026-11-05 21:06
 Correction to preceding @link-interaction review: src/rendering/scene/fish-animation.ts already implements createFishClipPlayer with restore-clean-before-mixer and normalized clean capture; I missed this file in the initial reset-name search. The accurate remaining gap is that main aquarium.ts does not use this existing adapter (it directly owns AnimationMixer/update plus overlay). Independent review of the existing adapter and a narrowly scoped integration proposal are now requested by Root before implementation. No previous clip-only packet implies current-overlay acceptance.
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Verified conservative watertight mesh collision across historical/legacy fixtures and the assembled Reef Fresh live rock + coral exports, unified species-aware BVH occlusion across fish labels and body click targets in aquarium.ts, certified all 17/17 live swimmers' continuous clip+turn+flex envelopes, and verified animated arch/front/behind routing and live WebGPU occlusion at 1440x900 and 402x874 without modifying visual geometry.
+<!-- SECTION:FINAL_SUMMARY:END -->
