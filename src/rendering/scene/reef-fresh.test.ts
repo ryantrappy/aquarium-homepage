@@ -33,6 +33,7 @@ import {
   applyReefFreshCoralMotion,
   applyReefFreshVisualGrading,
   assembleReefFreshScene,
+  createReefFreshHabitatAnchors,
   reefFreshAssetUrls,
   reefFreshLocalToWorld,
   reefFreshSwayMarginM,
@@ -687,6 +688,112 @@ describe('reef-fresh web-runtime assets and integration', () => {
         }
         expect(query(cam, hostRayEnd, 0.002, { maxNodeVisits: 2048, maxTriangleTests: 4096 })).toMatchObject({ status: 'blocked', reason: 'coral-envelope' })
         expect(nav.meshNavigation.queryCapsuleForSpecies!['ocellaris-clownfish']!(cam, hostRayEnd, 0.002, { maxNodeVisits: 2048, maxTriangleTests: 4096 }).status).toBe('clear')
+
+        // AQ-82 AC #2–#5: verify mounted Reef Fresh anchors, permeable branching SPS shelter zones,
+        // and NaN-free / solid-rock-free active interactions across both 1440x900 (wide) and 402x874 (narrow) viewports.
+        const wideAnchors = [
+          ...mountedAnemoneHosts(assembled.mountedCorals, REEF_FRESH_ISLAND_ID),
+          ...createReefFreshHabitatAnchors(
+            [{ reef: assembled.reefGroup, islandId: REEF_FRESH_ISLAND_ID, mountedCorals: assembled.mountedCorals }],
+            bounds,
+            undefined,
+            query,
+            false,
+            nav.meshNavigation.queryCapsuleForSpecies,
+          ),
+        ]
+        const wideAnchorTypes = new Set(wideAnchors.map(a => a.anchor))
+        expect(wideAnchorTypes.has('hostAnemone')).toBe(true)
+        expect(wideAnchorTypes.has('branchingCoralShelter')).toBe(true)
+        expect(wideAnchorTypes.has('branchingCoralRefuge')).toBe(true)
+        expect(wideAnchorTypes.has('rockPerch')).toBe(true)
+        expect(wideAnchorTypes.has('grazingSurface')).toBe(true)
+        expect(wideAnchorTypes.has('foragingPatch')).toBe(true)
+        expect(wideAnchorTypes.has('sandBurrowEntrance')).toBe(true)
+
+        // Verify at least one mounted branching Acropora refuge sits inside the permeable upper canopy
+        // (blocked for default queryCapsule as coral-envelope, clear for branching-SPS shelter species).
+        const branchRefuges = wideAnchors.filter(a => a.anchor === 'branchingCoralRefuge')
+        expect(branchRefuges.length).toBeGreaterThanOrEqual(4)
+        const chromisQuery = nav.meshNavigation.queryCapsuleForSpecies!['blue-green-chromis']!
+        const permeableBranchAnchor = branchRefuges.find(a =>
+          query(a.position, a.position, MESH_NAVIGATION_COLLISION_RADIUS_M, budget()).status === 'blocked'
+          && chromisQuery(a.position, a.position, MESH_NAVIGATION_COLLISION_RADIUS_M, budget()).status === 'clear',
+        )
+        expect(permeableBranchAnchor).toBeDefined()
+
+        // Exercise stepSwimmingFish active anchor interactions (anemone nesting, branching-coral sheltering,
+        // rock-ledge perching, and coral-base grazing) at wide (1440x900) with zero NaN and zero solid-rock penetration.
+        const wideHabitat = { bounds, obstacles: [], anchors: wideAnchors, meshNavigation: nav.meshNavigation }
+        const clown = createSwimmingFish('aq82-clown', 'ocellaris-clownfish', { x: host!.position.x, y: host!.position.y + 0.08, z: host!.position.z + 0.25 }, MESH_NAVIGATION_COLLISION_RADIUS_M, undefined, { collisionRadiusM: MESH_NAVIGATION_COLLISION_RADIUS_M })
+        clown.behavior = { ...clown.behavior, state: 'swim', targetAnchor: 'hostAnemone', stateElapsedSeconds: 0, stateDurationSeconds: 60 }
+        const chromis = createSwimmingFish('aq82-chromis', 'blue-green-chromis', { x: permeableBranchAnchor!.position.x, y: permeableBranchAnchor!.position.y, z: permeableBranchAnchor!.position.z + 0.22 }, MESH_NAVIGATION_COLLISION_RADIUS_M, undefined, { collisionRadiusM: MESH_NAVIGATION_COLLISION_RADIUS_M })
+        chromis.behavior = { ...chromis.behavior, state: 'retreat', targetAnchor: 'branchingCoralRefuge', stateElapsedSeconds: 0, stateDurationSeconds: 60 }
+        const perchAnchor = wideAnchors.find(a => a.anchor === 'rockPerch')!
+        const blenny = createSwimmingFish('aq82-blenny', 'tailspot-blenny', { x: perchAnchor.position.x, y: perchAnchor.position.y, z: perchAnchor.position.z + 0.15 }, MESH_NAVIGATION_COLLISION_RADIUS_M, undefined, { collisionRadiusM: MESH_NAVIGATION_COLLISION_RADIUS_M })
+        blenny.behavior = { ...blenny.behavior, state: 'idle', targetAnchor: 'rockPerch', stateElapsedSeconds: 0, stateDurationSeconds: 60 }
+        blenny.routeGeneration = blenny.behavior.navigationGeneration
+        const grazeAnchor = wideAnchors.find(a => a.anchor === 'grazingSurface')!
+        const tang = createSwimmingFish('aq82-tang', 'yellow-tang', { x: grazeAnchor.position.x, y: grazeAnchor.position.y, z: grazeAnchor.position.z + 0.18 }, MESH_NAVIGATION_COLLISION_RADIUS_M, undefined, { collisionRadiusM: MESH_NAVIGATION_COLLISION_RADIUS_M })
+        tang.behavior = { ...tang.behavior, state: 'forage', targetAnchor: 'grazingSurface', stateElapsedSeconds: 0, stateDurationSeconds: 60 }
+        tang.routeGeneration = tang.behavior.navigationGeneration
+
+        for (const actor of [clown, chromis, blenny, tang]) {
+          const speciesQ = nav.meshNavigation.queryCapsuleForSpecies![actor.speciesId] ?? query
+          for (let step = 0; step < 90; step++) {
+            const prev = { ...actor.position }
+            stepSwimmingFish(actor, wideHabitat, 1 / 30)
+            expect([actor.position.x, actor.position.y, actor.position.z, actor.yaw, actor.pitch, actor.bank, actor.speed].every(Number.isFinite)).toBe(true)
+            expect(speciesQ(prev, actor.position, MESH_NAVIGATION_COLLISION_RADIUS_M, budget()).status).toBe('clear')
+          }
+        }
+        expect(blenny.pitch).toBeGreaterThan(0.02)
+        expect(tang.pitch).toBeLessThan(-0.05)
+
+        // Verify narrow (402x874) Reef Fresh assembly also derives safe anchors and runs NaN-free / collision-free
+        const narrowAssembled = assembleReefFreshScene({
+          liverockSource,
+          coralSources,
+          narrow: true,
+          caustics,
+          paused: false,
+          reducedMotion: false,
+        })
+        try {
+          const narrowNav = await createReefMeshNavigation([{
+            reef: narrowAssembled.reefGroup,
+            islandId: REEF_FRESH_ISLAND_ID,
+            mountedCorals: narrowAssembled.mountedCorals,
+          }])
+          expect(narrowNav.status).toBe('ready')
+          if (narrowNav.status === 'ready') {
+            const narrowBounds = { min: { x: -2.15, y: -2.25, z: -4.6 }, max: { x: 2.15, y: 2.35, z: 1.15 } }
+            const narrowQ = narrowNav.meshNavigation.queryCapsule!
+            const narrowAnchors = [
+              ...mountedAnemoneHosts(narrowAssembled.mountedCorals, REEF_FRESH_ISLAND_ID),
+              ...createReefFreshHabitatAnchors(
+                [{ reef: narrowAssembled.reefGroup, islandId: REEF_FRESH_ISLAND_ID, mountedCorals: narrowAssembled.mountedCorals }],
+                narrowBounds,
+                undefined,
+                narrowQ,
+                true,
+                narrowNav.meshNavigation.queryCapsuleForSpecies,
+              ),
+            ]
+            expect(narrowAnchors.length).toBeGreaterThanOrEqual(4)
+            const narrowHabitat = { bounds: narrowBounds, obstacles: [], anchors: narrowAnchors, meshNavigation: narrowNav.meshNavigation }
+            const narrowChromis = createSwimmingFish('aq82-narrow-chromis', 'blue-green-chromis', { x: 0.0, y: 0.4, z: 0.5 }, MESH_NAVIGATION_COLLISION_RADIUS_M, undefined, { collisionRadiusM: MESH_NAVIGATION_COLLISION_RADIUS_M })
+            const narrowSpeciesQ = narrowNav.meshNavigation.queryCapsuleForSpecies!['blue-green-chromis']!
+            for (let step = 0; step < 60; step++) {
+              const prev = { ...narrowChromis.position }
+              stepSwimmingFish(narrowChromis, narrowHabitat, 1 / 30)
+              expect([narrowChromis.position.x, narrowChromis.position.y, narrowChromis.position.z, narrowChromis.yaw, narrowChromis.pitch].every(Number.isFinite)).toBe(true)
+              expect(narrowSpeciesQ(prev, narrowChromis.position, MESH_NAVIGATION_COLLISION_RADIUS_M, budget()).status).toBe('clear')
+            }
+          }
+        } finally {
+          narrowAssembled.dispose()
+        }
       } finally {
         assembled.dispose()
       }
