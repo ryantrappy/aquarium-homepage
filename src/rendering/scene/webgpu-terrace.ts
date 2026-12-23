@@ -115,20 +115,30 @@ export function shadeWebGPUTerraceCoral(
     node.roughnessNode = mix(float(.58), float(.40), shoulder)
     sssStrength *= 1.35
   } else if (colonyId === 'reef-echinophyllia-lagoon') {
-    // Transform noisy metallic camo into fleshy translucent lagoon chalice / mushroom tissue
-    // with plump cerulean-aqua vesicles over deep indigo-slate folds and soft rim SSS.
+    // Transform dry crumpled slate appearance into lush, glossy, plump *Echinophyllia* lagoon chalice
+    // tissue: velvety deep marine-indigo valleys, rich cerulean-teal flesh, luminous electric-mint/gold
+    // raised corallite eyes, and a softly glowing translucent aquamarine growth margin.
     const luma = color.r.mul(0.2126).add(color.g.mul(0.7152)).add(color.b.mul(0.0722))
-    const fleshyFold = vec3(0.09, 0.17, 0.30)
-    const vesicleAqua = mix(vec3(0.16, 0.56, 0.78), vec3(0.32, 0.78, 0.88), tip)
-    const calmed = mix(vec3(luma), color, 0.52).mul(vec3(0.76, 0.90, 0.98))
-    color = mix(fleshyFold, calmed, smoothstep(0.06, 0.42, luma))
-    color = color.mul(detail.g.mul(-.26).add(1)).add(vesicleAqua.mul(detail.r.mul(0.42).add(tip.mul(0.18))))
-    color = color.mul(sun.mul(0.30).add(0.70))
-    scattering = tip.mul(0.22).add(detail.r.mul(0.20)).add(0.12)
-    contact = mask.a.pow(1.55).mul(0.84).add(0.16)
-    node.roughnessNode = mix(float(0.52), float(0.32), detail.r.max(tip))
-    sssStrength *= 1.15
-    glowStrength *= 0.82
+    const fleshyFold = vec3(0.045, 0.11, 0.24)
+    const lagoonFlesh = mix(vec3(0.06, 0.30, 0.48), vec3(0.12, 0.56, 0.66), smoothstep(0.14, 0.62, luma))
+    const oralEye = mix(vec3(0.38, 0.92, 0.56), vec3(0.96, 0.72, 0.20), mask.b)
+    const growthRim = vec3(0.26, 0.86, 0.84)
+    const eyeMask = smoothstep(0.42, 0.82, detail.r)
+    const rimMask = smoothstep(0.55, 0.94, tip)
+
+    color = mix(fleshyFold, lagoonFlesh, smoothstep(0.05, 0.38, luma))
+    color = color.mul(detail.g.mul(-0.34).add(1.0))
+    color = mix(color, oralEye, eyeMask.mul(0.84))
+    color = mix(color, growthRim, rimMask.mul(0.62))
+    color = color.mul(sun.mul(0.28).add(0.72))
+
+    // Soften dry papery micro-normal slightly so fleshy wet chalice mucus reads plump & organic.
+    node.normalNode = reliefNormal(detail.a.mul(0.0028))
+    scattering = tip.mul(0.24).add(eyeMask.mul(0.32)).add(0.10)
+    contact = mask.a.pow(1.60).mul(0.86).add(0.14)
+    node.roughnessNode = mix(float(0.36), float(0.18), eyeMask.max(rimMask))
+    sssStrength *= 1.35
+    glowStrength *= 0.95
   } else {
     // Default terrace (e.g. reef-acropora-citrine): sun-gate cleanly so shaded branches integrate naturally.
     color = color.mul(sun.mul(.24).add(.76)).mul(detail.g.mul(-.54).add(1))
