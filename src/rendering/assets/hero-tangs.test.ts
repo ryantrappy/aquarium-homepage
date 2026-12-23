@@ -48,7 +48,7 @@ const HERO_TANGS = [
     clipName: 'blue_tang_labriform_swim',
     builderPath: 'src/rendering/modeling/build_fish_blue_tang.py',
     adultLengthM: 9 * 0.0254,
-    expectedTriangles: 7364,
+    expectedTriangles: 8228,
   },
 ] as const
 

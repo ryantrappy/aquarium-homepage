@@ -5,7 +5,7 @@ import {
   type Node,
   type Object3D,
 } from 'three/webgpu'
-import { float, mix, positionGeometry, smoothstep, vec3 } from 'three/tsl'
+import { float, materialRoughness, mix, positionGeometry, smoothstep, vec3 } from 'three/tsl'
 
 export const POLISHED_FISH_SPECIES = new Set<string>([
   'yellow-tang',
@@ -128,19 +128,37 @@ export function applyWebGPUSpeciesPolish(
         emission: emission.add(vec3(0.84, 0.92, 1.0).mul(sun.mul(0.20).add(rim.pow(3.4).mul(0.24)))),
       }
     }
-    // Paracanthurus hepatus: keep velvet-black palette crisp, brighten shadowed royal-cobalt belly
-    // with cool cyan sand bounce and subtle iridescent scale sheen, and warm the yellow caudal tail,
-    // while preserving the authored ORM cornea (0.06) and scale roughness atlas.
-    const blueMask = smoothstep(0.10, 0.34, baseColor.b.sub(baseColor.r))
+    // Paracanthurus hepatus: preserve authentic velvety matte-satin surgeonfish skin & fibrous
+    // yellow caudal fin roughness from the authored ORM atlas (overriding the generic wet-lacquer
+    // 0.24-0.38 clamp so neither the black palette back nor the canary-yellow tail looks plasticy),
+    // while keeping the authored 0.05 eye cornea glossy wet!
+    const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
+    const blueMask = smoothstep(0.09, 0.32, baseColor.b.sub(baseColor.r))
     const tailMask = smoothstep(0.12, 0.36, baseColor.r.min(baseColor.g).sub(baseColor.b))
-    const cobaltBody = baseColor.pow(vec3(1.04, 1.01, 0.96)).mul(vec3(0.94, 1.02, 1.08))
-    const canaryTail = baseColor.pow(vec3(0.95, 1.02, 1.16)).mul(vec3(1.16, 1.03, 0.72))
+    const darkPaletteMask = smoothstep(0.22, 0.09, luma).mul(blueMask.oneMinus()).mul(tailMask.oneMinus())
+    const eyeCornea = smoothstep(0.14, 0.07, materialRoughness)
+
+    // Restore velvety matte-satin ORM roughness (0.52-0.72) on body/fins/tail while keeping eye cornea at 0.05.
+    const satinTarget = mix(
+      materialRoughness.clamp(0.50, 0.72),
+      float(0.68),
+      tailMask.max(darkPaletteMask.mul(0.85)),
+    )
+    node.roughnessNode = isFin
+      ? materialRoughness.clamp(0.46, 0.62)
+      : mix(satinTarget, float(0.05), eyeCornea)
+
+    const cobaltBody = baseColor.pow(vec3(1.03, 0.99, 0.94)).mul(vec3(0.90, 1.04, 1.12))
+    const canaryTail = baseColor.pow(vec3(0.96, 1.01, 1.20)).mul(vec3(1.14, 1.02, 0.68))
+    const deepVelvet = baseColor.pow(vec3(1.16)).mul(vec3(0.86, 0.86, 0.90))
     let color = mix(baseColor, cobaltBody, blueMask)
     color = mix(color, canaryTail, tailMask)
-    if (isFin) node.roughnessNode = float(0.22)
-    const bellyBounce = vec3(0.10, 0.36, 0.74).mul(below.mul(0.34).add(sun.oneMinus().mul(0.10))).mul(blueMask)
-    const cobaltSheen = vec3(0.24, 0.62, 0.98).mul(rim.pow(2.5)).mul(blueMask).mul(0.20)
-    const tailGlow = vec3(0.98, 0.82, 0.18).mul(rim.pow(1.9).mul(0.24).add(below.mul(0.16))).mul(tailMask)
+    color = mix(color, deepVelvet, darkPaletteMask)
+
+    const bellyBounce = vec3(0.08, 0.34, 0.72).mul(below.mul(0.28).add(sun.oneMinus().mul(0.08))).mul(blueMask)
+    const cobaltSheen = vec3(0.20, 0.56, 0.94).mul(rim.pow(2.8)).mul(blueMask).mul(0.14)
+    // Delicate fibrous rim translucency on the yellow tail (low diffuse fill so fin-ray relief stays crisp).
+    const tailGlow = vec3(0.96, 0.80, 0.14).mul(rim.pow(2.4).mul(0.14).add(below.mul(0.06))).mul(tailMask)
     return { color, emission: emission.add(bellyBounce).add(cobaltSheen).add(tailGlow) }
   }
 

@@ -51,12 +51,12 @@ JOINT_NAMES = SPINE_NAMES + ["pectoral_L", "pectoral_R", "jaw", "operculum_L", "
 
 PROFILE = REPO_ROOT / "docs/asset-evidence/aq70-9/originals/blue-tang.png"
 WIDTH, HEIGHT = 1206, 804
-# Mesh spans x = 62 (tail edge) to x = 1144 (snout tip) -> exact 2.000 swim-axis extent
-CX = 603.0
-HALF_LEN = 541.0
+# Mesh spans x = 58 (sharp caudal tips) to x = 1162 (protruding snout tip) -> exact 2.000 swim-axis extent
+CX = 610.0
+HALF_LEN = 552.0
 CY = 412.0
 
-EYE_X, EYE_Y = 998.0, 332.0
+EYE_X, EYE_Y = 996.0, 334.0
 
 
 def clamp(x: float, lo: float = 0.0, hi: float = 1.0) -> float:
@@ -87,13 +87,13 @@ def elevation(y: float) -> float:
     return (CY - y) / HALF_LEN
 
 
-JAW_PIVOT_BL = Vector((0.0, station(1082.0), elevation(462.0)))
-OPERC_PIVOT_Y = station(926.0)
-OPERC_PIVOT_Z = elevation(415.0)
-OPERC_PIVOT_X = 0.146
-PECT_ROOT_Y = station(856.0)
-PECT_ROOT_Z = elevation(472.0)
-PECT_ROOT_X = 0.150
+JAW_PIVOT_BL = Vector((0.0, station(1096.0), elevation(468.0)))
+OPERC_PIVOT_Y = station(938.0)
+OPERC_PIVOT_Z = elevation(424.0)
+OPERC_PIVOT_X = 0.144
+PECT_ROOT_Y = station(884.0)
+PECT_ROOT_Z = elevation(486.0)
+PECT_ROOT_X = 0.148
 
 
 def clear_scene() -> None:
@@ -175,14 +175,14 @@ def generate_pbr_maps(out_dir: Path) -> tuple[Path, Path, Path]:
             rgb[fringe] = np.roll(rgb, step, axis)[fringe]
             filled |= fringe
 
-    # 1. Copy translucent cobalt-and-yellow pectoral paddle into top-left free UV island (y: 10..210, x: 10..190)
-    # Source paddle spans y in [318, 518], x in [724, 904] (200 x 180)
-    rgb[10:210, 10:190] = rgb[318:518, 724:904]
+    # 1. Copy translucent cobalt-and-yellow pectoral paddle into top-left free UV island (y: 10..200, x: 10..170)
+    # Source paddle spans y in [340, 530], x in [756, 916] (190 x 160)
+    rgb[10:200, 10:170] = rgb[340:530, 756:916]
 
     # 2. Seamlessly reconstruct the royal-blue flank & lower-right palette band edge behind the pectoral fin!
     # Sample folded royal-blue scales from clean mid-lower flank (zero clamped row stretching!)
-    blue_src_x = np.clip(x - 165, 520, 710).astype(np.int32)
-    blue_src_y = (465 + np.abs(((y - 465) % 180) - 90)).astype(np.int32)
+    blue_src_x = np.clip(x - 160, 530, 720).astype(np.int32)
+    blue_src_y = (470 + np.abs(((y - 470) % 160) - 80)).astype(np.int32)
     blue_sample = rgb[blue_src_y, blue_src_x]
     # Velvety black palette scale sample from clean upper-mid palette (x in [520, 620], y in [225, 275])
     black_sample = rgb[
@@ -190,49 +190,78 @@ def generate_pbr_maps(out_dir: Path) -> tuple[Path, Path, Path]:
         (535 + np.abs(((x - 535) % 120) - 60)).astype(np.int32),
     ]
 
-    # Exact outer curve of the black palette arm separating the oval flank from the blue lower chest:
-    palette_outer_x = np.interp(y, [275, 315, 355, 388, 412, 434], [818, 810, 790, 760, 716, 650])
-    in_black = np_smoothstep(palette_outer_x + 5.0, palette_outer_x - 7.0, x) * np_smoothstep(436.0, 408.0, y)
+    # Exact outer curve of the black palette arm separating the oval flank from the blue lower chest on v2:
+    palette_outer_x = np.interp(y, [300, 320, 340, 360, 380, 400, 420], [826, 818, 810, 796, 774, 746, 712])
+    in_black = np_smoothstep(palette_outer_x + 4.0, palette_outer_x - 6.0, x) * np_smoothstep(426.0, 396.0, y)
     # Preserve the clean right end of the royal-blue oval inside the black palette loop
-    oval_dist = np.hypot((x - 675.0) / 106.0, (y - 322.0) / 50.0)
+    oval_dist = np.hypot((x - 671.0) / 108.0, (y - 335.0) / 50.0)
     in_oval = np_smoothstep(1.06, 0.90, oval_dist)
     in_black = in_black * (1.0 - in_oval)
     reconstructed = blue_sample * (1.0 - in_black[:, :, None]) + black_sample * in_black[:, :, None]
 
-    socket = np.exp(-((x - 856.0) / 34.0) ** 2 - ((y - 472.0) / 38.0) ** 2)
+    socket = np.exp(-((x - 884.0) / 34.0) ** 2 - ((y - 486.0) / 38.0) ** 2)
     reconstructed *= (1.0 - 0.11 * socket[:, :, None])
 
-    # Diagonal mask covering the full pectoral fin silhouette & base shadow on the flank
-    dx_p = x - 864.0
-    dy_p = y - 478.0
-    along = -0.630 * dx_p - 0.776 * dy_p
-    perp = 0.776 * dx_p - 0.630 * dy_p
-    half_w = np.interp(along, [-26, 0, 42, 88, 134, 174, 198, 214], [0, 44, 66, 74, 68, 52, 28, 0])
+    # Diagonal mask covering the full v2 pectoral fin silhouette & base shadow on the flank
+    dx_p = x - 884.0
+    dy_p = y - 492.0
+    along = -0.585 * dx_p - 0.811 * dy_p
+    perp = 0.811 * dx_p - 0.585 * dy_p
+    half_w = np.interp(along, [-24, 0, 38, 82, 124, 160, 186, 202], [0, 44, 62, 70, 64, 48, 24, 0])
     pect_mask = (
-        np_smoothstep(-4.0, 12.0, half_w - np.abs(perp + 4.0))
-        * np_smoothstep(-22.0, 4.0, along)
-        * np_smoothstep(216.0, 188.0, along)
+        np_smoothstep(-4.0, 12.0, half_w - np.abs(perp + 6.0))
+        * np_smoothstep(-20.0, 4.0, along)
+        * np_smoothstep(204.0, 178.0, along)
     )
     rgb = rgb + (reconstructed - rgb) * pect_mask[:, :, None]
 
     # 3. Mouth lining in top-right free island (y: 20..90, x: 980..1120)
     depth = np.linspace(0, 1, 140)
-    rgb[20:90, 980:1120] = np.array([0.08, 0.12, 0.24]) + (1.0 - depth[None, :, None]) ** 2.0 * np.array([0.16, 0.28, 0.56])
+    rgb[20:90, 980:1120] = np.array([0.04, 0.08, 0.18]) + (1.0 - depth[None, :, None]) ** 2.0 * np.array([0.10, 0.20, 0.44])
+    # Clean any pale studio fringe inside the small open lip notch near snout tip (x > 1116, y in 446..482)
+    lip_notch = (x >= 1116) & (y >= 446) & (y <= 482) & (rgb.mean(axis=2) > 0.36) & ((rgb[:, :, 2] - rgb[:, :, 0]) < 0.16)
+    rgb[lip_notch] = np.array([0.08, 0.16, 0.34])
 
-    # 4. Normal & ORM maps (603 x 402)
-    luma = rgb.reshape(HEIGHT // 2, 2, WIDTH // 2, 2, 3).mean(axis=(1, 3)) @ np.array([0.30, 0.56, 0.14])
+    # 4. High-relief Normal & anti-plastic velvety satin ORM maps (603 x 402)
+    rgb2 = rgb.reshape(HEIGHT // 2, 2, WIDTH // 2, 2, 3).mean(axis=(1, 3))
+    luma = rgb2 @ np.array([0.30, 0.56, 0.14])
     xs2, ys2 = x[::2, ::2], y[::2, ::2]
     eye_dist = np.hypot(xs2 - EYE_X, ys2 - EYE_Y)
-    eye_cornea = np_smoothstep(30.0, 18.0, eye_dist)
-    eye_ring = np.exp(-((eye_dist - 34.0) / 7.5) ** 2)
+    eye_cornea = np_smoothstep(29.0, 17.0, eye_dist)
+    eye_ring = np.exp(-((eye_dist - 33.0) / 7.5) ** 2)
 
+    # Region masks for anatomically distinct normal relief and velvety matte-satin roughness:
+    crown_y2 = np.interp(xs2, TEX_SECTIONS[:, 0], TEX_SECTIONS[:, 1])
+    belly_y2 = np.interp(xs2, TEX_SECTIONS[:, 0], TEX_SECTIONS[:, 2])
+    dorsal_mask = np_smoothstep(crown_y2 + 12.0, crown_y2 - 14.0, ys2) * np_smoothstep(936.0, 906.0, xs2) * np_smoothstep(260.0, 290.0, xs2)
+    anal_mask = np_smoothstep(belly_y2 - 12.0, belly_y2 + 14.0, ys2) * np_smoothstep(740.0, 660.0, xs2) * np_smoothstep(260.0, 290.0, xs2)
+    caudal_mask = np_smoothstep(308.0, 258.0, xs2)
+    median_fin_mask = np.clip(dorsal_mask + anal_mask + caudal_mask, 0.0, 1.0)
+    # Dark velvet-black palette skin & stippled cheek
+    dark_velvet = np_smoothstep(0.24, 0.11, luma) * (1.0 - eye_cornea) * (1.0 - median_fin_mask)
+
+    # Extra crisp gradient relief on dorsal/anal spines and radial yellow tail fin rays!
     dy, dx = np.gradient(luma)
-    strength = 1.45 * (1.0 - eye_cornea)
-    normal = np.stack((-dx * strength, dy * strength, np.ones_like(dx)), axis=-1)
+    # Also blend blue-minus-red chroma gradient on dorsal/anal fins so blue-vs-amber spine ribs pop sharply
+    fin_chroma = rgb2[:, :, 2] - 0.5 * rgb2[:, :, 0]
+    cdy, cdx = np.gradient(fin_chroma)
+    fin_boost = np.clip(dorsal_mask + anal_mask, 0.0, 1.0)
+    gx = dx + 0.65 * cdx * fin_boost
+    gy = dy + 0.65 * cdy * fin_boost
+    strength = (1.42 + 1.38 * median_fin_mask) * (1.0 - eye_cornea)
+    normal = np.stack((-gx * strength, gy * strength, np.ones_like(dx)), axis=-1)
     normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
 
-    roughness = (0.44 - 0.14 * luma) * (1.0 - eye_cornea) + 0.06 * eye_cornea
-    ao = np.clip(1.0 - 0.10 * socket[::2, ::2] - 0.08 * eye_ring, 0.72, 1.0)
+    # Authentic Paracanthurus hepatus velvety matte-satin roughness (zero plastic glare on tail or black back!):
+    # - Eye cornea: 0.05 (wet glass)
+    # - Yellow caudal tail: 0.68 (delicate fibrous matte-satin fin membrane)
+    # - Dorsal / anal fins: 0.56 (crisp ribbed ray relief without plastic shine)
+    # - Velvet-black palette: 0.66 (deep matte velvet black)
+    # - Royal-blue micro-pored body/cheek: 0.54 modulated slightly by fine skin texture
+    skin_rough = 0.54 + 0.12 * dark_velvet - 0.04 * np.clip(luma - 0.35, 0.0, 0.5)
+    fin_rough = 0.56 * (1.0 - caudal_mask) + 0.68 * caudal_mask
+    roughness = (skin_rough * (1.0 - median_fin_mask) + fin_rough * median_fin_mask) * (1.0 - eye_cornea) + 0.05 * eye_cornea
+    ao = np.clip(1.0 - 0.10 * socket[::2, ::2] - 0.08 * eye_ring - 0.06 * dorsal_mask * (1.0 - luma), 0.70, 1.0)
     orm = np.stack((ao, roughness, np.zeros_like(luma)), axis=-1)
 
     bake = bpy.data.images.new("BlueTang_Color", width=WIDTH, height=HEIGHT, float_buffer=True)
@@ -251,29 +280,63 @@ def generate_pbr_maps(out_dir: Path) -> tuple[Path, Path, Path]:
     return paths
 
 
-# Snout-to-peduncle body cross-sections: (x, crown_y, belly_y, half_width)
-SECTIONS = np.array([
-    (1144, 434, 456, 0.002),
-    (1139, 412, 474, 0.028),
-    (1126, 380, 496, 0.056),
-    (1106, 344, 520, 0.086),
-    (1078, 304, 548, 0.114),
-    (1042, 266, 576, 0.136),
-    (1000, 232, 598, 0.152),
-    (950,  204, 616, 0.164),
-    (890,  190, 628, 0.172),
-    (820,  190, 632, 0.174),
-    (745,  196, 628, 0.168),
-    (670,  206, 618, 0.158),
-    (595,  222, 602, 0.144),
-    (520,  246, 578, 0.126),
-    (450,  278, 544, 0.104),
-    (388,  316, 504, 0.080),
-    (336,  346, 472, 0.058),
-    (294,  360, 456, 0.040),
-    (260,  352, 464, 0.024),
-    (234,  338, 478, 0.012),
+# Exact texture-space body contour on v2 studio profile (keeps all UVs strictly inside skin):
+# (tex_x, tex_crown_y, tex_belly_y)
+TEX_SECTIONS = np.array([
+    (1148, 442, 466),
+    (1140, 422, 480),
+    (1126, 396, 496),
+    (1106, 368, 514),
+    (1078, 326, 534),
+    (1042, 286, 560),
+    (1000, 250, 586),
+    (950,  220, 608),
+    (926,  208, 616),
+    (880,  204, 628),
+    (810,  202, 632),
+    (735,  204, 628),
+    (660,  212, 618),
+    (585,  226, 602),
+    (510,  248, 580),
+    (440,  278, 548),
+    (378,  312, 506),
+    (326,  342, 474),
+    (286,  356, 460),
+    (256,  354, 468),
+    (234,  340, 480),
 ])[::-1]
+
+# Sculpted 3D geometric cross-sections: (geom_x, geom_crown_y, geom_belly_y, half_width)
+# Tightens the forehead into the crisp, steeper, flatter angular Paracanthurus hepatus slope
+# from the distinct nape step (x=926) to a protruding narrow terminal snout (x=1162),
+# and trims the chin/throat bulge sleekly to match reference photography.
+SECTIONS = np.array([
+    (1162, 446, 466, 0.002),
+    (1152, 428, 476, 0.024),
+    (1134, 402, 490, 0.050),
+    (1110, 370, 506, 0.078),
+    (1078, 336, 522, 0.104),
+    (1040, 299, 542, 0.126),
+    (1000, 262, 564, 0.144),
+    (954,  226, 590, 0.158),
+    (926,  208, 606, 0.166),
+    (880,  204, 622, 0.172),
+    (810,  202, 628, 0.174),
+    (735,  204, 626, 0.168),
+    (660,  212, 616, 0.158),
+    (585,  226, 602, 0.144),
+    (510,  248, 580, 0.126),
+    (440,  278, 548, 0.104),
+    (378,  312, 506, 0.078),
+    (326,  342, 474, 0.052),
+    (286,  356, 460, 0.032),
+    (256,  354, 468, 0.015),
+    (234,  346, 474, 0.0045),
+])[::-1]
+
+
+def _geom_to_tex_x(x_geom: float) -> float:
+    return float(np.interp(x_geom, SECTIONS[:, 0], TEX_SECTIONS[:, 0]))
 
 
 def build_blue_tang_geometry():
@@ -297,10 +360,10 @@ def build_blue_tang_geometry():
         return {"spine_0": 1.0 - weight, name: weight}
 
     xs = [
-        1144, 1141, 1136, 1128, 1118, 1106, 1094, 1082, 1068, 1054, 1038,
-        1022, 1004, 986, 968, 948, 928, 908, 886, 864, 840, 814, 786, 758,
-        728, 698, 666, 634, 600, 566, 532, 498, 464, 432, 400, 370, 342,
-        318, 296, 276, 258, 244, 234,
+        1162, 1158, 1150, 1140, 1128, 1114, 1100, 1086, 1070, 1054, 1038,
+        1020, 1002, 984, 966, 946, 926, 904, 882, 858, 834, 808, 780, 752,
+        722, 692, 660, 628, 594, 560, 526, 492, 458, 426, 394, 364, 336,
+        312, 290, 270, 254, 242, 234,
     ]
     upper_steps, lower_steps = 17, 9
     lip: dict[int, list[tuple[int, int]]] = {}
@@ -311,12 +374,17 @@ def build_blue_tang_geometry():
         lip[side] = []
         for x in xs:
             crown, belly, width = [float(np.interp(x, SECTIONS[:, 0], col)) for col in SECTIONS.T[1:]]
-            seam = float(np.interp(x, [234, 920, 1050, 1092, 1120, 1144], [408, 434, 456, 456, 449, 446]))
+            tx = _geom_to_tex_x(x)
+            tcrown = float(np.interp(tx, TEX_SECTIONS[:, 0], TEX_SECTIONS[:, 1]))
+            tbelly = float(np.interp(tx, TEX_SECTIONS[:, 0], TEX_SECTIONS[:, 2]))
+            seam = float(np.interp(x, [234, 926, 1055, 1104, 1136, 1162], [410, 434, 456, 460, 458, 456]))
+            tseam = float(np.interp(tx, [234, 926, 1055, 1098, 1128, 1148], [410, 434, 456, 464, 460, 454]))
             split = math.acos(clamp(1.0 - 2.0 * (seam - crown) / max(1.0, belly - crown), -0.99, 0.99))
+            tsplit = math.acos(clamp(1.0 - 2.0 * (tseam - tcrown) / max(1.0, tbelly - tcrown), -0.99, 0.99))
             top, bottom = [], []
             for lower, count, row in ((False, upper_steps, top), (True, lower_steps, bottom)):
                 for i in range(count + 1):
-                    if lower and i == 0 and x <= 1092:
+                    if lower and i == 0 and x <= 1104:
                         row.append(top[-1])
                         continue
                     if i == (count if lower else 0) and side == -1:
@@ -324,36 +392,38 @@ def build_blue_tang_geometry():
                         continue
                     f = i / count
                     angle = split + (math.pi - split) * f if lower else split * f
+                    tangle = tsplit + (math.pi - tsplit) * f if lower else tsplit * f
                     y = crown + (belly - crown) * (0.5 - 0.5 * math.cos(angle))
+                    ty = tcrown + (tbelly - tcrown) * (0.5 - 0.5 * math.cos(tangle))
                     radius = width * (math.sin(angle) ** 0.90)
-                    if x > 1092:
-                        rim = smoothstep(1092, 1118, x) * ((1.0 - f) if lower else f) ** 7
-                        radius += rim * (0.003 if not lower else 0.0015) * min(1.0, width / 0.03) * smoothstep(1144, 1136, x)
-                        y += rim * (-1.1 if lower else 1.0)
-                    # Sculpted 3D eye dome & orbital fold
-                    eye = math.hypot((x - EYE_X) / 34.0, (y - EYE_Y) / 32.0)
-                    radius += 0.024 * math.exp(-2.6 * eye ** 2) + 0.005 * math.exp(-((eye - 0.97) / 0.22) ** 2)
+                    if x > 1104:
+                        rim = smoothstep(1104, 1132, x) * ((1.0 - f) if lower else f) ** 7
+                        radius += rim * (0.0028 if not lower else 0.0014) * min(1.0, width / 0.03) * smoothstep(1162, 1152, x)
+                        y += rim * (-1.0 if lower else 0.9)
+                    # Sculpted 3D eye dome & orbital fold aligned with UV eye center
+                    eye = math.hypot((tx - EYE_X) / 33.0, (ty - EYE_Y) / 31.0)
+                    radius += 0.023 * math.exp(-2.6 * eye ** 2) + 0.005 * math.exp(-((eye - 0.97) / 0.22) ** 2)
                     radius -= 0.004 * math.exp(-((eye - 1.24) / 0.20) ** 2)
                     # Raised yellow caudal scalpel spine sheath
-                    scalpel = math.hypot((x - 328.0) / 34.0, (y - 405.0) / 10.0)
+                    scalpel = math.hypot((x - 310.0) / 34.0, (y - 412.0) / 10.0)
                     radius += 0.008 * math.exp(-2.8 * scalpel ** 2)
 
                     skin = spine_weights(station(x))
-                    if lower and x > 1066:
-                        jaw = smoothstep(1066, 1106, x) * smoothstep(1092, 1116, x + 28.0 * f)
+                    if lower and x > 1076:
+                        jaw = smoothstep(1076, 1118, x) * smoothstep(1104, 1128, x + 28.0 * f)
                         skin = hinged("jaw", jaw)
-                    if 876 < x < 986:
-                        edge_x = 894.0 + 0.0024 * (y - 416.0) ** 2
-                        gill = smoothstep(-10.0, 12.0, x - edge_x) * smoothstep(986.0, 926.0, x)
-                        gill *= smoothstep(325.0, 385.0, y) * smoothstep(535.0, 470.0, y)
+                    if 888 < tx < 996:
+                        edge_x = 906.0 + 0.0024 * (ty - 422.0) ** 2
+                        gill = smoothstep(-10.0, 12.0, tx - edge_x) * smoothstep(996.0, 936.0, tx)
+                        gill *= smoothstep(330.0, 390.0, ty) * smoothstep(540.0, 474.0, ty)
                         radius += 0.011 * gill
                         skin = hinged("operculum_" + suffix, gill)
 
-                    idx = point(x, y, side * radius, skin)
+                    idx = point(x, y, side * radius, skin, (tx, ty))
                     if i == (count if lower else 0):
                         midline[x, lower] = idx
                     row.append(idx)
-            if x >= 1092:
+            if x >= 1104:
                 lip[side].append((top[-1], bottom[0]))
             if previous:
                 join(previous[0], top)
@@ -375,8 +445,8 @@ def build_blue_tang_geometry():
             a, b = verts[upper], verts[lower]
             depth = math.sin(math.pi * f) ** 0.72 if i not in (0, 8) else 0.0
             lateral, longitudinal, z = (s + (t - s) * f for s, t in zip(a, b))
-            inset = smoothstep(station(1092.0), station(1144.0), longitudinal)
-            longitudinal += depth * (station(1092.0) - longitudinal) * (0.42 + 0.35 * inset)
+            inset = smoothstep(station(1104.0), station(1162.0), longitudinal)
+            longitudinal += depth * (station(1104.0) - longitudinal) * (0.42 + 0.35 * inset)
             lateral *= 1.0 - 0.35 * depth * inset
             jaw = weights[lower].get("jaw", 0.0) * f
             row.append(
@@ -392,21 +462,38 @@ def build_blue_tang_geometry():
             join(last, row)
         last = row
 
-    def fan(root, edge, base, thickness: float, *, paddle: str | None = None, side: int = 1):
+    def fan(
+        root,
+        edge,
+        base,
+        thickness: float,
+        *,
+        paddle: str | None = None,
+        side: int = 1,
+        ripple_amp: float = 0.0018,
+        ripple_freq: float = 2.8,
+        tip_taper: float = 0.90,
+        uv_edge=None,
+        uv_root=None,
+    ):
         surfaces = []
+        r_uv = uv_root if uv_root is not None else root
+        e_uv = uv_edge if uv_edge is not None else edge
         for face in (1, -1):
             grid = []
             for i in range(7):
                 f = i / 6
                 row = []
-                for j, ((x0, y0), (x1, y1)) in enumerate(zip(root, edge)):
+                for j, (((x0, y0), (x1, y1)), ((u0, v0), (u1, v1))) in enumerate(zip(zip(root, edge), zip(r_uv, e_uv))):
                     x = x0 + f * (x1 - x0)
                     y = y0 + f * (y1 - y0)
-                    ripple = 0.0018 * math.sin(j * 2.8) * math.sin(math.pi * f)
-                    radius = base(f, j) + face * thickness * (1.0 - 0.90 * f) + ripple
-                    uv, skin = None, None
+                    ux = u0 + f * (u1 - u0)
+                    uy = v0 + f * (v1 - v0)
+                    ripple = ripple_amp * math.sin(j * ripple_freq) * math.sin(math.pi * f)
+                    radius = base(f, j) + face * thickness * (1.0 - tip_taper * f) + ripple
+                    uv, skin = (ux, uy), None
                     if paddle:
-                        uv = (x - 714.0, y - 308.0)
+                        uv = (ux - 746.0, uy - 330.0)
                         bend = smoothstep(0.0, 0.58, f)
                         skin = {k: (1.0 - bend) * w for k, w in spine_weights(station(x0)).items()}
                         skin[paddle] = bend
@@ -426,61 +513,86 @@ def build_blue_tang_geometry():
             root.append((px, float(np.interp(px, SECTIONS[:, 0], SECTIONS[:, col])) + inset))
         return root
 
-    # Dorsal fin with subtle spiny ridges
+    # Tall, boldly scalloped 9-spined dorsal fin tracing every spine peak & valley notch on v2!
     dorsal = [
-        (896, 188), (866, 152), (836, 128), (800, 115), (766, 108),
-        (734, 104), (696, 108), (656, 114), (612, 122), (566, 134),
-        (518, 150), (470, 170), (424, 196), (380, 224), (340, 256),
-        (304, 288), (276, 316), (274, 336), (304, 344),
+        (926, 206), (918, 174), (910, 162), (900, 166), (885, 142),
+        (870, 115), (856, 121), (842, 123), (824, 110), (806, 91),
+        (792, 102), (778, 105), (764, 98),  (750, 88),  (736, 100),
+        (722, 104), (712, 99),  (702, 94),  (686, 106), (670, 111),
+        (662, 108), (654, 105), (638, 117), (622, 122), (614, 120),
+        (606, 117), (590, 132), (576, 135), (566, 133), (550, 146),
+        (536, 152), (526, 151), (506, 160), (484, 166), (460, 175),
+        (434, 187), (408, 204), (380, 226), (352, 252), (324, 280),
+        (298, 310), (282, 336), (298, 348),
     ]
-    # Sweeping anal fin
+    # Sweeping ribbed anal fin matching v2 exact lower contour
     anal = [
-        (638, 622), (602, 646), (562, 662), (520, 666), (476, 658),
-        (434, 640), (394, 614), (356, 580), (322, 544), (290, 506),
-        (268, 480), (272, 462), (302, 456),
+        (650, 622), (620, 650), (586, 658), (546, 668), (506, 666),
+        (466, 660), (426, 646), (390, 624), (356, 598), (326, 566),
+        (300, 536), (282, 504), (274, 476), (282, 462), (306, 458),
     ]
-    # Wedge yellow-and-black caudal tail (trimmed 7px inside pale trailing tip so yellow rays stay pure!)
+    # Crisp, paper-thin, concave canary-yellow & black-edged caudal tail with sharp pointed tips!
     caudal = [
-        (274, 356), (234, 334), (192, 308), (146, 282), (104, 264),
-        (76, 260), (74, 274), (77, 312), (74, 358), (72, 404),
-        (74, 450), (77, 492), (76, 524), (84, 530), (118, 522),
-        (160, 504), (202, 484), (242, 464), (274, 454),
+        (264, 358), (232, 338), (192, 314), (150, 288), (104, 267),
+        (74, 262),  (58, 264),  (68, 278),  (77, 296),  (82, 318),
+        (84, 344),  (84, 374),  (85, 404),  (86, 436),  (84, 468),
+        (81, 498),  (75, 524),  (67, 542),  (60, 552),  (76, 554),
+        (110, 548), (152, 530), (194, 504), (234, 480), (264, 462),
     ]
 
-    fan(median_root(dorsal, 350.0, 1, 18.0), dorsal, lambda f, j: 0.0, 0.011)
-    fan(median_root(anal, 345.0, 2, -18.0), anal, lambda f, j: 0.0, 0.011)
     fan(
-        [(282.0, 366.0 + 82.0 * i / (len(caudal) - 1)) for i in range(len(caudal))],
+        median_root(dorsal, 352.0, 1, 18.0),
+        dorsal,
+        lambda f, j: 0.0,
+        0.0085,
+        ripple_amp=0.0040,
+        ripple_freq=math.pi,
+        tip_taper=0.86,
+    )
+    fan(
+        median_root(anal, 346.0, 2, -18.0),
+        anal,
+        lambda f, j: 0.0,
+        0.0085,
+        ripple_amp=0.0028,
+        ripple_freq=2.6,
+        tip_taper=0.88,
+    )
+    fan(
+        [(266.0, 368.0 + 82.0 * i / (len(caudal) - 1)) for i in range(len(caudal))],
         caudal,
         lambda f, j: 0.0,
-        0.016,
+        0.0068,
+        ripple_amp=0.0020,
+        ripple_freq=math.pi,
+        tip_taper=0.88,
     )
 
     for side, suffix in ((1, "L"), (-1, "R")):
         pelvic = [
-            (818, 632), (792, 664), (758, 688), (722, 700),
-            (704, 696), (712, 666), (734, 640), (764, 628),
+            (830, 632), (802, 666), (766, 694), (732, 710),
+            (716, 706), (724, 672), (746, 644), (776, 630),
         ]
         fan(
-            [(810.0 - i * 8.0, 622.0) for i in range(len(pelvic))],
+            [(820.0 - i * 8.0, 622.0) for i in range(len(pelvic))],
             pelvic,
             lambda f, j: 0.024 + 0.044 * f,
-            0.005,
+            0.0045,
             side=side,
         )
         # Translucent cobalt-and-yellow pectoral paddle (Material Slot 1, BLEND)
-        # Hugs the exact yellow-tipped pectoral blade with a clean straight root (no tip overhang or lower notch)
+        # Hugs the exact yellow-tipped pectoral blade on v2
         paddle = [
-            (870, 452), (850, 422), (826, 392), (800, 364), (776, 344),
-            (758, 338), (748, 348), (746, 372), (752, 404), (766, 438),
-            (784, 466), (806, 484), (828, 492), (846, 490), (856, 484),
+            (892, 464), (876, 438), (854, 406), (830, 376), (804, 354),
+            (784, 348), (770, 354), (766, 376), (768, 408), (774, 444),
+            (784, 480), (798, 506), (818, 514), (844, 512), (866, 508),
         ]
         n_pad = len(paddle)
         fan(
-            [(870.0 - 1.0 * i, 454.0 + 2.2 * i) for i in range(n_pad)],
+            [(890.0 - 1.4 * i, 466.0 + 2.8 * i) for i in range(n_pad)],
             paddle,
-            lambda f, j: PECT_ROOT_X + (0.128 - 0.038 * ((j - 6) / 8.0) ** 2) * f + 0.008 * math.sin(math.pi * f),
-            0.004,
+            lambda f, j: PECT_ROOT_X + (0.126 - 0.036 * ((j - 6) / 8.0) ** 2) * f + 0.008 * math.sin(math.pi * f),
+            0.0038,
             paddle="pectoral_" + suffix,
             side=side,
         )
@@ -537,7 +649,7 @@ def build_armature_and_mesh(verts, tris, uvs, weights, mat_idx, base_path: Path,
         tex_o.image = img_orm
 
         norm_node = nt.nodes.new("ShaderNodeNormalMap")
-        norm_node.inputs["Strength"].default_value = 0.58
+        norm_node.inputs["Strength"].default_value = 0.82
         sep = nt.nodes.new("ShaderNodeSeparateColor")
 
         nt.links.new(tex_b.outputs["Color"], bsdf.inputs["Base Color"])
@@ -901,7 +1013,7 @@ def repack_canonical_glb(src_glb: Path, out_paths: list[Path], base_png: Path, n
                 "metallicFactor": 0.0,
                 "roughnessFactor": 1.0,
             },
-            "normalTexture": {"index": 1, "scale": 0.58},
+            "normalTexture": {"index": 1, "scale": 0.82},
             "occlusionTexture": {"index": 2, "strength": 1.0},
         }
     ]
@@ -1122,7 +1234,7 @@ def main() -> None:
 
     dims = glb_meta["dimensionsM"]
     measured_h_to_l = round(dims[1] / dims[2], 6)
-    ref_h_to_l = (700.0 - 104.0) / (1144.0 - 62.0)
+    ref_h_to_l = (714.0 - 88.0) / (1149.0 - 52.0)
     inspection = {
         "extras": {"reefAsset": glb_meta["reefAsset"]},
         "rootTransform": {"translation": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
