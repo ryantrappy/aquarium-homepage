@@ -453,4 +453,21 @@ describe('photoreal aragonite sand bed (AQ-70.12)', () => {
     expect(reversedTilt.pitch).toBeCloseTo(-tilt.pitch, 6)
     expect(reversedTilt.roll).toBeCloseTo(-tilt.roll, 6)
   })
+
+  it('expands the wide sand bed and front glass sand edge seamlessly for ultrawide mobile landscape viewports (AQ-159)', () => {
+    const bed = createAragoniteSandBed({ textureSize: 64 })
+    bed.setLayout(false, { halfWidth: 10.75 })
+    const geom = bed.sandMesh.geometry as THREE.PlaneGeometry
+    expect(geom.parameters.width).toBeCloseTo(21.5)
+    const edgePos = bed.frontEdgeMesh.geometry.getAttribute('position')
+    let minX = Infinity, maxX = -Infinity
+    for (let i = 0; i < edgePos.count; i++) {
+      const x = edgePos.getX(i)
+      if (x < minX) minX = x
+      if (x > maxX) maxX = x
+    }
+    expect(minX).toBeCloseTo(-10.75)
+    expect(maxX).toBeCloseTo(10.75)
+    bed.dispose()
+  })
 })

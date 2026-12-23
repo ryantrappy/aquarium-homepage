@@ -1,5 +1,6 @@
 // Caption layout only: native links, hit areas and accessibility exposure are
 // owned by the scene. An impossible caption placement hides its ink, not its link.
+import { physicalRectToStageRect } from '../../lib/viewport-orientation'
 export type LabelRect = Readonly<{ x: number; y: number; width: number; height: number }>
 export type FishLabelBodyObstacle = Readonly<{ id: string; body: LabelRect }>
 export type FishLabelPlacement = Readonly<{
@@ -46,6 +47,7 @@ export function collectHudObstacleRects(
   scopeEl: Pick<Element, 'querySelectorAll'> | null | undefined,
   hostRect: Readonly<{ left: number; top: number; width: number; height: number }>,
   marginPx = HUD_OBSTACLE_MARGIN_PX,
+  rotated = false,
 ): FishLabelBodyObstacle[] {
   if (!scopeEl || typeof scopeEl.querySelectorAll !== 'function') return []
   if (hostRect.width <= 0 || hostRect.height <= 0) return []
@@ -53,13 +55,14 @@ export function collectHudObstacleRects(
   scopeEl.querySelectorAll<HTMLElement>(HUD_OBSTACLE_SELECTOR).forEach((el, idx) => {
     const r = el.getBoundingClientRect()
     if (r.width <= 0 || r.height <= 0) return
+    const local = physicalRectToStageRect(r, hostRect, rotated)
     obstacles.push({
       id: `${HUD_OBSTACLE_ID_PREFIX}${idx}`,
       body: {
-        x: r.left - hostRect.left - marginPx,
-        y: r.top - hostRect.top - marginPx,
-        width: r.width + marginPx * 2,
-        height: r.height + marginPx * 2,
+        x: local.x - marginPx,
+        y: local.y - marginPx,
+        width: local.width + marginPx * 2,
+        height: local.height + marginPx * 2,
       },
     })
   })
