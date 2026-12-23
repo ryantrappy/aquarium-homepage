@@ -555,6 +555,43 @@ function lateralClearanceForFish(fish: SwimmingFish, habitat: WaterHabitat, coll
     : Math.max(fish.clearance, collisionClearance)
 }
 
+const BRANCHING_CORAL_SCHOOL_ANCHORS: ReadonlySet<HabitatAnchor> = new Set([
+  'branchingCoralShelter',
+  'branchingCoralRefuge',
+  'coralOutcrop',
+])
+
+/**
+ * Selects a deterministic branching-coral thicket anchor for schooling species
+ * (e.g. blue-green chromis, lyretail anthias) so conspecific schoolmates anchor
+ * their shared centroid above compatible branching coral heads instead of empty
+ * water when the habitat exposes coral anchors (AQ-45 AC #9).
+ */
+export function selectSchoolBranchingCoralAnchor(
+  speciesId: string,
+  anchors: readonly HabitatAnchorLocation[],
+  side: LateralSector,
+  seed: number,
+): HabitatAnchorLocation | undefined {
+  if (!isGroupSchoolingSpecies(speciesId) || anchors.length === 0) return undefined
+  const compatible = anchors
+    .filter(loc => BRANCHING_CORAL_SCHOOL_ANCHORS.has(loc.anchor) && isSpeciesCompatibleWithAnchor(speciesId, loc))
+    .sort((a, b) => a.id.localeCompare(b.id))
+  if (compatible.length === 0) return undefined
+  // Deduplicate co-located anchor types on the same physical coral colony.
+  const distinct: HabitatAnchorLocation[] = []
+  for (const loc of compatible) {
+    if (!distinct.some(existing => distance(existing.position, loc.position) < 0.15)) {
+      distinct.push(loc)
+    }
+  }
+  const onSide = side === 0
+    ? distinct
+    : distinct.filter(loc => (side < 0 ? loc.position.x <= 0.15 : loc.position.x >= -0.15))
+  const pool = onSide.length > 0 ? onSide : distinct
+  return pool[seed % pool.length]
+}
+
 function sampleFreeWaterTarget(
   fish: SwimmingFish,
   habitat: WaterHabitat,
@@ -562,6 +599,7 @@ function sampleFreeWaterTarget(
   depthRange: readonly [number, number],
   sector: LateralSector,
   localLoiter: boolean,
+  preferCoralStation = true,
 ): Vec3 | undefined {
   const { min, max } = habitat.bounds
   const isInvertebrate = isInvertebrateSpecies(fish.speciesId)
@@ -571,17 +609,32 @@ function sampleFreeWaterTarget(
   const zSpan = effectiveMaxZ - min.z - 2 * clearance
   if (zSpan < 0) return undefined
 
+  const coralStation = isSchool && preferCoralStation
+    ? selectSchoolBranchingCoralAnchor(fish.speciesId, habitat.anchors, sector, schoolStationState(fish).seed)
+    : undefined
+
   let y: number
   let z: number
   if (isSchool) {
     const station = schoolStationState(fish)
-    const bandSpan = depthRange[1] - depthRange[0]
-    const bandCenter = depthRange[0] + (0.3 + 0.4 * station.yFraction) * bandSpan
-    const jitter = (random(fish) - 0.5) * Math.min(0.18, bandSpan * 0.6)
-    const depth = clamp(bandCenter + jitter, depthRange[0], depthRange[1])
-    y = clamp(max.y - depth * (max.y - min.y), min.y + clearance, max.y - clearance)
-    const zFraction = clamp(station.zFraction + (random(fish) - 0.5) * 0.12, 0.75, 0.96)
-    z = min.z + clearance + zFraction * zSpan
+    const bandMaxY = clamp(max.y - depthRange[0] * (max.y - min.y), min.y + clearance, max.y - clearance)
+    const bandMinY = clamp(max.y - depthRange[1] * (max.y - min.y), min.y + clearance, max.y - clearance)
+    if (coralStation) {
+      // Hover in the water column directly above the chosen branching coral head,
+      // clamped strictly inside the species' vertical depth band (AQ-45 AC #9).
+      const hoverAbove = coralStation.position.y + 0.35 + (station.yFraction * 0.55) + (random(fish) - 0.5) * 0.25
+      y = clamp(hoverAbove, bandMinY, bandMaxY)
+      const hoverZ = coralStation.position.z + 0.22 + (random(fish) - 0.5) * 0.55
+      z = clamp(hoverZ, min.z + clearance, effectiveMaxZ - clearance)
+    } else {
+      const bandSpan = depthRange[1] - depthRange[0]
+      const bandCenter = depthRange[0] + (0.3 + 0.4 * station.yFraction) * bandSpan
+      const jitter = (random(fish) - 0.5) * Math.min(0.18, bandSpan * 0.6)
+      const depth = clamp(bandCenter + jitter, depthRange[0], depthRange[1])
+      y = clamp(max.y - depth * (max.y - min.y), min.y + clearance, max.y - clearance)
+      const zFraction = clamp(station.zFraction + (random(fish) - 0.5) * 0.12, 0.75, 0.96)
+      z = min.z + clearance + zFraction * zSpan
+    }
   } else {
     const bandMaxY = clamp(max.y - depthRange[0] * (max.y - min.y), min.y + clearance, max.y - clearance)
     const bandMinY = clamp(max.y - depthRange[1] * (max.y - min.y), min.y + clearance, max.y - clearance)
@@ -625,7 +678,9 @@ function sampleFreeWaterTarget(
     const width = xMax - xMin
     const sectorCenterFraction = sector === -1 ? 0.19 : sector === 0 ? 0.5 : 0.81
     const baseFraction = sector === station.side ? station.xFraction : sectorCenterFraction
-    const schoolAnchorX = xMin + width * baseFraction
+    const schoolAnchorX = coralStation
+      ? clamp(coralStation.position.x, xMin, xMax)
+      : xMin + width * baseFraction
     const halfSpread = localLoiter ? Math.min(0.45, width * 0.08) : Math.min(0.7, width * 0.12)
     const memberBias = fish.behavior.variation.homeOffsetTankWidths * width * 0.4
       * Math.cos(fish.behavior.variation.phaseOffsetRadians)
@@ -900,7 +955,7 @@ function selectFreeWaterAttemptTarget(
       const through = nearMouth && fish.position.z > arch.z
       target = { x: arch.x + (random(fish) - 0.5) * 0.32, y: arch.y, z: arch.z + (through ? -1.55 : 1.85) }
     } else {
-      target = sampleFreeWaterTarget(fish, habitat, clearance, depthRange, targetSector, effectiveLoiter)
+      target = sampleFreeWaterTarget(fish, habitat, clearance, depthRange, targetSector, effectiveLoiter, attempt < 6)
     }
   }
   if (!target || distance(fish.position, target) < minTargetDistance) return undefined
@@ -1356,8 +1411,16 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
   const schoolTurn = clamp(schoolDelta * Math.min(1, dt * 8.0), -schoolMaxTurn, schoolMaxTurn)
   fish.yaw += schoolTurn
   fish.startleSeconds = Math.max(0, fish.startleSeconds - dt); fish.targetWait -= dt
-  if (fish.behavior.state === 'swim' && fish.speciesId === 'yellow-tang' && fish.behavior.stateElapsedSeconds > 2 && habitat.anchors.some(anchor => distance(anchor.position, fish.position) < .9) && fish.routeGeneration !== fish.behavior.navigationGeneration) {
-    fish.behavior = dispatchBehaviorEvent(fish.behavior, { type: 'behavior-opportunity', instanceId: fish.id, trigger: 'foraging-opportunity' })
+  if (fish.behavior.state === 'swim' && fish.startleSeconds <= 0 && fish.behavior.stateElapsedSeconds > 2 && fish.routeGeneration !== fish.behavior.navigationGeneration) {
+    const forageTransition = profile.transitions.find(t => t.from === 'swim' && t.trigger === 'foraging-opportunity')
+    const targetState = forageTransition ? profile.states[forageTransition.to] : undefined
+    const expectedAnchor = targetState ? ('destination' in targetState ? targetState.destination : targetState.anchor) : undefined
+    if (forageTransition && habitat.anchors.some(anchor =>
+      (!expectedAnchor || anchor.anchor === expectedAnchor)
+      && isSpeciesCompatibleWithAnchor(fish.speciesId, anchor)
+      && distance(anchor.position, fish.position) < 0.9)) {
+      fish.behavior = dispatchBehaviorEvent(fish.behavior, { type: 'behavior-opportunity', instanceId: fish.id, trigger: 'foraging-opportunity' })
+    }
   }
   const request = getNavigationRequest(fish.behavior)
   const urgentTransition = fish.behavior.state === 'retreat' || fish.behavior.state === 'burst'

@@ -15,6 +15,21 @@ export const DEFAULT_AUTH_STATUS: AuthStatus = {
   canEdit: true,
 }
 
+export const UNAUTHENTICATED_AUTH_STATUS: AuthStatus = {
+  authEnabled: false,
+  readOnly: true,
+  authenticated: false,
+  canEdit: false,
+}
+
+export function canAccessPrivateAquarium(status: AuthStatus): boolean {
+  return status.canEdit
+}
+
+export function isDemoModeStatus(status: AuthStatus): boolean {
+  return !status.canEdit
+}
+
 export async function fetchAuthStatus(): Promise<AuthStatus> {
   const response = await fetch('/api/auth/session', {
     headers: { Accept: 'application/json' },

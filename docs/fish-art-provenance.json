@@ -402,8 +402,8 @@
       "tool_mode": "Project-original studio lateral profile with extracted alpha (AQ-70.9)",
       "license": "original",
       "archived_original_path": "docs/asset-evidence/aq70-9/originals/blue-tang.png",
-      "sha256": "9a399ff637da93397a4e8798b0ae9a0d94952ec844f3ba18586eb19484692cd7",
-      "bytes": 1270664,
+      "sha256": "89634e3834562a5625ba58d3dd54778342332dca539ea575f8ee74252a3f8055",
+      "bytes": 1402680,
       "dimensions_px": [
         1206,
         804
@@ -411,11 +411,11 @@
       "format": "PNG",
       "mode": "RGBA",
       "alpha_channel_present": true,
-      "alpha_visible_width_fraction": 0.926667,
+      "alpha_visible_width_fraction": 0.953333,
       "optimized_webp": {
         "path": "public/fish/blue-tang.webp",
-        "sha256": "cedb524638cb93af83c43c752047cbc1595e184e53450b40cbea1382e8686bf4",
-        "bytes": 22464,
+        "sha256": "35cce1ec9dae522532eb766af19c48ffbe988e4d4cc2ac491be3dc77eefc4bb0",
+        "bytes": 23588,
         "dimensions_px": [
           600,
           400

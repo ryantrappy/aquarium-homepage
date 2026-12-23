@@ -21,6 +21,7 @@ import { createSurfaceLibrary } from './webgpu-surfaces'
 import { prepareWebGPUClam } from './webgpu-clam'
 import { prepareWebGPUTerraceCoral } from './webgpu-terrace'
 import { registerWebGPUFishSpecies, tagWebGPUFishSpecies } from './webgpu-species-polish'
+import { registerWebGPUFishFins, tagWebGPUFishFins } from './webgpu-fish-fins'
 import {
   WEBGPU_FISH_SHADOW_SLOTS,
   enhanceWebGPUSandScatter,
@@ -90,6 +91,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
       if (id === 'blue-tang') prepareBlueTang(model)
       if (id === 'yellow-tang') prepareYellowTang(model)
       tagWebGPUFishSpecies(id, model)
+      tagWebGPUFishFins(id, model)
     },
     bindPectorals(id: string, model: Object3D, rig: FishTurningRig) {
       if (id === 'ocellaris-clownfish') return bindClownfishGait(rig)
@@ -169,6 +171,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
         prepareWebGPUClam(object)
         prepareWebGPUTerraceCoral(object)
         registerWebGPUFishSpecies(object)
+        registerWebGPUFishFins(object)
         prepareWebGPUAnemone(object)
         if (!(object instanceof Mesh)) return
         for (const material of Array.isArray(object.material) ? object.material : [object.material]) {

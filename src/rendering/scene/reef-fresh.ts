@@ -980,9 +980,12 @@ export function assembleReefFreshScene(options: {
 const REEF_FRESH_BRANCH_CORAL_IDS = new Set([
   'coral_01_acropora_staghorn_left',
   'coral_02_acropora_farleft_rose',
+  'coral_07_acropora_smallgreen_leftmid',
+  'coral_10_smallbranching_backleftarch',
   'coral_12_acropora_purple_midright',
   'coral_15_acropora_bush_righttop',
   'coral_18_acropora_farright_violet',
+  'reef-acropora-citrine',
 ])
 
 const REEF_FRESH_LEDGE_CORAL_IDS = new Set([
@@ -1010,12 +1013,20 @@ export function createReefFreshHabitatAnchors(
   maxAbsXAtDepth: MaxAbsXAtDepth | undefined,
   query: CapsuleClearanceQuery,
   narrow: boolean,
+  queryBySpecies?: Readonly<Record<string, CapsuleClearanceQuery>>,
 ): HabitatAnchorLocation[] {
   const anchors: HabitatAnchorLocation[] = []
   const radius = MESH_NAVIGATION_COLLISION_RADIUS_M
   const inWater = (position: Vec3) => isSafeFishPosition(position, radius, bounds, [], maxAbsXAtDepth)
+  const branchQuery = queryBySpecies?.['blue-green-chromis'] ?? query
 
-  function addSite(id: string, types: readonly HabitatAnchor[], site: Vec3, offsets: readonly number[]) {
+  function addSite(
+    id: string,
+    types: readonly HabitatAnchor[],
+    site: Vec3,
+    offsets: readonly number[],
+    siteQuery: CapsuleClearanceQuery = query,
+  ) {
     const compatible = types.map(anchor => ({
       anchor,
       compatibleSpecies: SPECIES_BEHAVIOR_IDS.filter(species => {
@@ -1029,7 +1040,7 @@ export function createReefFreshHabitatAnchors(
       const position = { ...site, z: site.z + offset }
       const approach = { ...position, z: position.z + 0.30 }
       if (!inWater(position) || !inWater(approach)) continue
-      if (query(approach, position, radius, MESH_NAVIGATION_MOVEMENT_BUDGET).status !== 'clear') continue
+      if (siteQuery(approach, position, radius, MESH_NAVIGATION_MOVEMENT_BUDGET).status !== 'clear') continue
       for (const { anchor, compatibleSpecies } of compatible) {
         anchors.push({ id: `${id}-${anchor}`, anchor, position, compatibleSpecies })
       }
@@ -1050,8 +1061,18 @@ export function createReefFreshHabitatAnchors(
       box.getCenter(center)
       const id = `${islandId}-${socketName}`
       if (isBranch) {
+        // With permeable branching-SPS canopy zones active (AQ-82 AC #3), seat
+        // shelter/refuge anchors inside the upper branch crown above the rigid
+        // calcified stalk; fall back cleanly to the crown fringe when obstructed.
+        const crownY = box.min.y + (box.max.y - box.min.y) * 0.64
+        const crownZ = center.z + (box.max.z - box.min.z) * 0.25
+        const countBefore = anchors.length
         addSite(id, ['branchingCoralShelter', 'branchingCoralRefuge', 'coralOutcrop'],
-          { x: center.x, y: center.y, z: box.max.z }, [0.12, 0.28, 0.46])
+          { x: center.x, y: crownY, z: crownZ }, [0, 0.14, 0.28], branchQuery)
+        if (anchors.length === countBefore) {
+          addSite(id, ['branchingCoralShelter', 'branchingCoralRefuge', 'coralOutcrop'],
+            { x: center.x, y: center.y, z: box.max.z }, [0.12, 0.28, 0.46], branchQuery)
+        }
       } else if (isLedge) {
         addSite(id, ['foragingPatch', 'grazingSurface', 'rockPerch'],
           { x: center.x, y: box.max.y + 0.14, z: box.max.z }, [0.10, 0.24, 0.40])

@@ -270,4 +270,24 @@ describe('NetworkPump visual indicator (AQ-17)', () => {
     )
     expect(host.querySelector('.network-pump-label')?.textContent).toBe('Auto NIC')
   })
+
+  it('skips polling and renders nothing when disabled for unauthenticated visitors', async () => {
+    localStorage.setItem(NETWORK_PUMP_STORAGE_KEY, 'enp4s0')
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    function Harness() {
+      const pump = useNetworkPump({ enabled: false })
+      return <NetworkPump pump={pump} paused={false} />
+    }
+
+    const host = mount(<Harness />)
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(host.querySelector('.network-pump')).toBeNull()
+  })
 })

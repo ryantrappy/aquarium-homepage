@@ -34,6 +34,7 @@ function request(sourceId?: string) {
 }
 
 afterEach(async () => {
+  vi.unstubAllEnvs()
   await Promise.all(roots.splice(0).map((rootPath) => rm(rootPath, { recursive: true, force: true })))
 })
 
@@ -213,5 +214,44 @@ describe('network traffic API handler', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     expect(resolveNetworkTrafficSourcesFromEnv({ REEF_NETWORK_SOURCES: '{bad-json' })).toEqual([])
     expect(warn).toHaveBeenCalled()
+  })
+
+  it('rejects unauthenticated and read-only network traffic requests without sampling, and allows authenticated users', async () => {
+    const source = await makeSource()
+    const store = createNetworkTrafficStore({ sources: [source] })
+    const readSpy = vi.spyOn(store, 'read')
+    const sourcesSpy = vi.spyOn(store, 'getSources')
+    const handler = createNetworkTrafficGetHandler(store)
+
+    vi.stubEnv('REEF_AUTH_MODE', 'proxy')
+    const unauth = await handler({
+      request: new Request('https://aquarium.example.com/api/telemetry/network-traffic'),
+    })
+    expect(unauth.status).toBe(401)
+    expect(unauth.headers.get('Cache-Control')).toBe('no-store')
+    expect(readSpy).not.toHaveBeenCalled()
+    expect(sourcesSpy).not.toHaveBeenCalled()
+
+    const authed = await handler({
+      request: new Request('https://aquarium.example.com/api/telemetry/network-traffic', {
+        headers: { 'Remote-User': 'ryan' },
+      }),
+    })
+    expect(authed.status).toBe(200)
+    await expect(authed.json()).resolves.toMatchObject({
+      sources: [{ id: source.id, label: source.label }],
+    })
+
+    readSpy.mockClear()
+    sourcesSpy.mockClear()
+    vi.stubEnv('REEF_READ_ONLY', 'true')
+    const readOnly = await handler({
+      request: new Request('https://aquarium.example.com/api/telemetry/network-traffic', {
+        headers: { 'Remote-User': 'ryan' },
+      }),
+    })
+    expect(readOnly.status).toBe(403)
+    expect(readSpy).not.toHaveBeenCalled()
+    expect(sourcesSpy).not.toHaveBeenCalled()
   })
 })

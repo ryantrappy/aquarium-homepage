@@ -26,9 +26,10 @@ docker compose --env-file .env -f deploy/compose.yaml up -d --build
 
 ### How it works
 
-- **Public visitors (signed out)**: Can watch the aquarium, pause/resume motion, open **Services** for public fish, and adjust browser-local preferences (thermometer placement, labels, FPS counter). All configuration write requests (`PUT`/`POST /api/config`) return `401 Unauthorized`.
-- **Private fish (`requiresAuth`)**: In Settings, check **Only show when signed in (hide URL from visitors)** on any fish/service. Unauthenticated `GET /api/config` responses filter those entries out on the server so private URLs and names never leave the server (and are excluded from the ETag hash).
-- **Signed-in user (Authelia)**: When your reverse proxy passes `Remote-User` (and optionally `Remote-Groups`) after verifying the user's Authelia session, Settings unlocks editing and `GET /api/config` returns private fish.
+- **Public visitors (signed out — Demo Mode)**: Watch a public demo aquarium whose fish link to popular websites (GitHub, Google, YouTube, Wikipedia, Internet Archive, Reddit, etc.) instead of anything from your saved `reef-config.json`. Visitors can choose how many fish to stock (picked in order of the most common reef species) or check **Max fish** to add all reef fish and invertebrates, pause/resume or feed fish, and adjust browser-local display preferences (labels, predation, FPS counter).
+- **Hidden internal links**: Unauthenticated `GET /api/config` responses never read or expose your saved `reef-config.json` entries — internal URLs and service names are returned only to authenticated users. All configuration write requests (`PUT`/`POST /api/config`) return `401 Unauthorized`.
+- **Hidden CPU temperature & circulation pump**: The CPU temperature thermometer and network traffic circulation pump are hidden from both the tank view and Settings, are never polled in the browser, and their endpoints (`GET /api/telemetry/cpu-temperature` and `GET /api/telemetry/network-traffic`) return `401 Unauthorized` (or `403 Forbidden` in read-only mode) unless authenticated.
+- **Signed-in user (Authelia)**: When your reverse proxy passes `Remote-User` (and optionally `Remote-Groups`) after verifying the user's Authelia session, `GET /api/config` returns your saved internal services, the CPU thermometer and circulation pump appear and poll live data, and Settings unlocks full service editing.
 - **Long-lived sessions**: Configure `expiration` / `remember_me_duration` in your Authelia `configuration.yml` (for example `remember_me_duration: 1y`).
 
 ### Example Caddy + Authelia snippet
@@ -64,10 +65,11 @@ handle @aquarium {
         reverse_proxy 127.0.0.1:3004
     }
 
-    # Note: To also pass Remote-User on GET /api/config when a user already has an Authelia cookie
-    # (so private fish show up for signed-in users without forcing login for anonymous visitors),
-    # use Authelia's non-redirecting authz check OR protect a dedicated path/subdomain with Authelia
-    # while keeping the public hostname on deploy/compose.public.yaml (Option 2).
+    # Note: To pass Remote-User on GET /api/auth/session, GET /api/config, and GET /api/telemetry/*
+    # when a user already has an Authelia cookie (so internal links, CPU temp, and the circulation
+    # pump show up for signed-in users while anonymous visitors see the public demo), use Authelia's
+    # non-redirecting authz check OR protect a dedicated path/subdomain with Authelia while keeping
+    # the public hostname on deploy/compose.public.yaml (Option 2).
     reverse_proxy 127.0.0.1:3004
 }
 ```
@@ -81,7 +83,7 @@ docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.public.y
 ```
 
 - `reef-control` stays on your LAN/local port (`REEF_HOST_PORT`, default `3004`) — protect this route with full Authelia `forward_auth` or LAN-only IP rules.
-- `reef-public` mounts `reef-config.json` read-only (`:ro`), sets `REEF_READ_ONLY=true`, disables all write endpoints (`403 Forbidden`), and always strips fish marked **Only show when signed in**.
+- `reef-public` runs with `REEF_READ_ONLY=true`, disables all write endpoints (`403 Forbidden`), hides CPU temperature and circulation pump telemetry (`403 Forbidden`), never exposes saved internal links from `reef-config.json`, and serves the interactive public demo aquarium (popular sites + fish count & Max fish controls).
 - Point your public reverse proxy or tunnel to `127.0.0.1:3005`.
 
 ## Local development

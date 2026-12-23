@@ -1137,9 +1137,34 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const box = canvas.getBoundingClientRect()
     return raycastNdc(ndcSample.set((x - box.left) / box.width * 2 - 1, 1 - (y - box.top) / box.height * 2))
   }
+  function occlusionBvhQuery(fishId?: string) {
+    if (reefMeshTriangleCount <= 5000) return undefined
+    const meshNav = habitat.meshNavigation
+    if (!meshNav) return undefined
+    return (fishId ? meshNav.queryCapsuleForSpecies?.[fishId] : undefined) ?? meshNav.queryCapsule
+  }
+  function isPointOccludedByReefBvh(point: THREE.Vector3, distToPoint: number, fishId?: string) {
+    const bvhQuery = occlusionBvhQuery(fishId)
+    if (!bvhQuery || distToPoint <= 0.12) return false
+    const t = (distToPoint - 0.08) / distToPoint
+    visibilityRayEnd.lerpVectors(camera.position, point, t)
+    const res = bvhQuery(
+      { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+      { x: visibilityRayEnd.x, y: visibilityRayEnd.y, z: visibilityRayEnd.z },
+      0.002,
+      { maxNodeVisits: 2048, maxTriangleTests: 4096 },
+    )
+    return res.status === 'blocked'
+  }
   function nearest(x: number, y: number) {
-    const id = nearestHit(x, y)?.object.userData.serviceId as string | undefined
-    return id && predation.isEaten(id) ? undefined : id
+    const hit = nearestHit(x, y)
+    const id = hit?.object.userData.serviceId as string | undefined
+    if (!id || predation.isEaten(id)) return undefined
+    if (hit) {
+      const item = fish.find(candidate => candidate.service.id === id)
+      if (isPointOccludedByReefBvh(hit.point, hit.distance, item?.service.fishId)) return undefined
+    }
+    return id
   }
   function fishLinkPoint(item: Inhabitant): THREE.Vector3 {
     if (isInvertebrateSpecies(item.service.fishId)) {
@@ -1157,7 +1182,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     let visible = artworkUnavailable && Boolean(projectFishLinkBounds(linkPoint, camera, width, height, fishRenderLength(item.service.fishId), projected))
     const visibilitySamples = item.headBone ? [[0, 0]] : [[0, 0], [0, .31], [0, -.31], [.13, 0], [-.13, 0]]
     if (!visible && !artworkUnavailable) {
-      const bvhQuery = reefMeshTriangleCount > 5000 ? habitat.meshNavigation?.queryCapsule : undefined
+      const bvhQuery = occlusionBvhQuery(item.service.fishId)
       for (const [localY, localZ] of visibilitySamples) {
         if (item.headBone) sample.copy(linkPoint)
         else sample.set(item.fallback ? localZ! : 0, localY!, item.fallback ? 0 : localZ!).applyMatrix4(item.root.matrixWorld)
@@ -1167,18 +1192,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         if (!Number.isFinite(sample.x) || !Number.isFinite(sample.y) || !Number.isFinite(sample.z) || Math.abs(sample.x) > .96 || Math.abs(sample.y) > .94 || sample.z < -1 || sample.z > 1) continue
         // Occlusion check against reef/sand: when the live rock BVH is built (>5k tris),
         // use an O(log N) hairline capsule ray query instead of brute-forcing ~92k rock/rubble
-        // triangles per sample via Three.js Raycaster (AQ-118).
+        // triangles per sample via Three.js Raycaster (AQ-118). Species-aware queries keep a
+        // clownfish nested inside its front-facing soft host anemone visible while solid rock
+        // and rigid corals still suppress occluded labels and clicks (AQ-58).
         let occludedByRock = false
         if (bvhQuery && distToFish > 0.12) {
-          const t = (distToFish - 0.08) / distToFish
-          visibilityRayEnd.lerpVectors(camera.position, visibilitySampleWorld, t)
-          const res = bvhQuery(
-            { x: camera.position.x, y: camera.position.y, z: camera.position.z },
-            { x: visibilityRayEnd.x, y: visibilityRayEnd.y, z: visibilityRayEnd.z },
-            0.002,
-            { maxNodeVisits: 2048, maxTriangleTests: 4096 },
-          )
-          occludedByRock = res.status === 'blocked'
+          occludedByRock = isPointOccludedByReefBvh(visibilitySampleWorld, distToFish, item.service.fishId)
         } else {
           ndcSample.set(sample.x, sample.y)
           ray.setFromCamera(ndcSample, camera)
@@ -1518,7 +1537,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         habitat.meshNavigation = result.meshNavigation
         readyMeshIslandIds = new Set(result.diagnostics.islands.map(island => island.islandId))
         if (isReefFresh && result.meshNavigation.queryCapsule) {
-          habitat.anchors.push(...createReefFreshHabitatAnchors(meshIslands, habitat.bounds, habitat.maxAbsXAtDepth, result.meshNavigation.queryCapsule, width < 600))
+          habitat.anchors.push(...createReefFreshHabitatAnchors(
+            meshIslands,
+            habitat.bounds,
+            habitat.maxAbsXAtDepth,
+            result.meshNavigation.queryCapsule,
+            width < 600,
+            result.meshNavigation.queryCapsuleForSpecies,
+          ))
         } else if (kit && result.meshNavigation.queryCapsule) {
           habitat.anchors.push(...createNsaHabitatAnchors(meshIslands, habitat.bounds, habitat.maxAbsXAtDepth, result.meshNavigation.queryCapsule))
         } else if (result.meshNavigation.queryCapsule) {

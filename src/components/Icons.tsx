@@ -35,3 +35,13 @@ export function FeedIcon(props: IconProps) {
     </svg>
   )
 }
+
+export function FishIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <path d="M16.5 12c-2.2-3.4-5.7-4.8-9.2-3.4-1.5.6-2.7 1.8-3.6 3.4.9 1.6 2.1 2.8 3.6 3.4 3.5 1.4 7 0 9.2-3.4Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="M16.2 12l4-3.3v6.6l-4-3.3Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+      <circle cx="8.2" cy="11.2" r="1" fill="currentColor" />
+    </svg>
+  )
+}

@@ -111,4 +111,37 @@ describe('config write authorization guard', () => {
     expect(blocked?.status).toBe(403)
     await expect(blocked?.json()).resolves.toMatchObject({ error: expect.stringMatching(/read-only/i) })
   })
+
+  it('serves only public popular demo sites from GET /api/config when unauthenticated or read-only', async () => {
+    const handlers = Route.options.server?.handlers as {
+      GET: (ctx: { request: Request }) => Promise<Response>
+    }
+
+    vi.stubEnv('REEF_AUTH_MODE', 'proxy')
+    const anonResponse = await handlers.GET({
+      request: new Request('https://aquarium.example.com/api/config'),
+    })
+    expect(anonResponse.status).toBe(200)
+    expect(anonResponse.headers.get('Cache-Control')).toBe('no-store')
+    const anonBody = await anonResponse.json() as { config: { services: Array<{ name: string; url: string; fishId: string }> } }
+    expect(anonBody.config.services.map((service) => ({
+      name: service.name,
+      fishId: service.fishId,
+    }))).toEqual([
+      { name: 'GitHub', fishId: 'ocellaris-clownfish' },
+      { name: 'Google', fishId: 'yellow-tang' },
+      { name: 'YouTube', fishId: 'blue-tang' },
+      { name: 'Wikipedia', fishId: 'royal-gramma' },
+      { name: 'Internet Archive', fishId: 'banggai-cardinalfish' },
+    ])
+
+    vi.stubEnv('REEF_READ_ONLY', 'true')
+    const readOnlyResponse = await handlers.GET({
+      request: new Request('https://aquarium.example.com/api/config', {
+        headers: { 'Remote-User': 'ryan' },
+      }),
+    })
+    expect(readOnlyResponse.status).toBe(200)
+    await expect(readOnlyResponse.json()).resolves.toEqual(anonBody)
+  })
 })
