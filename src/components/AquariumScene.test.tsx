@@ -662,4 +662,38 @@ describe('interactive fish feeding controls (AQ-154)', () => {
     expect(mock.resetZoom).toHaveBeenCalled()
     expect(mock.feedFish).toHaveBeenCalledTimes(1)
   })
+
+  it('maps upper-water tap-to-feed along the rotated tank top edge inside a +90deg mobile stage (AQ-159)', async () => {
+    const onFeedDropped = vi.fn()
+    const stage = document.createElement('div')
+    stage.className = 'aquarium-stage'
+    stage.dataset.stageRotated = 'true'
+    container.append(stage)
+    const rotatedRoot = createRoot(stage)
+    try {
+      await act(async () => {
+        rotatedRoot.render(<AquariumScene services={services} paused={false} onFeedDropped={onFeedDropped} />)
+      })
+      const scene = stage.querySelector<HTMLElement>('.aquarium-scene')!
+      // Physical 402x874 portrait box for a +90deg-rotated 874x402 landscape stage:
+      // tank top (water surface, localY <= 80.4) sits at physical right edge (clientX >= 321.6).
+      vi.spyOn(scene, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 402, 874))
+
+      // Physical top edge (clientY=40, clientX=150) is left mid-depth (localX=40, localY=252) -> no feed.
+      await act(async () => {
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 150, clientY: 40 }))
+      })
+      expect(mock.feedFish).not.toHaveBeenCalled()
+
+      // Physical right edge (clientX=360, clientY=420) is upper water surface (localX=420, localY=42 <= 80.4) -> feed!
+      await act(async () => {
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 360, clientY: 420 }))
+      })
+      expect(mock.feedFish).toHaveBeenCalledExactlyOnceWith({ clientX: 360, clientY: 420 })
+      expect(onFeedDropped).toHaveBeenCalledTimes(1)
+    } finally {
+      await act(async () => rotatedRoot.unmount())
+      stage.remove()
+    }
+  })
 })

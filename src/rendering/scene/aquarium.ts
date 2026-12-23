@@ -74,7 +74,14 @@ import {
 import { createGlassEnclosure, glassEnclosureLayout } from './glass-enclosure'
 import { createWaterSurface } from './water-surface'
 import { WaterRadianceProbeManager } from './water-radiance-probe'
-import { collectHudObstacleRects, estimateCaptionRect, resolveLabelDeconflicts, type LabelRect } from './fish-label-layout'
+import { HUD_OBSTACLE_MARGIN_PX, collectHudObstacleRects, estimateCaptionRect, resolveLabelDeconflicts, type LabelRect } from './fish-label-layout'
+import {
+  MOBILE_ROTATE_MEDIA_QUERY,
+  clientDeltaToStageDelta,
+  clientPointToStage,
+  isElementInRotatedStage,
+  isNarrowPortraitStage,
+} from '../../lib/viewport-orientation'
 import { ENVIRONMENT_MAP_INTENSITY, applyEnvironmentMapIntensity, createAquariumEnvironmentMap } from './environment-map'
 import { meshQueryForSpecies, movementSafety, createSwimmingFish, seedForId, startleFish, stepSwimmingSchool, type SwimmingFish, type WaterHabitat } from './motion'
 import { measureRockPerches, createReefMeshNavigation, createRockFallbackObstacles, createMountedCoralFallbackObstacles, createSurfaceCoralObstacles, MESH_NAVIGATION_COLLISION_RADIUS_M, type ReefMeshIslandInput } from './reef-mesh-navigation'
@@ -216,9 +223,9 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // ?reefQuality=max keeps full 2x Retina DPR; ?reefQuality=medium/high uses 1.5x (44% fewer main-pass
   // fragments while preserving crisp Retina detail and 4K/zero-decimation assets, AQ-118).
   const elevatedPixelRatioCap = reefQuality === 'max' ? 2 : QUALITY_TIERS.high.pixelRatioCap
-  function reefLayoutForWidth(width: number): ReefLayout {
+  function reefLayoutForWidth(w: number, h: number): ReefLayout {
     if (reefOverride === 'nsa') return 'nsa'
-    if (reefOverride === 'legacy') return width < 600 ? 'legacy-narrow' : 'legacy-wide'
+    if (reefOverride === 'legacy') return isNarrowPortraitStage(w, h) ? 'legacy-narrow' : 'legacy-wide'
     return 'reef-fresh'
   }
   const pixelRatio = lookDevConfig ? 1 : Math.min(devicePixelRatio, elevatedReefQuality ? elevatedPixelRatioCap : 1.5)
@@ -815,6 +822,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (waterRadianceProbe) waterSurfaceController.setRadianceProbe(waterRadianceProbe.captureForLayout(narrow ? 'narrow' : 'wide'))
   }
   let glassLayoutNarrow: boolean | undefined
+  let glassLayoutHalfWidth: number | undefined
   let habitat: WaterHabitat = {
     bounds: { min: { x: -4, y: -2.25, z: -4.6 }, max: { x: 4, y: 2.8, z: 2.8 } },
     maxAbsXAtDepth: z => Math.min(4, overviewHalfWidthAtDepth(camera.aspect, z)),
@@ -936,7 +944,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const pose = item.motion
     const yaw = presentationYaw ?? pose.yaw
     if (isInvertebrateSpecies(item.service.fishId)) {
-      const narrow = width < 600
+      const narrow = isNarrowPortraitStage(width, height)
       const clampedSandZ = Math.min(pose.position.z, INVERTEBRATE_MAX_SAND_Z)
       const sandY = evaluateAragoniteSandWorldY(pose.position.x, clampedSandZ, narrow, contactFootprints)
       item.root.position.set(pose.position.x, sandY, clampedSandZ)
@@ -975,7 +983,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   }
   function settleLookDevReadiness() {
     if (!lookDevConfig || lookDevReady || lookDevContextLost || lookDevFailure || disposed) return
-    if (pendingReefLayout && activeReefLayout !== reefLayoutForWidth(width)) return
+    if (pendingReefLayout && activeReefLayout !== reefLayoutForWidth(width, height)) return
     if (!lookDevConfigurationReady) return
     if (document.hidden) return
     if (spawnUnavailable) {
@@ -1131,7 +1139,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   }
   function nearestHit(x: number, y: number) {
     const box = canvas.getBoundingClientRect()
-    return raycastNdc(ndcSample.set((x - box.left) / box.width * 2 - 1, 1 - (y - box.top) / box.height * 2))
+    const { ndcX, ndcY } = clientPointToStage(box, x, y, isElementInRotatedStage(canvas), { width, height })
+    return raycastNdc(ndcSample.set(ndcX, ndcY))
   }
   function occlusionBvhQuery(fishId?: string) {
     if (reefMeshTriangleCount <= 5000) return undefined
@@ -2000,8 +2009,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const hostEl = overlay.parentElement
     if (hostEl && typeof hostEl.getBoundingClientRect === 'function') {
       const hostRect = hostEl.getBoundingClientRect()
-      const scopeEl = typeof hostEl.closest === 'function' ? (hostEl.closest('.page-shell, main') ?? hostEl) : hostEl
-      cachedUiObstacles = collectHudObstacleRects(scopeEl, hostRect)
+      const scopeEl = typeof hostEl.closest === 'function' ? (hostEl.closest('.aquarium-stage, .page-shell, main') ?? hostEl) : hostEl
+      cachedUiObstacles = collectHudObstacleRects(scopeEl, hostRect, HUD_OBSTACLE_MARGIN_PX, isElementInRotatedStage(hostEl))
     } else {
       cachedUiObstacles = []
     }
@@ -2020,7 +2029,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     : undefined
   if (hudObserver && overlay.parentElement) {
     const scopeEl = typeof overlay.parentElement.closest === 'function'
-      ? (overlay.parentElement.closest('.page-shell, main') ?? overlay.parentElement)
+      ? (overlay.parentElement.closest('.aquarium-stage, .page-shell, main') ?? overlay.parentElement)
       : overlay.parentElement
     hudObserver.observe(overlay.parentElement, { childList: true })
     if (scopeEl !== overlay.parentElement) hudObserver.observe(scopeEl, { childList: true })
@@ -2702,7 +2711,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     width = nextWidth; height = nextHeight
     camera.aspect = width / height; camera.updateProjectionMatrix(); renderer.setSize(width, height, false)
     resizeShaftPass()
-    const wantedLayout = reefLayoutForWidth(width)
+    const wantedLayout = reefLayoutForWidth(width, height)
     const layoutChanged = loaded && activeReefLayout !== wantedLayout && readyReefLayouts.has(wantedLayout)
     if (loaded && activeReefLayout !== wantedLayout && !layoutChanged && failedReefLayout !== wantedLayout) {
       // Keep the current habitat valid until the alternate geometry is ready.
@@ -2712,12 +2721,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         pendingReefLayout = wantedLayout
         void ensureReefLayout(wantedLayout).then(() => {
           pendingReefLayout = undefined
-          if (reefLayoutForWidth(width) === wantedLayout) resize()
+          if (reefLayoutForWidth(width, height) === wantedLayout) resize()
         }).catch(error => {
           pendingReefLayout = undefined
           failedReefLayout = wantedLayout
           console.warn('Aquarium could not load the alternate reef layout', error)
-          if (reefLayoutForWidth(width) === wantedLayout) resize()
+          if (reefLayoutForWidth(width, height) === wantedLayout) resize()
         })
       }
       if (!spawnUnavailable) render(0, true)
@@ -2731,27 +2740,40 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     // not the live camera — zooming in must not shrink the fish roaming
     // volume or trigger a habitat rebuild.
     const halfWidth = overviewHalfWidthAtDepth(camera.aspect, -1.35)
-    const newNarrow = width < 600
+    const newNarrow = isNarrowPortraitStage(width, height)
+    // Ultrawide mobile landscape stages (e.g. rotated 402x874 -> 874x402, aspect 2.17)
+    // see wider than the 16:10 default 7.8 m side glass at the back wall (z = -5.48).
+    // Expand the enclosure seamlessly while preserving exact 7.8 m bounds at 1440x900 (AQ-159).
+    const backFrustumHalfWidth = (DEFAULT_CAMERA_DISTANCE_M - (-5.48)) * Math.tan(OVERVIEW_CAMERA_FOV_DEGREES * Math.PI / 360) * camera.aspect
+    const enclosureMinHalfWidth = newNarrow
+      ? undefined
+      : backFrustumHalfWidth + 0.12 <= 7.8
+        ? 7.8
+        : Math.ceil((backFrustumHalfWidth + 0.35) * 4) / 4
     // In narrow portrait viewports (402x874), clamp the front fish depth plane so large tangs
     // stay over the reef instead of swimming right against the narrow 39-deg camera lens (AQ-117).
     const maxFishZ = newNarrow ? 1.15 : 2.8
     habitat.bounds = { min: { x: -halfWidth, y: -2.25, z: -4.6 }, max: { x: halfWidth, y: Math.min(2.35, optics.surfaceY - 0.45), z: maxFishZ } }
     habitat.maxAbsXAtDepth = z => Math.min(halfWidth, overviewHalfWidthAtDepth(camera.aspect, z))
-    if (glassLayoutNarrow !== newNarrow) {
-      const enclosureLayout = glassEnclosureLayout(newNarrow, optics.surfaceY)
-      glassEnclosure.setLayout(newNarrow)
+    if (glassLayoutNarrow !== newNarrow || glassLayoutHalfWidth !== enclosureMinHalfWidth) {
+      const enclosureLayout = glassEnclosureLayout(newNarrow, optics.surfaceY, enclosureMinHalfWidth)
+      glassEnclosure.setLayout(newNarrow, enclosureMinHalfWidth)
       gpu?.prepare(glassEnclosure.group)
       gpu?.prepare(sandBed.group)
       waterSurfaceController.setLayout(enclosureLayout)
       rear.scale.set((enclosureLayout.halfWidth * 2 + 2.5) / 12, (enclosureLayout.surfaceY - enclosureLayout.bottomY + 4.4) / 5.4, 1)
       rear.position.set(0, (enclosureLayout.surfaceY + 3.6 + enclosureLayout.bottomY) / 2, -5.5)
+      const widePlaneScaleX = enclosureLayout.halfWidth <= 7.8 ? 1 : (enclosureLayout.halfWidth * 2 + 2) / 16
+      hazePlane.scale.x = widePlaneScaleX
+      shaftPlane.scale.x = widePlaneScaleX
       glassLayoutNarrow = newNarrow
+      glassLayoutHalfWidth = enclosureMinHalfWidth
     }
     const recoveringFromUnavailableSpawn = spawnUnavailable
     let rebuildSucceeded: boolean | undefined
     // AQ-73: the sand bed follows the single-/dual-island layout with the
     // habitat; setLayout is a no-op when the layout already matches.
-    syncSandLayout(activeReefLayout === 'legacy-narrow' || (activeReefLayout !== 'legacy-wide' && newNarrow))
+    syncSandLayout(activeReefLayout === 'legacy-narrow' || (activeReefLayout !== 'legacy-wide' && newNarrow), enclosureMinHalfWidth)
     const habitatLayoutChanged = narrow !== newNarrow || layoutChanged
     if (loaded && (habitatLayoutChanged || (spawnUnavailable && sizeChanged) || [...fish, ...schoolmates].some(item => !isSafeCurrentInhabitantPosition(item)))) {
       narrow = newNarrow
@@ -2767,6 +2789,16 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (lookDevConfig) settleLookDevReadiness()
   }
   const observer = new ResizeObserver(resize); observer.observe(canvas.parentElement!); resize()
+  // Physically turning a phone between portrait (402x874 rotated) and landscape
+  // (874x402 unrotated) keeps the stage's local dimensions identical while flipping
+  // CSS rotation, so listen to the rotation media query to refresh HUD obstacles (AQ-159).
+  const mobileRotateQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia(MOBILE_ROTATE_MEDIA_QUERY)
+    : undefined
+  mobileRotateQuery?.addEventListener('change', () => {
+    uiObstaclesDirty = true
+    if (!disposed && !failed && width > 0 && height > 0) positionLabels(true)
+  }, { signal: abort.signal })
   document.addEventListener('visibilitychange', () => {
     syncLoop()
     if (!document.hidden) settleLookDevReadiness()
@@ -2787,17 +2819,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let zoomPinchMidpoint: { x: number; y: number } | undefined
   function zoomNdc(clientX: number, clientY: number) {
     const box = canvas.getBoundingClientRect()
-    // A degenerate rect (zero size) falls back to the scene's known size so
-    // cursor math never divides by zero.
-    const w = box.width > 0 ? box.width : width
-    const h = box.height > 0 ? box.height : height
-    const left = box.width > 0 ? box.left : 0
-    const top = box.height > 0 ? box.top : 0
-    // A wheel event without cursor coordinates (some synthetic dispatchers)
-    // zooms about the screen centre instead of producing NaN targets.
-    const x = Number.isFinite(clientX) ? clientX : left + w / 2
-    const y = Number.isFinite(clientY) ? clientY : top + h / 2
-    return { x: ((x - left) / w) * 2 - 1, y: 1 - ((y - top) / h) * 2 }
+    const { ndcX, ndcY } = clientPointToStage(box, clientX, clientY, isElementInRotatedStage(canvas), { width, height })
+    return { x: ndcX, y: ndcY }
   }
   zoomHost.addEventListener('wheel', event => {
     event.preventDefault()
@@ -2818,7 +2841,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   zoomHost.addEventListener('pointermove', event => {
     const previous = zoomPointers.get(event.pointerId)
     if (!previous) return
-    const moved = { x: event.clientX - previous.x, y: event.clientY - previous.y }
+    const rotated = isElementInRotatedStage(zoomHost)
+    const moved = clientDeltaToStageDelta(event.clientX - previous.x, event.clientY - previous.y, rotated)
     zoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
     if (zoomPointers.size === 2 && zoomPinchDistance !== undefined && zoomPinchMidpoint !== undefined) {
       const [first, second] = [...zoomPointers.values()]
@@ -2829,7 +2853,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const next = zoomToCursor(cameraZoomDesired, camera.aspect, camera.fov, ndc.x, ndc.y, cameraZoomDesired.distance * (zoomPinchDistance / nextDistance))
       // Pinch also pans toward the midpoint's drift so the content tracks
       // both fingers instead of only zooming about the screen centre.
-      const panned = panCameraZoomState(next, camera.fov, height, midpoint.x - zoomPinchMidpoint.x, midpoint.y - zoomPinchMidpoint.y)
+      const pinchDrift = clientDeltaToStageDelta(midpoint.x - zoomPinchMidpoint.x, midpoint.y - zoomPinchMidpoint.y, rotated)
+      const panned = panCameraZoomState(next, camera.fov, height, pinchDrift.dx, pinchDrift.dy)
       zoomPinchDistance = nextDistance
       zoomPinchMidpoint = midpoint
       zoomDragged = true
@@ -2837,9 +2862,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       return
     }
     if (zoomPointers.size !== 1 || isOverviewZoomState(cameraZoomDesired)) return
-    zoomDragDistancePx += Math.abs(moved.x) + Math.abs(moved.y)
+    zoomDragDistancePx += Math.abs(moved.dx) + Math.abs(moved.dy)
     if (zoomDragDistancePx > 6) zoomDragged = true
-    setCameraZoomDesired(panCameraZoomState(cameraZoomDesired, camera.fov, height, moved.x, moved.y))
+    setCameraZoomDesired(panCameraZoomState(cameraZoomDesired, camera.fov, height, moved.dx, moved.dy))
   }, { signal: abort.signal })
   function zoomEndPointer(event: PointerEvent) {
     zoomPointers.delete(event.pointerId)
@@ -3131,13 +3156,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     reefLayoutLoads.set(layout, request)
     return request
   }
-  function syncSandLayout(narrow: boolean) {
+  function syncSandLayout(narrow: boolean, minHalfWidth?: number) {
     contactFootprints = activeReefLayout === 'reef-fresh'
       ? reefFreshContactFootprints(narrow)
       : activeReefLayout === 'nsa'
         ? NSA_SUBSTRATE_CONTACTS
         : undefined
-    sandBed.setLayout(narrow, { contactFootprints })
+    sandBed.setLayout(narrow, { contactFootprints, halfWidth: minHalfWidth })
   }
   async function initialize() {
     // Phase 0 blocks first paint on the selected reef and the first 3
@@ -3146,24 +3171,24 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const phase0Ids = phase0SpeciesIds(configuredFishIds)
     const phase0Request = Promise.all(phase0Ids.map(id => loadFishModel(id)))
     while (!disposed && !failed) {
-      const desired = reefLayoutForWidth(width)
+      const desired = reefLayoutForWidth(width, height)
       try {
         const [, models] = await Promise.all([
           readyReefLayouts.has(desired) ? undefined : ensureReefLayout(desired),
           phase0Request,
         ])
-        if (reefLayoutForWidth(width) !== desired) continue
+        if (reefLayoutForWidth(width, height) !== desired) continue
         activeReefLayout = desired
         phase0Ids.forEach((id, i) => { const model = models[i]; if (model) modelBases.set(id, model) })
         break
       } catch (error) {
-        if (reefLayoutForWidth(width) === desired) throw error
+        if (reefLayoutForWidth(width, height) === desired) throw error
       }
     }
     if (disposed || failed) return
     loaded = true
-    narrow = width < 600
-    syncSandLayout(narrow)
+    narrow = isNarrowPortraitStage(width, height)
+    syncSandLayout(narrow, glassLayoutHalfWidth)
     rebuildHabitat()
     if (failed) return
     const initialSpawnSucceeded = rebuildFish() === true

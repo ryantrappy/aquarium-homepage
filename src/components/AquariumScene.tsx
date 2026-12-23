@@ -6,6 +6,7 @@ import { FishFigure } from './FishFigure'
 import type { ReefWebGPU } from '../rendering/scene/webgpu'
 import type { AquariumController, SceneStatus } from '../rendering/scene/aquarium'
 import { formatFrameRate, type FrameRateSample } from '../rendering/scene/frame-rate'
+import { clientPointToStage, isElementInRotatedStage } from '../lib/viewport-orientation'
 import { AquariumThermometer } from './AquariumThermometer'
 import {
   DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
@@ -322,7 +323,8 @@ export function AquariumScene({
     // AQ-154: tapping the shimmering upper water-surface zone drops a pinch right at the tap.
     if (!paused) {
       const rect = event.currentTarget.getBoundingClientRect()
-      if (rect.height > 0 && event.clientY - rect.top <= rect.height * 0.2) {
+      const point = clientPointToStage(rect, event.clientX, event.clientY, isElementInRotatedStage(event.currentTarget))
+      if (point.stageHeight > 0 && point.localY >= 0 && point.localY <= point.stageHeight * 0.2) {
         if (controller.current?.feedFish?.({ clientX: event.clientX, clientY: event.clientY })) {
           onFeedDroppedRef.current?.()
         }

@@ -158,19 +158,26 @@ export const MAX_PITCH_RAD_RIGID_DISC = 0.42
 export const MAX_PITCH_RAD_LABRIFORM_CRUISER = 0.46
 export const MAX_PITCH_RAD_AGILE_SWIMMER = 0.64
 
+// The tall sailfin changes depth with its pectorals. Keep its body close
+// to level even when a waypoint is directly above it or it turns at the glass.
+// The capsule-checked glide along the route can still carry it vertically.
+function allowsSteepPitch(speciesId: string): boolean {
+  return speciesId !== 'desjardins-sailfin-tang'
+}
+
 /**
  * Resolves the realistic maximum pitch magnitude (rad) for a species in metric
  * mode. Laterally compressed disc tangs/butterflyfish/angelfish stay within
  * ±24°–26° during normal angled swimming; agile swimmers allow ±37°. Explicit
- * near-vertical shafts (`horizontalDist < 0.02` with `|verticalDist| > 0.05`)
- * retain up to `MAX_PITCH_RAD_METRIC` so vertical escape segments remain navigable.
+ * near-vertical shafts allow up to `MAX_PITCH_RAD_METRIC` for species that
+ * can pitch into the passage.
  */
 export function maxMetricPitchRadForSpecies(
   speciesId: string,
   horizontalDist = 1,
   verticalDist = 0,
 ): number {
-  if (horizontalDist < 0.02 && Math.abs(verticalDist) > 1e-4) {
+  if (horizontalDist < 0.02 && Math.abs(verticalDist) > 1e-4 && allowsSteepPitch(speciesId)) {
     return MAX_PITCH_RAD_METRIC
   }
   switch (getRigArchetypeForSpecies(speciesId)) {
@@ -1648,7 +1655,7 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
   // Allow steeper obstacle-clearing pitch in metric mode only when an obstacle-detour
   // segment genuinely needs more pitch to clear rock/coral (e.g. diving under an overhang).
   let pitchCap = speciesPitchCap
-  if (habitat.meshNavigation !== undefined && Math.abs(rawDesiredPitch) > speciesPitchCap) {
+  if (habitat.meshNavigation !== undefined && Math.abs(rawDesiredPitch) > speciesPitchCap && allowsSteepPitch(fish.speciesId)) {
     const probeDist = Math.max(rawRemaining, 0.55)
     const probeAt = (cap: number) => {
       const p = clamp(rawDesiredPitch, -cap, cap)

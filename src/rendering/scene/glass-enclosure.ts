@@ -5,8 +5,9 @@ import type { QualityTier } from './runtime-quality'
 
 // These are the existing scene's display units, not a new metric scale.
 // AQ-70.13 owns the remaining physical-tank/unit correspondence.
-export function glassEnclosureLayout(narrow: boolean, surfaceY: number) {
-  return { halfWidth: narrow ? 2.3 : 7.8, frontZ: 2.84, backZ: -5.48, bottomY: -2.8, surfaceY }
+export function glassEnclosureLayout(narrow: boolean, surfaceY: number, minHalfWidth?: number) {
+  const wideHalfWidth = Number.isFinite(minHalfWidth) ? Math.max(7.8, minHalfWidth!) : 7.8
+  return { halfWidth: narrow ? 2.3 : wideHalfWidth, frontZ: 2.84, backZ: -5.48, bottomY: -2.8, surfaceY }
 }
 
 const reflectionShader = {
@@ -105,13 +106,13 @@ export function createGlassEnclosure(options: {
     mesh.position.set(...position)
   }
 
-  function setLayout(narrow: boolean) {
+  function setLayout(narrow: boolean, minHalfWidth?: number) {
     for (const wall of walls) wall.reflector.dispose()
     walls.length = 0
     for (const geometry of geometries) geometry.dispose()
     geometries.length = 0
     group.clear()
-    const layout = glassEnclosureLayout(narrow, options.surfaceY)
+    const layout = glassEnclosureLayout(narrow, options.surfaceY, minHalfWidth)
     const { halfWidth, frontZ, backZ, bottomY, surfaceY } = layout
     const height = surfaceY - bottomY, depth = frontZ - backZ
     const centerY = (surfaceY + bottomY) / 2, centerZ = (frontZ + backZ) / 2
