@@ -926,7 +926,7 @@ async function loadActualGlb(bytes: Uint8Array) {
     const radius = certifiedClipRadius(new URL('../assets/splat-fish/blue-tang.glb', import.meta.url),
       'blue-tang', '6192214ee8a76e6e0609de1653aabbf818ec677112b8ebd2d2e5709f4b94c34b', 'blue_tang_labriform_swim', halfAxis, 2)
     const webgpuBlueTangRadius = certifiedClipRadius(new URL('../assets/fish/blue-tang.glb', import.meta.url),
-      'blue-tang', '2d7d27e64627d7af583015c7dfd40f0b856332f560cbbb16f74b690c7c8f2514', 'blue_tang_labriform_swim', halfAxis)
+      'blue-tang', 'e3b903b27f0cfa170a57b72d2ca6b6ca04dce74610943f7b8642322d8ab282a1', 'blue_tang_labriform_swim', halfAxis)
     expect(radius).toBeGreaterThan(MESH_NAVIGATION_COLLISION_RADIUS_M)
     expect(webgpuBlueTangRadius).toBeGreaterThan(MESH_NAVIGATION_COLLISION_RADIUS_M)
     expect(webgpuBlueTangRadius).toBeLessThan(radius)

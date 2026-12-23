@@ -48,7 +48,7 @@ const HERO_TANGS = [
     clipName: 'blue_tang_labriform_swim',
     builderPath: 'src/rendering/modeling/build_fish_blue_tang.py',
     adultLengthM: 9 * 0.0254,
-    expectedTriangles: 7364,
+    expectedTriangles: 8228,
   },
 ] as const
 
@@ -148,15 +148,42 @@ describe('Photorealistic Hero Tangs (AQ-70.9)', () => {
     },
   )
 
-  it('binds authored-socket WebGPU pectoral gaits cleanly on both new 11-bone hero tang GLBs', async () => {
+  function loadTang(id: typeof HERO_TANGS[number]['id']) {
+    const bytes = readFileSync(resolve(root, `src/rendering/assets/fish/${id}.glb`))
     const loader = new GLTFLoader().register(() => ({
       name: 'skipTextures',
       loadMaterial: async (i: number) => new THREE.MeshStandardMaterial({ transparent: i === 1 }),
     }))
+    return loader.parseAsync(Uint8Array.from(bytes).buffer, '')
+  }
 
+  it('keeps the blue tang forehead sloping into a narrow snout (AQ-157)', async () => {
+    const { scene } = await loadTang('blue-tang')
+    const body = scene.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh
+    const positions = body.geometry.getAttribute('position')
+    body.geometry.computeBoundingBox()
+    const bounds = body.geometry.boundingBox!
+    const length = bounds.max.z - bounds.min.z
+    const snout = new THREE.Box3()
+    const forehead = new THREE.Box3()
+    const vertex = new THREE.Vector3()
+    for (let i = 0; i < positions.count; i++) {
+      vertex.fromBufferAttribute(positions, i)
+      const fromTip = (bounds.max.z - vertex.z) / length
+      if (fromTip <= 0.06) snout.expandByPoint(vertex)
+      if (fromTip <= 0.18) forehead.expandByPoint(vertex)
+    }
+    // Across the front 6% of body length, the pre-113 snout was 7.6% wide
+    // and 18.3% deep. The rounded replacement reached 11.1% and 21.9%.
+    const size = snout.getSize(new THREE.Vector3()).divideScalar(length)
+    expect(size.x).toBeLessThan(0.10)
+    expect(size.y).toBeLessThan(0.20)
+    expect((forehead.max.y - snout.max.y) / length).toBeGreaterThan(0.095)
+  })
+
+  it('binds authored-socket WebGPU pectoral gaits cleanly on both new 11-bone hero tang GLBs', async () => {
     for (const id of ['yellow-tang', 'blue-tang'] as const) {
-      const bytes = readFileSync(resolve(root, `src/rendering/assets/fish/${id}.glb`))
-      const { scene, animations } = await loader.parseAsync(Uint8Array.from(bytes).buffer, '')
+      const { scene, animations } = await loadTang(id)
       if (id === 'yellow-tang') {
         prepareYellowTang(scene)
         expect(scene.getObjectByName('Experimental_pectoral_membrane')).toBeUndefined()
