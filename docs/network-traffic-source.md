@@ -6,9 +6,9 @@ Status: Canonical / Active
 Authority: Binding Telemetry Contract
 Backlog: AQ-17, AQ-17.1, AQ-68
 Owner: @root
-Updated: 2026-11-05
+Updated: 2026-12-22
 Upstream: docs/requirements.md
-Downstream: src/server/network-traffic.ts, src/routes/api/telemetry/network-traffic.ts
+Downstream: src/server/network-traffic.ts, src/routes/api/telemetry/network-traffic.ts, src/lib/network-pump.ts, src/components/NetworkPump.tsx
 -->
 
 > [!NOTE]
@@ -27,6 +27,10 @@ The first valid counter pair establishes a baseline and returns `unavailable`; r
 
 The same-origin `GET /api/telemetry/network-traffic?sourceId=...` route returns `{ sources, reading }` with `Cache-Control: no-store`. Descriptors contain IDs and labels, never source filesystem paths. Omitting the ID selects the first configured source; unknown or empty IDs return an unavailable reading. The first sample remains unavailable until the sampler has a valid interval.
 
-The initial route registry uses one explicitly trusted server-side source, configured only when all three environment variables are present: `REEF_NETWORK_SOURCE_ID`, `REEF_NETWORK_SOURCE_LABEL` and the absolute `REEF_NETWORK_STATS_ROOT`. These settings are not client-editable and the request cannot provide a path. No source is configured by default; the endpoint reports that condition honestly. The store API continues to support a trusted list for later host-source integration.
+The route registry accepts explicitly trusted server-side sources via either:
+- `REEF_NETWORK_SOURCES`: a JSON array of `{ id, label, statsRootPath }` entries (for exposing one or more selectable interfaces), or
+- the single-source shorthand when all three environment variables are present: `REEF_NETWORK_SOURCE_ID`, `REEF_NETWORK_SOURCE_LABEL`, and the absolute `REEF_NETWORK_STATS_ROOT`.
 
-The adapter/route do not enumerate host interfaces, mount host filesystems, configure an exporter or add the pump UI. The reviewed future deployment candidate is a read-only bind of only `/sys/class/net/enp4s0/statistics`; it is not mounted by this work. Host interface selection and aquarium unavailable/stale presentation remain future work. No host networking or deployment change is required for the unconfigured local endpoint.
+These settings are never client-editable and requests cannot supply filesystem paths. No source is configured by default; the endpoint reports that condition honestly.
+
+The aquarium circulation pump UI (`src/lib/network-pump.ts` and `src/components/NetworkPump.tsx`) polls this same-origin read-only endpoint, exposes an interface selector (plus `Hidden`) inside Settings, renders distinct cyan intake (ingress) and amber discharge (egress) flow currents plus a speed-scaled rotating impeller when fresh measured traffic is non-zero, displays readable tabular rates with units, surfaces `Stale` and `Unavailable` states honestly without fabricating flow, and freezes all pump and flow motion when the aquarium is paused or `prefers-reduced-motion: reduce` is active. No host networking, exporter, or deployment change is required for the unconfigured local endpoint.
