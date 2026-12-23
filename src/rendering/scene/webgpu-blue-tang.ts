@@ -34,8 +34,16 @@ export function blueTangDrive(speed: number, escape: boolean): { hz: number; swe
   }
 }
 
-export function bindBlueTangGait(rig: FishTurningRig): PectoralStroke | undefined {
-  const stroke = bindPectoralStroke('blue-tang', rig.pectoralLeft, rig.pectoralRight, BLUE_TANG_STROKE)
+export function bindBlueTangGait(rig: FishTurningRig, authoredSocket = false): PectoralStroke | undefined {
+  const { pectoralLeft, pectoralRight } = rig
+  if (!pectoralLeft || !pectoralRight) return
+  const stroke = bindPectoralStroke('blue-tang', pectoralLeft, pectoralRight, authoredSocket
+    ? {
+      x: pectoralLeft.position.x, y: pectoralLeft.position.y, z: pectoralLeft.position.z,
+      clearance: 0, minimum: -.06, amplitude: .32, lift: .15, hz: 1.45,
+      feather: .22, hoverAsymmetry: .42, maxSweep: .82,
+    }
+    : BLUE_TANG_STROKE)
   if (!stroke) return
   let drive = blueTangDrive(0, false)
   let initialized = false

@@ -124,11 +124,7 @@ import {
 
 const modelUrls: Record<string, string> = {
   'ocellaris-clownfish': new URL('../assets/fish/download_testing_copies/clownfish-copy.glb', import.meta.url).href,
-  // Restored 2026-11-09 (Ryan's sailfin decision): the yellow tang goes back
-  // to the licensed proof candidate (JayNmeGaming, CC BY 4.0 — see
-  // src/rendering/proof/ASSET_NOTICES.md). The sailfin copy that stood in
-  // for it is now its own roster species below.
-  'yellow-tang': new URL('../proof/candidate-real-tang.glb', import.meta.url).href,
+  'yellow-tang': new URL('../assets/fish/yellow-tang.glb', import.meta.url).href,
   // Desjardins' sailfin tang — roster species, available as a future
   // service fish: it loads only when a service maps to it (Ryan
   // 2026-11-09: removed from the default scene — see display-population.ts).
@@ -139,9 +135,9 @@ const modelUrls: Record<string, string> = {
   // provenance claims license 'original', but that does not cure the
   // source license. Root must clear or replace this asset; see the PR body.
   'desjardins-sailfin-tang': new URL('../assets/fish/download_testing_copies/zebrasoma_desjardinii-copy.glb', import.meta.url).href,
-  'blue-tang': new URL('../assets/splat-fish/blue-tang.glb', import.meta.url).href,
-  'royal-gramma': new URL('../assets/splat-fish/royal-gramma.glb', import.meta.url).href,
-  'banggai-cardinalfish': new URL('../assets/splat-fish/banggai-cardinalfish.glb', import.meta.url).href,
+  'blue-tang': new URL('../assets/fish/blue-tang.glb', import.meta.url).href,
+  'royal-gramma': new URL('../assets/fish/royal-gramma.glb', import.meta.url).href,
+  'banggai-cardinalfish': new URL('../assets/fish/banggai-cardinalfish.glb', import.meta.url).href,
   'mandarin-dragonet': new URL('../assets/splat-fish/mandarin-dragonet.glb', import.meta.url).href,
   'blue-green-chromis': new URL('../assets/splat-fish/blue-green-chromis.glb', import.meta.url).href,
   firefish: new URL('../assets/splat-fish/firefish.glb', import.meta.url).href,
@@ -651,8 +647,30 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let coralElapsedSec = 0
   const reducedMotionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
   let disposed = false, failed = false, loaded = false, paused = initialPaused, services = initialServices, fish: Inhabitant[] = []
-  // Preserve the AQ-151 mesh and measured swim axis on the WebGL fallback.
-  const legacyGrouper = (id: string) => !gpu && id === FLAGTAIL_GROUPER_ID
+  // Preserve legacy WebGL fallback meshes and measured swim axes unchanged when WebGPU is unavailable.
+  const webglFallbackModels: Readonly<Record<string, { url: string; swimAxisLength: number }>> = {
+    [FLAGTAIL_GROUPER_ID]: {
+      url: new URL('../assets/fish/flagtail-grouper-webgl.glb', import.meta.url).href,
+      swimAxisLength: 1.991844,
+    },
+    'yellow-tang': {
+      url: new URL('../proof/candidate-real-tang.glb', import.meta.url).href,
+      swimAxisLength: 1.985423,
+    },
+    'blue-tang': {
+      url: new URL('../assets/splat-fish/blue-tang.glb', import.meta.url).href,
+      swimAxisLength: 2,
+    },
+    'royal-gramma': {
+      url: new URL('../assets/splat-fish/royal-gramma.glb', import.meta.url).href,
+      swimAxisLength: 2,
+    },
+    'banggai-cardinalfish': {
+      url: new URL('../assets/splat-fish/banggai-cardinalfish.glb', import.meta.url).href,
+      swimAxisLength: 1.999464,
+    },
+  }
+  const webglFallbackFor = (id: string) => (!gpu ? webglFallbackModels[id] : undefined)
   const predation = createPredationController()
   const feeding = createFeedingController()
   const feedingVisuals = createFeedingVisuals()
@@ -1599,7 +1617,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   function bindGlbToInhabitant(item: Inhabitant, base: GLTF) {
     const model = clone(base.scene)
     const { fishId } = item.service
-    model.scale.setScalar(legacyGrouper(fishId) ? fishRenderLength(fishId) / 1.991844 : fishModelScale(fishId))
+    const fallbackModel = webglFallbackFor(fishId)
+    model.scale.setScalar(fallbackModel ? fishRenderLength(fishId) / fallbackModel.swimAxisLength : fishModelScale(fishId))
     applyEnvironmentMapIntensity(model, envIntensity.fish, environmentMap?.texture)
     // Only service fish get a serviceId on their meshes (AQ-41 AC #4 / AQ-13):
     // schoolmates must never be pickable, so their meshes stay anonymous.
@@ -2892,9 +2911,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const lookDevKey = `fish:${id}`
     beginLookDevAsset(lookDevKey)
     try {
-      const url = legacyGrouper(id)
-        ? new URL('../assets/fish/flagtail-grouper-webgl.glb', import.meta.url).href
-        : modelUrls[id]
+      const url = webglFallbackFor(id)?.url ?? modelUrls[id]
       const model = await loader.loadAsync(url)
       if (disposed || failed) { disposeTree(model.scene, environmentMap?.texture); finishLookDevAsset(lookDevKey); return undefined }
       gpu?.prepareFish(id, model.scene)
