@@ -108,8 +108,8 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Zebrasoma flavescens: crystal-clear hyaline pale-lemon pectorals (15 fine golden rays)
   // and tall sunlit translucent lemon-gold dorsal, anal & caudal sails.
   'yellow-tang': {
-    pectoralRootZ: 0.47,
-    pectoralRootY: 0.04,
+    pectoralRootZ: 0.439234,
+    pectoralRootY: -0.170335,
     pectoralRadius: 0.36,
     pectoralRayFreq: 30,
     pectoralBaseAlpha: 0.78,
@@ -136,8 +136,8 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Paracanthurus hepatus: dark-based yellow-tipped 16-ray pectoral paddle with narrow clear rim,
   // scalloped cobalt dorsal/anal fins, and fibrous matte-satin canary-yellow caudal wedge.
   'blue-tang': {
-    pectoralRootZ: 0.51,
-    pectoralRootY: 0.01,
+    pectoralRootZ: 0.496377,
+    pectoralRootY: -0.134058,
     pectoralRadius: 0.30,
     pectoralRayFreq: 32,
     pectoralBaseAlpha: 0.95,
@@ -192,8 +192,8 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Gramma loreto: sheer hyaline golden pectorals; magenta anterior dorsal (dark spot kept crisp)
   // transitioning to translucent sunlit sunshine-gold rear dorsal, anal, and rounded caudal rays.
   'royal-gramma': {
-    pectoralRootZ: 0.43,
-    pectoralRootY: -0.02,
+    pectoralRootZ: 0.420956,
+    pectoralRootY: -0.097426,
     pectoralRadius: 0.34,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.76,
@@ -220,8 +220,8 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Pterapogon kauderni: ultra-delicate frosted-silver hyaline pectorals, elongated dorsal
   // banners, and deeply forked streamers with crisp pearlescent spots and jet-black leading rays.
   'banggai-cardinalfish': {
-    pectoralRootZ: 0.47,
-    pectoralRootY: -0.06,
+    pectoralRootZ: 0.460061,
+    pectoralRootY: -0.16178,
     pectoralRadius: 0.36,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.74,
