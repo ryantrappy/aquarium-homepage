@@ -364,8 +364,8 @@
       "textureDeliveryException": "Original Blender procedural moray GLB (build_snowflake_moray_eel.py) with 768x768 BaseColor and 512x512 Normal/ORM PNG maps; hash-scoped in budgets.ts and kept under 1.5 MiB.",
       "thumbnail": {
         "path": "public/fish/snowflake-moray-eel.webp",
-        "sha256": "ce89a62dddec48147ac8e722bbf062532d9abcff11411d6659f5f94ee79c6119",
-        "bytes": 11530,
+        "sha256": "8d8e50830454eac45c89f0d3efb4eca948dfe6cf313707859797767c6567dec7",
+        "bytes": 14618,
         "dimensionsPx": [600, 400],
         "use": "service-picker thumbnail only; never an in-tank sprite fallback"
       },

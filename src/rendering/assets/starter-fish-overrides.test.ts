@@ -11,7 +11,6 @@ const REPO_ROOT = path.resolve(__dirname, '../../..')
 const SPLAT_DIR = path.join(REPO_ROOT, 'src/rendering/assets/splat-fish')
 
 const STARTER_OVERRIDES = [
-  { id: 'yellow-tang', clipName: 'yellow_tang_labriform_swim' },
   { id: 'desjardins-sailfin-tang', clipName: 'zebrasoma_labriform_swim' },
 ] as const
 

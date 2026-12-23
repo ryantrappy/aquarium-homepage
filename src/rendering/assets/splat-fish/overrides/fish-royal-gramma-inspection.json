@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-royal-gramma",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.52121,
+        1.0625,
+        1.955882
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "80999c90e775585985de294ccc0a0a2508bd8f57187c0f39b0f3a351445b5d41",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_royal_gramma.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Royal gramma (Gramma loreto) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-70.10 studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.260605,
+      -0.534926,
+      -0.957721
+    ],
+    "max": [
+      0.260605,
+      0.527574,
+      0.998162
+    ]
+  },
+  "primitives": [
+    {
+      "id": "royal_gramma_body",
+      "role": "fish",
+      "vertexCount": 3074,
+      "boundsM": {
+        "min": [
+          -0.260605,
+          -0.534926,
+          -0.957721
+        ],
+        "max": [
+          0.260605,
+          0.527574,
+          0.998162
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-70.10 original studio profile, including extended fins",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq70-10/originals/royal-gramma.png",
+    "referenceHeightToLength": 0.5487132352941176,
+    "measuredHeightToLength": 0.543233,
+    "relativeDeviationPct": 1.0
+  }
+}

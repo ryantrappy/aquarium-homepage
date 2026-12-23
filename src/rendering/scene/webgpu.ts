@@ -10,6 +10,7 @@ import { getSurfaceInputs } from './surface-inputs'
 import { resolveReefFreshQuality } from './reef-fresh'
 import { createWebGPULighting } from './webgpu-lighting'
 import type { FishTurningRig } from './fish-turning'
+import { bindPectoralStroke } from './fish-pectoral'
 import { bindYellowTangGait, prepareYellowTang } from './webgpu-yellow-tang'
 import { BLUE_TANG_FIN, bindBlueTangGait, prepareBlueTang } from './webgpu-blue-tang'
 import { bindGrouperGait } from './webgpu-grouper'
@@ -93,9 +94,26 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
     bindPectorals(id: string, model: Object3D, rig: FishTurningRig) {
       if (id === 'ocellaris-clownfish') return bindClownfishGait(rig)
       if (id === 'flagtail-grouper') return bindGrouperGait(rig)
-      if (id === 'yellow-tang') return bindYellowTangGait(rig)
-      if (id === 'blue-tang' && model.getObjectByName(BLUE_TANG_FIN)) {
-        return bindBlueTangGait(rig)
+      if (id === 'yellow-tang') {
+        return bindYellowTangGait(rig, !model.getObjectByName('Experimental_pectoral_membrane'))
+      }
+      if (id === 'blue-tang') {
+        return bindBlueTangGait(rig, !model.getObjectByName(BLUE_TANG_FIN))
+      }
+      if ((id === 'royal-gramma' || id === 'banggai-cardinalfish') && rig.pectoralLeft && rig.pectoralRight) {
+        return bindPectoralStroke(id, rig.pectoralLeft, rig.pectoralRight, {
+          x: rig.pectoralLeft.position.x,
+          y: rig.pectoralLeft.position.y,
+          z: rig.pectoralLeft.position.z,
+          clearance: 0,
+          minimum: -.06,
+          amplitude: id === 'banggai-cardinalfish' ? .34 : .28,
+          lift: id === 'banggai-cardinalfish' ? .18 : .14,
+          hz: id === 'banggai-cardinalfish' ? 1.35 : 1.45,
+          feather: .18,
+          hoverAsymmetry: .40,
+          maxSweep: .78,
+        })
       }
     },
     getBufferSizes: () => lighting?.getBufferSizes(),

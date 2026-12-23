@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-blue-tang",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.5568,
+        1.101664,
+        1.981516
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "2e333c2e68bdb0811abab8944e0ed89b152a8047f7b0a32a863943d3bc534d06",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_blue_tang.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Regal blue tang (Paracanthurus hepatus) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-70.9 studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.2784,
+      -0.532348,
+      -0.981516
+    ],
+    "max": [
+      0.2784,
+      0.569316,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "blue_tang_body",
+      "role": "fish",
+      "vertexCount": 3734,
+      "boundsM": {
+        "min": [
+          -0.2784,
+          -0.532348,
+          -0.981516
+        ],
+        "max": [
+          0.2784,
+          0.569316,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-70.9 original studio profile, including extended fins",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq70-9/originals/blue-tang.png",
+    "referenceHeightToLength": 0.550832,
+    "measuredHeightToLength": 0.55597,
+    "relativeDeviationPct": 0.93
+  }
+}

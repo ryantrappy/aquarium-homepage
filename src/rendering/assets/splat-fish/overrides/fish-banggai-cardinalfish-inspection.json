@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-banggai-cardinalfish",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.51305,
+        1.419616,
+        1.985844
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "0a79d617fa02a001e4fc16b95e0feda78c8053597c7dfa57abf554011ba0ec4d",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_banggai_cardinalfish.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Banggai cardinalfish (Pterapogon kauderni) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-70.10 studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.256525,
+      -0.71183,
+      -0.987867
+    ],
+    "max": [
+      0.256525,
+      0.707786,
+      0.997978
+    ]
+  },
+  "primitives": [
+    {
+      "id": "banggai_cardinalfish_body",
+      "role": "fish",
+      "vertexCount": 3386,
+      "boundsM": {
+        "min": [
+          -0.256525,
+          -0.71183,
+          -0.987867
+        ],
+        "max": [
+          0.256525,
+          0.707786,
+          0.997978
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-70.10 original studio profile, including extended fins",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq70-10/originals/banggai-cardinalfish.png",
+    "referenceHeightToLength": 0.7158746208291203,
+    "measuredHeightToLength": 0.714868,
+    "relativeDeviationPct": 0.14
+  }
+}
