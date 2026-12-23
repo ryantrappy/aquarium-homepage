@@ -21,23 +21,6 @@
       "alpha_visible_width_fraction": 0.975
     },
     {
-      "species_id": "yellow-tang",
-      "path": "public/fish/yellow-tang.webp",
-      "sha256": "d2c3f30de04b944eeadc90c87bb4033962c3c0fb141c81e9c1074af6fc6173f2",
-      "bytes": 28458,
-      "dimensions_px": [
-        600,
-        400
-      ],
-      "generation_date": "2026-11-02",
-      "generation_method": "OpenAI built-in ImageGen, as recorded in linked project docs",
-      "history_record": "docs/design.md; docs/fish-assets.md",
-      "source_png_path": "not recorded in the repository; do not infer a raw-source filename",
-      "exact_prompt": "not retained in the linked project docs; this manifest does not reconstruct it",
-      "status": "frozen tracked WebP canonical output",
-      "alpha_visible_width_fraction": 0.923333
-    },
-    {
       "species_id": "royal-gramma",
       "path": "public/fish/royal-gramma.webp",
       "sha256": "6468d83b7dea24495b6611eb59e7f59d500ddf9aa1139bbd5f16dd0870a173eb",
@@ -53,23 +36,6 @@
       "exact_prompt": "not retained in the linked project docs; this manifest does not reconstruct it",
       "status": "frozen tracked WebP canonical output",
       "alpha_visible_width_fraction": 0.96
-    },
-    {
-      "species_id": "blue-tang",
-      "path": "public/fish/blue-tang.webp",
-      "sha256": "990ac30a977540e7c3758e630a76bb893ad1632cc21628d70ce00bec0d6f6dc9",
-      "bytes": 28896,
-      "dimensions_px": [
-        600,
-        279
-      ],
-      "generation_date": "2026-11-02",
-      "generation_method": "OpenAI built-in ImageGen, as recorded in linked project docs",
-      "history_record": "docs/design.md; docs/fish-assets.md",
-      "source_png_path": "not recorded in the repository; do not infer a raw-source filename",
-      "exact_prompt": "not retained in the linked project docs; this manifest does not reconstruct it",
-      "status": "frozen tracked WebP canonical output",
-      "alpha_visible_width_fraction": 0.981667
     },
     {
       "species_id": "banggai-cardinalfish",
@@ -451,6 +417,64 @@
         "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
         "alpha_preserved": true
       }
+    },
+    {
+      "species_id": "yellow-tang",
+      "generation_date": "2026-12-22",
+      "tool_mode": "Project-original studio lateral profile with extracted alpha (AQ-70.9)",
+      "license": "original",
+      "archived_original_path": "docs/asset-evidence/aq70-9/originals/yellow-tang.png",
+      "sha256": "72d242f9295fc0ec878d2a7ed2097626caf5f72a6072eadbfb57c4e0bcf6edf5",
+      "bytes": 1337275,
+      "dimensions_px": [
+        1206,
+        804
+      ],
+      "format": "PNG",
+      "mode": "RGBA",
+      "alpha_channel_present": true,
+      "alpha_visible_width_fraction": 0.87,
+      "optimized_webp": {
+        "path": "public/fish/yellow-tang.webp",
+        "sha256": "a40a0f97baf1d704507944faa3a43ddd61eab4c073ba0f66b612eee5c76e4fdc",
+        "bytes": 21488,
+        "dimensions_px": [
+          600,
+          400
+        ],
+        "source": "Blender orthographic bind-pose render from build_fish_yellow_tang.py, using the original profile for the material",
+        "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
+        "alpha_preserved": true
+      }
+    },
+    {
+      "species_id": "blue-tang",
+      "generation_date": "2026-12-22",
+      "tool_mode": "Project-original studio lateral profile with extracted alpha (AQ-70.9)",
+      "license": "original",
+      "archived_original_path": "docs/asset-evidence/aq70-9/originals/blue-tang.png",
+      "sha256": "9a399ff637da93397a4e8798b0ae9a0d94952ec844f3ba18586eb19484692cd7",
+      "bytes": 1270664,
+      "dimensions_px": [
+        1206,
+        804
+      ],
+      "format": "PNG",
+      "mode": "RGBA",
+      "alpha_channel_present": true,
+      "alpha_visible_width_fraction": 0.926667,
+      "optimized_webp": {
+        "path": "public/fish/blue-tang.webp",
+        "sha256": "cedb524638cb93af83c43c752047cbc1595e184e53450b40cbea1382e8686bf4",
+        "bytes": 22464,
+        "dimensions_px": [
+          600,
+          400
+        ],
+        "source": "Blender orthographic bind-pose render from build_fish_blue_tang.py, using the original profile for the material",
+        "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
+        "alpha_preserved": true
+      }
     }
   ],
   "existing_user_supplied_selection_thumbnails": [
@@ -459,7 +483,10 @@
       "path": "public/fish/snowflake-moray-eel.webp",
       "sha256": "ce89a62dddec48147ac8e722bbf062532d9abcff11411d6659f5f94ee79c6119",
       "bytes": 11530,
-      "dimensions_px": [600, 400],
+      "dimensions_px": [
+        600,
+        400
+      ],
       "history_record": "Existing repository asset, used as the AQ-106 service-picker thumbnail at the user's direction.",
       "source_or_license": "Creator and external source/license are not recorded; do not infer ImageGen or third-party license verification.",
       "status": "Picker thumbnail only; never used as an in-tank sprite fallback. Root provenance review remains required.",
@@ -557,6 +584,6 @@
       "source": "Project-original Blender 5.2.3 LTS Cycles transparent render (build_invertebrate_scarlet_skunk_cleaner_shrimp.py); encoded with cwebp -q 88."
     }
   ],
-  "archived_original_png_total_bytes": 7562924,
-  "active_fish_thumbnail_total_bytes": 734684
+  "archived_original_png_total_bytes": 10170863,
+  "active_fish_thumbnail_total_bytes": 754254
 }

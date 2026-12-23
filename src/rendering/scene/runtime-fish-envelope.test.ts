@@ -151,10 +151,9 @@ it('measures source-pinned clip, turn and post-skinning flex budgets for the liv
       measurements,
     }, null, 2) + '\n')
   }
-  // Only the proof Yellow Tang still uses independent mesh frames.
-  expect(measurements.filter(body => body.status === 'unavailable').map(body => body.id)).toEqual(['yellow-tang'])
+  // Every live swimmer uses a shared-frame canonical rig and passes bounded certification.
+  expect(measurements.filter(body => body.status === 'unavailable')).toEqual([])
   for (const body of measurements) {
-    if (body.id === 'yellow-tang') continue
     if (body.status !== 'bounded') throw new Error(JSON.stringify(body))
     expect(body.combinedRadiusM).toBeGreaterThan(body.clipRadiusM)
   }
