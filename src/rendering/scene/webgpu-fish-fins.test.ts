@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { describe, expect, it } from 'vitest'
 import {
   BoxGeometry,
@@ -7,6 +9,7 @@ import {
   MeshStandardMaterial,
   MeshStandardNodeMaterial,
   Object3D,
+  Vector3,
   type WebGPURenderer,
 } from 'three/webgpu'
 import {
@@ -22,6 +25,24 @@ import {
 import type { FishFlexUniforms } from './fish-flex-material'
 import { setSurfaceInputs } from './surface-inputs'
 import { createSurfaceLibrary } from './webgpu-surfaces'
+
+it.each(['blue-tang', 'yellow-tang', 'royal-gramma', 'banggai-cardinalfish'])(
+  'fans rays from the authored %s pectoral joints in bind space',
+  async species => {
+    const bytes = readFileSync(new URL(`../assets/fish/${species}.glb`, import.meta.url))
+    const loader = new GLTFLoader().register(() => ({
+      name: 'skipTextures',
+      loadMaterial: async () => new MeshStandardMaterial(),
+    }))
+    const { scene } = await loader.parseAsync(Uint8Array.from(bytes).buffer, '')
+    const profile = getWebGPUFishFinProfile(species)
+    for (const side of ['L', 'R']) {
+      const root = scene.getObjectByName(`pectoral_${side}`)!.getWorldPosition(new Vector3())
+      expect(profile.pectoralRootY).toBeCloseTo(root.y, 4)
+      expect(profile.pectoralRootZ).toBeCloseTo(root.z, 4)
+    }
+  },
+)
 
 const ALL_SWIMMING_SPECIES = [
   'yellow-tang',

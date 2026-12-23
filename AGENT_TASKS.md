@@ -18,6 +18,10 @@ Downstream: Current implementation and review work
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
 
+## WebGPU fin review — 2026-12-23
+
+AQ-160 aligns the WebGPU pectoral ray origins with both authored joints on the two tangs, royal gramma and Banggai cardinalfish. Compare matched views in `docs/asset-evidence/aq72/{fins,more}.jpg`. The AQ-157 head profile and WebGL are unchanged.
+
 ## Blue tang profile — 2026-12-23
 
 Root accepted the WebGPU blue tang in [PR 118](https://github.com/ryantrappy/aquarium-homepage/pull/118) for AQ-157. The [matched views](docs/asset-evidence/aq70-9/blue-tang-profile-comparison.jpg) show the sloped forehead and narrower snout. The new geometry test rejects the rounded PR 113 mesh. The WebGL model is unchanged. All 1,398 tests passed, along with typecheck, build, asset checks and the production swim, link and Pause checks on both renderers.
