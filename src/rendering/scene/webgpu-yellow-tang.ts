@@ -132,14 +132,20 @@ export function yellowTangDrive(speed: number, escape: boolean) {
   }
 }
 
-export function bindYellowTangGait(rig: FishTurningRig): PectoralStroke | undefined {
+export function bindYellowTangGait(rig: FishTurningRig, authoredSocket = false): PectoralStroke | undefined {
   const { spineJoints, pectoralLeft, pectoralRight } = rig
-  if (spineJoints.length !== 6) return
-  const stroke = bindPectoralStroke('yellow-tang', pectoralLeft, pectoralRight, {
-    x: .148, y: .010, z: -.140, clearance: 0,
-    minimum: .10, amplitude: .30, lift: .15, hz: 1.45,
-    feather: .24, hoverAsymmetry: .45, maxSweep: .88,
-  })
+  if (spineJoints.length !== 6 || !pectoralLeft || !pectoralRight) return
+  const stroke = bindPectoralStroke('yellow-tang', pectoralLeft, pectoralRight, authoredSocket
+    ? {
+      x: pectoralLeft.position.x, y: pectoralLeft.position.y, z: pectoralLeft.position.z,
+      clearance: 0, minimum: -.06, amplitude: .34, lift: .16, hz: 1.45,
+      feather: .24, hoverAsymmetry: .45, maxSweep: .84,
+    }
+    : {
+      x: .148, y: .010, z: -.140, clearance: 0,
+      minimum: .10, amplitude: .30, lift: .15, hz: 1.45,
+      feather: .24, hoverAsymmetry: .45, maxSweep: .88,
+    })
   if (!stroke) return
   // Capture bind rotations before the mixer starts. Work on the freshly
   // sampled clip before turn steering so a slow fish can still pivot.

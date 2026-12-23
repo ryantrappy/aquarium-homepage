@@ -106,16 +106,17 @@ export function applyWebGPUSpeciesPolish(
       }
     }
     // Zebrasoma flavescens: counter 16,000K blue-cyan shadow shift so shaded flanks stay
-    // luminous warm lemon-canary gold (R > G >> B) instead of muddy olive-chartreuse clay.
+    // luminous warm lemon-canary gold (R > G >> B) instead of muddy olive-chartreuse clay,
+    // while preserving the authored ORM cornea (0.06) and scale roughness atlas.
     const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
     const yellowMask = smoothstep(0.08, 0.34, baseColor.r.min(baseColor.g).sub(baseColor.b))
-    const canary = baseColor.pow(vec3(0.92, 1.03, 1.24)).mul(vec3(1.24, 1.02, 0.62))
+    const canary = baseColor.pow(vec3(0.96, 1.02, 1.18)).mul(vec3(1.16, 1.01, 0.72))
     const color = mix(baseColor, canary, yellowMask)
-    node.roughnessNode = float(isFin ? 0.20 : 0.24)
+    if (isFin) node.roughnessNode = float(0.22)
     // Warm golden subsurface scattering in shadow + translucent lemon fin edge glow.
-    const warmSss = vec3(0.96, 0.72, 0.08).mul(sun.oneMinus().mul(0.26).add(below.mul(0.22))).mul(yellowMask)
-    const finRim = vec3(1.0, 0.88, 0.24).mul(rim.pow(1.85)).mul(isFin ? 0.34 : 0.16).mul(yellowMask)
-    const pearlescentEyeRing = vec3(0.85, 0.92, 0.96).mul(smoothstep(0.45, 0.85, luma)).mul(rim.pow(3.2)).mul(0.08)
+    const warmSss = vec3(0.96, 0.74, 0.10).mul(sun.oneMinus().mul(0.22).add(below.mul(0.18))).mul(yellowMask)
+    const finRim = vec3(1.0, 0.88, 0.24).mul(rim.pow(1.9)).mul(isFin ? 0.30 : 0.12).mul(yellowMask)
+    const pearlescentEyeRing = vec3(0.85, 0.92, 0.96).mul(smoothstep(0.45, 0.85, luma)).mul(rim.pow(3.2)).mul(0.07)
     return { color, emission: emission.add(warmSss).add(finRim).add(pearlescentEyeRing) }
   }
 
@@ -128,17 +129,18 @@ export function applyWebGPUSpeciesPolish(
       }
     }
     // Paracanthurus hepatus: keep velvet-black palette crisp, brighten shadowed royal-cobalt belly
-    // with cool cyan sand bounce and subtle iridescent scale sheen, and warm the yellow caudal tail.
+    // with cool cyan sand bounce and subtle iridescent scale sheen, and warm the yellow caudal tail,
+    // while preserving the authored ORM cornea (0.06) and scale roughness atlas.
     const blueMask = smoothstep(0.10, 0.34, baseColor.b.sub(baseColor.r))
     const tailMask = smoothstep(0.12, 0.36, baseColor.r.min(baseColor.g).sub(baseColor.b))
-    const cobaltBody = baseColor.pow(vec3(1.06, 1.02, 0.96)).mul(vec3(0.92, 1.02, 1.08))
-    const canaryTail = baseColor.pow(vec3(0.94, 1.02, 1.18)).mul(vec3(1.18, 1.04, 0.68))
+    const cobaltBody = baseColor.pow(vec3(1.04, 1.01, 0.96)).mul(vec3(0.94, 1.02, 1.08))
+    const canaryTail = baseColor.pow(vec3(0.95, 1.02, 1.16)).mul(vec3(1.16, 1.03, 0.72))
     let color = mix(baseColor, cobaltBody, blueMask)
     color = mix(color, canaryTail, tailMask)
-    node.roughnessNode = float(isFin ? 0.20 : 0.23)
-    const bellyBounce = vec3(0.10, 0.36, 0.74).mul(below.mul(0.42).add(sun.oneMinus().mul(0.12))).mul(blueMask)
-    const cobaltSheen = vec3(0.24, 0.62, 0.98).mul(rim.pow(2.4)).mul(blueMask).mul(0.24)
-    const tailGlow = vec3(0.98, 0.82, 0.18).mul(rim.pow(1.9).mul(0.26).add(below.mul(0.18))).mul(tailMask)
+    if (isFin) node.roughnessNode = float(0.22)
+    const bellyBounce = vec3(0.10, 0.36, 0.74).mul(below.mul(0.34).add(sun.oneMinus().mul(0.10))).mul(blueMask)
+    const cobaltSheen = vec3(0.24, 0.62, 0.98).mul(rim.pow(2.5)).mul(blueMask).mul(0.20)
+    const tailGlow = vec3(0.98, 0.82, 0.18).mul(rim.pow(1.9).mul(0.24).add(below.mul(0.16))).mul(tailMask)
     return { color, emission: emission.add(bellyBounce).add(cobaltSheen).add(tailGlow) }
   }
 
