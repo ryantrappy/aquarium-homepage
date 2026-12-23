@@ -11,7 +11,7 @@ import {
 
 const root = resolve(__dirname, '../../..')
 const runtimeModels: Record<string, string> = {
-  'ocellaris-clownfish': 'src/rendering/assets/fish/download_testing_copies/clownfish-copy.glb',
+  'ocellaris-clownfish': 'src/rendering/assets/fish/ocellaris-clownfish.glb',
   'yellow-tang': 'src/rendering/assets/fish/yellow-tang.glb',
   'blue-tang': 'src/rendering/assets/fish/blue-tang.glb',
   'royal-gramma': 'src/rendering/assets/fish/royal-gramma.glb',

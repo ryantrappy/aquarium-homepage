@@ -58,7 +58,7 @@ export const SNOWFLAKE_MORAY_HEAD_BONE_BIND_POSITION = Object.freeze({ x: 0, y: 
  * fish-scale.test.ts re-reads the files and fails if these change.
  */
 export const MODEL_SWIM_AXIS_LENGTH: Readonly<Record<string, number>> = Object.freeze({
-  'ocellaris-clownfish': 2, // src/rendering/assets/fish/download_testing_copies/clownfish-copy.glb, z -1 … 1
+  'ocellaris-clownfish': 2, // src/rendering/assets/fish/ocellaris-clownfish.glb, z -1 … 1
   'yellow-tang': 1.9866028428, // src/rendering/assets/fish/yellow-tang.glb, z -0.9866028428 … 1
   'blue-tang': 2, // src/rendering/assets/fish/blue-tang.glb, z -1 … 1
   'royal-gramma': 1.9558823705, // src/rendering/assets/fish/royal-gramma.glb, z -0.9577205777 … 0.9981617928
@@ -90,7 +90,7 @@ export const SPRITE_PLANE_WIDTH = .95
  * measured from the canonical public/fish/*.webp pixels. Unknown artwork assumes it fills the plane.
  */
 export const SPRITE_ARTWORK_LENGTH_FRACTION: Readonly<Record<string, number>> = Object.freeze({
-  'ocellaris-clownfish': .975,
+  'ocellaris-clownfish': .926667,
   'yellow-tang': .87,
   'blue-tang': .953333,
   'royal-gramma': .87,

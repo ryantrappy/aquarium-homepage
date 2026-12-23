@@ -123,7 +123,7 @@ import {
 } from './lookdev'
 
 const modelUrls: Record<string, string> = {
-  'ocellaris-clownfish': new URL('../assets/fish/download_testing_copies/clownfish-copy.glb', import.meta.url).href,
+  'ocellaris-clownfish': new URL('../assets/fish/ocellaris-clownfish.glb', import.meta.url).href,
   'yellow-tang': new URL('../assets/fish/yellow-tang.glb', import.meta.url).href,
   // Desjardins' sailfin tang — roster species, available as a future
   // service fish: it loads only when a service maps to it (Ryan
@@ -649,6 +649,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let disposed = false, failed = false, loaded = false, paused = initialPaused, services = initialServices, fish: Inhabitant[] = []
   // Preserve legacy WebGL fallback meshes and measured swim axes unchanged when WebGPU is unavailable.
   const webglFallbackModels: Readonly<Record<string, { url: string; swimAxisLength: number }>> = {
+    'ocellaris-clownfish': {
+      url: new URL('../assets/fish/download_testing_copies/clownfish-copy.glb', import.meta.url).href,
+      swimAxisLength: 2,
+    },
     [FLAGTAIL_GROUPER_ID]: {
       url: new URL('../assets/fish/flagtail-grouper-webgl.glb', import.meta.url).href,
       swimAxisLength: 1.991844,

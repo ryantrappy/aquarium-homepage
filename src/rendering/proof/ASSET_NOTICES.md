@@ -4,9 +4,9 @@
 Category: Evidence / Asset Attribution
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-12, AQ-40, AQ-70.10, AQ-70.11, AQ-70.12, AQ-94, AQ-151, AQ-152
+Backlog: AQ-12, AQ-40, AQ-70.9, AQ-70.10, AQ-70.11, AQ-70.12, AQ-94, AQ-151, AQ-152
 Owner: @root
-Updated: 2026-12-20
+Updated: 2026-12-22
 Upstream: docs/requirements.md, src/rendering/proof/asset-manifest.json
 Downstream: Rendering study assets and candidate attribution
 -->
@@ -47,12 +47,16 @@ not accepted final biological artwork.
 
 ### Separate runtime testing copy
 
-The current aquarium maps ocellaris clownfish to `download_testing_copies/clownfish-copy.glb`.
-Its embedded attribution identifies `download_testing/clownfish.glb` with
+WebGPU uses the [original clownfish](#photorealistic-ocellaris-clownfish--aq-709).
+WebGL still loads `download_testing_copies/clownfish-copy.glb`, so the production
+build includes the study derivative. The original testing copy identifies `download_testing/clownfish.glb` with
 SHA-256 prefix `54c99b0dc39a`. The downloaded source matches that prefix
 and identifies ernielo18 and CC BY-NC 4.0. The source and runtime copy have
 SHA-256 `54c99b0dc39a72baecbd7d58afcb33582f1549edc599094a0d71df146355b110`
 and `be6e9cbd2b5b6a76d5204f3a140ae7538a0115e6a067dcbabd0dfd1a273db7ac`.
+The WebGL file at `a493354` has SHA-256
+`f7d29b7bdbfa751f59b8607bbc4b42ef340e0efbc586264f4644e0b44046d4db`
+and retains all 16,200 mesh indices from the testing copy at `f238935`.
 The study model above is a distinct CC BY 4.0 donor. The runtime testing copy
 falls outside the project's standard asset whitelist.
 [ernielo18 listing](https://sketchfab.com/3d-models/clownfish-fd393e0b695842629bc8e861d6499c09) ·
@@ -328,3 +332,14 @@ The default islands and their rubble use a local texture derived from Rob Tuytel
 ## Sand substrate photogrammetry — AQ-70.12
 
 The legacy development view uses color, OpenGL normal and roughness derivatives of Ground052 from ambientCG under CC0 1.0 Universal. The maps were reduced to 512 × 512 and graded for submerged sand. [Source files, license and hashes](../assets/substrate/README.md).
+
+## Photorealistic Ocellaris clownfish — AQ-70.9
+
+- **Species**: *Amphiprion ocellaris* (Ocellaris clownfish), 3.0 in render target.
+- **License**: Project-original `$0` artwork and Blender 5.2.3 LTS sculpted model (replaces the `CC BY-NC 4.0` `clownfish-copy.glb` runtime mapping on WebGPU while retaining `clownfish-copy.glb` strictly for unchanged WebGL fallback compatibility).
+- **Sources & exports**:
+  - Original studio profile: `docs/asset-evidence/aq70-9/originals/ocellaris-clownfish.png` (`1206 × 804`, SHA-256 `5a52dd2c8351c26b7a9ef52feba928168c3932e5cfcaad3461531884a9586660`)
+  - Builder script: `src/rendering/modeling/build_fish_ocellaris_clownfish.py`
+  - Packed uncompressed Blender source: `src/rendering/assets/splat-fish/blend/ocellaris-clownfish.blend`
+  - Canonical runtime & override GLB: `src/rendering/assets/fish/ocellaris-clownfish.glb` & `src/rendering/assets/splat-fish/overrides/ocellaris-clownfish.glb` (`8,696` triangles, `692,212` bytes, 11-bone skeleton, shared-buffer 2-primitive body + `BLEND` pectoral fins)
+  - Picker thumbnail: `public/fish/ocellaris-clownfish.webp` (`600 × 400`, `23,226` bytes)

@@ -14,6 +14,7 @@ import { bindPectoralStroke } from './fish-pectoral'
 import { bindYellowTangGait, prepareYellowTang } from './webgpu-yellow-tang'
 import { BLUE_TANG_FIN, bindBlueTangGait, prepareBlueTang } from './webgpu-blue-tang'
 import { bindGrouperGait } from './webgpu-grouper'
+import { bindClownfishGait } from './webgpu-clownfish'
 import { WEBGPU_FIXTURE } from './webgpu-fixture'
 import { createLedReflection } from './webgpu-led-reflection'
 import { createSurfaceLibrary } from './webgpu-surfaces'
@@ -93,6 +94,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
       tagWebGPUFishFins(id, model)
     },
     bindPectorals(id: string, model: Object3D, rig: FishTurningRig) {
+      if (id === 'ocellaris-clownfish') return bindClownfishGait(rig)
       if (id === 'flagtail-grouper') return bindGrouperGait(rig)
       if (id === 'yellow-tang') {
         return bindYellowTangGait(rig, !model.getObjectByName('Experimental_pectoral_membrane'))

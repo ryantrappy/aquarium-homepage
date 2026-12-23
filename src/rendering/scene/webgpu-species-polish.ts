@@ -8,6 +8,7 @@ import {
 import { float, materialRoughness, mix, positionGeometry, smoothstep, vec3 } from 'three/tsl'
 
 export const POLISHED_FISH_SPECIES = new Set<string>([
+  'ocellaris-clownfish',
   'yellow-tang',
   'blue-tang',
   'snowflake-moray-eel',
@@ -22,6 +23,7 @@ export const POLISHED_FISH_SPECIES = new Set<string>([
 ])
 
 export type PolishedFishSpeciesId =
+  | 'ocellaris-clownfish'
   | 'yellow-tang'
   | 'blue-tang'
   | 'snowflake-moray-eel'
@@ -96,6 +98,26 @@ export function applyWebGPUSpeciesPolish(
   const sun = smoothstep(-0.25, 0.65, up)
   const below = up.negate().max(0)
   const p = positionGeometry
+
+  if (species === 'ocellaris-clownfish') {
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return {
+        color: baseColor,
+        emission: emission.add(vec3(0.96, 0.80, 0.36).mul(sun.mul(0.22).add(rim.pow(3.2).mul(0.26)))),
+      }
+    }
+    // The shared shader already backlights the fins and adds sand bounce.
+    // Tint the orange scales with their own pigment so the shaded flank
+    // keeps its texture and the white bars and dark edging stay neutral.
+    const orange = smoothstep(0.08, 0.32, baseColor.r.sub(baseColor.g))
+    const pigment = baseColor.mul(vec3(1.06, 0.78, 0.72))
+    const fill = pigment.mul(sun.oneMinus()).mul(isFin ? 0.025 : 0.09)
+    return {
+      color: mix(baseColor, pigment, orange),
+      emission: emission.add(fill.mul(orange)),
+    }
+  }
 
   if (species === 'yellow-tang') {
     if (isEye) {

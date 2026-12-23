@@ -18,6 +18,10 @@ Downstream: Current implementation and review work
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
 
+## Ocellaris integration — 2026-12-23
+
+PR 112 retains the new WebGPU Ocellaris on top of the AQ-160 fin changes. AQ-70.9.1 remains open for fin and stripe work. The WebGL study asset still needs a licensing resolution before release.
+
 ## WebGPU fin review — 2026-12-23
 
 AQ-160 aligns the WebGPU pectoral ray origins with both authored joints on the two tangs, royal gramma and Banggai cardinalfish. Compare matched views in `docs/asset-evidence/aq72/{fins,more}.jpg`. The AQ-157 head profile and WebGL are unchanged.
