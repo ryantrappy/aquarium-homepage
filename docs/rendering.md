@@ -4,9 +4,9 @@
 Category: Architecture / Rendering
 Status: Active
 Authority: Active Architectural Specification
-Backlog: AQ-153, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-77, AQ-5, AQ-38, AQ-12, AQ-34, AQ-13, AQ-70.2, AQ-70.3, AQ-76, AQ-89, AQ-103
+Backlog: AQ-162, AQ-153, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-77, AQ-5, AQ-38, AQ-12, AQ-34, AQ-13, AQ-70.2, AQ-70.3, AQ-76, AQ-89, AQ-103
 Owner: @root
-Updated: 2026-12-20
+Updated: 2026-12-24
 Upstream: docs/requirements.md, docs/design-principles.md
 Downstream: src/rendering/scene/aquarium.ts, src/rendering/scene/webgpu.ts, src/rendering/scene/webgpu-surfaces.ts, src/rendering/scene/webgpu-lighting.ts, src/rendering/scene/retina-antialias.ts, src/rendering/scene/light-shafts.ts, src/rendering/scene/water-surface.ts, src/rendering/scene/water-surface.test.ts, src/components/AquariumScene.tsx, src/rendering/proof/*
 -->
@@ -164,7 +164,7 @@ Measured on `gemini_control` at the AQ-76 implementation (base tip `85e7623`, PR
 
 **Adaptive quality (AQ-76, AQ-153).** Standard starts on High with a pixel ratio cap of 1.5. Balanced and Low cap it at 1.0. Low also tightens fish animation LOD bands by 15%. WebGPU keeps the key light casting shadows throughout. High and Balanced refresh the map every third rendered frame. Low refreshes it every sixth frame and reuses the current map in between. Forced draws such as Pause and layout changes still refresh immediately. Toggling the light's `castShadow` flag would rebuild lit pipelines across the scene. Only the WebGL fallback disables shadows on Low.
 
-The controller steps down after two slow windows (EMA above 19 ms or p95 above 22 ms) and probes recovery after three fast windows (EMA below 17.5 ms and p95 at most 22 ms). Windows cover 120 samples or at least 30 samples spanning two seconds. Changes have a five-second cooldown. Hidden, paused and reduced-motion frames are excluded. See the [frame-time budgets](photorealism-budgets.md#3-frame-time-budgets-both-viewports) for the separate 16.7 ms target.
+The controller steps down after two slow windows (EMA above 19 ms or p95 above 22 ms) with a five-second cooldown and probes recovery after three fast windows (EMA below 17.5 ms and p95 at most 22 ms). Step-ups stay sticky behind a 30-second hold after any tier change, backing off to 60 s and then 120 s when a stepped-up tier drops back down within 30 s and resetting to 30 s once held stably past 30 s. Windows cover 120 samples or at least 30 samples spanning two seconds. Hidden, paused and reduced-motion frames are excluded without clearing sticky holds or backoff. See the [frame-time budgets](photorealism-budgets.md#3-frame-time-budgets-both-viewports) for the separate 16.7 ms target.
 
 **Not yet measured.** Browser frame intervals (median/p95) and `renderer.info.render` triangle counts before/after at 1440×900 and 402×874, time-to-first-fish, and screenshot pairs for LOD transitions and sprite→GLB swaps still need a live browser run and Root visual review; the unit tests cover the controller thresholds, hysteresis, queue ordering, and failure isolation, not live frame rates.
 

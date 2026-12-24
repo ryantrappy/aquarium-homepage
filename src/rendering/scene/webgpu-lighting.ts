@@ -51,6 +51,22 @@ export function computeShaftTargetSize(bufferWidth: number, bufferHeight: number
 
 export const WEBGPU_SHAFT_RAYMARCH_STEPS = 20
 export const WEBGPU_SHAFT_FILTER_OFFSET_TEXELS = 0.5
+export const WEBGPU_SHAFT_PANEL_BEAM_GAIN = 4.2
+export const WEBGPU_SHAFT_PANEL_CORE_GLOW = 0.015
+export const WEBGPU_SHAFT_ALPHA_SCALE = 0.72
+export const WEBGPU_SHAFT_TINT_RGB = Object.freeze([0.18, 0.74, 1.06] as const)
+
+/**
+ * Pure TypeScript reference for the panel-gated volumetric shaft density used
+ * inside `reefShafts`. Off-panel water (`panel <= 0`) contributes strictly zero
+ * scatter so deep midnight-navy tank flanks never wash out on the High tier.
+ */
+export function evaluateWebGPUShaftSampleDensity(panel: number, beam: number): number {
+  if (!Number.isFinite(panel) || !Number.isFinite(beam) || panel <= 0) return 0
+  const clampedPanel = Math.min(1, panel)
+  const clampedBeam = Math.max(0, beam)
+  return clampedPanel * (clampedBeam * WEBGPU_SHAFT_PANEL_BEAM_GAIN + WEBGPU_SHAFT_PANEL_CORE_GLOW)
+}
 
 /**
  * Pure TypeScript reference for the 2×2 Bayer sub-step strata used by `reefShafts`.
@@ -95,12 +111,12 @@ fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: 
     let fade = exp(-depth*0.26) * smoothstep(-2.45,1.30,p.y) * smoothstep(0.03,0.48,depth);
     let panel = shaftFootprint(p);
     let beam = pow(beamPattern(surf,t),1.55) * (0.14 + 0.86*gate);
-    sum += (beam * (0.58 + 5.4*panel) + 0.034*panel) * fade * stride;
+    sum += (beam * (${WEBGPU_SHAFT_PANEL_BEAM_GAIN.toFixed(1)} * panel) + ${WEBGPU_SHAFT_PANEL_CORE_GLOW.toFixed(3)} * panel) * fade * stride;
   }
   let attenuation = mix(1.0,smoothstep(start,start+2.6,hit)*0.40,smoothstep(-1.35,1.35,end-limit));
   // Output linear HDR volumetric scatter scaled for pre-ACES compositing.
-  let light = (1.0-exp(-sum*${optics.shaftSoftClamp})) * attenuation * ${(optics.shaftRaymarchAlpha * 0.82).toFixed(4)};
-  return vec4f(vec3f(0.38,0.86,1.08)*light,1.0);
+  let light = (1.0-exp(-sum*${optics.shaftSoftClamp})) * attenuation * ${(optics.shaftRaymarchAlpha * WEBGPU_SHAFT_ALPHA_SCALE).toFixed(4)};
+  return vec4f(vec3f(${WEBGPU_SHAFT_TINT_RGB.map(c => c.toFixed(2)).join(',')})*light,1.0);
 }`, [beam, waveCode])
 
 export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera) {
