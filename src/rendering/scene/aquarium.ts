@@ -298,6 +298,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
     camera.updateProjectionMatrix()
   }
   function setCameraZoomDesired(next: CameraZoomState) {
+    pump?.inspect(false)
     cameraZoomDesired = clampCameraZoomState(next)
     // Apply once immediately so zoom responds while paused (no animation
     // loop): render() snaps when the loop is stopped, and damps when it runs.
@@ -2779,7 +2780,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       glassLayoutNarrow = newNarrow
       glassLayoutHalfWidth = enclosureMinHalfWidth
     }
-    pump?.setLayout(glassEnclosureLayout(newNarrow, optics.surfaceY, enclosureMinHalfWidth), camera.aspect, height)
+    if (pump) {
+      pump.setLayout(glassEnclosureLayout(newNarrow, optics.surfaceY, enclosureMinHalfWidth), camera.aspect, height)
+      glassEnclosure.setRightPane(pump.group.visible ? pump.group.position.x : undefined)
+    }
     const recoveringFromUnavailableSpawn = spawnUnavailable
     let rebuildSucceeded: boolean | undefined
     // AQ-73: the sand bed follows the single-/dual-island layout with the
@@ -2833,6 +2837,25 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const { ndcX, ndcY } = clientPointToStage(box, clientX, clientY, isElementInRotatedStage(canvas), { width, height })
     return { x: ndcX, y: ndcY }
   }
+  function hitsPowerhead(event: MouseEvent) {
+    if (!pump?.group.visible || !(event.target instanceof Element)
+      || event.target.closest('a, button, .fish-inspect-card, .aquarium-zoom-controls')) return false
+    const ndc = zoomNdc(event.clientX, event.clientY)
+    ray.setFromCamera(ndcSample.set(ndc.x, ndc.y), camera)
+    return pump.hit(ray.ray)
+  }
+  function inspectPowerhead(show: boolean) {
+    if (pump?.inspect(show) && paused && !document.hidden) render(0, true)
+  }
+  zoomHost.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'mouse') inspectPowerhead(false)
+  }, { signal: abort.signal })
+  zoomHost.addEventListener('click', event => {
+    if (!pump?.group.visible || event.defaultPrevented) return
+    const hit = hitsPowerhead(event)
+    inspectPowerhead(hit)
+    if (hit) event.preventDefault() // A tap on the pump is not a feeding gesture.
+  }, { signal: abort.signal })
   zoomHost.addEventListener('wheel', event => {
     event.preventDefault()
     const ndc = zoomNdc(event.clientX, event.clientY)
@@ -2851,7 +2874,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   }, { signal: abort.signal })
   zoomHost.addEventListener('pointermove', event => {
     const previous = zoomPointers.get(event.pointerId)
-    if (!previous) return
+    if (!previous) {
+      if (pump?.group.visible && event.pointerType === 'mouse') inspectPowerhead(hitsPowerhead(event))
+      return
+    }
     const rotated = isElementInRotatedStage(zoomHost)
     const moved = clientDeltaToStageDelta(event.clientX - previous.x, event.clientY - previous.y, rotated)
     zoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -3282,6 +3308,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         scene.add(pump.group)
       }
       pump.setDisplay(display)
+      glassEnclosure.setRightPane(display ? pump.group.position.x : undefined)
       if (paused && !document.hidden) render(0, true)
     },
     setPredation(enabled, onEatenChange) {

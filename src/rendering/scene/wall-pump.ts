@@ -1,12 +1,12 @@
 import * as THREE from 'three'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { formatTrafficRate, type NetworkPumpDisplay } from '../../lib/network-pump'
 import type { glassEnclosureLayout } from './glass-enclosure'
 import { DEFAULT_CAMERA_DISTANCE_M, OVERVIEW_CAMERA_FOV_DEGREES } from './camera-zoom'
 
 const TAU = 2 * Math.PI
-const mountDrop = .85
+const outletZ = 1.26
+const magnetRadius = .335
 const screenWidth = 1.44
 const screenHeight = .6
 const intake = '#66e3f6'
@@ -25,40 +25,49 @@ function housing() {
     part.setAttribute('color', colors)
     parts.push(part)
   }
-  const rubber = '#0b131b', graphite = '#263441', trim = '#647d87'
+  const rubber = '#0b1119', graphite = '#24313b', edge = '#415460'
   function disc(radius: number, depth: number, z: number, color: string) {
     add(new THREE.CylinderGeometry(radius, radius, depth, 48).rotateX(Math.PI / 2).translate(0, 0, z), color)
   }
   function ring(radius: number, thickness: number, z: number, color: string) {
     add(new THREE.TorusGeometry(radius, thickness, 8, 56).translate(0, 0, z), color)
   }
-  disc(.5, .09, .045, rubber)
-  ring(.46, .033, .086, graphite)
-  disc(.29, .2, .17, graphite)
-  disc(.425, .11, .28, graphite)
-  ring(.416, .024, .32, trim)
-  disc(.365, .15, .39, rubber)
-  // The open slots let the intake and the spinning vanes show through.
-  for (let i = 0; i < 28; i++) {
-    add(new THREE.BoxGeometry(.043, .042, .29).translate(0, .423, .465).rotateZ(i * TAU / 28), graphite)
-  }
-  ring(.42, .041, .605, graphite)
-  ring(.396, .012, .64, trim)
-  ring(.295, .012, .65, graphite)
-  ring(.18, .012, .65, graphite)
-  for (let i = 0; i < 7; i++) {
-    add(new THREE.BoxGeometry(.024, .358, .026).translate(0, .235, .65).rotateZ(i * TAU / 7), graphite)
-  }
-  disc(.089, .05, .65, graphite)
-  ring(.073, .008, .676, trim)
-  disc(.026, .012, .677, '#59bac3')
+  // Wet-side magnet, short swivel, and rounded motor capsule. The driver
+  // and its power lead stay outside the water.
+  disc(magnetRadius, .065, .0325, rubber)
+  ring(.301, .034, .071, graphite)
+  disc(.304, .055, .082, graphite)
+  disc(.146, .19, .19, rubber)
+  ring(.15, .023, .17, edge)
+  add(new THREE.SphereGeometry(.435, 40, 24).scale(1, 1, .74).translate(0, 0, .56), graphite)
+  disc(.094, .51, .93, rubber)
+  ring(.434, .022, .565, rubber)
+  ring(.437, .014, .595, edge)
 
-  // Captive cable, strain relief and the controller clipped under the motor.
-  add(new THREE.CylinderGeometry(.022, .022, mountDrop - .5, 10).translate(0, (mountDrop + .5) / 2, .05), rubber)
-  add(new THREE.CylinderGeometry(.046, .068, .14, 12).translate(0, .51, .075), graphite)
-  add(new RoundedBoxGeometry(.42, .36, .13, 2, .03).translate(0, -.49, .075), rubber)
-  add(new RoundedBoxGeometry(1.59, .75, .18, 3, .08).translate(0, -.93, .1), graphite)
-  add(new RoundedBoxGeometry(1.51, .67, .04, 2, .018).translate(0, -.93, .189), rubber)
+  // Curved intake ribs form a slotted basket. Leave actual openings all
+  // around the propeller, narrowing to a short, open discharge collar.
+  const arc = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, .434, .59), new THREE.Vector3(0, .447, .73),
+    new THREE.Vector3(0, .421, .88), new THREE.Vector3(0, .337, 1.035),
+  ])
+  const rib = new THREE.TubeGeometry(arc, 9, .017, 6)
+  for (let i = 0; i < 34; i++) add(rib.clone().rotateZ(i * TAU / 34), graphite)
+  ring(.44, .012, .78, graphite)
+  ring(.344, .022, 1.035, graphite)
+  const collar = new THREE.LatheGeometry([
+    new THREE.Vector2(.352, -1.025), new THREE.Vector2(.329, -1.09),
+    new THREE.Vector2(.325, -1.235), new THREE.Vector2(.318, -outletZ),
+    new THREE.Vector2(.295, -outletZ), new THREE.Vector2(.295, -1.035),
+    new THREE.Vector2(.352, -1.025),
+  ].reverse(), 56)
+  add(collar.rotateX(-Math.PI / 2), graphite)
+  ring(.308, .014, outletZ, edge)
+  ring(.188, .011, 1.225, graphite)
+  for (let i = 0; i < 9; i++) {
+    add(new THREE.BoxGeometry(.018, .27, .029).translate(0, .18, 1.226).rotateZ(i * TAU / 9), graphite)
+  }
+  disc(.064, .064, 1.222, graphite)
+  disc(.034, .012, 1.255, rubber)
   return new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: .38, metalness: .23, envMapIntensity: .62,
   }))
@@ -70,12 +79,12 @@ function impeller() {
   blade.bezierCurveTo(.155, .01, .31, .06, .355, .16)
   blade.bezierCurveTo(.295, .25, .135, .19, .035, .025)
   const vane = new THREE.ExtrudeGeometry(blade, { depth: .022, bevelEnabled: false, curveSegments: 10 })
-  vane.rotateX(-.26)
-  const geometry = mergeGeometries(Array.from({ length: 5 }, (_, i) => vane.clone().rotateZ(i * TAU / 5)))
+  vane.scale(.72, .72, 1).rotateX(-.5)
+  const geometry = mergeGeometries(Array.from({ length: 3 }, (_, i) => vane.clone().rotateZ(i * TAU / 3)))
   const rotor = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-    color: '#8cb7be', metalness: .45, roughness: .32, envMapIntensity: .66,
+    color: '#76a5af', metalness: .45, roughness: .32, envMapIntensity: .66,
   }))
-  rotor.position.z = .555
+  rotor.position.z = 1.145
   rotor.name = 'PumpImpeller'
   return rotor
 }
@@ -128,7 +137,7 @@ function flow(incoming: boolean) {
   )
   mesh.name = incoming ? 'PumpIntake' : 'PumpDischarge'
   // Both streams stay within this local sphere throughout their cycles.
-  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, .7), 1.5)
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 1.45), 1.65)
   const matrix = new THREE.Matrix4()
   let phase = 0
   function advance(dt: number, duration: number) {
@@ -138,13 +147,13 @@ function flow(incoming: boolean) {
     for (let i = 0; i < mesh.count; i++) {
       const t = (phase + i / mesh.count) % 1
       const lane = i % 3 - 1
-      const size = .014 * Math.sin(Math.PI * t)
+      const size = .011 * Math.sin(Math.PI * t)
       if (incoming) {
         matrix.makeScale(size, size * 2, size)
-        matrix.setPosition(-.13 + .15 * lane - .18 * (1 - t) ** 2, .36 + .44 * (1 - t), .43)
+        matrix.setPosition(.12 * lane, .41 + .4 * (1 - t), .81 + .09 * lane + .14 * (1 - t) ** 2)
       } else {
-        matrix.makeScale(size * 2.6, size, size)
-        matrix.setPosition(-.08 - t * 1.32, (.11 + .17 * t) * lane - .1 * t, .7 + t * .45)
+        matrix.makeScale(size, size, size * 3.1)
+        matrix.setPosition(.12 * lane, (.13 + .18 * t) * lane - .08 * t, outletZ + t * 1.5)
       }
       mesh.setMatrixAt(i, matrix)
     }
@@ -168,9 +177,14 @@ export function createWallPump() {
   texture.minFilter = THREE.LinearFilter
   texture.generateMipmaps = false
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(screenWidth, screenHeight), new THREE.MeshBasicMaterial({ map: texture }))
-  screen.position.set(0, -.93, .211)
+  screen.position.set(-.8, -.88, 0)
+  screen.visible = false
   const body = housing()
-  group.add(body, rotor, screen, inlet.mesh, outlet.mesh)
+  const head = new THREE.Group()
+  head.name = 'Powerhead'
+  head.rotation.y = -Math.PI / 2
+  head.add(body, rotor, inlet.mesh, outlet.mesh)
+  group.add(head, screen)
   const bounds = new THREE.Box3()
   const clip = new THREE.Matrix4()
   const projected = new THREE.Box3()
@@ -183,11 +197,22 @@ export function createWallPump() {
     outlet.advance(dt, egressDurationSec)
   }
   return {
-    group, screen, advance,
+    group, head, body, screen, advance,
+    hit(ray: THREE.Ray) {
+      return group.visible && ray.intersectsBox(bounds)
+    },
+    inspect(show: boolean) {
+      const visible = group.visible && show
+      if (screen.visible === visible) return false
+      screen.visible = visible
+      return true
+    },
     labelObstacle(camera: THREE.PerspectiveCamera, width: number, height: number) {
       if (!group.visible) return undefined
       clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-      const { min, max } = projected.copy(bounds).applyMatrix4(clip)
+      projected.copy(bounds)
+      if (screen.visible) projected.expandByObject(screen)
+      const { min, max } = projected.applyMatrix4(clip)
       if (min.x > 1 || max.x < -1 || min.y > 1 || max.y < -1) return undefined
       return {
         x: (1 + min.x) * width / 2,
@@ -199,21 +224,26 @@ export function createWallPump() {
     setDisplay(next: NetworkPumpDisplay | undefined) {
       group.visible = Boolean(next)
       display = next
-      if (!next) return
+      if (!next) {
+        screen.visible = false
+        return
+      }
       drawScreen(ctx, next)
       texture.needsUpdate = true
       advance(0)
     },
     setLayout(layout: ReturnType<typeof glassEnclosureLayout>, aspect: number, height: number) {
-      // Use only the overview frustum. A dolly or pan must leave the mount fixed.
-      const scale = THREE.MathUtils.clamp(750 / height, 1, 1.65)
-      const halfSpan = (DEFAULT_CAMERA_DISTANCE_M - layout.backZ) * Math.tan(OVERVIEW_CAMERA_FOV_DEGREES * Math.PI / 360) * aspect
-      group.scale.set(scale, scale, 1)
-      group.position.set(Math.min(halfSpan, layout.halfWidth) - 1.4 * scale, layout.surfaceY - mountDrop * scale, layout.backZ)
+      // Frame the right-hand pane at the powerhead depth in the overview.
+      // Only a tank resize moves the mount. Zoom and pan move the camera.
+      const scale = THREE.MathUtils.clamp(790 / height, 1, 1.58)
+      const z = layout.backZ + .65 * scale
+      const nearestEdge = z + magnetRadius * scale
+      const halfSpan = (DEFAULT_CAMERA_DISTANCE_M - nearestEdge) * Math.tan(OVERVIEW_CAMERA_FOV_DEGREES * Math.PI / 360) * aspect
+      const rightX = Math.min(layout.halfWidth, halfSpan - .05 * scale)
+      group.scale.setScalar(scale)
+      group.position.set(rightX, layout.surfaceY - .98 * scale, z)
       group.updateMatrixWorld()
-      // Reserve the solid equipment for captions, leaving fish and their links free to pass in front.
       bounds.setFromObject(body)
-      bounds.max.y = group.position.y + .5 * scale
     },
   }
 }

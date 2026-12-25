@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { networkPumpDisplay, NETWORK_PUMP_AUTO, NETWORK_PUMP_HIDDEN, type NetworkPumpReading } from '../../lib/network-pump'
 import { DEFAULT_CAMERA_DISTANCE_M, DEFAULT_CAMERA_TARGET, OVERVIEW_CAMERA_FOV_DEGREES } from './camera-zoom'
-import { glassEnclosureLayout } from './glass-enclosure'
+import { createGlassEnclosure, glassEnclosureLayout } from './glass-enclosure'
 import { WATER_SURFACE_Y } from './underwater-optics'
 import { createWallPump } from './wall-pump'
 
@@ -29,32 +29,73 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('WebGPU wall pump', () => {
-  it.each([[1440, 900], [874, 402]])('sits against the rear glass at %i × %i and stays put on zoom', (width, height) => {
+  it.each([[1440, 900, 7.8], [874, 402, 10.75]])('mounts on the right pane and faces left at %i × %i', (width, height, halfWidth) => {
     const aspect = width / height
-    const layout = glassEnclosureLayout(false, WATER_SURFACE_Y, 11)
+    const layout = glassEnclosureLayout(false, WATER_SURFACE_Y, halfWidth)
+    const glass = createGlassEnclosure({ surfaceY: WATER_SURFACE_Y })
+    glass.setLayout(false, halfWidth)
     const pump = createWallPump()
     pump.setLayout(layout, aspect, height)
     pump.setDisplay(display())
+    glass.setRightPane(pump.group.position.x)
+    const right = glass.group.getObjectByName('RightClearGlass')!
+    const left = glass.group.getObjectByName('LeftClearGlass')!
+    const bounds = new THREE.Box3().setFromObject(pump.body)
+    expect(bounds.max.x).toBeCloseTo(right.getWorldPosition(new THREE.Vector3()).x)
+    expect(bounds.min.z).toBeGreaterThan(layout.backZ)
+    expect(bounds.max.y).toBeLessThan(layout.surfaceY)
+    expect(pump.head.getWorldDirection(new THREE.Vector3()).x).toBeCloseTo(-1)
+    expect(left.getWorldPosition(new THREE.Vector3()).x).toBeCloseTo(-halfWidth)
+    glass.setRightPane()
+    expect(right.getWorldPosition(new THREE.Vector3()).x).toBeCloseTo(halfWidth)
+    glass.dispose()
+
     const camera = new THREE.PerspectiveCamera(OVERVIEW_CAMERA_FOV_DEGREES, aspect)
     camera.position.set(0, DEFAULT_CAMERA_TARGET.y, DEFAULT_CAMERA_DISTANCE_M)
     camera.updateMatrixWorld()
-    const bounds = new THREE.Box3().setFromObject(pump.group.children[0])
-    expect(bounds.min.z).toBeCloseTo(layout.backZ)
-    expect(bounds.max.z).toBeLessThan(-4.6)
-    expect(bounds.max.y).toBeCloseTo(layout.surfaceY)
-    expect(pump.screen.material.depthTest).toBe(true)
-    const center = pump.screen.getWorldPosition(new THREE.Vector3())
+    const center = bounds.getCenter(new THREE.Vector3())
     const overview = center.clone().project(camera)
+    expect(overview.x).toBeGreaterThan(.7)
+    const mount = pump.group.position.clone()
+    expect(mount.clone().project(camera).x).toBeLessThan(1)
     const obstacle = pump.labelObstacle(camera, width, height)!
-    const screenX = (1 + overview.x) * width / 2
-    expect(obstacle.x).toBeLessThan(screenX)
-    expect(obstacle.x + obstacle.width).toBeGreaterThan(screenX)
-    expect(overview.x).toBeGreaterThan(.6)
-    expect(bounds.max.clone().project(camera).x).toBeLessThan(1)
+    const centerX = (1 + overview.x) * width / 2
+    expect(obstacle.x).toBeLessThan(centerX)
+    expect(obstacle.x + obstacle.width).toBeGreaterThan(centerX)
+    expect(pump.screen.visible).toBe(false)
+    const ray = new THREE.Ray(camera.position, center.clone().sub(camera.position).normalize())
+    expect(pump.hit(ray)).toBe(true)
+    expect(pump.hit(new THREE.Ray(camera.position, new THREE.Vector3(0, 0, -1)))).toBe(false)
+    pump.inspect(true)
+    expect(pump.screen.visible).toBe(true)
+    expect(pump.screen.material.depthTest).toBe(true)
+    expect(pump.labelObstacle(camera, width, height)!.height).toBeGreaterThan(obstacle.height)
+    pump.setDisplay(display(fresh, true))
+    expect(pump.screen.visible).toBe(true)
     camera.position.z -= 2
     camera.updateMatrixWorld()
     expect(center.clone().project(camera).x).toBeGreaterThan(overview.x)
-    expect(pump.screen.getWorldPosition(new THREE.Vector3())).toEqual(center)
+    expect(pump.group.position).toEqual(mount)
+    pump.setDisplay(undefined)
+    expect(pump.hit(ray)).toBe(false)
+    expect(pump.screen.visible).toBe(false)
+  })
+
+  it('moves discharge away from the side wall along the propeller axis', () => {
+    const pump = createWallPump()
+    pump.setLayout(glassEnclosureLayout(false, WATER_SURFACE_Y), 1.6, 900)
+    pump.setDisplay(display({ ...fresh, egressBytesPerSecond: 1000 }))
+    const jet = pump.head.getObjectByName('PumpDischarge') as THREE.InstancedMesh
+    function particlePosition() {
+      const matrix = new THREE.Matrix4()
+      jet.getMatrixAt(0, matrix)
+      return jet.localToWorld(new THREE.Vector3().setFromMatrixPosition(matrix))
+    }
+    const start = particlePosition()
+    pump.advance(.25)
+    const end = particlePosition()
+    expect(end.x).toBeLessThan(start.x)
+    expect(end.z).toBeCloseTo(start.z)
   })
 
   it('uses independent measured flows and holds the rotor phase when paused or degraded', () => {

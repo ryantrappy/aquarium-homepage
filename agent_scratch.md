@@ -756,3 +756,9 @@ The sailfin keeps its usual pitch when approaching near-vertical targets. Root v
 Root reviewed the retained entries. Local verification, WebGPU priority, both project sizes, asset preservation and user deployment remain current policy. Prior sequencing is superseded. Recorded milestones through AQ-162 are actioned. The independent clownfish review remains pending.
 
 AQ-163 actioned. The WebGPU circulation pump and rate display share a rear-glass mount. Root checked both project sizes with local network fixtures, zoom, motion settings, degraded readings, Hidden and WebGL. All 1,434 tests, typecheck and production build passed. No deployment.
+
+### 2026-12-25 — AQ-164 side-mounted powerhead
+
+Root reviewed the retained entries. Prior completed milestones are actioned. Local verification, the two project sizes, WebGPU priority and asset preservation remain current policy. The user's side-mount request supersedes the AQ-163 rear mount. The unrelated clownfish review remains pending.
+
+AQ-164 actioned. The WebGPU powerhead sits on the right pane. Hover or tap for network rates. Root verified both project sizes, glass contact, flow direction, motion settings, telemetry states and WebGL. All 1,435 tests, typecheck and build passed. No deployment.
