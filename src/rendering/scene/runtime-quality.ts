@@ -68,6 +68,12 @@ export const ADAPTIVE_STEP_DOWN_WINDOWS = 2
 export const ADAPTIVE_STEP_UP_WINDOWS = 3
 /** Minimum time (ms) between tier changes, against oscillation. */
 export const ADAPTIVE_COOLDOWN_MS = 5000
+/** Minimum sticky hold (ms) before stepping up after any tier change. */
+export const ADAPTIVE_STEP_UP_COOLDOWN_MS = 30_000
+/** Maximum backoff hold (ms) before stepping up when oscillating. */
+export const ADAPTIVE_MAX_STEP_UP_COOLDOWN_MS = 120_000
+/** Window (ms) after a step-up during which a relapse doubles the next step-up hold. */
+export const ADAPTIVE_OSCILLATION_WINDOW_MS = 30_000
 /** Low-tier tightening of the LOD depth band (fraction). */
 export const ADAPTIVE_LOW_LOD_BIAS = 0.15
 
@@ -219,6 +225,8 @@ export class AdaptiveQualityController {
   private slowWindows = 0
   private fastWindows = 0
   private lastChangeAtMs = -Infinity
+  private lastStepUpAtMs = -Infinity
+  private oscillationCount = 0
 
   constructor(initialTier: QualityTier = 'high') {
     this.tier = initialTier
@@ -226,6 +234,11 @@ export class AdaptiveQualityController {
 
   get currentTier(): QualityTier {
     return this.tier
+  }
+
+  /** Active sticky hold (ms) required before stepping up after a tier change. */
+  get stepUpCooldownMs(): number {
+    return Math.min(ADAPTIVE_MAX_STEP_UP_COOLDOWN_MS, ADAPTIVE_STEP_UP_COOLDOWN_MS * (2 ** this.oscillationCount))
   }
 
   /** Feed one rAF frame interval (ms) at monotonic timestamp `nowMs`.
@@ -263,24 +276,42 @@ export class AdaptiveQualityController {
     const ema = this.emaMs
     this.samples = []
     this.windowStartedAtMs = undefined
-    const cooledDown = nowMs - this.lastChangeAtMs >= ADAPTIVE_COOLDOWN_MS
+    const stepDownCooledDown = nowMs - this.lastChangeAtMs >= ADAPTIVE_COOLDOWN_MS
+    const stepUpCooledDown = nowMs - this.lastChangeAtMs >= this.stepUpCooldownMs
     if (ema > ADAPTIVE_STEP_DOWN_EMA_MS || p95 > ADAPTIVE_STEP_DOWN_P95_MS) {
       this.slowWindows++
       this.fastWindows = 0
-      if (this.slowWindows >= ADAPTIVE_STEP_DOWN_WINDOWS && cooledDown) {
-        this.tier = this.tier === 'high' ? 'balanced' : 'low'
+      if (this.slowWindows >= ADAPTIVE_STEP_DOWN_WINDOWS && stepDownCooledDown) {
+        if (this.tier !== 'low') {
+          if (nowMs - this.lastStepUpAtMs < ADAPTIVE_OSCILLATION_WINDOW_MS) {
+            this.oscillationCount = Math.min(this.oscillationCount + 1, 2)
+          }
+          this.lastStepUpAtMs = -Infinity
+          this.tier = this.tier === 'high' ? 'balanced' : 'low'
+          this.lastChangeAtMs = nowMs
+        }
         this.slowWindows = 0
-        this.lastChangeAtMs = nowMs
       }
     } else if (ema < ADAPTIVE_STEP_UP_EMA_MS && p95 <= ADAPTIVE_STEP_DOWN_P95_MS) {
+      if (this.lastStepUpAtMs !== -Infinity && nowMs - this.lastStepUpAtMs >= ADAPTIVE_OSCILLATION_WINDOW_MS) {
+        this.oscillationCount = 0
+        this.lastStepUpAtMs = -Infinity
+      }
       this.fastWindows++
       this.slowWindows = 0
-      if (this.fastWindows >= ADAPTIVE_STEP_UP_WINDOWS && cooledDown) {
-        this.tier = this.tier === 'low' ? 'balanced' : 'high'
+      if (this.fastWindows >= ADAPTIVE_STEP_UP_WINDOWS && stepUpCooledDown) {
+        if (this.tier !== 'high') {
+          this.tier = this.tier === 'low' ? 'balanced' : 'high'
+          this.lastChangeAtMs = nowMs
+          this.lastStepUpAtMs = nowMs
+        }
         this.fastWindows = 0
-        this.lastChangeAtMs = nowMs
       }
     } else {
+      if (this.lastStepUpAtMs !== -Infinity && nowMs - this.lastStepUpAtMs >= ADAPTIVE_OSCILLATION_WINDOW_MS) {
+        this.oscillationCount = 0
+        this.lastStepUpAtMs = -Infinity
+      }
       this.slowWindows = 0
       this.fastWindows = 0
     }

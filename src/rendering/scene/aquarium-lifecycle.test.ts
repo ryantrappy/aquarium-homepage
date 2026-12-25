@@ -1425,12 +1425,17 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(window.__AQUARIUM_PERF__!.qualityTier).toBe('low')
     expect(key.castShadow).toBe(true)
     expect(advanceFrames(12, 30)).toBe(2)
+    // Stay sticky on Low during the 30 s step-up hold (450 frames at 60 Hz ≈ 7.5 s).
     advanceFrames(450, 1000 / 60)
+    expect(window.__AQUARIUM_PERF__!.qualityTier).toBe('low')
+    expect(key.castShadow).toBe(true)
+    // Once >= 30 s has elapsed (1,900 frames total ≈ 31.7 s), recover to Balanced.
+    advanceFrames(1450, 1000 / 60)
     expect(window.__AQUARIUM_PERF__!.qualityTier).toBe('balanced')
     expect(key.castShadow).toBe(true)
     expect(advanceFrames(12, 1000 / 60)).toBe(4)
     expect(ratio.mock.calls).toEqual([[1]])
-    advanceFrames(360, 1000 / 60)
+    advanceFrames(1900, 1000 / 60)
     expect(window.__AQUARIUM_PERF__!.qualityTier).toBe('high')
     expect(render.mock.lastCall![3]).toBe(true)
     expect(ratio.mock.calls).toEqual([[1], [1.5]])

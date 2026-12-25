@@ -5,6 +5,7 @@ import {
   WEBGPU_SHAFT_FILTER_OFFSET_TEXELS,
   computeShaftTargetSize,
   evaluateShaftBayerJitter,
+  evaluateWebGPUShaftSampleDensity,
 } from './webgpu-lighting'
 
 describe('webgpu linear-HDR dithered light shafts (AQ-86.2)', () => {
@@ -52,5 +53,16 @@ describe('webgpu linear-HDR dithered light shafts (AQ-86.2)', () => {
     expect(source).toContain('const smoothShafts = shafts.sample(')
     expect(source).toContain('renderOutput(vec4(color.add(smoothShafts)')
     expect(source).not.toContain('image.rgb.add(shafts.rgb)')
+  })
+
+  it('gates raymarched shaft scatter strictly to LED panel footprints with deep oceanic aqua tint', () => {
+    expect(evaluateWebGPUShaftSampleDensity(0, 1)).toBe(0)
+    expect(evaluateWebGPUShaftSampleDensity(-0.2, 1)).toBe(0)
+    expect(evaluateWebGPUShaftSampleDensity(Number.NaN, 1)).toBe(0)
+    expect(evaluateWebGPUShaftSampleDensity(0.8, 0.5)).toBeGreaterThan(0)
+    expect(source).not.toContain('0.58 + 5.4*panel')
+    expect(source).not.toContain('vec3f(0.38,0.86,1.08)')
+    expect(source).toContain('sum += (beam * (${WEBGPU_SHAFT_PANEL_BEAM_GAIN.toFixed(1)} * panel) + ${WEBGPU_SHAFT_PANEL_CORE_GLOW.toFixed(3)} * panel) * fade * stride;')
+    expect(source).toContain('vec3f(${WEBGPU_SHAFT_TINT_RGB.map(c => c.toFixed(2)).join(\',\')})')
   })
 })
