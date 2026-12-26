@@ -7,7 +7,7 @@ import { shadeWebGPUSand } from './webgpu-sand'
 import { fixtureShader } from './webgpu-fixture'
 import type { SurfaceInputs } from './surface-inputs'
 import { fishPosition, coralPosition } from './webgpu-motion'
-import { getWebGPUClamPart, shadeWebGPUClam } from './webgpu-clam'
+import { clamPosition, createWebGPUClamUniforms, getWebGPUClamPart, isWebGPUClamMaterial, shadeWebGPUClam, type WebGPUClamUniforms } from './webgpu-clam'
 import { shadeWebGPUFish } from './webgpu-fish-shading'
 import { getWebGPUFishFinSpecies } from './webgpu-fish-fins'
 import { rearWater, waterMaterial, waveField } from './webgpu-water'
@@ -28,8 +28,10 @@ function shade(
   cups: DataTexture,
   sourceMaterial?: Material,
   fishShadowSlots?: readonly Vector4[],
+  clamUniforms?: WebGPUClamUniforms,
 ) {
   const { grade, caustics, fish, sway } = inputs
+  const clamPart = sourceMaterial ? getWebGPUClamPart(sourceMaterial) : undefined
   if (inputs.layer === 'rear') node.colorNode = rearWater()
   if (inputs.layer === 'sandEdge') {
     // Natural compacted aragonite cross-section along the bottom front glass (no harsh dark bezel bar).
@@ -38,7 +40,8 @@ function shade(
     node.colorNode = mix(edge, rgb('#cbc0ab'), smoothstep(.64,.88,y))
   }
   if (fish) node.positionNode = fishPosition(fish)
-  if (sway) node.positionNode = coralPosition(sway, inputs.hammer, inputs.tissue)
+  if (clamPart && clamUniforms) node.positionNode = clamPosition(clamPart, clamUniforms)
+  else if (sway) node.positionNode = coralPosition(sway, inputs.hammer, inputs.tissue)
   let color = materialColor.rgb
   let emission: Node<'vec3'> = materialEmissive
   const up = normalWorldGeometry.y
@@ -91,8 +94,8 @@ function shade(
     const lo = color.r.min(color.g).min(color.b)
     const fluorescence = smoothstep(.22,.78,hi.sub(lo).div(hi.max(.05))).mul(sun.mul(.72).add(.28)).mul(grade.fluorescence ?? 0)
     const scatter = rim.pow(2.6).mul(grade.subsurfaceRim ?? 0).mul(sun.mul(.90).add(.10))
-    if (sourceMaterial && getWebGPUClamPart(sourceMaterial)) {
-      const clam = shadeWebGPUClam(node, color, up, rim, emission, getWebGPUClamPart(sourceMaterial)!)
+    if (clamPart) {
+      const clam = shadeWebGPUClam(node, color, up, rim, emission, clamPart, clamUniforms)
       color = clam.color
       emission = clam.emission
     } else {
@@ -142,6 +145,7 @@ export function createSurfaceLibrary(
   probe: CubeTexture,
   led: DataTexture,
   fishShadowSlots?: readonly Vector4[],
+  clamUniforms: WebGPUClamUniforms = createWebGPUClamUniforms(),
 ) {
   const cups = createCoralliteMap()
   const bindings = new WeakMap<Material, SurfaceInputs>()
@@ -152,8 +156,8 @@ export function createSurfaceLibrary(
     const node = material instanceof ShaderMaterial
       ? waterMaterial(material, inputs.layer, probe, led)
       : standard(material)
-    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs, cups, material, fishShadowSlots)
-    if (inputs.sway || inputs.fish || inputs.caustics || material instanceof ShaderMaterial) {
+    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs, cups, material, fishShadowSlots, clamUniforms)
+    if (inputs.sway || inputs.fish || inputs.caustics || isWebGPUClamMaterial(material) || material instanceof ShaderMaterial) {
       // Three r187 inspects builder.material (the source), so it misses
       // the live nodes added by conversion. Otherwise fixed meshes can
       // keep the first frame's uniforms until the camera moves.

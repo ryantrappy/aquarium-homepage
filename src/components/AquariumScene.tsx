@@ -316,7 +316,16 @@ export function AquariumScene({
   function onSceneClick(event: MouseEvent<HTMLElement>) {
     if (status !== 'ready' || event.defaultPrevented) return
     if (event.target instanceof Element && event.target.closest('a, button, dialog, .fish-inspect-card, .aquarium-zoom-controls, .aquarium-controls, .demo-stocking-popover, .aquarium-toast-region')) return
-    if (focusedServiceId || zoomed) {
+    if (focusedServiceId) {
+      resetPanoramaView()
+      return
+    }
+    if (zoomed) {
+      // Allow tapping the WebGPU Tridacna clam while zoomed in without kicking back to overview;
+      // clicking anywhere else while zoomed still resets to panorama.
+      if (!paused && controller.current?.tapClamAt?.(event.clientX, event.clientY)) {
+        return
+      }
       resetPanoramaView()
       return
     }
@@ -327,8 +336,11 @@ export function AquariumScene({
       if (point.stageHeight > 0 && point.localY >= 0 && point.localY <= point.stageHeight * 0.2) {
         if (controller.current?.feedFish?.({ clientX: event.clientX, clientY: event.clientY })) {
           onFeedDroppedRef.current?.()
+          return
         }
       }
+      // AQ-173: lowest-priority direct tap on the WebGPU Tridacna clam triggers protective flinch.
+      controller.current?.tapClamAt?.(event.clientX, event.clientY)
     }
   }
   function onScenePointerMove(event: MouseEvent<HTMLElement>) {

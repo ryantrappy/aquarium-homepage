@@ -17,7 +17,7 @@ import { bindGrouperGait } from './webgpu-grouper'
 import { WEBGPU_FIXTURE } from './webgpu-fixture'
 import { createLedReflection } from './webgpu-led-reflection'
 import { createSurfaceLibrary } from './webgpu-surfaces'
-import { prepareWebGPUClam } from './webgpu-clam'
+import { createWebGPUClamUniforms, prepareWebGPUClam } from './webgpu-clam'
 import { prepareWebGPUTerraceCoral } from './webgpu-terrace'
 import { registerWebGPUFishSpecies, tagWebGPUFishSpecies } from './webgpu-species-polish'
 import { registerWebGPUFishFins, tagWebGPUFishFins } from './webgpu-fish-fins'
@@ -75,9 +75,14 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
   }
 
   const fishShadowSlots = Array.from({ length: WEBGPU_FISH_SHADOW_SLOTS }, () => new Vector4(0, 0, 0, 0))
-  surfaces = createSurfaceLibrary(renderer, target.texture, led, fishShadowSlots)
+  const clamUniforms = createWebGPUClamUniforms()
+  surfaces = createSurfaceLibrary(renderer, target.texture, led, fishShadowSlots, clamUniforms)
   return {
     renderer, dispose, fixture: WEBGPU_FIXTURE,
+    setClamReaction(retract: number, breathTime: number) {
+      clamUniforms.uClamRetract.value = Number.isFinite(retract) ? Math.max(0, Math.min(1, retract)) : 0
+      clamUniforms.uClamBreathTime.value = Number.isFinite(breathTime) ? Math.max(0, breathTime) : 0
+    },
     setFishShadows(casters: readonly WebGPUFishShadowCaster[]) {
       const active = selectWebGPUFishShadowCasters(casters, fishShadowSlots.length)
       for (let i = 0; i < fishShadowSlots.length; i++) {

@@ -5,13 +5,204 @@ import {
   type Node,
   type Object3D,
 } from 'three/webgpu'
-import { float, mix, positionGeometry, smoothstep, uv, vec3 } from 'three/tsl'
+import {
+  float,
+  mix,
+  positionGeometry,
+  positionLocal,
+  reference,
+  smoothstep,
+  uv,
+  vec2,
+  vec3,
+  wgslFn,
+} from 'three/tsl'
+import { TRIDACNA_CLAM_CORAL_ID } from './clam-reaction'
 
-export const WEBGPU_CLAM_PRIMITIVE_ID = 'coral_17_tridacna_clam_rightfront'
+export const WEBGPU_CLAM_PRIMITIVE_ID = TRIDACNA_CLAM_CORAL_ID
 
 export type WebGPUClamPart = 'shell' | 'mantle'
 
+export type WebGPUClamUniforms = Readonly<{
+  uClamRetract: { value: number }
+  uClamBreathTime: { value: number }
+}>
+
+export function createWebGPUClamUniforms(): WebGPUClamUniforms {
+  return {
+    uClamRetract: { value: 0 },
+    uClamBreathTime: { value: 0 },
+  }
+}
+
+// Measured ventral hinge and ~19.9 deg forward tilt axis of `Coral_17_Tridacna_Clam_RightFront.glb`.
+const CLAM_HINGE_Y = 0.015
+const CLAM_HINGE_Z = -0.0736
+const CLAM_TILT_COS = 0.940132
+const CLAM_TILT_SIN = 0.340811
+
 const clamParts = new WeakMap<Material, WebGPUClamPart>()
+
+function clampScalar(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value))
+}
+
+function smoothstepScalar(edge0: number, edge1: number, x: number): number {
+  const t = clampScalar((x - edge0) / (edge1 - edge0), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
+/**
+ * Pure TypeScript reference matching the WebGPU TSL vertex deformation for
+ * `coral_17_tridacna_clam_rightfront` (`'mantle'` breathing + inward/downward protective
+ * retraction, `'shell'` partial ventral-hinge valve closure anchored at `y = 0`).
+ */
+export function evaluateWebGPUClamDisplacement(
+  x: number,
+  y: number,
+  z: number,
+  uv1x: number,
+  uv1y: number,
+  part: WebGPUClamPart,
+  retract: number,
+  breathTime: number,
+): Readonly<{ x: number; y: number; z: number }> {
+  if (![x, y, z, uv1x, uv1y, retract, breathTime].every(Number.isFinite)) {
+    return { x: Number.isFinite(x) ? x : 0, y: Number.isFinite(y) ? y : 0, z: Number.isFinite(z) ? z : 0 }
+  }
+  const r = clampScalar(retract, 0, 1)
+  const t = Math.max(0, breathTime)
+  const dy = y - CLAM_HINGE_Y
+  const dz = z - CLAM_HINGE_Z
+  const up = dy * CLAM_TILT_COS + dz * CLAM_TILT_SIN
+  const valve = -dy * CLAM_TILT_SIN + dz * CLAM_TILT_COS
+
+  if (part === 'shell') {
+    if (r <= 0.0001) return { x, y, z }
+    const side = Math.tanh(clampScalar(valve / 0.04, -6, 6))
+    const upper = smoothstepScalar(0.035, 0.21, up)
+    const angle = -side * 0.185 * r * upper
+    const ca = Math.cos(angle)
+    const sa = Math.sin(angle)
+    const nextValve = valve * ca + up * sa
+    const nextUp = -valve * sa + up * ca
+    const nextX = x * (1 - 0.025 * r * upper)
+    const outDy = nextUp * CLAM_TILT_COS - nextValve * CLAM_TILT_SIN
+    const outDz = nextUp * CLAM_TILT_SIN + nextValve * CLAM_TILT_COS
+    return { x: nextX, y: CLAM_HINGE_Y + outDy, z: CLAM_HINGE_Z + outDz }
+  }
+
+  const w = clampScalar(uv1x, 0, 1)
+  const edge = smoothstepScalar(0.06, 0.90, w)
+  const phase = uv1y * 6.2831853
+  const relaxed = (1 - smoothstepScalar(0, 0.85, r)) * smoothstepScalar(0, 0.35, t)
+  const primaryBreath = Math.sin(t * 1.3823)
+  const marginWave = Math.sin(t * 1.6965 - phase * 2.0 + x * 4.5)
+  const secondaryRipple = Math.cos(t * 1.1310 + phase * 3.0 - z * 3.8) * 0.42
+  const throatMask = (1 - smoothstepScalar(0.04, 0.34, w)) * smoothstepScalar(0.11, 0.24, up)
+  const siphonBreath = Math.cos(t * 1.3823 + x * 5.2) * 0.0028 * throatMask
+  const radialOut = (primaryBreath * 0.35 + marginWave * 0.45 + secondaryRipple * 0.20) * 0.0068 * edge
+  const liftBreath = (primaryBreath * 0.42 + marginWave * 0.48 + secondaryRipple * 0.10) * 0.0058 * edge
+  const breathValve = (
+    Math.tanh(clampScalar(valve / 0.05, -6, 6)) * radialOut
+    + Math.tanh(clampScalar(valve / 0.04, -6, 6)) * siphonBreath
+  ) * relaxed
+  const breathX = Math.tanh(clampScalar(x / 0.10, -6, 6)) * radialOut * 0.45 * relaxed
+  const breathUp = (liftBreath - siphonBreath * 0.55) * relaxed
+
+  const u0 = up + breathUp
+  const v0 = valve + breathValve
+  const x0 = x + breathX
+  const valveScale = 1 - r * (0.48 + 0.08 * edge)
+  const xScale = 1 - r * (0.24 + 0.04 * edge)
+  const nextValve = v0 * valveScale
+  const nextX = x0 * xScale
+  const nextUp = 0.082 + (u0 - 0.082) * (1 - r * 0.32) - r * 0.028 * edge
+  const outDy = nextUp * CLAM_TILT_COS - nextValve * CLAM_TILT_SIN
+  const outDz = nextUp * CLAM_TILT_SIN + nextValve * CLAM_TILT_COS
+  return { x: nextX, y: CLAM_HINGE_Y + outDy, z: CLAM_HINGE_Z + outDz }
+}
+
+const clamMantleMotion = wgslFn<[Node, Node, Node]>(`
+fn reefClamMantle(p: vec3f, mask: vec2f, state: vec2f) -> vec3f {
+  let r = clamp(state.x, 0.0, 1.0);
+  let t = max(state.y, 0.0);
+  let dy = p.y - 0.015;
+  let dz = p.z + 0.0736;
+  let up = dy * 0.940132 + dz * 0.340811;
+  let valve = -dy * 0.340811 + dz * 0.940132;
+
+  let w = clamp(mask.x, 0.0, 1.0);
+  let edge = smoothstep(0.06, 0.90, w);
+  let phase = mask.y * 6.2831853;
+  // Subtle ~0.22 Hz continuous siphon/mantle breathing when relaxed, ramping smoothly from rest at t=0.
+  let relaxed = (1.0 - smoothstep(0.0, 0.85, r)) * smoothstep(0.0, 0.35, t);
+  let primaryBreath = sin(t * 1.3823);
+  let marginWave = sin(t * 1.6965 - phase * 2.0 + p.x * 4.5);
+  let secondaryRipple = cos(t * 1.1310 + phase * 3.0 - p.z * 3.8) * 0.42;
+  let throatMask = (1.0 - smoothstep(0.04, 0.34, w)) * smoothstep(0.11, 0.24, up);
+  let siphonBreath = cos(t * 1.3823 + p.x * 5.2) * 0.0028 * throatMask;
+  let radialOut = (primaryBreath * 0.35 + marginWave * 0.45 + secondaryRipple * 0.20) * 0.0068 * edge;
+  let liftBreath = (primaryBreath * 0.42 + marginWave * 0.48 + secondaryRipple * 0.10) * 0.0058 * edge;
+  let breathValve = (tanh(clamp(valve / 0.05, -6.0, 6.0)) * radialOut + tanh(clamp(valve / 0.04, -6.0, 6.0)) * siphonBreath) * relaxed;
+  let breathX = tanh(clamp(p.x / 0.10, -6.0, 6.0)) * radialOut * 0.45 * relaxed;
+  let breathUp = (liftBreath - siphonBreath * 0.55) * relaxed;
+
+  let u0 = up + breathUp;
+  let v0 = valve + breathValve;
+  let x0 = p.x + breathX;
+  let valveScale = 1.0 - r * (0.48 + 0.08 * edge);
+  let xScale = 1.0 - r * (0.24 + 0.04 * edge);
+  let nextValve = v0 * valveScale;
+  let nextX = x0 * xScale;
+  let nextUp = 0.082 + (u0 - 0.082) * (1.0 - r * 0.32) - r * 0.028 * edge;
+  let outDy = nextUp * 0.940132 - nextValve * 0.340811;
+  let outDz = nextUp * 0.340811 + nextValve * 0.940132;
+  return vec3f(nextX, 0.015 + outDy, -0.0736 + outDz);
+}`)
+
+const clamShellMotion = wgslFn<[Node, Node]>(`
+fn reefClamShell(p: vec3f, retract: f32) -> vec3f {
+  let r = clamp(retract, 0.0, 1.0);
+  if (r <= 0.0001) { return p; }
+  let dy = p.y - 0.015;
+  let dz = p.z + 0.0736;
+  let up = dy * 0.940132 + dz * 0.340811;
+  let valve = -dy * 0.340811 + dz * 0.940132;
+  // Ventral hinge stays anchored on the sand bed while upper fluted valve lips draw partway closed.
+  let side = tanh(clamp(valve / 0.04, -6.0, 6.0));
+  let upper = smoothstep(0.035, 0.21, up);
+  let angle = -side * 0.185 * r * upper;
+  let ca = cos(angle);
+  let sa = sin(angle);
+  let nextValve = valve * ca + up * sa;
+  let nextUp = -valve * sa + up * ca;
+  let nextX = p.x * (1.0 - 0.025 * r * upper);
+  let outDy = nextUp * 0.940132 - nextValve * 0.340811;
+  let outDz = nextUp * 0.340811 + nextValve * 0.940132;
+  return vec3f(nextX, 0.015 + outDy, -0.0736 + outDz);
+}`)
+
+const liveScalar = (source: { value: number }) => reference('value', 'float', source)
+
+/**
+ * Builds the live WebGPU TSL `positionNode` for `coral_17_tridacna_clam_rightfront` (AQ-173):
+ * - `'mantle'`: continuous ~0.22 Hz siphon/margin breathing when relaxed, smoothly damped as the
+ *   fleshy ruffled lip pulls inward toward the central gape and down into the shell cavity.
+ * - `'shell'`: stationary on the sand bed while relaxed; draws the upper fluted valve rims
+ *   partway inward/upward around the ventral hinge during a protective flinch.
+ */
+export function clamPosition(
+  part: WebGPUClamPart,
+  uniforms: WebGPUClamUniforms,
+): Node<'vec3'> {
+  const retract = liveScalar(uniforms.uClamRetract)
+  if (part === 'shell') {
+    return clamShellMotion(positionLocal, retract) as Node<'vec3'>
+  }
+  const breathTime = liveScalar(uniforms.uClamBreathTime)
+  return clamMantleMotion(positionLocal, uv(1), vec2(retract, breathTime)) as Node<'vec3'>
+}
 
 /**
  * Classifies authored `Coral_17_Tridacna_Clam_RightFront.glb` materials cleanly:
@@ -69,6 +260,7 @@ export function shadeWebGPUClam(
   rim: Node<'float'>,
   emission: Node<'vec3'>,
   part: WebGPUClamPart = 'mantle',
+  uniforms?: WebGPUClamUniforms,
 ): { color: Node<'vec3'>; emission: Node<'vec3'> } {
   const sun = smoothstep(-0.22, 0.58, up)
   const p = positionGeometry
@@ -91,6 +283,13 @@ export function shadeWebGPUClam(
     const ridgeBounce = mix(vec3(0.32, 0.29, 0.23), vec3(0.56, 0.52, 0.42), fluteCrest).mul(color)
     return { color, emission: emission.add(ridgeBounce) }
   }
+
+  const retract = uniforms ? liveScalar(uniforms.uClamRetract).clamp(0, 1) : float(0)
+  const breathTime = uniforms ? liveScalar(uniforms.uClamBreathTime).max(0) : float(0)
+  const breathLuster = breathTime.mul(1.3823).sin().mul(0.035)
+    .mul(retract.oneMinus())
+    .mul(smoothstep(0.0, 0.35, breathTime))
+    .add(1.0)
 
   const ruffleEdge = smoothstep(0.28, 0.88, uv(1).x)
   const throatDepth = smoothstep(0.02, 0.36, uv(1).x).mul(0.52).add(0.48)
@@ -126,6 +325,8 @@ export function shadeWebGPUClam(
 
   // Preserve the authored iridescent mantle lip spots while giving the sinuous electric-turquoise
   // and sapphire iridophore filigree clear visibility across both ruffled folds and inner bowl.
+  // As the mantle retracts into the closing valves, deepen shadow inside the shell cavity.
+  const cavityShade = mix(float(1.0), float(0.60), retract.mul(ruffleEdge.mul(0.45).add(0.55)))
   const spotHighlight = smoothstep(0.08, 0.34, srcLuma)
   const bandBlend = mix(float(0.66), float(0.46), spotHighlight)
   const authoredMantle = baseColor.mul(vec3(0.80, 1.02, 1.12))
@@ -133,19 +334,27 @@ export function shadeWebGPUClam(
   const color = mix(authoredMantle, bands.mul(detailCarrier), bandBlend)
     .mul(throatDepth)
     .mul(sun.mul(0.24).add(0.76))
+    .mul(cavityShade)
 
-  node.roughnessNode = float(0.22)
+  node.roughnessNode = mix(float(0.22), float(0.34), retract)
 
   // View-dependent turquoise-violet iridescent grazing flash + luminous spotted mantle lip & inner siphon veins.
+  // Tuck outer lip glow and grazing iridescence cleanly as the ruffled margin pulls behind the shell rims.
   const iridSheen = mix(electricTurquoise, royalViolet, rim.mul(0.82))
     .mul(rim.pow(2.0))
     .mul(throatDepth)
     .mul(sun.mul(0.58).add(0.42))
+    .mul(retract.mul(0.58).oneMinus())
+    .mul(breathLuster)
   const lipGlow = mix(electricTurquoise, goldAquaSpeck, filigree.mul(0.5))
     .mul(ruffleEdge)
     .mul(smoothstep(0.48, 0.86, bandSignal))
     .mul(rim.mul(0.62).add(0.38))
-  const veinGlow = vec3(0.10, 0.50, 0.72).mul(throatVeins.mul(0.12).add(siphonLip.mul(0.10)))
+    .mul(retract.mul(0.85).oneMinus())
+    .mul(breathLuster)
+  const veinGlow = vec3(0.10, 0.50, 0.72)
+    .mul(throatVeins.mul(0.12).add(siphonLip.mul(0.10)))
+    .mul(retract.mul(0.30).oneMinus())
   const nextEmission = emission
     .add(iridSheen.mul(0.44))
     .add(lipGlow.mul(0.28).mul(sun.mul(0.58).add(0.42)))

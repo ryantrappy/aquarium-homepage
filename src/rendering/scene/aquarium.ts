@@ -15,6 +15,13 @@ import type { EatenServiceRecord } from '../../lib/predation-settings'
 import { createPredationController, type PredationCallbacks } from './predation'
 import { createFeedingController, type FeedingCallbacks, type FeedingDropOptions } from './feeding'
 import { createFeedingVisuals } from './feeding-visuals'
+import {
+  TRIDACNA_CLAM_CORAL_ID,
+  createClamReactionController,
+  resolveClamDemoMode,
+  type ClamReactionSnapshot,
+  type ClamWorldTarget,
+} from './clam-reaction'
 import { getGrouperStrikeClip } from './grouper-strike-clip'
 import { FLAGTAIL_GROUPER_ID, getFishById, isInvertebrateSpecies, SNOWFLAKE_MORAY_EEL_ID } from '../../lib/fish'
 import {
@@ -163,7 +170,7 @@ const modelUrls: Record<string, string> = {
   'scarlet-skunk-cleaner-shrimp': new URL('../assets/invertebrates/invertebrate-scarlet-skunk-cleaner-shrimp.glb', import.meta.url).href,
 }
 export type SceneStatus = 'loading' | 'ready' | 'failed'
-export type AquariumController = { update(services: ServiceConfig[], paused: boolean, configurationReady?: boolean): void; activate(id: string): void; serviceAt(x: number, y: number): string | undefined; canActivate(id: string, x?: number, y?: number): boolean; dispose(): void; zoomIn(): boolean; zoomOut(): boolean; zoomToFocalArea(id: FocalAreaId): boolean; resetZoom(): boolean; isZoomed(): boolean; getCameraZoom(): CameraZoomState; focusServiceFish?(id: string): boolean; getFocusedServiceId?(): string | undefined; setPredation?(enabled: boolean, onEatenChange?: (records: readonly EatenServiceRecord[]) => void): void; restockEatenFish?(): void; feedFish?(options?: { clientX?: number; clientY?: number }): boolean; getActiveFoodCount?(): number }
+export type AquariumController = { update(services: ServiceConfig[], paused: boolean, configurationReady?: boolean): void; activate(id: string): void; serviceAt(x: number, y: number): string | undefined; canActivate(id: string, x?: number, y?: number): boolean; dispose(): void; zoomIn(): boolean; zoomOut(): boolean; zoomToFocalArea(id: FocalAreaId): boolean; resetZoom(): boolean; isZoomed(): boolean; getCameraZoom(): CameraZoomState; focusServiceFish?(id: string): boolean; getFocusedServiceId?(): string | undefined; setPredation?(enabled: boolean, onEatenChange?: (records: readonly EatenServiceRecord[]) => void): void; restockEatenFish?(): void; feedFish?(options?: { clientX?: number; clientY?: number }): boolean; getActiveFoodCount?(): number; tapClamAt?(clientX: number, clientY: number): boolean; triggerClamFlinch?(): boolean; getClamReactionState?(): ClamReactionSnapshot | undefined }
 declare global {
   interface Window {
     __AQUARIUM_LOOKDEV__?: LookDevBridge
@@ -1123,6 +1130,16 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const reefMeshes: THREE.Object3D[] = []
   let reefMeshTriangleCount = 0
   const fishMeshes: THREE.Object3D[] = []
+  const clamReaction = createClamReactionController({ sunDirection: optics.sunDirection })
+  const clamDemoMode = gpu && typeof window !== 'undefined'
+    ? resolveClamDemoMode(window.location.search)
+    : undefined
+  if (clamDemoMode) clamReaction.setDemoMode(clamDemoMode)
+  let clamWorldTarget: ClamWorldTarget | undefined
+  const clamMeshes: THREE.Mesh[] = []
+  const clamBoundsBox = new THREE.Box3()
+  const clamBoundsCenter = new THREE.Vector3()
+  const clamBoundsSize = new THREE.Vector3()
   const visibilitySampleWorld = new THREE.Vector3()
   const visibilityRayEnd = new THREE.Vector3()
   // Meshes belonging to no-service ambient schoolmates (sailfin, chromis,
@@ -1303,6 +1320,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (rubbleTalusPlacement) { disposeRubbleTalusMaterials(rubbleTalusPlacement); rubbleTalusPlacement = undefined }
     if (reefFreshAssembly) { reefFreshAssembly.dispose(); reefFreshAssembly = undefined }
     reefs.forEach(reef => { scene.remove(reef) }); reefs.length = 0; hitMeshes.length = 0; reefMeshes.length = 0; fishMeshes.length = 0
+    clamWorldTarget = undefined; clamMeshes.length = 0
     reefControllers = []; habitat.obstacles = []; habitat.anchors = []
     const isReefFresh = activeReefLayout === 'reef-fresh'
     // The portrait layout has a different scale, with no navigable lower opening.
@@ -1352,6 +1370,24 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       gpu?.prepare(assembled.reefGroup)
       scene.add(assembled.reefGroup)
       reefs.push(assembled.reefGroup)
+      const clamMount = assembled.mountedCorals.find(entry => entry.coralAssetId === TRIDACNA_CLAM_CORAL_ID)
+      if (clamMount) {
+        clamMount.root.updateWorldMatrix(true, true)
+        clamBoundsBox.setFromObject(clamMount.root)
+        if (!clamBoundsBox.isEmpty()) {
+          clamBoundsBox.getCenter(clamBoundsCenter)
+          clamBoundsBox.getSize(clamBoundsSize)
+          clamWorldTarget = {
+            x: clamBoundsCenter.x,
+            y: clamBoundsBox.max.y,
+            z: clamBoundsCenter.z,
+            radius: Math.max(0.12, Math.max(clamBoundsSize.x, clamBoundsSize.z) * 0.5),
+          }
+        }
+        clamMount.root.traverse(object => {
+          if (object instanceof THREE.Mesh) clamMeshes.push(object)
+        })
+      }
       applyEnvironmentMapIntensity(assembled.reefGroup, envIntensity.reef, environmentMap?.texture)
       if (assembled.rubbleGroup) {
         gpu?.prepare(assembled.rubbleGroup)
@@ -2522,6 +2558,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         })
       }
       gpu.setFishShadows(shadowCasters)
+      const clamState = clamReaction.step(steps * SIMULATION_STEP_SECONDS, {
+        paused: environmentStopped,
+        reducedMotion: environmentReducedMotion,
+        clamTarget: clamWorldTarget,
+        swimmers: shadowCasters,
+      })
+      gpu.setClamReaction?.(clamState.retract, clamState.breathTime)
       gpu.render(scene, camera, effectiveEnvTime, shaftMode === 'raymarch')
     }
     else gl!.render(scene, camera)
@@ -2951,6 +2994,15 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         settleLookDevReadiness()
         return true
       },
+      triggerClamFlinch() {
+        if (!gpu) return false
+        const triggered = clamReaction.triggerTap({ force: true })
+        if (triggered) {
+          const snap = clamReaction.getSnapshot()
+          gpu.setClamReaction?.(snap.retract, snap.breathTime)
+        }
+        return triggered
+      },
     })
     window.__AQUARIUM_LOOKDEV__ = lookDevBridge
   }
@@ -3303,8 +3355,61 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     getActiveFoodCount() {
       return feeding.getActiveFoodCount()
     },
+    tapClamAt(clientX, clientY) {
+      if (
+        !gpu
+        || disposed
+        || failed
+        || paused
+        || document.hidden
+        || Boolean(reducedMotionQuery?.matches)
+        || !loaded
+        || spawnUnavailable
+        || lookDevConfig
+        || clamMeshes.length === 0
+      ) {
+        return false
+      }
+      if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return false
+      const box = canvas.getBoundingClientRect()
+      const { ndcX, ndcY } = clientPointToStage(box, clientX, clientY, isElementInRotatedStage(canvas), { width, height })
+      ray.setFromCamera(ndcSample.set(ndcX, ndcY), camera)
+      const fishHit = nearestVisibleIntersection(ray.intersectObjects(fishMeshes, false), spriteMasks)
+      const clamHit = ray.intersectObjects(clamMeshes, false)[0]
+      if (!clamHit) return false
+      if (fishHit && fishHit.distance <= clamHit.distance) return false
+      if (isPointOccludedByReefBvh(clamHit.point, clamHit.distance)) return false
+      clamReaction.triggerTap()
+      const snap = clamReaction.getSnapshot()
+      gpu.setClamReaction?.(snap.retract, snap.breathTime)
+      return true
+    },
+    triggerClamFlinch() {
+      if (
+        !gpu
+        || disposed
+        || failed
+        || paused
+        || document.hidden
+        || Boolean(reducedMotionQuery?.matches)
+        || !loaded
+        || spawnUnavailable
+      ) {
+        return false
+      }
+      const triggered = clamReaction.triggerTap()
+      if (triggered) {
+        const snap = clamReaction.getSnapshot()
+        gpu.setClamReaction?.(snap.retract, snap.breathTime)
+      }
+      return triggered
+    },
+    getClamReactionState() {
+      return gpu ? clamReaction.getSnapshot() : undefined
+    },
     dispose() {
       if (disposed) return; disposed = true; abort.abort(); observer.disconnect(); hudObserver?.disconnect(); if (hudRepositionFrame && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(hudRepositionFrame); hudRepositionFrame = 0 }; renderer.setAnimationLoop(null); lazyQueue = []
+      clamMeshes.length = 0; clamWorldTarget = undefined; clamReaction.reset()
       rejectLookDevWaiters(new Error('Aquarium was disposed before look-dev capture readiness.'))
       rockDetailMap?.dispose()
       glassEnclosure.dispose()

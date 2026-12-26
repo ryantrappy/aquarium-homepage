@@ -8,7 +8,7 @@ import type { Window as HappyWindow } from 'happy-dom'
 import { applyFishLinkVisibility } from '../rendering/scene/fish-link-focus'
 
 const mock = vi.hoisted(() => ({
-  update: vi.fn(), activate: vi.fn(), serviceAt: vi.fn<(x: number, y: number) => string | undefined>(), canActivate: vi.fn(() => true), dispose: vi.fn(), focusServiceFish: vi.fn(() => true), resetZoom: vi.fn(() => false), feedFish: vi.fn(() => true),
+  update: vi.fn(), activate: vi.fn(), serviceAt: vi.fn<(x: number, y: number) => string | undefined>(), canActivate: vi.fn(() => true), dispose: vi.fn(), focusServiceFish: vi.fn(() => true), resetZoom: vi.fn(() => false), zoomIn: vi.fn(() => true), zoomOut: vi.fn(() => false), feedFish: vi.fn(() => true), tapClamAt: vi.fn(() => false),
 }))
 const focusHandoff = vi.hoisted(() => ({ get: undefined as (() => HTMLElement | null) | undefined, status: undefined as ((value: string) => void) | undefined }))
 const frameRateHandoff = vi.hoisted(() => ({ onFrameRate: undefined as ((sample: { fps: number; frameTimeMs: number } | null) => void) | undefined }))
@@ -20,7 +20,7 @@ const services: ServiceConfig[] = [
 let container: HTMLDivElement, root: Root, previousChildNavigation: boolean
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  vi.clearAllMocks(); mock.canActivate.mockReturnValue(true); mock.serviceAt.mockReturnValue(undefined); mock.feedFish.mockReturnValue(true)
+  vi.clearAllMocks(); mock.canActivate.mockReturnValue(true); mock.serviceAt.mockReturnValue(undefined); mock.feedFish.mockReturnValue(true); mock.tapClamAt.mockReturnValue(false); mock.zoomIn.mockReturnValue(true)
   // Happy DOM has no layout hit testing; supply the browser's measured stack.
   Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: vi.fn(() => []) })
   const navigation = (window as unknown as HappyWindow).happyDOM.settings.navigation
@@ -695,5 +695,70 @@ describe('interactive fish feeding controls (AQ-154)', () => {
       await act(async () => rotatedRoot.unmount())
       stage.remove()
     }
+  })
+})
+
+describe('low-priority Tridacna clam tap routing (AQ-173)', () => {
+  it('routes lower-tank clicks to tapClamAt only after fish links, inspect cards, HUD buttons, and upper-water feeding', async () => {
+    const scene = container.querySelector<HTMLElement>('.aquarium-scene')!
+    vi.spyOn(scene, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1440, 900))
+
+    // Lower-right tank click forwards to tapClamAt when unzoomed and active.
+    await act(async () => {
+      scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 1120, clientY: 720 }))
+    })
+    expect(mock.tapClamAt).toHaveBeenCalledExactlyOnceWith(1120, 720)
+    expect(mock.feedFish).not.toHaveBeenCalled()
+
+    // Upper-water tap-to-feed takes priority over clam taps.
+    mock.tapClamAt.mockClear()
+    await act(async () => {
+      scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 640, clientY: 90 }))
+    })
+    expect(mock.feedFish).toHaveBeenCalledTimes(1)
+    expect(mock.tapClamAt).not.toHaveBeenCalled()
+
+    // Fish link click takes strict priority over clam taps.
+    mock.serviceAt.mockReturnValue('clown')
+    await act(async () => { pointerClick(anchor('clown')) })
+    expect(mock.activate).toHaveBeenCalledExactlyOnceWith('clown')
+    expect(mock.tapClamAt).not.toHaveBeenCalled()
+
+    // While a fish inspect card is active, clicking the background resets view instead of tapping the clam.
+    await act(async () => {
+      scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 1120, clientY: 720 }))
+    })
+    expect(mock.resetZoom).toHaveBeenCalled()
+    expect(mock.tapClamAt).not.toHaveBeenCalled()
+
+    // While zoomed in without a focused fish, clicking the clam flinches it without resetting zoom;
+    // clicking open water resets zoom as usual.
+    mock.resetZoom.mockClear()
+    const zoomInBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Zoom in"]')!
+    await act(async () => { zoomInBtn.click() })
+    expect(mock.tapClamAt).not.toHaveBeenCalled()
+
+    mock.tapClamAt.mockReturnValueOnce(true)
+    await act(async () => {
+      scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 1120, clientY: 720 }))
+    })
+    expect(mock.tapClamAt).toHaveBeenCalledExactlyOnceWith(1120, 720)
+    expect(mock.resetZoom).not.toHaveBeenCalled()
+
+    mock.tapClamAt.mockReturnValueOnce(false)
+    await act(async () => {
+      scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 400, clientY: 500 }))
+    })
+    expect(mock.resetZoom).toHaveBeenCalledTimes(1)
+
+    // Paused state never invokes tapClamAt.
+    mock.tapClamAt.mockClear()
+    await act(async () => {
+      root.render(<AquariumScene services={services} paused />)
+    })
+    await act(async () => {
+      scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 1120, clientY: 720 }))
+    })
+    expect(mock.tapClamAt).not.toHaveBeenCalled()
   })
 })
