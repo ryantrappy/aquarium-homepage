@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { authorizePrivateAccess } from '../../../server/auth'
 import { createDiskCapacityStore } from '../../../server/disk-capacity'
 
 function configuredStore() {
@@ -17,6 +18,8 @@ const store = configuredStore()
 export function diskCapacityHandlers(source = store) {
   return {
     async GET({ request }: { request: Request }) {
+      const authError = authorizePrivateAccess(request, 'Disk capacity telemetry')
+      if (authError) return authError
       const scope = new URL(request.url).searchParams.get('scope') ?? 'all'
       const reading = await source.read(scope)
       const result = reading.status === 'unavailable' ? reading : {

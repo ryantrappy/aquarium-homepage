@@ -283,20 +283,20 @@ export function ServiceManager({
         </header>
         <p className="manager-intro">
           {isDemoMode
-            ? 'Explore the reef aquarium with popular public links. Sign in to see your internal services, CPU temperature, and circulation pump.'
+            ? 'Explore the reef with public links and choose which fish to display.'
             : 'Choose a fish for every shortcut. Your list is shared across your devices.'}
         </p>
         {authStatus.readOnly && (
           <div className="auth-panel auth-panel-readonly" role="status">
             <strong>Public demo view</strong>
-            <span>Internal links, CPU temperature, and circulation pump telemetry are hidden unless signed in. Demo fish and display preferences below apply only to this browser.</span>
+            <span>Internal links and equipment readings are hidden. Demo fish and display preferences apply only to this browser.</span>
           </div>
         )}
         {authStatus.authEnabled && !authStatus.authenticated && (
           <div className="auth-panel auth-panel-signed-in" role="status">
             <div className="auth-panel-copy">
               <strong>Demo mode · Sign in for private reef</strong>
-              <span>Visitors see popular demo links only. Sign in through Authelia to view internal links, CPU temperature, circulation pump, and edit services.</span>
+              <span>Sign in through Authelia to manage services and see CPU temperature, disk capacity and network traffic.</span>
             </div>
             <a className="save-button auth-link-button" href={authStatus.loginUrl || '/login'}>Sign in</a>
           </div>

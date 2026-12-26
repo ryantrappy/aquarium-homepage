@@ -203,7 +203,7 @@ function ReefHome() {
     window.requestAnimationFrame(() => managerTrigger.current?.focus())
   }
 
-  const reservoir = useDiskReservoir()
+  const reservoir = useDiskReservoir({ enabled: canAccessPrivate })
   const pump = useNetworkPump({ enabled: canAccessPrivate })
   const motionStopped = paused || reducedBySystem
 
@@ -289,7 +289,7 @@ function ReefHome() {
           feedSignal={feedSignal}
           onFeedDropped={handleFeedDropped}
         />
-        <DiskReservoir reservoir={reservoir} />
+        {canAccessPrivate && <DiskReservoir reservoir={reservoir} />}
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{feedAnnouncement}</div>
         <div className="aquarium-controls" role="group" aria-label="Aquarium controls">
           <button ref={servicesTrigger} className="scene-control services-control" type="button" onClick={openServices} aria-haspopup="dialog" aria-expanded={servicesOpen} title={demoMode ? 'Open demo shortcuts' : 'Open service shortcuts'}><ServicesIcon /><span>Services</span></button>

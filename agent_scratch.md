@@ -770,3 +770,9 @@ AQ-164 actioned. The WebGPU powerhead sits on the right pane. Hover or tap for n
 Root reviewed the retained entries. Earlier milestones are actioned. Local verification, both project sizes, WebGPU priority and asset preservation remain current policy. The rear placement and integrated display supersede the AQ-164 side mount and inspection card. The independent clownfish review remains pending.
 
 AQ-165 actioned. The smaller rear powerhead retains lateral discharge. The motor casing now holds both traffic readings and inspection brightens the display. Root verified both project sizes, the WebGL fallback, the production build, typecheck and all 1,435 tests. No deployment.
+
+### 2026-12-26 — Website and model audit
+
+Root startup review of all retained entries through AQ-165. Recorded deliveries are actioned. Earlier branch, sequencing and laptop-only instructions are superseded. Local verification at the two project sizes, WebGPU priority, WebGL compatibility, preservation of source assets and user-managed deployment are current policy. The separate PR 112 clownfish review and the two flagged study models are pending. DRAFT-1 remains unpromoted.
+
+AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root verified access, switching sources and hiding the reservoir in isolated production builds. No deployment.
