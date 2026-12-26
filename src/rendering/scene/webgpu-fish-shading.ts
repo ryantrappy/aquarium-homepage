@@ -1,9 +1,27 @@
-import type { MeshStandardNodeMaterial, Node } from 'three/webgpu'
+import { MeshPhysicalNodeMaterial, type MeshStandardNodeMaterial, type Node } from 'three/webgpu'
 import {
-  float, materialRoughness, mix, smoothstep, vec3,
+  float, materialRoughness, mix, normalMap, smoothstep, texture, vec2, vec3,
 } from 'three/tsl'
 import type { SurfaceInputs } from './surface-inputs'
 import { applyWebGPUFishFinOptics } from './webgpu-fish-fins'
+
+// These atlases pack a glossy cornea and a satin flank into the same mesh.
+// Their embossed scales have much steeper normals than the studio models.
+// Keep the texture UVs and handedness. Values are fractions of the original relief.
+const scaleRelief: Readonly<Record<string, number>> = {
+  'blue-green-chromis': .24,
+  'mandarin-dragonet': .35,
+  'mccoskers-flasher-wrasse': .24,
+  'lyretail-anthias': .24,
+  'flame-angelfish': .20,
+  'six-line-wrasse': .24,
+  'copperband-butterflyfish': .22,
+  firefish: .35,
+  'yellow-watchman-goby': .35,
+  'tailspot-blenny': .35,
+  'desjardins-sailfin-tang': .22,
+  'ocellaris-clownfish': .35,
+}
 
 /** Target wet-mucus flank roughness range replacing the legacy 0.54 matte chalk floor. */
 export const WEBGPU_FISH_EYE_ROUGHNESS_RANGE = Object.freeze([0.04, 0.14] as const)
@@ -11,7 +29,7 @@ export const WEBGPU_FISH_SKIN_ROUGHNESS_RANGE = Object.freeze([0.24, 0.38] as co
 export const WEBGPU_FISH_FIN_ROUGHNESS_RANGE = Object.freeze([0.18, 0.34] as const)
 
 /**
- * Pure TypeScript mirror of the wet-mucus fish skin roughness response.
+ * Pure TypeScript mirror of the default roughness response for fish without calibrated maps.
  * Clamps glassy eyes into `[0.04, 0.14]` (matching `shadeWebGPUFish`), drops
  * chalky 0.54 clamping on scaled flanks into `[0.24, 0.38]`, and gives fins
  * sleek `[0.18, 0.34]` sheen.
@@ -40,7 +58,7 @@ export function evaluateWebGPUFishRoughness(
 
 /**
  * Upgrades fish surface shading exclusively on WebGPU (`AQ-70.8.4` / `AQ-72`):
- * - Replaces the chalky `0.54` roughness floor with wet mucus over scales (`0.24–0.38`).
+ * - Preserves calibrated roughness maps and otherwise uses the default wet flank response.
  * - Applies species-authentic translucent rayed pectoral, dorsal, anal, and caudal fin
  *   optics plus restrained view-angle guanine iridescence (`webgpu-fish-fins.ts`).
  * - Leaves dorsal water caustics to the shared wave-coupled caustic field (`webgpu-caustics.ts`).
@@ -58,6 +76,7 @@ export function shadeWebGPUFish(
   const isEye = Boolean(node.defines?.FISH_EYE)
   const isFin = Boolean(node.defines?.FISH_FIN)
   const skin = isEye ? float(0) : smoothstep(0.09, 0.23, materialRoughness)
+  const relief = speciesId && Object.hasOwn(scaleRelief, speciesId) ? scaleRelief[speciesId] : undefined
 
   if (isEye) {
     node.roughnessNode = materialRoughness.clamp(
@@ -68,6 +87,20 @@ export function shadeWebGPUFish(
     node.roughnessNode = materialRoughness
       .mul(0.55)
       .clamp(WEBGPU_FISH_FIN_ROUGHNESS_RANGE[0], WEBGPU_FISH_FIN_ROUGHNESS_RANGE[1])
+  } else if (relief && node.roughnessMap) {
+    node.roughnessNode = materialRoughness
+    if (node instanceof MeshPhysicalNodeMaterial) {
+      node.specularIntensityNode = mix(float(1), float(.65), skin).mul(node.specularIntensity)
+    }
+    if (node.normalMap) {
+      // Three shares the material vectors during conversion. Keep the source
+      // scales intact so a second conversion cannot attenuate them again.
+      const scale = vec2(node.normalScale).mul(mix(float(1), float(relief), skin))
+      node.normalNode = normalMap(texture(node.normalMap), scale)
+      if (node instanceof MeshPhysicalNodeMaterial && node.clearcoatNormalMap === node.normalMap) {
+        node.clearcoatNormalNode = node.normalNode
+      }
+    }
   } else {
     const wetFlank = materialRoughness
       .mul(0.56)
