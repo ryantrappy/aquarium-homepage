@@ -126,8 +126,8 @@ export function ServiceManager({
   useEffect(() => {
     const dialog = dialogRef.current
     if (dialog && !dialog.open) dialog.showModal()
-    if (nameInput.current) nameInput.current.focus()
-    else closeButtonRef.current?.focus()
+    // Focusing the form here scrolls past the service list and opens the phone keyboard.
+    closeButtonRef.current?.focus({ preventScroll: true })
     return () => { if (dialog?.open) dialog.close() }
   }, [])
 

@@ -782,3 +782,5 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-26 — AQ-167 actioned. Root verified both fin edges through 48 phases in three steering states on all ten corrected clips and the ray origins and spans on 15 swimmers. Browser checks passed at both project sizes on both renderers. No source models changed or deployed.
 
 2026-12-26 — AQ-183 actioned. Root reviewed the twelve mapped materials and five unchanged studio profiles in WebGPU at two angles. The production demo passed at both project sizes. No source asset changes or deployment.
+
+2026-12-26 — AQ-184 actioned. Root verified Settings focus, scrolling, editing, demo controls and both keyboard inspection keys on phone and laptop. Private and demo checks used isolated fixtures. No deployment.

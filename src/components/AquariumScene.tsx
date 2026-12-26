@@ -110,7 +110,7 @@ export function AquariumScene({
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented) return
-      if (document.querySelector('dialog[open]')) return
+      if (document.querySelector('dialog[open], .demo-stocking-popover')) return
       if (event.key === 'Escape') {
         resetPanoramaView()
         return
@@ -363,7 +363,21 @@ export function AquariumScene({
           const species = getFishById(service.fishId)
           if (!species) return null
           const linked = hasServiceUrl(service)
-          return <a key={service.id} data-service-id={service.id} className={`aquarium-fish-link${linked ? '' : ' is-unlinked'}`} href={linked ? service.url : undefined} target={linked ? '_blank' : undefined} rel={linked ? 'noreferrer' : undefined} aria-label={linked ? `Open ${service.name} in a new tab` : `Inspect ${service.name} (${species.commonName}, no link)`} title={linked ? `${service.name} · ${species.commonName}` : `${service.name} · ${species.commonName} · no link`} onClick={event => activate(event, service)} onAuxClick={event => { if (event.button === 1) activate(event, service) }} onContextMenu={event => { nativeTarget(event, service) }}>
+          return <a key={service.id} data-service-id={service.id}
+            role={linked ? undefined : 'button'}
+            onKeyDown={event => {
+              if (event.key !== 'Enter' && event.key !== ' ') return
+              // A context menu on an overlapping fish may have borrowed its URL.
+              // Restore the focused fish before the browser decides how to activate it.
+              setNativeFishLink(event.currentTarget, service)
+              if (linked) return
+              event.preventDefault()
+              if (event.key === 'Enter' && !event.repeat) event.currentTarget.click()
+            }}
+            onKeyUp={event => {
+              if (!linked && event.key === ' ') event.currentTarget.click()
+            }}
+            className={`aquarium-fish-link${linked ? '' : ' is-unlinked'}`} href={linked ? service.url : undefined} target={linked ? '_blank' : undefined} rel={linked ? 'noreferrer' : undefined} aria-label={linked ? `Open ${service.name} in a new tab` : `Inspect ${service.name} (${species.commonName}, no link)`} title={linked ? `${service.name} · ${species.commonName}` : `${service.name} · ${species.commonName} · no link`} onClick={event => activate(event, service)} onAuxClick={event => { if (event.button === 1) activate(event, service) }} onContextMenu={event => { nativeTarget(event, service) }}>
             <FishFigure fish={species} />
             <span className="fish-name"><i className={`fish-status-dot${linked ? '' : ' is-unlinked'}`} aria-hidden="true" /><span>{service.name}</span>{!linked && <small className="no-link-badge">no link</small>}{service.isExample && <small>example</small>}</span>
             <span className="fish-link-tooltip" aria-hidden="true">{service.name}</span>

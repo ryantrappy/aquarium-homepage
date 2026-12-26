@@ -120,10 +120,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .dock-footnote { margin: 17px 2px 0; color: #759d99; font-size: 11px; }
 .dock-footnote span { color: #b3d4c4; }
 
-.service-manager-dialog { position: fixed; inset: 0; width: min(620px, calc(100vw - 28px)); max-width: none; max-height: min(880px, calc(100dvh - 28px)); margin: auto; padding: 0; overflow: auto; border: 1px solid rgba(191,229,207,.21); border-radius: 14px; color: #edf8ef; background: #0b282e; box-shadow: 0 28px 100px rgba(0,0,0,.48); }
+.service-manager-dialog { position: fixed; inset: 0; width: min(620px, calc(100vw - 28px)); max-width: none; max-height: min(880px, calc(100dvh - 28px)); scroll-padding-top: 92px; margin: auto; padding: 0; overflow: auto; border: 1px solid rgba(191,229,207,.21); border-radius: 14px; color: #edf8ef; background: #0b282e; box-shadow: 0 28px 100px rgba(0,0,0,.48); }
 .service-manager-dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: rgba(3, 15, 19, .75); backdrop-filter: blur(7px); }
-.service-manager { padding: 29px 32px 24px; }
-.manager-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.service-manager { --manager-gutter: 32px; padding: 0 var(--manager-gutter) 24px; }
+.manager-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-inline: calc(-1 * var(--manager-gutter));
+  padding: 18px var(--manager-gutter) 12px;
+  border-bottom: 1px solid var(--line);
+  background: #0b282e;
+}
 .manager-kicker { margin: 0 0 7px; color: var(--coral); font-size: 11px; }
 .manager-header h2 { margin: 0; font-family: var(--font-ui); font-size: 28px; line-height: 1.1; letter-spacing: -.04em; text-wrap: balance; }
 .icon-button { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; color: #c4ddd2; background: transparent; cursor: pointer; }
@@ -1157,7 +1169,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .service-link { min-height: 52px; gap: 11px; padding: 6px 6px 6px 2px; }
   .dock-fish { width: 42px; height: 36px; }
   .dock-footnote { margin-top: 10px; font-size: 10px; }
-  .service-manager { padding: 14px 18px 14px; }
+  .service-manager-dialog { scroll-padding-top: 66px; }
+  .service-manager { --manager-gutter: 18px; padding-bottom: 14px; }
+  .manager-header { padding-block: 10px 8px; }
   .manager-kicker { margin-bottom: 3px; font-size: 10px; }
   .manager-header h2 { font-size: 20px; }
   .manager-intro { margin: 8px 0 12px; font-size: 11.5px; line-height: 1.4; }

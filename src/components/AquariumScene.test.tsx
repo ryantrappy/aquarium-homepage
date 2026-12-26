@@ -43,6 +43,52 @@ function pointerClick(target: Element, button = 0) {
   target.dispatchEvent(event); return event
 }
 describe('native fish links with geometry picking', () => {
+  it.each(['Enter', ' '])('inspects a display-only fish with %j and leaves native links alone', async key => {
+    const display = { ...services[0], url: '' }
+    await act(async () => { root.render(<AquariumScene services={[display, services[1]]} paused />) })
+    const fish = anchor('clown')
+    expect(fish.getAttribute('role')).toBe('button')
+    const press = async (target: HTMLElement) => {
+      const down = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      await act(async () => {
+        target.focus()
+        target.dispatchEvent(down)
+        target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, repeat: true }))
+        target.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }))
+      })
+      return down.defaultPrevented
+    }
+    // A prior overlapping context menu can leave a borrowed destination on this element.
+    fish.href = services[1].url
+    expect(await press(fish)).toBe(true)
+    expect(fish.hasAttribute('href')).toBe(false)
+    expect(mock.focusServiceFish).toHaveBeenCalledExactlyOnceWith('clown')
+    expect(container.querySelector('.fish-inspect-card')).not.toBeNull()
+    mock.canActivate.mockReturnValue(false)
+    await press(fish)
+    expect(mock.activate).toHaveBeenCalledTimes(1)
+    const link = anchor('tang')
+    expect(link.hasAttribute('role')).toBe(false)
+    expect(await press(link)).toBe(false)
+    expect(mock.activate).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves Escape and feed shortcuts to the open demo controls', async () => {
+    const panel = document.createElement('section')
+    panel.className = 'demo-stocking-popover'
+    panel.setAttribute('role', 'dialog')
+    document.body.append(panel)
+    try {
+      await act(async () => {
+        for (const key of ['f', 'Escape']) panel.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+      })
+      expect(mock.resetZoom).not.toHaveBeenCalled()
+      expect(mock.feedFish).not.toHaveBeenCalled()
+    } finally {
+      panel.remove()
+    }
+  })
+
   it('resolves the current real Services control for a renderer focus handoff', async () => {
     const getFallback = focusHandoff.get!
     expect(getFallback()).toBeNull()

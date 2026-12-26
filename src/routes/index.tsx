@@ -107,6 +107,7 @@ function ReefHome() {
   const managerTrigger = useRef<HTMLElement | null>(null)
   const demoTrigger = useRef<HTMLButtonElement | null>(null)
   const demoPopover = useRef<HTMLElement | null>(null)
+  const demoClose = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -122,23 +123,26 @@ function ReefHome() {
 
   useEffect(() => {
     if (!demoPopoverOpen) return
+    demoClose.current?.focus({ preventScroll: true })
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
       event.preventDefault()
       setDemoPopoverOpen(false)
       window.requestAnimationFrame(() => demoTrigger.current?.focus())
     }
-    function onPointerDown(event: PointerEvent) {
+    function dismissOutside(event: PointerEvent | FocusEvent) {
       const target = event.target as Node | null
       if (!target) return
       if (demoPopover.current?.contains(target) || demoTrigger.current?.contains(target)) return
       setDemoPopoverOpen(false)
     }
     window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('pointerdown', dismissOutside)
+    window.addEventListener('focusin', dismissOutside)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('pointerdown', dismissOutside)
+      window.removeEventListener('focusin', dismissOutside)
     }
   }, [demoPopoverOpen])
 
@@ -328,6 +332,7 @@ function ReefHome() {
               </div>
               <button
                 type="button"
+                ref={demoClose}
                 className="icon-button close-button demo-popover-close"
                 onClick={() => {
                   setDemoPopoverOpen(false)
