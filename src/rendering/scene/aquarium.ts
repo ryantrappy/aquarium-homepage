@@ -2999,7 +2999,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const url = webglFallbackFor(id)?.url ?? modelUrls[id]
       const model = await loader.loadAsync(url)
       if (disposed || failed) { disposeTree(model.scene, environmentMap?.texture); finishLookDevAsset(lookDevKey); return undefined }
-      gpu?.prepareFish(id, model.scene)
+      gpu?.prepareFish(id, model.scene, model.animations[0])
       loadedAssets.add(model)
       finishLookDevAsset(lookDevKey)
       return model

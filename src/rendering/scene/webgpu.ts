@@ -2,7 +2,7 @@ import { WATER_RADIANCE_CUBE_SIZE } from './water-radiance-probe'
 import {
   CubeCamera, CubeRenderTarget, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
   PlaneGeometry, PMREMGenerator, Vector4, WebGPURenderer,
-  type BufferGeometry, type Object3D, type PerspectiveCamera, type PointsMaterial, type Scene,
+  type AnimationClip, type BufferGeometry, type Object3D, type PerspectiveCamera, type PointsMaterial, type Scene,
 } from 'three/webgpu'
 import { createWebGPUParticleMaterial } from './webgpu-particles'
 import { buildAquariumEnvironmentScene, disposeEnvironmentScene } from './environment-map'
@@ -20,7 +20,7 @@ import { createSurfaceLibrary } from './webgpu-surfaces'
 import { prepareWebGPUClam } from './webgpu-clam'
 import { prepareWebGPUTerraceCoral } from './webgpu-terrace'
 import { registerWebGPUFishSpecies, tagWebGPUFishSpecies } from './webgpu-species-polish'
-import { registerWebGPUFishFins, tagWebGPUFishFins } from './webgpu-fish-fins'
+import { preparePectoralSweep, registerWebGPUFishFins, tagWebGPUFishFins } from './webgpu-fish-fins'
 import {
   WEBGPU_FISH_SHADOW_SLOTS,
   enhanceWebGPUSandScatter,
@@ -86,7 +86,8 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
         else fishShadowSlots[i].set(0, 0, 0, 0)
       }
     },
-    prepareFish(id: string, model: Object3D) {
+    prepareFish(id: string, model: Object3D, clip?: AnimationClip) {
+      preparePectoralSweep(id, model, clip)
       if (id === 'blue-tang') prepareBlueTang(model)
       if (id === 'yellow-tang') prepareYellowTang(model)
       tagWebGPUFishSpecies(id, model)
