@@ -21,6 +21,7 @@ import { stepSwimmingSchool } from './motion'
 import { projectFishBodyBounds } from './fish-link-projection'
 import * as labelLayout from './fish-label-layout'
 import * as glassEnclosure from './glass-enclosure'
+import { diskReservoirDisplay } from '../../lib/disk-reservoir'
 import type { FishExtensionConfig, FishExtensionSnapshot } from '../../simulation/fish-extensions'
 
 const state = vi.hoisted(() => ({
@@ -2425,5 +2426,109 @@ describe('camera zoom (AQ-62)', () => {
     const blob = await controller.captureSnapshot!()
     expect(blob).toBe(expectedBlob)
     expect(order).toEqual(['webgpu-render', 'toBlob:image/png'])
+  })
+
+  it('mounts, inspects, avoids captions, and disposes the 3D disk reservoir on WebGPU only (AQ-177)', async () => {
+    const reservoirDisplay = diskReservoirDisplay({
+      enabled: true,
+      scope: 'media',
+      sources: [{ id: 'media', label: 'Media pool' }],
+      reading: {
+        scopeId: 'media',
+        status: 'fresh',
+        totalBytes: String(4n * 1024n ** 4n),
+        availableBytes: String(2n * 1024n ** 4n),
+        availablePercent: 50,
+        observedAt: '2026-12-26T16:00:00.000Z',
+      },
+    })!
+
+    // WebGL ignores setDiskReservoir so the 2D overlay owns fallback rendering.
+    await start([service('webgl-fish')])
+    controller.setDiskReservoir?.(reservoirDisplay)
+    expect(state.renderer!.scene!.getObjectByName('DiskReservoir')).toBeUndefined()
+    controller.dispose()
+    status.mockClear()
+    state.forceLabelExposure = true
+
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      canvas: { width: 512, height: 232 },
+      fillRect: vi.fn(),
+      strokeRect: vi.fn(),
+      fillText: vi.fn(),
+      measureText: (text: string) => ({ width: text.length * 24 }),
+    } as unknown as CanvasRenderingContext2D)
+
+    const renderer = Object.assign(new THREE.WebGLRenderer({}), { getMaxAnisotropy: () => 1 })
+    const gpu = {
+      renderer,
+      environment: () => undefined,
+      prepare: vi.fn(),
+      prepareFish: vi.fn(),
+      bindPectorals: vi.fn(),
+      capture: vi.fn(),
+      particles: vi.fn(() => new THREE.Object3D()),
+      getBufferSizes: vi.fn(),
+      setFishShadows: vi.fn(),
+      dispose: vi.fn(),
+      render: vi.fn((scene: THREE.Scene, camera: THREE.Camera) => renderer.render(scene, camera)),
+    } as unknown as ReefWebGPU
+
+    const services = [service('gpu-fish')]
+    anchors(services)
+    const layoutSpy = vi.spyOn(labelLayout, 'resolveLabelDeconflicts')
+    controller = createAquarium(host.querySelector('canvas')!, overlay, services, false, status, () => null, undefined, undefined, true, gpu)
+    await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith('ready'))
+
+    controller.setDiskReservoir?.(reservoirDisplay)
+    const reservoirGroup = state.renderer!.scene!.getObjectByName('DiskReservoir')!
+    expect(reservoirGroup).toBeDefined()
+    expect(reservoirGroup.visible).toBe(true)
+
+    const screen = reservoirGroup.getObjectByName('ReservoirDisplay') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+    const restBrightness = screen.material.color.r
+
+    // Register projected 3D reservoir bounds as a caption HUD obstacle.
+    state.renderer!.loop?.(0)
+    state.renderer!.loop?.(300)
+    const extraBodies = layoutSpy.mock.calls.at(-1)?.[2] ?? []
+    expect(extraBodies.some(entry => entry.id === `${labelLayout.HUD_OBSTACLE_ID_PREFIX}reservoir`)).toBe(true)
+
+    // Hover and click over the reservoir brighten its readout without blocking fish links.
+    const canvas = host.querySelector('canvas')!
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, width: 1440, height: 900, right: 1440, bottom: 900, x: 0, y: 0, toJSON() { return {} },
+    })
+    const body = reservoirGroup.getObjectByName('ReservoirHousing')!
+    const center = new THREE.Box3().setFromObject(body).getCenter(new THREE.Vector3())
+    const zoom = controller.getCameraZoom()
+    const cam = new THREE.PerspectiveCamera(OVERVIEW_CAMERA_FOV_DEGREES, 1440 / 900, 0.1, 60)
+    cam.position.set(zoom.targetX, zoom.targetY, zoom.targetZ + zoom.distance)
+    cam.lookAt(zoom.targetX, zoom.targetY, zoom.targetZ)
+    cam.updateMatrixWorld(true)
+    const projected = center.clone().project(cam)
+    const clientX = (projected.x * 0.5 + 0.5) * 1440
+    const clientY = (1 - (projected.y * 0.5 + 0.5)) * 900
+
+    host.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, pointerType: 'mouse', clientX, clientY }))
+    expect(screen.material.color.r).toBeGreaterThan(restBrightness)
+
+    // Clicking a fish anchor never gets intercepted by the reservoir.
+    const fishAnchor = overlay.querySelector<HTMLAnchorElement>('a[data-service-id="gpu-fish"]')!
+    const fishClick = new MouseEvent('click', { bubbles: true, cancelable: true, clientX, clientY })
+    fishAnchor.dispatchEvent(fishClick)
+    expect(fishClick.defaultPrevented).toBe(false)
+    expect(screen.material.color.r).toBeCloseTo(restBrightness)
+
+    // Direct tap on the reservoir brightens it and prevents background feeding/zoom-reset click.
+    const tapEvent = new MouseEvent('click', { bubbles: true, cancelable: true, clientX, clientY })
+    host.dispatchEvent(tapEvent)
+    expect(tapEvent.defaultPrevented).toBe(true)
+    expect(screen.material.color.r).toBeGreaterThan(restBrightness)
+
+    // Clearing hides it cleanly.
+    controller.setDiskReservoir?.(undefined)
+    expect(reservoirGroup.visible).toBe(false)
+    expect(screen.material.color.r).toBeCloseTo(restBrightness)
   })
 })

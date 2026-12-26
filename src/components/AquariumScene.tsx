@@ -18,6 +18,8 @@ import {
 import { clientPointToStage, isElementInRotatedStage } from '../lib/viewport-orientation'
 import { NetworkPump, type NetworkPumpState } from './NetworkPump'
 import { networkPumpDisplay } from '../lib/network-pump'
+import { DiskReservoir, type DiskReservoirState } from './DiskReservoir'
+import { diskReservoirDisplay } from '../lib/disk-reservoir'
 import { AquariumThermometer } from './AquariumThermometer'
 import { DEFAULT_LIGHTING_MODE, type LightingMode } from '../lib/lighting-settings'
 import {
@@ -43,6 +45,7 @@ type AquariumSceneProps = {
   thermometerSensorId?: string
   thermometerReading?: CpuTemperatureReading
   networkPump?: NetworkPumpState
+  diskReservoir?: DiskReservoirState
   predationEnabled?: boolean
   eatenServices?: readonly EatenServiceRecord[]
   onEatenServicesChange?: (records: readonly EatenServiceRecord[]) => void
@@ -107,6 +110,7 @@ export function AquariumScene({
   thermometerSensorId = DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
   thermometerReading,
   networkPump,
+  diskReservoir,
   predationEnabled = false,
   eatenServices = [],
   onEatenServicesChange,
@@ -293,6 +297,9 @@ export function AquariumScene({
   useEffect(() => {
     if (renderer === 'webgpu' && status === 'ready') controller.current?.setNetworkPump?.(networkPump && networkPumpDisplay(networkPump, paused))
   }, [renderer, status, networkPump, paused])
+  useEffect(() => {
+    if (renderer === 'webgpu' && status === 'ready') controller.current?.setDiskReservoir?.(diskReservoir && diskReservoirDisplay(diskReservoir))
+  }, [renderer, status, diskReservoir])
   useEffect(() => {
     controller.current?.update(services, paused, configurationReady)
     if (focusedServiceId && !services.some(service => service.id === focusedServiceId)) {
@@ -780,6 +787,7 @@ export function AquariumScene({
       </div>
       {mounted && fpsCounterEnabled && <div ref={fpsBadgeRef} className="fps-counter-badge" aria-hidden="true">—</div>}
       {networkPump && <NetworkPump pump={networkPump} paused={paused} inScene={renderer !== 'webgl'} zenHidden={zenMode} />}
+      {diskReservoir && <DiskReservoir reservoir={diskReservoir} inScene={renderer === 'webgpu' && status === 'ready'} zenHidden={zenMode} />}
       {mounted && thermometerPlacement !== 'hidden' && (
         <AquariumThermometer
           placement={thermometerPlacement}

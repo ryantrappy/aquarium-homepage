@@ -1,8 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { reportAccessDenied } from '../lib/auth'
-import { diskTelemetry, formatDiskBytes, type ReservoirTelemetry } from '../lib/disk-reservoir'
-
-const storageKey = 'aquarium.disk-reservoir-scope'
+import {
+  DISK_RESERVOIR_ALL,
+  DISK_RESERVOIR_HIDDEN,
+  DISK_RESERVOIR_STORAGE_KEY,
+  diskReservoirDisplay,
+  diskTelemetry,
+  type ReservoirTelemetry,
+} from '../lib/disk-reservoir'
 
 export function useDiskReservoir({ enabled }: { enabled: boolean }) {
   const [scope, setScope] = useState<string>()
@@ -15,11 +20,11 @@ export function useDiskReservoir({ enabled }: { enabled: boolean }) {
       setReading(undefined)
       return
     }
-    try { setScope(localStorage.getItem(storageKey) || 'all') } catch { setScope('all') }
+    try { setScope(localStorage.getItem(DISK_RESERVOIR_STORAGE_KEY) || DISK_RESERVOIR_ALL) } catch { setScope(DISK_RESERVOIR_ALL) }
   }, [enabled])
 
   useEffect(() => {
-    if (!enabled || !scope || scope === ':hidden') return
+    if (!enabled || !scope || scope === DISK_RESERVOIR_HIDDEN) return
     let active = true
     let request: AbortController | undefined
     function unavailable(message: string) {
@@ -65,49 +70,72 @@ export function useDiskReservoir({ enabled }: { enabled: boolean }) {
     }
   }, [enabled, scope])
 
-  function select(value: string) {
+  const select = useCallback((value: string) => {
     setReading(undefined)
     setScope(value)
-    try { localStorage.setItem(storageKey, value) } catch { /* Device storage is optional. */ }
-  }
-  if (!enabled) return { scope: ':hidden', sources: [], reading: undefined, select }
-  return { scope: scope ?? 'all', sources, reading: reading?.scopeId === scope ? reading : undefined, select }
+    try { localStorage.setItem(DISK_RESERVOIR_STORAGE_KEY, value) } catch { /* Device storage is optional. */ }
+  }, [])
+
+  const effectiveScope = enabled ? (scope ?? DISK_RESERVOIR_ALL) : DISK_RESERVOIR_HIDDEN
+  const scopedReading = enabled && reading?.scopeId === scope ? reading : undefined
+  const activeSources = useMemo(() => (enabled ? sources : []), [enabled, sources])
+
+  return useMemo(() => ({
+    enabled,
+    scope: effectiveScope,
+    sources: activeSources,
+    reading: scopedReading,
+    select,
+  }), [enabled, effectiveScope, activeSources, scopedReading, select])
 }
 
-type ReservoirState = ReturnType<typeof useDiskReservoir>
+export type DiskReservoirState = Omit<ReturnType<typeof useDiskReservoir>, 'enabled'> & {
+  enabled?: boolean
+}
 
-export function DiskReservoirSettings({ reservoir }: { reservoir: ReservoirState }) {
+export function DiskReservoirSettings({ reservoir }: { reservoir: DiskReservoirState }) {
   const { scope, sources, select, reading } = reservoir
   return <section className="thermometer-settings">
     <h3>Top-off reservoir</h3>
     <div className="thermometer-sensor-field">
       <label htmlFor="reservoir-scope">Disk capacity source</label>
       <select id="reservoir-scope" value={scope} onChange={event => select(event.target.value)}>
-        <option value="all">All configured disks</option>
-        {scope !== 'all' && scope !== ':hidden' && !sources.some(source => source.id === scope) &&
+        <option value={DISK_RESERVOIR_ALL}>All configured disks</option>
+        {scope !== DISK_RESERVOIR_ALL && scope !== DISK_RESERVOIR_HIDDEN && !sources.some(source => source.id === scope) &&
           <option value={scope}>{scope} (unavailable)</option>}
         {sources.map(source => <option key={source.id} value={source.id}>{source.label}</option>)}
-        <option value=":hidden">Hidden</option>
+        <option value={DISK_RESERVOIR_HIDDEN}>Hidden</option>
       </select>
     </div>
     {reading?.message && <p className="thermometer-status-summary">{reading.message}</p>}
   </section>
 }
 
-export function DiskReservoir({ reservoir, zenHidden = false }: { reservoir: ReservoirState; zenHidden?: boolean }) {
-  const { scope, sources, reading } = reservoir
-  if (scope === ':hidden' || (!sources.length && scope === 'all')) return null
-  const measured = reading && reading.status !== 'unavailable' ? reading : undefined
-  const label = scope === 'all' ? 'All configured disks' : sources.find(source => source.id === scope)?.label ?? scope
-  const status = reading?.status ?? 'unavailable'
-  return <section className="disk-reservoir" aria-label="Disk capacity top-off reservoir" data-status={status} inert={zenHidden || undefined}>
-    <div className="reservoir-chamber" aria-hidden="true">
+export function DiskReservoir({
+  reservoir,
+  inScene = false,
+  zenHidden = false,
+}: {
+  reservoir: DiskReservoirState
+  inScene?: boolean
+  zenHidden?: boolean
+}) {
+  const display = diskReservoirDisplay(reservoir)
+  if (!display) return null
+  const { label, measured, status, statusBadge, percentText, bytesText } = display
+  return <section
+    className={inScene ? 'sr-only' : 'disk-reservoir'}
+    aria-label="Disk capacity top-off reservoir"
+    data-status={status}
+    inert={zenHidden || undefined}
+  >
+    {!inScene && <div className="reservoir-chamber" aria-hidden="true">
       {measured && <i className="reservoir-water" style={{ height: measured.availablePercent + '%' }} />}
-    </div>
+    </div>}
     <div className="reservoir-plate" title={measured && `Observed ${measured.observedAt}`}>
       <strong>{label}</strong>
-      {measured && <span>{measured.availablePercent > 0 && measured.availablePercent < 0.1 ? '<0.1' : Number(measured.availablePercent.toFixed(1))}% free · {formatDiskBytes(measured.availableBytes)} / {formatDiskBytes(measured.totalBytes)}</span>}
-      {status !== 'fresh' && <span>{status === 'stale' ? 'Stale' : 'Unavailable'}</span>}
+      {measured && <span>{percentText} · {bytesText}</span>}
+      {status !== 'fresh' && <span>{statusBadge}</span>}
     </div>
   </section>
 }
