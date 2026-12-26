@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { formatTrafficRate, type NetworkPumpDisplay } from '../../lib/network-pump'
 import type { glassEnclosureLayout } from './glass-enclosure'
@@ -6,14 +7,15 @@ import { DEFAULT_CAMERA_DISTANCE_M, OVERVIEW_CAMERA_FOV_DEGREES } from './camera
 
 const TAU = 2 * Math.PI
 const outletZ = 1.26
-const magnetRadius = .335
-const screenWidth = 1.44
-const screenHeight = .6
+const spindleDepth = .49
+const screenWidth = 1.02
+const screenHeight = .46
+const screenFace = .404
 const intake = '#66e3f6'
 const discharge = '#ffbb65'
 
-// Batch the molded housing and grille into one draw. Local +Z points off
-// the mounting magnet into the water, with the glass at Z = 0.
+// The head's local +Z axis runs along the jet (tank left). Local +X
+// faces the viewer, with the rear pane at -spindleDepth.
 function housing() {
   const parts: THREE.BufferGeometry[] = []
   function add(geometry: THREE.BufferGeometry, hex: string) {
@@ -32,14 +34,25 @@ function housing() {
   function ring(radius: number, thickness: number, z: number, color: string) {
     add(new THREE.TorusGeometry(radius, thickness, 8, 56).translate(0, 0, z), color)
   }
-  // Wet-side magnet, short swivel, and rounded motor capsule. The driver
-  // and its power lead stay outside the water.
-  disc(magnetRadius, .065, .0325, rubber)
-  ring(.301, .034, .071, graphite)
-  disc(.304, .055, .082, graphite)
-  disc(.146, .19, .19, rubber)
-  ring(.15, .023, .17, edge)
-  add(new THREE.SphereGeometry(.435, 40, 24).scale(1, 1, .74).translate(0, 0, .56), graphite)
+  // The pad sits flush against the back glass. A sealed controller replaces
+  // the rear half of the motor capsule, leaving the intake ribs open.
+  add(new THREE.CylinderGeometry(.34, .34, .11, 48)
+    .rotateZ(Math.PI / 2).translate(.055 - spindleDepth, 0, 0), rubber)
+  add(new RoundedBoxGeometry(.79, .66, 1.16, 4, .135).translate(-.005, 0, 0), graphite)
+  // A bevel around an actual opening keeps the lit surface recessed.
+  const rim = (x: number, y: number, r: number) => new THREE.Shape()
+    .moveTo(-x + r, -y).lineTo(x - r, -y).quadraticCurveTo(x, -y, x, -y + r)
+    .lineTo(x, y - r).quadraticCurveTo(x, y, x - r, y)
+    .lineTo(-x + r, y).quadraticCurveTo(-x, y, -x, y - r)
+    .lineTo(-x, -y + r).quadraticCurveTo(-x, -y, -x + r, -y)
+  const bezel = rim(screenWidth / 2 + .04, screenHeight / 2 + .04, .09)
+  bezel.holes.push(rim(screenWidth / 2 + .008, screenHeight / 2 + .008, .052))
+  add(new THREE.ExtrudeGeometry(bezel, {
+    depth: .064, bevelThickness: .009, bevelSize: .009, bevelSegments: 3, curveSegments: 6,
+  }).rotateY(Math.PI / 2).translate(screenFace - .055, 0, 0), graphite)
+  add(new RoundedBoxGeometry(.104, screenHeight + .06, screenWidth + .06, 2, .04)
+    .translate(screenFace - .055, 0, 0), rubber)
+  disc(.386, .13, .505, graphite)
   disc(.094, .51, .93, rubber)
   ring(.434, .022, .565, rubber)
   ring(.437, .014, .595, edge)
@@ -90,43 +103,38 @@ function impeller() {
 }
 
 function drawScreen(ctx: CanvasRenderingContext2D, display: NetworkPumpDisplay) {
-  const { label, reading, statusBadge } = display
+  const { reading, statusBadge, label } = display
   const { width, height } = ctx.canvas
-  ctx.fillStyle = '#07131a'
+  ctx.fillStyle = '#031218'
   ctx.fillRect(0, 0, width, height)
-  ctx.font = 'bold 49px system-ui'
-  ctx.textAlign = 'right'
-  ctx.fillStyle = '#ffd293'
-  if (statusBadge) ctx.fillText(statusBadge, width - 24, 57)
-  const reserve = statusBadge ? ctx.measureText(statusBadge).width + 32 : 0
-  ctx.textAlign = 'left'
-  ctx.fillStyle = '#b1cbd6'
-  const available = width - 48 - reserve
-  let name = label.slice(0, 32)
-  if (name !== label || ctx.measureText(name).width > available) {
-    while (name && ctx.measureText(name + '…').width > available) name = name.slice(0, -1)
-    name += '…'
-  }
-  ctx.fillText(name, 24, 57)
-  ctx.fillStyle = '#284351'
-  ctx.fillRect(24, 79, width - 48, 4)
-  if (!reading || reading.status === 'unavailable') {
-    ctx.fillStyle = '#b1cbd6'
-    ctx.fillText(display.warmingUp ? 'Waiting for sample' : 'No live traffic', 24, 181)
+  ctx.textBaseline = 'middle'
+  if (!reading || reading.status !== 'fresh') {
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#ffd299'
+    ctx.font = 'bold 72px system-ui'
+    ctx.fillText(statusBadge ?? 'Unavailable', width / 2, height * .3, width - 32)
+    ctx.fillStyle = '#adcad6'
+    ctx.font = '600 64px system-ui'
+    const source = label.length > 14 ? label.slice(0, 13) + '…' : label
+    ctx.fillText(source, width / 2, height * .73, width - 32)
     return
   }
   function rate(direction: string, color: string, value: number, y: number) {
     ctx.textAlign = 'left'
     ctx.fillStyle = color
-    ctx.font = 'bold 54px system-ui'
-    ctx.fillText(direction, 24, y)
+    ctx.font = 'bold 92px system-ui'
+    ctx.fillText(direction, 10, y)
     ctx.textAlign = 'right'
-    ctx.fillStyle = '#e1f5ff'
-    ctx.font = 'bold 65px monospace'
-    ctx.fillText(formatTrafficRate(value), width - 24, y, width - 196)
+    ctx.font = 'bold 86px system-ui'
+    ctx.fillText(formatTrafficRate(value), width - 16, y, width - 114)
   }
-  rate('IN', intake, reading.ingressBytesPerSecond, 162)
-  rate('OUT', discharge, reading.egressBytesPerSecond, 244)
+  rate('↓', intake, reading.ingressBytesPerSecond, height * .26)
+  rate('↑', discharge, reading.egressBytesPerSecond, height * .75)
+  if (statusBadge === 'Paused') {
+    ctx.fillStyle = '#def2ff'
+    ctx.fillRect(34, height / 2 - 16, 10, 32)
+    ctx.fillRect(54, height / 2 - 16, 10, 32)
+  }
 }
 
 function flow(incoming: boolean) {
@@ -169,26 +177,36 @@ export function createWallPump() {
   const rotor = impeller()
   const inlet = flow(true), outlet = flow(false)
   const canvas = document.createElement('canvas')
-  canvas.width = 648
-  canvas.height = 270
+  canvas.width = 510
+  canvas.height = 230
   const ctx = canvas.getContext('2d')!
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.minFilter = THREE.LinearFilter
   texture.generateMipmaps = false
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(screenWidth, screenHeight), new THREE.MeshBasicMaterial({ map: texture }))
-  screen.position.set(-.8, -.88, 0)
-  screen.visible = false
+  screen.name = 'PowerheadDisplay'
+  screen.rotation.y = Math.PI / 2
+  screen.position.x = screenFace
   const body = housing()
   const head = new THREE.Group()
   head.name = 'Powerhead'
   head.rotation.y = -Math.PI / 2
-  head.add(body, rotor, inlet.mesh, outlet.mesh)
-  group.add(head, screen)
+  head.position.z = spindleDepth
+  head.add(body, rotor, inlet.mesh, outlet.mesh, screen)
+  group.add(head)
   const bounds = new THREE.Box3()
   const clip = new THREE.Matrix4()
   const projected = new THREE.Box3()
   let display: NetworkPumpDisplay | undefined
+  let inspecting = false
+  function inspect(show: boolean) {
+    // Inspection only raises the backlight. The display never leaves the casing.
+    if (inspecting === show) return false
+    inspecting = show
+    screen.material.color.setScalar(inspecting ? 2 : 1)
+    return true
+  }
   function advance(dt: number) {
     if (!display) return
     const { impellerDurationSec, ingressDurationSec, egressDurationSec } = display.dynamics
@@ -201,18 +219,11 @@ export function createWallPump() {
     hit(ray: THREE.Ray) {
       return group.visible && ray.intersectsBox(bounds)
     },
-    inspect(show: boolean) {
-      const visible = group.visible && show
-      if (screen.visible === visible) return false
-      screen.visible = visible
-      return true
-    },
+    inspect,
     labelObstacle(camera: THREE.PerspectiveCamera, width: number, height: number) {
       if (!group.visible) return undefined
       clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-      projected.copy(bounds)
-      if (screen.visible) projected.expandByObject(screen)
-      const { min, max } = projected.applyMatrix4(clip)
+      const { min, max } = projected.copy(bounds).applyMatrix4(clip)
       if (min.x > 1 || max.x < -1 || min.y > 1 || max.y < -1) return undefined
       return {
         x: (1 + min.x) * width / 2,
@@ -225,7 +236,7 @@ export function createWallPump() {
       group.visible = Boolean(next)
       display = next
       if (!next) {
-        screen.visible = false
+        inspect(false)
         return
       }
       drawScreen(ctx, next)
@@ -233,15 +244,14 @@ export function createWallPump() {
       advance(0)
     },
     setLayout(layout: ReturnType<typeof glassEnclosureLayout>, aspect: number, height: number) {
-      // Frame the right-hand pane at the powerhead depth in the overview.
-      // Only a tank resize moves the mount. Zoom and pan move the camera.
-      const scale = THREE.MathUtils.clamp(790 / height, 1, 1.58)
-      const z = layout.backZ + .65 * scale
-      const nearestEdge = z + magnetRadius * scale
-      const halfSpan = (DEFAULT_CAMERA_DISTANCE_M - nearestEdge) * Math.tan(OVERVIEW_CAMERA_FOV_DEGREES * Math.PI / 360) * aspect
-      const rightX = Math.min(layout.halfWidth, halfSpan - .05 * scale)
+      // Position the pad on the rear pane once per layout. Use the overview
+      // frustum at the instrument face so the digits stay clear of the edge.
+      const scale = .67 * THREE.MathUtils.clamp(790 / height, 1, 1.65)
+      const faceZ = layout.backZ + (spindleDepth + screenFace) * scale
+      const halfSpan = (DEFAULT_CAMERA_DISTANCE_M - faceZ) * Math.tan(OVERVIEW_CAMERA_FOV_DEGREES * Math.PI / 360) * aspect
+      const x = Math.min(layout.halfWidth, halfSpan) - 1.68 * scale
       group.scale.setScalar(scale)
-      group.position.set(rightX, layout.surfaceY - .98 * scale, z)
+      group.position.set(x, layout.surfaceY - 1.42 * scale, layout.backZ)
       group.updateMatrixWorld()
       bounds.setFromObject(body)
     },

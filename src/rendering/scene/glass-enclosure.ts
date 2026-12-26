@@ -91,7 +91,6 @@ export function createGlassEnclosure(options: {
   const seamMaterial = new THREE.MeshBasicMaterial({ color: '#2b4754', transparent: true, opacity: 0.46, depthWrite: false })
   const edgeMaterial = new THREE.MeshBasicMaterial({ color: '#9ac0cc', transparent: true, opacity: 0.28, depthWrite: false })
   const geometries: THREE.BufferGeometry[] = []
-  let baseHalfWidth = 0
   let sceneTime = 0, sceneRevision = 0, tier: QualityTier = 'high', disposed = false
 
   function nonInteractive<T extends THREE.Mesh>(mesh: T, name: string): T {
@@ -115,8 +114,6 @@ export function createGlassEnclosure(options: {
     group.clear()
     const layout = glassEnclosureLayout(narrow, options.surfaceY, minHalfWidth)
     const { halfWidth, frontZ, backZ, bottomY, surfaceY } = layout
-    baseHalfWidth = halfWidth
-    setRightPane()
     const height = surfaceY - bottomY, depth = frontZ - backZ
     const centerY = (surfaceY + bottomY) / 2, centerZ = (frontZ + backZ) / 2
     for (const sign of [-1, 1]) {
@@ -168,18 +165,9 @@ export function createGlassEnclosure(options: {
     }
   }
 
-  // Keep the left edge fixed while fitting the side glass, lips and seams
-  // to a visible powerhead mount. The backdrop extends beyond both panes.
-  function setRightPane(x = baseHalfWidth) {
-    if (!baseHalfWidth) return
-    group.position.x = (x - baseHalfWidth) / 2
-    group.scale.x = (x + baseHalfWidth) / (2 * baseHalfWidth)
-  }
-
   return {
     group,
     setLayout,
-    setRightPane,
     update(timeSeconds: number, quality: QualityTier, revision = 0) {
       sceneTime = timeSeconds; tier = quality; sceneRevision = revision
       for (const wall of walls) wall.reflector.visible = quality !== 'low' && !wall.failed

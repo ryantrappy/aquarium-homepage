@@ -762,3 +762,11 @@ AQ-163 actioned. The WebGPU circulation pump and rate display share a rear-glass
 Root reviewed the retained entries. Prior completed milestones are actioned. Local verification, the two project sizes, WebGPU priority and asset preservation remain current policy. The user's side-mount request supersedes the AQ-163 rear mount. The unrelated clownfish review remains pending.
 
 AQ-164 actioned. The WebGPU powerhead sits on the right pane. Hover or tap for network rates. Root verified both project sizes, glass contact, flow direction, motion settings, telemetry states and WebGL. All 1,435 tests, typecheck and build passed. No deployment.
+
+2026-12-25 queue review — Retained milestones through AQ-164 are actioned, earlier work orders are superseded, and the standing project guidance remains current policy. The clownfish review is still listed as pending in the handoff. Backlog has no active tasks. DRAFT-1 remains pending explicit promotion.
+
+### 2026-12-25 — AQ-165 rear powerhead and inset display
+
+Root reviewed the retained entries. Earlier milestones are actioned. Local verification, both project sizes, WebGPU priority and asset preservation remain current policy. The rear placement and integrated display supersede the AQ-164 side mount and inspection card. The independent clownfish review remains pending.
+
+AQ-165 actioned. The smaller rear powerhead retains lateral discharge. The motor casing now holds both traffic readings and inspection brightens the display. Root verified both project sizes, the WebGL fallback, the production build, typecheck and all 1,435 tests. No deployment.

@@ -2780,10 +2780,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       glassLayoutNarrow = newNarrow
       glassLayoutHalfWidth = enclosureMinHalfWidth
     }
-    if (pump) {
-      pump.setLayout(glassEnclosureLayout(newNarrow, optics.surfaceY, enclosureMinHalfWidth), camera.aspect, height)
-      glassEnclosure.setRightPane(pump.group.visible ? pump.group.position.x : undefined)
-    }
+    pump?.setLayout(glassEnclosureLayout(newNarrow, optics.surfaceY, enclosureMinHalfWidth), camera.aspect, height)
     const recoveringFromUnavailableSpawn = spawnUnavailable
     let rebuildSucceeded: boolean | undefined
     // AQ-73: the sand bed follows the single-/dual-island layout with the
@@ -3308,7 +3305,6 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         scene.add(pump.group)
       }
       pump.setDisplay(display)
-      glassEnclosure.setRightPane(display ? pump.group.position.x : undefined)
       if (paused && !document.hidden) render(0, true)
     },
     setPredation(enabled, onEatenChange) {

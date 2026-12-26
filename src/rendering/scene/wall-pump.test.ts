@@ -22,14 +22,14 @@ const fillText = vi.fn()
 beforeEach(() => {
   fillText.mockClear()
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-    canvas: { width: 648, height: 270 }, fillRect: vi.fn(), fillText,
+    canvas: { width: 510, height: 230 }, fillRect: vi.fn(), fillText,
     measureText: (text: string) => ({ width: text.length * 25 }),
   } as unknown as CanvasRenderingContext2D)
 })
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('WebGPU wall pump', () => {
-  it.each([[1440, 900, 7.8], [874, 402, 10.75]])('mounts on the right pane and faces left at %i × %i', (width, height, halfWidth) => {
+  it.each([[1440, 900, 7.8], [874, 402, 10.75]])('mounts on the rear pane and faces left at %i × %i', (width, height, halfWidth) => {
     const aspect = width / height
     const layout = glassEnclosureLayout(false, WATER_SURFACE_Y, halfWidth)
     const glass = createGlassEnclosure({ surfaceY: WATER_SURFACE_Y })
@@ -37,17 +37,19 @@ describe('WebGPU wall pump', () => {
     const pump = createWallPump()
     pump.setLayout(layout, aspect, height)
     pump.setDisplay(display())
-    glass.setRightPane(pump.group.position.x)
-    const right = glass.group.getObjectByName('RightClearGlass')!
-    const left = glass.group.getObjectByName('LeftClearGlass')!
+    const rear = glass.group.getObjectByName('BackClearGlass')!
     const bounds = new THREE.Box3().setFromObject(pump.body)
-    expect(bounds.max.x).toBeCloseTo(right.getWorldPosition(new THREE.Vector3()).x)
-    expect(bounds.min.z).toBeGreaterThan(layout.backZ)
+    expect(bounds.min.z).toBeCloseTo(rear.getWorldPosition(new THREE.Vector3()).z)
+    expect(bounds.max.x).toBeLessThan(layout.halfWidth)
     expect(bounds.max.y).toBeLessThan(layout.surfaceY)
     expect(pump.head.getWorldDirection(new THREE.Vector3()).x).toBeCloseTo(-1)
-    expect(left.getWorldPosition(new THREE.Vector3()).x).toBeCloseTo(-halfWidth)
-    glass.setRightPane()
-    expect(right.getWorldPosition(new THREE.Vector3()).x).toBeCloseTo(halfWidth)
+    // The screen stays inside the casing silhouette and faces the viewer.
+    const screen = new THREE.Box3().setFromObject(pump.screen)
+    expect(pump.screen.parent).toBe(pump.head)
+    expect(pump.screen.getWorldDirection(new THREE.Vector3()).z).toBeCloseTo(1)
+    expect(bounds.containsBox(screen)).toBe(true)
+    expect(pump.screen.visible).toBe(true)
+    expect(pump.screen.material.depthTest).toBe(true)
     glass.dispose()
 
     const camera = new THREE.PerspectiveCamera(OVERVIEW_CAMERA_FOV_DEGREES, aspect)
@@ -62,14 +64,16 @@ describe('WebGPU wall pump', () => {
     const centerX = (1 + overview.x) * width / 2
     expect(obstacle.x).toBeLessThan(centerX)
     expect(obstacle.x + obstacle.width).toBeGreaterThan(centerX)
-    expect(pump.screen.visible).toBe(false)
+    // The previous side-mounted cage was 90 / 65 CSS px tall.
+    expect(obstacle.height).toBeLessThan(height === 900 ? 72 : 54)
+    expect(obstacle.x + obstacle.width).toBeLessThan(width)
     const ray = new THREE.Ray(camera.position, center.clone().sub(camera.position).normalize())
     expect(pump.hit(ray)).toBe(true)
     expect(pump.hit(new THREE.Ray(camera.position, new THREE.Vector3(0, 0, -1)))).toBe(false)
-    pump.inspect(true)
-    expect(pump.screen.visible).toBe(true)
-    expect(pump.screen.material.depthTest).toBe(true)
-    expect(pump.labelObstacle(camera, width, height)!.height).toBeGreaterThan(obstacle.height)
+    const brightness = pump.screen.material.color.r
+    expect(pump.inspect(true)).toBe(true)
+    expect(pump.screen.material.color.r).toBeGreaterThan(brightness)
+    expect(pump.labelObstacle(camera, width, height)).toEqual(obstacle)
     pump.setDisplay(display(fresh, true))
     expect(pump.screen.visible).toBe(true)
     camera.position.z -= 2
@@ -78,10 +82,11 @@ describe('WebGPU wall pump', () => {
     expect(pump.group.position).toEqual(mount)
     pump.setDisplay(undefined)
     expect(pump.hit(ray)).toBe(false)
-    expect(pump.screen.visible).toBe(false)
+    expect(pump.group.visible).toBe(false)
+    expect(pump.screen.material.color.r).toBe(brightness)
   })
 
-  it('moves discharge away from the side wall along the propeller axis', () => {
+  it('moves discharge to the left along the propeller axis', () => {
     const pump = createWallPump()
     pump.setLayout(glassEnclosureLayout(false, WATER_SURFACE_Y), 1.6, 900)
     pump.setDisplay(display({ ...fresh, egressBytesPerSecond: 1000 }))
@@ -108,7 +113,7 @@ describe('WebGPU wall pump', () => {
     expect(inlet.visible).toBe(true)
     expect(outlet.visible).toBe(false)
     expect(rotor.rotation.z).not.toBe(0)
-    expect(fillText.mock.calls.map(args => args[0])).toEqual(['Home LAN', 'IN', '1.6 MB/s', 'OUT', '0 B/s'])
+    expect(fillText.mock.calls.map(args => args[0])).toEqual(['↓', '1.6 MB/s', '↑', '0 B/s'])
     pump.setDisplay(display({ ...fresh, ingressBytesPerSecond: 0, egressBytesPerSecond: 5000 }))
     expect(inlet.visible).toBe(false)
     expect(outlet.visible).toBe(true)
@@ -124,7 +129,7 @@ describe('WebGPU wall pump', () => {
       expect(rotor.rotation.z).toBe(phase)
       expect(inlet.visible || outlet.visible).toBe(false)
     }
-    expect(fillText.mock.calls.map(args => args[0])).toContain('No live traffic')
+    expect(fillText.mock.calls.map(args => args[0])).toEqual(expect.arrayContaining(['Stale', 'Unavailable']))
   })
 
   it('removes the fixture for hidden, unconfigured and private access changes', () => {
