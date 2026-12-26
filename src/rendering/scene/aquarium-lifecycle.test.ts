@@ -1969,4 +1969,97 @@ describe('camera zoom (AQ-62)', () => {
     expect(controller.serviceAt(clownPt.x, clownPt.y)).toBe('hosting-clown')
     expect(controller.canActivate('hosting-clown', clownPt.x, clownPt.y)).toBe(true)
   })
+
+  it('keeps WebGL fallback lights, fog, background, and exposure unchanged across lighting mode switches (AQ-171)', async () => {
+    await start([service('webgl-lighting-check')])
+    const scene = state.renderer!.scene!
+    const bgBefore = (scene.background as THREE.Color).getHex()
+    const fogBefore = (scene.fog as THREE.Fog).color.getHex()
+    const lights = scene.children.filter((o): o is THREE.Light => o instanceof THREE.Light)
+    const snapshot = () => lights.map(light => ({ color: light.color.getHex(), intensity: light.intensity }))
+    const before = snapshot()
+
+    controller.setLightingMode?.('actinic')
+    advance()
+    expect((scene.background as THREE.Color).getHex()).toBe(bgBefore)
+    expect((scene.fog as THREE.Fog).color.getHex()).toBe(fogBefore)
+    expect(snapshot().map(l => l.color)).toEqual(before.map(l => l.color))
+
+    controller.setLightingMode?.('sunset')
+    advance()
+    expect((scene.background as THREE.Color).getHex()).toBe(bgBefore)
+    expect((scene.fog as THREE.Fog).color.getHex()).toBe(fogBefore)
+    expect(snapshot().map(l => l.color)).toEqual(before.map(l => l.color))
+  })
+
+  it('drives WebGPU photoperiod weights, lights, probe refresh, and obeys Pause in Auto mode (AQ-171)', async () => {
+    const renderer = Object.assign(new THREE.WebGLRenderer({}), { getMaxAnisotropy: () => 1 })
+    const render = vi.fn((scene: THREE.Scene, camera: THREE.Camera) => renderer.render(scene, camera))
+    const capture = vi.fn()
+    const setPhotoperiodWeights = vi.fn((weights: { daylight: number; sunset: number; actinic: number }) => ({
+      exposure: weights.actinic > 0.5 ? 0.96 : 0.90,
+      backgroundLinear: weights.actinic > 0.5 ? [0.001, 0.003, 0.01] : [0.002, 0.005, 0.012],
+      fogLinear: weights.actinic > 0.5 ? [0.004, 0.01, 0.04] : [0.006, 0.02, 0.06],
+      hemiSkyLinear: [0.05, 0.15, 0.8],
+      hemiGroundLinear: [0.01, 0.02, 0.1],
+      hemiIntensity: weights.actinic > 0.5 ? 0.13 : 0.16,
+      keyColorLinear: weights.sunset > 0.5 ? [1.0, 0.4, 0.15] : weights.actinic > 0.5 ? [0.02, 0.1, 1.0] : [0.7, 0.85, 1.0],
+      keyIntensityScale: weights.actinic > 0.5 ? 0.5 : 1.0,
+      keyPositionOffset: weights.sunset > 0.5 ? [1.55, -0.95, 0.6] : [0, 0, 0],
+      fillColorLinear: [0.02, 0.12, 0.9],
+      fillIntensityScale: weights.actinic > 0.5 ? 1.45 : 1.0,
+      rimColorLinear: [0.1, 0.3, 0.95],
+      rimIntensity: 0.24,
+    }))
+    const gpu = {
+      renderer,
+      environment: () => undefined,
+      prepare: vi.fn(),
+      capture,
+      particles: vi.fn(),
+      getBufferSizes: vi.fn(),
+      setFishShadows: vi.fn(),
+      setPhotoperiodWeights,
+      dispose: vi.fn(),
+      render,
+    } as unknown as ReefWebGPU
+
+    controller = createAquarium(
+      host.querySelector('canvas')!,
+      overlay,
+      [],
+      false,
+      status,
+      undefined,
+      undefined,
+      undefined,
+      true,
+      gpu,
+    )
+    await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith('ready'))
+
+    // Switching while paused snaps immediately and refreshes the water radiance probe.
+    controller.update([], true)
+    capture.mockClear()
+    setPhotoperiodWeights.mockClear()
+    controller.setLightingMode?.('actinic')
+    expect(setPhotoperiodWeights).toHaveBeenCalledWith({ daylight: 0, sunset: 0, actinic: 1 })
+    expect(capture).toHaveBeenCalled()
+    expect(renderer.toneMappingExposure).toBeCloseTo(0.96, 4)
+
+    // In Auto mode while paused, advancing the wall clock must not drift photoperiod weights.
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0))
+      controller.setLightingMode?.('auto')
+      expect(setPhotoperiodWeights.mock.lastCall?.[0]).toEqual({ daylight: 1, sunset: 0, actinic: 0 })
+
+      vi.setSystemTime(new Date(2026, 5, 15, 22, 0, 0))
+      setPhotoperiodWeights.mockClear()
+      controller.update([], true)
+      expect(setPhotoperiodWeights.mock.lastCall?.[0]).toEqual({ daylight: 1, sunset: 0, actinic: 0 })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

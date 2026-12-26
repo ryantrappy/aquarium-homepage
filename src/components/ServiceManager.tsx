@@ -9,6 +9,15 @@ import { DemoStockingControls } from './DemoStockingControls'
 import { CloseIcon } from './Icons'
 import assetCreditsUrl from '../rendering/proof/ASSET_NOTICES.md?url'
 import {
+  DEFAULT_LIGHTING_MODE,
+  LIGHTING_MODE_OPTIONS,
+  describeLightingMode,
+  describePhotoperiodPhase,
+  normalizeLightingMode,
+  resolvePhotoperiodWeights,
+  type LightingMode,
+} from '../lib/lighting-settings'
+import {
   DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
   DEFAULT_THERMOMETER_PLACEMENT,
   THERMOMETER_PLACEMENT_OPTIONS,
@@ -51,6 +60,8 @@ type ServiceManagerProps = {
   demoMaxFish?: boolean
   onChangeDemoFishCount?: (count: number) => void
   onToggleDemoMaxFish?: (maxFish: boolean) => void
+  lightingMode?: LightingMode
+  onChangeLightingMode?: (mode: LightingMode) => void
 }
 
 const blankDraft: ServiceDraft = { name: '', url: 'https://', fishId: REEF_FISH[0].id }
@@ -105,6 +116,8 @@ export function ServiceManager({
   demoMaxFish = false,
   onChangeDemoFishCount,
   onToggleDemoMaxFish,
+  lightingMode = DEFAULT_LIGHTING_MODE,
+  onChangeLightingMode,
 }: ServiceManagerProps) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState<ServiceDraft>(blankDraft)
@@ -460,6 +473,32 @@ export function ServiceManager({
             </p>
           </section>
         )}
+        <section className="lighting-settings" aria-labelledby="lighting-settings-title">
+          <h3 id="lighting-settings-title">Reef lighting</h3>
+          <div className="lighting-mode-field">
+            <label htmlFor="reef-lighting-select">Photoperiod mode</label>
+            <select
+              id="reef-lighting-select"
+              name="reef-lighting"
+              aria-describedby="reef-lighting-description"
+              value={lightingMode}
+              onChange={(event) => onChangeLightingMode?.(normalizeLightingMode(event.target.value))}
+            >
+              {LIGHTING_MODE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p id="reef-lighting-description">
+            {describeLightingMode(lightingMode)}
+            {lightingMode === 'auto'
+              ? ` Current phase: ${describePhotoperiodPhase(resolvePhotoperiodWeights('auto'))}.`
+              : ''}
+            {' '}Applies on WebGPU; saved on this device.
+          </p>
+        </section>
         <section className="label-settings" aria-labelledby="label-settings-title">
           <h3 id="label-settings-title">Fish labels</h3>
           <label className="label-setting" htmlFor="show-unlinked-labels-checkbox">

@@ -133,7 +133,7 @@ export function shadeWebGPUAnemone(
   up: Node<'float'>,
   rim: Node<'float'>,
   emission: Node<'vec3'>,
-): { color: Node<'vec3'>; emission: Node<'vec3'> } {
+): { color: Node<'vec3'>; emission: Node<'vec3'>; fluorescence: Node<'vec3'> } {
   const t = uv(1).x.clamp(0, 1)
   const seed = uv(1).y
   const sun = smoothstep(-0.22, 0.58, up)
@@ -170,5 +170,8 @@ export function shadeWebGPUAnemone(
     .add(vec3(0.96, 0.22, 0.28).mul(bulbGlow).mul(0.42))
     .add(vec3(1.02, 0.50, 0.40).mul(rim.pow(2.6)).mul(thinWall).mul(0.28))
 
-  return { color, emission: nextEmission }
+  const fluorescence = mix(vec3(1.18, 0.18, 0.34), vec3(1.28, 0.44, 0.16), seed)
+    .mul(bulbGlow.mul(0.92).add(rim.pow(2.2).mul(thinWall).mul(0.44)))
+
+  return { color, emission: nextEmission, fluorescence }
 }

@@ -62,7 +62,14 @@ function shadeTentacles(
   const emission = color.mul(transmission.add(edge)).add(glow.mul(tipResponse)).add(freckles.mul(torch ? .08 : .37))
   node.roughnessNode = mix(float(.62), float(.42), exposed).add(grain.mul(.073))
   const sky = attribute('exposure', 'float')
-  return { color: color.mul(exposed.mul(.34).add(.57)).mul(sky), emission: emission.mul(sky.mul(.68).add(.32)) }
+  const stemFluoro = torch
+    ? mix(vec3(.08, .94, .24), vec3(.28, 1.06, .16), hue).mul(exposed.mul(.34).add(edge.mul(.38)))
+    : mix(vec3(1.06, .20, .34), vec3(1.18, .36, .14), hue).mul(exposed.mul(.36).add(edge.mul(.42)))
+  const tipFluoro = torch
+    ? mix(vec3(.10, 1.18, .72), vec3(.48, 1.24, .28), warm).mul(cap.mul(.96).add(freckles.mul(.24)))
+    : mix(vec3(1.24, .32, .42), vec3(1.28, .56, .18), warm).mul(cap.mul(.84).add(stripe.mul(.18)))
+  const fluorescence = stemFluoro.add(tipFluoro).mul(sky.mul(.75).add(.25))
+  return { color: color.mul(exposed.mul(.34).add(.57)).mul(sky), emission: emission.mul(sky.mul(.68).add(.32)), fluorescence }
 }
 
 function shadePlate(
@@ -83,7 +90,10 @@ function shadePlate(
   node.normalNode = reliefNormal(detail.a.mul(.0056))
   node.roughnessNode = detail.a.mul(-.18).add(.54).sub(lip.mul(.10))
   const rimSss = vec3(.98, .56, .48).mul(rim.pow(2.2).mul(.20).add(lip.mul(.32)))
-  return { color, emission: color.mul(top.mul(.07).add(.12)).add(rimSss.mul(top.mul(.68).add(.32))) }
+  const fluorescence = vec3(1.12, .24, .48).mul(lip.mul(.82).add(rim.pow(2.2).mul(.24)))
+    .add(vec3(1.16, .34, .18).mul(detail.r).mul(.38))
+    .mul(top.mul(.68).add(.32))
+  return { color, emission: color.mul(top.mul(.07).add(.12)).add(rimSss.mul(top.mul(.68).add(.32))), fluorescence }
 }
 
 // The short filaments already have a pinned base and two moving rows.
@@ -106,7 +116,9 @@ function shadeCushion(node: MeshStandardNodeMaterial, map: DataTexture, up: Node
   node.roughnessNode = mix(float(.76), float(.44), tip)
   node.normalNode = reliefNormal(detail.a.mul(.0042))
   const glow = light.mul(.22).add(.14).add(rim.pow(2.1).mul(.30))
-  return { color, emission: color.mul(tip.mul(glow).add(detail.r.mul(.20)).add(light.mul(.055).add(.045))) }
+  const gfp = mix(vec3(.08, 1.05, .28), vec3(.46, 1.18, .12), seed)
+  const fluorescence = gfp.mul(tip.mul(.88).add(detail.r.mul(.32)).add(rim.pow(2.1).mul(.26))).mul(light.mul(.65).add(.35))
+  return { color, emission: color.mul(tip.mul(glow).add(detail.r.mul(.20)).add(light.mul(.055).add(.045))), fluorescence }
 }
 
 // Use the same coordinates as the oral disc for this pattern. Filter fine
@@ -174,9 +186,21 @@ function shadeZoanthids(node: MeshStandardNodeMaterial, map: DataTexture, up: No
   const glow = crownGlow.mul(column).add(column.oneMinus().mul(.14).mul(sunGate))
   node.roughnessNode = mix(float(.66), float(.50), column)
   const sky = attribute('exposure', 'float')
+  const oralFluoro = mix(
+    mix(vec3(.08, 1.15, .54), vec3(.54, 1.22, .14), hue),
+    mix(vec3(1.24, .44, .08), vec3(.10, 1.14, .96), hue),
+    morph,
+  )
+  const lashFluoro = mix(vec3(1.18, .36, .08), vec3(1.06, .78, .12), morph)
+  const fluorescence = oralFluoro.mul(mouth.mul(.95).add(eye.mul(.24)))
+    .add(lashFluoro.mul(lip.mul(.58).add(lash.mul(.36))))
+    .mul(column)
+    .mul(sunGate)
+    .mul(sky.mul(.62).add(.38))
   return {
     color: color.mul(sun.mul(.18).add(.82)).mul(sky.mul(.62).add(.38)),
     emission: color.mul(glow).mul(sky.mul(.48).add(.52)),
+    fluorescence,
   }
 }
 
@@ -229,7 +253,14 @@ function shadeAcan(node: MeshStandardNodeMaterial, map: DataTexture, base: Node<
   const emission = color.mul(fill.add(mouth.mul(.36)).add(bands.y.mul(.32)).add(tips.pow(4).mul(.67))).mul(flesh)
   node.roughnessNode = mix(float(.61), float(.48), bands.z)
   node.normalNode = reliefNormal(bands.x.mul(.0048).add(bands.z.mul(.0032)).add(grain.a.mul(.0021)))
-  return { color, emission }
+  const rfpBody = mix(vec3(1.16, .16, .10), vec3(1.26, .36, .08), hue)
+  const gfpMouth = vec3(.12, 1.16, .44)
+  const feederGlow = mix(vec3(.14, .96, .92), vec3(1.12, .86, .24), hue)
+  const fluorescence = rfpBody.mul(bands.y.mul(.76).add(rim.pow(2).mul(.30)).add(.14))
+    .add(gfpMouth.mul(mouth.mul(.96)))
+    .add(feederGlow.mul(tips.pow(3).mul(.72)))
+    .mul(flesh)
+  return { color, emission, fluorescence }
 }
 
 // A wide hammer face has a glowing translucent emerald-jade / mint-gold crescent tip over
@@ -259,7 +290,11 @@ function shadeHammer(node: MeshStandardNodeMaterial, map: DataTexture, up: Node<
   const tipGlowTint = mix(vec3(.12, .76, .54), vec3(.48, .82, .26), seed.mul(.65))
   const emission = color.mul(fill).add(tipGlowTint.mul(glow).mul(sun.mul(.42).add(.58)))
   const sky = attribute('exposure', 'float')
-  return { color: color.mul(sky.mul(.84).add(.16)), emission: emission.mul(sky.mul(.66).add(.34)) }
+  const hammerFluoro = mix(vec3(.06, 1.16, .62), vec3(.52, 1.24, .18), seed.mul(.72).add(center.mul(.28)))
+  const fluorescence = hammerFluoro.mul(lip.mul(.94).add(edge.mul(.46)))
+    .mul(sun.mul(.48).add(.52))
+    .mul(sky.mul(.72).add(.28))
+  return { color: color.mul(sky.mul(.84).add(.16)), emission: emission.mul(sky.mul(.66).add(.34)), fluorescence }
 }
 
 export function shadeCoralTissue(

@@ -8,6 +8,7 @@ import type { AquariumController, SceneStatus } from '../rendering/scene/aquariu
 import { formatFrameRate, type FrameRateSample } from '../rendering/scene/frame-rate'
 import { clientPointToStage, isElementInRotatedStage } from '../lib/viewport-orientation'
 import { AquariumThermometer } from './AquariumThermometer'
+import { DEFAULT_LIGHTING_MODE, type LightingMode } from '../lib/lighting-settings'
 import {
   DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
   DEFAULT_THERMOMETER_PLACEMENT,
@@ -32,6 +33,7 @@ type AquariumSceneProps = {
   onRestockEatenFish?: () => void
   feedSignal?: number
   onFeedDropped?: () => void
+  lightingMode?: LightingMode
 }
 
 function setNativeFishLink(anchor: HTMLAnchorElement, service: ServiceConfig) {
@@ -63,12 +65,13 @@ export function AquariumScene({
   onRestockEatenFish,
   feedSignal = 0,
   onFeedDropped,
+  lightingMode = DEFAULT_LIGHTING_MODE,
 }: AquariumSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null)
   const fpsBadgeRef = useRef<HTMLDivElement>(null)
   const controller = useRef<AquariumController | undefined>(undefined)
   const [status, setStatus] = useState<SceneStatus>('loading')
-  const current = useRef({ services, paused, configurationReady, focusFallbackRef, status }); current.current = { services, paused, configurationReady, focusFallbackRef, status }
+  const current = useRef({ services, paused, configurationReady, focusFallbackRef, status, lightingMode }); current.current = { services, paused, configurationReady, focusFallbackRef, status, lightingMode }
   const [useFallback, setUseFallback] = useState(false)
   const [zoomed, setZoomed] = useState(false)
   const [focusedServiceId, setFocusedServiceId] = useState<string | undefined>(undefined)
@@ -176,6 +179,7 @@ export function AquariumScene({
           else setStatus(value)
         }, () => current.current.focusFallbackRef?.current ?? null, undefined, onFrameRate, current.current.configurationReady, gpu)
         controller.current.setPredation?.(predationEnabled, records => onEatenChangeRef.current?.(records))
+        controller.current.setLightingMode?.(current.current.lightingMode)
       } catch (error) {
         if (!gpu) throw error
         gpu.dispose()
@@ -195,6 +199,9 @@ export function AquariumScene({
     if (status !== 'ready') return
     controller.current?.setPredation?.(predationEnabled, records => onEatenChangeRef.current?.(records))
   }, [predationEnabled, status])
+  useEffect(() => {
+    controller.current?.setLightingMode?.(lightingMode)
+  }, [lightingMode, status])
   useEffect(() => {
     if (restockSignal === lastRestockSignalRef.current) return
     lastRestockSignalRef.current = restockSignal

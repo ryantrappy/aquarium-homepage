@@ -4,7 +4,11 @@ import {
   positionViewDirection, positionWorld, smoothstep, texture, texture3D, uv, vec3, vertexColor, wgslFn,
 } from 'three/tsl'
 import { shadeWebGPUSand } from './webgpu-sand'
-import { fixtureShader } from './webgpu-fixture'
+import { fixtureExcitationShader, fixtureShader } from './webgpu-fixture'
+import {
+  createWebGPUPhotoperiodUniforms,
+  type WebGPUPhotoperiodUniforms,
+} from './webgpu-photoperiod'
 import type { SurfaceInputs } from './surface-inputs'
 import { fishPosition, coralPosition } from './webgpu-motion'
 import { getWebGPUClamPart, shadeWebGPUClam } from './webgpu-clam'
@@ -20,27 +24,37 @@ import { isWebGPUAnemoneMaterial, shadeWebGPUAnemone } from './webgpu-anemone'
 import { createCoralliteMap, reliefNormal } from './webgpu-corallites'
 import { shadeCoralTissue } from './webgpu-coral-tissue'
 
-const fixture = wgslFn<[Node, Node, Node]>(fixtureShader)
+const fixture = wgslFn<[Node, Node, Node, Node, Node, Node, Node]>(fixtureShader)
+const fixtureExcitation = wgslFn<[Node, Node]>(fixtureExcitationShader)
 
 function shade(
   node: MeshStandardNodeMaterial,
   inputs: SurfaceInputs,
   cups: DataTexture,
+  photoperiod: WebGPUPhotoperiodUniforms,
   sourceMaterial?: Material,
   fishShadowSlots?: readonly Vector4[],
 ) {
   const { grade, caustics, fish, sway } = inputs
-  if (inputs.layer === 'rear') node.colorNode = rearWater()
+  if (inputs.layer === 'rear') {
+    const rearCol = rearWater(photoperiod)
+    node.colorNode = rearCol
+    node.emissiveNode = rearCol.mul(photoperiod.rearEmissiveGain)
+  }
   if (inputs.layer === 'sandEdge') {
     // Natural compacted aragonite cross-section along the bottom front glass (no harsh dark bezel bar).
     const y = uv().y
     const edge = mix(rgb('#726c62'), rgb('#9d9485'), smoothstep(.16,.46,y))
-    node.colorNode = mix(edge, rgb('#cbc0ab'), smoothstep(.64,.88,y))
+    node.colorNode = mix(edge, rgb('#cbc0ab'), smoothstep(.64,.88,y)).mul(photoperiod.sandEdgeTint)
   }
   if (fish) node.positionNode = fishPosition(fish)
   if (sway) node.positionNode = coralPosition(sway, inputs.hammer, inputs.tissue)
   let color = materialColor.rgb
   let emission: Node<'vec3'> = materialEmissive
+  let biofluorescence: Node<'vec3'> | undefined
+  const addBiofluorescence = (glow: Node<'vec3'>) => {
+    biofluorescence = biofluorescence ? biofluorescence.add(glow) : glow
+  }
   const up = normalWorldGeometry.y
   const rim = abs(dot(normalViewGeometry, positionViewDirection)).clamp().oneMinus()
   const alpha = node.map ? texture(node.map).a : float(1)
@@ -64,18 +78,20 @@ function shade(
     node.normalNode = reliefNormal(stone.a)
     // Cool cyan-aqua aragonite sand bounce under overhangs/arch ceilings plus gentle ambient fill.
     const underside = smoothstep(-.25, .65, up).mul(-.78).add(1)
-    emission = emission.add(color.mul(vec3(...WEBGPU_ROCK_UNDERSIDE_BOUNCE)).mul(underside))
-      .add(vec3(.009, .013, .022).mul(underside))
+    emission = emission.add(color.mul(vec3(...WEBGPU_ROCK_UNDERSIDE_BOUNCE)).mul(photoperiod.rockBounceScale).mul(underside))
+      .add(vec3(.009, .013, .022).mul(photoperiod.rockBounceScale).mul(underside))
   }
   const tissue = inputs.hammer ? 'hammer' : inputs.tissue
   if (tissue) {
     const shaded = shadeCoralTissue(node, tissue, cups, color, up, rim)
     color = shaded.color
     emission = shaded.emission
+    addBiofluorescence(shaded.fluorescence)
   } else if (sourceMaterial && isWebGPUAnemoneMaterial(sourceMaterial)) {
     const shaded = shadeWebGPUAnemone(node, up, rim, emission)
     color = shaded.color
     emission = shaded.emission
+    addBiofluorescence(shaded.fluorescence)
   } else if (grade?.kind === 'coral') {
     const sun = smoothstep(-.22, .58, up)
     if (grade.branchHeight) {
@@ -86,17 +102,25 @@ function shade(
       const acro = shadeWebGPUAcropora(node, cups, color, grade.branchHeight, up, sun, rim, emission)
       color = acro.color
       emission = acro.emission
+      addBiofluorescence(acro.fluorescence)
     }
     const hi = color.r.max(color.g).max(color.b)
     const lo = color.r.min(color.g).min(color.b)
-    const fluorescence = smoothstep(.22,.78,hi.sub(lo).div(hi.max(.05))).mul(sun.mul(.72).add(.28)).mul(grade.fluorescence ?? 0)
+    const chroma = smoothstep(.22,.78,hi.sub(lo).div(hi.max(.05)))
+    const fluorescence = chroma.mul(sun.mul(.72).add(.28)).mul(grade.fluorescence ?? 0)
     const scatter = rim.pow(2.6).mul(grade.subsurfaceRim ?? 0).mul(sun.mul(.90).add(.10))
     if (sourceMaterial && getWebGPUClamPart(sourceMaterial)) {
       const clam = shadeWebGPUClam(node, color, up, rim, emission, getWebGPUClamPart(sourceMaterial)!)
       color = clam.color
       emission = clam.emission
+      addBiofluorescence(clam.fluorescence)
     } else {
       emission = emission.add(color.mul(fluorescence.add(scatter)))
+      if (!grade.branchHeight) {
+        const luma = color.r.mul(0.2126).add(color.g.mul(0.7152)).add(color.b.mul(0.0722))
+        const chromaHue = color.sub(vec3(luma)).mul(2.15).add(color).clamp(0, 1.35)
+        addBiofluorescence(chromaHue.mul(chroma.mul(.62).add(.18)).mul(sun.mul(.68).add(.32)).mul(.88))
+      }
     }
   }
   if (inputs.coralMask) {
@@ -106,15 +130,12 @@ function shade(
     )
     color = terrace.color
     emission = terrace.emission
+    addBiofluorescence(terrace.fluorescence)
   }
   if (inputs.sand) {
     color = shadeWebGPUSand(node, inputs.sand, color, fishShadowSlots)
   }
-  if (caustics) {
-    const incident = tissue || inputs.coralMask || grade?.branchHeight ? mix(up, float(.32), .38) : up
-    const light = fixture(positionWorld, incident, float(fish ? 1 : 0)) as Node<'vec3'>
-    node.outputNode = applyWebGPUCaustics(inputs, light, up)
-  }
+  let visibilitySky: Node<'float'> | undefined
   if (inputs.visibility) {
     const { grid, layout: { origin, scale } } = inputs.visibility
     const point = positionWorld.sub(vec3(origin.x,origin.y,origin.z)).div(scale)
@@ -126,6 +147,26 @@ function shade(
     node.aoNode = inputs.coralMask ? ao.mul(vertexColor().a.mul(.72).add(.28)) : ao
     emission = emission.mul(visibility.b.mul(.32).add(.68))
       .add(color.mul(vec3(.08,.115,.16)).mul(visibility.g).mul(contact))
+    visibilitySky = visibility.g.max(visibility.b).mul(.55).add(.45)
+  }
+  if (caustics) {
+    const incident = tissue || inputs.coralMask || grade?.branchHeight ? mix(up, float(.32), .38) : up
+    const light = fixture(
+      positionWorld,
+      incident,
+      float(fish ? 1 : 0),
+      photoperiod.fixtureShade,
+      photoperiod.fixtureCrown,
+      photoperiod.fixtureFishShade,
+      photoperiod.fixtureFishCrown,
+    ) as Node<'vec3'>
+    let gatedFluorescence: Node<'vec3'> | undefined
+    if (biofluorescence) {
+      const excitation = fixtureExcitation(positionWorld, incident) as Node<'float'>
+      const skyMask = visibilitySky ?? float(1)
+      gatedFluorescence = biofluorescence.mul(excitation).mul(skyMask).mul(photoperiod.fluorescenceGain).mul(1.55)
+    }
+    node.outputNode = applyWebGPUCaustics(inputs, light, up, photoperiod, gatedFluorescence)
   }
   if (!inputs.layer) {
     if (node.transparent && !node.opacityNode) node.opacityNode = alpha.mul(node.opacity)
@@ -142,6 +183,7 @@ export function createSurfaceLibrary(
   probe: CubeTexture,
   led: DataTexture,
   fishShadowSlots?: readonly Vector4[],
+  photoperiod: WebGPUPhotoperiodUniforms = createWebGPUPhotoperiodUniforms(),
 ) {
   const cups = createCoralliteMap()
   const bindings = new WeakMap<Material, SurfaceInputs>()
@@ -150,10 +192,17 @@ export function createSurfaceLibrary(
     const inputs = bindings.get(material)
     if (!inputs) return standard(material)
     const node = material instanceof ShaderMaterial
-      ? waterMaterial(material, inputs.layer, probe, led)
+      ? waterMaterial(material, inputs.layer, probe, led, photoperiod)
       : standard(material)
-    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs, cups, material, fishShadowSlots)
-    if (inputs.sway || inputs.fish || inputs.caustics || material instanceof ShaderMaterial) {
+    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs, cups, photoperiod, material, fishShadowSlots)
+    if (
+      inputs.sway
+      || inputs.fish
+      || inputs.caustics
+      || inputs.layer === 'rear'
+      || inputs.layer === 'sandEdge'
+      || material instanceof ShaderMaterial
+    ) {
       // Three r187 inspects builder.material (the source), so it misses
       // the live nodes added by conversion. Otherwise fixed meshes can
       // keep the first frame's uniforms until the camera moves.

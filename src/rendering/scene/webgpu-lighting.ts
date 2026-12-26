@@ -4,6 +4,7 @@ import { dot, perspectiveDepthToViewZ, renderOutput, texture, rtt, screenSize, s
 import { createWebGPUBloomPass } from './webgpu-bloom'
 import { SHAFT_BEAM_CELL_M, SHAFT_WARP_STRENGTH } from './light-shafts'
 import { WEBGPU_FIXTURE, shaftFootprintShader } from './webgpu-fixture'
+import type { WebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
 import { waveCode } from './webgpu-water'
 
 const { optics } = WEBGPU_FIXTURE
@@ -119,7 +120,12 @@ fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: 
   return vec4f(vec3f(${WEBGPU_SHAFT_TINT_RGB.map(c => c.toFixed(2)).join(',')})*light,1.0);
 }`, [beam, waveCode])
 
-export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera) {
+export function createWebGPULighting(
+  renderer: WebGPURenderer,
+  scene: Scene,
+  camera: PerspectiveCamera,
+  photoperiod?: WebGPUPhotoperiodUniforms,
+) {
   // Read depth from the main render. No second geometry pass or CPU readback.
   // One explicit scene draw keeps the color and depth consumers from
   // independently scheduling a pass when several fish load in the same RAF.
@@ -153,6 +159,7 @@ export function createWebGPULighting(renderer: WebGPURenderer, scene: Scene, cam
     .add(shafts.sample(screenUV.add(vec2(shaftTexel.x, shaftTexel.y.negate()))).rgb)
     .add(shafts.sample(screenUV.add(vec2(shaftTexel.x.negate(), shaftTexel.y.negate()))).rgb)
     .mul(0.25)
+    .mul(photoperiod ? photoperiod.shaftTintScale : vec3(1, 1, 1))
   const bloomPass = createWebGPUBloomPass(source.rgb)
   const image = renderOutput(vec4(color.add(smoothShafts).add(bloomPass.rgb), 1), renderer.toneMapping, renderer.outputColorSpace)
   const pipeline = new RenderPipeline(renderer, vec4(image.rgb, 1))

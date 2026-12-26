@@ -1,4 +1,15 @@
 import type { ReefWebGPU } from './webgpu'
+import { evaluateWebGPUPhotoperiod, type EvaluatedWebGPUPhotoperiod } from './webgpu-photoperiod'
+import {
+  AUTO_PHOTOPERIOD_SAMPLE_INTERVAL_MS,
+  DEFAULT_LIGHTING_MODE,
+  dampPhotoperiodWeights,
+  normalizeLightingMode,
+  photoperiodWeightsDistance,
+  resolvePhotoperiodWeights,
+  type LightingMode,
+  type PhotoperiodWeights,
+} from '../../lib/lighting-settings'
 import { setSurfaceInputs } from './surface-inputs'
 import { getSpeciesBehaviorProfile } from '../../lib/fish-behavior'
 import { createRetinaAntialias } from './retina-antialias'
@@ -163,7 +174,7 @@ const modelUrls: Record<string, string> = {
   'scarlet-skunk-cleaner-shrimp': new URL('../assets/invertebrates/invertebrate-scarlet-skunk-cleaner-shrimp.glb', import.meta.url).href,
 }
 export type SceneStatus = 'loading' | 'ready' | 'failed'
-export type AquariumController = { update(services: ServiceConfig[], paused: boolean, configurationReady?: boolean): void; activate(id: string): void; serviceAt(x: number, y: number): string | undefined; canActivate(id: string, x?: number, y?: number): boolean; dispose(): void; zoomIn(): boolean; zoomOut(): boolean; zoomToFocalArea(id: FocalAreaId): boolean; resetZoom(): boolean; isZoomed(): boolean; getCameraZoom(): CameraZoomState; focusServiceFish?(id: string): boolean; getFocusedServiceId?(): string | undefined; setPredation?(enabled: boolean, onEatenChange?: (records: readonly EatenServiceRecord[]) => void): void; restockEatenFish?(): void; feedFish?(options?: { clientX?: number; clientY?: number }): boolean; getActiveFoodCount?(): number }
+export type AquariumController = { update(services: ServiceConfig[], paused: boolean, configurationReady?: boolean): void; activate(id: string): void; serviceAt(x: number, y: number): string | undefined; canActivate(id: string, x?: number, y?: number): boolean; dispose(): void; zoomIn(): boolean; zoomOut(): boolean; zoomToFocalArea(id: FocalAreaId): boolean; resetZoom(): boolean; isZoomed(): boolean; getCameraZoom(): CameraZoomState; focusServiceFish?(id: string): boolean; getFocusedServiceId?(): string | undefined; setPredation?(enabled: boolean, onEatenChange?: (records: readonly EatenServiceRecord[]) => void): void; restockEatenFish?(): void; feedFish?(options?: { clientX?: number; clientY?: number }): boolean; getActiveFoodCount?(): number; setLightingMode?(mode: LightingMode): void }
 declare global {
   interface Window {
     __AQUARIUM_LOOKDEV__?: LookDevBridge
@@ -346,6 +357,53 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
     keyLightIntensity: fixture.keyLightIntensity,
     fillLightIntensity: fixture.fillLightIntensity,
   })
+
+  // Programmable WebGPU LED photoperiod state (AQ-171). Strictly WebGPU-only so the
+  // WebGL compatibility fallback remains visually and functionally untouched.
+  let lightingMode: LightingMode = DEFAULT_LIGHTING_MODE
+  let photoperiodCurrent: PhotoperiodWeights = resolvePhotoperiodWeights(DEFAULT_LIGHTING_MODE)
+  let photoperiodTarget: PhotoperiodWeights = { ...photoperiodCurrent }
+  let photoperiodApplied: EvaluatedWebGPUPhotoperiod | undefined
+  let lastAutoPhotoperiodSampleMs = 0
+  let lastProbeCapturedWeights: PhotoperiodWeights = { ...photoperiodCurrent }
+  let lastProbeCaptureMs = 0
+  let lastKeyOffsetX = 0
+  let lastKeyOffsetY = 0
+  let lastKeyOffsetZ = 0
+
+  function applyWebGPUPhotoperiodToScene(weights: PhotoperiodWeights): EvaluatedWebGPUPhotoperiod | undefined {
+    if (!gpu) return undefined
+    const applied = typeof gpu.setPhotoperiodWeights === 'function'
+      ? gpu.setPhotoperiodWeights(weights)
+      : evaluateWebGPUPhotoperiod(weights)
+    photoperiodApplied = applied
+    renderer.toneMappingExposure = applied.exposure
+    if (scene.background instanceof THREE.Color) {
+      scene.background.setRGB(applied.backgroundLinear[0], applied.backgroundLinear[1], applied.backgroundLinear[2])
+    }
+    if (scene.fog instanceof THREE.Fog) {
+      scene.fog.color.setRGB(applied.fogLinear[0], applied.fogLinear[1], applied.fogLinear[2])
+    }
+    hemiLight.color.setRGB(applied.hemiSkyLinear[0], applied.hemiSkyLinear[1], applied.hemiSkyLinear[2])
+    hemiLight.groundColor.setRGB(applied.hemiGroundLinear[0], applied.hemiGroundLinear[1], applied.hemiGroundLinear[2])
+    hemiLight.intensity = applied.hemiIntensity
+    keyLight.color.setRGB(applied.keyColorLinear[0], applied.keyColorLinear[1], applied.keyColorLinear[2])
+    fillLight.color.setRGB(applied.fillColorLinear[0], applied.fillColorLinear[1], applied.fillColorLinear[2])
+    rimLight.color.setRGB(applied.rimColorLinear[0], applied.rimColorLinear[1], applied.rimColorLinear[2])
+    rimLight.intensity = applied.rimIntensity
+    const [ox, oy, oz] = applied.keyPositionOffset
+    if (
+      Math.abs(ox - lastKeyOffsetX) > 0.02
+      || Math.abs(oy - lastKeyOffsetY) > 0.02
+      || Math.abs(oz - lastKeyOffsetZ) > 0.02
+    ) {
+      lastKeyOffsetX = ox
+      lastKeyOffsetY = oy
+      lastKeyOffsetZ = oz
+      shadowRefreshRequired = true
+    }
+    return applied
+  }
 
   // Real caustic texture (AQ-14.2 AC #2, AQ-70.6 AC #1): one shared
   // procedural cellular texture and time uniform for the sand, live-rock,
@@ -2199,6 +2257,46 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     shaftUniforms.uShaftAlpha.value =
       shaftMode === 'reduced' ? optics.lightShaftMaxAlpha * 0.5 : optics.lightShaftMaxAlpha
     causticLightController.update(sceneTime, environmentStopped, environmentReducedMotion)
+    if (gpu) {
+      if (lightingMode === 'auto' && !habitatStopped && !reducedMotion) {
+        const nowMs = Date.now()
+        if (nowMs - lastAutoPhotoperiodSampleMs >= AUTO_PHOTOPERIOD_SAMPLE_INTERVAL_MS) {
+          lastAutoPhotoperiodSampleMs = nowMs
+          photoperiodTarget = resolvePhotoperiodWeights('auto', new Date(nowMs))
+        }
+      }
+      if (reducedMotion || habitatStopped) {
+        photoperiodCurrent = { ...photoperiodTarget }
+      } else if (steps > 0) {
+        photoperiodCurrent = dampPhotoperiodWeights(
+          photoperiodCurrent,
+          photoperiodTarget,
+          steps * SIMULATION_STEP_SECONDS,
+          0.55,
+        )
+      }
+      const applied = applyWebGPUPhotoperiodToScene(photoperiodCurrent)
+      if (applied) {
+        keyLight.intensity *= applied.keyIntensityScale
+        keyLight.position.x += applied.keyPositionOffset[0]
+        keyLight.position.y += applied.keyPositionOffset[1]
+        keyLight.position.z += applied.keyPositionOffset[2]
+        fillLight.intensity *= applied.fillIntensityScale
+      }
+      if (loaded) {
+        const probeDelta = photoperiodWeightsDistance(photoperiodCurrent, lastProbeCapturedWeights)
+        const settled = photoperiodWeightsDistance(photoperiodCurrent, photoperiodTarget) <= 1e-4
+        const nowPerf = performance.now()
+        if (
+          (probeDelta >= 0.18 && nowPerf - lastProbeCaptureMs >= 1200)
+          || (settled && probeDelta >= 0.06)
+        ) {
+          captureWaterRadianceForHabitatLayout()
+          lastProbeCapturedWeights = { ...photoperiodCurrent }
+          lastProbeCaptureMs = nowPerf
+        }
+      }
+    }
     // The caustic texture time freezes at 0 on pause / reduced-motion,
     // exactly like the scalar shimmer above.
     caustics.update(sceneTime, environmentStopped, environmentReducedMotion)
@@ -3192,6 +3290,20 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     rebuildHabitat()
     if (failed) return
     const initialSpawnSucceeded = rebuildFish() === true
+    if (gpu) {
+      applyWebGPUPhotoperiodToScene(photoperiodCurrent)
+      if (photoperiodApplied) {
+        keyLight.intensity = fixture.keyLightIntensity * photoperiodApplied.keyIntensityScale
+        keyLight.position.set(
+          KEY_LIGHT_POSITION.x + photoperiodApplied.keyPositionOffset[0],
+          KEY_LIGHT_POSITION.y + photoperiodApplied.keyPositionOffset[1],
+          KEY_LIGHT_POSITION.z + photoperiodApplied.keyPositionOffset[2],
+        )
+        fillLight.intensity = fixture.fillLightIntensity * photoperiodApplied.fillIntensityScale
+      }
+      lastProbeCapturedWeights = { ...photoperiodCurrent }
+      lastProbeCaptureMs = performance.now()
+    }
     captureWaterRadianceForHabitatLayout()
     status(fishSceneStatus(!initialSpawnSucceeded))
     syncLoop()
@@ -3302,6 +3414,36 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     },
     getActiveFoodCount() {
       return feeding.getActiveFoodCount()
+    },
+    setLightingMode(mode) {
+      const nextMode = normalizeLightingMode(mode)
+      lightingMode = nextMode
+      if (!gpu) return
+      const nowMs = Date.now()
+      lastAutoPhotoperiodSampleMs = nowMs
+      photoperiodTarget = resolvePhotoperiodWeights(nextMode, new Date(nowMs))
+      const reducedMotion = Boolean(reducedMotionQuery?.matches)
+      if (!loaded || paused || document.hidden || reducedMotion) {
+        photoperiodCurrent = { ...photoperiodTarget }
+        const applied = applyWebGPUPhotoperiodToScene(photoperiodCurrent)
+        if (applied) {
+          keyLight.intensity = fixture.keyLightIntensity * applied.keyIntensityScale
+          keyLight.position.set(
+            KEY_LIGHT_POSITION.x + applied.keyPositionOffset[0],
+            KEY_LIGHT_POSITION.y + applied.keyPositionOffset[1],
+            KEY_LIGHT_POSITION.z + applied.keyPositionOffset[2],
+          )
+          fillLight.intensity = fixture.fillLightIntensity * applied.fillIntensityScale
+        }
+        if (loaded && !document.hidden && !spawnUnavailable) {
+          if (photoperiodWeightsDistance(photoperiodCurrent, lastProbeCapturedWeights) >= 0.06) {
+            captureWaterRadianceForHabitatLayout()
+            lastProbeCapturedWeights = { ...photoperiodCurrent }
+            lastProbeCaptureMs = performance.now()
+          }
+          render(0, true)
+        }
+      }
     },
     dispose() {
       if (disposed) return; disposed = true; abort.abort(); observer.disconnect(); hudObserver?.disconnect(); if (hudRepositionFrame && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(hudRepositionFrame); hudRepositionFrame = 0 }; renderer.setAnimationLoop(null); lazyQueue = []

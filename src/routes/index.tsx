@@ -19,6 +19,13 @@ import {
 import { exportServices } from '../lib/services'
 import { readFpsCounterEnabled, writeFpsCounterEnabled } from '../lib/debug-settings'
 import { readShowUnlinkedLabels, writeShowUnlinkedLabels } from '../lib/label-settings'
+import {
+  DEFAULT_LIGHTING_MODE,
+  normalizeLightingMode,
+  resolveInitialLightingMode,
+  writeLightingMode,
+  type LightingMode,
+} from '../lib/lighting-settings'
 import { FLAGTAIL_GROUPER_ID } from '../lib/fish'
 import {
   readPredationEnabled,
@@ -61,6 +68,7 @@ function ReefHome() {
   // read is gone. The badge itself is also mount-gated in AquariumScene.
   const [fpsCounterEnabled, setFpsCounterEnabled] = useState(false)
   const [showUnlinkedLabels, setShowUnlinkedLabels] = useState(false)
+  const [lightingMode, setLightingMode] = useState<LightingMode>(DEFAULT_LIGHTING_MODE)
   const [predationEnabled, setPredationEnabled] = useState(false)
   const [eatenServices, setEatenServices] = useState<readonly EatenServiceRecord[]>([])
   const [restockSignal, setRestockSignal] = useState(0)
@@ -78,6 +86,7 @@ function ReefHome() {
   useEffect(() => {
     setFpsCounterEnabled(readFpsCounterEnabled())
     setShowUnlinkedLabels(readShowUnlinkedLabels())
+    setLightingMode(resolveInitialLightingMode(window.location.search))
     setPredationEnabled(readPredationEnabled())
     setThermometerPlacement(readThermometerPlacement())
     setThermometerSensorId(readThermometerSensorId())
@@ -217,6 +226,12 @@ function ReefHome() {
     writeShowUnlinkedLabels(enabled)
   }
 
+  function changeLightingMode(mode: LightingMode) {
+    const normalized = normalizeLightingMode(mode)
+    setLightingMode(normalized)
+    writeLightingMode(normalized)
+  }
+
   useEffect(() => () => {
     if (feedPulseTimer.current) clearTimeout(feedPulseTimer.current)
   }, [])
@@ -287,6 +302,7 @@ function ReefHome() {
           onRestockEatenFish={restockEatenFish}
           feedSignal={feedSignal}
           onFeedDropped={handleFeedDropped}
+          lightingMode={lightingMode}
         />
         <DiskReservoir reservoir={reservoir} />
         {canAccessPrivate && <NetworkPump pump={pump} paused={motionStopped} />}
@@ -387,6 +403,8 @@ function ReefHome() {
         demoMaxFish={demoStocking.maxFish}
         onChangeDemoFishCount={changeDemoFishCount}
         onToggleDemoMaxFish={toggleDemoMaxFish}
+        lightingMode={lightingMode}
+        onChangeLightingMode={changeLightingMode}
       />}
     </main>
   )

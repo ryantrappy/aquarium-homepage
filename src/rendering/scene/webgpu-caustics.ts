@@ -6,6 +6,7 @@ import {
 import { CAUSTIC_VORONOI_CELLS, evaluateCausticTextureValue } from './caustics'
 import { CAUSTIC_SAMPLE_WARP } from './underwater-optics'
 import type { SurfaceInputs } from './surface-inputs'
+import { WEBGPU_PHOTOPERIOD_PRESETS, type WebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
 import { waveField } from './webgpu-water'
 
 /** World-space scale multiplier converting per-material tile scale to organic caustic cells/m. */
@@ -78,14 +79,16 @@ fn reefCausticRgb(aR: f32, aG: f32, aB: f32, bG: f32) -> vec4f {
 }
 `, [causticHelpers])
 
-const modulateCaustics = wgslFn<[Node, Node, Node, Node, Node, Node]>(`
+const modulateCaustics = wgslFn<[Node, Node, Node, Node, Node, Node, Node, Node]>(`
 fn applyCausticLight(
   lit: vec3f,
   albedo: vec3f,
   caustic: vec4f,
   params: vec4f,
   up: f32,
-  skyOpen: f32
+  skyOpen: f32,
+  shoulderTint: vec3f,
+  peakTint: vec3f
 ) -> vec3f {
   let luma = vec3f(0.2126, 0.7152, 0.0722);
   let litLuma = dot(lit, luma);
@@ -102,23 +105,29 @@ fn applyCausticLight(
   let trough = 1.0 - darkening * (1.0 - caustic.w) * mask;
   let troughTint = mix(vec3f(1.0), vec3f(0.86, 0.94, 1.04), darkening * (1.0 - caustic.w) * mask);
 
-  // Warm-ivory cusp highlights with subtle cyan-aqua shoulders matching 16,000K reef LEDs.
-  let ridgeColor = mix(vec3f(0.82, 0.96, 1.06), vec3f(1.09, 1.05, 0.95), clamp(caustic.g, 0.0, 1.0));
+  // Photoperiod-reactive cusp highlights & shoulders (daylight = 16,000K reef LEDs).
+  let ridgeColor = mix(shoulderTint, peakTint, clamp(caustic.g, 0.0, 1.0));
   let gain = surfaceGain * focusMod * mask;
   let causticBoost = vec3f(1.0) + caustic.rgb * ridgeColor * gain;
   return lit * trough * troughTint * causticBoost;
 }
 `)
 
+const DAYLIGHT_CAUSTIC_SHOULDER = WEBGPU_PHOTOPERIOD_PRESETS.daylight.causticShoulderTint
+const DAYLIGHT_CAUSTIC_PEAK = WEBGPU_PHOTOPERIOD_PRESETS.daylight.causticPeakTint
+
 /**
  * Replaces the legacy Voronoi-tile WebGPU caustic patch with an organic,
  * shadow-masked, wave-coupled refracted caustic web evaluated on post-shadow
- * linear radiance inside `outputNode` (AQ-70.6.3).
+ * linear radiance inside `outputNode` (AQ-70.6.3), plus optional post-fixture
+ * linear-HDR coral biofluorescence emission under Sunset / Actinic Night (AQ-171).
  */
 export function applyWebGPUCaustics(
   inputs: SurfaceInputs,
   fixtureLight: Node<'vec3'>,
   up: Node<'float'>,
+  photoperiod?: WebGPUPhotoperiodUniforms,
+  biofluorescence?: Node<'vec3'>,
 ): Node<'vec4'> {
   const u = inputs.caustics!
   const isSand = Boolean(inputs.sand)
@@ -165,14 +174,21 @@ export function applyWebGPUCaustics(
     skyOpen = smoothstep(0.18, 0.68, vis.g.max(vis.b.mul(0.85)))
   }
 
+  const surfaceGainNode = photoperiod
+    ? float(surfaceGain).mul(photoperiod.causticGainScale)
+    : float(surfaceGain)
+
   const lit = modulateCaustics(
     output.rgb,
     diffuseColor.rgb,
     caustic,
-    vec4(depthFade, focusMod, float(surfaceGain), float(darkening)),
+    vec4(depthFade, focusMod, surfaceGainNode, float(darkening)),
     effectiveUp,
     skyOpen,
+    photoperiod ? photoperiod.causticShoulderTint : vec3(...DAYLIGHT_CAUSTIC_SHOULDER),
+    photoperiod ? photoperiod.causticPeakTint : vec3(...DAYLIGHT_CAUSTIC_PEAK),
   ) as Node<'vec3'>
 
-  return vec4(lit.mul(fixtureLight), output.a)
+  const shaded = lit.mul(fixtureLight)
+  return vec4(biofluorescence ? shaded.add(biofluorescence) : shaded, output.a)
 }

@@ -2,12 +2,23 @@ import { NodeMaterial, type CubeTexture, type DataTexture, type Node, type Shade
 import { float, texture, cubeTexture, mix, smoothstep, normalize, reflect, normalWorldGeometry, cameraPosition, modelWorldMatrix, positionLocal, positionWorld, reference, uv, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
 import { ledProjectionShader, LED_RADIANCE } from './webgpu-led-reflection'
 import { WEBGPU_FIXTURE, rearWaterShader } from './webgpu-fixture'
+import { WEBGPU_PHOTOPERIOD_PRESETS, type WebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
 import { DERIVED_WAVES, SURFACE_FOCUS_NORMALISER } from './surface-waves'
 import type { SurfaceInputs } from './surface-inputs'
 
 const ledProjection = wgslFn<[Node, Node, Node]>(ledProjectionShader)
-const rear = wgslFn<[Node]>(rearWaterShader)
-export const rearWater = () => rear(positionWorld) as Node<'vec3'>
+const rear = wgslFn<[Node, Node, Node, Node, Node, Node]>(rearWaterShader)
+const DAYLIGHT_PRESET = WEBGPU_PHOTOPERIOD_PRESETS.daylight
+
+export const rearWater = (photoperiod?: WebGPUPhotoperiodUniforms) =>
+  rear(
+    positionWorld,
+    photoperiod ? photoperiod.rearBottom : vec3(...DAYLIGHT_PRESET.rearBottom),
+    photoperiod ? photoperiod.rearMid : vec3(...DAYLIGHT_PRESET.rearMid),
+    photoperiod ? photoperiod.rearUpper : vec3(...DAYLIGHT_PRESET.rearUpper),
+    photoperiod ? photoperiod.rearCrown : vec3(...DAYLIGHT_PRESET.rearCrown),
+    photoperiod ? photoperiod.rearArch : vec3(...DAYLIGHT_PRESET.rearArch),
+  ) as Node<'vec3'>
 
 const glass = wgslFn<[Node]>(`
 fn pane(st: vec2f) -> vec4f {
@@ -17,21 +28,21 @@ fn pane(st: vec2f) -> vec4f {
   return vec4f(vec3f(0.66,0.84,0.92) * light, light);
 }`)
 
-const haze = wgslFn<[Node, Node]>(`
-fn waterHaze(st: vec2f, strength: f32) -> vec4f {
+const haze = wgslFn<[Node, Node, Node, Node]>(`
+fn waterHaze(st: vec2f, strength: f32, bottomCol: vec3f, topCol: vec3f) -> vec4f {
   let fade = smoothstep(0.0,0.1,st.x) * (1.0-smoothstep(0.9,1.0,st.x));
-  let col = mix(vec3f(0.004,0.016,0.052), vec3f(0.012,0.048,0.12), st.y);
+  let col = mix(bottomCol, topCol, st.y);
   return vec4f(col, strength * (1.0 - 0.55*st.y) * fade);
 }`)
 
-const bands = wgslFn<[Node,Node,Node,Node]>(`
-fn shafts(p: vec3f, centers: vec3f, t: f32, strength: f32) -> vec4f {
+const bands = wgslFn<[Node,Node,Node,Node,Node]>(`
+fn shafts(p: vec3f, centers: vec3f, t: f32, strength: f32, tintScale: vec3f) -> vec4f {
   let depth = clamp((2.85-p.y)/5.6, 0.0, 1.0);
   let x = p.x + (2.85-p.y)*0.10;
   let d = (vec3f(x) - centers - 0.1*sin(centers + vec3f(t*0.6)))/0.62;
   let beams = dot(exp(-d*d), vec3f(1.0)) * (0.65 + 0.14*sin(x*11.0 + t*0.52) + 0.12*sin(x*6.3-t*0.73));
   let light = strength * beams * pow(1.0-0.78*depth,1.35);
-  return vec4f(vec3f(0.22,0.79,1.08)*light,light);
+  return vec4f(vec3f(0.22,0.79,1.08)*tintScale*light,light);
 }`)
 
 // WGSL and GLSL derive from the same wavelengths and deep-water dispersion.
@@ -76,8 +87,8 @@ fn rippleNormal(p: vec3f, eye: vec3f, t: f32, wave: vec4f) -> vec3f {
   let normalSlope = slope + vec2f(dot(fine, sx + fineWarp * wave.y), dot(fine, sz + fineWarp * wave.z));
   return normalize(vec3f(normalSlope.x, -1.0, normalSlope.y));
 }`)
-const surface = wgslFn<[Node,Node,Node,Node,Node,Node,Node]>(`
-fn surfaceWater(p: vec3f, eye: vec3f, n: vec3f, bounds: vec3f, captured: vec3f, focus: f32, led: vec3f) -> vec4f {
+const surface = wgslFn<[Node,Node,Node,Node,Node,Node,Node,Node,Node,Node]>(`
+fn surfaceWater(p: vec3f, eye: vec3f, n: vec3f, bounds: vec3f, captured: vec3f, focus: f32, led: vec3f, baseTint: vec3f, skyTint: vec3f, lampTint: vec3f) -> vec4f {
   let view = normalize(eye-p);
   let incidence = clamp(dot(view,n),0.0,1.0);
   let transmitted = refract(-view,n,1.333);
@@ -87,19 +98,25 @@ fn surfaceWater(p: vec3f, eye: vec3f, n: vec3f, bounds: vec3f, captured: vec3f, 
   let weight = (1.0-smoothstep(bounds.x+3.8,bounds.x+5.6,p.z)) * (1.0-smoothstep(0.52,0.76,incidence));
   let luma = dot(captured, vec3f(0.2126,0.7152,0.0722));
   let coral = clamp(mix(vec3f(luma),captured,0.59),vec3f(0.0),vec3f(1.65));
-  let reflected = mix(vec3f(0.003,0.024,0.072),coral,weight*(0.024+0.16*mask*mask));
+  let reflected = mix(baseTint,coral,weight*(0.024+0.16*mask*mask));
   // A narrow range of facets facing the viewer catches the overhead light.
   // Keep a dim blue reflection between glints so the lamps read through the ripples.
   let facing = dot(n.xz, view.xz);
   let glint = smoothstep(0.029, 0.123, facing);
   let fixture = led * (vec3f(0.028, 0.053, 0.115) + glint * glint * 2.1);
-  let col = mix(reflected + fixture,vec3f(0.07,0.34,0.63)+vec3f(lamp),transmission);
+  let col = mix(reflected + fixture,skyTint+lampTint*lamp,transmission);
   let fade = smoothstep(bounds.x+0.15,bounds.x+3.25,p.z) * (1.0-smoothstep(bounds.y-0.20,bounds.y,p.z))
     * (1.0-smoothstep(bounds.z-0.12,bounds.z,abs(p.x)));
   return vec4f(col,0.88*fade);
 }`)
 
-export function waterMaterial(source: ShaderMaterial, layer: SurfaceInputs['layer'], probe: CubeTexture, panel: DataTexture) {
+export function waterMaterial(
+  source: ShaderMaterial,
+  layer: SurfaceInputs['layer'],
+  probe: CubeTexture,
+  panel: DataTexture,
+  photoperiod?: WebGPUPhotoperiodUniforms,
+) {
   const material = new NodeMaterial()
   const read = (key: string) => reference('value', 'float', source.uniforms[key])
   if (layer === 'water') {
@@ -119,9 +136,20 @@ export function waterMaterial(source: ShaderMaterial, layer: SurfaceInputs['laye
     const direct = cubeTexture(probe, ray).level(reefLevel).rgb
     const captured = mix(direct, direct.max(cubeTexture(probe, canopy).level(reefLevel).rgb.mul(1.28)), .72)
     const st = ledProjection(positionWorld, n, normalize(cameraPosition.sub(positionWorld))) as Node<'vec2'>
-    const led = texture(panel, st).rgb.mul(LED_RADIANCE)
-    material.fragmentNode = surface(positionWorld, cameraPosition, n,
-      vec3(read('uBackZ'), front, read('uHalfWidth')), captured, wave.w, led)
+    const ledBase = texture(panel, st).rgb.mul(LED_RADIANCE)
+    const led = photoperiod ? ledBase.mul(photoperiod.ledTint) : ledBase
+    material.fragmentNode = surface(
+      positionWorld,
+      cameraPosition,
+      n,
+      vec3(read('uBackZ'), front, read('uHalfWidth')),
+      captured,
+      wave.w,
+      led,
+      photoperiod ? photoperiod.surfaceBaseTint : vec3(...DAYLIGHT_PRESET.surfaceBaseTint),
+      photoperiod ? photoperiod.surfaceSkyTint : vec3(...DAYLIGHT_PRESET.surfaceSkyTint),
+      photoperiod ? photoperiod.surfaceLampTint : vec3(...DAYLIGHT_PRESET.surfaceLampTint),
+    )
   } else if (layer === 'glass') {
     // The side panes share the captured tank radiance with the ceiling.
     // The front and back panes receive only the clear glass highlights.
@@ -130,10 +158,21 @@ export function waterMaterial(source: ShaderMaterial, layer: SurfaceInputs['laye
     const side = normalWorldGeometry.x.abs().mul(.12)
     material.fragmentNode = vec4(glass(uv()) as Node<'vec4'>).add(vec4(reflected.mul(side),side))
   } else if (layer === 'haze') {
-    material.fragmentNode = haze(uv(), read('uHazeAlpha'))
+    material.fragmentNode = haze(
+      uv(),
+      read('uHazeAlpha'),
+      photoperiod ? photoperiod.hazeBottom : vec3(...DAYLIGHT_PRESET.hazeBottom),
+      photoperiod ? photoperiod.hazeTop : vec3(...DAYLIGHT_PRESET.hazeTop),
+    )
   } else if (layer === 'shafts') {
     const { spacing } = WEBGPU_FIXTURE
-    material.fragmentNode = bands(positionWorld, vec3(-spacing, 0, spacing), read('uShaftTime'), read('uShaftAlpha'))
+    material.fragmentNode = bands(
+      positionWorld,
+      vec3(-spacing, 0, spacing),
+      read('uShaftTime'),
+      read('uShaftAlpha'),
+      photoperiod ? photoperiod.shaftTintScale : vec3(...DAYLIGHT_PRESET.shaftTintScale),
+    )
   }
   return material
 }

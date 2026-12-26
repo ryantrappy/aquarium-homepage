@@ -68,7 +68,7 @@ export function shadeWebGPUTerraceCoral(
   rim: Node<'float'>,
   emission: Node<'vec3'>,
   colonyId?: TerraceColonyId,
-): { color: Node<'vec3'>; emission: Node<'vec3'> } {
+): { color: Node<'vec3'>; emission: Node<'vec3'>; fluorescence: Node<'vec3'> } {
   const mask = vertexColor()
   const tip = mask.g.clamp(0, 1)
   const sun = smoothstep(-0.22, 0.58, up)
@@ -85,6 +85,7 @@ export function shadeWebGPUTerraceCoral(
   let glowStrength = u.uFluorescenceStrength.value * u.uActinicLevel.value
 
   let scattering: Node<'float'> = float(.15)
+  let fluorescence: Node<'vec3'> = vec3(0, 0, 0)
   if (scroll) {
     // The frilly golden polyps on Turbinaria face up out of the scroll.
     // The underside and the growing margin stay free of them.
@@ -100,6 +101,10 @@ export function shadeWebGPUTerraceCoral(
     node.roughnessNode = mix(float(0.66), float(0.46), tip)
     sssStrength *= 0.68
     glowStrength *= 0.65
+    fluorescence = mix(vec3(.92, .68, .08), vec3(1.16, .94, .18), mask.b)
+      .mul(open.mul(.78).add(rim.pow(2.0).mul(.18)))
+      .mul(sunGate)
+      .mul(contact)
   } else if (cane) {
     // The supplied growth mask is v cubed along each head. Blue stores a
     // per-head seed, so its colour stays consistent around the entire cup.
@@ -114,6 +119,10 @@ export function shadeWebGPUTerraceCoral(
     scattering = shoulder.mul(.22).add(mouth.mul(.44)).add(.11)
     node.roughnessNode = mix(float(.58), float(.40), shoulder)
     sssStrength *= 1.35
+    fluorescence = mix(vec3(.08, 1.18, .56), vec3(.58, 1.26, .16), variation)
+      .mul(mouth.mul(.95).add(shoulder.mul(.46)).add(rim.pow(1.9).mul(.28)))
+      .mul(sunGate)
+      .mul(contact)
   } else if (colonyId === 'reef-echinophyllia-lagoon') {
     // Transform dry crumpled slate appearance into lush, glossy, plump *Echinophyllia* lagoon chalice
     // tissue: velvety deep marine-indigo valleys, rich cerulean-teal flesh, luminous electric-mint/gold
@@ -139,11 +148,18 @@ export function shadeWebGPUTerraceCoral(
     node.roughnessNode = mix(float(0.36), float(0.18), eyeMask.max(rimMask))
     sssStrength *= 1.35
     glowStrength *= 0.95
+    const eyeGlow = mix(vec3(0.12, 1.22, 0.66), vec3(1.24, 0.58, 0.10), mask.b).mul(eyeMask.mul(0.96))
+    const marginGlow = vec3(0.10, 1.08, 1.14).mul(rimMask.mul(0.74).add(rim.pow(2.0).mul(0.22)))
+    fluorescence = eyeGlow.add(marginGlow).mul(sunGate).mul(contact)
   } else {
     // Default terrace (e.g. reef-acropora-citrine): sun-gate cleanly so shaded branches integrate naturally.
     color = color.mul(sun.mul(.24).add(.76)).mul(detail.g.mul(-.54).add(1))
       .add(vec3(.35, .38, .087).mul(detail.r))
     node.roughnessNode = mix(float(.65), float(.48), detail.r)
+    fluorescence = vec3(.62, 1.14, .16)
+      .mul(detail.r.mul(.62).add(tip.mul(.44)).add(rim.pow(2.0).mul(.20)))
+      .mul(sunGate)
+      .mul(contact)
   }
 
   const transmission = rim.pow(1.9).mul(sssStrength).mul(tip.mul(0.55).add(0.45)).mul(sunGate)
@@ -153,5 +169,5 @@ export function shadeWebGPUTerraceCoral(
   )
   node.aoNode = contact
 
-  return { color, emission: nextEmission }
+  return { color, emission: nextEmission, fluorescence }
 }
