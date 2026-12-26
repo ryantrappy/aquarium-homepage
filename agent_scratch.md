@@ -750,3 +750,37 @@ The sailfin keeps its usual pitch when approaching near-vertical targets. Root v
 - Removed the unmasked `0.58` off-panel washout floor and softened/deepened the WebGPU raymarched light shafts in `src/rendering/scene/webgpu-lighting.ts` (`WEBGPU_SHAFT_PANEL_BEAM_GAIN = 4.2`, `WEBGPU_SHAFT_PANEL_CORE_GLOW = 0.015`, `WEBGPU_SHAFT_ALPHA_SCALE = 0.72`, deep oceanic aqua tint `[0.18, 0.74, 1.06]`) with pure helper coverage in `src/rendering/scene/webgpu-shafts.test.ts`; WebGL fallback shaders remain untouched.
 - Added sticky step-up hysteresis and oscillation backoff to `AdaptiveQualityController` in `src/rendering/scene/runtime-quality.ts` (`30 s` minimum hold before step-up, `60 s` -> `120 s` backoff on relapse within `30 s`, reset after holding stably past `30 s`, preserved across excluded frames; `5 s` step-down cooldown and `FRAME_TIME_BUDGET` thresholds unchanged). Updated `runtime-quality.test.ts`, `aquarium-lifecycle.test.ts`, and `docs/rendering.md`.
 - Verified `npm run typecheck` (22 scripts), `npm test` (`133/133` files, `1,430/1,430` tests), `npm run build`, `git diff --check`, `backlog doctor`, and live `1440×900` 2× Chrome WebGPU (`/?reefQuality=max` `high/raymarch`, `/` `high/raymarch` and `low/reduced`, Pause/resume, `0` console errors/warnings). Flank water RGB dropped from `(0.088–0.095, 0.212–0.221, 0.289–0.298)` to `(0.005–0.012, 0.068–0.123, 0.140–0.202)` on `max/high` and `(0.002–0.004, 0.041–0.050, 0.104–0.121)` on `std/high` & `std/low`. Local commit only; no push or deployment.
+
+### 2026-12-25 — AQ-163 circulation pump
+
+Root reviewed the retained entries. Local verification, WebGPU priority, both project sizes, asset preservation and user deployment remain current policy. Prior sequencing is superseded. Recorded milestones through AQ-162 are actioned. The independent clownfish review remains pending.
+
+AQ-163 actioned. The WebGPU circulation pump and rate display share a rear-glass mount. Root checked both project sizes with local network fixtures, zoom, motion settings, degraded readings, Hidden and WebGL. All 1,434 tests, typecheck and production build passed. No deployment.
+
+### 2026-12-25 — AQ-164 side-mounted powerhead
+
+Root reviewed the retained entries. Prior completed milestones are actioned. Local verification, the two project sizes, WebGPU priority and asset preservation remain current policy. The user's side-mount request supersedes the AQ-163 rear mount. The unrelated clownfish review remains pending.
+
+AQ-164 actioned. The WebGPU powerhead sits on the right pane. Hover or tap for network rates. Root verified both project sizes, glass contact, flow direction, motion settings, telemetry states and WebGL. All 1,435 tests, typecheck and build passed. No deployment.
+
+2026-12-25 queue review — Retained milestones through AQ-164 are actioned, earlier work orders are superseded, and the standing project guidance remains current policy. The clownfish review is still listed as pending in the handoff. Backlog has no active tasks. DRAFT-1 remains pending explicit promotion.
+
+### 2026-12-25 — AQ-165 rear powerhead and inset display
+
+Root reviewed the retained entries. Earlier milestones are actioned. Local verification, both project sizes, WebGPU priority and asset preservation remain current policy. The rear placement and integrated display supersede the AQ-164 side mount and inspection card. The independent clownfish review remains pending.
+
+AQ-165 actioned. The smaller rear powerhead retains lateral discharge. The motor casing now holds both traffic readings and inspection brightens the display. Root verified both project sizes, the WebGL fallback, the production build, typecheck and all 1,435 tests. No deployment.
+
+### 2026-12-26 — Website and model audit
+
+Root startup review of all retained entries through AQ-165. Recorded deliveries are actioned. Earlier branch, sequencing and laptop-only instructions are superseded. Local verification at the two project sizes, WebGPU priority, WebGL compatibility, preservation of source assets and user-managed deployment are current policy. The separate PR 112 clownfish review and the two flagged study models are pending. DRAFT-1 remains unpromoted.
+
+AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root verified access, switching sources and hiding the reservoir in isolated production builds. No deployment.
+
+2026-12-26 audit resume — Root rechecked the retained entries. Deliveries through AQ-166 and the AQ-168–182 brainstorming entry are actioned. The new feature queue is pending separately. AQ-167 is in progress. Prior branch and sequencing instructions are superseded. Local verification at both project sizes, WebGPU priority, source preservation, scoped commits and user-managed deployment remain current policy. The separate clownfish review, replacement art in AQ-168 and DRAFT-1 remain pending.
+
+2026-12-26 — AQ-167 actioned. Root verified both fin edges through 48 phases in three steering states on all ten corrected clips and the ray origins and spans on 15 swimmers. Browser checks passed at both project sizes on both renderers. No source models changed or deployed.
+
+2026-12-26 — AQ-183 actioned. Root reviewed the twelve mapped materials and five unchanged studio profiles in WebGPU at two angles. The production demo passed at both project sizes. No source asset changes or deployment.
+
+2026-12-26 — AQ-184 actioned. Root verified Settings focus, scrolling, editing, demo controls and both keyboard inspection keys on phone and laptop. Private and demo checks used isolated fixtures. No deployment.

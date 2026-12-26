@@ -181,3 +181,42 @@ export function isWarmingUpReading(reading: NetworkPumpReading | undefined): boo
     /second counter sample/i.test(reading.message),
   )
 }
+
+export type NetworkPumpInput = {
+  enabled?: boolean
+  selection: string
+  sources: NetworkPumpSource[]
+  reading?: NetworkPumpReading
+}
+
+export function networkPumpDisplay(pump: NetworkPumpInput, paused: boolean) {
+  const { enabled = true, selection, sources, reading } = pump
+  if (!enabled || selection === NETWORK_PUMP_HIDDEN || (!sources.length && selection === NETWORK_PUMP_AUTO)) {
+    return undefined
+  }
+
+  const warmingUp = isWarmingUpReading(reading)
+  const status = reading?.status ?? 'unavailable'
+  const dynamics = computePumpFlowDynamics(reading, paused)
+
+  const label =
+    reading?.label ??
+    (selection === NETWORK_PUMP_AUTO
+      ? sources[0]?.label ?? 'Network pump'
+      : sources.find((source) => source.id === selection)?.label ?? selection)
+
+  const statusBadge =
+    status === 'stale'
+      ? 'Stale'
+      : status === 'unavailable'
+        ? warmingUp
+          ? 'Sampling'
+          : 'Unavailable'
+        : paused
+          ? 'Paused'
+          : undefined
+
+  return { label, reading, status, statusBadge, warmingUp, dynamics }
+}
+
+export type NetworkPumpDisplay = NonNullable<ReturnType<typeof networkPumpDisplay>>

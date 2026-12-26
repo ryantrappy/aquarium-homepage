@@ -4,9 +4,9 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-161, AQ-159, AQ-157, AQ-17.2, AQ-17, AQ-16, AQ-154, AQ-155, AQ-70.9, AQ-70.10, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-184, AQ-183, AQ-167, AQ-166, AQ-165, AQ-164, AQ-163, AQ-161, AQ-159, AQ-157, AQ-17.2, AQ-17, AQ-16, AQ-154, AQ-155, AQ-70.9, AQ-70.10, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
-Updated: 2026-12-23
+Updated: 2026-12-26
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
 Downstream: Current implementation and review work
 -->
@@ -17,6 +17,34 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Keyboard and touch controls — 2026-12-26
+
+AQ-184 opens Settings at its title and keeps the Close button in view. Edit still focuses the name field. The demo controls now take focus and dismiss when the user leaves them. Enter and Space inspect a display-only fish, while service links keep native navigation.
+
+Root tested private and demo controls in production WebGPU at 1440×900 and 402×874. Typecheck, build and all 1,477 tests passed.
+
+## WebGPU scale reflections — 2026-12-26
+
+AQ-183 retains the difference between glossy eyes and textured skin on 12 species. See [broadside and turning views](docs/asset-evidence/aq183/webgpu-fish-reflections.jpg). The other five swimmers retain their custom shading. This change leaves the GLBs and WebGL renderer untouched.
+
+Root verified the production WebGPU Max demo at 1440×900 and 402×874. All 1,473 tests, typecheck and build passed.
+
+## Pectoral fin alignment — 2026-12-26
+
+AQ-167 uses the shoulder joints and membrane spans of all 15 two-part swimmers. Ten of those fish now keep their fins outside their bodies on the recovery stroke. Compare the [matched WebGPU close-ups](docs/asset-evidence/aq167/webgpu-pectoral-strokes.jpg). The project models and WebGL animation are unchanged.
+
+Root verified both fin edges through steering, the 22-inhabitant demo, Pause, Resume, service activation and Reset view at 1440×900 and 402×874 on Chrome WebGPU and WebGL. The production build, typecheck and 1,460 tests passed.
+
+## Private disk readings — 2026-12-26
+
+AQ-166 applies the same private access rule to all three types of [equipment](docs/external-sharing.md). The demo no longer polls or displays the disk reservoir. Root checked private and signed-out sessions in production WebGPU at 1440×900 and 402×874, plus a read-only session on the laptop. All 1,439 tests, typecheck and build passed.
+
+## Rear powerhead with built-in readout — 2026-12-25
+
+AQ-165 moves the AQ-164 [network pump](docs/network-traffic-source.md) to the rear glass in WebGPU. Its outlet points left. The motor housing shows incoming traffic in cyan and outgoing traffic in amber. Hover or tap to brighten the display. The rounded intake basket and magnetic mount draw on the [Tunze Nanostream](https://tunze.com/Turbelle-nanostream-6025/6025.000) and [EcoTech VorTech installation guide](https://ecotechmarine.com/wp-content/uploads/2017/09/MP40_QD_QSG.pdf). The geometry is original.
+
+Root checked Chrome WebGPU Max at 1440×900 and 402×874 using local traffic fixtures, including hover and touch inspection, zoom, Pause, reduced motion, stale and unavailable readings, Hidden and the unchanged WebGL fallback. All 1,435 tests, typecheck and the production build passed.
 
 ## Sailfin orientation on mobile — 2026-12-23
 

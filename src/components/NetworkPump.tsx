@@ -1,9 +1,9 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import {
   NETWORK_PUMP_AUTO,
   NETWORK_PUMP_HIDDEN,
   NETWORK_PUMP_STORAGE_KEY,
-  computePumpFlowDynamics,
+  networkPumpDisplay,
   formatTrafficRate,
   isWarmingUpReading,
   networkTelemetrySchema,
@@ -135,7 +135,7 @@ export function useNetworkPump(options: UseNetworkPumpOptions = {}) {
     }
   }, [enabled, pollIntervalMs, selection, warmupDelayMs])
 
-  function select(value: string) {
+  const select = useCallback((value: string) => {
     setReading(undefined)
     setSelection(value)
     try {
@@ -143,7 +143,7 @@ export function useNetworkPump(options: UseNetworkPumpOptions = {}) {
     } catch {
       /* Device storage is optional. */
     }
-  }
+  }, [])
 
   const effectiveSelection = selection ?? NETWORK_PUMP_AUTO
   const scopedReading =
@@ -158,13 +158,13 @@ export function useNetworkPump(options: UseNetworkPumpOptions = {}) {
           ? reading
           : undefined
 
-  return {
+  return useMemo(() => ({
     enabled,
     selection: effectiveSelection,
     sources,
     reading: scopedReading,
     select,
-  }
+  }), [enabled, effectiveSelection, sources, scopedReading, select])
 }
 
 export type NetworkPumpState = Omit<ReturnType<typeof useNetworkPump>, 'enabled'> & {
@@ -227,38 +227,16 @@ export function NetworkPumpSettings({ pump }: { pump: NetworkPumpState }) {
 export function NetworkPump({
   pump,
   paused,
+  inScene = false,
 }: {
   pump: NetworkPumpState
   paused: boolean
+  inScene?: boolean
 }) {
-  const { enabled = true, selection, sources, reading } = pump
-  if (!enabled || selection === NETWORK_PUMP_HIDDEN || (!sources.length && selection === NETWORK_PUMP_AUTO)) {
-    return null
-  }
-
+  const display = networkPumpDisplay(pump, paused)
+  if (!display) return null
+  const { label, reading, status, statusBadge, warmingUp, dynamics } = display
   const measured = reading && reading.status !== 'unavailable' ? reading : undefined
-  const warmingUp = isWarmingUpReading(reading)
-  const status = reading?.status ?? 'unavailable'
-  const dynamics = computePumpFlowDynamics(reading, paused)
-
-  const label =
-    measured?.label ??
-    (reading?.status === 'unavailable' ? reading.label : undefined) ??
-    (selection === NETWORK_PUMP_AUTO
-      ? sources[0]?.label ?? 'Network pump'
-      : sources.find((source) => source.id === selection)?.label ?? selection)
-
-  const statusBadge =
-    status === 'stale'
-      ? 'Stale'
-      : status === 'unavailable'
-        ? warmingUp
-          ? 'Sampling'
-          : 'Unavailable'
-        : paused
-          ? 'Paused'
-          : undefined
-
   const titleText =
     measured
       ? `${label} · Observed ${measured.observedAt}${status === 'stale' ? ` · ${reading?.status === 'stale' ? reading.message : ''}` : ''}`
@@ -276,7 +254,7 @@ export function NetworkPump({
 
   return (
     <aside
-      className="network-pump"
+      className={inScene ? 'sr-only' : 'network-pump'}
       aria-label="Network traffic circulation pump"
       data-status={status}
       data-paused={paused ? 'true' : 'false'}
@@ -285,7 +263,7 @@ export function NetworkPump({
       data-egress-active={dynamics.egressActive ? 'true' : 'false'}
       style={styleVars}
     >
-      <div className="network-pump-fixture" aria-hidden="true">
+      {!inScene && <div className="network-pump-fixture" aria-hidden="true">
         <svg className="network-pump-svg" viewBox="0 0 176 74" fill="none">
           <defs>
             <linearGradient id="pump-body-grad" x1="82" y1="12" x2="156" y2="62" gradientUnits="userSpaceOnUse">
@@ -384,7 +362,7 @@ export function NetworkPump({
           <line x1="135" y1="37" x2="145" y2="37" stroke="#7aa0aa" strokeOpacity="0.45" strokeWidth="1.2" strokeLinecap="round" />
           <line x1="135" y1="44" x2="145" y2="44" stroke="#7aa0aa" strokeOpacity="0.45" strokeWidth="1.2" strokeLinecap="round" />
         </svg>
-      </div>
+      </div>}
 
       <div className="network-pump-plate" title={titleText}>
         <div className="network-pump-header">

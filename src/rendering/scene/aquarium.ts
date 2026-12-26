@@ -1,3 +1,5 @@
+import { createWallPump } from './wall-pump'
+import type { NetworkPumpDisplay } from '../../lib/network-pump'
 import type { ReefWebGPU } from './webgpu'
 import { setSurfaceInputs } from './surface-inputs'
 import { getSpeciesBehaviorProfile } from '../../lib/fish-behavior'
@@ -74,7 +76,7 @@ import {
 import { createGlassEnclosure, glassEnclosureLayout } from './glass-enclosure'
 import { createWaterSurface } from './water-surface'
 import { WaterRadianceProbeManager } from './water-radiance-probe'
-import { HUD_OBSTACLE_MARGIN_PX, collectHudObstacleRects, estimateCaptionRect, resolveLabelDeconflicts, type LabelRect } from './fish-label-layout'
+import { HUD_OBSTACLE_ID_PREFIX, HUD_OBSTACLE_MARGIN_PX, collectHudObstacleRects, estimateCaptionRect, resolveLabelDeconflicts, type LabelRect } from './fish-label-layout'
 import {
   MOBILE_ROTATE_MEDIA_QUERY,
   clientDeltaToStageDelta,
@@ -163,7 +165,7 @@ const modelUrls: Record<string, string> = {
   'scarlet-skunk-cleaner-shrimp': new URL('../assets/invertebrates/invertebrate-scarlet-skunk-cleaner-shrimp.glb', import.meta.url).href,
 }
 export type SceneStatus = 'loading' | 'ready' | 'failed'
-export type AquariumController = { update(services: ServiceConfig[], paused: boolean, configurationReady?: boolean): void; activate(id: string): void; serviceAt(x: number, y: number): string | undefined; canActivate(id: string, x?: number, y?: number): boolean; dispose(): void; zoomIn(): boolean; zoomOut(): boolean; zoomToFocalArea(id: FocalAreaId): boolean; resetZoom(): boolean; isZoomed(): boolean; getCameraZoom(): CameraZoomState; focusServiceFish?(id: string): boolean; getFocusedServiceId?(): string | undefined; setPredation?(enabled: boolean, onEatenChange?: (records: readonly EatenServiceRecord[]) => void): void; restockEatenFish?(): void; feedFish?(options?: { clientX?: number; clientY?: number }): boolean; getActiveFoodCount?(): number }
+export type AquariumController = { setNetworkPump?(display?: NetworkPumpDisplay): void; update(services: ServiceConfig[], paused: boolean, configurationReady?: boolean): void; activate(id: string): void; serviceAt(x: number, y: number): string | undefined; canActivate(id: string, x?: number, y?: number): boolean; dispose(): void; zoomIn(): boolean; zoomOut(): boolean; zoomToFocalArea(id: FocalAreaId): boolean; resetZoom(): boolean; isZoomed(): boolean; getCameraZoom(): CameraZoomState; focusServiceFish?(id: string): boolean; getFocusedServiceId?(): string | undefined; setPredation?(enabled: boolean, onEatenChange?: (records: readonly EatenServiceRecord[]) => void): void; restockEatenFish?(): void; feedFish?(options?: { clientX?: number; clientY?: number }): boolean; getActiveFoodCount?(): number }
 declare global {
   interface Window {
     __AQUARIUM_LOOKDEV__?: LookDevBridge
@@ -296,6 +298,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
     camera.updateProjectionMatrix()
   }
   function setCameraZoomDesired(next: CameraZoomState) {
+    pump?.inspect(false)
     cameraZoomDesired = clampCameraZoomState(next)
     // Apply once immediately so zoom responds while paused (no animation
     // loop): render() snaps when the loop is stopped, and damps when it runs.
@@ -802,6 +805,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     surfaceY: optics.surfaceY,
     excludeFromReflections: () => [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, feedingVisuals.group, ...fish.map(item => item.root), ...schoolmates.map(item => item.root)],
   })
+  let pump: ReturnType<typeof createWallPump> | undefined
   scene.add(glassEnclosure.group)
   gpu?.prepare(scene)
   const probeExclusions = () => [
@@ -809,6 +813,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     ...fish.map(item => item.root),
     ...schoolmates.map(item => item.root),
     glassEnclosure.group,
+    ...(pump ? [pump.group] : []),
     shaftPlane,
     hazePlane,
     foregroundParticles,
@@ -2121,6 +2126,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     // offsets from its measured initial rectangle; native link bounds stay
     // independent of every caption placement and suppression decision.
     if (placedLabels.length >= 1) {
+      const pumpBounds = pump?.labelObstacle(camera, width, height)
       const resolved = resolveLabelDeconflicts(
         placedLabels.map(entry => ({
           id: entry.id,
@@ -2132,7 +2138,11 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         { width, height },
         // Also reserve bodies whose native origin projection is unavailable
         // (for example a near-plane crossing), ambient fish with no link, and HUD chrome.
-        [...[...bodies].map(([item, body]) => ({ id: item.service.id, body })), ...cachedUiObstacles],
+        [
+          ...[...bodies].map(([item, body]) => ({ id: item.service.id, body })),
+          ...cachedUiObstacles,
+          ...(pumpBounds ? [{ id: HUD_OBSTACLE_ID_PREFIX + 'pump', body: pumpBounds }] : []),
+        ],
       )
       for (const result of resolved) {
         const entry = placedLabels.find(candidate => candidate.id === result.id)
@@ -2175,6 +2185,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     else if (steps > 0) cameraZoomCurrent = dampCameraZoomState(cameraZoomCurrent, cameraZoomDesired, steps * SIMULATION_STEP_SECONDS)
     applyCameraZoom()
     if (!habitatStopped && !reducedMotion && steps > 0) {
+      pump?.advance(steps * SIMULATION_STEP_SECONDS)
       coralElapsedSec = (coralElapsedSec + steps * SIMULATION_STEP_SECONDS) % 3600
     }
     const sceneTime = lookDevConfig ? lookDevTimeSeconds : coralElapsedSec
@@ -2769,6 +2780,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       glassLayoutNarrow = newNarrow
       glassLayoutHalfWidth = enclosureMinHalfWidth
     }
+    pump?.setLayout(glassEnclosureLayout(newNarrow, optics.surfaceY, enclosureMinHalfWidth), camera.aspect, height)
     const recoveringFromUnavailableSpawn = spawnUnavailable
     let rebuildSucceeded: boolean | undefined
     // AQ-73: the sand bed follows the single-/dual-island layout with the
@@ -2822,6 +2834,25 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const { ndcX, ndcY } = clientPointToStage(box, clientX, clientY, isElementInRotatedStage(canvas), { width, height })
     return { x: ndcX, y: ndcY }
   }
+  function hitsPowerhead(event: MouseEvent) {
+    if (!pump?.group.visible || !(event.target instanceof Element)
+      || event.target.closest('a, button, .fish-inspect-card, .aquarium-zoom-controls')) return false
+    const ndc = zoomNdc(event.clientX, event.clientY)
+    ray.setFromCamera(ndcSample.set(ndc.x, ndc.y), camera)
+    return pump.hit(ray.ray)
+  }
+  function inspectPowerhead(show: boolean) {
+    if (pump?.inspect(show) && paused && !document.hidden) render(0, true)
+  }
+  zoomHost.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'mouse') inspectPowerhead(false)
+  }, { signal: abort.signal })
+  zoomHost.addEventListener('click', event => {
+    if (!pump?.group.visible || event.defaultPrevented) return
+    const hit = hitsPowerhead(event)
+    inspectPowerhead(hit)
+    if (hit) event.preventDefault() // A tap on the pump is not a feeding gesture.
+  }, { signal: abort.signal })
   zoomHost.addEventListener('wheel', event => {
     event.preventDefault()
     const ndc = zoomNdc(event.clientX, event.clientY)
@@ -2840,7 +2871,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   }, { signal: abort.signal })
   zoomHost.addEventListener('pointermove', event => {
     const previous = zoomPointers.get(event.pointerId)
-    if (!previous) return
+    if (!previous) {
+      if (pump?.group.visible && event.pointerType === 'mouse') inspectPowerhead(hitsPowerhead(event))
+      return
+    }
     const rotated = isElementInRotatedStage(zoomHost)
     const moved = clientDeltaToStageDelta(event.clientX - previous.x, event.clientY - previous.y, rotated)
     zoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -2965,7 +2999,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const url = webglFallbackFor(id)?.url ?? modelUrls[id]
       const model = await loader.loadAsync(url)
       if (disposed || failed) { disposeTree(model.scene, environmentMap?.texture); finishLookDevAsset(lookDevKey); return undefined }
-      gpu?.prepareFish(id, model.scene)
+      gpu?.prepareFish(id, model.scene, model.animations[0])
       loadedAssets.add(model)
       finishLookDevAsset(lookDevKey)
       return model
@@ -3263,6 +3297,16 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     getCameraZoom() { return { ...cameraZoomCurrent } },
     serviceAt: nearest,
     canActivate(id, x, y) { if (predation.isEaten(id)) return false; const item = fish.find(item => item.service.id === id); return Boolean(item && (x === undefined || y === undefined ? updateVisibility(item) : nearest(x, y) === id)) },
+    setNetworkPump(display) {
+      if (!gpu || disposed || failed || (!display && !pump)) return
+      if (!pump) {
+        pump = createWallPump()
+        pump.setLayout(glassEnclosureLayout(narrow, optics.surfaceY, glassLayoutHalfWidth), camera.aspect, height)
+        scene.add(pump.group)
+      }
+      pump.setDisplay(display)
+      if (paused && !document.hidden) render(0, true)
+    },
     setPredation(enabled, onEatenChange) {
       predationEatenListener = onEatenChange
       const priorEaten = predation.getEatenRecords().map(record => record.serviceId)
@@ -3308,6 +3352,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       rejectLookDevWaiters(new Error('Aquarium was disposed before look-dev capture readiness.'))
       rockDetailMap?.dispose()
       glassEnclosure.dispose()
+      if (pump) {
+        pump.group.traverse(object => { if (object instanceof THREE.InstancedMesh) object.dispose() })
+        disposeTree(pump.group)
+      }
       authoredReefPlacements.splice(0).forEach(disposeCenterArchMaterials)
       if (rubbleTalusPlacement) { disposeRubbleTalusMaterials(rubbleTalusPlacement); rubbleTalusPlacement = undefined }
       if (reefFreshAssembly) { reefFreshAssembly.dispose(); reefFreshAssembly = undefined }
