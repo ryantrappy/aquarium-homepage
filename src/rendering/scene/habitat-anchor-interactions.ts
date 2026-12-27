@@ -1,4 +1,5 @@
 import {
+  CLEANING_STATION_CLEANER_SPECIES_ID,
   getSpeciesBehaviorProfile,
   type BehaviorState,
   type HabitatAnchor,
@@ -19,6 +20,7 @@ export type AnchorInteractionCategory =
   | 'rock-perch-station'
   | 'substrate-grazing-forage'
   | 'crevice-refuge-hold'
+  | 'cleaning-station-symbiosis'
 
 export type AnchorInteractionPoseOffset = Readonly<{
   category: AnchorInteractionCategory
@@ -119,6 +121,9 @@ export function classifyAnchorInteraction(
     anchor === 'schoolCenter'
   ) {
     return 'crevice-refuge-hold'
+  }
+  if (anchor === 'cleaningStation') {
+    return 'cleaning-station-symbiosis'
   }
   return undefined
 }
@@ -271,6 +276,45 @@ export function evaluateAnchorInteractionOffset(input: {
         reverseRetreat: false,
         softTentacleOverlapAllowed: false,
         softHomeRadius: 0.12,
+      }
+    }
+
+    case 'cleaning-station-symbiosis': {
+      const isCleaner = profile.speciesId === CLEANING_STATION_CLEANER_SPECIES_ID
+      if (isCleaner) {
+        return {
+          category,
+          anchor: location.anchor,
+          speciesId: profile.speciesId,
+          positionOffset: {
+            x: 0.014 * Math.sin(t * TWO_PI * 0.95),
+            y: 0,
+            z: 0,
+          },
+          pitchOffsetRad: -0.09,
+          yawLockToEntrance: false,
+          reverseRetreat: false,
+          softTentacleOverlapAllowed: false,
+          softHomeRadius: 0.14,
+        }
+      }
+      // Compatible reef fish clients hold a calm hovering pose with a subtle
+      // head-up solicitation tilt (negative X pitch tilts snout upward in YXZ).
+      const hoverCycle = t * TWO_PI * 0.28
+      return {
+        category,
+        anchor: location.anchor,
+        speciesId: profile.speciesId,
+        positionOffset: {
+          x: 0.012 * Math.sin(hoverCycle * 0.7),
+          y: 0.02 + 0.014 * Math.sin(hoverCycle),
+          z: 0.01 * Math.cos(hoverCycle * 0.7),
+        },
+        pitchOffsetRad: -0.22,
+        yawLockToEntrance: false,
+        reverseRetreat: false,
+        softTentacleOverlapAllowed: false,
+        softHomeRadius: clamp(input.softHomeRadius ?? 0.18, 0.1, 0.35),
       }
     }
   }

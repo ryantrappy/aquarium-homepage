@@ -255,8 +255,9 @@ export const ANCHOR_HOLD_REFRESH_SECONDS = 0.25
 function isAnchorDepthAllowed(location: HabitatAnchorLocation, range: readonly [number, number] | undefined): boolean {
   const y = location.position.y
   // A clownfish follows its actual host when a custom layout places the
-  // anemone outside the habitat's normal cruising band.
-  return Number.isFinite(y) && (location.anchor === 'hostAnemone' || !range || (y >= range[0] && y <= range[1]))
+  // anemone outside the habitat's normal cruising band, and compatible client
+  // fish descend from midwater to visit a perched cleaner shrimp station.
+  return Number.isFinite(y) && (location.anchor === 'hostAnemone' || location.anchor === 'cleaningStation' || !range || (y >= range[0] && y <= range[1]))
 }
 
 /**
