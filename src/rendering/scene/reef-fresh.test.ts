@@ -571,7 +571,7 @@ describe('reef-fresh web-runtime assets and integration', () => {
 
         // Swept animated body capsules from the current 17-swimmer runtime envelope packet
         const envelopes = JSON.parse(fs.readFileSync(
-          path.resolve(process.cwd(), 'docs/asset-evidence/aq58/reef-fresh-runtime-fish-envelopes.json'),
+          path.resolve(process.cwd(), 'docs/asset-evidence/aq189/runtime-fish-envelopes.json'),
           'utf8',
         )) as {
           measurements: Array<{

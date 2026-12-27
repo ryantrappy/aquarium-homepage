@@ -4,11 +4,11 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { describe, expect, it } from 'vitest'
 import { bindFishTurningRig } from './fish-turning'
-import { bindClownfishGait, clownfishDrive } from './webgpu-clownfish'
+import { bindSharedFishGait, clownfishDrive } from './fish-gait'
 
 const root = resolve(__dirname, '../../..')
 
-describe('WebGPU Ocellaris clownfish gait (AQ-168)', () => {
+describe('Shared Ocellaris clownfish gait (AQ-168)', () => {
   it('blends smoothly from anemone hover sculling to patrol waddle and burst darting', () => {
     const hover = clownfishDrive(0, false)
     const cruise = clownfishDrive(0.42, false)
@@ -29,7 +29,7 @@ describe('WebGPU Ocellaris clownfish gait (AQ-168)', () => {
     const gltf = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '')
     const rig = bindFishTurningRig(gltf.scene, 'ocellaris-clownfish')
     expect(rig).toBeDefined()
-    const gait = bindClownfishGait(rig!)
+    const gait = bindSharedFishGait('ocellaris-clownfish', rig!)
     expect(gait).toBeDefined()
 
     const leftRoot = rig!.pectoralLeft!.position.clone()

@@ -20,7 +20,6 @@ import { bindPectoralStroke } from './fish-pectoral'
 import { bindYellowTangGait, prepareYellowTang } from './webgpu-yellow-tang'
 import { BLUE_TANG_FIN, bindBlueTangGait, prepareBlueTang } from './webgpu-blue-tang'
 import { bindGrouperGait } from './webgpu-grouper'
-import { bindClownfishGait } from './webgpu-clownfish'
 import { WEBGPU_FIXTURE } from './webgpu-fixture'
 import { createWebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
 import type { PhotoperiodWeights } from '../../lib/lighting-settings'
@@ -121,7 +120,6 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
       tagWebGPUFishFins(id, model)
     },
     bindPectorals(id: string, model: Object3D, rig: FishTurningRig) {
-      if (id === 'ocellaris-clownfish') return bindClownfishGait(rig)
       if (id === 'flagtail-grouper') return bindGrouperGait(rig)
       if (id === 'yellow-tang') {
         return bindYellowTangGait(rig, !model.getObjectByName('Experimental_pectoral_membrane'))
@@ -130,7 +128,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
         return bindBlueTangGait(rig, !model.getObjectByName(BLUE_TANG_FIN))
       }
       if (
-        (id === 'desjardins-sailfin-tang' || id === 'royal-gramma' || id === 'banggai-cardinalfish')
+        (id === 'royal-gramma' || id === 'banggai-cardinalfish')
         && rig.pectoralLeft
         && rig.pectoralRight
       ) {
@@ -139,12 +137,12 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
           y: rig.pectoralLeft.position.y,
           z: rig.pectoralLeft.position.z,
           clearance: 0,
-          minimum: id === 'desjardins-sailfin-tang' ? -.04 : -.06,
-          amplitude: id === 'banggai-cardinalfish' ? .34 : id === 'desjardins-sailfin-tang' ? .32 : .28,
+          minimum: -.06,
+          amplitude: id === 'banggai-cardinalfish' ? .34 : .28,
           lift: id === 'royal-gramma' ? .14 : .18,
-          hz: id === 'desjardins-sailfin-tang' ? 1.22 : id === 'banggai-cardinalfish' ? 1.35 : 1.45,
-          feather: id === 'desjardins-sailfin-tang' ? .22 : .18,
-          hoverAsymmetry: id === 'desjardins-sailfin-tang' ? .45 : .40,
+          hz: id === 'banggai-cardinalfish' ? 1.35 : 1.45,
+          feather: .18,
+          hoverAsymmetry: .40,
           maxSweep: .78,
         })
       }

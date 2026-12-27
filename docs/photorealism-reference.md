@@ -4,9 +4,9 @@
 Category: Research
 Status: Active
 Authority: Informational
-Backlog: AQ-70.1
+Backlog: AQ-70.1, AQ-168, AQ-189
 Owner: @gemini
-Updated: 2026-11-29
+Updated: 2026-12-27
 Upstream: docs/requirements.md, backlog/tasks/aq-70.1 - Research-a-photoreal-reef-tank-reference-set-and-define-a-measurable-realism-rubric.md
 Downstream: docs/photorealism-rubric.md, docs/baked-lighting-spike.md
 -->
@@ -177,8 +177,8 @@ Accepted candidates have an exact item, a verified license and attribution text.
 | **PixForge “Staghorn Coral”** | https://sketchfab.com/3d-models/staghorn-coral-ede640745c16457a9345ef1fa9e8d4d4 | [CC BY 4.0](https://api.sketchfab.com/v3/models/ede640745c16457a9345ef1fa9e8d4d4) | “Staghorn Coral” by PixForge on Sketchfab, CC BY 4.0. Modified by Aquarium Homepage when using the prepared derivative. | **Eligible.** Scan donor for branch and corallite detail. |
 | **VIVID REALITY “Underwater Coral Reef Photogrametry 3D Scan”** | https://sketchfab.com/3d-models/underwater-coral-reef-photogrametry-3d-scan-ef94bf857d2a4af5b3691d19d57baaaa | [CC BY 4.0](https://api.sketchfab.com/v3/models/ef94bf857d2a4af5b3691d19d57baaaa) | “Underwater Coral Reef Photogrametry 3D Scan” by VIVID REALITY on Sketchfab, CC BY 4.0. Modified by Aquarium Homepage. | **Eligible.** Controlled live-rock and coral scan study. [Derivative notice](../src/rendering/proof/ASSET_NOTICES.md#underwater-coral-reef-photogrametry-3d-scan). |
 | **Susan Prior bubble-tip anemone (*Entacmaea quadricolor*)** | https://commons.wikimedia.org/wiki/File:Entacmaea_quadricolor_276794107.jpg | CC BY 4.0 | “Entacmaea quadricolor” by Susan Prior via iNaturalist and Wikimedia Commons, CC BY 4.0. | **Eligible.** Photo reference or texture donor. |
-| **ernielo18 “Zebrasoma desjardinii”** | https://sketchfab.com/3d-models/zebrasoma-desjardinii-61ead32801064cf583711dbfcf88af88 | [CC BY-NC 4.0](https://api.sketchfab.com/v3/models/61ead32801064cf583711dbfcf88af88) | “Zebrasoma desjardinii” by ernielo18 on Sketchfab, CC BY-NC 4.0. Testing copy modified by Aquarium Homepage. | **Outside the standard whitelist.** The user directed that the current optional runtime mapping be retained. |
-| **ernielo18 “Clownfish”** | https://sketchfab.com/3d-models/clownfish-fd393e0b695842629bc8e861d6499c09 | [CC BY-NC 4.0](https://api.sketchfab.com/v3/models/fd393e0b695842629bc8e861d6499c09) | “Clownfish” by ernielo18 on Sketchfab, CC BY-NC 4.0. Testing copy modified by Aquarium Homepage. | **Ineligible under the project whitelist.** The current runtime still maps to this testing copy. The zixisun02 donor above is a different asset. |
+| **ernielo18 “Zebrasoma desjardinii”** | https://sketchfab.com/3d-models/zebrasoma-desjardinii-61ead32801064cf583711dbfcf88af88 | [CC BY-NC 4.0](https://api.sketchfab.com/v3/models/61ead32801064cf583711dbfcf88af88) | “Zebrasoma desjardinii” by ernielo18 on Sketchfab, CC BY-NC 4.0. Testing copy modified by Aquarium Homepage. | **Study only.** The original AQ-168 sailfin replaces this copy on both renderers. |
+| **ernielo18 “Clownfish”** | https://sketchfab.com/3d-models/clownfish-fd393e0b695842629bc8e861d6499c09 | [CC BY-NC 4.0](https://api.sketchfab.com/v3/models/fd393e0b695842629bc8e861d6499c09) | “Clownfish” by ernielo18 on Sketchfab, CC BY-NC 4.0. Testing copy modified by Aquarium Homepage. | **Study only.** The original AQ-168 clownfish replaces this copy on both renderers. The zixisun02 donor above is a separate asset. |
 | **Mixall “Corals and fish - underwater reef”** | https://www.fab.com/listings/3446585b-3dc1-4ea0-9497-01c14b3ca42d?lang=en | Paid marketplace listing | “Corals and fish - underwater reef” by Mixall on Fab. | **Rejected.** Paid acquisition is outside the project budget. |
 
 The reported Mandarin donor has no exact identity and is excluded from the
@@ -187,7 +187,7 @@ returned 404 from the publisher API. Its previously reported license remains
 unverified. The current yellow tang points to the separate JayNmeGaming source.
 
 The unmodified local ernielo18 source files embed the same author, item URLs
-and license as Sketchfab's item records. The runtime copies' attribution
+and license as Sketchfab's item records. The study copies' attribution
 fields identify the local source filenames and SHA-256 prefixes
 `2366ba739ef5` (sailfin) and `54c99b0dc39a` (clownfish), matching the
 downloaded files. The copies also carry an internal `original` label. Use the

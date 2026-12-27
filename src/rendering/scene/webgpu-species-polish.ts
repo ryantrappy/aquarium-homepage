@@ -6,6 +6,7 @@ import {
   type Object3D,
 } from 'three/webgpu'
 import { float, materialRoughness, mix, positionGeometry, smoothstep, vec3 } from 'three/tsl'
+import { CLOWNFISH_ORANGE } from './fish-flex-material'
 
 export const POLISHED_FISH_SPECIES = new Set<string>([
   'ocellaris-clownfish',
@@ -107,15 +108,11 @@ export function applyWebGPUSpeciesPolish(
         emission: emission.add(vec3(0.96, 0.80, 0.36).mul(sun.mul(0.22).add(rim.pow(3.2).mul(0.26)))),
       }
     }
-    // Keep white bars and jet-black margins neutral while enriching orange flank warmth
-    // and preserving the authored glossy cornea & satin skin ORM roughness.
+    // Match the WebGL pigment mask. Extra orange emission washes out the
+    // shaded flank, which already receives the shared sand bounce.
     const orange = smoothstep(0.08, 0.32, baseColor.r.sub(baseColor.g))
-    const pigment = baseColor.mul(vec3(1.06, 0.78, 0.72))
-    const fill = pigment.mul(sun.oneMinus()).mul(isFin ? 0.025 : 0.09)
-    return {
-      color: mix(baseColor, pigment, orange),
-      emission: emission.add(fill.mul(orange)),
-    }
+    const pigment = baseColor.mul(vec3(...CLOWNFISH_ORANGE))
+    return { color: mix(baseColor, pigment, orange), emission }
   }
 
   if (species === 'yellow-tang') {
@@ -252,13 +249,12 @@ export function applyWebGPUSpeciesPolish(
     // Original AQ-168 studio-profile Zebrasoma desjardinii: preserve the authored ORM glossy
     // eye cornea (~0.11) and velvety matte-satin surgeonfish skin/sail fins while gently
     // enriching warm golden-amber vertical stripes & belly dots against 16,000K reef light.
-    const eyeCornea = smoothstep(0.08, 0.16, materialRoughness).oneMinus()
     const warmStripe = smoothstep(0.07, 0.28, baseColor.r.sub(baseColor.b))
     const goldenLift = baseColor.pow(vec3(0.98, 1.01, 1.12)).mul(vec3(1.10, 1.03, 0.86))
     const color = mix(baseColor, goldenLift, warmStripe)
-    node.roughnessNode = isFin
-      ? materialRoughness.clamp(0.48, 0.66)
-      : mix(materialRoughness.clamp(0.50, 0.70), float(0.06), eyeCornea)
+    // The body and eye share a calibrated roughness texture. Only the
+    // translucent pectoral has its own material and a separate finish.
+    if (isFin) node.roughnessNode = materialRoughness.clamp(0.48, 0.66)
     const warmBounce = vec3(0.76, 0.56, 0.18).mul(below.mul(0.14).add(sun.oneMinus().mul(0.06))).mul(warmStripe)
     const marineWrap = vec3(0.16, 0.42, 0.60).mul(rim.pow(2.6).mul(0.12).add(below.mul(0.08)))
     const finGlow = isFin ? color.mul(rim.pow(2.1)).mul(0.16) : vec3(0.0)

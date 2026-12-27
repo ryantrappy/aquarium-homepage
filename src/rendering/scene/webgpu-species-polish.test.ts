@@ -102,6 +102,23 @@ describe('webgpu-species-polish (AQ-70.10.1)', () => {
     expect(gobyFin.roughnessNode).toBeDefined()
   })
 
+  it('deepens clownfish pigment without extra orange glow or a tint on the eye', () => {
+    const orange = vec3(.75, .18, .035)
+    const bounce = vec3(.01, .02, .04)
+    const node = new MeshStandardNodeMaterial()
+    for (const part of ['body', 'fin', 'eye']) {
+      node.defines = part === 'eye' ? { FISH_EYE: 1 } : part === 'fin' ? { FISH_FIN: 1 } : {}
+      const result = applyWebGPUSpeciesPolish(node, 'ocellaris-clownfish', orange, float(.1), float(.5), bounce)
+      if (part === 'eye') {
+        expect(result.color).toBe(orange)
+        expect(result.emission).not.toBe(bounce)
+      } else {
+        expect(result.color).not.toBe(orange)
+        expect(result.emission).toBe(bounce)
+      }
+    }
+  })
+
   it('evaluates monotonic, bounded tonal contrast curves', () => {
     expect(evaluateSpeciesContrastCurve(0, 1.26, 0.84)).toBe(0)
     expect(evaluateSpeciesContrastCurve(0.5, 1.26, 0.84)).toBeLessThan(0.5)

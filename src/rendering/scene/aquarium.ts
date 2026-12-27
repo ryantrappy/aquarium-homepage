@@ -131,7 +131,7 @@ import { consumeFrameSteps, createFrameClock, SIMULATION_STEP_SECONDS, suspendFr
 import { handleArtworkTextureFailure, nearestVisibleIntersection, readArtworkAlpha, type SpriteMasks } from './alpha-picking'
 import { applyFishLinkVisibility, isLabelSampleExposed } from './fish-link-focus'
 import { projectFishBodyBounds, projectFishLinkBounds } from './fish-link-projection'
-import { bindPectoralStroke } from './fish-pectoral'
+import { bindSharedFishGait } from './fish-gait'
 import { computeFishClipPlaybackRate, createFishClipPlayer, type FishClipPlayer } from './fish-animation'
 import { bindFishFlexToModel, updateFishFlex, type FishFlexBinding } from './fish-flex-material'
 import { reconcileFishInhabitants, refreshFishLink } from './fish-inhabitants'
@@ -813,14 +813,6 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let disposed = false, failed = false, loaded = false, paused = initialPaused, services = initialServices, fish: Inhabitant[] = []
   // Preserve legacy WebGL fallback meshes and measured swim axes unchanged when WebGPU is unavailable.
   const webglFallbackModels: Readonly<Record<string, { url: string; swimAxisLength: number }>> = {
-    'ocellaris-clownfish': {
-      url: new URL('../assets/fish/download_testing_copies/clownfish-copy.glb', import.meta.url).href,
-      swimAxisLength: 2,
-    },
-    'desjardins-sailfin-tang': {
-      url: new URL('../assets/fish/download_testing_copies/zebrasoma_desjardinii-copy.glb', import.meta.url).href,
-      swimAxisLength: 1.985423,
-    },
     [FLAGTAIL_GROUPER_ID]: {
       url: new URL('../assets/fish/flagtail-grouper-webgl.glb', import.meta.url).href,
       swimAxisLength: 1.991844,
@@ -2130,7 +2122,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const rig = !caveResident && !isInvertebrateSpecies(item.service.fishId)
           ? bindFishTurningRig(model, item.service.fishId) : undefined
         if (rig) rig.pectoralStroke = gpu?.bindPectorals(item.service.fishId, model, rig)
-          ?? bindPectoralStroke(item.service.fishId, rig.pectoralLeft, rig.pectoralRight)
+          ?? bindSharedFishGait(fishId, rig)
         item.clipPlayer = createFishClipPlayer(model, clip, initialClipTime)
         if (rig) {
           item.turningRig = rig

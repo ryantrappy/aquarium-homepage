@@ -30,7 +30,10 @@ import type { FishFlexUniforms } from './fish-flex-material'
 import { setSurfaceInputs } from './surface-inputs'
 import { createSurfaceLibrary } from './webgpu-surfaces'
 
-const studioFish = ['blue-tang', 'yellow-tang', 'royal-gramma', 'banggai-cardinalfish', 'flagtail-grouper']
+const studioFish = [
+  'blue-tang', 'yellow-tang', 'royal-gramma', 'banggai-cardinalfish', 'flagtail-grouper',
+  'ocellaris-clownfish', 'desjardins-sailfin-tang',
+]
 const clipFish = [
   'blue-green-chromis', 'firefish', 'yellow-watchman-goby', 'mandarin-dragonet', 'tailspot-blenny',
   'six-line-wrasse', 'mccoskers-flasher-wrasse', 'lyretail-anthias', 'flame-angelfish', 'copperband-butterflyfish',
@@ -55,7 +58,9 @@ async function loadSwimmer(species: string) {
   return { scene, clip: animations[0], fin, body, indices }
 }
 
-it.each([...studioFish, ...clipFish])('matches both %s shoulders and the indexed fan edges', async species => {
+const ALL_SWIMMING_SPECIES = [...studioFish, ...clipFish]
+
+it.each(ALL_SWIMMING_SPECIES)('matches both %s shoulders and the indexed fan edges', async species => {
   const { scene, fin, indices, clip } = await loadSwimmer(species)
   const tracks = clip.tracks.map(track => track.values)
   preparePectoralSweep(species, scene, clip)
@@ -116,8 +121,6 @@ it.each(clipFish)('keeps both animated %s fin edges clear of the flank while ste
   }
   player.dispose()
 })
-
-const ALL_SWIMMING_SPECIES = [...studioFish, ...clipFish, 'ocellaris-clownfish', 'desjardins-sailfin-tang']
 
 function makeFishUniforms(): FishFlexUniforms {
   return {

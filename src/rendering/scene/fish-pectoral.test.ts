@@ -3,13 +3,15 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { expect, it } from 'vitest'
 import { createFishClipPlayer } from './fish-animation'
+import { bindSharedFishGait } from './fish-gait'
 import { bindPectoralStroke } from './fish-pectoral'
 import { applyFishTurningRigOverlay, bindFishTurningRig } from './fish-turning'
 
 // Exercise the shipped skin weights, including the free edges of both fins.
 it.each([
   { species: 'banggai-cardinalfish', asset: 'splat-fish/banggai-cardinalfish', edgeZ: .225, radius: .132 },
-  { species: 'ocellaris-clownfish', asset: 'fish/download_testing_copies/clownfish-copy', edgeZ: .25, radius: .22 },
+  { species: 'ocellaris-clownfish', asset: 'fish/ocellaris-clownfish', edgeZ: .25, radius: .22 },
+  { species: 'desjardins-sailfin-tang', asset: 'fish/desjardins-sailfin-tang', edgeZ: .25, radius: .16 },
 ])('keeps $species fin edges outside the trunk during steering and recovery', async ({ species, asset, edgeZ, radius }) => {
   const loader = new GLTFLoader().register(() => ({
     name: 'skipTextures', loadMaterial: async () => new THREE.MeshStandardMaterial(),
@@ -17,7 +19,7 @@ it.each([
   const bytes = readFileSync(new URL(`../assets/${asset}.glb`, import.meta.url))
   const { scene, animations } = await loader.parseAsync(Uint8Array.from(bytes).buffer, '')
   const rig = bindFishTurningRig(scene, species)
-  const stroke = bindPectoralStroke(species, rig.pectoralLeft, rig.pectoralRight)!
+  const stroke = bindSharedFishGait(species, rig)!
   rig.pectoralStroke = stroke
   const player = createFishClipPlayer(scene, animations[0])
   const edges = [rig.pectoralLeft!, rig.pectoralRight!].map(bone => {

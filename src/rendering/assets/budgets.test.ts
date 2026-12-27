@@ -3,11 +3,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { EXAMPLE_SERVICES } from '../../lib/services'
 import { reefFreshAssetUrls } from '../scene/reef-fresh'
 import {
   ADAPTIVE_STEP_DOWN_EMA_MS,
   ADAPTIVE_STEP_DOWN_P95_MS,
   ADAPTIVE_STEP_UP_EMA_MS,
+  phase0SpeciesIds,
 } from '../scene/runtime-quality'
 import {
   ASSET_CLASS_BUDGETS,
@@ -568,17 +570,18 @@ describe('frame-time budget matches the runtime tier mechanism (AQ-70.3 AC #3)',
 describe('reef-fresh delivery budgets', () => {
   it.each([
     ['standard', false], ['standard', true], ['medium', true], ['max', true],
-  ] as const)('checks %s with the five homepage service fish (WebGPU %s)', (quality, webgpu) => {
+  ] as const)('checks %s with the five example services (WebGPU %s)', (quality, webgpu) => {
     const urls = reefFreshAssetUrls(quality, '/', webgpu)
     const reef = [urls.liverock, urls.rubble, ...Object.values(urls.corals)]
     expect(new Set(reef).size).toBe(25)
-    const files = [
-      'src/rendering/proof/candidate-real-tang.glb',
-      'src/rendering/assets/splat-fish/banggai-cardinalfish.glb',
-      'src/rendering/assets/splat-fish/royal-gramma.glb',
-      'src/rendering/assets/fish/download_testing_copies/clownfish-copy.glb',
-      'src/rendering/assets/splat-fish/blue-tang.glb',
-    ].map(file => path.join(REPO_ROOT, file))
+    // Preserve the original five-service fixture and its configured ordering.
+    const fish = [...new Set(EXAMPLE_SERVICES.map(service => service.fishId))]
+    const files = fish.map(id => {
+      const base = path.join(REPO_ROOT, 'src/rendering')
+      if (webgpu || id === 'ocellaris-clownfish') return path.join(base, 'assets/fish', id + '.glb')
+      if (id === 'yellow-tang') return path.join(base, 'proof/candidate-real-tang.glb')
+      return path.join(base, 'assets/splat-fish', id + '.glb')
+    })
     for (const url of reef) {
       files.push(url.startsWith('file:') ? fileURLToPath(url) : path.join(REPO_ROOT, 'public', url))
     }
@@ -590,7 +593,12 @@ describe('reef-fresh delivery budgets', () => {
       return bytes.length
     })
     const sum = (length: number) => sizes.slice(0, length).reduce((a, b) => a + b, 0)
-    const measured = { phase0FishBytes: sum(3), totalFishGlbBytes: sum(5), totalSceneGlbBytes: sum(files.length), runtimeGpuTextureBytes }
+    const measured = {
+      phase0FishBytes: sum(phase0SpeciesIds(fish).length),
+      totalFishGlbBytes: sum(fish.length),
+      totalSceneGlbBytes: sum(files.length),
+      runtimeGpuTextureBytes,
+    }
     if (process.env.REPORT_REEF_BUDGETS) console.info(quality, measured)
     expect(evaluateSceneBudgets(measured, quality)).toEqual([])
     const limits = REEF_DOWNLOAD_BUDGETS[quality]
