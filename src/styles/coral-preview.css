@@ -1,0 +1,69 @@
+.coral-preview-status,
+.coral-preview-reference {
+  display: flex;
+  gap: 6px 12px;
+  padding: 12px 14px;
+  align-items: center;
+  border-top: 1px solid rgb(124 196 255 / 18%);
+  background: #081826;
+  color: #cbe0f0;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.coral-preview-status {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.coral-preview-reference img {
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+/* Embedded in a column, the tank uses its own bounds and has no screen inset. */
+.coral-preview-tank {
+  position: relative;
+  flex: 1;
+  min-height: 360px;
+  container: aquarium-stage / size;
+  --stage-safe-left: 0px;
+  --stage-safe-right: 0px;
+  --stage-safe-top: 0px;
+  --stage-safe-bottom: 0px;
+}
+
+.coral-preview button:not(.coral-preview-tank *) {
+  cursor: pointer;
+  min-height: 32px;
+}
+
+@media (pointer: coarse) {
+  .coral-preview button:not(.coral-preview-tank *),
+  .coral-preview header a {
+    min-height: 44px;
+  }
+}
+
+.coral-preview header a {
+  display: inline-flex;
+  align-items: center;
+}
+
+.coral-preview-status button {
+  background: #13324d;
+  border: 1px solid #4780aa;
+  border-radius: 6px;
+  padding: 5px 10px;
+}
+
+.coral-shader strong {
+  display: block;
+  margin-top: 6px;
+}
+
+.coral-shader code {
+  font-family: inherit;
+  overflow-wrap: anywhere;
+}

@@ -30,6 +30,7 @@ import { applyLiveRockMaterial } from './coral-material'
 import { mountedAnemoneHosts } from './anemone-host'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { MissingModelTexture, validateAquariumModel } from './model-validation'
+import { disposeTree } from './dispose-tree'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { ServiceConfig } from '../../lib/services'
@@ -338,23 +339,6 @@ export function freezeStaticMatrixSubtree(root: THREE.Object3D): void {
 function hasAuthoredSnowflakeMorayModel(model?: GLTF): boolean {
   return Boolean(model && model.animations.length === 1 && model.animations[0]?.name === 'crevice_idle'
     && model.scene.getObjectByName('head') instanceof THREE.Bone)
-}
-
-function disposeTree(root: THREE.Object3D, borrowedEnvironment?: THREE.Texture) {
-  const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>(), textures = new Set<THREE.Texture>()
-  root.traverse(object => {
-    if (!(object instanceof THREE.Mesh)) return
-    geometries.add(object.geometry)
-    for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
-      materials.add(material)
-      // Role materials borrow the scene's PMREM target; the scene owner releases
-      // it once. Source albedo/normal/etc. textures remain asset-owned here.
-      for (const value of Object.values(material)) if (value instanceof THREE.Texture && value !== borrowedEnvironment) textures.add(value)
-    }
-    if (object instanceof THREE.SkinnedMesh) object.skeleton.dispose()
-  })
-  geometries.forEach(value => value.dispose()); materials.forEach(value => value.dispose())
-  textures.forEach(value => { value.dispose(); if (typeof ImageBitmap !== 'undefined' && value.source.data instanceof ImageBitmap) value.source.data.close() })
 }
 
 export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, initialServices: ServiceConfig[], initialPaused: boolean, status: (status: SceneStatus) => void, focusFallback: () => HTMLElement | null = () => null, fishExtensions: FishExtensionConfig = EMPTY_FISH_EXTENSIONS, onFrameRate?: (sample: FrameRateSample | null) => void, initialConfigurationReady = true, gpu?: ReefWebGPU): AquariumController {
