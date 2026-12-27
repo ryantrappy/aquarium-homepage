@@ -58,6 +58,7 @@ type AquariumSceneProps = {
   zenMode?: boolean
   snapshotCaptureRef?: RefObject<(() => Promise<Blob | null>) | null>
   onSceneStatusChange?: (status: SceneStatus) => void
+  onFishActivated?: (serviceId: string) => void
 }
 
 type GlassTapRipple = Readonly<{
@@ -121,6 +122,7 @@ export function AquariumScene({
   zenMode = false,
   snapshotCaptureRef,
   onSceneStatusChange,
+  onFishActivated,
 }: AquariumSceneProps) {
   const sceneRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null)
@@ -160,6 +162,8 @@ export function AquariumScene({
   onFeedDroppedRef.current = onFeedDropped
   const onSceneStatusChangeRef = useRef(onSceneStatusChange)
   onSceneStatusChangeRef.current = onSceneStatusChange
+  const onFishActivatedRef = useRef(onFishActivated)
+  onFishActivatedRef.current = onFishActivated
   const eatenById = new Map(eatenServices.map(record => [record.serviceId, record]))
   const reactionsAllowed = status === 'ready' && pointerReactionsEnabled && !paused && !reducedMotion && !dialogOpen
   reactionsAllowedRef.current = reactionsAllowed
@@ -526,6 +530,9 @@ export function AquariumScene({
     if (selected.id !== service.id) anchor.focus({ preventScroll: true })
     controller.current?.activate(selected.id)
     if (status === 'ready') {
+      if (!paused) {
+        onFishActivatedRef.current?.(selected.id)
+      }
       const focused = controller.current?.focusServiceFish?.(selected.id)
       const isZoomed = focused !== undefined ? focused : true
       setFocusedServiceId(selected.id)

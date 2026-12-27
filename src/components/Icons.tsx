@@ -63,3 +63,19 @@ export function EyeIcon(props: IconProps) {
     </svg>
   )
 }
+
+export function SoundIcon({ enabled, ...props }: IconProps & { enabled: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <path d="M4.5 9.5h3.2l4.3-3.6v12.2l-4.3-3.6H4.5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+      {enabled ? (
+        <>
+          <path d="M15.3 9.2a4 4 0 0 1 0 5.6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          <path d="M17.9 6.7a7.5 7.5 0 0 1 0 10.6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" opacity=".78" />
+        </>
+      ) : (
+        <path d="m15.6 9.5 4.4 5m0-5-4.4 5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      )}
+    </svg>
+  )
+}

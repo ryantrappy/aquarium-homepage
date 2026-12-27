@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { ZodError } from 'zod'
 import { REEF_FISH, getFishById } from '../lib/fish'
 import { DEFAULT_DEMO_FISH_COUNT } from '../lib/demo-services'
 import { isPredatorSpecies, type EatenServiceRecord } from '../lib/predation-settings'
+import { DEFAULT_REEF_AUDIO_VOLUME, normalizeReefAudioVolume } from '../lib/reef-audio'
 import {
   SUGGESTED_SERVICE_CATEGORIES,
   getServiceCategories,
@@ -77,6 +78,13 @@ type ServiceManagerProps = {
   onToggleZenMode?: (enabled: boolean) => void
   onCaptureSnapshot?: () => Promise<SnapshotExportResult>
   canCaptureSnapshot?: boolean
+  audioEnabled?: boolean
+  audioArmed?: boolean
+  audioVolume?: number
+  audioSupported?: boolean
+  audioSuspendedReason?: 'paused' | 'reduced-motion'
+  onToggleAudio?: (enabled: boolean) => void
+  onChangeAudioVolume?: (volume: number) => void
 }
 
 const blankDraft: ServiceDraft = { name: '', url: 'https://', fishId: REEF_FISH[0].id }
@@ -140,7 +148,17 @@ export function ServiceManager({
   onToggleZenMode,
   onCaptureSnapshot,
   canCaptureSnapshot = true,
+  audioEnabled = false,
+  audioArmed = false,
+  audioVolume = DEFAULT_REEF_AUDIO_VOLUME,
+  audioSupported = true,
+  audioSuspendedReason,
+  onToggleAudio,
+  onChangeAudioVolume,
 }: ServiceManagerProps) {
+  const audioToggleId = useId()
+  const audioVolumeId = useId()
+  const audioSummaryId = useId()
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState<ServiceDraft>(blankDraft)
   const [displayOnly, setDisplayOnly] = useState(false)
@@ -339,6 +357,13 @@ export function ServiceManager({
     ...SUGGESTED_SERVICE_CATEGORIES.map((category) => ({ category })),
     ...services,
   ])
+  const normalizedAudioVolume = normalizeReefAudioVolume(audioVolume, DEFAULT_REEF_AUDIO_VOLUME)
+  const audioVolumePercent = Math.round(normalizedAudioVolume * 100)
+  const audioSliderStyle = {
+    '--attr-min': '0',
+    '--attr-max': '100',
+    '--control-value': String(audioVolumePercent),
+  } as CSSProperties
 
   return (
     <dialog ref={dialogRef} className="service-manager-dialog" aria-labelledby="manager-title" onCancel={(event) => { event.preventDefault(); onClose() }} onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
@@ -596,6 +621,54 @@ export function ServiceManager({
             <span className="display-shortcut-hint">Clean PNG directly from the live canvas · Shortcut: <kbd>P</kbd></span>
           </div>
           {snapshotStatus && <p className="display-action-status" role="status" aria-live="polite">{snapshotStatus}</p>}
+        </section>
+        <section className="audio-settings" aria-labelledby="audio-settings-title">
+          <h3 id="audio-settings-title">Ambient sound</h3>
+          <label className="audio-setting-toggle" htmlFor={audioToggleId} data-audio-control="settings-toggle">
+            <input
+              id={audioToggleId}
+              type="checkbox"
+              checked={audioEnabled}
+              disabled={!audioSupported}
+              onChange={(event) => onToggleAudio?.(event.target.checked)}
+            />
+            <span>Enable ambient reef soundscape</span>
+          </label>
+          <div className="audio-volume-control" data-audio-control="settings-volume">
+            <div className="audio-volume-header">
+              <label htmlFor={audioVolumeId}>Volume</label>
+              <output htmlFor={audioVolumeId} className="audio-volume-readout">
+                {audioVolumePercent}%
+              </output>
+            </div>
+            <input
+              id={audioVolumeId}
+              type="range"
+              className="audio-volume-slider"
+              min={0}
+              max={100}
+              step={1}
+              value={audioVolumePercent}
+              disabled={!audioSupported}
+              aria-describedby={audioSummaryId}
+              aria-valuetext={`${audioVolumePercent}%${audioEnabled ? '' : ', muted'}`}
+              style={audioSliderStyle}
+              onChange={(event) => onChangeAudioVolume?.(Number(event.target.value) / 100)}
+            />
+          </div>
+          <p id={audioSummaryId}>
+            {!audioSupported
+              ? 'Web Audio is unavailable in this browser.'
+              : audioEnabled && audioVolumePercent === 0
+                ? 'Volume is at 0% — raise the slider to hear the procedural reef soundscape.'
+                : audioEnabled && audioSuspendedReason === 'reduced-motion'
+                  ? 'Faded to silence while system reduced motion is enabled. Synthesized locally with zero audio files; saved on this device.'
+                  : audioEnabled && audioSuspendedReason === 'paused'
+                    ? 'Faded to silence while tank motion is paused. Synthesized locally with zero audio files; saved on this device.'
+                    : audioArmed && !audioEnabled
+                      ? 'Saved on — click anywhere or toggle above to resume the procedural reef soundscape.'
+                      : 'Procedural filtration hum, gentle surface shimmer, micro-bubbles, and soft feed or fish-startle cues. Synthesized locally with zero audio files; off by default and saved on this device.'}
+          </p>
         </section>
         <section className="label-settings" aria-labelledby="label-settings-title">
           <h3 id="label-settings-title">Fish labels</h3>
