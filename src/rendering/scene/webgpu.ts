@@ -2,7 +2,7 @@ import { WATER_RADIANCE_CUBE_SIZE } from './water-radiance-probe'
 import {
   CubeCamera, CubeRenderTarget, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
   PlaneGeometry, PMREMGenerator, Vector4, WebGPURenderer,
-  type BufferGeometry, type Object3D, type PerspectiveCamera, type PointsMaterial, type Scene,
+  type AnimationClip, type BufferGeometry, type Object3D, type PerspectiveCamera, type PointsMaterial, type Scene,
 } from 'three/webgpu'
 import { createWebGPUParticleMaterial } from './webgpu-particles'
 import { buildAquariumEnvironmentScene, disposeEnvironmentScene } from './environment-map'
@@ -17,10 +17,10 @@ import { bindGrouperGait } from './webgpu-grouper'
 import { WEBGPU_FIXTURE } from './webgpu-fixture'
 import { createLedReflection } from './webgpu-led-reflection'
 import { createSurfaceLibrary } from './webgpu-surfaces'
-import { createWebGPUClamUniforms, prepareWebGPUClam } from './webgpu-clam'
+import { prepareWebGPUClam } from './webgpu-clam'
 import { prepareWebGPUTerraceCoral } from './webgpu-terrace'
 import { registerWebGPUFishSpecies, tagWebGPUFishSpecies } from './webgpu-species-polish'
-import { registerWebGPUFishFins, tagWebGPUFishFins } from './webgpu-fish-fins'
+import { preparePectoralSweep, registerWebGPUFishFins, tagWebGPUFishFins } from './webgpu-fish-fins'
 import {
   WEBGPU_FISH_SHADOW_SLOTS,
   enhanceWebGPUSandScatter,
@@ -75,14 +75,9 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
   }
 
   const fishShadowSlots = Array.from({ length: WEBGPU_FISH_SHADOW_SLOTS }, () => new Vector4(0, 0, 0, 0))
-  const clamUniforms = createWebGPUClamUniforms()
-  surfaces = createSurfaceLibrary(renderer, target.texture, led, fishShadowSlots, clamUniforms)
+  surfaces = createSurfaceLibrary(renderer, target.texture, led, fishShadowSlots)
   return {
     renderer, dispose, fixture: WEBGPU_FIXTURE,
-    setClamReaction(retract: number, breathTime: number) {
-      clamUniforms.uClamRetract.value = Number.isFinite(retract) ? Math.max(0, Math.min(1, retract)) : 0
-      clamUniforms.uClamBreathTime.value = Number.isFinite(breathTime) ? Math.max(0, breathTime) : 0
-    },
     setFishShadows(casters: readonly WebGPUFishShadowCaster[]) {
       const active = selectWebGPUFishShadowCasters(casters, fishShadowSlots.length)
       for (let i = 0; i < fishShadowSlots.length; i++) {
@@ -91,7 +86,8 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
         else fishShadowSlots[i].set(0, 0, 0, 0)
       }
     },
-    prepareFish(id: string, model: Object3D) {
+    prepareFish(id: string, model: Object3D, clip?: AnimationClip) {
+      preparePectoralSweep(id, model, clip)
       if (id === 'blue-tang') prepareBlueTang(model)
       if (id === 'yellow-tang') prepareYellowTang(model)
       tagWebGPUFishSpecies(id, model)
@@ -131,6 +127,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
         recover(error)
       }
     },
+    setClamReaction: surfaces.setClamReaction,
     // WebGPU point primitives are one pixel wide. Instance textured
     // camera-facing quads using the simulation's existing position array.
     particles(source: BufferGeometry, style: PointsMaterial) {

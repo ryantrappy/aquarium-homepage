@@ -12,7 +12,6 @@ import {
 import {
   WEBGPU_CLAM_PRIMITIVE_ID,
   classifyWebGPUClamPart,
-  createWebGPUClamUniforms,
   evaluateTridacnaMantleBand,
   evaluateWebGPUClamDisplacement,
   getWebGPUClamPart,
@@ -103,8 +102,7 @@ describe('webgpu-clam (AQ-70.11.5 / AQ-173)', () => {
     const renderer = {
       library: { fromMaterial: () => new MeshStandardNodeMaterial() },
     } as unknown as WebGPURenderer
-    const clamUniforms = createWebGPUClamUniforms()
-    const library = createSurfaceLibrary(renderer, new CubeTexture(), new DataTexture(), undefined, clamUniforms)
+    const library = createSurfaceLibrary(renderer, new CubeTexture(), new DataTexture())
     library.bind(shellMat, { grade: { kind: 'coral', fluorescence: 0.1, subsurfaceRim: 0.1 } })
     library.bind(mantleMat, { grade: { kind: 'coral', fluorescence: 0.3, subsurfaceRim: 0.2 } })
     library.bind(otherMat, { grade: { kind: 'coral', fluorescence: 0.2, subsurfaceRim: 0.1 } })

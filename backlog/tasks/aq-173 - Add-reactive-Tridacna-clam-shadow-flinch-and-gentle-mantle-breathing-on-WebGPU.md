@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@Sol'
 created_date: '2026-12-26 16:36'
-updated_date: '2026-12-26 22:26'
+updated_date: '2026-12-27 02:47'
 labels:
   - webgpu
   - behavior
@@ -41,6 +41,14 @@ Real *Tridacna maxima* clams sense passing shadows with photosensitive mantle oc
 3. Wire world-space clam bounds/mesh tracking, overhead fish proximity checks, low-priority pointer click detection, and controller/lookdev hooks in src/rendering/scene/aquarium.ts and src/components/AquariumScene.tsx without intercepting fish links, inspect cards, HUD buttons, feeding, or camera drags.
 4. Add unit and integration tests (clam-reaction.test.ts, webgpu-clam.test.ts, AquariumScene.test.tsx, aquarium-lifecycle.test.ts) and verify typecheck, full test suite, and production build.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Root integration plan 2026-12-26. Reconcile the PR with main at 1675b6c, review renderer compatibility and verify tests, types and build. Preserve existing art ownership.
+
+Root reviewed PR 127 against main. Isolated clam uniforms per surface library and kept the static shader entry point compatible with AQ-171. The 1,514-test branch suite passed across runs. Typecheck and production build passed. All timed-out suites passed on isolated reruns. Combined PRs 112, 126 and 127 passed 139 targeted tests and a Chrome WebGPU check at 1440×900 and 402×874 with the original clownfish, retracted clam, Pause, Actinic and Resume.
+<!-- SECTION:NOTES:END -->
 
 ## Final Summary
 

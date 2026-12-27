@@ -216,7 +216,6 @@ export function applyWebGPUSpeciesPolish(
     const dotSignal = p.z.mul(78.0).sin().mul(p.y.mul(84.0).cos()).mul(p.x.mul(62.0).sin())
     const pearlescentDot = smoothstep(0.58, 0.85, dotSignal).mul(smoothstep(-0.30, 0.25, up))
     color = mix(color, vec3(0.64, 0.92, 1.0), pearlescentDot.mul(0.48))
-    node.roughnessNode = float(0.26)
     const sheen = vec3(0.46, 0.76, 0.88).mul(pearlescentDot.mul(0.24).add(rim.pow(2.6).mul(0.12)))
     return { color, emission: emission.add(sheen) }
   }
@@ -234,7 +233,7 @@ export function applyWebGPUSpeciesPolish(
     const grounded = baseColor.pow(vec3(1.24)).mul(vec3(0.84, 0.85, 0.82))
     const counterShade = mix(vec3(0.84, 0.90, 0.98), vec3(0.78, 0.77, 0.74), smoothstep(0.25, 0.85, up))
     const color = grounded.mul(counterShade)
-    node.roughnessNode = float(isFin ? 0.24 : 0.28)
+    if (isFin) node.roughnessNode = float(0.24)
     const marineWrap = vec3(0.18, 0.44, 0.62).mul(rim.pow(2.4).mul(0.18).add(below.mul(0.14)))
     const finGlow = isFin ? color.mul(rim.pow(1.9)).mul(0.24) : vec3(0.36, 0.52, 0.66).mul(rim.pow(2.8)).mul(0.12)
     return { color, emission: emission.mul(0.72).add(finGlow).add(marineWrap) }
@@ -247,7 +246,7 @@ export function applyWebGPUSpeciesPolish(
     const silverFlank = baseColor.mul(vec3(0.86, 0.90, 0.95))
     const copperBar = baseColor.pow(vec3(1.14)).mul(vec3(1.06, 0.90, 0.74))
     const color = mix(silverFlank, copperBar, warmBand)
-    node.roughnessNode = float(isFin ? 0.22 : 0.26)
+    if (isFin) node.roughnessNode = float(0.22)
     const pearl = vec3(0.55, 0.72, 0.86).mul(rim.pow(2.6)).mul(warmBand.oneMinus()).mul(0.16)
     return { color, emission: emission.add(pearl) }
   }
@@ -256,7 +255,7 @@ export function applyWebGPUSpeciesPolish(
     if (isEye) return { color: baseColor, emission }
     // Deep fiery vermilion velvet flank with glossy charcoal bars & cobalt fin accents.
     const color = baseColor.pow(vec3(1.15)).mul(vec3(1.08, 0.86, 0.78))
-    node.roughnessNode = float(isFin ? 0.24 : 0.28)
+    if (isFin) node.roughnessNode = float(0.24)
     const velvet = vec3(0.95, 0.28, 0.14).mul(rim.pow(2.4)).mul(0.18)
     return { color, emission: emission.add(velvet) }
   }
@@ -320,7 +319,7 @@ export function applyWebGPUSpeciesPolish(
   // Six-Line Wrasse: rich velvety bi-color iridescence & sleek wet sheen.
   if (isEye) return { color: baseColor, emission }
   const color = baseColor.pow(vec3(1.12)).mul(vec3(1.02, 0.98, 1.04))
-  node.roughnessNode = float(isFin ? 0.22 : 0.26)
+  if (isFin) node.roughnessNode = float(0.22)
   const irid = color.mul(rim.pow(2.2)).mul(0.20)
   return { color, emission: emission.add(irid) }
 }

@@ -3,16 +3,22 @@ import { diskTelemetry, formatDiskBytes, type ReservoirTelemetry } from '../lib/
 
 const storageKey = 'aquarium.disk-reservoir-scope'
 
-export function useDiskReservoir() {
+export function useDiskReservoir({ enabled }: { enabled: boolean }) {
   const [scope, setScope] = useState<string>()
   const [sources, setSources] = useState<ReservoirTelemetry['sources']>([])
   const [reading, setReading] = useState<ReservoirTelemetry['reading']>()
   useEffect(() => {
+    if (!enabled) {
+      setScope(undefined)
+      setSources([])
+      setReading(undefined)
+      return
+    }
     try { setScope(localStorage.getItem(storageKey) || 'all') } catch { setScope('all') }
-  }, [])
+  }, [enabled])
 
   useEffect(() => {
-    if (!scope || scope === ':hidden') return
+    if (!enabled || !scope || scope === ':hidden') return
     let active = true
     let request: AbortController | undefined
     function unavailable(message: string) {
@@ -21,7 +27,7 @@ export function useDiskReservoir() {
         : { scopeId: scope!, status: 'unavailable', message })
     }
     async function poll() {
-      if (document.hidden) return
+      if (!active || document.hidden) return
       request?.abort()
       const controller = new AbortController()
       request = controller
@@ -30,6 +36,13 @@ export function useDiskReservoir() {
         const response = await fetch('/api/telemetry/disk-capacity?scope=' + encodeURIComponent(scope!), {
           cache: 'no-store', signal: controller.signal,
         })
+        if (!active || request !== controller) return
+        if (response.status === 401 || response.status === 403) {
+          setSources([])
+          setReading(undefined)
+          setScope(undefined)
+          return
+        }
         if (!response.ok) throw new Error('Disk endpoint unavailable')
         const data = diskTelemetry.parse(await response.json())
         if (!active || request !== controller) return
@@ -49,13 +62,14 @@ export function useDiskReservoir() {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', poll)
     }
-  }, [scope])
+  }, [enabled, scope])
 
   function select(value: string) {
     setReading(undefined)
     setScope(value)
     try { localStorage.setItem(storageKey, value) } catch { /* Device storage is optional. */ }
   }
+  if (!enabled) return { scope: ':hidden', sources: [], reading: undefined, select }
   return { scope: scope ?? 'all', sources, reading: reading?.scopeId === scope ? reading : undefined, select }
 }
 

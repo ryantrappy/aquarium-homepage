@@ -1,5 +1,8 @@
 import {
+  Euler,
   Mesh,
+  Quaternion,
+  type AnimationClip,
   type Material,
   type MeshStandardNodeMaterial,
   type Node,
@@ -31,8 +34,10 @@ export type WebGPUFishFinProfile = Readonly<{
   pectoralRootZ: number
   /** Pectoral insertion pivot along bind-space +Y. */
   pectoralRootY: number
-  /** Approximate pectoral fan radius in bind-space units. */
+  /** Longest indexed membrane ray in the bind-space YZ plane. */
   pectoralRadius: number
+  /** Outward bias in radians for clips whose recovery stroke crosses the flank. */
+  pectoralSweepCenter?: number
   /** Angular cosine frequency producing the species' anatomical pectoral ray spacing. */
   pectoralRayFreq: number
   /** Pectoral opacity scale near the fleshy shoulder insertion. */
@@ -110,7 +115,7 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   'yellow-tang': {
     pectoralRootZ: 0.439234,
     pectoralRootY: -0.170335,
-    pectoralRadius: 0.36,
+    pectoralRadius: 0.406896,
     pectoralRayFreq: 30,
     pectoralBaseAlpha: 0.78,
     pectoralWebAlpha: 0.44,
@@ -138,7 +143,7 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   'blue-tang': {
     pectoralRootZ: 0.496377,
     pectoralRootY: -0.134058,
-    pectoralRadius: 0.30,
+    pectoralRadius: 0.315966,
     pectoralRayFreq: 32,
     pectoralBaseAlpha: 0.95,
     pectoralWebAlpha: 0.76,
@@ -194,7 +199,7 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   'royal-gramma': {
     pectoralRootZ: 0.420956,
     pectoralRootY: -0.097426,
-    pectoralRadius: 0.34,
+    pectoralRadius: 0.356921,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.76,
     pectoralWebAlpha: 0.44,
@@ -222,7 +227,7 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   'banggai-cardinalfish': {
     pectoralRootZ: 0.460061,
     pectoralRootY: -0.16178,
-    pectoralRadius: 0.36,
+    pectoralRadius: 0.327778,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.74,
     pectoralWebAlpha: 0.42,
@@ -248,9 +253,10 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Chromis viridis: glassy-clear hyaline cyan-mint pectorals and deeply forked aquamarine tail
   // with strong natural blue-green guanine iridescence across the flanks.
   'blue-green-chromis': {
-    pectoralRootZ: 0.44,
-    pectoralRootY: -0.02,
-    pectoralRadius: 0.28,
+    pectoralRootZ: 0.435,
+    pectoralRootY: -0.0661,
+    pectoralRadius: 0.221347,
+    pectoralSweepCenter: 0.44,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.72,
     pectoralWebAlpha: 0.38,
@@ -276,9 +282,10 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Nemateleotris magnifica: gossamer clear pectorals, whip-like translucent peach-ivory first
   // dorsal pennant, and scarlet-to-dark-rimmed translucent rear fins.
   firefish: {
-    pectoralRootZ: 0.44,
-    pectoralRootY: -0.04,
-    pectoralRadius: 0.28,
+    pectoralRootZ: 0.4266,
+    pectoralRootY: -0.0487,
+    pectoralRadius: 0.165935,
+    pectoralSweepCenter: 0.44,
     pectoralRayFreq: 24,
     pectoralBaseAlpha: 0.70,
     pectoralWebAlpha: 0.36,
@@ -304,9 +311,10 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Cryptocentrus cinctus: gossamer pale honey-amber translucent pectorals and tall scalloped
   // rounded dorsal/caudal fins with crisp fine rays and subtle pale-blue sheen.
   'yellow-watchman-goby': {
-    pectoralRootZ: 0.42,
-    pectoralRootY: -0.05,
-    pectoralRadius: 0.30,
+    pectoralRootZ: 0.4025,
+    pectoralRootY: -0.0684,
+    pectoralRadius: 0.182207,
+    pectoralSweepCenter: 0.56,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.76,
     pectoralWebAlpha: 0.44,
@@ -332,9 +340,10 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Synchiropus splendidus: fan-like gossamer teal-and-amber rowing pectorals and electric-cyan
   // rimmed dorsal flag & patterned caudal fan with structural blue iridescence.
   'mandarin-dragonet': {
-    pectoralRootZ: 0.40,
-    pectoralRootY: -0.06,
-    pectoralRadius: 0.32,
+    pectoralRootZ: 0.341,
+    pectoralRootY: -0.0763,
+    pectoralRadius: 0.200336,
+    pectoralSweepCenter: 0.56,
     pectoralRayFreq: 28,
     pectoralBaseAlpha: 0.82,
     pectoralWebAlpha: 0.52,
@@ -360,9 +369,10 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Ecsenius stigmatura: sheer smoky-amber hyaline pectorals and continuous delicate warm-honey
   // dorsal/anal & rounded caudal fin keeping the diagnostic dark tail-base spot crisp.
   'tailspot-blenny': {
-    pectoralRootZ: 0.42,
-    pectoralRootY: -0.06,
-    pectoralRadius: 0.28,
+    pectoralRootZ: 0.427,
+    pectoralRootY: -0.0586,
+    pectoralRadius: 0.165823,
+    pectoralSweepCenter: 0.64,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.74,
     pectoralWebAlpha: 0.42,
@@ -388,9 +398,10 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Pseudocheilinus hexataenia: nearly glass-clear rowing labrid pectorals, diagnostic
   // translucent emerald-mint rayed tail, and pale electric-blue dorsal/anal rim.
   'six-line-wrasse': {
-    pectoralRootZ: 0.42,
-    pectoralRootY: -0.04,
-    pectoralRadius: 0.28,
+    pectoralRootZ: 0.4056,
+    pectoralRootY: -0.0668,
+    pectoralRadius: 0.175089,
+    pectoralSweepCenter: 0.66,
     pectoralRayFreq: 24,
     pectoralBaseAlpha: 0.68,
     pectoralWebAlpha: 0.34,
@@ -416,9 +427,10 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Paracheilinus mccoskeri: crystal-clear rowing pectorals and diaphanous crimson-orange &
   // electric-blue-rimmed display dorsal sail & translucent ruby caudal fin.
   'mccoskers-flasher-wrasse': {
-    pectoralRootZ: 0.42,
-    pectoralRootY: -0.04,
-    pectoralRadius: 0.28,
+    pectoralRootZ: 0.4067,
+    pectoralRootY: -0.0668,
+    pectoralRadius: 0.175611,
+    pectoralSweepCenter: 0.46,
     pectoralRayFreq: 24,
     pectoralBaseAlpha: 0.70,
     pectoralWebAlpha: 0.36,
@@ -444,9 +456,10 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Pseudanthias squamipinnis: sheer peach-clear pectorals and luminous tangerine-to-rose
   // dorsal/anal & deeply lunate lyre tail with sunlit coral-gold ray transmission.
   'lyretail-anthias': {
-    pectoralRootZ: 0.43,
-    pectoralRootY: -0.04,
-    pectoralRadius: 0.30,
+    pectoralRootZ: 0.374,
+    pectoralRootY: -0.0667,
+    pectoralRadius: 0.186828,
+    pectoralSweepCenter: 0.55,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.72,
     pectoralWebAlpha: 0.38,
@@ -472,9 +485,10 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Centropyge loricula: translucent warm amber-orange pectorals and fiery scarlet rear dorsal/anal
   // fins transitioning into glowing electric-cobalt translucent margins.
   'flame-angelfish': {
-    pectoralRootZ: 0.44,
-    pectoralRootY: -0.04,
-    pectoralRadius: 0.30,
+    pectoralRootZ: 0.3857,
+    pectoralRootY: -0.0767,
+    pectoralRadius: 0.183702,
+    pectoralSweepCenter: 0.61,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.80,
     pectoralWebAlpha: 0.48,
@@ -500,9 +514,10 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Chelmon rostratus: ultra-clear crystal-hyaline glass pectorals & signature glassy-clear
   // translucent caudal fin, with delicate pearlescent trailing dorsal/anal fins (ocellus preserved).
   'copperband-butterflyfish': {
-    pectoralRootZ: 0.36,
-    pectoralRootY: -0.02,
-    pectoralRadius: 0.26,
+    pectoralRootZ: 0.328,
+    pectoralRootY: -0.0967,
+    pectoralRadius: 0.175696,
+    pectoralSweepCenter: 0.44,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.68,
     pectoralWebAlpha: 0.32,
@@ -556,9 +571,9 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Cephalopholis urodeta: semi-translucent dusky-crimson pectorals with warm amber-red outer
   // rays, and vermilion/wine-red dorsal, anal & rounded white-V broomtail with backlit trailing margin.
   'flagtail-grouper': {
-    pectoralRootZ: 0.39,
-    pectoralRootY: -0.02,
-    pectoralRadius: 0.35,
+    pectoralRootZ: 0.367491,
+    pectoralRootY: -0.109244,
+    pectoralRadius: 0.326064,
     pectoralRayFreq: 28,
     pectoralBaseAlpha: 0.94,
     pectoralWebAlpha: 0.74,
@@ -582,6 +597,31 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
     iridescenceTint: [0.92, 0.62, 0.54],
   },
 })
+
+// Run once on the WebGPU model before sharing its swim clip across clones.
+// The older rigs sweep equally far into and out of the trunk. Recenter that
+// arc in spine space, retaining the keyed lift, twist and timing. The reduced
+// sweep leaves room for the additional inside-fin flare during a sharp turn.
+export function preparePectoralSweep(speciesId: string, model: Object3D, clip?: AnimationClip): void {
+  const center = getWebGPUFishFinProfile(speciesId).pectoralSweepCenter
+  if (center === undefined || !clip) return
+  const delta = new Quaternion()
+  const angles = new Euler(0, 0, 0, 'ZXY')
+  for (const side of [1, -1]) {
+    const joint = model.getObjectByName(side > 0 ? 'pectoral_L' : 'pectoral_R')
+    if (!joint) continue
+    const track = clip.tracks.find(t => t.name === `${joint.name}.quaternion`)
+    if (!track || track.getValueSize() !== 4) continue
+    const inverse = joint.quaternion.clone().invert()
+    const values = track.values.slice()
+    for (let i = 0; i < values.length; i += 4) {
+      angles.setFromQuaternion(delta.fromArray(values, i).multiply(inverse))
+      angles.z = angles.z * .5 - side * center
+      delta.setFromEuler(angles).multiply(joint.quaternion).normalize().toArray(values, i)
+    }
+    track.values = values
+  }
+}
 
 const finSpeciesByMaterial = new WeakMap<Material, string>()
 

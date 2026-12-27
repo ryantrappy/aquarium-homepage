@@ -253,14 +253,14 @@ export function prepareWebGPUClam(object: Object3D): void {
  *   layering restrained sinuous turquoise/sapphire/violet iridophore bands, velvety throat depth,
  *   wet mucus roughness, and grazing iridescent fold sheen.
  */
-export function shadeWebGPUClam(
+export function shadeReactiveWebGPUClam(
   node: MeshStandardNodeMaterial,
   baseColor: Node<'vec3'>,
   up: Node<'float'>,
   rim: Node<'float'>,
   emission: Node<'vec3'>,
+  uniforms: WebGPUClamUniforms,
   part: WebGPUClamPart = 'mantle',
-  uniforms?: WebGPUClamUniforms,
 ): { color: Node<'vec3'>; emission: Node<'vec3'> } {
   const sun = smoothstep(-0.22, 0.58, up)
   const p = positionGeometry
@@ -284,8 +284,8 @@ export function shadeWebGPUClam(
     return { color, emission: emission.add(ridgeBounce) }
   }
 
-  const retract = uniforms ? liveScalar(uniforms.uClamRetract).clamp(0, 1) : float(0)
-  const breathTime = uniforms ? liveScalar(uniforms.uClamBreathTime).max(0) : float(0)
+  const retract = liveScalar(uniforms.uClamRetract).clamp(0, 1)
+  const breathTime = liveScalar(uniforms.uClamBreathTime).max(0)
   const breathLuster = breathTime.mul(1.3823).sin().mul(0.035)
     .mul(retract.oneMinus())
     .mul(smoothstep(0.0, 0.35, breathTime))
@@ -361,4 +361,16 @@ export function shadeWebGPUClam(
     .add(veinGlow)
 
   return { color, emission: nextEmission }
+}
+
+// Static material previews render the relaxed pose without a live controller.
+export function shadeWebGPUClam(
+  node: MeshStandardNodeMaterial,
+  baseColor: Node<'vec3'>,
+  up: Node<'float'>,
+  rim: Node<'float'>,
+  emission: Node<'vec3'>,
+  part: WebGPUClamPart = 'mantle',
+) {
+  return shadeReactiveWebGPUClam(node, baseColor, up, rim, emission, createWebGPUClamUniforms(), part)
 }
