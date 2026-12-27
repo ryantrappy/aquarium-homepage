@@ -4,23 +4,6 @@
   "asset_policy": "Project-original artwork and Blender renders, or exact documented CC0/CC BY 4.0. No third-party image was used as an input for the four AQ-66 generated candidates. The pre-existing AQ-106 thumbnail has no recorded creator or external-source/license evidence; this entry does not assert third-party license verification.",
   "known_imagegen_webp_canonicals": [
     {
-      "species_id": "ocellaris-clownfish",
-      "path": "public/fish/ocellaris-clownfish.webp",
-      "sha256": "8774ba735b49332272b8238f3a473eda3f49c26e3c97747e3d8f6822a6dd296b",
-      "bytes": 26732,
-      "dimensions_px": [
-        600,
-        300
-      ],
-      "generation_date": "2026-11-02",
-      "generation_method": "OpenAI built-in ImageGen, as recorded in linked project docs",
-      "history_record": "docs/design.md; docs/fish-assets.md",
-      "source_png_path": "not recorded in the repository; do not infer a raw-source filename",
-      "exact_prompt": "not retained in the linked project docs; this manifest does not reconstruct it",
-      "status": "frozen tracked WebP canonical output",
-      "alpha_visible_width_fraction": 0.975
-    },
-    {
       "species_id": "tailspot-blenny",
       "path": "public/fish/tailspot-blenny.webp",
       "sha256": "1618139f0b2f9c21f3cbdfd511ed0999f0d3f7e3f8d6b025a931d6b91c12586b",
@@ -121,23 +104,6 @@
       "exact_prompt": "not retained in the linked project docs; this manifest does not reconstruct it",
       "status": "frozen tracked WebP canonical output",
       "alpha_visible_width_fraction": 0.983333
-    },
-    {
-      "species_id": "desjardins-sailfin-tang",
-      "path": "public/fish/desjardins-sailfin-tang.webp",
-      "sha256": "33ecc974160b4cb2edd05e5fa1646361316ed9f3f1632c727b887b6433a06bdc",
-      "bytes": 52770,
-      "dimensions_px": [
-        600,
-        400
-      ],
-      "generation_date": "2026-11-09",
-      "generation_method": "Muse media-pipeline image generation (project-original imagegen output), side-profile illustration generated for the sailfin roster entry",
-      "history_record": "Added 2026-11-09 with the sailfin roster entry (Ryan's sailfin decision); no earlier linked project doc records this image.",
-      "source_png_path": "not recorded in the repository; do not infer a raw-source filename",
-      "exact_prompt": "not retained; this manifest does not reconstruct it",
-      "status": "frozen tracked WebP canonical output",
-      "alpha_visible_width_fraction": 0.898333
     }
   ],
   "legacy_unverified_webp": [
@@ -499,6 +465,64 @@
         "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
         "alpha_preserved": true
       }
+    },
+    {
+      "species_id": "ocellaris-clownfish",
+      "generation_date": "2026-12-26",
+      "tool_mode": "Project-original studio lateral profile with extracted alpha (AQ-70.9 / AQ-168)",
+      "license": "original",
+      "archived_original_path": "docs/asset-evidence/aq70-9/originals/ocellaris-clownfish.png",
+      "sha256": "5a52dd2c8351c26b7a9ef52feba928168c3932e5cfcaad3461531884a9586660",
+      "bytes": 1192588,
+      "dimensions_px": [
+        1206,
+        804
+      ],
+      "format": "PNG",
+      "mode": "RGBA",
+      "alpha_channel_present": true,
+      "alpha_visible_width_fraction": 0.926667,
+      "optimized_webp": {
+        "path": "public/fish/ocellaris-clownfish.webp",
+        "sha256": "aa0f34b6719b1047015136044ae766d68e93cac59524de1ee188e744ec413c29",
+        "bytes": 23348,
+        "dimensions_px": [
+          600,
+          400
+        ],
+        "source": "Blender orthographic bind-pose render from build_fish_ocellaris_clownfish.py, using the original profile for the material",
+        "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
+        "alpha_preserved": true
+      }
+    },
+    {
+      "species_id": "desjardins-sailfin-tang",
+      "generation_date": "2026-12-26",
+      "tool_mode": "Project-original studio lateral profile with extracted alpha (AQ-168)",
+      "license": "original",
+      "archived_original_path": "docs/asset-evidence/aq168/originals/desjardins-sailfin-tang.png",
+      "sha256": "cf172bb823fd0063b4e12f1a706cfc6cde27ee59321a18cd20785d0a62a18dff",
+      "bytes": 1098591,
+      "dimensions_px": [
+        1206,
+        804
+      ],
+      "format": "PNG",
+      "mode": "RGBA",
+      "alpha_channel_present": true,
+      "alpha_visible_width_fraction": 0.898333,
+      "optimized_webp": {
+        "path": "public/fish/desjardins-sailfin-tang.webp",
+        "sha256": "5c5622d7aa788c30ae39b2281ad0fa020f9649f6b49998d2100b56df2057fee4",
+        "bytes": 36242,
+        "dimensions_px": [
+          600,
+          400
+        ],
+        "source": "Blender orthographic bind-pose render from build_fish_desjardins_sailfin_tang.py, using the original profile for the material",
+        "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
+        "alpha_preserved": true
+      }
     }
   ],
   "existing_user_supplied_selection_thumbnails": [
@@ -608,6 +632,6 @@
       "source": "Project-original Blender 5.2.3 LTS Cycles transparent render (build_invertebrate_scarlet_skunk_cleaner_shrimp.py); encoded with cwebp -q 88."
     }
   ],
-  "archived_original_png_total_bytes": 12411866,
-  "active_fish_thumbnail_total_bytes": 719070
+  "archived_original_png_total_bytes": 14835061,
+  "active_fish_thumbnail_total_bytes": 700282
 }

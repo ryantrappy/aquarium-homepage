@@ -11,7 +11,7 @@ import {
 
 const root = resolve(__dirname, '../../..')
 const runtimeModels: Record<string, string> = {
-  'ocellaris-clownfish': 'src/rendering/assets/fish/download_testing_copies/clownfish-copy.glb',
+  'ocellaris-clownfish': 'src/rendering/assets/fish/ocellaris-clownfish.glb',
   'yellow-tang': 'src/rendering/assets/fish/yellow-tang.glb',
   'blue-tang': 'src/rendering/assets/fish/blue-tang.glb',
   'royal-gramma': 'src/rendering/assets/fish/royal-gramma.glb',
@@ -26,7 +26,7 @@ const runtimeModels: Record<string, string> = {
   'lyretail-anthias': 'src/rendering/assets/splat-fish/lyretail-anthias.glb',
   'flame-angelfish': 'src/rendering/assets/splat-fish/flame-angelfish.glb',
   'copperband-butterflyfish': 'src/rendering/assets/splat-fish/copperband-butterflyfish.glb',
-  'desjardins-sailfin-tang': 'src/rendering/assets/fish/download_testing_copies/zebrasoma_desjardinii-copy.glb',
+  'desjardins-sailfin-tang': 'src/rendering/assets/fish/desjardins-sailfin-tang.glb',
   'snowflake-moray-eel': 'src/rendering/assets/fish/snowflake-moray-eel.glb',
   'flagtail-grouper': 'src/rendering/assets/fish/flagtail-grouper.glb',
   'banded-trochus-snail': 'src/rendering/assets/invertebrates/invertebrate-banded-trochus-snail.glb',

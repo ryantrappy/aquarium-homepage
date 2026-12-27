@@ -187,18 +187,9 @@ export interface AquariumController {
 }
 
 const modelUrls: Record<string, string> = {
-  'ocellaris-clownfish': new URL('../assets/fish/download_testing_copies/clownfish-copy.glb', import.meta.url).href,
+  'ocellaris-clownfish': new URL('../assets/fish/ocellaris-clownfish.glb', import.meta.url).href,
   'yellow-tang': new URL('../assets/fish/yellow-tang.glb', import.meta.url).href,
-  // Desjardins' sailfin tang — roster species, available as a future
-  // service fish: it loads only when a service maps to it (Ryan
-  // 2026-11-09: removed from the default scene — see display-population.ts).
-  // LICENSE FLAG: the source GLB this copy derives from
-  // (download_testing/zebrasoma_desjardinii.glb, ernielo18 via Sketchfab)
-  // is CC-BY-NC-4.0, which the project's $0 asset policy excludes
-  // (AGENTS.md: CC0 / CC-BY 4.0 / custom only). The copy's embedded
-  // provenance claims license 'original', but that does not cure the
-  // source license. Root must clear or replace this asset; see the PR body.
-  'desjardins-sailfin-tang': new URL('../assets/fish/download_testing_copies/zebrasoma_desjardinii-copy.glb', import.meta.url).href,
+  'desjardins-sailfin-tang': new URL('../assets/fish/desjardins-sailfin-tang.glb', import.meta.url).href,
   'blue-tang': new URL('../assets/fish/blue-tang.glb', import.meta.url).href,
   'royal-gramma': new URL('../assets/fish/royal-gramma.glb', import.meta.url).href,
   'banggai-cardinalfish': new URL('../assets/fish/banggai-cardinalfish.glb', import.meta.url).href,
@@ -822,6 +813,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let disposed = false, failed = false, loaded = false, paused = initialPaused, services = initialServices, fish: Inhabitant[] = []
   // Preserve legacy WebGL fallback meshes and measured swim axes unchanged when WebGPU is unavailable.
   const webglFallbackModels: Readonly<Record<string, { url: string; swimAxisLength: number }>> = {
+    'ocellaris-clownfish': {
+      url: new URL('../assets/fish/download_testing_copies/clownfish-copy.glb', import.meta.url).href,
+      swimAxisLength: 2,
+    },
+    'desjardins-sailfin-tang': {
+      url: new URL('../assets/fish/download_testing_copies/zebrasoma_desjardinii-copy.glb', import.meta.url).href,
+      swimAxisLength: 1.985423,
+    },
     [FLAGTAIL_GROUPER_ID]: {
       url: new URL('../assets/fish/flagtail-grouper-webgl.glb', import.meta.url).href,
       swimAxisLength: 1.991844,

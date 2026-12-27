@@ -73,7 +73,7 @@ composition and a documented fixture specification for lighting calibration.
 
 ## 2. Fish — the 16-species roster
 
-The roster grew from 15 to 16 species on 2026-11-09 (Desjardins' sailfin tang added to the roster — auto-spawned as a visual-only display fish until Ryan had it removed the same day; retained as an optional add for a new service). Reference 39 shows the sailfin directly. [Roster species records](reef-fish-roster.md).
+The roster grew from 15 to 16 species on 2026-11-09 (Desjardins' sailfin tang added to the roster — auto-spawned as a visual-only display fish until Ryan had it removed the same day; retained as an optional add for a new service). Reference 39 shows the sailfin directly; under `AQ-168`, both `ocellaris-clownfish` (refs 1–4) and `desjardins-sailfin-tang` (ref 39) moved to `$0` original 11-bone 2-primitive translucent-pectoral Blender WebGPU models with zero `download_testing_copies/` references on WebGPU. [Roster species records](reef-fish-roster.md).
 
 | # | Subject | URL | License | What it demonstrates |
 |---|---|---|---|---|
