@@ -21,6 +21,15 @@ import {
   stepFishTurnKinematics,
   type FishTurnKinematics,
 } from './fish-turning'
+import {
+  computeCuriousFishGoal,
+  evaluateGlassTapStartleDuration,
+  GLASS_TAP_STARTLE_RADIUS_M,
+  isShyGlassTapSpecies,
+  rankShyCoverCandidates,
+  type CuriousFishGoal,
+  type PointerCuriosityCue,
+} from './pointer-reactions'
 
 export type CatmullRomSwimCurveOptions = {
   closed?: boolean
@@ -143,6 +152,8 @@ export type SwimmingFish = {
   pitchVelocityRadPerSec?: number
   /** Smoothed blend factor [0, 1] between `rawTarget` and `candidateLookahead`. */
   lookaheadBlend?: number
+  /** World origin of an active localized glass-tap startle; cleared once startleSeconds reaches 0. */
+  startleOrigin?: Vec3
 }
 export type SwimmingFishCollisionOptions = { collisionRadiusM?: number; initialYaw?: number }
 export const distance = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
@@ -327,7 +338,13 @@ function shouldHoldAtAnchorDuringState(
   return false
 }
 
-function applyAnchorInteraction(fish: SwimmingFish, habitat: WaterHabitat, dt: number, reducedMotion = false): void {
+function applyAnchorInteraction(
+  fish: SwimmingFish,
+  habitat: WaterHabitat,
+  dt: number,
+  reducedMotion = false,
+  curiosity?: CuriousFishGoal,
+): void {
   if (fish.startleSeconds > 0) return
   if (fish.route.length > 0 && fish.waypoint < fish.route.length) return
   const targetAnchor = fish.behavior.targetAnchor
@@ -347,9 +364,24 @@ function applyAnchorInteraction(fish: SwimmingFish, habitat: WaterHabitat, dt: n
   if (!offset) return
   const range = evaluateTieredVerticalDepthRange(fish.speciesId, habitat.bounds)?.worldYRange
   const y = location.position.y
+  let adjustedOffset = offset.positionOffset
+  if (curiosity && curiosity.weight > 0.08 && fish.speciesId === 'ocellaris-clownfish' && !reducedMotion) {
+    const peekPull = clamp(curiosity.weight * 0.45, 0, 0.45)
+    const towardX = curiosity.target.x - location.position.x
+    const towardY = curiosity.target.y - location.position.y
+    const towardZ = curiosity.target.z - location.position.z
+    const towardLen = Math.hypot(towardX, towardY, towardZ)
+    const maxPeek = Math.min(0.42, offset.softHomeRadius * 1.9)
+    const scale = towardLen > maxPeek && towardLen > 1e-6 ? maxPeek / towardLen : 1
+    adjustedOffset = {
+      x: offset.positionOffset.x + (towardX * scale - offset.positionOffset.x) * peekPull,
+      y: offset.positionOffset.y + (towardY * scale - offset.positionOffset.y) * peekPull,
+      z: offset.positionOffset.z + (towardZ * scale - offset.positionOffset.z) * peekPull,
+    }
+  }
   const positionOffset = range && y >= range[0] && y <= range[1]
-    ? { ...offset.positionOffset, y: clamp(y + offset.positionOffset.y, range[0], range[1]) - y }
-    : offset.positionOffset
+    ? { ...adjustedOffset, y: clamp(y + adjustedOffset.y, range[0], range[1]) - y }
+    : adjustedOffset
   const clearance = anchorApproachClearanceM(fish)
   let target = resolveSafeAnchorInteractionTarget({
     currentPosition: fish.position,
@@ -824,7 +856,116 @@ export function startleFish(fish: SwimmingFish, habitat: WaterHabitat) {
   // A local evasive acceleration does not invent an absent anemone/refuge or
   // strand the runtime in an anchored retreat which can never report arrival.
   if (!candidate.targetAnchor || habitat.anchors.some(anchor => anchor.anchor === candidate.targetAnchor && (!anchor.compatibleSpecies || anchor.compatibleSpecies.some(id => id === fish.speciesId)))) fish.behavior = candidate
-  fish.startleSeconds = .95; fish.route = []; fish.targetWait = 0
+  fish.startleSeconds = .95; fish.startleOrigin = undefined; fish.route = []; fish.targetWait = 0
+}
+
+/**
+ * Triggers a localized, brief cover-dart startle in nearby shy reef species
+ * when the viewer deliberately double-taps open mid/lower glass (AQ-175 AC #2).
+ * Plans a collision-checked cover or away-from-tap route using the active mesh
+ * or AABB router so startled fish never clip rock or coral and recover smoothly.
+ */
+export function triggerGlassTapStartle(
+  fishes: readonly SwimmingFish[],
+  habitat: WaterHabitat,
+  tapPosition: Vec3,
+  options: { radiusM?: number } = {},
+): { startledIds: string[] } {
+  const startledIds: string[] = []
+  if (![tapPosition.x, tapPosition.y, tapPosition.z].every(Number.isFinite)) {
+    return { startledIds }
+  }
+  const radiusM = options.radiusM ?? GLASS_TAP_STARTLE_RADIUS_M
+  for (const fish of fishes) {
+    if (holdCreviceResident(fish)) continue
+    if (!isShyGlassTapSpecies(fish.speciesId)) continue
+    const dist = distance(fish.position, tapPosition)
+    const duration = evaluateGlassTapStartleDuration(dist, radiusM)
+    if (!(duration > 0)) continue
+
+    const useMesh = validMeshNavigation(fish, habitat)
+    const clearance = useMesh ? fish.collisionRadiusM! : effectiveClearanceM(fish, habitat)
+    const lateralClearance = lateralClearanceForFish(fish, habitat, clearance)
+    const candidates = rankShyCoverCandidates({
+      speciesId: fish.speciesId,
+      position: fish.position,
+      tapPosition,
+      clearance,
+      lateralClearance,
+      bounds: habitat.bounds,
+      anchors: habitat.anchors,
+      maxAbsXAtDepth: habitat.maxAbsXAtDepth,
+    })
+
+    let plannedPath: readonly Vec3[] | undefined
+    let plannedAnchor: HabitatAnchor | undefined
+
+    if (useMesh) {
+      const mesh = habitat.meshNavigation!
+      const planBudget = newPlanBudget(mesh)
+      const query = meshQueryForSpecies(mesh, fish.speciesId)!
+      for (const candidate of candidates) {
+        if (!budgetAvailable(planBudget)) break
+        const isAnchorTarget = candidate.anchor !== undefined
+        if (!insideMeshWater(fish, habitat, candidate.target, isAnchorTarget)) continue
+        const candidateLateral = lateralClearanceForFish(fish, habitat, clearance, isAnchorTarget)
+        const result = findMeshRoute({
+          start: fish.position,
+          target: candidate.target,
+          waterBounds: habitat.bounds,
+          fishClearanceRadius: clearance,
+          spacingM: mesh.spacingM,
+          queryCapsule: query,
+          budget: planBudget.remaining,
+          maxAbsXAtDepth: habitat.maxAbsXAtDepth,
+          lateralClearanceRadius: candidateLateral,
+        })
+        if (!spendPlanBudget(planBudget, result.work)) break
+        if (result.status === 'route' && result.path.length >= 2) {
+          plannedPath = smoothMeshRouteCorners(fish, habitat, result.path, clearance, isAnchorTarget, planBudget)
+          plannedAnchor = candidate.anchor
+          break
+        }
+        if (result.status === 'work-limit' && result.reason.startsWith('lattice-')) break
+      }
+    } else {
+      for (const candidate of candidates) {
+        const candidateClearance = candidate.anchor ? anchorApproachClearanceM(fish) : clearance
+        const path = findWaterRoute(routeInput(fish, habitat, candidate.target, candidateClearance))
+        if (path && path.length >= 2) {
+          plannedPath = path
+          plannedAnchor = candidate.anchor
+          break
+        }
+      }
+    }
+
+    fish.startleSeconds = Math.max(fish.startleSeconds, duration)
+    fish.startleOrigin = { ...tapPosition }
+    fish.targetWait = 0
+
+    if (plannedPath) {
+      let boundRetreatAnchor: HabitatAnchor | undefined
+      if (plannedAnchor) {
+        const retreatCandidate = dispatchBehaviorEvent(fish.behavior, {
+          type: 'environment-disturbance',
+          instanceIds: [fish.id],
+          trigger: 'threat-cue',
+        })
+        if (retreatCandidate.state === 'retreat' && retreatCandidate.targetAnchor === plannedAnchor) {
+          fish.behavior = retreatCandidate
+          fish.routeGeneration = retreatCandidate.navigationGeneration
+          boundRetreatAnchor = plannedAnchor
+        }
+      }
+      installRoute(fish, plannedPath, boundRetreatAnchor)
+    } else {
+      fish.route = []
+      fish.navigationAnchor = undefined
+    }
+    startledIds.push(fish.id)
+  }
+  return { startledIds }
 }
 function smoothMeshRouteCorners(
   fish: SwimmingFish,
@@ -887,10 +1028,15 @@ function installRoute(fish: SwimmingFish, path: readonly Vec3[], anchor?: Habita
 }
 function completeRouteWaypoint(fish: SwimmingFish) {
   fish.waypoint++
-  if (fish.waypoint >= fish.route.length && fish.navigationAnchor) {
-    fish.behavior = reportNavigationOutcome(fish.behavior, fish.routeGeneration, fish.navigationAnchor, 'arrived')
-    fish.navigationAnchor = undefined
-    fish.targetWait = 1.2
+  if (fish.waypoint >= fish.route.length) {
+    if (fish.navigationAnchor) {
+      fish.behavior = reportNavigationOutcome(fish.behavior, fish.routeGeneration, fish.navigationAnchor, 'arrived')
+      fish.navigationAnchor = undefined
+      fish.targetWait = 1.2
+    } else if (fish.startleOrigin) {
+      // Hold briefly at cover after completing a localized glass-tap dart so recovery feels calm.
+      fish.targetWait = Math.max(fish.targetWait, 0.55)
+    }
   }
 }
 function reportMeshNavigationFailure(fish: SwimmingFish, request: NonNullable<ReturnType<typeof getNavigationRequest>>, outcome: 'blocked' | 'unavailable') {
@@ -926,7 +1072,13 @@ function selectFreeWaterAttemptTarget(
   const effectiveLoiter = localLoiter && !(isSchool && attempt >= 6)
   let target: Vec3 | undefined
   if (fish.startleSeconds > 0) {
-    const evasiveYaw = fish.yaw + (attempt % 2 ? -1 : 1) * (.7 + random(fish) * .4)
+    const baseYaw = fish.startleOrigin
+      ? Math.atan2(fish.position.x - fish.startleOrigin.x, fish.position.z - fish.startleOrigin.z - 0.35)
+      : fish.yaw
+    const spread = fish.startleOrigin
+      ? (attempt === 0 ? 0 : (attempt % 2 ? -1 : 1) * (0.35 + Math.min(1.2, attempt * 0.22)))
+      : (attempt % 2 ? -1 : 1) * (.7 + random(fish) * .4)
+    const evasiveYaw = baseYaw + spread
     const maxWaterZ = isInvertebrateSpecies(fish.speciesId)
       ? Math.min(max.z - clearance, INVERTEBRATE_MAX_SAND_Z)
       : max.z - clearance
@@ -937,7 +1089,7 @@ function selectFreeWaterAttemptTarget(
     const maxY = clamp(max.y - depthRange[0] * height, min.y + clearance, max.y - clearance)
     if (safeRange) target = {
       x: clamp(fish.position.x + Math.sin(evasiveYaw) * 1.4, safeRange[0], safeRange[1]),
-      y: clamp(fish.position.y + .15, minY, maxY),
+      y: clamp(fish.position.y + (fish.startleOrigin ? -0.06 : .15), minY, maxY),
       z,
     }
   } else {
@@ -987,7 +1139,7 @@ function selectFreeWaterAttemptTarget(
   return target
 }
 
-function planMesh(fish: SwimmingFish, habitat: WaterHabitat) {
+function planMesh(fish: SwimmingFish, habitat: WaterHabitat, curiosity?: CuriousFishGoal) {
   const mesh = habitat.meshNavigation!
   const request = getNavigationRequest(fish.behavior)
   if (!validMeshNavigation(fish, habitat)) {
@@ -1062,6 +1214,28 @@ function planMesh(fish: SwimmingFish, habitat: WaterHabitat) {
   const minTargetDistance = isGroupSchoolingSpecies(fish.speciesId)
     ? Math.min(0.35, Math.max(0.18, (max.x - min.x) * 0.08))
     : 0.7
+  // AQ-175 AC #1: an inquisitive mid-water fish noticing a calmly resting
+  // pointer routes cleanly around obstacles toward its front-glass standoff.
+  if (curiosity && !curiosity.atStandoff && curiosity.weight >= 0.25 && fish.startleSeconds <= 0
+    && budgetAvailable(planBudget) && insideMeshWater(fish, habitat, curiosity.target, false)
+    && distance(fish.position, curiosity.target) >= 0.35) {
+    const curiousResult = findMeshRoute({
+      start: fish.position,
+      target: curiosity.target,
+      waterBounds: habitat.bounds,
+      fishClearanceRadius: r,
+      spacingM: mesh.spacingM,
+      queryCapsule: meshQueryForSpecies(mesh, fish.speciesId)!,
+      budget: planBudget.remaining,
+      maxAbsXAtDepth: habitat.maxAbsXAtDepth,
+      lateralClearanceRadius,
+    })
+    if (spendPlanBudget(planBudget, curiousResult.work) && curiousResult.status === 'route') {
+      const smoothed = smoothMeshRouteCorners(fish, habitat, curiousResult.path, r, false, planBudget)
+      installRoute(fish, smoothed)
+      return
+    }
+  }
   for (let attempt = 0; attempt < 12; attempt++) {
     if (!budgetAvailable(planBudget)) break
     const target = selectFreeWaterAttemptTarget(
@@ -1091,7 +1265,7 @@ function planMesh(fish: SwimmingFish, habitat: WaterHabitat) {
   }
   fish.targetWait = .7
 }
-function plan(fish: SwimmingFish, habitat: WaterHabitat) {
+function plan(fish: SwimmingFish, habitat: WaterHabitat, curiosity?: CuriousFishGoal) {
   const hostRequest = getNavigationRequest(fish.behavior)
   const host = fish.speciesId === 'ocellaris-clownfish' && hostRequest?.anchor === 'hostAnemone'
     ? nearestCompatibleAnchor(fish, habitat, 'hostAnemone') : undefined
@@ -1108,7 +1282,7 @@ function plan(fish: SwimmingFish, habitat: WaterHabitat) {
     fish.targetWait = ANCHOR_HOLD_REFRESH_SECONDS
     return
   }
-  if (habitat.meshNavigation !== undefined) { planMesh(fish, habitat); return }
+  if (habitat.meshNavigation !== undefined) { planMesh(fish, habitat, curiosity); return }
   const request = getNavigationRequest(fish.behavior)
   if (request && fish.routeGeneration !== request.generation && fish.startleSeconds <= 0) {
     if (hasCompatibleAnchor(fish, habitat, request.anchor)
@@ -1150,6 +1324,16 @@ function plan(fish: SwimmingFish, habitat: WaterHabitat) {
   const minTargetDistance = isGroupSchoolingSpecies(fish.speciesId)
     ? Math.min(0.35, Math.max(0.18, (max.x - min.x) * 0.08))
     : 0.7
+  if (curiosity && !curiosity.atStandoff && curiosity.weight >= 0.25 && fish.startleSeconds <= 0
+    && distance(fish.position, curiosity.target) >= 0.35) {
+    const curiousPath = findWaterRoute(routeInput(fish, habitat, curiosity.target, effectiveClearanceM(fish, habitat)))
+    if (curiousPath) {
+      fish.route = curiousPath
+      fish.waypoint = 1
+      fish.navigationAnchor = undefined
+      return
+    }
+  }
   for (let attempt = 0; attempt < 12; attempt++) {
     const target = selectFreeWaterAttemptTarget(
       fish,
@@ -1218,6 +1402,8 @@ export type SchoolStepOptions = {
   /** Pause/reduced-motion freeze the steering nudge (the FSM route still advances, as in stepSwimmingFish). */
   paused?: boolean
   reducedMotion?: boolean
+  /** Optional calm front-glass pointer curiosity cue (AQ-175 AC #1). */
+  pointerCuriosity?: PointerCuriosityCue
 }
 
 /**
@@ -1321,8 +1507,31 @@ export function stepSwimmingSchool(
               avoidance: hasAvoid ? avoidance : undefined,
             }
           : undefined
+      const curiosity = options.pointerCuriosity && !options.paused && !options.reducedMotion
+        ? computeCuriousFishGoal({
+            id: fish.id,
+            speciesId: fish.speciesId,
+            position: fish.position,
+            state: fish.behavior.state,
+            startleSeconds: fish.startleSeconds,
+            clearance: habitat.meshNavigation !== undefined && fish.collisionRadiusM !== undefined
+              ? fish.collisionRadiusM
+              : effectiveClearanceM(fish, habitat),
+            lateralClearance: lateralClearanceForFish(
+              fish,
+              habitat,
+              habitat.meshNavigation !== undefined && fish.collisionRadiusM !== undefined
+                ? fish.collisionRadiusM
+                : effectiveClearanceM(fish, habitat),
+            ),
+            bounds: habitat.bounds,
+            anchors: habitat.anchors,
+            maxAbsXAtDepth: habitat.maxAbsXAtDepth,
+            cue: options.pointerCuriosity,
+          })
+        : undefined
       const substepStart = { ...fish.position }
-      integrateSwimmingFish(fish, habitat, dt, schooling)
+      integrateSwimmingFish(fish, habitat, dt, schooling, curiosity)
       // AQ-84: only separation still moves the body directly, as a small
       // bounded nudge while fish overlap; regular cohesion/alignment never
       // translate the fish. Verify both the incremental nudge and the combined
@@ -1341,7 +1550,7 @@ export function stepSwimmingSchool(
       stepFishExtensions(fish, dt)
       // AQ-82 AC #4: school members holding at an anchor get the same
       // interaction pose as solitary fish (nestle/shelter/perch/graze).
-      applyAnchorInteraction(fish, habitat, dt, options.reducedMotion)
+      applyAnchorInteraction(fish, habitat, dt, options.reducedMotion, curiosity)
     })
   }
 }
@@ -1378,7 +1587,13 @@ export function disturbSchool(fishes: readonly SwimmingFish[], speciesId: string
     fish.behavior = dispatchBehaviorEvent(fish.behavior, { type: 'group-disturbance', instanceIds, trigger })
   }
 }
-function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: number, schooling?: SchoolingHeadingInfluence) {
+function integrateSwimmingFish(
+  fish: SwimmingFish,
+  habitat: WaterHabitat,
+  dt: number,
+  schooling?: SchoolingHeadingInfluence,
+  curiosity?: CuriousFishGoal,
+) {
   // Configured mesh mode is fail-closed. Invalidate stale routes before they
   // can trigger arrival or movement through a legacy AABB fallback.
   if (habitat.meshNavigation !== undefined && !validMeshNavigation(fish, habitat)) {
@@ -1419,6 +1634,7 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
   const schoolTurn = clamp(schoolDelta * Math.min(1, dt * 8.0), -schoolMaxTurn, schoolMaxTurn)
   fish.yaw += schoolTurn
   fish.startleSeconds = Math.max(0, fish.startleSeconds - dt); fish.targetWait -= dt
+  if (fish.startleSeconds <= 0 && fish.startleOrigin) fish.startleOrigin = undefined
   if (fish.behavior.state === 'swim' && fish.startleSeconds <= 0 && fish.behavior.stateElapsedSeconds > 2 && fish.routeGeneration !== fish.behavior.navigationGeneration) {
     const forageTransition = profile.transitions.find(t => t.from === 'swim' && t.trigger === 'foraging-opportunity')
     const targetState = forageTransition ? profile.states[forageTransition.to] : undefined
@@ -1464,16 +1680,67 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
     fish.navigationAnchor = undefined
     if (!request) fish.routeGeneration = fish.behavior.navigationGeneration
   }
-  if (((!fish.route.length || fish.waypoint >= fish.route.length) && fish.targetWait <= 0) || pendingAnchorPreempt) plan(fish, habitat)
+  if (((!fish.route.length || fish.waypoint >= fish.route.length) && fish.targetWait <= 0) || pendingAnchorPreempt) plan(fish, habitat, curiosity)
   let rawTarget = fish.route[fish.waypoint]
   if (!rawTarget) {
-    fish.speed *= Math.exp(-dt * 1.8)
-    fish.yawVelocityRadPerSec = (fish.yawVelocityRadPerSec ?? 0) * Math.exp(-dt * 6.0)
     const holdingAnchor = Boolean(
       fish.behavior.targetAnchor
       && shouldHoldAtAnchorDuringState(fish.speciesId, fish.behavior.state, fish.behavior.targetAnchor)
       && nearestCompatibleAnchor(fish, habitat, fish.behavior.targetAnchor),
     )
+    let curiousTurn = 0
+    let curiousDelta = 0
+    if (curiosity && curiosity.weight > 0.05 && !holdingAnchor && fish.startleSeconds <= 0) {
+      const lookDx = (curiosity.atStandoff ? curiosity.lookTarget.x : curiosity.target.x) - fish.position.x
+      const lookDz = (curiosity.atStandoff ? curiosity.lookTarget.z : curiosity.target.z) - fish.position.z
+      if (Math.hypot(lookDx, lookDz) > 0.04) {
+        const desiredYaw = Math.atan2(lookDx, lookDz)
+        curiousDelta = Math.atan2(Math.sin(desiredYaw - fish.yaw), Math.cos(desiredYaw - fish.yaw))
+        const curiousMaxRate = baseTurnRateRad * 0.55 * clamp(0.45 + curiosity.weight * 0.55, 0.45, 1)
+        const yawStep = stepDampedAngularAxis({
+          errorRad: curiousDelta,
+          currentVelocityRadPerSec: fish.yawVelocityRadPerSec ?? 0,
+          maxRateRadPerSec: curiousMaxRate,
+          maxAccelRadPerSec2: 6.0,
+          proportionalGain: 4.5,
+          dt,
+        })
+        curiousTurn = clamp(yawStep.stepRad, -curiousMaxRate * dt, curiousMaxRate * dt)
+        fish.yaw += curiousTurn
+        fish.yawVelocityRadPerSec = yawStep.velocityRadPerSec
+      } else {
+        fish.yawVelocityRadPerSec = (fish.yawVelocityRadPerSec ?? 0) * Math.exp(-dt * 6.0)
+      }
+      if (!curiosity.atStandoff) {
+        const cruise = fish.behavior.variation.cruiseSpeedTankWidthsPerSecond * (habitat.bounds.max.x - habitat.bounds.min.x)
+        const targetDriftSpeed = cruise * (0.38 + 0.34 * curiosity.weight) * Math.max(0.25, Math.cos(curiousDelta))
+        fish.speed += (targetDriftSpeed - fish.speed) * Math.min(1, dt * 3.0)
+        const stepDist = Math.max(0, fish.speed * dt)
+        if (stepDist > 1e-5) {
+          const dyToGoal = curiosity.target.y - fish.position.y
+          const verticalStep = clamp(dyToGoal * Math.min(1, dt * 1.4), -stepDist * 0.3, stepDist * 0.3)
+          const depthRange = evaluateTieredVerticalDepthRange(fish.speciesId, habitat.bounds, effectiveClearance)?.worldYRange
+          const nextY = depthRange
+            ? clamp(fish.position.y + verticalStep, depthRange[0], depthRange[1])
+            : clamp(fish.position.y + verticalStep, habitat.bounds.min.y + effectiveClearance, habitat.bounds.max.y - effectiveClearance)
+          const candidate: Vec3 = {
+            x: fish.position.x + Math.sin(fish.yaw) * stepDist,
+            y: nextY,
+            z: fish.position.z + Math.cos(fish.yaw) * stepDist,
+          }
+          if (movementSafety(fish, habitat, candidate, effectiveClearance) === 'clear') {
+            fish.position = candidate
+          } else {
+            fish.speed *= Math.exp(-dt * 4.5)
+          }
+        }
+      } else {
+        fish.speed *= Math.exp(-dt * 2.2)
+      }
+    } else {
+      fish.speed *= Math.exp(-dt * 1.8)
+      fish.yawVelocityRadPerSec = (fish.yawVelocityRadPerSec ?? 0) * Math.exp(-dt * 6.0)
+    }
     if (!holdingAnchor) {
       // Gently level out pitch and damp pitch velocity when pausing/hovering between free-water routes.
       const levelStep = stepDampedAngularAxis({
@@ -1494,8 +1761,10 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
     // sustain the bank inherited from the preceding route.
     fish.bank *= Math.exp(-dt * 3.5)
     // AQ-84: with no route to follow the fish still turns in place toward
-    // the school, and the turn kinematics record that turn.
-    fish.turnKinematics = stepFishTurnKinematics(fish.turnKinematics, schoolTurn, dt, fish.speed, fish.startleSeconds, schoolDelta)
+    // the school or calm resting pointer, and the turn kinematics record that turn.
+    const totalTurn = schoolTurn + curiousTurn
+    const primaryDelta = Math.abs(curiousTurn) > Math.abs(schoolTurn) ? curiousDelta : schoolDelta
+    fish.turnKinematics = stepFishTurnKinematics(fish.turnKinematics, totalTurn, dt, fish.speed, fish.startleSeconds, primaryDelta)
     return
   }
   let rawDx = rawTarget.x - fish.position.x, rawDy = rawTarget.y - fish.position.y, rawDz = rawTarget.z - fish.position.z, rawRemaining = Math.hypot(rawDx, rawDy, rawDz)
@@ -1594,7 +1863,8 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
       fish.lookaheadBlend = 0
     }
   }
-  const dx = steerTarget.x - fish.position.x, dy = steerTarget.y - fish.position.y, dz = steerTarget.z - fish.position.z
+  const dx = steerTarget.x - fish.position.x, dz = steerTarget.z - fish.position.z
+  let dy = steerTarget.y - fish.position.y
   const steerHoriz = Math.hypot(dx, dz)
   const anchorDocking = fish.navigationAnchor !== undefined && rawRemaining < 0.35
   let steerDx = dx
@@ -1605,6 +1875,32 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
     const blend = clamp(avoid.weight * 0.65, 0, 0.65)
     steerDx = dx * (1 - blend) + avoid.dx * horizLen * blend
     steerDz = dz * (1 - blend) + avoid.dz * horizLen * blend
+  } else if (curiosity && curiosity.weight > 0.08 && !anchorDocking && fish.startleSeconds <= 0 && !curiosity.atStandoff) {
+    const toCurDx = curiosity.target.x - fish.position.x
+    const toCurDy = curiosity.target.y - fish.position.y
+    const toCurDz = curiosity.target.z - fish.position.z
+    const toCurHoriz = Math.hypot(toCurDx, toCurDz)
+    if (toCurHoriz > 0.12) {
+      const blend = clamp(curiosity.weight * 0.42, 0, 0.42)
+      const horizLen = Math.max(0.25, steerHoriz)
+      const candDx = steerDx * (1 - blend) + (toCurDx / toCurHoriz) * horizLen * blend
+      const candDz = steerDz * (1 - blend) + (toCurDz / toCurHoriz) * horizLen * blend
+      const candHoriz = Math.hypot(candDx, candDz)
+      if (candHoriz > 1e-4) {
+        const probeDist = Math.min(0.42, toCurHoriz)
+        const probeY = fish.position.y + clamp(toCurDy * blend, -probeDist * 0.35, probeDist * 0.35)
+        const probe: Vec3 = {
+          x: fish.position.x + (candDx / candHoriz) * probeDist,
+          y: probeY,
+          z: fish.position.z + (candDz / candHoriz) * probeDist,
+        }
+        if (movementSafety(fish, habitat, probe, effectiveClearance) === 'clear') {
+          steerDx = candDx
+          steerDz = candDz
+          dy = dy * (1 - blend * 0.5) + toCurDy * (blend * 0.5)
+        }
+      }
+    }
   }
   let heading = Math.atan2(steerDx, steerDz)
   if (habitat.meshNavigation === undefined && Math.hypot(steerDx, steerDz) < 0.05) {
@@ -1708,7 +2004,7 @@ function integrateSwimmingFish(fish: SwimmingFish, habitat: WaterHabitat, dt: nu
   const effectiveCruise = schoolCruise !== undefined && Number.isFinite(schoolCruise)
     ? cruise * 0.75 + Math.min(Math.max(0, schoolCruise), cruise * 1.2) * 0.25
     : cruise
-  const effort = fish.startleSeconds > 0 ? 2.8 : multiplier
+  const effort = fish.startleSeconds > 0 ? (fish.startleOrigin ? 3.5 : 2.8) : multiplier
   const turnSpeedFactor = evaluateTurnSpeedFactor(
     delta,
     fish.startleSeconds,

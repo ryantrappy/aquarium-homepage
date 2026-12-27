@@ -594,3 +594,24 @@ describe('ServiceManager predation settings and eaten rows (AQ-151)', () => {
     expect(onRestockEatenFish).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('ServiceManager pointer & glass reactions toggle (AQ-175)', () => {
+  it('renders an accessible Pointer & glass reactions checkbox enabled by default and calls onTogglePointerReactions', async () => {
+    const onTogglePointerReactions = vi.fn()
+    const view = await renderManager(props({
+      pointerReactionsEnabled: true,
+      onTogglePointerReactions,
+    }))
+
+    const checkbox = view.querySelector<HTMLInputElement>('#pointer-reactions-enabled-checkbox')!
+    const label = view.querySelector<HTMLLabelElement>('label[for="pointer-reactions-enabled-checkbox"]')!
+    expect(checkbox).not.toBeNull()
+    expect(label.textContent).toContain('Pointer & glass reactions')
+    expect(checkbox.checked).toBe(true)
+    expect(checkbox.getAttribute('aria-describedby')).toBe('pointer-reactions-hint')
+    expect(view.querySelector('#pointer-reactions-hint')?.textContent).toContain('Pause')
+
+    await act(async () => { checkbox.click() })
+    expect(onTogglePointerReactions).toHaveBeenCalledExactlyOnceWith(false)
+  })
+})

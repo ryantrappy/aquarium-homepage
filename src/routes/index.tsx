@@ -26,6 +26,11 @@ import {
   writeLightingMode,
   type LightingMode,
 } from '../lib/lighting-settings'
+import {
+  DEFAULT_POINTER_REACTIONS_ENABLED,
+  readPointerReactionsEnabled,
+  writePointerReactionsEnabled,
+} from '../lib/pointer-reaction-settings'
 import { FLAGTAIL_GROUPER_ID } from '../lib/fish'
 import {
   readPredationEnabled,
@@ -69,6 +74,7 @@ function ReefHome() {
   const [fpsCounterEnabled, setFpsCounterEnabled] = useState(false)
   const [showUnlinkedLabels, setShowUnlinkedLabels] = useState(false)
   const [lightingMode, setLightingMode] = useState<LightingMode>(DEFAULT_LIGHTING_MODE)
+  const [pointerReactionsEnabled, setPointerReactionsEnabled] = useState(DEFAULT_POINTER_REACTIONS_ENABLED)
   const [predationEnabled, setPredationEnabled] = useState(false)
   const [eatenServices, setEatenServices] = useState<readonly EatenServiceRecord[]>([])
   const [restockSignal, setRestockSignal] = useState(0)
@@ -92,6 +98,7 @@ function ReefHome() {
     setFpsCounterEnabled(readFpsCounterEnabled())
     setShowUnlinkedLabels(readShowUnlinkedLabels())
     setLightingMode(resolveInitialLightingMode(window.location.search))
+    setPointerReactionsEnabled(readPointerReactionsEnabled())
     setPredationEnabled(readPredationEnabled())
     setThermometerPlacement(readThermometerPlacement())
     setThermometerSensorId(readThermometerSensorId())
@@ -241,6 +248,11 @@ function ReefHome() {
     writeLightingMode(normalized)
   }
 
+  function togglePointerReactions(enabled: boolean) {
+    setPointerReactionsEnabled(enabled)
+    writePointerReactionsEnabled(enabled)
+  }
+
   useEffect(() => () => {
     if (feedPulseTimer.current) clearTimeout(feedPulseTimer.current)
   }, [])
@@ -313,6 +325,7 @@ function ReefHome() {
           feedSignal={feedSignal}
           onFeedDropped={handleFeedDropped}
           lightingMode={lightingMode}
+          pointerReactionsEnabled={pointerReactionsEnabled}
         />
         {canAccessPrivate && <DiskReservoir reservoir={reservoir} />}
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{feedAnnouncement}</div>
@@ -398,6 +411,8 @@ function ReefHome() {
         onToggleFpsCounter={toggleFpsCounter}
         showUnlinkedLabels={showUnlinkedLabels}
         onToggleShowUnlinkedLabels={toggleShowUnlinkedLabels}
+        pointerReactionsEnabled={pointerReactionsEnabled}
+        onTogglePointerReactions={togglePointerReactions}
         predationEnabled={predationEnabled}
         onTogglePredation={togglePredation}
         eatenServices={eatenServices}

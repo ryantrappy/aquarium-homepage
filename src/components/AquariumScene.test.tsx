@@ -8,7 +8,7 @@ import type { Window as HappyWindow } from 'happy-dom'
 import { applyFishLinkVisibility } from '../rendering/scene/fish-link-focus'
 
 const mock = vi.hoisted(() => ({
-  update: vi.fn(), activate: vi.fn(), serviceAt: vi.fn<(x: number, y: number) => string | undefined>(), canActivate: vi.fn(() => true), dispose: vi.fn(), focusServiceFish: vi.fn(() => true), resetZoom: vi.fn(() => false), zoomIn: vi.fn(() => true), zoomOut: vi.fn(() => false), feedFish: vi.fn(() => true), tapClamAt: vi.fn(() => false),
+  update: vi.fn(), activate: vi.fn(), serviceAt: vi.fn<(x: number, y: number) => string | undefined>(), canActivate: vi.fn(() => true), dispose: vi.fn(), focusServiceFish: vi.fn(() => true), resetZoom: vi.fn(() => false), zoomIn: vi.fn(() => true), zoomOut: vi.fn(() => false), feedFish: vi.fn(() => true), tapClamAt: vi.fn(() => false), setPointerReactionsEnabled: vi.fn(), setPointerPresence: vi.fn(), tapGlass: vi.fn(() => true),
 }))
 const focusHandoff = vi.hoisted(() => ({ get: undefined as (() => HTMLElement | null) | undefined, status: undefined as ((value: string) => void) | undefined }))
 const frameRateHandoff = vi.hoisted(() => ({ onFrameRate: undefined as ((sample: { fps: number; frameTimeMs: number } | null) => void) | undefined }))
@@ -20,7 +20,7 @@ const services: ServiceConfig[] = [
 let container: HTMLDivElement, root: Root, previousChildNavigation: boolean
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  vi.clearAllMocks(); mock.canActivate.mockReturnValue(true); mock.serviceAt.mockReturnValue(undefined); mock.feedFish.mockReturnValue(true); mock.tapClamAt.mockReturnValue(false); mock.zoomIn.mockReturnValue(true)
+  vi.clearAllMocks(); mock.canActivate.mockReturnValue(true); mock.serviceAt.mockReturnValue(undefined); mock.feedFish.mockReturnValue(true); mock.tapClamAt.mockReturnValue(false); mock.zoomIn.mockReturnValue(true); mock.tapGlass.mockReturnValue(true)
   // Happy DOM has no layout hit testing; supply the browser's measured stack.
   Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: vi.fn(() => []) })
   const navigation = (window as unknown as HappyWindow).happyDOM.settings.navigation
@@ -806,5 +806,274 @@ describe('low-priority Tridacna clam tap routing (AQ-173)', () => {
       scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 1120, clientY: 720 }))
     })
     expect(mock.tapClamAt).not.toHaveBeenCalled()
+  })
+})
+
+describe('AQ-175 pointer curiosity, glass double-tap ripple, and priority/suspension', () => {
+  it('forwards calm open-water pointer presence and clears on HUD/link/equipment hover, upper edge, drag, or leave', async () => {
+    const scene = container.querySelector<HTMLElement>('.aquarium-scene')!
+    vi.spyOn(scene, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1440, 900))
+
+    // Open mid-tank water -> forwards pointer coordinates.
+    await act(async () => {
+      scene.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 700, clientY: 480, pointerType: 'mouse', buttons: 0 }))
+    })
+    expect(mock.setPointerPresence).toHaveBeenLastCalledWith({ clientX: 700, clientY: 480 })
+
+    // Upper surface strip (localY < 16% height) -> clears presence.
+    await act(async () => {
+      scene.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 700, clientY: 60, pointerType: 'mouse', buttons: 0 }))
+    })
+    expect(mock.setPointerPresence).toHaveBeenLastCalledWith(null)
+
+    // Hovering a fish link -> clears presence.
+    await act(async () => {
+      anchor('tang').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 700, clientY: 480, pointerType: 'mouse', buttons: 0 }))
+    })
+    expect(mock.setPointerPresence).toHaveBeenLastCalledWith(null)
+
+    // Active drag (buttons = 1) -> clears presence.
+    await act(async () => {
+      scene.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 700, clientY: 480, pointerType: 'mouse', buttons: 1 }))
+    })
+    expect(mock.setPointerPresence).toHaveBeenLastCalledWith(null)
+
+    // Hovering over the circulation pump rect -> clears presence.
+    const pump = document.createElement('aside')
+    pump.className = 'network-pump'
+    document.body.append(pump)
+    vi.spyOn(pump, 'getBoundingClientRect').mockReturnValue(new DOMRect(1220, 740, 184, 120))
+    try {
+      await act(async () => {
+        scene.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 1300, clientY: 790, pointerType: 'mouse', buttons: 0 }))
+      })
+      expect(mock.setPointerPresence).toHaveBeenLastCalledWith(null)
+    } finally {
+      pump.remove()
+    }
+
+    // Leaving scene clears presence.
+    await act(async () => {
+      scene.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 700, clientY: 480, pointerType: 'mouse', buttons: 0 }))
+      scene.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }))
+    })
+    expect(mock.setPointerPresence).toHaveBeenLastCalledWith(null)
+  })
+
+  it('triggers a concentric glass-tap ripple and tapGlass only on intentional open mid/lower double-taps, keeping higher-priority gestures intact', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(10_000)
+      const scene = container.querySelector<HTMLElement>('.aquarium-scene')!
+      vi.spyOn(scene, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1440, 900))
+
+      // Single click on mid/lower glass -> no glass tap yet.
+      await act(async () => {
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 640, clientY: 520 }))
+      })
+      expect(mock.tapGlass).not.toHaveBeenCalled()
+      expect(container.querySelector('.glass-tap-ripple')).toBeNull()
+
+      // Quick second click at the same spot -> triggers glass tap + concentric ripple.
+      vi.setSystemTime(10_180)
+      await act(async () => {
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 644, clientY: 522 }))
+      })
+      expect(mock.tapGlass).toHaveBeenCalledExactlyOnceWith({ clientX: 644, clientY: 522 })
+      const ripple = container.querySelector<HTMLElement>('.glass-tap-ripple')
+      expect(ripple).not.toBeNull()
+      expect(ripple!.style.transform).toBe('translate3d(644px, 522px, 0)')
+      expect(ripple!.querySelectorAll('.glass-tap-ring')).toHaveLength(2)
+
+      // Ripple cleans itself up cleanly after its animation lifetime.
+      await act(async () => { vi.advanceTimersByTime(800) })
+      expect(container.querySelector('.glass-tap-ripple')).toBeNull()
+
+      // Double-click in the upper 20% feeding zone drops food, NEVER triggers glass tap.
+      vi.setSystemTime(12_000)
+      await act(async () => {
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 640, clientY: 90 }))
+      })
+      vi.setSystemTime(12_150)
+      await act(async () => {
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 640, clientY: 90 }))
+      })
+      expect(mock.feedFish).toHaveBeenCalledTimes(2)
+      expect(mock.tapGlass).toHaveBeenCalledTimes(1)
+
+      // Double-click over a fish body (`serviceAt` returns a fish) never triggers glass tap.
+      vi.setSystemTime(14_000)
+      mock.serviceAt.mockReturnValue('tang')
+      await act(async () => {
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 500, clientY: 520 }))
+      })
+      vi.setSystemTime(14_150)
+      await act(async () => {
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 500, clientY: 520 }))
+      })
+      expect(mock.tapGlass).toHaveBeenCalledTimes(1)
+      mock.serviceAt.mockReturnValue(undefined)
+
+      // Double-click over the powerhead (`.network-pump`) never triggers glass tap.
+      const pump = document.createElement('aside')
+      pump.className = 'network-pump'
+      document.body.append(pump)
+      vi.spyOn(pump, 'getBoundingClientRect').mockReturnValue(new DOMRect(1220, 740, 184, 120))
+      try {
+        vi.setSystemTime(16_000)
+        await act(async () => {
+          scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 1300, clientY: 790 }))
+        })
+        vi.setSystemTime(16_150)
+        await act(async () => {
+          scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 1300, clientY: 790 }))
+        })
+        expect(mock.tapGlass).toHaveBeenCalledTimes(1)
+      } finally {
+        pump.remove()
+      }
+
+      // Pointer drag (> 10 px) never triggers glass tap.
+      vi.setSystemTime(18_000)
+      await act(async () => {
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 520, clientY: 520 }))
+      })
+      vi.setSystemTime(18_120)
+      await act(async () => {
+        scene.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, clientX: 520, clientY: 520 }))
+        scene.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, clientX: 560, clientY: 520 }))
+        scene.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, clientX: 560, clientY: 520 }))
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 560, clientY: 520 }))
+      })
+      expect(mock.tapGlass).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('positions glass-tap ripples in rotated local stage coordinates on portrait 402x874 mobile (AQ-159)', async () => {
+    vi.useFakeTimers()
+    const stage = document.createElement('div')
+    stage.className = 'aquarium-stage'
+    stage.dataset.stageRotated = 'true'
+    container.append(stage)
+    const rotatedRoot = createRoot(stage)
+    try {
+      vi.setSystemTime(20_000)
+      await act(async () => {
+        rotatedRoot.render(<AquariumScene services={services} paused={false} />)
+      })
+      const scene = stage.querySelector<HTMLElement>('.aquarium-scene')!
+      vi.spyOn(scene, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 402, 874))
+
+      // Physical (clientX=160, clientY=420) maps under +90deg rotation to localX=420, localY=402-160=242 (60% depth -> open mid/lower glass).
+      await act(async () => {
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 160, clientY: 420 }))
+      })
+      vi.setSystemTime(20_160)
+      await act(async () => {
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 160, clientY: 420 }))
+      })
+      expect(mock.tapGlass).toHaveBeenCalledExactlyOnceWith({ clientX: 160, clientY: 420 })
+      const ripple = stage.querySelector<HTMLElement>('.glass-tap-ripple')
+      expect(ripple).not.toBeNull()
+      expect(ripple!.style.transform).toBe('translate3d(420px, 242px, 0)')
+    } finally {
+      vi.useRealTimers()
+      await act(async () => rotatedRoot.unmount())
+      stage.remove()
+    }
+  })
+
+  it('suspends pointer curiosity and glass taps during Pause, Settings toggle off, open dialogs, and prefers-reduced-motion', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(30_000)
+      const scene = container.querySelector<HTMLElement>('.aquarium-scene')!
+      vi.spyOn(scene, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1440, 900))
+
+      // 1. Settings toggle disabled -> blocks pointer presence and glass double-tap.
+      await act(async () => {
+        root.render(<AquariumScene services={services} paused={false} pointerReactionsEnabled={false} />)
+      })
+      expect(mock.setPointerReactionsEnabled).toHaveBeenLastCalledWith(false)
+      await act(async () => {
+        scene.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 700, clientY: 480, pointerType: 'mouse', buttons: 0 }))
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 600, clientY: 500 }))
+      })
+      vi.setSystemTime(30_140)
+      await act(async () => {
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 600, clientY: 500 }))
+      })
+      expect(mock.setPointerPresence).toHaveBeenLastCalledWith(null)
+      expect(mock.tapGlass).not.toHaveBeenCalled()
+
+      // 2. Paused -> clears any active ripple and suspends reactions.
+      await act(async () => {
+        root.render(<AquariumScene services={services} paused={false} pointerReactionsEnabled />)
+      })
+      vi.setSystemTime(32_000)
+      await act(async () => {
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 600, clientY: 500 }))
+      })
+      vi.setSystemTime(32_140)
+      await act(async () => {
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 600, clientY: 500 }))
+      })
+      expect(container.querySelector('.glass-tap-ripple')).not.toBeNull()
+
+      await act(async () => {
+        root.render(<AquariumScene services={services} paused pointerReactionsEnabled />)
+      })
+      expect(mock.setPointerReactionsEnabled).toHaveBeenLastCalledWith(false)
+      expect(container.querySelector('.glass-tap-ripple')).toBeNull()
+
+      // 3. Open <dialog open> -> suspends reactions immediately.
+      await act(async () => {
+        root.render(<AquariumScene services={services} paused={false} pointerReactionsEnabled />)
+      })
+      expect(mock.setPointerReactionsEnabled).toHaveBeenLastCalledWith(true)
+      const dialog = document.createElement('dialog')
+      dialog.setAttribute('open', '')
+      document.body.append(dialog)
+      try {
+        await act(async () => { await Promise.resolve() })
+        expect(mock.setPointerReactionsEnabled).toHaveBeenLastCalledWith(false)
+        vi.setSystemTime(34_000)
+        await act(async () => {
+          scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 600, clientY: 500 }))
+        })
+        vi.setSystemTime(34_140)
+        await act(async () => {
+          scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 600, clientY: 500 }))
+        })
+        expect(mock.tapGlass).toHaveBeenCalledTimes(1)
+      } finally {
+        dialog.remove()
+      }
+
+      // 4. prefers-reduced-motion: reduce -> suspends reactions immediately.
+      const listeners = new Set<() => void>()
+      const mediaQuery = {
+        matches: true,
+        addEventListener: (_: string, cb: () => void) => listeners.add(cb),
+        removeEventListener: (_: string, cb: () => void) => listeners.delete(cb),
+      }
+      vi.spyOn(window, 'matchMedia').mockReturnValue(mediaQuery as unknown as MediaQueryList)
+      const rmHost = document.createElement('div')
+      document.body.append(rmHost)
+      const rmRoot = createRoot(rmHost)
+      try {
+        await act(async () => {
+          rmRoot.render(<AquariumScene services={services} paused={false} pointerReactionsEnabled />)
+        })
+        expect(mock.setPointerReactionsEnabled).toHaveBeenLastCalledWith(false)
+      } finally {
+        await act(async () => rmRoot.unmount())
+        rmHost.remove()
+      }
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
