@@ -11,7 +11,7 @@ import {
 } from './webgpu-photoperiod'
 import type { SurfaceInputs } from './surface-inputs'
 import { fishPosition, coralPosition } from './webgpu-motion'
-import { getWebGPUClamPart, shadeWebGPUClam } from './webgpu-clam'
+import { clamPosition, createWebGPUClamUniforms, getWebGPUClamPart, isWebGPUClamMaterial, shadeReactiveWebGPUClam, type WebGPUClamUniforms } from './webgpu-clam'
 import { shadeWebGPUFish } from './webgpu-fish-shading'
 import { getWebGPUFishFinSpecies } from './webgpu-fish-fins'
 import { rearWater, waterMaterial, waveField } from './webgpu-water'
@@ -27,9 +27,11 @@ import { shadeCoralTissue } from './webgpu-coral-tissue'
 const fixture = wgslFn<[Node, Node, Node, Node, Node, Node, Node]>(fixtureShader)
 const fixtureExcitation = wgslFn<[Node, Node]>(fixtureExcitationShader)
 
+type BoundInputs = SurfaceInputs & { clamUniforms?: WebGPUClamUniforms }
+
 function shade(
   node: MeshStandardNodeMaterial,
-  inputs: SurfaceInputs,
+  inputs: BoundInputs,
   cups: DataTexture,
   photoperiod: WebGPUPhotoperiodUniforms,
   sourceMaterial?: Material,
@@ -47,8 +49,11 @@ function shade(
     const edge = mix(rgb('#726c62'), rgb('#9d9485'), smoothstep(.16,.46,y))
     node.colorNode = mix(edge, rgb('#cbc0ab'), smoothstep(.64,.88,y)).mul(photoperiod.sandEdgeTint)
   }
+  const clamPart = sourceMaterial ? getWebGPUClamPart(sourceMaterial) : undefined
+  const { clamUniforms } = inputs
   if (fish) node.positionNode = fishPosition(fish)
-  if (sway) node.positionNode = coralPosition(sway, inputs.hammer, inputs.tissue)
+  else if (clamPart && clamUniforms) node.positionNode = clamPosition(clamPart, clamUniforms)
+  else if (sway) node.positionNode = coralPosition(sway, inputs.hammer, inputs.tissue)
   let color = materialColor.rgb
   let emission: Node<'vec3'> = materialEmissive
   let biofluorescence: Node<'vec3'> | undefined
@@ -109,8 +114,8 @@ function shade(
     const chroma = smoothstep(.22,.78,hi.sub(lo).div(hi.max(.05)))
     const fluorescence = chroma.mul(sun.mul(.72).add(.28)).mul(grade.fluorescence ?? 0)
     const scatter = rim.pow(2.6).mul(grade.subsurfaceRim ?? 0).mul(sun.mul(.90).add(.10))
-    if (sourceMaterial && getWebGPUClamPart(sourceMaterial)) {
-      const clam = shadeWebGPUClam(node, color, up, rim, emission, getWebGPUClamPart(sourceMaterial)!)
+    if (clamPart && clamUniforms) {
+      const clam = shadeReactiveWebGPUClam(node, color, up, rim, emission, clamUniforms, clamPart)
       color = clam.color
       emission = clam.emission
       addBiofluorescence(clam.fluorescence)
@@ -186,7 +191,8 @@ export function createSurfaceLibrary(
   photoperiod: WebGPUPhotoperiodUniforms = createWebGPUPhotoperiodUniforms(),
 ) {
   const cups = createCoralliteMap()
-  const bindings = new WeakMap<Material, SurfaceInputs>()
+  const clamUniforms = createWebGPUClamUniforms()
+  const bindings = new WeakMap<Material, BoundInputs>()
   const standard = renderer.library.fromMaterial.bind(renderer.library)
   renderer.library.fromMaterial = material => {
     const inputs = bindings.get(material)
@@ -206,20 +212,29 @@ export function createSurfaceLibrary(
       // Three r187 inspects builder.material (the source), so it misses
       // the live nodes added by conversion. Otherwise fixed meshes can
       // keep the first frame's uniforms until the camera moves.
-      const observe = node.setupObserver.bind(node)
-      node.setupObserver = builder => {
-        const observer = observe(builder)
-        observer.hasNode = true
-        return observer
-      }
+      observeLiveUniforms(node)
+    } else if (inputs.clamUniforms) {
+      observeLiveUniforms(node)
     }
     return node
   }
+  function observeLiveUniforms(node: ReturnType<typeof standard>) {
+    const observe = node.setupObserver.bind(node)
+    node.setupObserver = builder => {
+      const observer = observe(builder)
+      observer.hasNode = true
+      return observer
+    }
+  }
   return {
+    setClamReaction(retract: number, breathTime: number) {
+      clamUniforms.uClamRetract.value = Number.isFinite(retract) ? Math.max(0, Math.min(1, retract)) : 0
+      clamUniforms.uClamBreathTime.value = Number.isFinite(breathTime) ? Math.max(0, breathTime) : 0
+    },
     dispose: () => cups.dispose(),
     bind(material: Material, inputs: SurfaceInputs) {
       if (bindings.has(material)) return
-      bindings.set(material, inputs)
+      bindings.set(material, isWebGPUClamMaterial(material) ? { ...inputs, clamUniforms } : inputs)
       // The graph captures live uniforms for this individual fish or colony.
       material.customProgramCacheKey = () => 'reef-webgpu-' + material.id
     },

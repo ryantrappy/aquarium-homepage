@@ -108,6 +108,7 @@ export type LookDevBridge = Readonly<{
   setPreset(preset: LookDevPreset): LookDevCaptureSnapshot
   setSubject(subjectId?: string): boolean
   setTime(timeSeconds: number): boolean
+  triggerClamFlinch?(): boolean
 }>
 
 const PRESET_SET: ReadonlySet<string> = new Set(LOOKDEV_PRESETS)

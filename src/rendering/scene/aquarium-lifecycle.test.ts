@@ -1442,6 +1442,96 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(ratio.mock.calls).toEqual([[1], [1.5]])
     expect(resize).not.toHaveBeenCalled()
   })
+  it('drives reactive WebGPU clam breathing/flinch with tap raycast, Pause, reduced-motion freeze, and ?clamDemo while leaving WebGL unchanged (AQ-173)', async () => {
+    let reducedMotion = false
+    vi.stubGlobal('matchMedia', () => ({
+      get matches() { return reducedMotion },
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+    const canvas = host.querySelector('canvas')!
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1440, 900))
+    const renderer = Object.assign(new THREE.WebGLRenderer({}), { getMaxAnisotropy: () => 1 })
+    let activeCamera: THREE.Camera | undefined
+    const render = vi.fn((scene: THREE.Scene, camera: THREE.Camera) => {
+      activeCamera = camera
+      renderer.render(scene, camera)
+    })
+    const setClamReaction = vi.fn()
+    const gpu = {
+      renderer, environment: () => undefined, prepare: vi.fn(), capture: vi.fn(), particles: vi.fn(),
+      getBufferSizes: vi.fn(), setFishShadows: vi.fn(), setClamReaction, dispose: vi.fn(), render,
+    } as unknown as ReefWebGPU
+
+    controller = createAquarium(canvas, overlay, [], false, status,
+      undefined, undefined, undefined, true, gpu)
+    await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith('ready'))
+    const tick = state.renderer!.loop!
+    let now = 0
+    tick(now)
+    for (let i = 0; i < 6; i++) tick(now += 1000 / 60)
+
+    const breathing = controller.getClamReactionState!()!
+    expect(breathing.phase).toBe('relaxed')
+    expect(breathing.retract).toBe(0)
+    expect(breathing.breathTime).toBeGreaterThan(0.05)
+    expect(setClamReaction).toHaveBeenCalled()
+
+    // Project the mounted Tridacna clam center to screen pixels and verify direct tap triggers a flinch,
+    // while tapping empty upper-left water returns false.
+    const clamRoot = state.renderer!.scene!.getObjectByName('reef_fresh_mount_coral_17_tridacna_clam_rightfront')!
+    expect(clamRoot).toBeDefined()
+    clamRoot.updateWorldMatrix(true, true)
+    const clamBox = new THREE.Box3().setFromObject(clamRoot)
+    const clamPoint = clamBox.getCenter(new THREE.Vector3()).project(activeCamera!)
+    const clamScreenX = (clamPoint.x * 0.5 + 0.5) * 1440
+    const clamScreenY = (-clamPoint.y * 0.5 + 0.5) * 900
+
+    expect(controller.tapClamAt!(120, 120)).toBe(false)
+    expect(controller.tapClamAt!(clamScreenX, clamScreenY)).toBe(true)
+    for (let i = 0; i < 7; i++) tick(now += 1000 / 60)
+    const midFlinch = controller.getClamReactionState!()!
+    expect(midFlinch.phase).toBe('retracting')
+    expect(midFlinch.retract).toBeGreaterThan(0.75)
+
+    // Live prefers-reduced-motion toggle freezes breathTime and retract cleanly without catch-up.
+    reducedMotion = true
+    for (let i = 0; i < 6; i++) tick(now += 1000 / 60)
+    const frozenReduced = controller.getClamReactionState!()!
+    expect(frozenReduced).toEqual(midFlinch)
+    expect(controller.triggerClamFlinch!()).toBe(false)
+    expect(controller.tapClamAt!(clamScreenX, clamScreenY)).toBe(false)
+
+    // Pause freezes identically and pushes the exact frozen values to WebGPU.
+    reducedMotion = false
+    controller.update([], true)
+    const frozenPaused = controller.getClamReactionState!()!
+    expect(frozenPaused).toEqual(frozenReduced)
+    expect(controller.triggerClamFlinch!()).toBe(false)
+    expect(controller.tapClamAt!(clamScreenX, clamScreenY)).toBe(false)
+    const [lastRetract, lastBreath] = setClamReaction.mock.lastCall!
+    expect(lastRetract).toBeCloseTo(frozenPaused.retract, 6)
+    expect(lastBreath).toBeCloseTo(frozenPaused.breathTime, 6)
+
+    // Verify ?clamDemo=retracted locks WebGPU clam to full retraction for look-dev close-ups.
+    controller.dispose()
+    window.history.replaceState({}, '', '/?clamDemo=retracted')
+    setClamReaction.mockClear()
+    controller = createAquarium(canvas, overlay, [], false, status,
+      undefined, undefined, undefined, true, gpu)
+    await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith('ready'))
+    expect(controller.getClamReactionState!()!.retract).toBe(1)
+    expect(controller.getClamReactionState!()!.breathTime).toBe(0)
+    expect(setClamReaction.mock.lastCall).toEqual([1, 0])
+
+    // Dispose and verify WebGL controller keeps clam reaction completely inert.
+    controller.dispose()
+    window.history.replaceState({}, '', '/')
+    await start()
+    expect(controller!.getClamReactionState!()).toBeUndefined()
+    expect(controller!.triggerClamFlinch!()).toBe(false)
+    expect(controller!.tapClamAt!(clamScreenX, clamScreenY)).toBe(false)
+  })
   it('reduces WebGL render cost after sustained slow animation frames', async () => {
     vi.stubGlobal('devicePixelRatio', 2)
     await start()
