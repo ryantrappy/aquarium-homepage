@@ -4,7 +4,7 @@ import { DiskReservoir, DiskReservoirSettings, useDiskReservoir } from '../compo
 import { NetworkPumpSettings, useNetworkPump } from '../components/NetworkPump'
 import { AquariumScene, type FollowServiceRequest } from '../components/AquariumScene'
 import { DemoStockingControls } from '../components/DemoStockingControls'
-import { CameraIcon, CloseIcon, EyeIcon, FeedIcon, FishIcon, PauseIcon, ServicesIcon, SettingsIcon } from '../components/Icons'
+import { CameraIcon, CloseIcon, EyeIcon, FeedIcon, FishIcon, PauseIcon, ServicesIcon, SettingsIcon, SoundIcon } from '../components/Icons'
 import { ServicesDialog } from '../components/ServicesDialog'
 import { ServiceManager } from '../components/ServiceManager'
 import type { SceneStatus } from '../rendering/scene/aquarium'
@@ -63,6 +63,15 @@ import {
   type CpuTemperatureSensor,
   type ThermometerPlacement,
 } from '../lib/thermometer-settings'
+import {
+  DEFAULT_REEF_AUDIO_VOLUME,
+  createReefAudioEngine,
+  isWebAudioSupported,
+  normalizeReefAudioVolume,
+  readReefAudioPrefs,
+  writeReefAudioPrefs,
+  type ReefAudioEngine,
+} from '../lib/reef-audio'
 import { useAuth } from '../lib/useAuth'
 import { useServices } from '../lib/useServices'
 
@@ -90,6 +99,15 @@ export function ReefHome() {
   const [lightingMode, setLightingMode] = useState<LightingMode>(DEFAULT_LIGHTING_MODE)
   const [pointerReactionsEnabled, setPointerReactionsEnabled] = useState(DEFAULT_POINTER_REACTIONS_ENABLED)
   const [predationEnabled, setPredationEnabled] = useState(false)
+  // Opt-in procedural ambient reef soundscape (AQ-181): strictly off on SSR and
+  // initial mount so no AudioContext is instantiated or resumed before user opt-in.
+  const [audioEnabled, setAudioEnabled] = useState(false)
+  const [audioArmed, setAudioArmed] = useState(false)
+  const [audioVolume, setAudioVolume] = useState(DEFAULT_REEF_AUDIO_VOLUME)
+  const [audioSupported, setAudioSupported] = useState(true)
+  const audioEngineRef = useRef<ReefAudioEngine | null>(null)
+  const audioVolumeRef = useRef(DEFAULT_REEF_AUDIO_VOLUME)
+  audioVolumeRef.current = audioVolume
   const [eatenServices, setEatenServices] = useState<readonly EatenServiceRecord[]>([])
   const [restockSignal, setRestockSignal] = useState(0)
   const [feedSignal, setFeedSignal] = useState(0)
@@ -129,6 +147,17 @@ export function ReefHome() {
     setThermometerSensorId(readThermometerSensorId())
     setDemoStocking(readDemoStockingPrefs())
     setThermometerPrefsLoaded(true)
+
+    const supported = isWebAudioSupported()
+    setAudioSupported(supported)
+    const storedAudio = readReefAudioPrefs()
+    setAudioVolume(storedAudio.volume)
+    audioVolumeRef.current = storedAudio.volume
+    // Keep previously enabled sound gracefully armed until the user's next
+    // explicit click/gesture so we never trigger browser autoplay warnings.
+    if (storedAudio.enabled && supported) {
+      setAudioArmed(true)
+    }
   }, [])
 
   useEffect(() => {
@@ -290,6 +319,122 @@ export function ReefHome() {
   const reservoir = useDiskReservoir({ enabled: canAccessPrivate })
   const pump = useNetworkPump({ enabled: canAccessPrivate })
   const motionStopped = paused || reducedBySystem
+  const soundOn = audioEnabled && audioVolume > 0
+  const pausedRef = useRef(paused)
+  pausedRef.current = paused
+  const reducedBySystemRef = useRef(reducedBySystem)
+  reducedBySystemRef.current = reducedBySystem
+
+  function ensureAudioEngine(): ReefAudioEngine {
+    if (!audioEngineRef.current) {
+      const engine = createReefAudioEngine()
+      engine.setVolume(audioVolumeRef.current)
+      engine.setPaused(pausedRef.current)
+      engine.setReducedMotion(reducedBySystemRef.current)
+      audioEngineRef.current = engine
+    }
+    return audioEngineRef.current
+  }
+
+  function togglePaused() {
+    const nextPaused = !paused
+    pausedRef.current = nextPaused
+    setPaused(nextPaused)
+    audioEngineRef.current?.setPaused(nextPaused)
+  }
+
+  useEffect(() => {
+    audioEngineRef.current?.setPaused(paused)
+  }, [paused])
+
+  useEffect(() => {
+    audioEngineRef.current?.setReducedMotion(reducedBySystem)
+  }, [reducedBySystem])
+
+  useEffect(() => () => {
+    audioEngineRef.current?.dispose()
+    audioEngineRef.current = null
+  }, [])
+
+  // When a returning user previously opted in via localStorage, resume cleanly
+  // on their next explicit page click or key gesture without triggering browser
+  // autoplay warnings. Never runs when audio was not previously enabled.
+  useEffect(() => {
+    if (!audioArmed || audioEnabled || !audioSupported) return
+    function resumeArmedSound() {
+      const engine = ensureAudioEngine()
+      const nextVolume = audioVolumeRef.current > 0 ? audioVolumeRef.current : DEFAULT_REEF_AUDIO_VOLUME
+      if (nextVolume !== audioVolumeRef.current) {
+        setAudioVolume(nextVolume)
+        audioVolumeRef.current = nextVolume
+      }
+      engine.setVolume(nextVolume)
+      const started = engine.setEnabled(true)
+      setAudioArmed(false)
+      setAudioEnabled(started)
+      if (!started) setAudioSupported(engine.isSupported())
+    }
+    function onWindowClick(event: globalThis.MouseEvent) {
+      if (event.target instanceof Element && event.target.closest('[data-audio-control]')) return
+      resumeArmedSound()
+    }
+    function onWindowKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Tab' || event.key === 'Escape' || event.key === 'Shift' || event.key === 'Control' || event.key === 'Alt' || event.key === 'Meta') return
+      if (event.target instanceof Element && event.target.closest('[data-audio-control]')) return
+      resumeArmedSound()
+    }
+    window.addEventListener('click', onWindowClick)
+    window.addEventListener('keydown', onWindowKeyDown)
+    return () => {
+      window.removeEventListener('click', onWindowClick)
+      window.removeEventListener('keydown', onWindowKeyDown)
+    }
+  }, [audioArmed, audioEnabled, audioSupported, paused, reducedBySystem])
+
+  function toggleAudio(nextEnabled: boolean) {
+    if (!audioSupported && nextEnabled) return
+    setAudioArmed(false)
+    if (nextEnabled) {
+      const effectiveVolume = audioVolume > 0 ? audioVolume : DEFAULT_REEF_AUDIO_VOLUME
+      if (effectiveVolume !== audioVolume) {
+        setAudioVolume(effectiveVolume)
+        audioVolumeRef.current = effectiveVolume
+      }
+      const engine = ensureAudioEngine()
+      engine.setVolume(effectiveVolume)
+      const started = engine.setEnabled(true)
+      setAudioEnabled(started)
+      setAudioSupported(engine.isSupported())
+      writeReefAudioPrefs({ enabled: started, volume: effectiveVolume })
+    } else {
+      audioEngineRef.current?.setEnabled(false)
+      setAudioEnabled(false)
+      writeReefAudioPrefs({ enabled: false, volume: audioVolume })
+    }
+  }
+
+  function changeAudioVolume(nextVolume: number) {
+    const normalized = normalizeReefAudioVolume(nextVolume, DEFAULT_REEF_AUDIO_VOLUME)
+    setAudioVolume(normalized)
+    audioVolumeRef.current = normalized
+    if (!audioEnabled && normalized > 0) {
+      if (!audioSupported) return
+      setAudioArmed(false)
+      const engine = ensureAudioEngine()
+      engine.setVolume(normalized)
+      const started = engine.setEnabled(true)
+      setAudioEnabled(started)
+      setAudioSupported(engine.isSupported())
+      writeReefAudioPrefs({ enabled: started, volume: normalized })
+      return
+    }
+    audioEngineRef.current?.setVolume(normalized)
+    writeReefAudioPrefs({ enabled: audioEnabled || audioArmed, volume: normalized })
+  }
+
+  function handleFishActivated() {
+    audioEngineRef.current?.playStartleCue()
+  }
 
   function toggleFpsCounter(enabled: boolean) {
     setFpsCounterEnabled(enabled)
@@ -419,6 +564,7 @@ export function ReefHome() {
         ? 'Dropped a pinch of reef food into the aquarium.'
         : 'Sprinkled another pinch of reef food into the aquarium.',
     )
+    audioEngineRef.current?.playFeedCue()
   }
 
   function togglePredation(enabled: boolean) {
@@ -477,6 +623,7 @@ export function ReefHome() {
           zenMode={zenMode}
           snapshotCaptureRef={snapshotCaptureRef}
           onSceneStatusChange={setSceneStatus}
+          onFishActivated={handleFishActivated}
         />
         {canAccessPrivate && <DiskReservoir reservoir={reservoir} zenHidden={zenMode} />}
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{statusAnnouncement}</div>
@@ -499,7 +646,35 @@ export function ReefHome() {
             </button>
           )}
           <button className={`scene-control feed-control${feedPulse ? ' is-feeding' : ''}`} type="button" onClick={triggerFeed} aria-disabled={motionStopped || undefined} aria-label={reducedBySystem ? 'Feed fish (unavailable while reduced motion is enabled)' : paused ? 'Feed fish (resume motion to feed)' : 'Feed fish'} title={reducedBySystem ? 'Reduced motion enabled' : paused ? 'Resume motion to feed fish' : 'Feed fish (F)'}><FeedIcon /><span>Feed</span></button>
-          <button className="scene-control icon-control" type="button" onClick={() => setPaused(!paused)} aria-pressed={motionStopped} disabled={reducedBySystem} aria-label={reducedBySystem ? 'Reduced motion enabled by system' : paused ? 'Resume fish movement' : 'Pause fish movement'} title={reducedBySystem ? 'Reduced motion' : paused ? 'Resume motion' : 'Pause motion'}><PauseIcon paused={paused && !reducedBySystem} /></button>
+          <button
+            className={`scene-control icon-control sound-control${soundOn ? (motionStopped ? ' is-suspended' : ' is-active') : ''}${audioArmed && !soundOn ? ' is-armed' : ''}`}
+            type="button"
+            data-audio-control="toolbar-toggle"
+            onClick={() => toggleAudio(!soundOn)}
+            aria-pressed={soundOn}
+            disabled={!audioSupported}
+            aria-label={
+              !audioSupported
+                ? 'Ambient reef sound unavailable'
+                : audioArmed && !soundOn
+                  ? 'Resume ambient reef sound'
+                  : 'Ambient reef sound'
+            }
+            title={
+              !audioSupported
+                ? 'Ambient sound unavailable in this browser'
+                : soundOn && motionStopped
+                  ? 'Ambient reef sound (faded while paused)'
+                  : soundOn
+                    ? 'Mute ambient reef sound'
+                    : audioArmed
+                      ? 'Resume ambient reef sound'
+                      : 'Enable ambient reef sound'
+            }
+          >
+            <SoundIcon enabled={soundOn && !motionStopped} />
+          </button>
+          <button className="scene-control icon-control" type="button" onClick={togglePaused} aria-pressed={motionStopped} disabled={reducedBySystem} aria-label={reducedBySystem ? 'Reduced motion enabled by system' : paused ? 'Resume fish movement' : 'Pause fish movement'} title={reducedBySystem ? 'Reduced motion' : paused ? 'Resume motion' : 'Pause motion'}><PauseIcon paused={paused && !reducedBySystem} /></button>
           <button className="scene-control icon-control" type="button" onClick={openManager} aria-label={demoMode ? 'Demo aquarium settings' : 'Service settings'} aria-haspopup="dialog" title={demoMode ? 'Demo settings' : 'Manage services'}><SettingsIcon /></button>
         </div>
         {zenMode && (
@@ -624,6 +799,13 @@ export function ReefHome() {
         onToggleZenMode={(enabled) => setZenDisplayMode(enabled, { manageFocus: false })}
         onCaptureSnapshot={capturePhoto}
         canCaptureSnapshot={sceneStatus === 'ready'}
+        audioEnabled={audioEnabled}
+        audioArmed={audioArmed}
+        audioVolume={audioVolume}
+        audioSupported={audioSupported}
+        audioSuspendedReason={reducedBySystem ? 'reduced-motion' : paused ? 'paused' : undefined}
+        onToggleAudio={toggleAudio}
+        onChangeAudioVolume={changeAudioVolume}
       />}
     </main>
   )

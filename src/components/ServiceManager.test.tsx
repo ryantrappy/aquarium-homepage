@@ -750,3 +750,65 @@ describe('ServiceManager Zen display mode & photo capture (AQ-180)', () => {
     expect(readyView.querySelector('.display-action-status')?.textContent).toContain('Could not capture')
   })
 })
+
+describe('ServiceManager ambient reef sound settings (AQ-181)', () => {
+  it('defaults unchecked at 50% volume and wires both toggle and volume slider callbacks', async () => {
+    const onToggleAudio = vi.fn<(enabled: boolean) => void>()
+    const onChangeAudioVolume = vi.fn<(volume: number) => void>()
+    const view = await renderManager(props({ onToggleAudio, onChangeAudioVolume }))
+
+    const checkbox = view.querySelector<HTMLInputElement>('.audio-setting-toggle input[type="checkbox"]')!
+    const slider = view.querySelector<HTMLInputElement>('.audio-volume-slider')!
+    const readout = view.querySelector<HTMLOutputElement>('.audio-volume-readout')!
+
+    expect(checkbox).not.toBeNull()
+    expect(checkbox.checked).toBe(false)
+    expect(checkbox.disabled).toBe(false)
+    expect(slider.min).toBe('0')
+    expect(slider.max).toBe('100')
+    expect(slider.value).toBe('50')
+    expect(slider.style.getPropertyValue('--control-value')).toBe('50')
+    expect(readout.textContent).toBe('50%')
+    expect(view.querySelector(`label[for="${slider.id}"]`)?.textContent).toBe('Volume')
+
+    await act(async () => { checkbox.click() })
+    expect(onToggleAudio).toHaveBeenCalledExactlyOnceWith(true)
+
+    await act(async () => { changeTextInput(slider, '75') })
+    expect(onChangeAudioVolume).toHaveBeenCalledWith(0.75)
+  })
+
+  it('communicates paused, reduced-motion, armed, and unsupported audio states clearly', async () => {
+    const view = await renderManager(props({
+      audioEnabled: true,
+      audioVolume: 0.65,
+      audioSuspendedReason: 'paused',
+    }))
+    expect(view.querySelector<HTMLInputElement>('.audio-setting-toggle input[type="checkbox"]')?.checked).toBe(true)
+    expect(view.querySelector('.audio-settings p')?.textContent).toContain('Faded to silence while tank motion is paused')
+
+    await unmountManager()
+    const reducedView = await renderManager(props({
+      audioEnabled: true,
+      audioVolume: 0.65,
+      audioSuspendedReason: 'reduced-motion',
+    }))
+    expect(reducedView.querySelector('.audio-settings p')?.textContent).toContain('system reduced motion is enabled')
+
+    await unmountManager()
+    const armedView = await renderManager(props({
+      audioEnabled: false,
+      audioArmed: true,
+      audioVolume: 0.65,
+    }))
+    expect(armedView.querySelector('.audio-settings p')?.textContent).toContain('Saved on — click anywhere or toggle above')
+
+    await unmountManager()
+    const unsupportedView = await renderManager(props({
+      audioSupported: false,
+    }))
+    expect(unsupportedView.querySelector<HTMLInputElement>('.audio-setting-toggle input[type="checkbox"]')?.disabled).toBe(true)
+    expect(unsupportedView.querySelector<HTMLInputElement>('.audio-volume-slider')?.disabled).toBe(true)
+    expect(unsupportedView.querySelector('.audio-settings p')?.textContent).toContain('Web Audio is unavailable')
+  })
+})

@@ -789,6 +789,30 @@ describe('interactive fish feeding controls (AQ-154)', () => {
       stage.remove()
     }
   })
+
+  it('notifies onFishActivated synchronously when a visible fish is clicked while active, and skips when paused (AQ-181)', async () => {
+    const onFishActivated = vi.fn()
+    await act(async () => {
+      root.render(<AquariumScene services={services} paused={false} onFishActivated={onFishActivated} />)
+    })
+
+    mock.serviceAt.mockReturnValue('clown')
+    await act(async () => { pointerClick(anchor('clown')) })
+    expect(onFishActivated).toHaveBeenCalledExactlyOnceWith('clown')
+
+    // Covered / non-visible body point does not fire startle audio cue.
+    mock.serviceAt.mockReturnValue(undefined)
+    await act(async () => { pointerClick(anchor('clown')) })
+    expect(onFishActivated).toHaveBeenCalledTimes(1)
+
+    // While paused, clicking a fish does not fire startle audio cue.
+    await act(async () => {
+      root.render(<AquariumScene services={services} paused onFishActivated={onFishActivated} />)
+    })
+    mock.serviceAt.mockReturnValue('clown')
+    await act(async () => { pointerClick(anchor('clown')) })
+    expect(onFishActivated).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('low-priority Tridacna clam tap routing (AQ-173)', () => {
