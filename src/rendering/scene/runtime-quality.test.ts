@@ -144,10 +144,21 @@ describe('LOD animation delta accrual (AQ-76)', () => {
 
 describe('lazy-load queue (AQ-76 AC #2)', () => {
   it('blocks first paint on at most the first 3 configured species', () => {
-    expect(phase0SpeciesIds(['a', 'b', 'c', 'd', 'e'])).toEqual(['a', 'b', 'c'])
-    expect(phase0SpeciesIds(['a', 'b'])).toEqual(['a', 'b'])
-    expect(phase0SpeciesIds([])).toEqual([])
+    const ids = ['ocellaris-clownfish', 'yellow-tang', 'blue-tang', 'royal-gramma']
+    expect(phase0SpeciesIds(ids, true, 'standard')).toEqual(ids.slice(0, 3))
+    expect(phase0SpeciesIds([ids[0], ...ids], true, 'standard')).toEqual(ids.slice(0, 3))
+    expect(phase0SpeciesIds(ids.slice(0, 2), true, 'standard')).toEqual(ids.slice(0, 2))
+    expect(phase0SpeciesIds([], false, 'standard')).toEqual([])
     expect(LAZY_PHASE0_MAX_SPECIES).toBe(3)
+  })
+
+  it('defers the large WebGL blue tang without promoting lower-priority services', () => {
+    const ids = ['ocellaris-clownfish', 'yellow-tang', 'blue-tang', 'banggai-cardinalfish']
+    expect(phase0SpeciesIds(ids, false, 'standard')).toEqual(ids.slice(0, 2))
+    expect(phase0SpeciesIds(ids, false, 'medium')).toEqual(ids.slice(0, 2))
+    expect(phase0SpeciesIds(ids, false, 'max')).toEqual(ids.slice(0, 3))
+    expect(phase0SpeciesIds([ids[0], 'unknown', ids[1]], true, 'max')).toEqual([ids[0]])
+    expect(phase0SpeciesIds(['unknown'], false, 'standard')).toEqual([])
   })
 
   it('orders background loads in configured-service order, focused first', () => {

@@ -4,7 +4,7 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-188, AQ-187, AQ-186, AQ-185, AQ-184, AQ-183, AQ-167, AQ-166, AQ-165, AQ-164, AQ-163, AQ-161, AQ-159, AQ-157, AQ-17.2, AQ-17, AQ-16, AQ-154, AQ-155, AQ-70.9, AQ-70.10, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-190, AQ-188, AQ-187, AQ-186, AQ-185, AQ-184, AQ-183, AQ-167, AQ-166, AQ-165, AQ-164, AQ-163, AQ-161, AQ-159, AQ-157, AQ-17.2, AQ-17, AQ-16, AQ-154, AQ-155, AQ-70.9, AQ-70.10, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
 Updated: 2026-12-27
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
@@ -17,6 +17,12 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## First paint and the model registry — 2026-12-27
+
+AQ-190 shares the runtime fish URLs in `src/rendering/scene/fish-models.ts` with the animation verifier and build-time size check. The first three distinct species load in order while they fit. Standard and Medium WebGL now start the public demo with 2,216,540 bytes of fish instead of 3,849,956. Under a delayed request, the blue tang keeps its preview and link until its single download completes. See [the measured budget](docs/photorealism-budgets.md#2-download-budgets).
+
+Root verified the delayed GLB at 402×874 and 1440×900 and checked the Max and WebGPU controls. All 1,702 tests, 23 animation checks, typecheck and production build passed. PRs 140 and 142 merged. The original clownfish and sailfin are active on both renderers. AQ-193, AQ-199 and AQ-209 are under separate review. Keep model authoring with Gemini and deployment with the owner.
 
 ## Coral preview and model ownership — 2026-12-27
 
