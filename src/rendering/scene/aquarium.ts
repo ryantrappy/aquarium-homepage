@@ -114,7 +114,8 @@ import {
   isNarrowPortraitStage,
 } from '../../lib/viewport-orientation'
 import { ENVIRONMENT_MAP_INTENSITY, applyEnvironmentMapIntensity, createAquariumEnvironmentMap } from './environment-map'
-import { anchorApproachClearanceM, meshQueryForSpecies, movementSafety, createSwimmingFish, seedForId, startleFish, stepSwimmingSchool, type SwimmingFish, type WaterHabitat } from './motion'
+import { anchorApproachClearanceM, meshQueryForSpecies, movementSafety, createSwimmingFish, seedForId, startleFish, stepSwimmingSchool, triggerGlassTapStartle, type SwimmingFish, type WaterHabitat } from './motion'
+import { createPointerPresenceTracker } from './pointer-reactions'
 import { measureRockPerches, createReefMeshNavigation, createRockFallbackObstacles, createMountedCoralFallbackObstacles, createSurfaceCoralObstacles, MESH_NAVIGATION_COLLISION_RADIUS_M, type ReefMeshIslandInput } from './reef-mesh-navigation'
 import { applyFishTurningRigOverlay, bindFishTurningRig, stepFishTurnKinematics, evaluateSpriteTurnScaleX, type FishTurningRig } from './fish-turning'
 import { SPRITE_PLANE_WIDTH, fishBodyRadiusM, fishClearanceRadius, fishModelScale, fishRenderLength, fishSpriteScale } from './fish-scale'
@@ -219,6 +220,9 @@ export interface AquariumController {
   getActiveFoodCount?(): number
   getCleaningStationSnapshot?(): CleaningStationSnapshot
   triggerCleaningVisit?(clientServiceId?: string): boolean
+  setPointerReactionsEnabled?(enabled: boolean): void
+  setPointerPresence?(point: { clientX: number; clientY: number } | null): void
+  tapGlass?(options: { clientX: number; clientY: number }): boolean
 }
 declare global {
   interface Window {
@@ -801,6 +805,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const feedingVisuals = createFeedingVisuals()
   const feedDropPlane = new THREE.Plane()
   const feedDropHit = new THREE.Vector3()
+  const pointerGlassPlane = new THREE.Plane()
+  const pointerGlassHit = new THREE.Vector3()
+  const pointerPresence = createPointerPresenceTracker()
+  let pointerReactionsEnabled = true
   scene.add(feedingVisuals.group)
   const cleaningCallbacks: CleaningStationCallbacks = {
     canSwim(actorId, end) {
@@ -2623,7 +2631,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const controlledByCleaning = cleaningEligible && !controlledByPredation && !controlledByFeeding && !focusStoppedFlags[index] && item.motion.startleSeconds <= 0 && cleaningStation.isParticipating(item.service.id)
         return paused || document.hidden || (!lookDevConfig && reducedMotion) || focusStoppedFlags[index]! || controlledByPredation || controlledByFeeding || controlledByCleaning
       })
-      stepSwimmingSchool(swimmers.map(item => item.motion), habitat, SIMULATION_STEP_SECONDS, stoppedFlags, { reducedMotion })
+      const reactionsActive = pointerReactionsEnabled && !paused && !document.hidden && !reducedMotion && !lookDevConfig && loaded && !spawnUnavailable && zoomPointers.size === 0 && !zoomDragged
+      const pointerCuriosity = pointerPresence.step(SIMULATION_STEP_SECONDS, reactionsActive)
+      stepSwimmingSchool(swimmers.map(item => item.motion), habitat, SIMULATION_STEP_SECONDS, stoppedFlags, { paused, reducedMotion, pointerCuriosity })
       const tankWidthM = Math.max(1, habitat.bounds.max.x - habitat.bounds.min.x)
       const feedingStep = feedingActive
         ? feeding.step(
@@ -3097,6 +3107,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       return
     }
     if (!canRunFishSceneLoop(paused, document.hidden, spawnUnavailable)) {
+      pointerPresence.clear()
       renderer.setAnimationLoop(null)
       // Sampling stops with the loop; report the suspension so the HUD
       // badge shows Paused / Suspended instead of a frozen FPS value.
@@ -3255,6 +3266,31 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     inspectPowerhead(hit)
     if (hit) event.preventDefault() // A tap on the pump is not a feeding gesture.
   }, { signal: abort.signal })
+  function projectClientToFrontGlassWorld(clientX: number, clientY: number) {
+    if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return null
+    const ndc = zoomNdc(clientX, clientY)
+    ray.setFromCamera(ndcSample.set(ndc.x, ndc.y), camera)
+    const minZ = habitat.bounds.min.z + 0.35
+    const maxZ = habitat.bounds.max.z - 0.12
+    if (minZ > maxZ) return null
+    const targetZ = Math.min(
+      maxZ,
+      Math.max(minZ, isOverviewZoomState(cameraZoomCurrent) ? Math.min(maxZ, 1.85) : cameraZoomCurrent.targetZ + 1.45),
+    )
+    pointerGlassPlane.setComponents(0, 0, 1, -targetZ)
+    if (!ray.ray.intersectPlane(pointerGlassPlane, pointerGlassHit)) return null
+    const depthMaxAbsX = habitat.maxAbsXAtDepth ? habitat.maxAbsXAtDepth(targetZ) : Math.max(Math.abs(habitat.bounds.min.x), Math.abs(habitat.bounds.max.x))
+    const minX = Math.max(habitat.bounds.min.x + 0.15, -depthMaxAbsX + 0.15)
+    const maxX = Math.min(habitat.bounds.max.x - 0.15, depthMaxAbsX - 0.15)
+    const minY = habitat.bounds.min.y + 0.15
+    const maxY = habitat.bounds.max.y - 0.15
+    if (minX > maxX || minY > maxY) return null
+    return {
+      x: Math.min(maxX, Math.max(minX, pointerGlassHit.x)),
+      y: Math.min(maxY, Math.max(minY, pointerGlassHit.y)),
+      z: targetZ,
+    }
+  }
   zoomHost.addEventListener('wheel', event => {
     event.preventDefault()
     const ndc = zoomNdc(event.clientX, event.clientY)
@@ -3262,6 +3298,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     setCameraZoomDesired(zoomToCursor(cameraZoomDesired, camera.aspect, camera.fov, ndc.x, ndc.y, nextDistance))
   }, { passive: false, signal: abort.signal })
   zoomHost.addEventListener('pointerdown', event => {
+    pointerPresence.setTarget(null)
     if (event.target instanceof Element && event.target.closest('a')) return
     if (zoomPointers.size === 0) { zoomDragged = false; zoomDragDistancePx = 0 }
     zoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -3940,8 +3977,37 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     triggerCleaningVisit(clientServiceId?: string) {
       return triggerCleaningVisit(clientServiceId)
     },
+    setPointerReactionsEnabled(enabled) {
+      pointerReactionsEnabled = enabled
+      if (!enabled) pointerPresence.clear()
+    },
+    setPointerPresence(point) {
+      if (!point || !pointerReactionsEnabled || disposed || failed || paused || document.hidden || Boolean(reducedMotionQuery?.matches) || !loaded || spawnUnavailable || lookDevConfig || zoomPointers.size > 0 || zoomDragged) {
+        pointerPresence.setTarget(null)
+        return
+      }
+      pointerPresence.setTarget(projectClientToFrontGlassWorld(point.clientX, point.clientY))
+    },
+    tapGlass(options) {
+      if (!pointerReactionsEnabled || disposed || failed || paused || document.hidden || Boolean(reducedMotionQuery?.matches) || !loaded || spawnUnavailable || lookDevConfig || zoomDragged) {
+        return false
+      }
+      const worldPoint = projectClientToFrontGlassWorld(options.clientX, options.clientY)
+      if (!worldPoint) return false
+      pointerPresence.clear()
+      const eligibleSwimmers = [...fish, ...schoolmates]
+        .filter(item =>
+          !predation.isEaten(item.service.id)
+          && !predation.isHunting(item.service.id)
+          && !predation.isPreyBeingCaptured(item.service.id)
+          && !(document.activeElement === item.anchor && !item.releasedFocus),
+        )
+        .map(item => item.motion)
+      triggerGlassTapStartle(eligibleSwimmers, habitat, worldPoint)
+      return true
+    },
     dispose() {
-      if (disposed) return; disposed = true; abort.abort(); observer.disconnect(); hudObserver?.disconnect(); if (hudRepositionFrame && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(hudRepositionFrame); hudRepositionFrame = 0 }; renderer.setAnimationLoop(null); lazyQueue = []
+      if (disposed) return; disposed = true; pointerPresence.clear(); abort.abort(); observer.disconnect(); hudObserver?.disconnect(); if (hudRepositionFrame && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(hudRepositionFrame); hudRepositionFrame = 0 }; renderer.setAnimationLoop(null); lazyQueue = []
       clamMeshes.length = 0; clamWorldTarget = undefined; clamReaction.reset()
       rejectLookDevWaiters(new Error('Aquarium was disposed before look-dev capture readiness.'))
       rockDetailMap?.dispose()

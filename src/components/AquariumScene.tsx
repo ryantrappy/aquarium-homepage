@@ -1,11 +1,18 @@
-import { useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { hasServiceUrl, type ServiceConfig } from '../lib/services'
 import { getFishById } from '../lib/fish'
 import { isPredatorSpecies, type EatenServiceRecord } from '../lib/predation-settings'
+import { DEFAULT_POINTER_REACTIONS_ENABLED } from '../lib/pointer-reaction-settings'
 import { FishFigure } from './FishFigure'
 import type { ReefWebGPU } from '../rendering/scene/webgpu'
 import type { AquariumController, SceneStatus } from '../rendering/scene/aquarium'
 import { formatFrameRate, type FrameRateSample } from '../rendering/scene/frame-rate'
+import {
+  createGlassTapGestureDetector,
+  GLASS_TAP_MAX_DRAG_PX,
+  isPointInCuriousWaterZone,
+  UPPER_FEEDING_ZONE_MAX_Y_FRACTION,
+} from '../rendering/scene/pointer-reactions'
 import { clientPointToStage, isElementInRotatedStage } from '../lib/viewport-orientation'
 import { NetworkPump, type NetworkPumpState } from './NetworkPump'
 import { networkPumpDisplay } from '../lib/network-pump'
@@ -37,6 +44,30 @@ type AquariumSceneProps = {
   feedSignal?: number
   onFeedDropped?: () => void
   lightingMode?: LightingMode
+  pointerReactionsEnabled?: boolean
+}
+
+type GlassTapRipple = Readonly<{
+  id: number
+  localX: number
+  localY: number
+}>
+
+const INTERACTIVE_OR_HUD_SELECTOR = 'a, button, dialog, [role="dialog"], .fish-inspect-card, .aquarium-zoom-controls, .aquarium-controls, .demo-stocking-popover, .aquarium-toast-region, .network-pump, .disk-reservoir, .aquarium-thermometer'
+const GLASS_RIPPLE_LIFETIME_MS = 760
+const MAX_GLASS_RIPPLES = 3
+
+function isClientPointInsideEquipment(clientX: number, clientY: number): boolean {
+  if (typeof document === 'undefined' || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return false
+  const equipment = document.querySelectorAll<HTMLElement>('.network-pump, .disk-reservoir, .aquarium-thermometer')
+  for (const node of equipment) {
+    const rect = node.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) continue
+    if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+      return true
+    }
+  }
+  return false
 }
 
 function setNativeFishLink(anchor: HTMLAnchorElement, service: ServiceConfig) {
@@ -70,7 +101,9 @@ export function AquariumScene({
   feedSignal = 0,
   onFeedDropped,
   lightingMode = DEFAULT_LIGHTING_MODE,
+  pointerReactionsEnabled = DEFAULT_POINTER_REACTIONS_ENABLED,
 }: AquariumSceneProps) {
+  const sceneRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null)
   const fpsBadgeRef = useRef<HTMLDivElement>(null)
   const controller = useRef<AquariumController | undefined>(undefined)
@@ -82,16 +115,27 @@ export function AquariumScene({
   const [focusedServiceId, setFocusedServiceId] = useState<string | undefined>(undefined)
   const [toastRecord, setToastRecord] = useState<EatenServiceRecord | undefined>(undefined)
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [reducedMotion, setReducedMotion] = useState(false)
+  const [glassRipples, setGlassRipples] = useState<readonly GlassTapRipple[]>([])
   const seenEatenIdsRef = useRef<Set<string>>(new Set())
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const lastRestockSignalRef = useRef(restockSignal)
   const lastFeedSignalRef = useRef(feedSignal)
   const lastPointerRef = useRef<{ clientX: number; clientY: number } | undefined>(undefined)
+  const glassTapDetectorRef = useRef(createGlassTapGestureDetector())
+  const rippleIdRef = useRef(0)
+  const rippleTimersRef = useRef(new Set<ReturnType<typeof setTimeout>>())
+  const activePointersRef = useRef(new Map<number, { x: number; y: number }>())
+  const pointerDraggedRef = useRef(false)
+  const dragResetTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const reactionsAllowedRef = useRef(false)
   const onEatenChangeRef = useRef(onEatenServicesChange)
   onEatenChangeRef.current = onEatenServicesChange
   const onFeedDroppedRef = useRef(onFeedDropped)
   onFeedDroppedRef.current = onFeedDropped
   const eatenById = new Map(eatenServices.map(record => [record.serviceId, record]))
+  const reactionsAllowed = status === 'ready' && pointerReactionsEnabled && !paused && !reducedMotion && !dialogOpen
+  reactionsAllowedRef.current = reactionsAllowed
   // Debug FPS counter (AQ-83): the badge renders only after mount, so the
   // server HTML and the first client render agree (no badge) even when the
   // counter is enabled in localStorage. Rendering it on the first client
@@ -189,6 +233,7 @@ export function AquariumScene({
         }, () => current.current.focusFallbackRef?.current ?? null, undefined, onFrameRate, current.current.configurationReady, gpu)
         controller.current.setPredation?.(predationEnabled, records => onEatenChangeRef.current?.(records))
         controller.current.setLightingMode?.(current.current.lightingMode)
+        controller.current.setPointerReactionsEnabled?.(reactionsAllowedRef.current)
       } catch (error) {
         if (!gpu) throw error
         gpu.dispose()
@@ -240,13 +285,46 @@ export function AquariumScene({
       setToastRecord(undefined)
     }
   }, [eatenServices, toastRecord])
-  useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current) }, [])
+  useEffect(() => () => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
+    if (dragResetTimerRef.current) clearTimeout(dragResetTimerRef.current)
+    rippleTimersRef.current.forEach(clearTimeout)
+    rippleTimersRef.current.clear()
+  }, [])
   useEffect(() => {
-    const syncDialog = () => setDialogOpen(Boolean(document.querySelector('dialog[open]')))
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => setReducedMotion(Boolean(query.matches))
+    sync()
+    query.addEventListener?.('change', sync)
+    return () => query.removeEventListener?.('change', sync)
+  }, [])
+  useEffect(() => {
+    const syncDialog = () => setDialogOpen(Boolean(document.querySelector('dialog[open], [role="dialog"]')))
     syncDialog()
     const observer = new MutationObserver(syncDialog)
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] })
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'role'] })
     return () => observer.disconnect()
+  }, [])
+  useEffect(() => {
+    controller.current?.setPointerReactionsEnabled?.(reactionsAllowed)
+    if (!reactionsAllowed) {
+      controller.current?.setPointerPresence?.(null)
+      glassTapDetectorRef.current.clearAll()
+      rippleTimersRef.current.forEach(clearTimeout)
+      rippleTimersRef.current.clear()
+      setGlassRipples([])
+    }
+  }, [reactionsAllowed])
+  useEffect(() => {
+    function onWindowBlur() {
+      activePointersRef.current.clear()
+      pointerDraggedRef.current = false
+      glassTapDetectorRef.current.reset()
+      controller.current?.setPointerPresence?.(null)
+    }
+    window.addEventListener('blur', onWindowBlur)
+    return () => window.removeEventListener('blur', onWindowBlur)
   }, [])
   useEffect(() => { if (status !== 'ready') overlayRef.current?.querySelectorAll<HTMLAnchorElement>('a').forEach(anchor => { anchor.tabIndex = 0; anchor.removeAttribute('aria-hidden'); delete anchor.dataset.occluded }) }, [status])
 
@@ -315,6 +393,7 @@ export function AquariumScene({
     return selected
   }
   function activate(event: MouseEvent<HTMLAnchorElement>, service: ServiceConfig) {
+    glassTapDetectorRef.current.reset()
     const selected = nativeTarget(event, service)
     if (!selected) return
     // Preserve the native anchor's immediate new-tab navigation. Animation is
@@ -332,14 +411,33 @@ export function AquariumScene({
     const timer = setTimeout(() => { anchor.classList.remove('is-acknowledged'); acknowledgments.current.delete(timer) }, 1000)
     acknowledgments.current.add(timer)
   }
+  function spawnGlassRipple(localX: number, localY: number) {
+    const id = ++rippleIdRef.current
+    setGlassRipples(prev => [...prev.slice(-(MAX_GLASS_RIPPLES - 1)), { id, localX, localY }])
+    const timer = setTimeout(() => {
+      rippleTimersRef.current.delete(timer)
+      setGlassRipples(prev => prev.filter(item => item.id !== id))
+    }, GLASS_RIPPLE_LIFETIME_MS)
+    rippleTimersRef.current.add(timer)
+  }
   function onSceneClick(event: MouseEvent<HTMLElement>) {
-    if (status !== 'ready' || event.defaultPrevented) return
-    if (event.target instanceof Element && event.target.closest('a, button, dialog, .fish-inspect-card, .aquarium-zoom-controls, .aquarium-controls, .demo-stocking-popover, .aquarium-toast-region')) return
+    if (status !== 'ready' || event.defaultPrevented || event.button !== 0) return
+    if (event.target instanceof Element && event.target.closest(INTERACTIVE_OR_HUD_SELECTOR)) {
+      glassTapDetectorRef.current.reset()
+      return
+    }
+    if (pointerDraggedRef.current) {
+      pointerDraggedRef.current = false
+      glassTapDetectorRef.current.reset()
+      return
+    }
     if (focusedServiceId) {
+      glassTapDetectorRef.current.reset()
       resetPanoramaView()
       return
     }
     if (zoomed) {
+      glassTapDetectorRef.current.reset()
       // Allow tapping the WebGPU Tridacna clam while zoomed in without kicking back to overview;
       // clicking anywhere else while zoomed still resets to panorama.
       if (!paused && controller.current?.tapClamAt?.(event.clientX, event.clientY)) {
@@ -348,26 +446,113 @@ export function AquariumScene({
       resetPanoramaView()
       return
     }
+    if (paused) {
+      glassTapDetectorRef.current.reset()
+      return
+    }
+    const rect = event.currentTarget.getBoundingClientRect()
+    const point = clientPointToStage(rect, event.clientX, event.clientY, isElementInRotatedStage(event.currentTarget))
     // AQ-154: tapping the shimmering upper water-surface zone drops a pinch right at the tap.
-    if (!paused) {
-      const rect = event.currentTarget.getBoundingClientRect()
-      const point = clientPointToStage(rect, event.clientX, event.clientY, isElementInRotatedStage(event.currentTarget))
-      if (point.stageHeight > 0 && point.localY >= 0 && point.localY <= point.stageHeight * 0.2) {
-        if (controller.current?.feedFish?.({ clientX: event.clientX, clientY: event.clientY })) {
-          onFeedDroppedRef.current?.()
-          return
-        }
+    if (point.stageHeight > 0 && point.localY >= 0 && point.localY <= point.stageHeight * UPPER_FEEDING_ZONE_MAX_Y_FRACTION) {
+      glassTapDetectorRef.current.reset()
+      if (controller.current?.feedFish?.({ clientX: event.clientX, clientY: event.clientY })) {
+        onFeedDroppedRef.current?.()
       }
-      // AQ-173: lowest-priority direct tap on the WebGPU Tridacna clam triggers protective flinch.
-      controller.current?.tapClamAt?.(event.clientX, event.clientY)
+      return
+    }
+    // AQ-173: direct tap on the WebGPU Tridacna clam triggers protective flinch.
+    if (controller.current?.tapClamAt?.(event.clientX, event.clientY)) {
+      glassTapDetectorRef.current.reset()
+      return
+    }
+    // AQ-175 AC #2/#3: intentional double-tap on open mid/lower glass triggers a subtle
+    // refractive glass ripple and localized cover dart in nearby shy species.
+    const eligible = reactionsAllowed
+      && !isClientPointInsideEquipment(event.clientX, event.clientY)
+      && controller.current?.serviceAt(event.clientX, event.clientY) === undefined
+    const isDoubleTap = glassTapDetectorRef.current.recordTap({
+      localX: point.localX,
+      localY: point.localY,
+      stageWidth: point.stageWidth,
+      stageHeight: point.stageHeight,
+      timeMs: Date.now(),
+      eligible,
+    })
+    if (isDoubleTap && controller.current?.tapGlass?.({ clientX: event.clientX, clientY: event.clientY })) {
+      spawnGlassRipple(point.localX, point.localY)
     }
   }
-  function onScenePointerMove(event: MouseEvent<HTMLElement>) {
+  function onScenePointerDown(event: ReactPointerEvent<HTMLElement>) {
+    if (dragResetTimerRef.current) {
+      clearTimeout(dragResetTimerRef.current)
+      dragResetTimerRef.current = undefined
+    }
+    if (activePointersRef.current.size === 0) pointerDraggedRef.current = false
+    activePointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (activePointersRef.current.size > 1) {
+      pointerDraggedRef.current = true
+      glassTapDetectorRef.current.reset()
+    }
+    controller.current?.setPointerPresence?.(null)
+  }
+  function onScenePointerMove(event: ReactPointerEvent<HTMLElement>) {
     lastPointerRef.current = { clientX: event.clientX, clientY: event.clientY }
+    const start = activePointersRef.current.get(event.pointerId)
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > GLASS_TAP_MAX_DRAG_PX) {
+      pointerDraggedRef.current = true
+      glassTapDetectorRef.current.reset()
+    }
+    if (
+      !reactionsAllowed
+      || event.pointerType === 'touch'
+      || event.buttons !== 0
+      || activePointersRef.current.size > 0
+      || (event.target instanceof Element && event.target.closest(INTERACTIVE_OR_HUD_SELECTOR))
+      || isClientPointInsideEquipment(event.clientX, event.clientY)
+    ) {
+      controller.current?.setPointerPresence?.(null)
+      return
+    }
+    const rect = event.currentTarget.getBoundingClientRect()
+    const point = clientPointToStage(rect, event.clientX, event.clientY, isElementInRotatedStage(event.currentTarget))
+    if (isPointInCuriousWaterZone(point)) {
+      controller.current?.setPointerPresence?.({ clientX: event.clientX, clientY: event.clientY })
+    } else {
+      controller.current?.setPointerPresence?.(null)
+    }
+  }
+  function onScenePointerUp(event: ReactPointerEvent<HTMLElement>) {
+    activePointersRef.current.delete(event.pointerId)
+    if (activePointersRef.current.size === 0 && pointerDraggedRef.current) {
+      if (dragResetTimerRef.current) clearTimeout(dragResetTimerRef.current)
+      dragResetTimerRef.current = setTimeout(() => {
+        pointerDraggedRef.current = false
+        dragResetTimerRef.current = undefined
+      }, 350)
+    }
+  }
+  function onScenePointerCancel(event: ReactPointerEvent<HTMLElement>) {
+    activePointersRef.current.delete(event.pointerId)
+    pointerDraggedRef.current = true
+    glassTapDetectorRef.current.reset()
+    controller.current?.setPointerPresence?.(null)
   }
   function onScenePointerLeave() {
     lastPointerRef.current = undefined
+    glassTapDetectorRef.current.reset()
+    controller.current?.setPointerPresence?.(null)
   }
+  useEffect(() => {
+    const node = sceneRef.current
+    if (!node) return
+    const handleNativePointerLeave = () => {
+      lastPointerRef.current = undefined
+      glassTapDetectorRef.current.reset()
+      controller.current?.setPointerPresence?.(null)
+    }
+    node.addEventListener('pointerleave', handleNativePointerLeave)
+    return () => { node.removeEventListener('pointerleave', handleNativePointerLeave) }
+  }, [])
   const focusedService = focusedServiceId ? services.find(candidate => candidate.id === focusedServiceId) : undefined
   const focusedSpecies = focusedService ? getFishById(focusedService.fishId) : undefined
   const focusedEatenRecord = focusedService ? eatenById.get(focusedService.id) : undefined
@@ -375,8 +560,23 @@ export function AquariumScene({
     ? eatenServices.filter(record => record.predatorServiceId === focusedService.id)
     : []
   return (
-    <section className={`aquarium-scene aquarium-three ${status === 'ready' ? 'is-rendered' : 'is-fallback'}${paused ? ' is-paused' : ''}${mounted && showUnlinkedLabels ? ' show-unlinked-labels' : ''}`} aria-label="Aquarium with clickable service fish" onClick={onSceneClick} onPointerMove={onScenePointerMove} onPointerLeave={onScenePointerLeave}>
+    <section ref={sceneRef} className={`aquarium-scene aquarium-three ${status === 'ready' ? 'is-rendered' : 'is-fallback'}${paused ? ' is-paused' : ''}${mounted && showUnlinkedLabels ? ' show-unlinked-labels' : ''}`} aria-label="Aquarium with clickable service fish" onClick={onSceneClick} onPointerDown={onScenePointerDown} onPointerMove={onScenePointerMove} onPointerUp={onScenePointerUp} onPointerCancel={onScenePointerCancel} onPointerLeave={onScenePointerLeave}>
       <canvas key={useFallback ? 'fallback' : 'primary'} ref={canvasRef} className="aquarium-canvas" aria-hidden="true" />
+      {glassRipples.length > 0 && (
+        <div className="glass-tap-layer" aria-hidden="true">
+          {glassRipples.map(ripple => (
+            <span
+              key={ripple.id}
+              className="glass-tap-ripple"
+              style={{ transform: `translate3d(${ripple.localX}px, ${ripple.localY}px, 0)` }}
+            >
+              <span className="glass-tap-ring glass-tap-ring--outer" />
+              <span className="glass-tap-ring glass-tap-ring--inner" />
+              <span className="glass-tap-core" />
+            </span>
+          ))}
+        </div>
+      )}
       <div ref={overlayRef} className="aquarium-link-layer">
         {services.map(service => {
           const species = getFishById(service.fishId)

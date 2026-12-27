@@ -44,6 +44,8 @@ type ServiceManagerProps = {
   onToggleFpsCounter: (enabled: boolean) => void
   showUnlinkedLabels?: boolean
   onToggleShowUnlinkedLabels?: (enabled: boolean) => void
+  pointerReactionsEnabled?: boolean
+  onTogglePointerReactions?: (enabled: boolean) => void
   predationEnabled?: boolean
   onTogglePredation?: (enabled: boolean) => void
   eatenServices?: readonly EatenServiceRecord[]
@@ -100,6 +102,8 @@ export function ServiceManager({
   onToggleFpsCounter,
   showUnlinkedLabels = false,
   onToggleShowUnlinkedLabels,
+  pointerReactionsEnabled = true,
+  onTogglePointerReactions,
   predationEnabled = false,
   onTogglePredation,
   eatenServices = [],
@@ -511,6 +515,20 @@ export function ServiceManager({
             <span>Always show labels for unlinked fish</span>
           </label>
           <p>Display-only fish without a service URL reveal their label on hover, keyboard focus, or click. Turn this on to keep them visible at rest; saved on this device.</p>
+        </section>
+        <section className="interaction-settings" aria-labelledby="interaction-settings-title">
+          <h3 id="interaction-settings-title">Tank interaction</h3>
+          <label className="interaction-setting" htmlFor="pointer-reactions-enabled-checkbox">
+            <input
+              id="pointer-reactions-enabled-checkbox"
+              type="checkbox"
+              checked={pointerReactionsEnabled}
+              aria-describedby="pointer-reactions-hint"
+              onChange={(event) => onTogglePointerReactions?.(event.target.checked)}
+            />
+            <span>Pointer &amp; glass reactions</span>
+          </label>
+          <p id="pointer-reactions-hint">Inquisitive mid-water fish gently notice a calm resting pointer, and double-tapping open mid or lower glass sends nearby shy reef fish darting toward cover. Suspended during Pause, reduced motion, and open dialogs; saved on this device.</p>
         </section>
         <section className="predation-settings" aria-labelledby="predation-settings-title">
           <h3 id="predation-settings-title">Predation</h3>
