@@ -8,12 +8,13 @@ type ServicesDialogProps = {
   services: ServiceConfig[]
   eatenServices?: readonly EatenServiceRecord[]
   onRestockEatenFish?: () => void
+  onFollowService?: (serviceId: string) => void
   onClose: () => void
   onManage: () => void
   demoMode?: boolean
 }
 
-export function ServicesDialog({ services, eatenServices = [], onRestockEatenFish, onClose, onManage, demoMode = false }: ServicesDialogProps) {
+export function ServicesDialog({ services, eatenServices = [], onRestockEatenFish, onFollowService, onClose, onManage, demoMode = false }: ServicesDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -31,7 +32,7 @@ export function ServicesDialog({ services, eatenServices = [], onRestockEatenFis
           <button className="icon-button close-button" type="button" onClick={onClose} aria-label="Close services"><CloseIcon /></button>
         </div>
       </header>
-      <ServiceDock services={services} eatenServices={eatenServices} onRestockEatenFish={onRestockEatenFish} />
+      <ServiceDock services={services} eatenServices={eatenServices} onRestockEatenFish={onRestockEatenFish} onFollowService={onFollowService} />
     </dialog>
   )
 }

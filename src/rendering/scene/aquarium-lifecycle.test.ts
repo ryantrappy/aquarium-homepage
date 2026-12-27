@@ -13,7 +13,7 @@ import { fishRenderLength } from './fish-scale'
 import { refreshFishLink } from './fish-inhabitants'
 import { createAquarium, type AquariumController, type SceneStatus } from './aquarium'
 import type { ReefWebGPU } from './webgpu'
-import { DEFAULT_CAMERA_DISTANCE_M, OVERVIEW_CAMERA_FOV_DEGREES, zoomStateForFocalArea } from './camera-zoom'
+import { DEFAULT_CAMERA_DISTANCE_M, FOCAL_TARGET_BOUNDS, MIN_CAMERA_POSITION_Z_M, OVERVIEW_CAMERA_FOV_DEGREES, zoomStateForFocalArea } from './camera-zoom'
 import { ENVIRONMENT_MAP_INTENSITY } from './environment-map'
 import { CENTER_ARCH_MOUNTS } from './reef-arch'
 import { NSA_ROCK_URLS } from './reef-nsa'
@@ -1947,6 +1947,100 @@ describe('camera zoom (AQ-62)', () => {
     section.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, clientX: 900, clientY: 400, bubbles: true }))
     expect(controller.isZoomed()).toBe(false)
   })
+
+  it('tracks a swimming fish live with clamped follow-cam, reports live behavior activity, and releases cleanly on pan/zoom-out/stop/remove (AQ-178)', async () => {
+    const initial = [
+      service('scout', 'blue-tang'),
+      service('clown', 'ocellaris-clownfish'),
+    ]
+    await start(initial)
+    const events: Array<{ followingServiceId?: string; focusedServiceId?: string; zoomed: boolean; reason: string }> = []
+    controller.setCameraFollowListener?.(event => events.push(event))
+
+    expect(controller.followServiceFish?.('missing')).toBe(false)
+    expect(controller.followServiceFish?.('scout')).toBe(true)
+    expect(controller.getFollowingServiceId?.()).toBe('scout')
+    expect(controller.getFocusedServiceId?.()).toBe('scout')
+    expect(events.at(-1)).toMatchObject({ followingServiceId: 'scout', zoomed: true, reason: 'follow' })
+
+    const liveScout = state.created.find(item => item.id === 'scout')!
+    liveScout.position = { x: -1.4, y: 0.3, z: -0.6 }
+    settle()
+    const firstZoom = controller.getCameraZoom()
+    expect(firstZoom.targetX).toBeCloseTo(liveScout.position.x, 1)
+    expect(firstZoom.targetZ + firstZoom.distance).toBeGreaterThanOrEqual(MIN_CAMERA_POSITION_Z_M)
+
+    // Move the fish smoothly to the opposite flank near the rear wall and verify follow-cam tracks & clamps safely.
+    liveScout.position = { x: 4.5, y: 2.2, z: -3.5 }
+    settle()
+    const trackedZoom = controller.getCameraZoom()
+    expect(trackedZoom.targetX).toBeGreaterThan(firstZoom.targetX)
+    expect(trackedZoom.targetX).toBeLessThanOrEqual(FOCAL_TARGET_BOUNDS.x.max)
+    expect(trackedZoom.targetY).toBeLessThanOrEqual(FOCAL_TARGET_BOUNDS.y.max)
+    expect(trackedZoom.targetZ).toBeGreaterThanOrEqual(FOCAL_TARGET_BOUNDS.z.min)
+    expect(trackedZoom.targetZ + trackedZoom.distance).toBeGreaterThanOrEqual(MIN_CAMERA_POSITION_Z_M)
+
+    // Inspection info exposes live human-readable activity for both species.
+    const scoutInfo = controller.getFishInspectionInfo?.('scout')
+    const clownInfo = controller.getFishInspectionInfo?.('clown')
+    expect(scoutInfo).toMatchObject({ serviceId: 'scout', speciesId: 'blue-tang', following: true, presentInTank: true, eaten: false })
+    expect(clownInfo).toMatchObject({ serviceId: 'clown', speciesId: 'ocellaris-clownfish', activity: 'Hosting', following: false, presentInTank: true, eaten: false })
+
+    // Manual pan/drag cleanly releases follow-tracking without snapping back to the fish.
+    const beforePanX = controller.getCameraZoom().targetX
+    host.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, clientX: 700, clientY: 400, bubbles: true }))
+    host.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 820, clientY: 400, bubbles: true }))
+    host.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, clientX: 820, clientY: 400, bubbles: true }))
+    expect(controller.getFollowingServiceId?.()).toBeUndefined()
+    expect(events.at(-1)).toMatchObject({ followingServiceId: undefined, zoomed: true, reason: 'pan' })
+    settle()
+    expect(controller.getCameraZoom().targetX).toBeLessThan(beforePanX)
+
+    // Re-lock follow, then wheel zoom-out to overview releases follow cleanly and restores overview.
+    expect(controller.followServiceFish?.('scout')).toBe(true)
+    const wheelOut = new MouseEvent('wheel', { clientX: 720, clientY: 450, bubbles: true, cancelable: true }) as WheelEvent
+    Object.defineProperty(wheelOut, 'deltaY', { value: 1200 })
+    host.dispatchEvent(wheelOut)
+    expect(controller.getFollowingServiceId?.()).toBeUndefined()
+    expect(controller.isZoomed()).toBe(false)
+    expect(events.at(-1)).toMatchObject({ followingServiceId: undefined, zoomed: false, reason: 'zoom-out' })
+
+    // stopFollowingFish releases follow while staying zoomed; removing the service also releases follow.
+    expect(controller.followServiceFish?.('clown')).toBe(true)
+    controller.stopFollowingFish?.()
+    expect(controller.getFollowingServiceId?.()).toBeUndefined()
+    expect(controller.isZoomed()).toBe(true)
+    expect(events.at(-1)).toMatchObject({ followingServiceId: undefined, reason: 'stop' })
+
+    expect(controller.followServiceFish?.('clown')).toBe(true)
+    update([initial[0]!])
+    expect(controller.getFollowingServiceId?.()).toBeUndefined()
+    expect(events.at(-1)).toMatchObject({ followingServiceId: undefined, reason: 'fish-removed' })
+
+    // resetZoom clears focus & follow cleanly.
+    expect(controller.followServiceFish?.('scout')).toBe(true)
+    expect(controller.resetZoom()).toBe(false)
+    expect(controller.getFollowingServiceId?.()).toBeUndefined()
+    expect(controller.getFocusedServiceId?.()).toBeUndefined()
+    expect(events.at(-1)).toMatchObject({ followingServiceId: undefined, focusedServiceId: undefined, zoomed: false, reason: 'reset' })
+  }, 20000)
+
+  it('releases follow-cam cleanly when dragging in rotated 402x874 mobile portrait mode (AQ-178 AC #4)', async () => {
+    await start([service('scout', 'blue-tang')])
+    host.dataset.stageRotated = 'true'
+    try {
+      expect(controller.followServiceFish?.('scout')).toBe(true)
+      const events: string[] = []
+      controller.setCameraFollowListener?.(event => events.push(event.reason))
+      host.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 2, clientX: 200, clientY: 400, bubbles: true }))
+      host.dispatchEvent(new PointerEvent('pointermove', { pointerId: 2, clientX: 200, clientY: 520, bubbles: true }))
+      host.dispatchEvent(new PointerEvent('pointerup', { pointerId: 2, clientX: 200, clientY: 520, bubbles: true }))
+      expect(controller.getFollowingServiceId?.()).toBeUndefined()
+      expect(events).toContain('pan')
+    } finally {
+      delete host.dataset.stageRotated
+    }
+  }, 15000)
 
   it.each(['max', 'medium'])('does not resize the pinned %s renderer on every slow frame', async quality => {
     window.history.replaceState({}, '', '/?reefQuality=' + quality)

@@ -137,9 +137,11 @@ import {
   DEFAULT_CAMERA_DISTANCE_M,
   DEFAULT_CAMERA_TARGET,
   DEFAULT_CAMERA_ZOOM_STATE,
+  MAX_CAMERA_DISTANCE_M,
   OVERVIEW_CAMERA_FOV_DEGREES,
   clampCameraZoomState,
   dampCameraZoomState,
+  followFishCameraState,
   isOverviewZoomState,
   overviewHalfWidthAtDepth,
   panCameraZoomState,
@@ -150,6 +152,19 @@ import {
   type CameraZoomState,
   type FocalAreaId,
 } from './camera-zoom'
+import {
+  resolveFishBehaviorActivity,
+  type CameraFollowChangeEvent,
+  type CameraFollowChangeReason,
+  type FishBehaviorActivity,
+  type FishInspectionInfo,
+} from './fish-inspection'
+export type {
+  CameraFollowChangeEvent,
+  CameraFollowChangeReason,
+  FishBehaviorActivity,
+  FishInspectionInfo,
+} from './fish-inspection'
 import {
   LOOKDEV_PRESETS,
   lookDevCameraState,
@@ -212,8 +227,13 @@ export interface AquariumController {
   resetZoom(): boolean
   isZoomed(): boolean
   getCameraZoom(): CameraZoomState
-  focusServiceFish?(id: string): boolean
+  focusServiceFish?(id: string, options?: { follow?: boolean }): boolean
+  followServiceFish?(id: string): boolean
+  stopFollowingFish?(): void
   getFocusedServiceId?(): string | undefined
+  getFollowingServiceId?(): string | undefined
+  getFishInspectionInfo?(id: string): FishInspectionInfo | undefined
+  setCameraFollowListener?(listener: ((event: CameraFollowChangeEvent) => void) | undefined): void
   setPredation?(enabled: boolean, onEatenChange?: (records: readonly EatenServiceRecord[]) => void): void
   restockEatenFish?(): void
   feedFish?(options?: { clientX?: number; clientY?: number }): boolean
@@ -363,6 +383,17 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   let cameraZoomCurrent: CameraZoomState = { ...DEFAULT_CAMERA_ZOOM_STATE }
   let cameraZoomDesired: CameraZoomState = { ...DEFAULT_CAMERA_ZOOM_STATE }
   let focusedServiceId: string | undefined
+  let followingServiceId: string | undefined
+  let cameraFollowListener: ((event: CameraFollowChangeEvent) => void) | undefined
+  function emitCameraFollowChange(reason: CameraFollowChangeReason) {
+    if (disposed) return
+    cameraFollowListener?.({
+      followingServiceId,
+      focusedServiceId,
+      zoomed: !isOverviewZoomState(cameraZoomDesired),
+      reason,
+    })
+  }
   function applyCameraZoom() {
     camera.position.set(cameraZoomCurrent.targetX, cameraZoomCurrent.targetY, cameraZoomCurrent.targetZ + cameraZoomCurrent.distance)
     camera.lookAt(cameraZoomCurrent.targetX, cameraZoomCurrent.targetY, cameraZoomCurrent.targetZ)
@@ -1003,8 +1034,15 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         prey.root.scale.set(1, 1, 1)
         if (prey.anchor) applyFishLinkVisibility(prey.anchor, false, focusFallback())
       }
+      const wasTrackingEaten = focusedServiceId === record.serviceId || followingServiceId === record.serviceId
       if (focusedServiceId === record.serviceId) {
         focusedServiceId = undefined
+      }
+      if (followingServiceId === record.serviceId) {
+        followingServiceId = undefined
+      }
+      if (wasTrackingEaten) {
+        emitCameraFollowChange('fish-eaten')
       }
     },
     onEatenChange(records) {
@@ -1196,6 +1234,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   function applyLookDevCamera() {
     if (!lookDevConfig) return
     focusedServiceId = undefined
+    followingServiceId = undefined
     cameraZoomDesired = lookDevCameraTarget()
     cameraZoomCurrent = { ...cameraZoomDesired }
     applyCameraZoom()
@@ -2302,6 +2341,11 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     reconcileSchoolmates(nextServices, occupied, meshSpawnCheck, spawns)
     cleaningStation.reconcileServices(new Set(nextServices.map(service => service.id)))
     refreshCleaningStationAnchors()
+    const missingFocused = focusedServiceId !== undefined && !fish.some(item => item.service.id === focusedServiceId)
+    const missingFollowing = followingServiceId !== undefined && !fish.some(item => item.service.id === followingServiceId)
+    if (missingFocused) focusedServiceId = undefined
+    if (missingFollowing) followingServiceId = undefined
+    if (missingFocused || missingFollowing) emitCameraFollowChange('fish-removed')
     spawnUnavailable = false; rebuildHitMeshes(); render(0, true)
     return true
   }
@@ -2467,22 +2511,6 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const habitatStopped = paused || document.hidden
     const reducedMotion = Boolean(reducedMotionQuery?.matches)
     if (lookDevConfig) applyLookDevPresentation()
-    // Camera zoom (AQ-62 AC #1/#5): damp toward the desired state while the
-    // scene is running; snap instantly on reduced motion or while paused /
-    // hidden, so zoom still responds with no animation loop. A single
-    // render(0, true) while running leaves the current state alone — the
-    // next tick damps it — so button/wheel zooms stay smooth.
-    if (focusedServiceId) {
-      const focusedItem = fish.find(item => item.service.id === focusedServiceId)
-      if (focusedItem) {
-        cameraZoomDesired = zoomStateForFishPosition(fishLinkPoint(focusedItem), cameraZoomDesired.distance)
-      } else {
-        focusedServiceId = undefined
-      }
-    }
-    if (reducedMotion || habitatStopped) cameraZoomCurrent = { ...cameraZoomDesired }
-    else if (steps > 0) cameraZoomCurrent = dampCameraZoomState(cameraZoomCurrent, cameraZoomDesired, steps * SIMULATION_STEP_SECONDS)
-    applyCameraZoom()
     if (!habitatStopped && !reducedMotion && steps > 0) {
       pump?.advance(steps * SIMULATION_STEP_SECONDS)
       coralElapsedSec = (coralElapsedSec + steps * SIMULATION_STEP_SECONDS) % 3600
@@ -2840,6 +2868,38 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       item.root.updateMatrix()
       item.root.updateMatrixWorld()
     }
+    // Camera zoom & live follow-cam tracking (AQ-62 AC #1/#5, AQ-178 AC #1):
+    // evaluate after inhabitants step and update world matrices so tracking stays
+    // locked to the current frame's fish pose with zero 1-frame lag. Damp smoothly
+    // while running; snap immediately on reduced motion or while paused/hidden.
+    if (followingServiceId) {
+      const followedItem = fish.find(item => item.service.id === followingServiceId && !predation.isEaten(item.service.id))
+      if (followedItem) {
+        const livePoint = fishLinkPoint(followedItem)
+        const followDistance = cameraZoomDesired.distance
+        cameraZoomDesired = zoomStateForFishPosition(livePoint, followDistance)
+        if (reducedMotion || habitatStopped) {
+          cameraZoomCurrent = { ...cameraZoomDesired }
+        } else if (steps > 0) {
+          cameraZoomCurrent = followFishCameraState(
+            cameraZoomCurrent,
+            livePoint,
+            steps * SIMULATION_STEP_SECONDS,
+            { distanceM: followDistance, reducedMotion, paused: habitatStopped },
+          )
+        }
+      } else {
+        followingServiceId = undefined
+        if (focusedServiceId && !fish.some(item => item.service.id === focusedServiceId)) focusedServiceId = undefined
+        emitCameraFollowChange('fish-removed')
+        if (reducedMotion || habitatStopped) cameraZoomCurrent = { ...cameraZoomDesired }
+        else if (steps > 0) cameraZoomCurrent = dampCameraZoomState(cameraZoomCurrent, cameraZoomDesired, steps * SIMULATION_STEP_SECONDS)
+      }
+    } else {
+      if (reducedMotion || habitatStopped) cameraZoomCurrent = { ...cameraZoomDesired }
+      else if (steps > 0) cameraZoomCurrent = dampCameraZoomState(cameraZoomCurrent, cameraZoomDesired, steps * SIMULATION_STEP_SECONDS)
+    }
+    applyCameraZoom()
     labelClock += steps * SIMULATION_STEP_SECONDS
     const refreshLabels = forceLabels || labelClock > .24
     const labelsT0 = devPerf ? performance.now() : 0
@@ -3292,14 +3352,33 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     }
   }
   zoomHost.addEventListener('wheel', event => {
+    if (event.target instanceof Element && event.target.closest('dialog, .demo-stocking-popover')) return
     event.preventDefault()
     const ndc = zoomNdc(event.clientX, event.clientY)
     const nextDistance = cameraZoomDesired.distance * Math.exp(event.deltaY * 0.0012)
-    setCameraZoomDesired(zoomToCursor(cameraZoomDesired, camera.aspect, camera.fov, ndc.x, ndc.y, nextDistance))
+    if (event.deltaY > 0 && nextDistance >= MAX_CAMERA_DISTANCE_M - 0.001) {
+      const wasFollowing = followingServiceId !== undefined
+      const wasZoomed = !isOverviewZoomState(cameraZoomDesired)
+      followingServiceId = undefined
+      setCameraZoomDesired({ ...DEFAULT_CAMERA_ZOOM_STATE })
+      if (wasFollowing || wasZoomed) emitCameraFollowChange('zoom-out')
+      return
+    }
+    if (followingServiceId) {
+      const isZoomed = setCameraZoomDesired({ ...cameraZoomDesired, distance: nextDistance })
+      if (!isZoomed) {
+        followingServiceId = undefined
+        emitCameraFollowChange('zoom-out')
+      }
+      return
+    }
+    const wasZoomed = !isOverviewZoomState(cameraZoomDesired)
+    const isZoomed = setCameraZoomDesired(zoomToCursor(cameraZoomDesired, camera.aspect, camera.fov, ndc.x, ndc.y, nextDistance))
+    if (isZoomed !== wasZoomed) emitCameraFollowChange(isZoomed ? 'zoom-in' : 'zoom-out')
   }, { passive: false, signal: abort.signal })
   zoomHost.addEventListener('pointerdown', event => {
     pointerPresence.setTarget(null)
-    if (event.target instanceof Element && event.target.closest('a')) return
+    if (event.target instanceof Element && event.target.closest('a, button, dialog, .fish-inspect-card, .aquarium-zoom-controls, .aquarium-controls, .demo-stocking-popover, .aquarium-toast-region')) return
     if (zoomPointers.size === 0) { zoomDragged = false; zoomDragDistancePx = 0 }
     zoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
     if (zoomPointers.size === 2) {
@@ -3322,21 +3401,44 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const nextDistance = Math.hypot(first!.x - second!.x, first!.y - second!.y)
       if (nextDistance <= 0 || zoomPinchDistance <= 0) return
       const midpoint = { x: (first!.x + second!.x) / 2, y: (first!.y + second!.y) / 2 }
-      const ndc = zoomNdc(midpoint.x, midpoint.y)
-      const next = zoomToCursor(cameraZoomDesired, camera.aspect, camera.fov, ndc.x, ndc.y, cameraZoomDesired.distance * (zoomPinchDistance / nextDistance))
-      // Pinch also pans toward the midpoint's drift so the content tracks
-      // both fingers instead of only zooming about the screen centre.
-      const pinchDrift = clientDeltaToStageDelta(midpoint.x - zoomPinchMidpoint.x, midpoint.y - zoomPinchMidpoint.y, rotated)
-      const panned = panCameraZoomState(next, camera.fov, height, pinchDrift.dx, pinchDrift.dy)
+      const previousMidpoint = zoomPinchMidpoint
+      const targetDistance = cameraZoomDesired.distance * (zoomPinchDistance / nextDistance)
       zoomPinchDistance = nextDistance
       zoomPinchMidpoint = midpoint
       zoomDragged = true
-      setCameraZoomDesired(panned)
+      if (targetDistance >= MAX_CAMERA_DISTANCE_M - 0.001) {
+        const wasFollowing = followingServiceId !== undefined
+        const wasZoomed = !isOverviewZoomState(cameraZoomDesired)
+        followingServiceId = undefined
+        setCameraZoomDesired({ ...DEFAULT_CAMERA_ZOOM_STATE })
+        if (wasFollowing || wasZoomed) emitCameraFollowChange('zoom-out')
+        return
+      }
+      const ndc = zoomNdc(midpoint.x, midpoint.y)
+      const next = zoomToCursor(cameraZoomDesired, camera.aspect, camera.fov, ndc.x, ndc.y, targetDistance)
+      // Pinch also pans toward the midpoint's drift so the content tracks
+      // both fingers instead of only zooming about the screen centre.
+      const pinchDrift = clientDeltaToStageDelta(midpoint.x - previousMidpoint.x, midpoint.y - previousMidpoint.y, rotated)
+      const panned = panCameraZoomState(next, camera.fov, height, pinchDrift.dx, pinchDrift.dy)
+      const wasFollowing = followingServiceId !== undefined
+      const wasZoomed = !isOverviewZoomState(cameraZoomDesired)
+      followingServiceId = undefined
+      const isZoomed = setCameraZoomDesired(panned)
+      if (wasFollowing) emitCameraFollowChange('pan')
+      else if (isZoomed !== wasZoomed) emitCameraFollowChange(isZoomed ? 'zoom-in' : 'zoom-out')
       return
     }
     if (zoomPointers.size !== 1 || isOverviewZoomState(cameraZoomDesired)) return
     zoomDragDistancePx += Math.abs(moved.dx) + Math.abs(moved.dy)
-    if (zoomDragDistancePx > 6) zoomDragged = true
+    if (zoomDragDistancePx > 6) {
+      zoomDragged = true
+      if (followingServiceId !== undefined) {
+        followingServiceId = undefined
+        emitCameraFollowChange('pan')
+      }
+    } else if (followingServiceId !== undefined) {
+      return
+    }
     setCameraZoomDesired(panCameraZoomState(cameraZoomDesired, camera.fov, height, moved.dx, moved.dy))
   }, { signal: abort.signal })
   function zoomEndPointer(event: PointerEvent) {
@@ -3815,24 +3917,115 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       clearReleasedCleaningActors(releasedOnClick, true)
       startleFish(item.motion, habitat)
     },
-    // Camera zoom (AQ-62 AC #1/#3): each returns whether the camera is
-    // zoomed after the action, so the UI can enable the Reset control.
-    zoomIn() { return setCameraZoomDesired({ ...cameraZoomDesired, distance: stepZoomDistance(cameraZoomDesired.distance, 'in') }) },
-    zoomOut() { return setCameraZoomDesired({ ...cameraZoomDesired, distance: stepZoomDistance(cameraZoomDesired.distance, 'out') }) },
-    zoomToFocalArea(id) {
-      focusedServiceId = undefined
-      const next = zoomStateForFocalArea(id)
-      if (!next) return !isOverviewZoomState(cameraZoomDesired)
-      return setCameraZoomDesired(next)
+    // Camera zoom (AQ-62 AC #1/#3, AQ-178 AC #1/#3): each returns whether the
+    // camera is zoomed after the action, so the UI can enable the Reset control.
+    zoomIn() {
+      const wasZoomed = !isOverviewZoomState(cameraZoomDesired)
+      const isZoomed = setCameraZoomDesired({ ...cameraZoomDesired, distance: stepZoomDistance(cameraZoomDesired.distance, 'in') })
+      if (isZoomed !== wasZoomed) emitCameraFollowChange('zoom-in')
+      return isZoomed
     },
-    focusServiceFish(id) {
+    zoomOut() {
+      const nextDistance = stepZoomDistance(cameraZoomDesired.distance, 'out')
+      if (nextDistance >= MAX_CAMERA_DISTANCE_M - 0.001) {
+        const wasFollowing = followingServiceId !== undefined
+        const wasZoomed = !isOverviewZoomState(cameraZoomDesired)
+        followingServiceId = undefined
+        const isZoomed = setCameraZoomDesired({ ...DEFAULT_CAMERA_ZOOM_STATE })
+        if (wasFollowing || wasZoomed) emitCameraFollowChange('zoom-out')
+        return isZoomed
+      }
+      return setCameraZoomDesired({ ...cameraZoomDesired, distance: nextDistance })
+    },
+    zoomToFocalArea(id) {
+      const wasFollowing = followingServiceId !== undefined
+      focusedServiceId = undefined
+      followingServiceId = undefined
+      const next = zoomStateForFocalArea(id)
+      if (!next) {
+        if (wasFollowing) emitCameraFollowChange('focal-area')
+        return !isOverviewZoomState(cameraZoomDesired)
+      }
+      const isZoomed = setCameraZoomDesired(next)
+      if (wasFollowing) emitCameraFollowChange('focal-area')
+      return isZoomed
+    },
+    focusServiceFish(id, options) {
       const item = fish.find(candidate => candidate.service.id === id)
-      if (!item) return !isOverviewZoomState(cameraZoomDesired)
+      if (!item || predation.isEaten(id)) return !isOverviewZoomState(cameraZoomDesired)
+      const shouldFollow = options?.follow !== false
       focusedServiceId = id
-      return setCameraZoomDesired(zoomStateForFishPosition(fishLinkPoint(item)))
+      followingServiceId = shouldFollow ? id : undefined
+      uiObstaclesDirty = true
+      const isZoomed = setCameraZoomDesired(zoomStateForFishPosition(fishLinkPoint(item)))
+      emitCameraFollowChange(shouldFollow ? 'follow' : 'stop')
+      return isZoomed
+    },
+    followServiceFish(id) {
+      const item = fish.find(candidate => candidate.service.id === id)
+      if (!item || predation.isEaten(id)) return false
+      focusedServiceId = id
+      followingServiceId = id
+      uiObstaclesDirty = true
+      setCameraZoomDesired(zoomStateForFishPosition(fishLinkPoint(item)))
+      emitCameraFollowChange('follow')
+      return true
+    },
+    stopFollowingFish() {
+      if (followingServiceId === undefined) return
+      followingServiceId = undefined
+      emitCameraFollowChange('stop')
     },
     getFocusedServiceId() { return focusedServiceId },
-    resetZoom() { focusedServiceId = undefined; return setCameraZoomDesired({ ...DEFAULT_CAMERA_ZOOM_STATE }) },
+    getFollowingServiceId() { return followingServiceId },
+    getFishInspectionInfo(id) {
+      const service = services.find(candidate => candidate.id === id)
+      const item = fish.find(candidate => candidate.service.id === id)
+      if (!service && !item) return undefined
+      const speciesId = item?.service.fishId ?? service!.fishId
+      const eaten = predation.isEaten(id)
+      if (!item || eaten) {
+        return {
+          serviceId: id,
+          speciesId,
+          activity: resolveFishBehaviorActivity({ speciesId, behaviorState: 'idle' }),
+          behaviorState: 'idle',
+          following: false,
+          presentInTank: Boolean(item) && !eaten,
+          eaten,
+        }
+      }
+      return {
+        serviceId: id,
+        speciesId,
+        activity: resolveFishBehaviorActivity({
+          speciesId,
+          behaviorState: item.motion.behavior.state,
+          targetAnchor: item.motion.behavior.targetAnchor,
+          navigationAnchor: item.motion.navigationAnchor,
+          feeding: feeding.isFishFeeding(id),
+          hunting: predation.isHunting(id),
+          striking: predation.isPredatorStriking(id),
+          startled: item.motion.startleSeconds > 0,
+        }),
+        behaviorState: item.motion.behavior.state,
+        following: followingServiceId === id,
+        presentInTank: true,
+        eaten: false,
+      }
+    },
+    setCameraFollowListener(listener) {
+      cameraFollowListener = listener
+    },
+    resetZoom() {
+      const hadState = focusedServiceId !== undefined || followingServiceId !== undefined || !isOverviewZoomState(cameraZoomDesired)
+      focusedServiceId = undefined
+      followingServiceId = undefined
+      uiObstaclesDirty = true
+      const isZoomed = setCameraZoomDesired({ ...DEFAULT_CAMERA_ZOOM_STATE })
+      if (hadState) emitCameraFollowChange('reset')
+      return isZoomed
+    },
     isZoomed() { return !isOverviewZoomState(cameraZoomDesired) },
     getCameraZoom() { return { ...cameraZoomCurrent } },
     serviceAt: nearest,
@@ -4007,7 +4200,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       return true
     },
     dispose() {
-      if (disposed) return; disposed = true; pointerPresence.clear(); abort.abort(); observer.disconnect(); hudObserver?.disconnect(); if (hudRepositionFrame && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(hudRepositionFrame); hudRepositionFrame = 0 }; renderer.setAnimationLoop(null); lazyQueue = []
+      if (disposed) return; disposed = true; pointerPresence.clear(); cameraFollowListener = undefined; abort.abort(); observer.disconnect(); hudObserver?.disconnect(); if (hudRepositionFrame && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(hudRepositionFrame); hudRepositionFrame = 0 }; renderer.setAnimationLoop(null); lazyQueue = []
       clamMeshes.length = 0; clamWorldTarget = undefined; clamReaction.reset()
       rejectLookDevWaiters(new Error('Aquarium was disposed before look-dev capture readiness.'))
       rockDetailMap?.dispose()

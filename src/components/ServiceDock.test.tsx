@@ -66,4 +66,29 @@ describe('ServiceDock eaten service Easter egg (AQ-151)', () => {
     act(() => { restockBtn.click() })
     expect(onRestockEatenFish).toHaveBeenCalledTimes(1)
   })
+
+  it('offers Follow actions for both linked and display-only fish while omitting eaten fish (AQ-178)', () => {
+    const onFollowService = vi.fn()
+    const mixedServices: ServiceConfig[] = [
+      ...services,
+      { id: 'scout', name: 'Reef Scout', url: '', fishId: 'blue-tang', isExample: false },
+    ]
+    const view = renderDock({ services: mixedServices, eatenServices, onFollowService })
+
+    // Eaten fish has no Follow button; live linked and display-only fish both do.
+    const followButtons = Array.from(view.querySelectorAll<HTMLButtonElement>('.service-follow-button'))
+    expect(followButtons).toHaveLength(2)
+    expect(followButtons[0]!.getAttribute('aria-label')).toBe('Follow Dashboard (Yellow tang)')
+    expect(followButtons[1]!.getAttribute('aria-label')).toBe('Follow Reef Scout (Blue tang)')
+
+    // Direct service link stays intact alongside Follow.
+    const link = view.querySelector<HTMLAnchorElement>('a.service-link[href="https://dash.home.arpa"]')
+    expect(link).not.toBeNull()
+    expect(link!.contains(followButtons[0]!)).toBe(false)
+
+    act(() => { followButtons[0]!.click() })
+    act(() => { followButtons[1]!.click() })
+    expect(onFollowService).toHaveBeenNthCalledWith(1, 'tang')
+    expect(onFollowService).toHaveBeenNthCalledWith(2, 'scout')
+  })
 })

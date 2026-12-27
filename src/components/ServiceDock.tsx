@@ -8,9 +8,10 @@ type ServiceDockProps = {
   services: ServiceConfig[]
   eatenServices?: readonly EatenServiceRecord[]
   onRestockEatenFish?: () => void
+  onFollowService?: (serviceId: string) => void
 }
 
-export function ServiceDock({ services, eatenServices = [], onRestockEatenFish }: ServiceDockProps) {
+export function ServiceDock({ services, eatenServices = [], onRestockEatenFish, onFollowService }: ServiceDockProps) {
   const [query, setQuery] = useState('')
   const [expandedEatenId, setExpandedEatenId] = useState<string | null>(null)
   const eatenById = useMemo(
@@ -82,17 +83,42 @@ export function ServiceDock({ services, eatenServices = [], onRestockEatenFish }
             }
             const linked = hasServiceUrl(service)
             if (!linked) {
-              return <li key={service.id}><div className="service-link is-unlinked" aria-label={`${service.name} (${fish.commonName}, no link)`}>
-                <span className={`dock-fish dock-${fish.id}`} aria-hidden="true"><img src={fish.thumbnail} alt="" /></span>
-                <span className="service-text"><span className="service-name">{service.name}<small className="no-link-badge">no link</small>{service.isExample && <small>example</small>}</span><span className="service-species">{fish.commonName} · Display only</span></span>
-                <span className="service-open is-unlinked" aria-hidden="true">—</span>
-              </div></li>
+              return <li key={service.id} className="service-row">
+                <div className="service-link is-unlinked">
+                  <span className={`dock-fish dock-${fish.id}`} aria-hidden="true"><img src={fish.thumbnail} alt="" /></span>
+                  <span className="service-text"><span className="service-name">{service.name}<small className="no-link-badge">no link</small>{service.isExample && <small>example</small>}</span><span className="service-species">{fish.commonName} · Display only</span></span>
+                </div>
+                {onFollowService ? (
+                  <button
+                    type="button"
+                    className="service-follow-button"
+                    onClick={() => onFollowService(service.id)}
+                    aria-label={`Follow ${service.name} (${fish.commonName})`}
+                  >
+                    Follow
+                  </button>
+                ) : (
+                  <span className="service-open is-unlinked" aria-hidden="true">—</span>
+                )}
+              </li>
             }
-            return <li key={service.id}><a className="service-link" href={service.url} target="_blank" rel="noreferrer">
-              <span className={`dock-fish dock-${fish.id}`} aria-hidden="true"><img src={fish.thumbnail} alt="" /></span>
-              <span className="service-text"><span className="service-name">{service.name}{service.isExample && <small>example</small>}</span><span className="service-species">{fish.commonName}</span></span>
-              <span className="service-open" aria-hidden="true">↗</span>
-            </a></li>
+            return <li key={service.id} className="service-row">
+              <a className="service-link" href={service.url} target="_blank" rel="noreferrer">
+                <span className={`dock-fish dock-${fish.id}`} aria-hidden="true"><img src={fish.thumbnail} alt="" /></span>
+                <span className="service-text"><span className="service-name">{service.name}{service.isExample && <small>example</small>}</span><span className="service-species">{fish.commonName}</span></span>
+                <span className="service-open" aria-hidden="true">↗</span>
+              </a>
+              {onFollowService && (
+                <button
+                  type="button"
+                  className="service-follow-button"
+                  onClick={() => onFollowService(service.id)}
+                  aria-label={`Follow ${service.name} (${fish.commonName})`}
+                >
+                  Follow
+                </button>
+              )}
+            </li>
           })}
         </ul>
       ) : <p className="empty-search">No services match “{query}”. Try another name.</p>}

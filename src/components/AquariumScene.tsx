@@ -4,8 +4,10 @@ import { getFishById } from '../lib/fish'
 import { isPredatorSpecies, type EatenServiceRecord } from '../lib/predation-settings'
 import { DEFAULT_POINTER_REACTIONS_ENABLED } from '../lib/pointer-reaction-settings'
 import { FishFigure } from './FishFigure'
+import { CloseIcon } from './Icons'
 import type { ReefWebGPU } from '../rendering/scene/webgpu'
 import type { AquariumController, SceneStatus } from '../rendering/scene/aquarium'
+import { resolveFishBehaviorActivity, type FishBehaviorActivity } from '../rendering/scene/fish-inspection'
 import { formatFrameRate, type FrameRateSample } from '../rendering/scene/frame-rate'
 import {
   createGlassTapGestureDetector,
@@ -24,6 +26,11 @@ import {
   type CpuTemperatureReading,
   type ThermometerPlacement,
 } from '../lib/thermometer-settings'
+
+export type FollowServiceRequest = Readonly<{
+  serviceId: string
+  nonce: number
+}>
 
 type AquariumSceneProps = {
   services: ServiceConfig[]
@@ -45,6 +52,7 @@ type AquariumSceneProps = {
   onFeedDropped?: () => void
   lightingMode?: LightingMode
   pointerReactionsEnabled?: boolean
+  followRequest?: FollowServiceRequest
 }
 
 type GlassTapRipple = Readonly<{
@@ -102,10 +110,12 @@ export function AquariumScene({
   onFeedDropped,
   lightingMode = DEFAULT_LIGHTING_MODE,
   pointerReactionsEnabled = DEFAULT_POINTER_REACTIONS_ENABLED,
+  followRequest,
 }: AquariumSceneProps) {
   const sceneRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null)
   const fpsBadgeRef = useRef<HTMLDivElement>(null)
+  const inspectFollowBtnRef = useRef<HTMLButtonElement>(null)
   const controller = useRef<AquariumController | undefined>(undefined)
   const [status, setStatus] = useState<SceneStatus>('loading')
   const current = useRef({ services, paused, configurationReady, focusFallbackRef, status, lightingMode }); current.current = { services, paused, configurationReady, focusFallbackRef, status, lightingMode }
@@ -113,6 +123,8 @@ export function AquariumScene({
   const [renderer, setRenderer] = useState<'webgpu' | 'webgl'>()
   const [zoomed, setZoomed] = useState(false)
   const [focusedServiceId, setFocusedServiceId] = useState<string | undefined>(undefined)
+  const [followingServiceId, setFollowingServiceId] = useState<string | undefined>(undefined)
+  const [liveActivity, setLiveActivity] = useState<FishBehaviorActivity | undefined>(undefined)
   const [toastRecord, setToastRecord] = useState<EatenServiceRecord | undefined>(undefined)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(false)
@@ -121,6 +133,8 @@ export function AquariumScene({
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const lastRestockSignalRef = useRef(restockSignal)
   const lastFeedSignalRef = useRef(feedSignal)
+  const lastFollowRequestNonceRef = useRef(0)
+  const pendingInspectFocusRef = useRef(false)
   const lastPointerRef = useRef<{ clientX: number; clientY: number } | undefined>(undefined)
   const glassTapDetectorRef = useRef(createGlassTapGestureDetector())
   const rippleIdRef = useRef(0)
@@ -148,6 +162,8 @@ export function AquariumScene({
     const isZoomed = controller.current?.resetZoom?.()
     setZoomed(Boolean(isZoomed))
     setFocusedServiceId(undefined)
+    setFollowingServiceId(undefined)
+    setLiveActivity(undefined)
   }
   // Camera zoom reset (AQ-62 AC #3 / AQ-100 AC #3): Esc returns to the
   // full-tank overview and clears any focused fish inspect card, unless a
@@ -190,6 +206,8 @@ export function AquariumScene({
       if (cancelled) return
       setStatus('loading')
       setFocusedServiceId(undefined)
+      setFollowingServiceId(undefined)
+      setLiveActivity(undefined)
       setZoomed(false)
       setRenderer(undefined)
       setUseFallback(true)
@@ -234,6 +252,17 @@ export function AquariumScene({
         controller.current.setPredation?.(predationEnabled, records => onEatenChangeRef.current?.(records))
         controller.current.setLightingMode?.(current.current.lightingMode)
         controller.current.setPointerReactionsEnabled?.(reactionsAllowedRef.current)
+        controller.current.setCameraFollowListener?.(event => {
+          if (cancelled) return
+          setFollowingServiceId(event.followingServiceId)
+          setZoomed(event.zoomed)
+          if (event.reason === 'reset') {
+            setFocusedServiceId(undefined)
+            setLiveActivity(undefined)
+          } else if (event.reason === 'fish-removed') {
+            setFocusedServiceId(prev => (prev && event.focusedServiceId !== prev ? undefined : prev))
+          }
+        })
       } catch (error) {
         if (!gpu) throw error
         gpu.dispose()
@@ -249,9 +278,52 @@ export function AquariumScene({
   useEffect(() => {
     controller.current?.update(services, paused, configurationReady)
     if (focusedServiceId && !services.some(service => service.id === focusedServiceId)) {
+      controller.current?.stopFollowingFish?.()
       setFocusedServiceId(undefined)
+      setFollowingServiceId(undefined)
+      setLiveActivity(undefined)
     }
   }, [services, paused, focusedServiceId, configurationReady])
+  useEffect(() => {
+    if (status !== 'ready' || !focusedServiceId) {
+      setLiveActivity(undefined)
+      return
+    }
+    const syncInspection = () => {
+      const info = controller.current?.getFishInspectionInfo?.(focusedServiceId)
+      if (info) {
+        setLiveActivity(prev => (prev === info.activity ? prev : info.activity))
+        return
+      }
+      const service = current.current.services.find(candidate => candidate.id === focusedServiceId)
+      if (!service) return
+      const fallbackActivity = resolveFishBehaviorActivity({ speciesId: service.fishId, behaviorState: 'idle' })
+      setLiveActivity(prev => (prev === fallbackActivity ? prev : fallbackActivity))
+    }
+    syncInspection()
+    if (paused) return
+    const timer = setInterval(syncInspection, 500)
+    return () => clearInterval(timer)
+  }, [status, focusedServiceId, followingServiceId, paused, services])
+  useEffect(() => {
+    if (!followRequest || followRequest.nonce === lastFollowRequestNonceRef.current) return
+    if (status !== 'ready') return
+    lastFollowRequestNonceRef.current = followRequest.nonce
+    const target = services.find(candidate => candidate.id === followRequest.serviceId)
+    if (!target || eatenServices.some(record => record.serviceId === target.id)) return
+    const started = controller.current?.followServiceFish
+      ? controller.current.followServiceFish(target.id)
+      : Boolean(controller.current?.focusServiceFish?.(target.id))
+    setFocusedServiceId(target.id)
+    setFollowingServiceId(started ? target.id : undefined)
+    setZoomed(started)
+    pendingInspectFocusRef.current = true
+  }, [followRequest, services, status, eatenServices])
+  useEffect(() => {
+    if (!pendingInspectFocusRef.current || !focusedServiceId) return
+    pendingInspectFocusRef.current = false
+    window.requestAnimationFrame(() => inspectFollowBtnRef.current?.focus({ preventScroll: true }))
+  }, [focusedServiceId])
   useEffect(() => {
     if (status !== 'ready') return
     controller.current?.setPredation?.(predationEnabled, records => onEatenChangeRef.current?.(records))
@@ -275,6 +347,9 @@ export function AquariumScene({
   }, [feedSignal, paused, status])
   useEffect(() => {
     const currentIds = new Set(eatenServices.map(record => record.serviceId))
+    if (followingServiceId && currentIds.has(followingServiceId)) {
+      setFollowingServiceId(undefined)
+    }
     const newlyEaten = eatenServices.find(record => !seenEatenIdsRef.current.has(record.serviceId))
     seenEatenIdsRef.current = currentIds
     if (newlyEaten) {
@@ -403,9 +478,10 @@ export function AquariumScene({
     controller.current?.activate(selected.id)
     if (status === 'ready') {
       const focused = controller.current?.focusServiceFish?.(selected.id)
+      const isZoomed = focused !== undefined ? focused : true
       setFocusedServiceId(selected.id)
-      if (focused !== undefined) setZoomed(focused)
-      else setZoomed(true)
+      setZoomed(isZoomed)
+      setFollowingServiceId(isZoomed ? selected.id : undefined)
     }
     anchor.classList.add('is-acknowledged')
     const timer = setTimeout(() => { anchor.classList.remove('is-acknowledged'); acknowledgments.current.delete(timer) }, 1000)
@@ -556,9 +632,51 @@ export function AquariumScene({
   const focusedService = focusedServiceId ? services.find(candidate => candidate.id === focusedServiceId) : undefined
   const focusedSpecies = focusedService ? getFishById(focusedService.fishId) : undefined
   const focusedEatenRecord = focusedService ? eatenById.get(focusedService.id) : undefined
+  const isFollowingFocused = Boolean(focusedService && followingServiceId === focusedService.id && !focusedEatenRecord)
+  const focusedInspection = status === 'ready' && focusedService
+    ? controller.current?.getFishInspectionInfo?.(focusedService.id)
+    : undefined
+  const canFollowFocused = Boolean(focusedService && !focusedEatenRecord && (focusedInspection ? focusedInspection.presentInTank : true))
+  const cycleableServices = services.filter(service => {
+    if (!getFishById(service.fishId) || eatenById.has(service.id)) return false
+    const info = controller.current?.getFishInspectionInfo?.(service.id)
+    return info ? info.presentInTank : true
+  })
   const stomachContents = focusedService && isPredatorSpecies(focusedService.fishId)
     ? eatenServices.filter(record => record.predatorServiceId === focusedService.id)
     : []
+  function toggleFollowFocusedFish() {
+    if (!focusedService || focusedEatenRecord || status !== 'ready') return
+    if (followingServiceId === focusedService.id) {
+      controller.current?.stopFollowingFish?.()
+      setFollowingServiceId(undefined)
+      return
+    }
+    const started = controller.current?.followServiceFish
+      ? controller.current.followServiceFish(focusedService.id)
+      : Boolean(controller.current?.focusServiceFish?.(focusedService.id))
+    if (started) {
+      setFollowingServiceId(focusedService.id)
+      setZoomed(true)
+    }
+  }
+  function cycleFocusedFish(delta: -1 | 1) {
+    if (status !== 'ready' || cycleableServices.length <= 1) return
+    const currentIndex = focusedServiceId
+      ? cycleableServices.findIndex(service => service.id === focusedServiceId)
+      : -1
+    const nextIndex = currentIndex < 0
+      ? (delta > 0 ? 0 : cycleableServices.length - 1)
+      : (currentIndex + delta + cycleableServices.length) % cycleableServices.length
+    const nextService = cycleableServices[nextIndex]
+    if (!nextService) return
+    const started = controller.current?.followServiceFish
+      ? controller.current.followServiceFish(nextService.id)
+      : Boolean(controller.current?.focusServiceFish?.(nextService.id))
+    setFocusedServiceId(nextService.id)
+    setFollowingServiceId(started ? nextService.id : undefined)
+    setZoomed(started)
+  }
   return (
     <section ref={sceneRef} className={`aquarium-scene aquarium-three ${status === 'ready' ? 'is-rendered' : 'is-fallback'}${paused ? ' is-paused' : ''}${mounted && showUnlinkedLabels ? ' show-unlinked-labels' : ''}`} aria-label="Aquarium with clickable service fish" onClick={onSceneClick} onPointerDown={onScenePointerDown} onPointerMove={onScenePointerMove} onPointerUp={onScenePointerUp} onPointerCancel={onScenePointerCancel} onPointerLeave={onScenePointerLeave}>
       <canvas key={useFallback ? 'fallback' : 'primary'} ref={canvasRef} className="aquarium-canvas" aria-hidden="true" />
@@ -613,26 +731,102 @@ export function AquariumScene({
         />
       )}
       {status === 'ready' && focusedService && focusedSpecies && (
-        <aside className="fish-inspect-card" aria-label={`Inspecting ${focusedService.name}`}>
-          <div className="fish-inspect-details">
-            <span className="fish-inspect-title"><i className={`fish-status-dot${hasServiceUrl(focusedService) && !focusedEatenRecord ? '' : ' is-unlinked'}`} aria-hidden="true" /><span>{focusedService.name}</span>{focusedEatenRecord ? <small className="eaten-badge">410 · eaten</small> : !hasServiceUrl(focusedService) && <small className="no-link-badge">no link</small>}</span>
-            <span className="fish-inspect-species">{focusedSpecies.commonName}</span>
-            {stomachContents.length > 0 && (
-              <span className="fish-inspect-stomach">Stomach contents: {stomachContents.map(record => record.serviceName).join(', ')}</span>
-            )}
+        <aside className={`fish-inspect-card${isFollowingFocused ? ' is-following' : ''}`} aria-label={`Field guide for ${focusedService.name}`}>
+          <div className="fish-inspect-top">
+            <span className="fish-inspect-thumb" aria-hidden="true">
+              <img src={focusedSpecies.thumbnail} alt="" />
+            </span>
+            <div className="fish-inspect-details">
+              <div className="fish-inspect-heading">
+                <span className="fish-inspect-title">
+                  <i className={`fish-status-dot${hasServiceUrl(focusedService) && !focusedEatenRecord ? '' : ' is-unlinked'}`} aria-hidden="true" />
+                  <span className="fish-inspect-name">{focusedService.name}</span>
+                  {focusedEatenRecord ? <small className="eaten-badge">410 · eaten</small> : !hasServiceUrl(focusedService) && <small className="no-link-badge">no link</small>}
+                </span>
+                {liveActivity && !focusedEatenRecord && (
+                  <span className="fish-inspect-activity" data-activity={liveActivity.toLowerCase()}>
+                    <i className="fish-inspect-activity-dot" aria-hidden="true" />
+                    <span>{liveActivity}</span>
+                  </span>
+                )}
+              </div>
+              <div className="fish-inspect-taxonomy">
+                <span className="fish-inspect-species">{focusedSpecies.commonName}</span>
+                <span className="fish-inspect-sep" aria-hidden="true">·</span>
+                <em className="fish-inspect-scientific" lang="la">{focusedSpecies.scientificName}</em>
+              </div>
+              <p className="fish-inspect-habitat">{focusedSpecies.habitat}</p>
+              {stomachContents.length > 0 && (
+                <span className="fish-inspect-stomach">Stomach contents: {stomachContents.map(record => record.serviceName).join(', ')}</span>
+              )}
+            </div>
+            <button
+              className="fish-inspect-close fish-inspect-reset"
+              type="button"
+              onClick={resetPanoramaView}
+              aria-label="Close inspection and reset view"
+              title="Close (Esc)"
+            >
+              <CloseIcon />
+            </button>
           </div>
-          <div className="fish-inspect-actions">
-            {focusedEatenRecord ? (
-              <span className="fish-inspect-unlinked">410 Gone · Eaten by {focusedEatenRecord.predatorName}</span>
-            ) : hasServiceUrl(focusedService) ? (
-              <a className="fish-inspect-launch" href={focusedService.url} target="_blank" rel="noreferrer">Open {focusedService.name}</a>
-            ) : (
-              <span className="fish-inspect-unlinked">No link associated</span>
-            )}
-            {stomachContents.length > 0 && onRestockEatenFish && (
-              <button className="fish-inspect-reset" type="button" onClick={onRestockEatenFish}>Restock</button>
-            )}
-            <button className="fish-inspect-reset" type="button" onClick={resetPanoramaView}>Reset view</button>
+          <div className="fish-inspect-bar">
+            <div className="fish-inspect-nav" role="group" aria-label="Fish inspection controls">
+              <button
+                className="fish-inspect-cycle"
+                type="button"
+                onClick={() => cycleFocusedFish(-1)}
+                disabled={cycleableServices.length <= 1}
+                title="Previous fish"
+              >
+                <span aria-hidden="true">‹</span>
+                <span>Prev<span className="sr-only">ious fish</span></span>
+              </button>
+              <button
+                className="fish-inspect-cycle"
+                type="button"
+                onClick={() => cycleFocusedFish(1)}
+                disabled={cycleableServices.length <= 1}
+                title="Next fish"
+              >
+                <span>Next<span className="sr-only"> fish</span></span>
+                <span aria-hidden="true">›</span>
+              </button>
+              {!focusedEatenRecord && (
+                <button
+                  ref={inspectFollowBtnRef}
+                  className={`fish-inspect-follow${isFollowingFocused ? ' is-active' : ''}`}
+                  type="button"
+                  aria-pressed={isFollowingFocused}
+                  disabled={!canFollowFocused}
+                  onClick={toggleFollowFocusedFish}
+                  title={isFollowingFocused ? 'Stop following this fish' : 'Follow this fish live'}
+                >
+                  <i className="fish-inspect-follow-dot" aria-hidden="true" />
+                  <span>{isFollowingFocused ? 'Following' : 'Follow'}</span>
+                </button>
+              )}
+            </div>
+            <div className="fish-inspect-actions">
+              {focusedEatenRecord ? (
+                <span className="fish-inspect-unlinked">410 Gone · Eaten by {focusedEatenRecord.predatorName}</span>
+              ) : hasServiceUrl(focusedService) ? (
+                <a
+                  className="fish-inspect-launch"
+                  href={focusedService.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`Open service ${focusedService.name} in a new tab`}
+                >
+                  Open service <span aria-hidden="true">↗</span>
+                </a>
+              ) : (
+                <span className="fish-inspect-unlinked">Display only</span>
+              )}
+              {stomachContents.length > 0 && onRestockEatenFish && (
+                <button className="fish-inspect-restock" type="button" onClick={onRestockEatenFish}>Restock</button>
+              )}
+            </div>
           </div>
         </aside>
       )}
@@ -653,7 +847,13 @@ export function AquariumScene({
       )}
       {status === 'ready' && <div className="aquarium-zoom-controls" role="group" aria-label="Camera zoom">
         <button className="scene-control icon-control" type="button" onClick={() => { const isZoomed = controller.current?.zoomIn(); if (isZoomed !== undefined) setZoomed(isZoomed) }} aria-label="Zoom in" title="Zoom in"><span aria-hidden="true">+</span></button>
-        <button className="scene-control icon-control" type="button" onClick={() => { const isZoomed = controller.current?.zoomOut(); if (isZoomed !== undefined) setZoomed(isZoomed) }} aria-label="Zoom out" title="Zoom out"><span aria-hidden="true">−</span></button>
+        <button className="scene-control icon-control" type="button" onClick={() => {
+          const isZoomed = controller.current?.zoomOut()
+          if (isZoomed !== undefined) {
+            setZoomed(isZoomed)
+            if (!isZoomed) setFollowingServiceId(undefined)
+          }
+        }} aria-label="Zoom out" title="Zoom out"><span aria-hidden="true">−</span></button>
         <button className="scene-control" type="button" onClick={resetPanoramaView} disabled={!zoomed && !focusedServiceId} aria-label="Reset view to full tank overview" title="Reset view (Esc)">Reset view</button>
       </div>}
       {status === 'failed' && <p className="aquarium-load-notice" role="status">Aquarium visuals unavailable. Your service links and Settings still work.</p>}
