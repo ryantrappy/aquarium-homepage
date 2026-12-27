@@ -1,5 +1,5 @@
 import type { DepthTexture, Node } from 'three/webgpu'
-import { float, mix, perspectiveDepthToViewZ, screenSize, screenUV, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
+import { Fn, If, float, ivec2, mix, perspectiveDepthToViewZ, screenSize, screenUV, smoothstep, textureLoad, uniform, vec2, vec3 } from 'three/tsl'
 
 /** Tight meter bounds for short-range contact AO (grounds crabs/snails/pebbles without halos behind fish). */
 export const WEBGPU_CONTACT_AO_MIN_DZ_M = 0.012
@@ -107,56 +107,56 @@ export function applyWebGPUDepthOptics(
   cameraNear: number,
   cameraFar: number,
 ): Node<'vec3'> {
-  const depthTex = texture(depth)
   const nearU = uniform(cameraNear)
   const farU = uniform(cameraFar)
-  const centerDist = perspectiveDepthToViewZ(depthTex.r, nearU, farU).negate()
+  // Early-out via `textureLoad` (legal inside non-uniform WGSL control flow) so
+  // open water & rear glass (~42% of pixels on 2880x1800 Max) skip all 8 neighbor
+  // depth fetches, bilateral contact AO, and Beer-Lambert exponentials (`AQ-182`).
+  return Fn(() => {
+    const maxPx = screenSize.sub(1)
+    const centerPx = screenUV.mul(screenSize).floor().clamp(vec2(0), maxPx)
+    const centerDist = perspectiveDepthToViewZ(textureLoad(depth, ivec2(centerPx)).r, nearU, farU).negate()
+    const result = linearColor.toVar()
+    If(centerDist.lessThan(13.4), () => {
+      const validGeometry = smoothstep(13.4, 12.2, centerDist)
+      const scalePx = screenSize.y.div(900.0)
+      let occlusion: Node<'float'> = float(0)
+      let weightSum = 0
+      for (const [ox, oy, weight] of CONTACT_TAP_PAIRS_REF_PX) {
+        weightSum += weight * 2
+        const deltaPx = vec2(ox, oy).mul(scalePx).round()
+        const coordA = ivec2(centerPx.add(deltaPx).clamp(vec2(0), maxPx))
+        const coordB = ivec2(centerPx.sub(deltaPx).clamp(vec2(0), maxPx))
+        const distA = perspectiveDepthToViewZ(textureLoad(depth, coordA).r, nearU, farU).negate()
+        const distB = perspectiveDepthToViewZ(textureLoad(depth, coordB).r, nearU, farU).negate()
+        const dzA = centerDist.sub(distA)
+        const dzB = centerDist.sub(distB)
+        // Bilateral slope cancellation removes flat-plane self-occlusion on the tilted sand bed.
+        const effA = dzA.sub(dzB.negate().clamp(0, 0.16))
+        const effB = dzB.sub(dzA.negate().clamp(0, 0.16))
+        const cA = smoothstep(WEBGPU_CONTACT_AO_MIN_DZ_M, WEBGPU_CONTACT_AO_PEAK_DZ_M, effA)
+          .mul(smoothstep(0.16, WEBGPU_CONTACT_AO_MAX_DZ_M, effA).oneMinus())
+        const cB = smoothstep(WEBGPU_CONTACT_AO_MIN_DZ_M, WEBGPU_CONTACT_AO_PEAK_DZ_M, effB)
+          .mul(smoothstep(0.16, WEBGPU_CONTACT_AO_MAX_DZ_M, effB).oneMinus())
+        occlusion = occlusion.add(cA.add(cB).mul(weight))
+      }
 
-  // Gate out far backdrop/sky beyond the rear glass so open water stays untouched.
-  const validGeometry = smoothstep(13.4, 12.2, centerDist)
-  // Viewport-derived isotropic UV scale so the contact kernel stays circular on all aspect ratios.
-  const refPxToUv = vec2(screenSize.y.div(900.0)).div(screenSize)
+      const aoRatio = occlusion.div(weightSum).mul(1.95).clamp(0, 1)
+      const contactShade = float(1).sub(aoRatio.mul(WEBGPU_CONTACT_AO_STRENGTH).mul(validGeometry))
+      // Slightly cool-tinted contact shadow matching ambient marine fill.
+      const aoTint = mix(vec3(0.86, 0.92, 1.02), vec3(1.0, 1.0, 1.0), contactShade)
 
-  let occlusion: Node<'float'> = float(0)
-  let weightSum = 0
-  for (const [ox, oy, weight] of CONTACT_TAP_PAIRS_REF_PX) {
-    weightSum += weight * 2
-    const deltaUv = vec2(ox, oy).mul(refPxToUv)
-    const distA = perspectiveDepthToViewZ(
-      depthTex.sample(screenUV.add(deltaUv)).r,
-      nearU,
-      farU,
-    ).negate()
-    const distB = perspectiveDepthToViewZ(
-      depthTex.sample(screenUV.sub(deltaUv)).r,
-      nearU,
-      farU,
-    ).negate()
-    const dzA = centerDist.sub(distA)
-    const dzB = centerDist.sub(distB)
-    // Bilateral slope cancellation removes flat-plane self-occlusion on the tilted sand bed.
-    const effA = dzA.sub(dzB.negate().clamp(0, 0.16))
-    const effB = dzB.sub(dzA.negate().clamp(0, 0.16))
-    const cA = smoothstep(WEBGPU_CONTACT_AO_MIN_DZ_M, WEBGPU_CONTACT_AO_PEAK_DZ_M, effA)
-      .mul(smoothstep(0.16, WEBGPU_CONTACT_AO_MAX_DZ_M, effA).oneMinus())
-    const cB = smoothstep(WEBGPU_CONTACT_AO_MIN_DZ_M, WEBGPU_CONTACT_AO_PEAK_DZ_M, effB)
-      .mul(smoothstep(0.16, WEBGPU_CONTACT_AO_MAX_DZ_M, effB).oneMinus())
-    occlusion = occlusion.add(cA.add(cB).mul(weight))
-  }
+      // Physically restrained Beer-Lambert wavelength separation beyond foreground fish plane.
+      const waterSpan = centerDist.sub(WEBGPU_BEER_LAMBERT_START_M).clamp(0, 6.0)
+      const absorption = vec3(
+        waterSpan.mul(-WEBGPU_BEER_LAMBERT_COEFFS[0]).exp(),
+        waterSpan.mul(-WEBGPU_BEER_LAMBERT_COEFFS[1]).exp(),
+        waterSpan.mul(-WEBGPU_BEER_LAMBERT_COEFFS[2]).exp(),
+      )
+      const depthTint = mix(vec3(1.0, 1.0, 1.0), absorption, validGeometry.mul(0.56))
 
-  const aoRatio = occlusion.div(weightSum).mul(1.95).clamp(0, 1)
-  const contactShade = float(1).sub(aoRatio.mul(WEBGPU_CONTACT_AO_STRENGTH).mul(validGeometry))
-  // Slightly cool-tinted contact shadow matching ambient marine fill.
-  const aoTint = mix(vec3(0.86, 0.92, 1.02), vec3(1.0, 1.0, 1.0), contactShade)
-
-  // Physically restrained Beer-Lambert wavelength separation beyond foreground fish plane.
-  const waterSpan = centerDist.sub(WEBGPU_BEER_LAMBERT_START_M).clamp(0, 6.0)
-  const absorption = vec3(
-    waterSpan.mul(-WEBGPU_BEER_LAMBERT_COEFFS[0]).exp(),
-    waterSpan.mul(-WEBGPU_BEER_LAMBERT_COEFFS[1]).exp(),
-    waterSpan.mul(-WEBGPU_BEER_LAMBERT_COEFFS[2]).exp(),
-  )
-  const depthTint = mix(vec3(1.0, 1.0, 1.0), absorption, validGeometry.mul(0.56))
-
-  return linearColor.mul(contactShade).mul(aoTint).mul(depthTint)
+      result.assign(linearColor.mul(contactShade).mul(aoTint).mul(depthTint))
+    })
+    return result
+  })() as Node<'vec3'>
 }

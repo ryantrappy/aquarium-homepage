@@ -33,12 +33,23 @@ import { preparePectoralSweep, registerWebGPUFishFins, tagWebGPUFishFins } from 
 import {
   WEBGPU_FISH_SHADOW_SLOTS,
   enhanceWebGPUSandScatter,
-  selectWebGPUFishShadowCasters,
+  selectWebGPUFishShadowCastersInto,
   type WebGPUFishShadowCaster,
 } from './webgpu-sand'
 import { prepareWebGPUAnemone } from './webgpu-anemone'
 
 export type ReefWebGPU = Awaited<ReturnType<typeof createReefWebGPU>>
+
+/**
+ * Retina displays (`devicePixelRatio >= 1.5`) already oversample 2.25×–4× pixels
+ * per CSS pixel and run the linear-HDR corner antialias filter in `webgpu-lighting.ts`.
+ * Disabling 4× MSAA on Retina WebGPU avoids multisampled HalfFloat HDR + DepthTexture
+ * resolve stalls that previously pushed Standard off the High tier (`AQ-182`).
+ */
+export function shouldUseWebGPUMSAA(devicePixelRatioValue: number): boolean {
+  if (!Number.isFinite(devicePixelRatioValue) || devicePixelRatioValue <= 0) return true
+  return devicePixelRatioValue < 1.5
+}
 
 // Imported only if the browser exposes WebGPU. No renderer, adapter, GPU
 // resource or mutable node graph is shared between aquarium instances.
@@ -46,7 +57,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
   const max = resolveReefFreshQuality(location.search) === 'max'
   const renderer = new WebGPURenderer({
     canvas, alpha: false, powerPreference: 'high-performance',
-    antialias: !(max && devicePixelRatio >= 2),
+    antialias: !max && shouldUseWebGPUMSAA(devicePixelRatio),
   })
   const target = new CubeRenderTarget(WATER_RADIANCE_CUBE_SIZE, { generateMipmaps: true })
   const led = createLedReflection()
@@ -84,6 +95,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
   }
 
   const fishShadowSlots = Array.from({ length: WEBGPU_FISH_SHADOW_SLOTS }, () => new Vector4(0, 0, 0, 0))
+  const activeShadowCastersScratch: WebGPUFishShadowCaster[] = []
   const photoperiod = createWebGPUPhotoperiodUniforms()
   const reefFlow: WebGPUReefFlowUniforms = {
     phaseOffset: { value: 0 },
@@ -106,7 +118,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
         : 0
     },
     setFishShadows(casters: readonly WebGPUFishShadowCaster[]) {
-      const active = selectWebGPUFishShadowCasters(casters, fishShadowSlots.length)
+      const active = selectWebGPUFishShadowCastersInto(casters, activeShadowCastersScratch, fishShadowSlots.length)
       for (let i = 0; i < fishShadowSlots.length; i++) {
         const c = active[i]
         if (c) fishShadowSlots[i].set(c.x, c.y, c.z, c.radius)
@@ -166,11 +178,12 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
       }
     },
     getBufferSizes: () => lighting?.getBufferSizes(),
-    render(scene: Scene, camera: PerspectiveCamera, seconds: number, shafts: boolean) {
+    getPassTimings: () => lighting?.getPassTimings(),
+    render(scene: Scene, camera: PerspectiveCamera, seconds: number, shafts: boolean, measureTimings = false) {
       if (failed || disposed) return
       try {
         lighting ??= createWebGPULighting(renderer, scene, camera, photoperiod)
-        lighting.render(seconds, shafts)
+        lighting.render(seconds, shafts, measureTimings)
       } catch (error) {
         recover(error)
       }

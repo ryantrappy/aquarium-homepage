@@ -51,7 +51,10 @@ fn reefMinerals(p: vec3f, base: vec3f, up: f32, fold: f32, stone: vec3f, local: 
   let pigment = stoneNoise(p*13.7);
   let fine = stoneNoise(p*46.0+7.7);
   let fade = 1.0-smoothstep(0.36,1.0,length(fwidth(local*93.0)));
-  let pores = mix(0.5,stoneNoise(p*93.0),fade);
+  var pores = 0.5;
+  if (fade > 0.01) {
+    pores = mix(0.5,stoneNoise(p*93.0),fade);
+  }
   let ledge = smoothstep(-0.25,0.65,up);
   // Mature reef coralline algae favors sunlit calcareous faces and upper ridges.
   let crust = smoothstep(0.495,0.675,fold*0.29+pigment*0.38+fine*0.14+stone.r*0.10+ledge*0.11);

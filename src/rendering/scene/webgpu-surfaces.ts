@@ -142,11 +142,13 @@ function shade(
     color = shadeWebGPUSand(node, inputs.sand, color, fishShadowSlots)
   }
   let visibilitySky: Node<'float'> | undefined
+  let visibilitySample: Node<'vec4'> | undefined
   if (inputs.visibility) {
     const { grid, layout: { origin, scale } } = inputs.visibility
     const point = positionWorld.sub(vec3(origin.x,origin.y,origin.z)).div(scale)
     const probe = point.add(normalWorldGeometry.mul(.018)).add(vec3(2.5,.125,1)).div(vec3(5,2.5,2))
-    const visibility = texture3D(grid,probe)
+    const visibility = texture3D(grid,probe) as Node<'vec4'>
+    visibilitySample = visibility
     const contact = smoothstep(.32,.96,visibility.r)
     color = color.mul(visibility.b.mul(.33).add(.76)).mul(contact.mul(.22).add(.78))
     const ao = contact.mul(.33).add(.67).mul(visibility.g.mul(.55).add(.58))
@@ -172,7 +174,7 @@ function shade(
       const skyMask = visibilitySky ?? float(1)
       gatedFluorescence = biofluorescence.mul(excitation).mul(skyMask).mul(photoperiod.fluorescenceGain).mul(1.55)
     }
-    node.outputNode = applyWebGPUCaustics(inputs, light, up, photoperiod, gatedFluorescence)
+    node.outputNode = applyWebGPUCaustics(inputs, light, up, photoperiod, gatedFluorescence, visibilitySample)
   }
   if (!inputs.layer) {
     const gardenEelSandY = typeof sourceMaterial?.userData?.gardenEelSandY === 'number'

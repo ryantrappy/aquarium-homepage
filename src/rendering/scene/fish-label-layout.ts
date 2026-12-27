@@ -129,11 +129,28 @@ export function resolveLabelDeconflicts(
   viewport: Readonly<{ width: number; height: number }>,
   additionalBodies: readonly FishLabelBodyObstacle[] = [],
 ): LabelDeconflictResult[] {
-  const bodies = [...placements.map(({ id, body }) => ({ id, body })), ...additionalBodies]
+  const sortedBodies = [...placements.map(({ id, body }) => ({ id, body })), ...additionalBodies]
     .sort((a, b) => compareIds(a.id, b.id) || a.body.x - b.body.x || a.body.y - b.body.y)
   if (![viewport.width, viewport.height].every(Number.isFinite)
     || viewport.width <= 2 * VIEWPORT_GUTTER_PX || viewport.height <= 2 * VIEWPORT_GUTTER_PX
-    || bodies.some(entry => !validRect(entry.body))) return placements.map(item => hidden(item.id))
+    || sortedBodies.some(entry => !validRect(entry.body))) return placements.map(item => hidden(item.id))
+  // Deduplicate exact identical `(id, rect)` entries (e.g. when the caller passes all
+  // scene bodies in `additionalBodies` alongside `placements`) so each candidate skips
+  // redundant obstacle checks (`AQ-182`).
+  const bodies: FishLabelBodyObstacle[] = []
+  for (let i = 0; i < sortedBodies.length; i++) {
+    const entry = sortedBodies[i]!
+    const prev = bodies[bodies.length - 1]
+    if (
+      prev
+      && prev.id === entry.id
+      && prev.body.x === entry.body.x
+      && prev.body.y === entry.body.y
+      && prev.body.width === entry.body.width
+      && prev.body.height === entry.body.height
+    ) continue
+    bodies.push(entry)
+  }
 
   const idCounts = new Map<string, number>()
   for (const item of placements) idCounts.set(item.id, (idCounts.get(item.id) ?? 0) + 1)

@@ -17,6 +17,31 @@ export type WebGPUFishShadowCaster = Readonly<{
   radius: number
 }>
 
+function compareFishShadowCasters(a: WebGPUFishShadowCaster, b: WebGPUFishShadowCaster): number {
+  return (b.radius - a.radius) || (a.id ?? '').localeCompare(b.id ?? '')
+}
+
+/**
+ * Allocation-free counterpart of `selectWebGPUFishShadowCasters` for the hot
+ * per-frame WebGPU render path (`AQ-182`).
+ */
+export function selectWebGPUFishShadowCastersInto(
+  casters: readonly WebGPUFishShadowCaster[],
+  out: WebGPUFishShadowCaster[],
+  maxSlots = WEBGPU_FISH_SHADOW_SLOTS,
+): WebGPUFishShadowCaster[] {
+  out.length = 0
+  const limit = Math.max(0, maxSlots)
+  if (limit === 0) return out
+  for (let i = 0; i < casters.length; i++) {
+    const c = casters[i]!
+    if (Number.isFinite(c.radius) && c.radius > 0.005) out.push(c)
+  }
+  out.sort(compareFishShadowCasters)
+  if (out.length > limit) out.length = limit
+  return out
+}
+
 /**
  * Selects up to `maxSlots` active fish shadow casters in a frame-invariant order
  * (largest body radius first, deterministic `id` tie-break) so swimming motion
@@ -26,10 +51,7 @@ export function selectWebGPUFishShadowCasters(
   casters: readonly WebGPUFishShadowCaster[],
   maxSlots = WEBGPU_FISH_SHADOW_SLOTS,
 ): WebGPUFishShadowCaster[] {
-  return casters
-    .filter(c => Number.isFinite(c.radius) && c.radius > 0.005)
-    .sort((a, b) => (b.radius - a.radius) || (a.id ?? '').localeCompare(b.id ?? ''))
-    .slice(0, Math.max(0, maxSlots))
+  return selectWebGPUFishShadowCastersInto(casters, [], maxSlots)
 }
 
 const FISH_SHADOW_SUN_SLOPE_X = SUN_DIRECTION.x / Math.max(0.2, SUN_DIRECTION.y)

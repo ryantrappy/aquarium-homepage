@@ -280,18 +280,27 @@ declare global {
       startleAt(x: number, y: number, z: number, radiusM?: number): number
     }
     __AQUARIUM_PERF__?: {
+      backend: 'webgpu' | 'webgl'
       reefQuality: string
       qualityTier: string
       shaftMode: string
       pixelRatio: number
+      samples: number
       drawingBuffer: [number, number]
       depthBuffer: [number, number]
       shaftBuffer: [number, number]
+      bloomBuffer: [number, number]
       frames: number
       meanFrameIntervalMs: number
+      p50FrameIntervalMs: number
+      p95FrameIntervalMs: number
       meanSimMs: number
+      meanPhysicsMs: number
+      meanLabelsMs: number
       meanDepthPrepassMs: number
       meanMainRenderMs: number
+      meanScenePassMs: number
+      meanPostPassMs: number
       meanShaftPassMs: number
       meanTotalRenderMs: number
       shadowUpdateRate: number
@@ -309,7 +318,22 @@ export interface AquariumController {
 
 type ReefLayout = 'reef-fresh' | 'nsa' | 'legacy-wide' | 'legacy-narrow'
 
-type Inhabitant = { service: ServiceConfig; root: THREE.Group; motion: SwimmingFish; clipPlayer?: FishClipPlayer; turningRig?: FishTurningRig; flex?: FishFlexBinding; anchor?: HTMLAnchorElement; visible: boolean; fallback: boolean; releasedFocus: boolean; artwork?: THREE.Mesh; artworkUnavailable?: boolean; schoolmate: boolean; lod: FishLod; lodModel?: THREE.Object3D; headBone?: THREE.Bone; cleaningPitchOffset?: number; gardenEel?: GardenEelRuntimeState; burrowCollar?: THREE.Mesh }
+type Inhabitant = { service: ServiceConfig; root: THREE.Group; motion: SwimmingFish; clipPlayer?: FishClipPlayer; turningRig?: FishTurningRig; flex?: FishFlexBinding; anchor?: HTMLAnchorElement; captionEl?: HTMLElement | null; captionWidth?: number; captionHeight?: number; visible: boolean; fallback: boolean; releasedFocus: boolean; artwork?: THREE.Mesh; artworkUnavailable?: boolean; schoolmate: boolean; lod: FishLod; lodModel?: THREE.Object3D; headBone?: THREE.Bone; cleaningPitchOffset?: number; gardenEel?: GardenEelRuntimeState; burrowCollar?: THREE.Mesh }
+
+/**
+ * Composes local and world matrices for a static scene subtree once and disables
+ * redundant per-frame `matrixAutoUpdate` recomputation (`AQ-182`). Call again
+ * whenever layout or resize mutates transforms in that subtree.
+ */
+export function freezeStaticMatrixSubtree(root: THREE.Object3D): void {
+  root.traverse(object => {
+    object.matrixAutoUpdate = true
+  })
+  root.updateMatrixWorld(true)
+  root.traverse(object => {
+    object.matrixAutoUpdate = false
+  })
+}
 
 function hasAuthoredSnowflakeMorayModel(model?: GLTF): boolean {
   return Boolean(model && model.animations.length === 1 && model.animations[0]?.name === 'crevice_idle'
@@ -454,10 +478,19 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   keyLight.target.position.set(0.0, -2.0, -1.55)
   scene.add(keyLight.target)
   keyLight.castShadow = true
-  if (gpu) keyLight.shadow.autoUpdate = false
-  keyLight.shadow.mapSize.set(2048, 2048)
-  keyLight.shadow.radius = 15
-  keyLight.shadow.blurSamples = 12
+  if (gpu) {
+    keyLight.shadow.autoUpdate = false
+    // Match the exact ~9.1 cm physical penumbra width of the 2048/r15 WebGL VSM map
+    // at 1024x1024 / r7.5 / 8 blur samples (6x lower VSM blur bandwidth on WebGPU while
+    // preserving AQ-153's live shadow refresh cadence and keeping WebGL untouched, AQ-182).
+    keyLight.shadow.mapSize.set(1024, 1024)
+    keyLight.shadow.radius = 7.5
+    keyLight.shadow.blurSamples = 8
+  } else {
+    keyLight.shadow.mapSize.set(2048, 2048)
+    keyLight.shadow.radius = 15
+    keyLight.shadow.blurSamples = 12
+  }
   keyLight.shadow.camera.near = 4.5
   keyLight.shadow.camera.far = 14.0
   keyLight.shadow.camera.left = -6.2
@@ -1453,13 +1486,20 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let shaftPassFailed = false
   let shadowFrameCounter = 0
   let shadowRefreshRequired = true
-  const devPerf = import.meta.env.DEV ? {
+  const perfEnabled = import.meta.env.DEV
+    || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('perf') === '1')
+  const devPerf = perfEnabled ? {
     frames: 0,
     intervalCount: 0,
     intervalSumMs: 0,
+    intervalRing: [] as number[],
     simSumMs: 0,
+    physicsSumMs: 0,
+    labelsSumMs: 0,
     depthSumMs: 0,
     mainSumMs: 0,
+    scenePassSumMs: 0,
+    postPassSumMs: 0,
     shaftSumMs: 0,
     shadowUpdates: 0,
     lastShaftMode: 'plane',
@@ -1474,25 +1514,47 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     windowLabelsSumMs: 0,
     windowDepthSumMs: 0,
     windowMainSumMs: 0,
+    windowScenePassSumMs: 0,
+    windowPostPassSumMs: 0,
     windowShaftSumMs: 0,
     windowShadowUpdates: 0,
   } : null
+  function perfPercentile(ring: readonly number[], p: number) {
+    if (ring.length === 0) return 0
+    const sorted = [...ring].sort((a, b) => a - b)
+    return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0
+  }
   const devPerfHandle: NonNullable<Window['__AQUARIUM_PERF__']> | undefined = devPerf && typeof window !== 'undefined' ? {
+    get backend() { return gpu ? 'webgpu' : 'webgl' },
     get reefQuality() { return reefQuality },
     get qualityTier() { return qualityTier },
     get shaftMode() { return devPerf.lastShaftMode },
     get pixelRatio() { return typeof renderer.getPixelRatio === 'function' ? renderer.getPixelRatio() : 1 },
+    get samples() { return gpu ? (gpu.renderer.samples ?? 0) : 0 },
     get drawingBuffer(): [number, number] {
       const s = typeof renderer.getDrawingBufferSize === 'function' ? renderer.getDrawingBufferSize(new THREE.Vector2()) : new THREE.Vector2(width, height)
       return [s.x, s.y]
     },
-    get depthBuffer(): [number, number] { return shaftPass ? shaftPass.getBufferSizes().depth : [0, 0] },
-    get shaftBuffer(): [number, number] { return shaftPass ? shaftPass.getBufferSizes().shaft : [0, 0] },
+    get depthBuffer(): [number, number] {
+      return shaftPass ? shaftPass.getBufferSizes().depth : (gpu?.getBufferSizes()?.depth ?? [0, 0])
+    },
+    get shaftBuffer(): [number, number] {
+      return shaftPass ? shaftPass.getBufferSizes().shaft : (gpu?.getBufferSizes()?.shaft ?? [0, 0])
+    },
+    get bloomBuffer(): [number, number] {
+      return gpu?.getBufferSizes()?.bloom ?? [0, 0]
+    },
     get frames() { return devPerf.frames },
     get meanFrameIntervalMs() { return devPerf.intervalCount ? devPerf.intervalSumMs / devPerf.intervalCount : 0 },
+    get p50FrameIntervalMs() { return perfPercentile(devPerf.intervalRing, 0.5) },
+    get p95FrameIntervalMs() { return perfPercentile(devPerf.intervalRing, 0.95) },
     get meanSimMs() { return devPerf.frames ? devPerf.simSumMs / devPerf.frames : 0 },
+    get meanPhysicsMs() { return devPerf.frames ? devPerf.physicsSumMs / devPerf.frames : 0 },
+    get meanLabelsMs() { return devPerf.frames ? devPerf.labelsSumMs / devPerf.frames : 0 },
     get meanDepthPrepassMs() { return devPerf.frames ? devPerf.depthSumMs / devPerf.frames : 0 },
     get meanMainRenderMs() { return devPerf.frames ? devPerf.mainSumMs / devPerf.frames : 0 },
+    get meanScenePassMs() { return devPerf.frames ? devPerf.scenePassSumMs / devPerf.frames : 0 },
+    get meanPostPassMs() { return devPerf.frames ? devPerf.postPassSumMs / devPerf.frames : 0 },
     get meanShaftPassMs() { return devPerf.frames ? devPerf.shaftSumMs / devPerf.frames : 0 },
     get meanTotalRenderMs() { return devPerf.frames ? (devPerf.depthSumMs + devPerf.mainSumMs + devPerf.shaftSumMs) / devPerf.frames : 0 },
     get shadowUpdateRate() { return devPerf.frames ? devPerf.shadowUpdates / devPerf.frames : 0 },
@@ -1500,7 +1562,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     get triangles() { return devPerf.lastTriangles },
     reset() {
       devPerf.frames = 0; devPerf.intervalCount = 0; devPerf.intervalSumMs = 0
-      devPerf.simSumMs = 0; devPerf.depthSumMs = 0; devPerf.mainSumMs = 0
+      devPerf.intervalRing.length = 0
+      devPerf.simSumMs = 0; devPerf.physicsSumMs = 0; devPerf.labelsSumMs = 0
+      devPerf.depthSumMs = 0; devPerf.mainSumMs = 0
+      devPerf.scenePassSumMs = 0; devPerf.postPassSumMs = 0
       devPerf.shaftSumMs = 0; devPerf.shadowUpdates = 0
     },
   } : undefined
@@ -1854,11 +1919,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         })
       }
       applyEnvironmentMapIntensity(assembled.reefGroup, envIntensity.reef, environmentMap?.texture)
+      freezeStaticMatrixSubtree(assembled.reefGroup)
       if (assembled.rubbleGroup) {
         gpu?.prepare(assembled.rubbleGroup)
         scene.add(assembled.rubbleGroup)
         reefs.push(assembled.rubbleGroup)
         applyEnvironmentMapIntensity(assembled.rubbleGroup, envIntensity.reef, environmentMap?.texture)
+        freezeStaticMatrixSubtree(assembled.rubbleGroup)
       }
       try {
         habitat.anchors.push(...mountedAnemoneHosts(assembled.mountedCorals, REEF_FRESH_ISLAND_ID))
@@ -2183,8 +2250,11 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     model.traverse(object => {
       if (!(object instanceof THREE.Mesh)) return
       if (!item.schoolmate) object.userData.serviceId = item.service.id
-      // Flex binding below opts translucent fin meshes out of opaque shadows.
-      object.castShadow = true
+      // On WebGPU, swimming fish project smooth 60 Hz analytical soft shadows onto
+      // the sand bed (`WEBGPU_FISH_SHADOW_SLOTS`), letting the 2048x2048 VSM shadow
+      // map stay static for live rock and tall SPS corals without per-frame spikes
+      // (`AQ-182`). WebGL keeps per-fish VSM shadow casting untouched.
+      object.castShadow = !gpu
     })
     item.root.add(model); item.lodModel = model; item.lod = 0
     const caveResident = item.service.fishId === SNOWFLAKE_MORAY_EEL_ID
@@ -2638,48 +2708,76 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     hudObserver.observe(overlay.parentElement, { childList: true })
     if (scopeEl !== overlay.parentElement) hudObserver.observe(scopeEl, { childList: true })
   }
+  const bodiesScratch = new Map<Inhabitant, LabelRect>()
+  const activeAnchorsScratch = new Set<HTMLAnchorElement>()
+  const placedLabelsScratch: Array<{ anchor: HTMLAnchorElement; id: string; label: string; bounds: LabelRect; body: LabelRect; caption: LabelRect; depth: number }> = []
+  const swimmersScratch: Inhabitant[] = []
+  const motionsScratch: SwimmingFish[] = []
+  const focusStoppedScratch: boolean[] = []
+  const stoppedScratch: boolean[] = []
+  const gardenEelStatesScratch: GardenEelRuntimeState[] = []
+  const gardenEelSwimmersScratch: Array<{ id: string; speciesId: string; position: SwimmingFish['position']; speed: number; hunting: boolean }> = []
+  const shadowCastersScratch: Array<{ id: string; x: number; y: number; z: number; radius: number }> = []
+
   function positionLabels(force = false) {
     // Read all DOM metrics (caption sizes + HUD chrome bounds) BEFORE any style writes
     // to avoid forced synchronous layout reflow every animation frame (AQ-118).
     camera.updateMatrixWorld(true)
     if (force || uiObstaclesDirty) refreshUiObstacles()
-    const bodies = new Map<Inhabitant, LabelRect>()
-    for (const item of [...fish, ...schoolmates]) {
-      if ((isInvertebrateSpecies(item.service.fishId) || item.gardenEel) && !item.fallback) {
-        const linkPt = fishLinkPoint(item)
-        const invBounds = projectFishLinkBounds(
-          linkPt,
-          camera,
-          width,
-          height,
-          item.gardenEel ? 0.24 : fishRenderLength(item.service.fishId),
-          projected,
-        )
-        if (invBounds) {
-          bodies.set(item, invBounds)
-          continue
+    bodiesScratch.clear()
+    for (let groupIdx = 0; groupIdx < 2; groupIdx++) {
+      const list = groupIdx === 0 ? fish : schoolmates
+      for (let i = 0; i < list.length; i++) {
+        const item = list[i]!
+        if ((isInvertebrateSpecies(item.service.fishId) || item.gardenEel) && !item.fallback) {
+          const linkPt = fishLinkPoint(item)
+          const invBounds = projectFishLinkBounds(
+            linkPt,
+            camera,
+            width,
+            height,
+            item.gardenEel ? 0.24 : fishRenderLength(item.service.fishId),
+            projected,
+          )
+          if (invBounds) {
+            bodiesScratch.set(item, invBounds)
+            continue
+          }
         }
+        const body = projectFishBodyBounds(item.root, camera, width, height, projected, item.flex?.vertexDeformerFor)
+        if (body) bodiesScratch.set(item, body)
       }
-      const body = projectFishBodyBounds(item.root, camera, width, height, projected, item.flex?.vertexDeformerFor)
-      if (body) bodies.set(item, body)
     }
-    const sizes = new Map(fish.map(item => {
-      const caption = item.anchor?.querySelector<HTMLElement>('.fish-name')
-      return [item, { width: caption?.offsetWidth ?? 0, height: caption?.offsetHeight ?? 0 }] as const
-    }))
+    // Cache caption DOM node and measure offsetWidth/offsetHeight only on `force`
+    // (~4 Hz cadence, resize, or service edit) instead of reading layout on every
+    // 60 Hz frame (`AQ-182`).
+    for (let i = 0; i < fish.length; i++) {
+      const item = fish[i]!
+      if (item.captionEl === undefined || force) {
+        item.captionEl = item.anchor?.querySelector<HTMLElement>('.fish-name') ?? null
+      }
+      if (force || item.captionWidth === undefined || item.captionHeight === undefined) {
+        item.captionWidth = item.captionEl?.offsetWidth ?? 0
+        item.captionHeight = item.captionEl?.offsetHeight ?? 0
+      }
+    }
     // Hide DOM anchors whose species was not spawned in the current viewport (for example,
     // a cave-bound moray eel omitted on narrow portrait viewports) so they never sit
     // unpositioned at (0, 0) overlapping top-left HUD controls.
-    if (loaded && !spawnUnavailable && typeof overlay.querySelectorAll === 'function') {
-      const activeAnchors = new Set<HTMLAnchorElement>()
-      for (const item of fish) if (item.anchor) activeAnchors.add(item.anchor)
+    if (force && loaded && !spawnUnavailable && typeof overlay.querySelectorAll === 'function') {
+      activeAnchorsScratch.clear()
+      for (let i = 0; i < fish.length; i++) {
+        const anchor = fish[i]!.anchor
+        if (anchor) activeAnchorsScratch.add(anchor)
+      }
       overlay.querySelectorAll<HTMLAnchorElement>('a[data-service-id]').forEach(anchor => {
-        if (activeAnchors.has(anchor)) return
+        if (activeAnchorsScratch.has(anchor)) return
         if (!applyFishLinkVisibility(anchor, false, focusFallback())) anchor.style.visibility = 'hidden'
       })
     }
-    const placedLabels: Array<{ anchor: HTMLAnchorElement; id: string; label: string; bounds: LabelRect; body: LabelRect; caption: LabelRect; depth: number }> = []
-    for (const item of fish) {
+    placedLabelsScratch.length = 0
+    for (let i = 0; i < fish.length; i++) {
+      const item = fish[i]!
       const anchor = item.anchor; if (!anchor) continue
       if (predation.isEaten(item.service.id)) {
         item.visible = false
@@ -2708,12 +2806,11 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (anchor.style.height !== heightVal) anchor.style.height = heightVal
       const zIndexVal = String(Math.round((linkPoint.z + 10) * 100))
       if (anchor.style.zIndex !== zIndexVal) anchor.style.zIndex = zIndexVal
-      const body = bodies.get(item) ?? bounds
-      const measured = sizes.get(item)!
+      const body = bodiesScratch.get(item) ?? bounds
       const estimate = estimateCaptionRect(body, 0, item.service.name)
-      const captionWidth = measured.width || estimate.width, captionHeight = measured.height || estimate.height
+      const captionWidth = item.captionWidth || estimate.width, captionHeight = item.captionHeight || estimate.height
       const caption = { x: body.x + (body.width - captionWidth) / 2, y: body.y + body.height + 1, width: captionWidth, height: captionHeight }
-      placedLabels.push({ anchor, id: item.service.id, label: item.service.name, bounds, body, caption, depth: linkPoint.z })
+      placedLabelsScratch.push({ anchor, id: item.service.id, label: item.service.name, bounds, body, caption, depth: linkPoint.z })
       // AQ-13: keep the hover tooltip on-screen — flip it below the caption
       // near the top edge and align it inward near the left/right edges.
       const tooltipCenterX = bounds.x + bounds.width / 2
@@ -2724,31 +2821,27 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     // Even a lone caption needs frame-edge recovery. The solver returns
     // offsets from its measured initial rectangle; native link bounds stay
     // independent of every caption placement and suppression decision.
-    if (placedLabels.length >= 1) {
+    if (placedLabelsScratch.length >= 1) {
       const pumpBounds = pump?.labelObstacle(camera, width, height)
       const reservoirBounds = reservoir?.labelObstacle(camera, width, height)
       const heaterBounds = heater?.labelObstacle(camera, width, height)
+      const obstacles: Array<{ id: string; body: LabelRect }> = []
+      bodiesScratch.forEach((body, item) => obstacles.push({ id: item.service.id, body }))
+      for (let i = 0; i < cachedUiObstacles.length; i++) obstacles.push(cachedUiObstacles[i]!)
+      if (pumpBounds) obstacles.push({ id: HUD_OBSTACLE_ID_PREFIX + 'pump', body: pumpBounds })
+      if (reservoirBounds) obstacles.push({ id: HUD_OBSTACLE_ID_PREFIX + 'reservoir', body: reservoirBounds })
+      if (heaterBounds) obstacles.push({ id: HUD_OBSTACLE_ID_PREFIX + 'heater', body: heaterBounds })
       const resolved = resolveLabelDeconflicts(
-        placedLabels.map(entry => ({
-          id: entry.id,
-          caption: entry.caption,
-          body: entry.body,
-          depth: entry.depth,
-          label: entry.label,
-        })),
+        placedLabelsScratch,
         { width, height },
-        // Also reserve bodies whose native origin projection is unavailable
-        // (for example a near-plane crossing), ambient fish with no link, and HUD chrome.
-        [
-          ...[...bodies].map(([item, body]) => ({ id: item.service.id, body })),
-          ...cachedUiObstacles,
-          ...(pumpBounds ? [{ id: HUD_OBSTACLE_ID_PREFIX + 'pump', body: pumpBounds }] : []),
-          ...(reservoirBounds ? [{ id: HUD_OBSTACLE_ID_PREFIX + 'reservoir', body: reservoirBounds }] : []),
-          ...(heaterBounds ? [{ id: HUD_OBSTACLE_ID_PREFIX + 'heater', body: heaterBounds }] : []),
-        ],
+        obstacles,
       )
-      for (const result of resolved) {
-        const entry = placedLabels.find(candidate => candidate.id === result.id)
+      for (let r = 0; r < resolved.length; r++) {
+        const result = resolved[r]!
+        const directEntry = placedLabelsScratch[r]
+        const entry = directEntry && directEntry.id === result.id
+          ? directEntry
+          : placedLabelsScratch.find(candidate => candidate.id === result.id)
         if (!entry) continue
         const top = `${entry.caption.y + result.dy - entry.bounds.y}px`
         if (entry.anchor.style.getPropertyValue('--fish-label-y') !== top) {
@@ -2925,7 +3018,16 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       // School steering needs one pre-move peer snapshot per frame (AQ-41),
       // so the whole school — service fish and visual-only schoolmates — is
       // stepped together instead of one fish at a time.
-      const swimmers = [...fish, ...schoolmates].filter(item => !predation.isEaten(item.service.id))
+      swimmersScratch.length = 0
+      for (let i = 0; i < fish.length; i++) {
+        const item = fish[i]!
+        if (!predation.isEaten(item.service.id)) swimmersScratch.push(item)
+      }
+      for (let i = 0; i < schoolmates.length; i++) {
+        const item = schoolmates[i]!
+        if (!predation.isEaten(item.service.id)) swimmersScratch.push(item)
+      }
+      const swimmers = swimmersScratch
       const feedingActive = !paused && !document.hidden && !reducedMotion && !lookDevConfig && feeding.hasActiveEffects()
       const hasActiveFood = feeding.getActiveFoodCount() > 0
       const cleaningEligible = !paused && !document.hidden && !reducedMotion && !lookDevConfig && !hasActiveFood
@@ -2936,36 +3038,48 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const releasedOnFeed = cleaningStation.preemptAll('feeding')
         clearReleasedCleaningActors(releasedOnFeed, true)
       }
-      const focusStoppedFlags = swimmers.map(item => {
-        const focused = document.activeElement === item.anchor
+      focusStoppedScratch.length = swimmers.length
+      stoppedScratch.length = swimmers.length
+      motionsScratch.length = swimmers.length
+      gardenEelStatesScratch.length = 0
+      const activeElement = document.activeElement
+      for (let index = 0; index < swimmers.length; index++) {
+        const item = swimmers[index]!
+        const focused = activeElement === item.anchor
         if (!focused) item.releasedFocus = false
-        return focused && !item.releasedFocus
-      })
-      const stoppedFlags = swimmers.map((item, index) => {
+        const focusStopped = focused && !item.releasedFocus
+        focusStoppedScratch[index] = focusStopped
         const controlledByPredation = predation.isHunting(item.service.id) || predation.isPreyBeingCaptured(item.service.id)
-        const controlledByFeeding = feedingActive && !controlledByPredation && !focusStoppedFlags[index] && item.motion.startleSeconds <= 0 && feeding.isFishFeeding(item.service.id)
-        const controlledByCleaning = cleaningEligible && !controlledByPredation && !controlledByFeeding && !focusStoppedFlags[index] && item.motion.startleSeconds <= 0 && cleaningStation.isParticipating(item.service.id)
-        return paused || document.hidden || (!lookDevConfig && reducedMotion) || focusStoppedFlags[index]! || controlledByPredation || controlledByFeeding || controlledByCleaning || Boolean(item.gardenEel)
-      })
+        const controlledByFeeding = feedingActive && !controlledByPredation && !focusStopped && item.motion.startleSeconds <= 0 && feeding.isFishFeeding(item.service.id)
+        const controlledByCleaning = cleaningEligible && !controlledByPredation && !controlledByFeeding && !focusStopped && item.motion.startleSeconds <= 0 && cleaningStation.isParticipating(item.service.id)
+        stoppedScratch[index] = paused || document.hidden || (!lookDevConfig && reducedMotion) || focusStopped || controlledByPredation || controlledByFeeding || controlledByCleaning || Boolean(item.gardenEel)
+        motionsScratch[index] = item.motion
+        if (item.gardenEel) gardenEelStatesScratch.push(item.gardenEel)
+      }
+      const focusStoppedFlags = focusStoppedScratch
+      const stoppedFlags = stoppedScratch
       const reactionsActive = pointerReactionsEnabled && !paused && !document.hidden && !reducedMotion && !lookDevConfig && loaded && !spawnUnavailable && zoomPointers.size === 0 && !zoomDragged
       const pointerCuriosity = pointerPresence.step(SIMULATION_STEP_SECONDS, reactionsActive)
-      stepSwimmingSchool(swimmers.map(item => item.motion), habitat, SIMULATION_STEP_SECONDS, stoppedFlags, { paused, reducedMotion, pointerCuriosity })
-      const gardenEelStates = swimmers.flatMap(item => item.gardenEel ? [item.gardenEel] : [])
-      if (gardenEelStates.length > 0) {
+      stepSwimmingSchool(motionsScratch, habitat, SIMULATION_STEP_SECONDS, stoppedFlags, { paused, reducedMotion, pointerCuriosity })
+      if (gardenEelStatesScratch.length > 0) {
         const flowSnap = reefFlow?.getSnapshot()
-        stepGardenEelColony(gardenEelStates, {
+        gardenEelSwimmersScratch.length = 0
+        for (let i = 0; i < swimmers.length; i++) {
+          const item = swimmers[i]!
+          if (item.gardenEel) continue
+          gardenEelSwimmersScratch.push({
+            id: item.service.id,
+            speciesId: item.service.fishId,
+            position: item.motion.position,
+            speed: item.motion.speed,
+            hunting: predation.isHunting(item.service.id),
+          })
+        }
+        stepGardenEelColony(gardenEelStatesScratch, {
           dtSeconds: SIMULATION_STEP_SECONDS,
           paused: paused || document.hidden,
           reducedMotion: !lookDevConfig && reducedMotion,
-          swimmers: swimmers
-            .filter(item => !item.gardenEel)
-            .map(item => ({
-              id: item.service.id,
-              speciesId: item.service.fishId,
-              position: item.motion.position,
-              speed: item.motion.speed,
-              hunting: predation.isHunting(item.service.id),
-            })),
+          swimmers: gardenEelSwimmersScratch,
           pointerWorld: reactionsActive ? (pointerCuriosity?.position ?? lastPointerWorldPoint) : null,
           flowIntensity: flowSnap?.flowIntensity ?? 0.55,
           flowDirectionX: -1,
@@ -3178,7 +3292,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       })
     }
     feedingVisuals.update(feeding.getSnapshot())
-    for (const item of [...fish, ...schoolmates]) {
+    for (let i = 0; i < fish.length; i++) {
+      const item = fish[i]!
+      applyInhabitantRootTransform(item)
+      item.root.updateMatrix()
+      item.root.updateMatrixWorld()
+    }
+    for (let i = 0; i < schoolmates.length; i++) {
+      const item = schoolmates[i]!
       applyInhabitantRootTransform(item)
       item.root.updateMatrix()
       item.root.updateMatrixWorld()
@@ -3253,7 +3374,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     let depthPassMs = 0
     let mainPassMs = 0
     let shaftPassMs = 0
-    const shadowRefreshCadence = elevatedReefQuality ? 4 : QUALITY_TIERS[qualityTier].shadowRefreshFrames
+    const shadowRefreshCadence = elevatedReefQuality
+      ? (gpu ? 16 : 4)
+      : QUALITY_TIERS[qualityTier].shadowRefreshFrames
     const shouldRefreshShadows = Boolean(
       renderer.shadowMap.enabled
       && keyLight.castShadow
@@ -3300,27 +3423,31 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       // Populate shadow casters from physical 3D mesh presence (never label raycast
       // visibility or a hard Y cutoff) so shadows glide smoothly without popping when
       // a fish crosses behind a coral branch or dips near the sand bed.
-      const shadowCasters = []
-      for (const item of [...fish, ...schoolmates]) {
-        if (item.fallback || !item.root.visible) continue
-        if (isInvertebrateSpecies(item.service.fishId) || item.service.fishId === SNOWFLAKE_MORAY_EEL_ID) continue
-        shadowCasters.push({
-          id: item.schoolmate ? `schoolmate:${item.service.id}:${item.root.uuid}` : item.service.id,
-          x: item.root.position.x,
-          y: item.root.position.y,
-          z: item.root.position.z,
-          radius: fishBodyRadiusM(item.service.fishId),
-        })
+      shadowCastersScratch.length = 0
+      for (let groupIdx = 0; groupIdx < 2; groupIdx++) {
+        const list = groupIdx === 0 ? fish : schoolmates
+        for (let i = 0; i < list.length; i++) {
+          const item = list[i]!
+          if (item.fallback || !item.root.visible) continue
+          if (isInvertebrateSpecies(item.service.fishId) || item.service.fishId === SNOWFLAKE_MORAY_EEL_ID) continue
+          shadowCastersScratch.push({
+            id: item.schoolmate ? `schoolmate:${item.service.id}:${item.root.uuid}` : item.service.id,
+            x: item.root.position.x,
+            y: item.root.position.y,
+            z: item.root.position.z,
+            radius: fishBodyRadiusM(item.service.fishId),
+          })
+        }
       }
-      gpu.setFishShadows(shadowCasters)
+      gpu.setFishShadows(shadowCastersScratch)
       const clamState = clamReaction.step(steps * SIMULATION_STEP_SECONDS, {
         paused: environmentStopped,
         reducedMotion: environmentReducedMotion,
         clamTarget: clamWorldTarget,
-        swimmers: shadowCasters,
+        swimmers: shadowCastersScratch,
       })
       gpu.setClamReaction?.(clamState.retract, clamState.breathTime)
-      gpu.render(scene, camera, effectiveEnvTime, shaftMode === 'raymarch')
+      gpu.render(scene, camera, effectiveEnvTime, shaftMode === 'raymarch', Boolean(devPerf))
     }
     else gl!.render(scene, camera)
     if (devPerf) mainPassMs = Math.max(0, performance.now() - mainT0)
@@ -3343,9 +3470,16 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       reefFreshAssembly?.restoreOverviewIndices?.()
       if (devPerf) {
         const simMs = Math.max(0, renderStartedAt - frameStartMs)
+        const gpuPass = gpu?.getPassTimings?.()
+        const scenePassMs = gpuPass?.scenePassMs ?? mainPassMs
+        const postPassMs = gpuPass?.postPassMs ?? 0
         devPerf.frames++
+        devPerf.physicsSumMs += physicsMs
+        devPerf.labelsSumMs += labelsMs
         devPerf.depthSumMs += depthPassMs
         devPerf.mainSumMs += mainPassMs
+        devPerf.scenePassSumMs += scenePassMs
+        devPerf.postPassSumMs += postPassMs
         devPerf.shaftSumMs += shaftPassMs
         if (shadowWillUpdate) devPerf.shadowUpdates++
         devPerf.windowFrames++
@@ -3354,11 +3488,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         devPerf.windowLabelsSumMs += labelsMs
         devPerf.windowDepthSumMs += depthPassMs
         devPerf.windowMainSumMs += mainPassMs
+        devPerf.windowScenePassSumMs += scenePassMs
+        devPerf.windowPostPassSumMs += postPassMs
         devPerf.windowShaftSumMs += shaftPassMs
         if (shadowWillUpdate) devPerf.windowShadowUpdates++
         devPerf.lastShaftMode = shaftMode
-        devPerf.lastDrawCalls = renderer.info?.render?.calls ?? 0
-        devPerf.lastTriangles = renderer.info?.render?.triangles ?? 0
+        const renderInfo = renderer.info?.render as { drawCalls?: number; calls?: number; triangles?: number } | undefined
+        devPerf.lastDrawCalls = renderInfo?.drawCalls ?? renderInfo?.calls ?? 0
+        devPerf.lastTriangles = renderInfo?.triangles ?? 0
         const nowMs = performance.now()
         if (canvas?.dataset && nowMs - devPerf.lastPublishMs >= 1000 && devPerf.windowFrames >= 4) {
           const wf = devPerf.windowFrames
@@ -3366,13 +3503,16 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           const sb = shaftPass?.getBufferSizes() ?? (shaftMode === 'raymarch' ? gpu?.getBufferSizes() : undefined)
             ?? { depth: [0, 0], shaft: [0, 0] }
           canvas.dataset.aquariumPerf = JSON.stringify({
+            backend: gpu ? 'webgpu' : 'webgl',
             reefQuality,
             qualityTier,
             shaftMode,
             pixelRatio: typeof renderer.getPixelRatio === 'function' ? renderer.getPixelRatio() : 1,
+            samples: gpu ? (gpu.renderer.samples ?? 0) : 0,
             drawingBuffer: [buf.x, buf.y],
             depthBuffer: sb.depth,
             shaftBuffer: sb.shaft,
+            bloomBuffer: gpu?.getBufferSizes()?.bloom ?? [0, 0],
             windowFrames: wf,
             frameIntervalMs: +(devPerf.windowIntervalCount ? devPerf.windowIntervalSumMs / devPerf.windowIntervalCount : 0).toFixed(2),
             simMs: +(devPerf.windowSimSumMs / wf).toFixed(2),
@@ -3380,6 +3520,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
             labelsMs: +(devPerf.windowLabelsSumMs / wf).toFixed(2),
             depthPrepassMs: +(devPerf.windowDepthSumMs / wf).toFixed(2),
             mainRenderMs: +(devPerf.windowMainSumMs / wf).toFixed(2),
+            scenePassMs: +(devPerf.windowScenePassSumMs / wf).toFixed(2),
+            postPassMs: +(devPerf.windowPostPassSumMs / wf).toFixed(2),
             shaftPassMs: +(devPerf.windowShaftSumMs / wf).toFixed(2),
             totalCpuRenderMs: +((devPerf.windowDepthSumMs + devPerf.windowMainSumMs + devPerf.windowShaftSumMs) / wf).toFixed(2),
             shadowUpdateRate: +(devPerf.windowShadowUpdates / wf).toFixed(2),
@@ -3390,6 +3532,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           devPerf.windowFrames = 0; devPerf.windowIntervalCount = 0; devPerf.windowIntervalSumMs = 0
           devPerf.windowSimSumMs = 0; devPerf.windowPhysicsSumMs = 0; devPerf.windowLabelsSumMs = 0
           devPerf.windowDepthSumMs = 0; devPerf.windowMainSumMs = 0
+          devPerf.windowScenePassSumMs = 0; devPerf.windowPostPassSumMs = 0
           devPerf.windowShaftSumMs = 0; devPerf.windowShadowUpdates = 0
         }
       }
@@ -3460,6 +3603,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (devPerf && !excluded) {
         devPerf.intervalCount++
         devPerf.intervalSumMs += intervalMs
+        devPerf.intervalRing.push(intervalMs)
+        if (devPerf.intervalRing.length > 240) devPerf.intervalRing.shift()
         devPerf.windowIntervalCount++
         devPerf.windowIntervalSumMs += intervalMs
       }
@@ -3565,6 +3710,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const widePlaneScaleX = enclosureLayout.halfWidth <= 7.8 ? 1 : (enclosureLayout.halfWidth * 2 + 2) / 16
       hazePlane.scale.x = widePlaneScaleX
       shaftPlane.scale.x = widePlaneScaleX
+      freezeStaticMatrixSubtree(rear)
+      freezeStaticMatrixSubtree(hazePlane)
+      freezeStaticMatrixSubtree(shaftPlane)
       glassLayoutNarrow = newNarrow
       glassLayoutHalfWidth = enclosureMinHalfWidth
     }
@@ -4092,6 +4240,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         ? NSA_SUBSTRATE_CONTACTS
         : undefined
     sandBed.setLayout(narrow, { contactFootprints, halfWidth: minHalfWidth })
+    freezeStaticMatrixSubtree(sandBed.group)
   }
   async function initialize() {
     // Phase 0 blocks first paint on the selected reef and the first 3

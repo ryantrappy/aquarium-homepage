@@ -9,7 +9,12 @@ import nativeMasks from '../assets/reef-fresh/overview-webgpu.json'
 import { createCaustics } from './caustics'
 import { assembleReefFreshScene, reefFreshAssetUrls } from './reef-fresh'
 import { OVERVIEW_CAMERA_FOV_DEGREES } from './camera-zoom'
-import { installOverviewIndex, overviewEye, overviewSignature } from './reef-overview'
+import {
+  WEBGPU_MAIN_RENDER_TARGET_TAG,
+  installOverviewIndex,
+  overviewEye,
+  overviewSignature,
+} from './reef-overview'
 
 describe('conservative colony visibility bake', () => {
   // Two triangles meet along the diagonal, with separate vertices at a UV seam.
@@ -75,6 +80,23 @@ describe('Max overview index', () => {
     }
     renderer.getRenderTarget = () => ({})
     expectFull()
+    renderer.getRenderTarget = () => ({ texture: { name: WEBGPU_MAIN_RENDER_TARGET_TAG } })
+    before()
+    expect(geometry.index!.array).toEqual(source.array.slice(3))
+    mesh.onAfterRender(renderer as unknown as THREE.WebGLRenderer, scene, camera, geometry, mesh.material, new THREE.Group())
+    expect(geometry.index).toBe(source)
+    // WebGPU passes a converted NodeMaterial as `surface` while `mesh.material` remains the source material.
+    mesh.onBeforeRender(
+      renderer as unknown as THREE.WebGLRenderer,
+      scene,
+      camera,
+      geometry,
+      { isNodeMaterial: true } as unknown as THREE.Material,
+      new THREE.Group(),
+    )
+    expect(geometry.index!.array).toEqual(source.array.slice(3))
+    mesh.onAfterRender(renderer as unknown as THREE.WebGLRenderer, scene, camera, geometry, mesh.material, new THREE.Group())
+    expect(geometry.index).toBe(source)
     renderer.getRenderTarget = () => null
     scene.overrideMaterial = new THREE.MeshDepthMaterial()
     expectFull()
