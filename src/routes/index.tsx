@@ -4,9 +4,20 @@ import { DiskReservoir, DiskReservoirSettings, useDiskReservoir } from '../compo
 import { NetworkPumpSettings, useNetworkPump } from '../components/NetworkPump'
 import { AquariumScene, type FollowServiceRequest } from '../components/AquariumScene'
 import { DemoStockingControls } from '../components/DemoStockingControls'
-import { CloseIcon, FeedIcon, FishIcon, PauseIcon, ServicesIcon, SettingsIcon } from '../components/Icons'
+import { CameraIcon, CloseIcon, EyeIcon, FeedIcon, FishIcon, PauseIcon, ServicesIcon, SettingsIcon } from '../components/Icons'
 import { ServicesDialog } from '../components/ServicesDialog'
 import { ServiceManager } from '../components/ServiceManager'
+import type { SceneStatus } from '../rendering/scene/aquarium'
+import {
+  exportAquariumSnapshot,
+  formatSnapshotResultMessage,
+  type SnapshotExportResult,
+} from '../lib/aquarium-snapshot'
+import {
+  formatZenModeAnnouncement,
+  hasOpenDialog,
+  resolveZenShortcutAction,
+} from '../lib/zen-mode'
 import { canAccessPrivateAquarium, isDemoModeStatus } from '../lib/auth'
 import {
   DEFAULT_DEMO_STOCKING_PREFS,
@@ -57,7 +68,7 @@ import { useServices } from '../lib/useServices'
 
 export const Route = createFileRoute('/')({ component: ReefHome })
 
-function ReefHome() {
+export function ReefHome() {
   const { authStatus, authLoaded } = useAuth()
   const canAccessPrivate = authLoaded && canAccessPrivateAquarium(authStatus)
   const { services, isLoaded, loadError, retryLoad, addService, updateService, deleteService, importServices, resetServices } = useServices(canAccessPrivate)
@@ -84,9 +95,19 @@ function ReefHome() {
   const [feedSignal, setFeedSignal] = useState(0)
   const [followRequest, setFollowRequest] = useState<FollowServiceRequest | undefined>(undefined)
   const [feedPulse, setFeedPulse] = useState(false)
-  const [feedAnnouncement, setFeedAnnouncement] = useState('')
+  const [statusAnnouncement, setStatusAnnouncement] = useState('')
+  const lastAnnouncementRef = useRef('')
   const feedPulseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const feedDropCount = useRef(0)
+  const [zenMode, setZenMode] = useState(false)
+  const [sceneStatus, setSceneStatus] = useState<SceneStatus>('loading')
+  const [capturingSnapshot, setCapturingSnapshot] = useState(false)
+  const snapshotCaptureRef = useRef<(() => Promise<Blob | null>) | null>(null)
+  const zenRevealTrigger = useRef<HTMLButtonElement | null>(null)
+  const focusBeforeZenRef = useRef<HTMLElement | null>(null)
+  const zenModeRef = useRef(zenMode)
+  zenModeRef.current = zenMode
+  const capturingSnapshotRef = useRef(false)
   const [thermometerPlacement, setThermometerPlacement] = useState<ThermometerPlacement>(DEFAULT_THERMOMETER_PLACEMENT)
   const [thermometerSensorId, setThermometerSensorId] = useState<string>(DEFAULT_CPU_TEMPERATURE_SENSOR_ID)
   const [thermometerPrefsLoaded, setThermometerPrefsLoaded] = useState(false)
@@ -225,8 +246,14 @@ function ReefHome() {
     setServicesOpen(false)
     setHighlightedServiceId(undefined)
     if (restoreFocus) {
-      const target = resolveFocusRestoreTarget(servicesReturnFocusRef.current, servicesTrigger.current)
-      window.requestAnimationFrame(() => target?.focus())
+      window.requestAnimationFrame(() => {
+        if (zenModeRef.current) {
+          zenRevealTrigger.current?.focus({ preventScroll: true })
+        } else {
+          const target = resolveFocusRestoreTarget(servicesReturnFocusRef.current, servicesTrigger.current)
+          target?.focus()
+        }
+      })
     }
   }
 
@@ -254,7 +281,10 @@ function ReefHome() {
 
   function closeManager() {
     setManagerOpen(false)
-    window.requestAnimationFrame(() => managerTrigger.current?.focus())
+    window.requestAnimationFrame(() => {
+      if (zenModeRef.current) zenRevealTrigger.current?.focus({ preventScroll: true })
+      else managerTrigger.current?.focus()
+    })
   }
 
   const reservoir = useDiskReservoir({ enabled: canAccessPrivate })
@@ -291,6 +321,92 @@ function ReefHome() {
     setFeedSignal((value) => value + 1)
   }
 
+  function announceStatus(message: string) {
+    const next = message === lastAnnouncementRef.current ? `${message}\u00A0` : message
+    lastAnnouncementRef.current = next
+    setStatusAnnouncement(next)
+  }
+
+  function setZenDisplayMode(next: boolean, options?: { manageFocus?: boolean }) {
+    if (next === zenModeRef.current) return
+    const manageFocus = options?.manageFocus ?? true
+    const modalOpen = hasOpenDialog(document)
+    if (next) {
+      setDemoPopoverOpen(false)
+      const active = document.activeElement
+      const hasControlFocus =
+        !modalOpen
+        && active instanceof HTMLElement
+        && active !== document.body
+        && active !== document.documentElement
+      if (manageFocus) {
+        focusBeforeZenRef.current = hasControlFocus ? active : null
+      }
+      setZenMode(true)
+      if (!modalOpen) announceStatus(formatZenModeAnnouncement(true))
+      if (manageFocus && hasControlFocus) {
+        // Move focus off hidden/inert controls onto the focusable corner reveal button.
+        window.requestAnimationFrame(() => zenRevealTrigger.current?.focus({ preventScroll: true }))
+      }
+      return
+    }
+    const wasOnZenBar =
+      document.activeElement instanceof HTMLElement
+      && Boolean(document.activeElement.closest('.zen-reveal-bar'))
+    setZenMode(false)
+    if (!modalOpen) announceStatus(formatZenModeAnnouncement(false))
+    if (manageFocus && !modalOpen) {
+      const target = focusBeforeZenRef.current
+      focusBeforeZenRef.current = null
+      if (wasOnZenBar || (target && target.isConnected)) {
+        window.requestAnimationFrame(() => {
+          const restore = target && target.isConnected ? target : servicesTrigger.current
+          restore?.focus({ preventScroll: true })
+        })
+      }
+    }
+  }
+
+  async function capturePhoto(): Promise<SnapshotExportResult> {
+    if (capturingSnapshotRef.current) {
+      return { ok: false, reason: 'unavailable' }
+    }
+    capturingSnapshotRef.current = true
+    setCapturingSnapshot(true)
+    try {
+      const result = await exportAquariumSnapshot(snapshotCaptureRef.current)
+      if (!hasOpenDialog(document)) {
+        announceStatus(formatSnapshotResultMessage(result))
+      }
+      return result
+    } finally {
+      capturingSnapshotRef.current = false
+      setCapturingSnapshot(false)
+    }
+  }
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const action = resolveZenShortcutAction(event, {
+        zenMode: zenModeRef.current,
+        popoverOpen: demoPopoverOpen,
+      })
+      if (!action) return
+      if (action === 'enter-zen') {
+        event.preventDefault()
+        setZenDisplayMode(true)
+      } else if (action === 'exit-zen') {
+        event.preventDefault()
+        setZenDisplayMode(false)
+      } else if (action === 'capture-snapshot') {
+        event.preventDefault()
+        void capturePhoto()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [demoPopoverOpen])
+
   function handleFeedDropped() {
     feedDropCount.current += 1
     setFeedPulse(false)
@@ -298,7 +414,7 @@ function ReefHome() {
     if (feedPulseTimer.current) clearTimeout(feedPulseTimer.current)
     feedPulseTimer.current = setTimeout(() => setFeedPulse(false), 680)
     // Vary announcement slightly on consecutive drops so screen readers re-announce cleanly.
-    setFeedAnnouncement(
+    announceStatus(
       feedDropCount.current % 2 === 1
         ? 'Dropped a pinch of reef food into the aquarium.'
         : 'Sprinkled another pinch of reef food into the aquarium.',
@@ -334,13 +450,13 @@ function ReefHome() {
 
   return (
     <main className="page-shell">
-      <div className="aquarium-stage">
+      <div className={`aquarium-stage${zenMode ? ' is-zen-mode' : ''}`}>
         <AquariumScene
           services={activeServices}
           paused={motionStopped}
           networkPump={canAccessPrivate ? pump : undefined}
           configurationReady={authLoaded && (demoMode || isLoaded)}
-          focusFallbackRef={servicesTrigger}
+          focusFallbackRef={zenMode ? zenRevealTrigger : servicesTrigger}
           fpsCounterEnabled={fpsCounterEnabled}
           showUnlinkedLabels={showUnlinkedLabels}
           thermometerPlacement={canAccessPrivate ? thermometerPlacement : 'hidden'}
@@ -358,10 +474,13 @@ function ReefHome() {
           followRequest={followRequest}
           highlightedServiceId={servicesOpen ? highlightedServiceId : undefined}
           focusFishRequest={focusFishRequest}
+          zenMode={zenMode}
+          snapshotCaptureRef={snapshotCaptureRef}
+          onSceneStatusChange={setSceneStatus}
         />
-        {canAccessPrivate && <DiskReservoir reservoir={reservoir} />}
-        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{feedAnnouncement}</div>
-        <div className="aquarium-controls" role="group" aria-label="Aquarium controls">
+        {canAccessPrivate && <DiskReservoir reservoir={reservoir} zenHidden={zenMode} />}
+        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{statusAnnouncement}</div>
+        <div className="aquarium-controls" role="group" aria-label="Aquarium controls" inert={zenMode || undefined}>
           <button ref={servicesTrigger} className="scene-control services-control" type="button" onClick={openServices} aria-haspopup="dialog" aria-expanded={servicesOpen} title={demoMode ? 'Open demo shortcuts (/ or ⌘K)' : 'Open service shortcuts (/ or ⌘K)'}><ServicesIcon /><span>Services</span></button>
           {demoMode && (
             <button
@@ -383,6 +502,32 @@ function ReefHome() {
           <button className="scene-control icon-control" type="button" onClick={() => setPaused(!paused)} aria-pressed={motionStopped} disabled={reducedBySystem} aria-label={reducedBySystem ? 'Reduced motion enabled by system' : paused ? 'Resume fish movement' : 'Pause fish movement'} title={reducedBySystem ? 'Reduced motion' : paused ? 'Resume motion' : 'Pause motion'}><PauseIcon paused={paused && !reducedBySystem} /></button>
           <button className="scene-control icon-control" type="button" onClick={openManager} aria-label={demoMode ? 'Demo aquarium settings' : 'Service settings'} aria-haspopup="dialog" title={demoMode ? 'Demo settings' : 'Manage services'}><SettingsIcon /></button>
         </div>
+        {zenMode && (
+          <div className="zen-reveal-bar" role="group" aria-label="Zen display controls">
+            <button
+              className="zen-reveal-button zen-capture-button"
+              type="button"
+              onClick={() => { void capturePhoto() }}
+              disabled={sceneStatus !== 'ready' || capturingSnapshot}
+              aria-label={capturingSnapshot ? 'Capturing aquarium photo' : 'Capture photo'}
+              aria-keyshortcuts="P"
+              title="Capture photo (P)"
+            >
+              <CameraIcon />
+            </button>
+            <button
+              ref={zenRevealTrigger}
+              className="zen-reveal-button"
+              type="button"
+              onClick={() => setZenDisplayMode(false)}
+              aria-keyshortcuts="H Escape"
+              title="Show controls (H or Esc)"
+            >
+              <EyeIcon />
+              <span>Show controls</span>
+            </button>
+          </div>
+        )}
         {demoMode && demoPopoverOpen && (
           <section
             id="demo-stocking-popover"
@@ -475,6 +620,10 @@ function ReefHome() {
         onToggleDemoMaxFish={toggleDemoMaxFish}
         lightingMode={lightingMode}
         onChangeLightingMode={changeLightingMode}
+        zenMode={zenMode}
+        onToggleZenMode={(enabled) => setZenDisplayMode(enabled, { manageFocus: false })}
+        onCaptureSnapshot={capturePhoto}
+        canCaptureSnapshot={sceneStatus === 'ready'}
       />}
     </main>
   )

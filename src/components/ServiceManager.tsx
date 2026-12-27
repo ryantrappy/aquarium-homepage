@@ -14,7 +14,8 @@ import {
 import { MAX_SERVICE_CATEGORY_LENGTH } from '../lib/validation'
 import { DEFAULT_AUTH_STATUS, type AuthStatus } from '../lib/auth'
 import { DemoStockingControls } from './DemoStockingControls'
-import { CloseIcon } from './Icons'
+import { CameraIcon, CloseIcon } from './Icons'
+import { formatSnapshotResultMessage, type SnapshotExportResult } from '../lib/aquarium-snapshot'
 import assetCreditsUrl from '../rendering/proof/ASSET_NOTICES.md?url'
 import {
   DEFAULT_LIGHTING_MODE,
@@ -72,6 +73,10 @@ type ServiceManagerProps = {
   onToggleDemoMaxFish?: (maxFish: boolean) => void
   lightingMode?: LightingMode
   onChangeLightingMode?: (mode: LightingMode) => void
+  zenMode?: boolean
+  onToggleZenMode?: (enabled: boolean) => void
+  onCaptureSnapshot?: () => Promise<SnapshotExportResult>
+  canCaptureSnapshot?: boolean
 }
 
 const blankDraft: ServiceDraft = { name: '', url: 'https://', fishId: REEF_FISH[0].id }
@@ -131,6 +136,10 @@ export function ServiceManager({
   onToggleDemoMaxFish,
   lightingMode = DEFAULT_LIGHTING_MODE,
   onChangeLightingMode,
+  zenMode = false,
+  onToggleZenMode,
+  onCaptureSnapshot,
+  canCaptureSnapshot = true,
 }: ServiceManagerProps) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState<ServiceDraft>(blankDraft)
@@ -141,6 +150,8 @@ export function ServiceManager({
   const [importText, setImportText] = useState('')
   const [showImport, setShowImport] = useState(false)
   const [busy, setBusy] = useState<'save' | 'delete' | 'import' | 'reset' | 'retry' | null>(null)
+  const [capturingSnapshot, setCapturingSnapshot] = useState(false)
+  const [snapshotStatus, setSnapshotStatus] = useState('')
   const nameInput = useRef<HTMLInputElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const formErrorRef = useRef<HTMLParagraphElement>(null)
@@ -296,6 +307,20 @@ export function ServiceManager({
     } finally {
       setBusy(null)
       scheduleFocus(() => succeeded ? nameInput.current : formErrorRef.current)
+    }
+  }
+
+  async function handleCapturePhoto() {
+    if (!onCaptureSnapshot || capturingSnapshot) return
+    setCapturingSnapshot(true)
+    setSnapshotStatus('')
+    try {
+      const result = await onCaptureSnapshot()
+      setSnapshotStatus(formatSnapshotResultMessage(result))
+    } catch {
+      setSnapshotStatus('Could not capture an aquarium photo right now.')
+    } finally {
+      setCapturingSnapshot(false)
     }
   }
 
@@ -545,6 +570,32 @@ export function ServiceManager({
               : ''}
             {' '}Applies on WebGPU; saved on this device.
           </p>
+        </section>
+        <section className="display-settings" aria-labelledby="display-settings-title">
+          <h3 id="display-settings-title">Display &amp; photo</h3>
+          <label className="display-setting" htmlFor="zen-display-mode-checkbox">
+            <input
+              id="zen-display-mode-checkbox"
+              type="checkbox"
+              checked={zenMode}
+              onChange={(event) => onToggleZenMode?.(event.target.checked)}
+            />
+            <span>Zen display mode</span>
+          </label>
+          <p>Hides HUD controls, fish labels, FPS badge, and 2D telemetry overlays for an unobstructed tank view. Press <kbd>H</kbd>, <kbd>Esc</kbd>, or use the corner reveal pill to restore controls.</p>
+          <div className="display-actions">
+            <button
+              type="button"
+              className="quiet-button snapshot-action-button"
+              disabled={!onCaptureSnapshot || !canCaptureSnapshot || capturingSnapshot}
+              onClick={() => { void handleCapturePhoto() }}
+            >
+              <CameraIcon />
+              <span>{capturingSnapshot ? 'Capturing…' : 'Capture photo'}</span>
+            </button>
+            <span className="display-shortcut-hint">Clean PNG directly from the live canvas · Shortcut: <kbd>P</kbd></span>
+          </div>
+          {snapshotStatus && <p className="display-action-status" role="status" aria-live="polite">{snapshotStatus}</p>}
         </section>
         <section className="label-settings" aria-labelledby="label-settings-title">
           <h3 id="label-settings-title">Fish labels</h3>

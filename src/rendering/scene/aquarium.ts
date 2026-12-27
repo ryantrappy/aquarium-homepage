@@ -13,6 +13,7 @@ import {
   type PhotoperiodWeights,
 } from '../../lib/lighting-settings'
 import { setSurfaceInputs } from './surface-inputs'
+import { captureCanvasBlob } from '../../lib/aquarium-snapshot'
 import { CLEANING_STATION_CLEANER_SPECIES_ID, getSpeciesBehaviorProfile, isCleaningStationClientSpecies } from '../../lib/fish-behavior'
 import { findWaterRoute, isWaterSegmentSafe } from '../../simulation/habitat-navigation'
 import { findMeshRoute } from '../../simulation/mesh-navigation'
@@ -243,6 +244,7 @@ export interface AquariumController {
   setPointerReactionsEnabled?(enabled: boolean): void
   setPointerPresence?(point: { clientX: number; clientY: number } | null): void
   tapGlass?(options: { clientX: number; clientY: number }): boolean
+  captureSnapshot?(): Promise<Blob | null>
 }
 declare global {
   interface Window {
@@ -4198,6 +4200,19 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         .map(item => item.motion)
       triggerGlassTapStartle(eligibleSwimmers, habitat, worldPoint)
       return true
+    },
+    captureSnapshot() {
+      if (disposed || failed || !loaded || spawnUnavailable) return Promise.resolve(null)
+      return captureCanvasBlob(canvas, {
+        mimeType: 'image/png',
+        beforeCapture: () => {
+          // Draw a fresh synchronous frame immediately before canvas.toBlob() so
+          // neither WebGPU's swapchain texture nor WebGL's non-preserved drawing
+          // buffer is empty when read.
+          render(0, false)
+          return !disposed && !failed
+        },
+      })
     },
     dispose() {
       if (disposed) return; disposed = true; pointerPresence.clear(); cameraFollowListener = undefined; abort.abort(); observer.disconnect(); hudObserver?.disconnect(); if (hudRepositionFrame && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(hudRepositionFrame); hudRepositionFrame = 0 }; renderer.setAnimationLoop(null); lazyQueue = []
