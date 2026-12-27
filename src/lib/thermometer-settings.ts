@@ -1,3 +1,5 @@
+import { reportAccessDenied } from './auth'
+
 export const DEFAULT_CPU_TEMPERATURE_SENSOR_ID = 'coretemp.0:package-id-0'
 
 export type CpuTemperatureChip = 'coretemp' | 'k10temp' | 'zenpower'
@@ -397,6 +399,7 @@ export async function fetchCpuTemperatureTelemetry(
       },
     )
     if (!response.ok) {
+      if (!signal?.aborted) reportAccessDenied(response)
       return {
         sensors: [],
         reading: {
@@ -454,13 +457,14 @@ export function startCpuTemperaturePolling({
 
   const poll = async () => {
     controller.abort()
-    controller = new AbortController()
+    const request = new AbortController()
+    controller = request
     try {
-      const telemetry = await fetchCpuTemperatureTelemetry(sensorId, fetchImpl, controller.signal)
-      if (active) onTelemetry(telemetry)
+      const telemetry = await fetchCpuTemperatureTelemetry(sensorId, fetchImpl, request.signal)
+      if (active && !request.signal.aborted) onTelemetry(telemetry)
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return
-      if (controller.signal.aborted) return
+      if (request.signal.aborted) return
     }
   }
 

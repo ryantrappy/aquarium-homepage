@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { reportAccessDenied } from '../lib/auth'
 import {
   NETWORK_PUMP_AUTO,
   NETWORK_PUMP_HIDDEN,
@@ -26,12 +27,16 @@ export function useNetworkPump(options: UseNetworkPumpOptions = {}) {
   const [reading, setReading] = useState<NetworkPumpReading>()
 
   useEffect(() => {
+    if (!enabled) {
+      setSelection(undefined)
+      return
+    }
     try {
       setSelection(localStorage.getItem(NETWORK_PUMP_STORAGE_KEY) || NETWORK_PUMP_AUTO)
     } catch {
       setSelection(NETWORK_PUMP_AUTO)
     }
-  }, [])
+  }, [enabled])
 
   useEffect(() => {
     if (!enabled) {
@@ -79,6 +84,13 @@ export function useNetworkPump(options: UseNetworkPumpOptions = {}) {
           cache: 'no-store',
           signal: controller.signal,
         })
+        if (!active || request !== controller) return
+        if (reportAccessDenied(response)) {
+          setSources([])
+          setReading(undefined)
+          setSelection(undefined)
+          return
+        }
         if (!response.ok) throw new Error('Network traffic endpoint unavailable')
         const data = networkTelemetrySchema.parse(await response.json())
         if (!active || request !== controller) return
