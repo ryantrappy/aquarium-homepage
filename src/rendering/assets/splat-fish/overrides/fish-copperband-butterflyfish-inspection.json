@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-copperband-butterflyfish",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.440731,
+        1.257143,
+        1.994089
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "6f41a952d14cc5fe84f379cf66805ec43baabe9f4b5f9cc5c878efd15ad59a69",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_copperband_butterflyfish.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Copperband butterflyfish (Chelmon rostratus) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-169 studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.220365,
+      -0.616749,
+      -0.994089
+    ],
+    "max": [
+      0.220365,
+      0.640394,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "copperband_butterflyfish_body",
+      "role": "fish",
+      "vertexCount": 4970,
+      "boundsM": {
+        "min": [
+          -0.220365,
+          -0.616749,
+          -0.994089
+        ],
+        "max": [
+          0.220365,
+          0.640394,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Chelmon rostratus)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq169/originals/copperband-butterflyfish.png",
+    "referenceHeightToLength": 0.632512,
+    "measuredHeightToLength": 0.630435,
+    "relativeDeviationPct": 0.33
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-flame-angelfish",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.503524,
+        1.260997,
+        1.994135
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "42eb5160d70962bb74c9d375d0655c1b81bf405c704f7735ab45e474f9efc3f6",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_flame_angelfish.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Flame angelfish (Centropyge loricula) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-169 studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.251762,
+      -0.656892,
+      -0.994135
+    ],
+    "max": [
+      0.251762,
+      0.604106,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "flame_angelfish_body",
+      "role": "fish",
+      "vertexCount": 4956,
+      "boundsM": {
+        "min": [
+          -0.251762,
+          -0.656892,
+          -0.994135
+        ],
+        "max": [
+          0.251762,
+          0.604106,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Centropyge loricula)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq169/originals/flame-angelfish.png",
+    "referenceHeightToLength": 0.637341,
+    "measuredHeightToLength": 0.632353,
+    "relativeDeviationPct": 0.78
+  }
+}

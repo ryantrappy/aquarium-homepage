@@ -53,57 +53,6 @@
       "exact_prompt": "not retained in the linked project docs; this manifest does not reconstruct it",
       "status": "frozen tracked WebP canonical output",
       "alpha_visible_width_fraction": 0.918333
-    },
-    {
-      "species_id": "lyretail-anthias",
-      "path": "public/fish/lyretail-anthias.webp",
-      "sha256": "a7a2eecaa5d7529f632fae76efa86a059e8c857817aeb489b62d1fbd99baed05",
-      "bytes": 37162,
-      "dimensions_px": [
-        600,
-        300
-      ],
-      "generation_date": "2026-11-03",
-      "generation_method": "OpenAI built-in ImageGen, as recorded in linked project docs",
-      "history_record": "docs/fish-assets.md",
-      "source_png_path": "not recorded in the repository; do not infer a raw-source filename",
-      "exact_prompt": "not retained in the linked project docs; this manifest does not reconstruct it",
-      "status": "frozen tracked WebP canonical output",
-      "alpha_visible_width_fraction": 0.951667
-    },
-    {
-      "species_id": "flame-angelfish",
-      "path": "public/fish/flame-angelfish.webp",
-      "sha256": "d208dbbf1c13302661d764e72f50e087a9d8256f1f766b35a789d235993e1016",
-      "bytes": 59464,
-      "dimensions_px": [
-        600,
-        400
-      ],
-      "generation_date": "2026-11-03",
-      "generation_method": "OpenAI built-in ImageGen, as recorded in linked project docs",
-      "history_record": "docs/fish-assets.md",
-      "source_png_path": "not recorded in the repository; do not infer a raw-source filename",
-      "exact_prompt": "not retained in the linked project docs; this manifest does not reconstruct it",
-      "status": "frozen tracked WebP canonical output",
-      "alpha_visible_width_fraction": 0.953333
-    },
-    {
-      "species_id": "copperband-butterflyfish",
-      "path": "public/fish/copperband-butterflyfish.webp",
-      "sha256": "4b3b4ca06d6c9563029c74723a245b286b533711cc952bdb51560d4e66fc4617",
-      "bytes": 65764,
-      "dimensions_px": [
-        600,
-        400
-      ],
-      "generation_date": "2026-11-03",
-      "generation_method": "OpenAI built-in ImageGen, as recorded in linked project docs",
-      "history_record": "docs/fish-assets.md",
-      "source_png_path": "not recorded in the repository; do not infer a raw-source filename",
-      "exact_prompt": "not retained in the linked project docs; this manifest does not reconstruct it",
-      "status": "frozen tracked WebP canonical output",
-      "alpha_visible_width_fraction": 0.983333
     }
   ],
   "legacy_unverified_webp": [
@@ -277,45 +226,6 @@
         "dimensions_px": [
           600,
           200
-        ],
-        "encoder": "cwebp -resize 600 0 -q 90 -alpha_q 100 -m 6 -metadata none",
-        "alpha_preserved": true
-      }
-    },
-    {
-      "species_id": "mandarin-dragonet",
-      "generation_date": "2026-11-04",
-      "tool_mode": "built-in image_gen tool; no CLI/API fallback",
-      "source_path": "/Users/ryantrapp/.codex/generated_images/01a1a16d-77f6-78f1-9a39-69c95fec7a08/exec-aa45aac8-7173-4a1f-8a27-370c252d3a69.png",
-      "copied_byte_for_byte_from_source": true,
-      "prompt": "Use case: photorealistic-natural. Asset type: transparent species cutout for a reef-aquarium fish catalog and in-scene preview. Subject: one adult male mandarin dragonet (Synchiropus splendidus), low elongated body with vivid orange coloring and curved turquoise-green bands edged in black, blue-edged fins, and the male's extended first dorsal ray. Composition: clean full-body lateral side profile, entire fish and every fin visible with generous transparent padding, fish facing right. Lighting: neutral soft reef light, crisp natural surface detail, saturated but biologically credible color. Background: genuinely transparent. Constraints: one fish only; correct dragonet body and fin arrangement; no coral, water, rocks, sand, ground plane, cast shadow, text, border, logo, or watermark.",
-      "sha256": "4925ea0909c63cde2ea6142a1ce9b0f37f5871dd50a442819ed47f39c0c9507a",
-      "bytes": 1774829,
-      "dimensions_px": [
-        1881,
-        836
-      ],
-      "format": "PNG (archived original source)",
-      "mode": "RGBA",
-      "alpha_channel_present": true,
-      "alpha_extrema": [
-        0,
-        255
-      ],
-      "status": "root-approved project-original static preview source preserved byte-for-byte; optimized active WebP derivative recorded below; not a final photorealistic or animated fish asset",
-      "maximum_alpha_at_canvas_edge": 4,
-      "edge_pixels_alpha_over_128": 0,
-      "original_active_path_before_aq66": "public/fish/mandarin-dragonet-v2.png",
-      "archived_original_path": "docs/asset-evidence/aq66/originals/mandarin-dragonet-v2.png",
-      "path": "docs/asset-evidence/aq66/originals/mandarin-dragonet-v2.png",
-      "alpha_visible_width_fraction": 0.963333,
-      "optimized_webp": {
-        "path": "public/fish/mandarin-dragonet.webp",
-        "sha256": "ef713d31215feb75f3c857c32ddbf47be767b84966f4219a94e358fecdbe2274",
-        "bytes": 57184,
-        "dimensions_px": [
-          600,
-          267
         ],
         "encoder": "cwebp -resize 600 0 -q 90 -alpha_q 100 -m 6 -metadata none",
         "alpha_preserved": true
@@ -523,6 +433,122 @@
         "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
         "alpha_preserved": true
       }
+    },
+    {
+      "species_id": "flame-angelfish",
+      "generation_date": "2026-12-26",
+      "tool_mode": "Project-original studio lateral profile with extracted alpha (AQ-169)",
+      "license": "original",
+      "archived_original_path": "docs/asset-evidence/aq169/originals/flame-angelfish.png",
+      "sha256": "e72da02852dbfe81e89f85a9c18d450395fe0aaf1ffae5eed3dcf649c21d5d14",
+      "bytes": 961706,
+      "dimensions_px": [
+        1206,
+        804
+      ],
+      "format": "PNG",
+      "mode": "RGBA",
+      "alpha_channel_present": true,
+      "alpha_visible_width_fraction": 0.883333,
+      "optimized_webp": {
+        "path": "public/fish/flame-angelfish.webp",
+        "sha256": "077722e968e2ca3c22f7f2e9747f5fb23924d95d0023f8dc65519efa9f5ebb97",
+        "bytes": 27206,
+        "dimensions_px": [
+          600,
+          400
+        ],
+        "source": "Blender orthographic bind-pose render from build_fish_flame_angelfish.py, using the original profile for the material",
+        "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
+        "alpha_preserved": true
+      }
+    },
+    {
+      "species_id": "copperband-butterflyfish",
+      "generation_date": "2026-12-26",
+      "tool_mode": "Project-original studio lateral profile with extracted alpha (AQ-169)",
+      "license": "original",
+      "archived_original_path": "docs/asset-evidence/aq169/originals/copperband-butterflyfish.png",
+      "sha256": "b55e48253efc80d61f690331d200e6df54ba533815f5c7116da6d30947d9b9d1",
+      "bytes": 940912,
+      "dimensions_px": [
+        1206,
+        804
+      ],
+      "format": "PNG",
+      "mode": "RGBA",
+      "alpha_channel_present": true,
+      "alpha_visible_width_fraction": 0.875,
+      "optimized_webp": {
+        "path": "public/fish/copperband-butterflyfish.webp",
+        "sha256": "bac635a26231f83cba7f6b45760c384428dfde28b58681a62681249691ad87e4",
+        "bytes": 29850,
+        "dimensions_px": [
+          600,
+          400
+        ],
+        "source": "Blender orthographic bind-pose render from build_fish_copperband_butterflyfish.py, using the original profile for the material",
+        "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
+        "alpha_preserved": true
+      }
+    },
+    {
+      "species_id": "mandarin-dragonet",
+      "generation_date": "2026-12-26",
+      "tool_mode": "Project-original studio lateral profile with extracted alpha (AQ-169)",
+      "license": "original",
+      "archived_original_path": "docs/asset-evidence/aq169/originals/mandarin-dragonet.png",
+      "sha256": "168ea571375dcdb3c3c0e2cb23cf28056d9a8f9e820bc3c406009379835dfcf6",
+      "bytes": 833337,
+      "dimensions_px": [
+        1206,
+        804
+      ],
+      "format": "PNG",
+      "mode": "RGBA",
+      "alpha_channel_present": true,
+      "alpha_visible_width_fraction": 0.913333,
+      "optimized_webp": {
+        "path": "public/fish/mandarin-dragonet.webp",
+        "sha256": "520d4a50c424847fc8b33ad136bad94ed66fcfee186a3e979cece7a281e94a5d",
+        "bytes": 31418,
+        "dimensions_px": [
+          600,
+          400
+        ],
+        "source": "Blender orthographic bind-pose render from build_fish_mandarin_dragonet.py, using the original profile for the material",
+        "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
+        "alpha_preserved": true
+      }
+    },
+    {
+      "species_id": "lyretail-anthias",
+      "generation_date": "2026-12-26",
+      "tool_mode": "Project-original studio lateral profile with extracted alpha (AQ-169)",
+      "license": "original",
+      "archived_original_path": "docs/asset-evidence/aq169/originals/lyretail-anthias.png",
+      "sha256": "a66a60373d501af6567135f0251506d1571d92fb4c221c50b02b9bd534626045",
+      "bytes": 686270,
+      "dimensions_px": [
+        1206,
+        804
+      ],
+      "format": "PNG",
+      "mode": "RGBA",
+      "alpha_channel_present": true,
+      "alpha_visible_width_fraction": 0.92,
+      "optimized_webp": {
+        "path": "public/fish/lyretail-anthias.webp",
+        "sha256": "a82bed207d4171e55158cd525769a2c72fbadcf9cd3697032f1ca8b7e4ced480",
+        "bytes": 22234,
+        "dimensions_px": [
+          600,
+          400
+        ],
+        "source": "Blender orthographic bind-pose render from build_fish_lyretail_anthias.py, using the original profile for the material",
+        "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
+        "alpha_preserved": true
+      }
     }
   ],
   "existing_user_supplied_selection_thumbnails": [
@@ -632,6 +658,6 @@
       "source": "Project-original Blender 5.2.3 LTS Cycles transparent render (build_invertebrate_scarlet_skunk_cleaner_shrimp.py); encoded with cwebp -q 88."
     }
   ],
-  "archived_original_png_total_bytes": 14835061,
-  "active_fish_thumbnail_total_bytes": 700282
+  "archived_original_png_total_bytes": 16482457,
+  "active_fish_thumbnail_total_bytes": 591416
 }
