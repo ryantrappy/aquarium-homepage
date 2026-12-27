@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { loadReefVisibility } from './reef-visibility'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceConfig } from '../../lib/services'
@@ -1797,6 +1798,33 @@ describe('camera zoom (AQ-62)', () => {
     expect(release).not.toHaveBeenCalled()
     controller.dispose()
     expect(release).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['max', 'standard'])('disposes an incomplete %s rock before resolving the Standard model', async quality => {
+    window.history.replaceState({}, '', '/?reefQuality=' + quality)
+    const load = GLTFLoader.prototype.loadAsync
+    const released = vi.fn()
+    let attempts = 0
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockImplementation(async function (this: GLTFLoader, url) {
+      const model = await load.call(this, url)
+      if (url.includes('reef-fresh-liverock') && attempts++ === 0) {
+        const mesh = model.scene.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+        mesh.material.map = new THREE.Texture()
+        for (const resource of [mesh.geometry, mesh.material, mesh.material.map]) {
+          resource.addEventListener('dispose', released)
+        }
+        Object.assign(model, { parser: {
+          associations: new Map([[mesh.material, { materials: 0 }]]),
+          json: { materials: [{ normalTexture: { index: 0 } }] },
+        } })
+      }
+      return model
+    })
+    await start()
+    expect(state.reefLoads).toEqual([quality === 'max' ? 'reef-fresh-hq' : 'reef-fresh', 'reef-fresh'])
+    expect(released).toHaveBeenCalledTimes(3)
+    controller.dispose()
+    expect(released).toHaveBeenCalledTimes(3)
   })
 
   it('loads the max-quality reef-fresh-hq pack only when ?reefQuality=max is present', async () => {

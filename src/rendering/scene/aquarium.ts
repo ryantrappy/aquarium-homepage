@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import { applyLiveRockMaterial } from './coral-material'
 import { mountedAnemoneHosts } from './anemone-host'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
+import { MissingModelTexture, validateAquariumModel } from './model-validation'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { ServiceConfig } from '../../lib/services'
@@ -1047,6 +1048,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (!lookDevConfig || !lookDevCurrentAssets.has(key)) return
     lookDevPendingAssets.delete(key)
     if (failedAsset) lookDevFailedAssets.add(key)
+    else lookDevFailedAssets.delete(key)
     settleLookDevReadiness()
   }
   let meshNavigationGeneration = 0
@@ -2988,6 +2990,16 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     })
     window.__AQUARIUM_LOOKDEV__ = lookDevBridge
   }
+  async function loadModel(url: string): Promise<GLTF> {
+    const model = await loader.loadAsync(url)
+    try {
+      validateAquariumModel(model)
+      return model
+    } catch (error) {
+      disposeTree(model.scene, environmentMap?.texture)
+      throw error
+    }
+  }
   // Per-asset fish load with failure isolation (AQ-76 AC #2): a single GLB
   // failure logs a warning and leaves that species on its thumbnail sprite
   // instead of failing the whole scene, as the old single Promise.all did.
@@ -2997,7 +3009,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     beginLookDevAsset(lookDevKey)
     try {
       const url = webglFallbackFor(id)?.url ?? modelUrls[id]
-      const model = await loader.loadAsync(url)
+      const model = await loadModel(url)
       if (disposed || failed) { disposeTree(model.scene, environmentMap?.texture); finishLookDevAsset(lookDevKey); return undefined }
       gpu?.prepareFish(id, model.scene, model.animations[0])
       loadedAssets.add(model)
@@ -3075,7 +3087,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (started) return started
     const lookDevKey = `scene:${url}`
     beginLookDevAsset(lookDevKey)
-    const request = loader.loadAsync(url).then(model => {
+    const request = loadModel(url).then(model => {
       if (disposed || failed) disposeTree(model.scene, environmentMap?.texture)
       else loadedAssets.add(model)
       finishLookDevAsset(lookDevKey)
@@ -3113,11 +3125,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const base = typeof import.meta.env?.BASE_URL === 'string' ? import.meta.env.BASE_URL : '/'
         const urls = reefFreshAssetUrls(reefQuality, base, !!gpu)
         const loadWithFallback = async (primary: string, fallback: string): Promise<GLTF> => {
-          if (primary === fallback) return loadSceneAsset(primary)
           try {
             return await loadSceneAsset(primary)
           } catch (error) {
-            console.warn(`Reef asset unavailable (${primary}), falling back to the original Standard asset`, error)
+            if (disposed || failed) throw error
+            // With no lower tier available, retry a transient image decode once.
+            if (primary === fallback && !(error instanceof MissingModelTexture)) throw error
+            console.warn(`Reef asset unavailable (${primary}), loading the Standard asset`, error)
             return loadSceneAsset(fallback)
           }
         }

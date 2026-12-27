@@ -784,3 +784,7 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-26 — AQ-183 actioned. Root reviewed the twelve mapped materials and five unchanged studio profiles in WebGPU at two angles. The production demo passed at both project sizes. No source asset changes or deployment.
 
 2026-12-26 — AQ-184 actioned. Root verified Settings focus, scrolling, editing, demo controls and both keyboard inspection keys on phone and laptop. Private and demo checks used isolated fixtures. No deployment.
+
+2026-12-26 evening audit review — Root reviewed all retained entries through AQ-184. Completed deliveries and the separate feature brainstorming entry are actioned. Earlier sequencing and branch directions are superseded. The local two-size WebGPU review, WebGL compatibility, original asset preservation and user-managed deployment remain current policy. The AQ-168–182 queue, PR 112 review and DRAFT-1 remain pending separately. AQ-185 is in progress.
+
+2026-12-26 — AQ-185 actioned. Root verified fallback to Standard, resource disposal and the yellow tang preview link. Eight healthy production sessions loaded without browser warnings or errors. No source models changed or deployed.
