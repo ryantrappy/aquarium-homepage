@@ -10,6 +10,19 @@ export const WEBGPU_BLOOM_CONFIG = Object.freeze({
   maxInputRadiance: 6.0,
 } as const)
 
+/** Maximum mip0 horizontal resolution (px) for the 5-mip separable HDR bloom pyramid (`AQ-182`). */
+export const WEBGPU_BLOOM_MAX_BASE_WIDTH_PX = 720
+
+/**
+ * Caps selective HDR bloom's base mip at `<= 720 px` wide (matching the volumetric
+ * shaft target cap) so Retina Max (`2880×1800`) runs the 12 bloom passes at `720×450`
+ * (4× fewer fragments) while preserving identical wide photographic halation.
+ */
+export function computeWebGPUBloomResolutionScale(bufferWidth: number): number {
+  const safeW = Math.max(1, Math.floor(Number.isFinite(bufferWidth) ? bufferWidth : 1))
+  return Math.min(0.5, WEBGPU_BLOOM_MAX_BASE_WIDTH_PX / safeW)
+}
+
 /**
  * Pure TypeScript check mirroring the high-pass luminance gate so unit tests
  * can assert that midtones (fish skin, live rock, unlit sand) receive zero bloom

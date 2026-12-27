@@ -1,7 +1,8 @@
 import { DepthTexture, HalfFloatType, NodeUpdateType, RenderPipeline, RenderTarget, Vector2, type Node, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu'
+import { WEBGPU_MAIN_RENDER_TARGET_TAG } from './reef-overview'
 import { applyWebGPUDepthOptics } from './webgpu-depth-optics'
 import { dot, perspectiveDepthToViewZ, renderOutput, texture, rtt, screenSize, screenUV, smoothstep, uniform, vec2, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
-import { createWebGPUBloomPass } from './webgpu-bloom'
+import { computeWebGPUBloomResolutionScale, createWebGPUBloomPass } from './webgpu-bloom'
 import { SHAFT_BEAM_CELL_M, SHAFT_WARP_STRENGTH } from './light-shafts'
 import { WEBGPU_FIXTURE, shaftFootprintShader } from './webgpu-fixture'
 import type { WebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
@@ -50,7 +51,7 @@ export function computeShaftTargetSize(bufferWidth: number, bufferHeight: number
   }
 }
 
-export const WEBGPU_SHAFT_RAYMARCH_STEPS = 20
+export const WEBGPU_SHAFT_RAYMARCH_STEPS = 14
 export const WEBGPU_SHAFT_FILTER_OFFSET_TEXELS = 0.5
 export const WEBGPU_SHAFT_PANEL_BEAM_GAIN = 4.2
 export const WEBGPU_SHAFT_PANEL_CORE_GLOW = 0.015
@@ -101,16 +102,19 @@ fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: 
   let cell = vec2u(floor(st * shaftSize)) & vec2u(1u);
   let bayer = f32((cell.x * 2u) ^ (cell.y * 3u));
   let jitter = (bayer + 0.5) * 0.25;
+  let raySlope = normalize(vec2f(0.28,0.12)) * (0.11 / ${optics.sunDirection.y});
   var sum = 0.0;
   for (var i = 0; i < steps; i++) {
     let p = eye + ray * (start + (f32(i) + jitter) * stride);
+    let panel = shaftFootprint(p);
+    if (panel <= 0.001) { continue; }
     let depth = top - p.y;
-    let surf = p.xz + normalize(vec2f(0.28,0.12)) * depth * (0.11 / ${optics.sunDirection.y});
+    let fade = exp(-depth*0.26) * smoothstep(-2.45,1.30,p.y) * smoothstep(0.03,0.48,depth);
+    if (fade <= 0.001) { continue; }
+    let surf = p.xz + raySlope * depth;
     let wave = waveField(surf,t);
     let curtain = 0.24 + 0.76 * shaftNoise(vec2f(surf.x*6.2+t*0.06,p.y*0.26));
     let gate = smoothstep(-0.18,0.56,wave.w)*curtain;
-    let fade = exp(-depth*0.26) * smoothstep(-2.45,1.30,p.y) * smoothstep(0.03,0.48,depth);
-    let panel = shaftFootprint(p);
     let beam = pow(beamPattern(surf,t),1.55) * (0.14 + 0.86*gate);
     sum += (beam * (${WEBGPU_SHAFT_PANEL_BEAM_GAIN.toFixed(1)} * panel) + ${WEBGPU_SHAFT_PANEL_CORE_GLOW.toFixed(3)} * panel) * fade * stride;
   }
@@ -132,6 +136,7 @@ export function createWebGPULighting(
   const size = new Vector2()
   const depth = new DepthTexture(1, 1)
   const reef = new RenderTarget(1, 1, { type: HalfFloatType, depthTexture: depth, samples: renderer.samples })
+  reef.texture.name = WEBGPU_MAIN_RENDER_TARGET_TAG
   const source = texture(reef.texture)
   const viewZ = perspectiveDepthToViewZ(texture(depth).r, uniform(camera.near), uniform(camera.far))
   const time = uniform(0)
@@ -168,31 +173,55 @@ export function createWebGPULighting(
   // the canvas would rebuild the pipelines for all its materials. The
   // cheaper tiers only need the final tone mapping and color conversion.
   const direct = new RenderPipeline(renderer, vec4(source.rgb, 1))
+  let lastWidth = 0
+  let lastHeight = 0
+  let lastScenePassMs = 0
+  let lastPostPassMs = 0
   return {
-    render(seconds: number, raymarch: boolean) {
+    render(seconds: number, raymarch: boolean, measureTimings = false) {
       renderer.getDrawingBufferSize(size)
-      reef.setSize(size.x, size.y)
+      if (size.x !== lastWidth || size.y !== lastHeight) {
+        lastWidth = size.x
+        lastHeight = size.y
+        reef.setSize(size.x, size.y)
+        const target = computeShaftTargetSize(size.x, size.y)
+        shaftTargetSize.value.set(target.width, target.height)
+        shafts.setResolutionScale(target.scale)
+        bloomPass.setResolutionScale(computeWebGPUBloomResolutionScale(size.x))
+      }
       const previous = renderer.getRenderTarget()
+      const t0 = measureTimings ? performance.now() : 0
       try {
         renderer.setRenderTarget(reef)
         renderer.render(scene, camera)
       } finally {
         renderer.setRenderTarget(previous)
       }
+      const t1 = measureTimings ? performance.now() : 0
       if (!raymarch) {
         direct.render()
+        if (measureTimings) {
+          lastScenePassMs = Math.max(0, t1 - t0)
+          lastPostPassMs = Math.max(0, performance.now() - t1)
+        }
         return
       }
       time.value = seconds
-      const target = computeShaftTargetSize(size.x, size.y)
-      shaftTargetSize.value.set(target.width, target.height)
-      shafts.setResolutionScale(target.scale)
       pipeline.render()
+      if (measureTimings) {
+        lastScenePassMs = Math.max(0, t1 - t0)
+        lastPostPassMs = Math.max(0, performance.now() - t1)
+      }
+    },
+    getPassTimings() {
+      return { scenePassMs: lastScenePassMs, postPassMs: lastPostPassMs }
     },
     getBufferSizes() {
+      const bright = (bloomPass as unknown as { _renderTargetBright?: { width: number; height: number } })._renderTargetBright
       return {
-        depth: [reef.width, reef.height],
-        shaft: [shafts.renderTarget?.width ?? 0, shafts.renderTarget?.height ?? 0],
+        depth: [reef.width, reef.height] as [number, number],
+        shaft: [shafts.renderTarget?.width ?? 0, shafts.renderTarget?.height ?? 0] as [number, number],
+        bloom: [bright?.width ?? 0, bright?.height ?? 0] as [number, number],
       }
     },
     dispose() {

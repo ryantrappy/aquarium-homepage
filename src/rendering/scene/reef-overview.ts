@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { DEFAULT_CAMERA_DISTANCE_M, DEFAULT_CAMERA_TARGET, OVERVIEW_CAMERA_FOV_DEGREES } from './camera-zoom'
 
 export type OverviewFaces = Record<string, { signature: number; faces: string }>
+/** Tag placed on WebGPU's primary HDR scene target so overview culling activates on the main pass (`AQ-182`). */
+export const WEBGPU_MAIN_RENDER_TARGET_TAG = 'reef-webgpu-main-hdr'
 export const overviewEye = new THREE.Vector3(
   DEFAULT_CAMERA_TARGET.x, DEFAULT_CAMERA_TARGET.y, DEFAULT_CAMERA_TARGET.z + DEFAULT_CAMERA_DISTANCE_M,
 )
@@ -55,7 +57,11 @@ export function installOverviewIndex(mesh: THREE.Mesh, record: OverviewFaces[str
     if (geometry.index === overview) geometry.setIndex(source)
   }
   mesh.onBeforeRender = (renderer, scene, camera, current, surface) => {
-    if (current !== geometry || surface !== material || scene.overrideMaterial || renderer.getRenderTarget()
+    const renderTarget = renderer.getRenderTarget()
+    const isMainTarget = !renderTarget || renderTarget.texture?.name === WEBGPU_MAIN_RENDER_TARGET_TAG
+    const materialMatches = surface === material
+      || (Boolean((surface as { isNodeMaterial?: boolean } | null)?.isNodeMaterial) && mesh.material === material)
+    if (current !== geometry || !materialMatches || scene.overrideMaterial || !isMainTarget
       || geometry.index !== source || source.version !== indexVersion || !transform.equals(mesh.matrixWorld)
       || geometry.getAttribute('position') !== position || position.version !== positionVersion
       || material.displacementMap || material.clippingPlanes?.length || material.alphaHash

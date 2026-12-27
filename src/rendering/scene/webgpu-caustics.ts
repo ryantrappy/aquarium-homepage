@@ -61,21 +61,29 @@ fn warpedCausticUV(uv: vec2f, t: f32) -> vec2f {
 `)
 
 const causticHelpers = wgsl(`
-fn combineCausticLayers(a: f32, b: f32) -> f32 {
-  let skirt = 0.22 * a + 0.13 * b;
-  let core = 0.60 * pow(a, 2.15) + 0.34 * pow(b, 2.35);
+fn combineCausticLayersSharedB(a: f32, b: f32, bTerm: f32) -> f32 {
+  let skirt = 0.22 * a;
+  let core = 0.60 * pow(a, 2.15);
   let cusps = 1.30 * pow(max(a * b, 0.0), 0.85);
-  return clamp(skirt + core + cusps, 0.0, 1.55);
+  return clamp(skirt + core + bTerm + cusps, 0.0, 1.55);
 }
 `)
 
 const evaluateCausticRgb = wgslFn<[Node, Node, Node, Node]>(`
 fn reefCausticRgb(aR: f32, aG: f32, aB: f32, bG: f32) -> vec4f {
-  let gVal = combineCausticLayers(aG, bG);
-
-  let rVal = combineCausticLayers(aR, bG);
-  let bVal = combineCausticLayers(aB, bG);
+  let bTerm = 0.13 * bG + 0.34 * pow(bG, 2.35);
+  let gVal = combineCausticLayersSharedB(aG, bG, bTerm);
+  let rVal = combineCausticLayersSharedB(aR, bG, bTerm);
+  let bVal = combineCausticLayersSharedB(aB, bG, bTerm);
   return vec4f(rVal, gVal, bVal, clamp(aG * 0.72 + bG * 0.28, 0.0, 1.0));
+}
+`, [causticHelpers])
+
+const evaluateCausticMono = wgslFn<[Node, Node]>(`
+fn reefCausticMono(aG: f32, bG: f32) -> vec4f {
+  let bTerm = 0.13 * bG + 0.34 * pow(bG, 2.35);
+  let gVal = combineCausticLayersSharedB(aG, bG, bTerm);
+  return vec4f(gVal, gVal, gVal, clamp(aG * 0.72 + bG * 0.28, 0.0, 1.0));
 }
 `, [causticHelpers])
 
@@ -100,6 +108,7 @@ fn applyCausticLight(
   let surfaceGain = params.z;
   let darkening = params.w;
   let mask = max(up, 0.0) * depthFade * shadowGate * skyOpen;
+  if (mask <= 0.0005) { return lit; }
 
   // Gentle trough contrast between filaments, cleanly extinguished in cast shadows.
   let trough = 1.0 - darkening * (1.0 - caustic.w) * mask;
@@ -128,6 +137,7 @@ export function applyWebGPUCaustics(
   up: Node<'float'>,
   photoperiod?: WebGPUPhotoperiodUniforms,
   biofluorescence?: Node<'vec3'>,
+  visibilitySample?: Node<'vec4'>,
 ): Node<'vec4'> {
   const u = inputs.caustics!
   const isSand = Boolean(inputs.sand)
@@ -147,12 +157,14 @@ export function applyWebGPUCaustics(
   const uvA = warpedUV(pA, t) as Node<'vec2'>
   const green = sample(uvA)
   const accent = sample(warpedUV(pB, t.mul(-0.82)) as Node<'vec2'>)
-  // Offset the filtered field in texture space so all wavelengths share one warp.
-  const dispersion = vec2(sun.x, sun.z).add(wave.yz.mul(1.8))
-    .mul(WEBGPU_CAUSTIC_DISPERSION / CAUSTIC_VORONOI_CELLS)
-  const red = isSand ? sample(uvA.add(dispersion)) : green
-  const blue = isSand ? sample(uvA.sub(dispersion)) : green
-  const caustic = evaluateCausticRgb(red, green, blue, accent) as Node<'vec4'>
+  // Sand gets subtle chromatic dispersion; rock, coral, and fish evaluate a single shared caustic curve.
+  const caustic = isSand
+    ? (() => {
+      const dispersion = vec2(sun.x, sun.z).add(wave.yz.mul(1.8))
+        .mul(WEBGPU_CAUSTIC_DISPERSION / CAUSTIC_VORONOI_CELLS)
+      return evaluateCausticRgb(sample(uvA.add(dispersion)), green, sample(uvA.sub(dispersion)), accent) as Node<'vec4'>
+    })()
+    : evaluateCausticMono(green, accent) as Node<'vec4'>
 
   const depthFade = dist.mul(-0.042).add(1).clamp(0.42, 1)
   const focusMod = wave.w.mul(u.uFocusGain.value).add(0.84).clamp(0.48, 1.30)
@@ -166,7 +178,9 @@ export function applyWebGPUCaustics(
     : up
 
   let skyOpen: Node<'float'> = float(1)
-  if (inputs.visibility) {
+  if (visibilitySample) {
+    skyOpen = smoothstep(0.18, 0.68, visibilitySample.g.max(visibilitySample.b.mul(0.85)))
+  } else if (inputs.visibility) {
     const { grid, layout: { origin, scale } } = inputs.visibility
     const point = positionWorld.sub(vec3(origin.x, origin.y, origin.z)).div(scale)
     const probe = point.add(normalWorldGeometry.mul(0.018)).add(vec3(2.5, 0.125, 1)).div(vec3(5, 2.5, 2))

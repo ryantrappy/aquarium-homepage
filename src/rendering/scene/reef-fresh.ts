@@ -836,7 +836,13 @@ export function assembleReefFreshScene(options: {
         ownedGeometry.push(grown)
       }
       node.castShadow = isTallShadowCaster
-      node.receiveShadow = true
+      // Three's WebGPU VSMShadowMap renders every `receiveShadow` mesh into the shadow
+      // map (`castShadow || (receiveShadow && VSMShadowMap)`). Foreground/low micro-polyp
+      // colonies already get full 3D occlusion from `visibility-webgpu.bin`, so opting
+      // them out of `receiveShadow` on WebGPU avoids re-rasterizing ~1.9M polyp triangles
+      // during shadow refreshes while keeping sand, live rock, rubble, and tall SPS VSM
+      // shadows intact and leaving WebGL untouched (`AQ-182`).
+      node.receiveShadow = options.webgpu ? isTallShadowCaster : true
       if (!isTallShadowCaster) node.userData.shaftNonOccluder = true
       else if (!motion.enabled) node.userData.shaftStaticOccluder = true
       // Enable tight local-box collision bounds in reef-mesh-navigation.ts so sphere cubes
@@ -882,9 +888,25 @@ export function assembleReefFreshScene(options: {
 
     coralRoot.add(coralClone.root)
     if (entry.id === 'coral_19_zoanthids_farleftmid' || entry.id === 'coral_09_zoanthids_leftarchshoulder') {
+      // Secondary background rock patches are ~30-45 px wide; use compact zoanthid
+      // polyp tessellation on WebGPU to cut sub-pixel overdraw while keeping hero
+      // colonies at full density (`AQ-182`).
+      let patchPrototype = coralClone.root
+      if (options.webgpu && !compact) {
+        const compactRoot = coralClone.root.clone()
+        compactRoot.traverse(patchNode => {
+          if (!(patchNode instanceof THREE.Mesh)) return
+          const compactZoa = expandZoanthids(source.children[0] instanceof THREE.Mesh ? source.children[0].geometry : patchNode.geometry, true, true)
+          if (compactZoa) {
+            patchNode.geometry = compactZoa
+            ownedGeometry.push(compactZoa)
+          }
+        })
+        patchPrototype = compactRoot
+      }
       for (const [i, patch] of patches.entries()) {
         if ((i % 2 === 0) !== (entry.id === 'coral_09_zoanthids_leftarchshoulder')) continue
-        patch.add(coralClone.root.clone())
+        patch.add(patchPrototype.clone())
         reefGroup.add(patch)
         mountedCorals.push({
           socketName: patch.name, coralAssetId: entry.id, root: patch, materialControllers: [],
