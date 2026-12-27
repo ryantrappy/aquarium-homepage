@@ -3,10 +3,11 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AquariumScene } from './AquariumScene'
+import type { DiskReservoirState } from './DiskReservoir'
 import type { SceneStatus } from '../rendering/scene/aquarium'
 
-const { init, start, stop, release } = vi.hoisted(() => ({
-  init: vi.fn(), start: vi.fn(), stop: vi.fn(), release: vi.fn(),
+const { init, start, stop, release, setDiskReservoir } = vi.hoisted(() => ({
+  init: vi.fn(), start: vi.fn(), stop: vi.fn(), release: vi.fn(), setDiskReservoir: vi.fn(),
 }))
 vi.mock('../rendering/scene/webgpu', () => ({ createReefWebGPU: init }))
 vi.mock('../rendering/scene/aquarium', () => ({ createAquarium: start }))
@@ -24,7 +25,7 @@ beforeEach(() => {
   init.mockResolvedValue(device)
   start.mockImplementation((_canvas, _overlay, _services, _paused, status: (s: SceneStatus) => void) => {
     status('ready')
-    return { update: vi.fn(), dispose: stop }
+    return { update: vi.fn(), dispose: stop, setDiskReservoir }
   })
   host = document.createElement('div')
   document.body.append(host)
@@ -90,4 +91,51 @@ it('releases a device that completes after unmount without starting the scene', 
   await act(async () => finish(device))
   expect(release).toHaveBeenCalledOnce()
   expect(start).not.toHaveBeenCalled()
+})
+
+it('renders the 3D WebGPU reservoir with sr-only DOM text and restores the 2D fallback on WebGL', async () => {
+  const reservoir: DiskReservoirState = {
+    enabled: true,
+    scope: 'media',
+    sources: [{ id: 'media', label: 'Media pool' }],
+    reading: {
+      scopeId: 'media',
+      status: 'fresh',
+      totalBytes: String(4n * 1024n ** 4n),
+      availableBytes: String(3n * 1024n ** 4n),
+      availablePercent: 75,
+      observedAt: '2026-12-26T16:00:00.000Z',
+    },
+    select: vi.fn(),
+  }
+
+  await act(async () => root.render(<AquariumScene services={services} paused diskReservoir={reservoir} />))
+  await vi.waitFor(() => expect(setDiskReservoir).toHaveBeenCalledTimes(1))
+  expect(setDiskReservoir).toHaveBeenLastCalledWith(expect.objectContaining({
+    compactLabel: 'Media pool',
+    fillRatio: 0.75,
+    percentText: '75% free',
+  }))
+  expect(host.querySelector('.disk-reservoir')).toBeNull()
+  expect(host.querySelector('.reservoir-chamber')).toBeNull()
+  expect(host.querySelector('section.sr-only')?.textContent).toContain('75% free')
+
+  // Switching to Hidden or ending private access clears the 3D reservoir cleanly.
+  await act(async () => root.render(<AquariumScene services={services} paused diskReservoir={{ ...reservoir, scope: ':hidden' }} />))
+  expect(setDiskReservoir).toHaveBeenLastCalledWith(undefined)
+  expect(host.querySelector('section.sr-only')).toBeNull()
+
+  await act(async () => root.render(<AquariumScene services={services} paused diskReservoir={reservoir} />))
+  await act(async () => root.render(<AquariumScene services={services} paused diskReservoir={undefined} />))
+  expect(setDiskReservoir).toHaveBeenLastCalledWith(undefined)
+
+  // Device loss falls back to WebGL and restores the unchanged 2D DiskReservoir overlay.
+  await act(async () => root.render(<AquariumScene services={services} paused diskReservoir={reservoir} />))
+  const callsBeforeFallback = setDiskReservoir.mock.calls.length
+  const lost = init.mock.calls[0][1]
+  await act(async () => lost())
+  await vi.waitFor(() => expect(canvas().dataset.renderer).toBe('webgl'))
+  expect(setDiskReservoir).toHaveBeenCalledTimes(callsBeforeFallback)
+  expect(host.querySelector('.disk-reservoir')).not.toBeNull()
+  expect(host.querySelector('.reservoir-chamber')).not.toBeNull()
 })

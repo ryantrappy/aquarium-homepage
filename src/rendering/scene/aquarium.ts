@@ -1,5 +1,7 @@
 import { createWallPump } from './wall-pump'
 import type { NetworkPumpDisplay } from '../../lib/network-pump'
+import { createWallReservoir } from './wall-reservoir'
+import type { DiskReservoirDisplay } from '../../lib/disk-reservoir'
 import type { ReefWebGPU } from './webgpu'
 import { evaluateWebGPUPhotoperiod, type EvaluatedWebGPUPhotoperiod } from './webgpu-photoperiod'
 import {
@@ -217,6 +219,7 @@ const modelUrls: Record<string, string> = {
 export type SceneStatus = 'loading' | 'ready' | 'failed'
 export interface AquariumController {
   setNetworkPump?(display?: NetworkPumpDisplay): void
+  setDiskReservoir?(display?: DiskReservoirDisplay): void
   update(services: ServiceConfig[], paused: boolean, configurationReady?: boolean): void
   activate(id: string): void
   serviceAt(x: number, y: number): string | undefined
@@ -403,6 +406,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   }
   function setCameraZoomDesired(next: CameraZoomState) {
     pump?.inspect(false)
+    reservoir?.inspect(false)
     cameraZoomDesired = clampCameraZoomState(next)
     // Apply once immediately so zoom responds while paused (no animation
     // loop): render() snaps when the loop is stopped, and damps when it runs.
@@ -1105,9 +1109,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const loadedAssets = new Set<GLTF>()
   const glassEnclosure = createGlassEnclosure({
     surfaceY: optics.surfaceY,
-    excludeFromReflections: () => [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, feedingVisuals.group, ...fish.map(item => item.root), ...schoolmates.map(item => item.root)],
+    excludeFromReflections: () => [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, feedingVisuals.group, ...(reservoir ? [reservoir.group] : []), ...fish.map(item => item.root), ...schoolmates.map(item => item.root)],
   })
   let pump: ReturnType<typeof createWallPump> | undefined
+  let reservoir: ReturnType<typeof createWallReservoir> | undefined
   scene.add(glassEnclosure.group)
   gpu?.prepare(scene)
   const probeExclusions = () => [
@@ -1116,6 +1121,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     ...schoolmates.map(item => item.root),
     glassEnclosure.group,
     ...(pump ? [pump.group] : []),
+    ...(reservoir ? [reservoir.group] : []),
     shaftPlane,
     hazePlane,
     foregroundParticles,
@@ -2472,6 +2478,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     // independent of every caption placement and suppression decision.
     if (placedLabels.length >= 1) {
       const pumpBounds = pump?.labelObstacle(camera, width, height)
+      const reservoirBounds = reservoir?.labelObstacle(camera, width, height)
       const resolved = resolveLabelDeconflicts(
         placedLabels.map(entry => ({
           id: entry.id,
@@ -2487,6 +2494,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           ...[...bodies].map(([item, body]) => ({ id: item.service.id, body })),
           ...cachedUiObstacles,
           ...(pumpBounds ? [{ id: HUD_OBSTACLE_ID_PREFIX + 'pump', body: pumpBounds }] : []),
+          ...(reservoirBounds ? [{ id: HUD_OBSTACLE_ID_PREFIX + 'reservoir', body: reservoirBounds }] : []),
         ],
       )
       for (const result of resolved) {
@@ -2515,6 +2523,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (lookDevConfig) applyLookDevPresentation()
     if (!habitatStopped && !reducedMotion && steps > 0) {
       pump?.advance(steps * SIMULATION_STEP_SECONDS)
+      reservoir?.advance(steps * SIMULATION_STEP_SECONDS, false)
       coralElapsedSec = (coralElapsedSec + steps * SIMULATION_STEP_SECONDS) % 3600
     }
     const sceneTime = lookDevConfig ? lookDevTimeSeconds : coralElapsedSec
@@ -3255,7 +3264,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       glassLayoutNarrow = newNarrow
       glassLayoutHalfWidth = enclosureMinHalfWidth
     }
-    pump?.setLayout(glassEnclosureLayout(newNarrow, optics.surfaceY, enclosureMinHalfWidth), camera.aspect, height)
+    const wallLayout = glassEnclosureLayout(newNarrow, optics.surfaceY, enclosureMinHalfWidth)
+    pump?.setLayout(wallLayout, camera.aspect, height)
+    reservoir?.setLayout(wallLayout, camera.aspect, height)
     const recoveringFromUnavailableSpawn = spawnUnavailable
     let rebuildSucceeded: boolean | undefined
     // AQ-73: the sand bed follows the single-/dual-island layout with the
@@ -3309,24 +3320,28 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const { ndcX, ndcY } = clientPointToStage(box, clientX, clientY, isElementInRotatedStage(canvas), { width, height })
     return { x: ndcX, y: ndcY }
   }
-  function hitsPowerhead(event: MouseEvent) {
-    if (!pump?.group.visible || !(event.target instanceof Element)
-      || event.target.closest('a, button, .fish-inspect-card, .aquarium-zoom-controls')) return false
+  function hardwareRay(event: MouseEvent) {
+    if (!(event.target instanceof Element)
+      || event.target.closest('a, button, .fish-inspect-card, .aquarium-zoom-controls, .aquarium-controls, .demo-stocking-popover, .aquarium-toast-region')) return undefined
     const ndc = zoomNdc(event.clientX, event.clientY)
     ray.setFromCamera(ndcSample.set(ndc.x, ndc.y), camera)
-    return pump.hit(ray.ray)
+    return ray.ray
   }
-  function inspectPowerhead(show: boolean) {
-    if (pump?.inspect(show) && paused && !document.hidden) render(0, true)
+  function inspectHardware(showPump: boolean, showReservoir: boolean) {
+    const changedPump = pump?.inspect(showPump) ?? false
+    const changedReservoir = reservoir?.inspect(showReservoir) ?? false
+    if ((changedPump || changedReservoir) && paused && !document.hidden) render(0, true)
   }
   zoomHost.addEventListener('pointerleave', event => {
-    if (event.pointerType === 'mouse') inspectPowerhead(false)
+    if (event.pointerType === 'mouse') inspectHardware(false, false)
   }, { signal: abort.signal })
   zoomHost.addEventListener('click', event => {
-    if (!pump?.group.visible || event.defaultPrevented) return
-    const hit = hitsPowerhead(event)
-    inspectPowerhead(hit)
-    if (hit) event.preventDefault() // A tap on the pump is not a feeding gesture.
+    if ((!pump?.group.visible && !reservoir?.group.visible) || event.defaultPrevented) return
+    const targetRay = hardwareRay(event)
+    const hitPump = Boolean(targetRay && pump?.hit(targetRay))
+    const hitReservoir = Boolean(!hitPump && targetRay && reservoir?.hit(targetRay))
+    inspectHardware(hitPump, hitReservoir)
+    if (hitPump || hitReservoir) event.preventDefault() // A tap on tank hardware is not a feeding or zoom-reset gesture.
   }, { signal: abort.signal })
   function projectClientToFrontGlassWorld(clientX: number, clientY: number) {
     if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return null
@@ -3392,7 +3407,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   zoomHost.addEventListener('pointermove', event => {
     const previous = zoomPointers.get(event.pointerId)
     if (!previous) {
-      if (pump?.group.visible && event.pointerType === 'mouse') inspectPowerhead(hitsPowerhead(event))
+      if ((pump?.group.visible || reservoir?.group.visible) && event.pointerType === 'mouse') {
+        const targetRay = hardwareRay(event)
+        const hitPump = Boolean(targetRay && pump?.hit(targetRay))
+        const hitReservoir = Boolean(!hitPump && targetRay && reservoir?.hit(targetRay))
+        inspectHardware(hitPump, hitReservoir)
+      }
       return
     }
     const rotated = isElementInRotatedStage(zoomHost)
@@ -4094,6 +4114,16 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     getClamReactionState() {
       return gpu ? clamReaction.getSnapshot() : undefined
     },
+    setDiskReservoir(display) {
+      if (!gpu || disposed || failed || (!display && !reservoir)) return
+      if (!reservoir) {
+        reservoir = createWallReservoir()
+        reservoir.setLayout(glassEnclosureLayout(narrow, optics.surfaceY, glassLayoutHalfWidth), camera.aspect, height)
+        scene.add(reservoir.group)
+      }
+      reservoir.setDisplay(display)
+      if (paused && !document.hidden) render(0, true)
+    },
     setPredation(enabled, onEatenChange) {
       predationEatenListener = onEatenChange
       const priorEaten = predation.getEatenRecords().map(record => record.serviceId)
@@ -4223,6 +4253,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (pump) {
         pump.group.traverse(object => { if (object instanceof THREE.InstancedMesh) object.dispose() })
         disposeTree(pump.group)
+      }
+      if (reservoir) {
+        disposeTree(reservoir.group)
       }
       authoredReefPlacements.splice(0).forEach(disposeCenterArchMaterials)
       if (rubbleTalusPlacement) { disposeRubbleTalusMaterials(rubbleTalusPlacement); rubbleTalusPlacement = undefined }

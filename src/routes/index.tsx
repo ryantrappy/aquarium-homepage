@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { DiskReservoir, DiskReservoirSettings, useDiskReservoir } from '../components/DiskReservoir'
+import { DiskReservoirSettings, useDiskReservoir } from '../components/DiskReservoir'
 import { NetworkPumpSettings, useNetworkPump } from '../components/NetworkPump'
 import { AquariumScene, type FollowServiceRequest } from '../components/AquariumScene'
 import { DemoStockingControls } from '../components/DemoStockingControls'
@@ -601,6 +601,7 @@ export function ReefHome() {
           services={activeServices}
           paused={motionStopped}
           networkPump={canAccessPrivate ? pump : undefined}
+          diskReservoir={canAccessPrivate ? reservoir : undefined}
           configurationReady={authLoaded && (demoMode || isLoaded)}
           focusFallbackRef={zenMode ? zenRevealTrigger : servicesTrigger}
           fpsCounterEnabled={fpsCounterEnabled}
@@ -625,7 +626,6 @@ export function ReefHome() {
           onSceneStatusChange={setSceneStatus}
           onFishActivated={handleFishActivated}
         />
-        {canAccessPrivate && <DiskReservoir reservoir={reservoir} zenHidden={zenMode} />}
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{statusAnnouncement}</div>
         <div className="aquarium-controls" role="group" aria-label="Aquarium controls" inert={zenMode || undefined}>
           <button ref={servicesTrigger} className="scene-control services-control" type="button" onClick={openServices} aria-haspopup="dialog" aria-expanded={servicesOpen} title={demoMode ? 'Open demo shortcuts (/ or ⌘K)' : 'Open service shortcuts (/ or ⌘K)'}><ServicesIcon /><span>Services</span></button>
