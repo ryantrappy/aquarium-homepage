@@ -17,6 +17,7 @@ import {
   type DemoStockingPrefs,
 } from '../lib/demo-services'
 import { exportServices } from '../lib/services'
+import { resolveFocusRestoreTarget, useQuickLauncherShortcut } from '../lib/quick-launcher'
 import { readFpsCounterEnabled, writeFpsCounterEnabled } from '../lib/debug-settings'
 import { readShowUnlinkedLabels, writeShowUnlinkedLabels } from '../lib/label-settings'
 import {
@@ -63,6 +64,8 @@ function ReefHome() {
   const demoMode = authLoaded && isDemoModeStatus(authStatus)
   const [managerOpen, setManagerOpen] = useState(false)
   const [servicesOpen, setServicesOpen] = useState(false)
+  const [highlightedServiceId, setHighlightedServiceId] = useState<string | undefined>(undefined)
+  const [focusFishRequest, setFocusFishRequest] = useState<{ serviceId: string; seq: number } | undefined>(undefined)
   const [demoPopoverOpen, setDemoPopoverOpen] = useState(false)
   const [demoStocking, setDemoStocking] = useState<DemoStockingPrefs>(DEFAULT_DEMO_STOCKING_PREFS)
   const [paused, setPaused] = useState(false)
@@ -126,6 +129,7 @@ function ReefHome() {
   }, [canAccessPrivate, managerOpen, thermometerPlacement, thermometerPrefsLoaded, thermometerSensorId])
   const [reducedBySystem, setReducedBySystem] = useState(false)
   const servicesTrigger = useRef<HTMLButtonElement | null>(null)
+  const servicesReturnFocusRef = useRef<HTMLElement | null>(null)
   const managerTrigger = useRef<HTMLElement | null>(null)
   const demoTrigger = useRef<HTMLButtonElement | null>(null)
   const demoPopover = useRef<HTMLElement | null>(null)
@@ -201,15 +205,34 @@ function ReefHome() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
+  useQuickLauncherShortcut({
+    enabled: !servicesOpen && !managerOpen && !demoPopoverOpen,
+    onOpen: (activeElement) => {
+      servicesReturnFocusRef.current = activeElement
+      setDemoPopoverOpen(false)
+      setServicesOpen(true)
+    },
+  })
+
   function openServices(event: MouseEvent<HTMLButtonElement>) {
     servicesTrigger.current = event.currentTarget
+    servicesReturnFocusRef.current = event.currentTarget
     setDemoPopoverOpen(false)
     setServicesOpen(true)
   }
 
   function closeServices(restoreFocus = true) {
     setServicesOpen(false)
-    if (restoreFocus) window.requestAnimationFrame(() => servicesTrigger.current?.focus())
+    setHighlightedServiceId(undefined)
+    if (restoreFocus) {
+      const target = resolveFocusRestoreTarget(servicesReturnFocusRef.current, servicesTrigger.current)
+      window.requestAnimationFrame(() => target?.focus())
+    }
+  }
+
+  function focusServiceFromDialog(serviceId: string) {
+    closeServices(false)
+    setFocusFishRequest((prev) => ({ serviceId, seq: (prev?.seq ?? 0) + 1 }))
   }
 
   function openManager(event: MouseEvent<HTMLButtonElement>) {
@@ -219,7 +242,7 @@ function ReefHome() {
   }
 
   function manageFromServices() {
-    managerTrigger.current = servicesTrigger.current
+    managerTrigger.current = resolveFocusRestoreTarget(servicesReturnFocusRef.current, servicesTrigger.current)
     closeServices(false)
     window.requestAnimationFrame(() => setManagerOpen(true))
   }
@@ -333,11 +356,13 @@ function ReefHome() {
           lightingMode={lightingMode}
           pointerReactionsEnabled={pointerReactionsEnabled}
           followRequest={followRequest}
+          highlightedServiceId={servicesOpen ? highlightedServiceId : undefined}
+          focusFishRequest={focusFishRequest}
         />
         {canAccessPrivate && <DiskReservoir reservoir={reservoir} />}
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{feedAnnouncement}</div>
         <div className="aquarium-controls" role="group" aria-label="Aquarium controls">
-          <button ref={servicesTrigger} className="scene-control services-control" type="button" onClick={openServices} aria-haspopup="dialog" aria-expanded={servicesOpen} title={demoMode ? 'Open demo shortcuts' : 'Open service shortcuts'}><ServicesIcon /><span>Services</span></button>
+          <button ref={servicesTrigger} className="scene-control services-control" type="button" onClick={openServices} aria-haspopup="dialog" aria-expanded={servicesOpen} title={demoMode ? 'Open demo shortcuts (/ or ⌘K)' : 'Open service shortcuts (/ or ⌘K)'}><ServicesIcon /><span>Services</span></button>
           {demoMode && (
             <button
               ref={demoTrigger}
@@ -400,7 +425,19 @@ function ReefHome() {
           </section>
         )}
       </div>
-      {servicesOpen && <ServicesDialog services={activeServices} eatenServices={eatenServices} onRestockEatenFish={restockEatenFish} onFollowService={followFromServices} onClose={() => closeServices()} onManage={manageFromServices} demoMode={demoMode} />}
+      {servicesOpen && (
+        <ServicesDialog
+          services={activeServices}
+          eatenServices={eatenServices}
+          onRestockEatenFish={restockEatenFish}
+          onFollowService={followFromServices}
+          onHighlightService={setHighlightedServiceId}
+          onFocusService={focusServiceFromDialog}
+          onClose={() => closeServices()}
+          onManage={manageFromServices}
+          demoMode={demoMode}
+        />
+      )}
       {managerOpen && <ServiceManager
         key={canAccessPrivate ? 'private' : 'demo'}
         equipmentSettings={canAccessPrivate ? <><DiskReservoirSettings reservoir={reservoir} /><NetworkPumpSettings pump={pump} /></> : undefined}

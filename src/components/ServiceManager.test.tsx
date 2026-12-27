@@ -615,3 +615,76 @@ describe('ServiceManager pointer & glass reactions toggle (AQ-175)', () => {
     expect(onTogglePointerReactions).toHaveBeenCalledExactlyOnceWith(false)
   })
 })
+
+describe('ServiceManager optional service categories (AQ-179)', () => {
+  it('provides a labeled category input with datalist suggestions, renders row badges, and supports add/edit/clear', async () => {
+    const onAdd = vi.fn<(draft: ServiceDraft) => Promise<void>>().mockResolvedValue(undefined)
+    const onUpdate = vi.fn<(id: string, patch: Partial<ServiceDraft>) => Promise<void>>().mockResolvedValue(undefined)
+    const mediaService: ServiceConfig = {
+      id: 'plex',
+      name: 'Plex',
+      url: 'https://plex.example.test',
+      fishId: 'blue-tang',
+      category: 'Media',
+      isExample: false,
+    }
+    const customCategoryService: ServiceConfig = {
+      id: 'grafana',
+      name: 'Grafana',
+      url: 'https://grafana.example.test',
+      fishId: 'yellow-tang',
+      category: 'Observability',
+      isExample: false,
+    }
+    const view = await renderManager(props({ services: [mediaService, customCategoryService], onAdd, onUpdate }))
+
+    // Badges appear on rows with categories.
+    const rowBadges = Array.from(view.querySelectorAll('.managed-service .category-badge')).map((el) => el.textContent)
+    expect(rowBadges).toEqual(['Media', 'Observability'])
+
+    // Explicit <label for> and <datalist> suggestions include defaults + existing custom categories.
+    const categoryInput = view.querySelector<HTMLInputElement>('#service-category-input')!
+    expect(categoryInput).not.toBeNull()
+    expect(view.querySelector('label[for="service-category-input"]')?.textContent).toBe('Category (optional)')
+    const datalist = view.querySelector<HTMLDataListElement>('#service-category-suggestions')!
+    expect(categoryInput.getAttribute('list')).toBe(datalist.id)
+    expect(Array.from(datalist.querySelectorAll('option')).map((opt) => opt.value)).toEqual([
+      'Media',
+      'Home',
+      'Infra',
+      'Tools',
+      'Observability',
+    ])
+
+    // Add a service with a category.
+    const nameInput = view.querySelector<HTMLInputElement>('input[placeholder="e.g. Home Assistant"]')!
+    const urlInput = view.querySelector<HTMLInputElement>('input[type="url"]')!
+    await act(async () => {
+      changeTextInput(nameInput, 'Home Assistant')
+      changeTextInput(urlInput, 'https://ha.example.test')
+      changeTextInput(categoryInput, '  Home  ')
+    })
+    await submitForm(view.querySelector<HTMLFormElement>('form.service-form')!)
+    expect(onAdd).toHaveBeenCalledWith({
+      name: 'Home Assistant',
+      url: 'https://ha.example.test',
+      fishId: REEF_FISH[0].id,
+      category: 'Home',
+    })
+    expect(categoryInput.value).toBe('')
+
+    // Edit an existing categorized service, verify prefill, and clear category.
+    await act(async () => {
+      view.querySelector<HTMLButtonElement>('button[aria-label="Edit Plex"]')!.click()
+    })
+    expect(categoryInput.value).toBe('Media')
+    await act(async () => { changeTextInput(categoryInput, '   ') })
+    await submitForm(view.querySelector<HTMLFormElement>('form.service-form')!)
+    expect(onUpdate).toHaveBeenCalledWith('plex', {
+      name: 'Plex',
+      url: 'https://plex.example.test',
+      fishId: 'blue-tang',
+      category: undefined,
+    })
+  })
+})

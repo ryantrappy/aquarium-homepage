@@ -1,5 +1,5 @@
 import type { ServiceConfig, ServiceDraft } from './services'
-import { EXAMPLE_SERVICES, resetSharedConfig } from './services'
+import { compactServiceConfig, EXAMPLE_SERVICES, resetSharedConfig } from './services'
 import { serviceConfigSchema } from './validation'
 
 export type ServicesSnapshot = {
@@ -26,7 +26,7 @@ export function updateServiceById(services: ServiceConfig[], id: string, patch: 
     throw new Error('This service was removed in another browser. Your edit stays in the form; copy its details before canceling.')
   }
   return services.map((service) => service.id === id
-    ? serviceConfigSchema.parse({ ...service, ...patch, isExample: false })
+    ? compactServiceConfig(serviceConfigSchema.parse({ ...service, ...patch, isExample: false }))
     : service)
 }
 

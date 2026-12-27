@@ -1327,3 +1327,73 @@ describe('follow-cam fish tracking and species field-guide inspection (AQ-178)',
     }
   })
 })
+
+describe('live fish spotlight and quick-launcher fish focus (AQ-179)', () => {
+  it('applies data-spotlight="true" to the highlighted fish, omits it for eaten fish, clears immediately, and preserves occlusion', async () => {
+    expect(anchor('clown').dataset.spotlight).toBeUndefined()
+    expect(anchor('tang').dataset.spotlight).toBeUndefined()
+
+    await act(async () => {
+      root.render(<AquariumScene services={services} paused={false} highlightedServiceId="tang" />)
+    })
+    expect(anchor('tang').dataset.spotlight).toBe('true')
+    expect(anchor('clown').dataset.spotlight).toBeUndefined()
+
+    // Occluded fish keep hidden label & occlusion flags even if spotlighted.
+    applyFishLinkVisibility(anchor('tang'), false, null)
+    expect(anchor('tang').dataset.occluded).toBe('true')
+    expect(anchor('tang').getAttribute('aria-hidden')).toBe('true')
+    expect(anchor('tang').querySelector<HTMLElement>('.fish-name')!.style.visibility).toBe('hidden')
+
+    // Clearing highlightedServiceId removes data-spotlight immediately.
+    await act(async () => {
+      root.render(<AquariumScene services={services} paused={false} highlightedServiceId={undefined} />)
+    })
+    expect(anchor('tang').dataset.spotlight).toBeUndefined()
+
+    // Eaten fish are never given data-spotlight.
+    await act(async () => {
+      root.render(
+        <AquariumScene
+          services={services}
+          paused={false}
+          highlightedServiceId="clown"
+          eatenServices={[{
+            serviceId: 'clown',
+            serviceName: 'Home',
+            url: services[0].url,
+            domain: 'home.example.test',
+            preySpeciesId: 'ocellaris-clownfish',
+            predatorServiceId: 'grouper',
+            predatorName: 'Big Red',
+            eatenAtMs: 1000,
+          }]}
+        />,
+      )
+    })
+    expect(anchor('clown').dataset.spotlight).toBeUndefined()
+  })
+
+  it('focuses and opens the inspect card when focusFishRequest targets an unlinked display fish', async () => {
+    const withUnlinked: ServiceConfig[] = [
+      ...services,
+      { id: 'mascot', fishId: 'royal-gramma', name: 'Tank Mascot', url: '', isExample: false },
+    ]
+    await act(async () => {
+      root.render(
+        <AquariumScene
+          services={withUnlinked}
+          paused={false}
+          focusFishRequest={{ serviceId: 'mascot', seq: 1 }}
+        />,
+      )
+    })
+    expect(mock.activate).toHaveBeenCalledWith('mascot')
+    expect(mock.focusServiceFish).toHaveBeenCalledWith('mascot')
+    const card = container.querySelector<HTMLElement>('.fish-inspect-card')
+    expect(card).not.toBeNull()
+    expect(card!.textContent).toContain('Tank Mascot')
+    expect(card!.textContent).toContain('Display only')
+    expect(anchor('mascot').classList.contains('is-acknowledged')).toBe(true)
+  })
+})

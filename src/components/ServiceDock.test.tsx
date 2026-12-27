@@ -92,3 +92,155 @@ describe('ServiceDock eaten service Easter egg (AQ-151)', () => {
     expect(onFollowService).toHaveBeenNthCalledWith(2, 'scout')
   })
 })
+
+function changeSearchInput(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+  setter?.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  input.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+describe('ServiceDock quick-launcher navigation, spotlight, and categories (AQ-179)', () => {
+  const uncategorizedServices: ServiceConfig[] = [
+    { id: 'dash', name: 'Dashboard', url: 'https://dash.home.arpa', fishId: 'yellow-tang', isExample: false },
+    { id: 'plex', name: 'Plex', url: 'https://plex.home.arpa', fishId: 'blue-tang', isExample: false },
+    { id: 'mascot', name: 'Reef Mascot', url: '', fishId: 'ocellaris-clownfish', isExample: false },
+  ]
+
+  const categorizedServices: ServiceConfig[] = [
+    { id: 'plex', name: 'Plex', url: 'https://plex.home.arpa', fishId: 'blue-tang', category: 'Media', isExample: false },
+    { id: 'jellyfin', name: 'Jellyfin', url: 'https://jellyfin.home.arpa', fishId: 'yellow-tang', category: 'media', isExample: false },
+    { id: 'ha', name: 'Home Assistant', url: 'https://ha.home.arpa', fishId: 'ocellaris-clownfish', category: 'Home', isExample: false },
+    { id: 'mascot', name: 'Reef Mascot', url: '', fishId: 'royal-gramma', isExample: false },
+  ]
+
+  it('exposes explicit search labeling, combobox/listbox semantics, arrow navigation, scrollIntoView, live spotlight, and Enter launch', () => {
+    const onHighlightService = vi.fn()
+    const onFocusService = vi.fn()
+    const onClose = vi.fn()
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+    const scrollSpy = vi.fn()
+    HTMLElement.prototype.scrollIntoView = scrollSpy
+
+    try {
+      const view = renderDock({
+        services: uncategorizedServices,
+        onHighlightService,
+        onFocusService,
+        onClose,
+      })
+
+      // Category pills hide automatically when no service has a category defined.
+      expect(view.querySelector('.service-category-filters')).toBeNull()
+
+      const input = view.querySelector<HTMLInputElement>('input[type="search"]')!
+      const label = view.querySelector<HTMLLabelElement>(`label[for="${input.id}"]`)
+      expect(label?.textContent).toBe('Search services')
+      expect(input.getAttribute('role')).toBe('combobox')
+      expect(input.getAttribute('aria-expanded')).toBe('true')
+      const listbox = view.querySelector<HTMLUListElement>('[role="listbox"]')!
+      expect(input.getAttribute('aria-controls')).toBe(listbox.id)
+
+      const options = Array.from(view.querySelectorAll<HTMLElement>('[role="option"]'))
+      expect(options).toHaveLength(3)
+      expect(input.getAttribute('aria-activedescendant')).toBe(options[0].id)
+      expect(options[0].getAttribute('aria-selected')).toBe('true')
+      expect(onHighlightService).toHaveBeenLastCalledWith('dash')
+
+      // ArrowDown advances active option, scrolls into view, and updates spotlight.
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+      })
+      expect(input.getAttribute('aria-activedescendant')).toBe(options[1].id)
+      expect(options[1].getAttribute('aria-selected')).toBe('true')
+      expect(onHighlightService).toHaveBeenLastCalledWith('plex')
+      expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest' })
+
+      // IME-composing Enter must NOT launch prematurely.
+      const composingEnter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      Object.defineProperty(composingEnter, 'isComposing', { value: true })
+      act(() => { input.dispatchEvent(composingEnter) })
+      expect(openSpy).not.toHaveBeenCalled()
+      expect(onClose).not.toHaveBeenCalled()
+
+      // Standard Enter launches highlighted linked service in a new tab and closes dialog.
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+      })
+      expect(openSpy).toHaveBeenCalledExactlyOnceWith('https://plex.home.arpa', '_blank', 'noopener,noreferrer')
+      expect(onClose).toHaveBeenCalledTimes(1)
+
+      // ArrowDown again selects unlinked display fish; Enter focuses/inspects it and closes dialog.
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+      })
+      expect(onHighlightService).toHaveBeenLastCalledWith('mascot')
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+      })
+      expect(openSpy).toHaveBeenCalledTimes(1)
+      expect(onFocusService).toHaveBeenCalledExactlyOnceWith('mascot')
+      expect(onClose).toHaveBeenCalledTimes(2)
+
+      // ArrowUp moves back to Plex; pointer hover highlights Dashboard and mouseleave clears spotlight.
+      act(() => {
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }))
+      })
+      expect(onHighlightService).toHaveBeenLastCalledWith('plex')
+
+      act(() => {
+        options[0].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+      })
+      expect(onHighlightService).toHaveBeenLastCalledWith('dash')
+
+      act(() => {
+        listbox.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }))
+      })
+      expect(onHighlightService).toHaveBeenLastCalledWith(undefined)
+    } finally {
+      openSpy.mockRestore()
+    }
+  })
+
+  it('renders category filter pills when categories exist, combines category and text filtering, and announces polite counts', () => {
+    const onHighlightService = vi.fn()
+    const view = renderDock({ services: categorizedServices, onHighlightService })
+
+    const pills = Array.from(view.querySelectorAll<HTMLButtonElement>('.service-category-filters .category-pill'))
+    expect(pills.map((pill) => pill.textContent)).toEqual(['All', 'Media', 'Home'])
+    expect(pills[0].getAttribute('aria-pressed')).toBe('true')
+
+    const status = view.querySelector<HTMLElement>('[role="status"]')!
+    expect(status.getAttribute('aria-live')).toBe('polite')
+    expect(status.textContent).toBe('4 services available.')
+
+    // Category badges appear on categorized rows only.
+    const badges = Array.from(view.querySelectorAll('.service-list .category-badge')).map((el) => el.textContent)
+    expect(badges).toEqual(['Media', 'media', 'Home'])
+
+    // Clicking "Media" filters case-insensitively to both Plex and Jellyfin.
+    act(() => { pills[1].click() })
+    expect(pills[1].getAttribute('aria-pressed')).toBe('true')
+    expect(view.querySelectorAll('[role="option"]')).toHaveLength(2)
+    expect(status.textContent).toBe('2 of 4 services shown in Media.')
+    expect(onHighlightService).toHaveBeenLastCalledWith('plex')
+
+    // Combining with search text narrows further.
+    const input = view.querySelector<HTMLInputElement>('input[type="search"]')!
+    act(() => { changeSearchInput(input, 'jelly') })
+    expect(view.querySelectorAll('[role="option"]')).toHaveLength(1)
+    expect(status.textContent).toBe('1 of 4 service shown in Media.')
+    expect(onHighlightService).toHaveBeenLastCalledWith('jellyfin')
+
+    // Zero matches clears highlight and offers Clear filters recovery.
+    act(() => { changeSearchInput(input, 'nope') })
+    expect(view.querySelectorAll('[role="option"]')).toHaveLength(0)
+    expect(onHighlightService).toHaveBeenLastCalledWith(undefined)
+    expect(status.textContent).toBe('No matching services in Media.')
+
+    const resetBtn = view.querySelector<HTMLButtonElement>('.empty-search-reset')!
+    act(() => { resetBtn.click() })
+    expect(view.querySelectorAll('[role="option"]')).toHaveLength(4)
+    expect(pills[0].getAttribute('aria-pressed')).toBe('true')
+  })
+})

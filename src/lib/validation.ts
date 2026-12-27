@@ -16,11 +16,21 @@ export const serviceUrlSchema = z.string().trim().refine((value) => {
   }
 }, 'Enter a complete http:// or https:// address without a username or password.')
 
+export const MAX_SERVICE_CATEGORY_LENGTH = 24
+
+export const serviceCategorySchema = z
+  .string()
+  .trim()
+  .max(MAX_SERVICE_CATEGORY_LENGTH, `Use a category of ${MAX_SERVICE_CATEGORY_LENGTH} characters or fewer.`)
+  .transform((value) => (value.length > 0 ? value : undefined))
+  .optional()
+
 export const serviceConfigSchema = z.object({
   id: z.string().trim().min(1),
   name: z.string().trim().min(1).max(80),
   url: serviceUrlSchema,
   fishId: z.string().refine((id) => REEF_FISH.some((fish) => fish.id === id), 'Choose a reef fish from the catalog.'),
+  category: serviceCategorySchema,
   isExample: z.boolean().optional().default(false),
   requiresAuth: z.boolean().optional(),
 }).strict()

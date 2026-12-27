@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { SNOWFLAKE_MORAY_EEL_ID } from './fish'
-import { EXAMPLE_SERVICES, exportServices, loadSharedConfig, parseImportedServices, resetSharedConfig } from './services'
-import { serviceConfigSchema, serviceListSchema, serviceUrlSchema, sharedConfigSchema } from './validation'
+import {
+  EXAMPLE_SERVICES,
+  exportServices,
+  getServiceCategories,
+  loadSharedConfig,
+  matchesServiceCategory,
+  normalizeServiceCategory,
+  parseImportedServices,
+  resetSharedConfig,
+} from './services'
+import {
+  MAX_SERVICE_CATEGORY_LENGTH,
+  serviceCategorySchema,
+  serviceConfigSchema,
+  serviceDraftSchema,
+  serviceListSchema,
+  serviceUrlSchema,
+  sharedConfigSchema,
+} from './validation'
 
 describe('service configuration', () => {
   it('uses public showcase services for the starter roster', () => {
@@ -102,5 +119,76 @@ describe('service configuration', () => {
     } finally {
       globalThis.fetch = originalFetch
     }
+  })
+
+  it('validates optional service categories, trims values, rejects overly long tags, and preserves backward compatibility', () => {
+    expect(serviceCategorySchema.parse(undefined)).toBeUndefined()
+    expect(serviceCategorySchema.parse('   ')).toBeUndefined()
+    expect(serviceCategorySchema.parse('  Media  ')).toBe('Media')
+    expect(serviceCategorySchema.safeParse('x'.repeat(MAX_SERVICE_CATEGORY_LENGTH)).success).toBe(true)
+    expect(serviceCategorySchema.safeParse('x'.repeat(MAX_SERVICE_CATEGORY_LENGTH + 1)).success).toBe(false)
+
+    const legacy = serviceConfigSchema.parse({
+      id: 'legacy-app',
+      name: 'Legacy',
+      url: 'https://legacy.example.test',
+      fishId: 'yellow-tang',
+    })
+    expect(legacy.category).toBeUndefined()
+    expect('category' in legacy).toBe(false)
+
+    const categorized = serviceConfigSchema.parse({
+      id: 'plex',
+      name: 'Plex',
+      url: 'https://plex.example.test',
+      fishId: 'blue-tang',
+      category: '  Media  ',
+    })
+    expect(categorized.category).toBe('Media')
+
+    expect(serviceDraftSchema.parse({
+      name: 'Home Assistant',
+      url: 'https://home.example.test',
+      fishId: 'ocellaris-clownfish',
+      category: ' Home ',
+    }).category).toBe('Home')
+    expect(serviceDraftSchema.safeParse({
+      name: 'Home Assistant',
+      url: 'https://home.example.test',
+      fishId: 'ocellaris-clownfish',
+      category: 'a'.repeat(MAX_SERVICE_CATEGORY_LENGTH + 1),
+    }).success).toBe(false)
+  })
+
+  it('extracts distinct categories case-insensitively and preserves categories across JSON import/export', () => {
+    const services = [
+      { id: 's1', name: 'Plex', url: 'https://plex.example.test', fishId: 'blue-tang', category: 'Media', isExample: false },
+      { id: 's2', name: 'Jellyfin', url: 'https://jellyfin.example.test', fishId: 'yellow-tang', category: 'media', isExample: false },
+      { id: 's3', name: 'Proxmox', url: 'https://pve.example.test', fishId: 'royal-gramma', category: 'Infra', isExample: false },
+      { id: 's4', name: 'Notes', url: 'https://notes.example.test', fishId: 'firefish', isExample: false },
+    ]
+    expect(normalizeServiceCategory('  Tools  ')).toBe('Tools')
+    expect(normalizeServiceCategory('   ')).toBeUndefined()
+    expect(getServiceCategories(services)).toEqual(['Media', 'Infra'])
+    expect(matchesServiceCategory(services[1], 'Media')).toBe(true)
+    expect(matchesServiceCategory(services[2], 'Media')).toBe(false)
+    expect(matchesServiceCategory(services[3], null)).toBe(true)
+
+    const exported = exportServices(services)
+    expect(parseImportedServices(exported)).toEqual(services)
+    const envelope = sharedConfigSchema.parse({ version: 1, mode: 'reef', services })
+    expect(parseImportedServices(JSON.stringify(envelope))).toEqual(services)
+
+    // Whitespace-only imported categories compact cleanly without leaving a category key.
+    const compacted = parseImportedServices(JSON.stringify([{
+      id: 'blank-cat',
+      name: 'Blank',
+      url: 'https://blank.example.test',
+      fishId: 'yellow-tang',
+      category: '   ',
+      isExample: false,
+    }]))
+    expect(compacted[0].category).toBeUndefined()
+    expect('category' in compacted[0]).toBe(false)
   })
 })
