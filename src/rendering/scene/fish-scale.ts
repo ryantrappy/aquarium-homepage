@@ -63,16 +63,16 @@ export const MODEL_SWIM_AXIS_LENGTH: Readonly<Record<string, number>> = Object.f
   'blue-tang': 2, // src/rendering/assets/fish/blue-tang.glb, z -1 … 1
   'royal-gramma': 1.9558823705, // src/rendering/assets/fish/royal-gramma.glb, z -0.9577205777 … 0.9981617928
   'banggai-cardinalfish': 1.9858442545, // src/rendering/assets/fish/banggai-cardinalfish.glb, z -0.9878665209 … 0.9979777336
-  'mandarin-dragonet': 2, // src/rendering/assets/splat-fish/mandarin-dragonet.glb, z -1 … 1
+  'mandarin-dragonet': 1.9943395853, // src/rendering/assets/fish/mandarin-dragonet.glb, z -0.9943395853 … 1
   'blue-green-chromis': 2, // src/rendering/assets/splat-fish/blue-green-chromis.glb, z -1 … 1
   firefish: 2, // src/rendering/assets/splat-fish/firefish.glb, z -1 … 1
   'yellow-watchman-goby': 2, // src/rendering/assets/splat-fish/yellow-watchman-goby.glb, z -1 … 1
   'tailspot-blenny': 2, // src/rendering/assets/splat-fish/tailspot-blenny.glb, z -1 … 1
   'six-line-wrasse': 2, // src/rendering/assets/splat-fish/six-line-wrasse.glb, z -1 … 1
   'mccoskers-flasher-wrasse': 2, // src/rendering/assets/splat-fish/mccoskers-flasher-wrasse.glb, z -1 … 1
-  'lyretail-anthias': 1.99474, // src/rendering/assets/splat-fish/lyretail-anthias.glb, z -0.99474 … 1
-  'flame-angelfish': 2, // src/rendering/assets/splat-fish/flame-angelfish.glb, z -1 … 1
-  'copperband-butterflyfish': 2, // src/rendering/assets/splat-fish/copperband-butterflyfish.glb, z -1 … 1
+  'lyretail-anthias': 1.9888163805, // src/rendering/assets/fish/lyretail-anthias.glb, z -0.9888163805 … 1
+  'flame-angelfish': 1.994134903, // src/rendering/assets/fish/flame-angelfish.glb, z -0.994134903 … 1
+  'copperband-butterflyfish': 1.9940886497, // src/rendering/assets/fish/copperband-butterflyfish.glb, z -0.9940886497 … 1
   'desjardins-sailfin-tang': 1.9962335229, // src/rendering/assets/fish/desjardins-sailfin-tang.glb, z -0.9962335229 … 1
   'snowflake-moray-eel': 2.0055999756, // src/rendering/assets/fish/snowflake-moray-eel.glb; cut rear to head, no tail
   'flagtail-grouper': 1.999738, // src/rendering/assets/fish/flagtail-grouper.glb, z -1 … 0.999738
@@ -98,13 +98,13 @@ export const SPRITE_ARTWORK_LENGTH_FRACTION: Readonly<Record<string, number>> = 
   'blue-green-chromis': .96,
   firefish: .806667,
   'yellow-watchman-goby': .903333,
-  'mandarin-dragonet': .963333,
+  'mandarin-dragonet': .913333,
   'tailspot-blenny': .96,
   'six-line-wrasse': .906667,
   'mccoskers-flasher-wrasse': .918333,
-  'lyretail-anthias': .951667,
-  'flame-angelfish': .953333,
-  'copperband-butterflyfish': .983333,
+  'lyretail-anthias': .92,
+  'flame-angelfish': .883333,
+  'copperband-butterflyfish': .875,
   'desjardins-sailfin-tang': .898333,
   'flagtail-grouper': .94,
   'banded-trochus-snail': .433333,

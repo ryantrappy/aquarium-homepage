@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-mandarin-dragonet",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.746473,
+        1.160377,
+        1.99434
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "a228dfe65db7865a2f36dcb766106916d2360eea9b9d1a9d96f57b1167faf610",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_mandarin_dragonet.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Mandarin dragonet (Synchiropus splendidus) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-169 studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.373236,
+      -0.535849,
+      -0.99434
+    ],
+    "max": [
+      0.373236,
+      0.624528,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "mandarin_dragonet_body",
+      "role": "fish",
+      "vertexCount": 5060,
+      "boundsM": {
+        "min": [
+          -0.373236,
+          -0.535849,
+          -0.99434
+        ],
+        "max": [
+          0.373236,
+          0.624528,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Synchiropus splendidus)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq169/originals/mandarin-dragonet.png",
+    "referenceHeightToLength": 0.583019,
+    "measuredHeightToLength": 0.581835,
+    "relativeDeviationPct": 0.2
+  }
+}

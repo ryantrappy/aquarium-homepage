@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-lyretail-anthias",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.517146,
+        0.954334,
+        1.988816
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "953623eb555bbb0e8d3e01e1b97349fd0f79e2f6e2c8d207612aac80e5e47c8b",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_lyretail_anthias.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Lyretail anthias (Pseudanthias squamipinnis) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-169 studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.258573,
+      -0.48835,
+      -0.988816
+    ],
+    "max": [
+      0.258573,
+      0.465983,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "lyretail_anthias_body",
+      "role": "fish",
+      "vertexCount": 4930,
+      "boundsM": {
+        "min": [
+          -0.258573,
+          -0.48835,
+          -0.988816
+        ],
+        "max": [
+          0.258573,
+          0.465983,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Pseudanthias squamipinnis)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq169/originals/lyretail-anthias.png",
+    "referenceHeightToLength": 0.48835,
+    "measuredHeightToLength": 0.47985,
+    "relativeDeviationPct": 1.74
+  }
+}

@@ -193,16 +193,16 @@ const modelUrls: Record<string, string> = {
   'blue-tang': new URL('../assets/fish/blue-tang.glb', import.meta.url).href,
   'royal-gramma': new URL('../assets/fish/royal-gramma.glb', import.meta.url).href,
   'banggai-cardinalfish': new URL('../assets/fish/banggai-cardinalfish.glb', import.meta.url).href,
-  'mandarin-dragonet': new URL('../assets/splat-fish/mandarin-dragonet.glb', import.meta.url).href,
+  'mandarin-dragonet': new URL('../assets/fish/mandarin-dragonet.glb', import.meta.url).href,
   'blue-green-chromis': new URL('../assets/splat-fish/blue-green-chromis.glb', import.meta.url).href,
   firefish: new URL('../assets/splat-fish/firefish.glb', import.meta.url).href,
   'yellow-watchman-goby': new URL('../assets/splat-fish/yellow-watchman-goby.glb', import.meta.url).href,
   'tailspot-blenny': new URL('../assets/splat-fish/tailspot-blenny.glb', import.meta.url).href,
   'six-line-wrasse': new URL('../assets/splat-fish/six-line-wrasse.glb', import.meta.url).href,
   'mccoskers-flasher-wrasse': new URL('../assets/splat-fish/mccoskers-flasher-wrasse.glb', import.meta.url).href,
-  'lyretail-anthias': new URL('../assets/splat-fish/lyretail-anthias.glb', import.meta.url).href,
-  'flame-angelfish': new URL('../assets/splat-fish/flame-angelfish.glb', import.meta.url).href,
-  'copperband-butterflyfish': new URL('../assets/splat-fish/copperband-butterflyfish.glb', import.meta.url).href,
+  'lyretail-anthias': new URL('../assets/fish/lyretail-anthias.glb', import.meta.url).href,
+  'flame-angelfish': new URL('../assets/fish/flame-angelfish.glb', import.meta.url).href,
+  'copperband-butterflyfish': new URL('../assets/fish/copperband-butterflyfish.glb', import.meta.url).href,
   'flagtail-grouper': new URL('../assets/fish/flagtail-grouper.glb', import.meta.url).href,
   [SNOWFLAKE_MORAY_EEL_ID]: new URL('../assets/fish/snowflake-moray-eel.glb', import.meta.url).href,
   'banded-trochus-snail': new URL('../assets/invertebrates/invertebrate-banded-trochus-snail.glb', import.meta.url).href,
@@ -840,6 +840,22 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     'banggai-cardinalfish': {
       url: new URL('../assets/splat-fish/banggai-cardinalfish.glb', import.meta.url).href,
       swimAxisLength: 1.999464,
+    },
+    'flame-angelfish': {
+      url: new URL('../assets/splat-fish/flame-angelfish.glb', import.meta.url).href,
+      swimAxisLength: 2,
+    },
+    'copperband-butterflyfish': {
+      url: new URL('../assets/splat-fish/copperband-butterflyfish.glb', import.meta.url).href,
+      swimAxisLength: 2,
+    },
+    'mandarin-dragonet': {
+      url: new URL('../assets/splat-fish/mandarin-dragonet.glb', import.meta.url).href,
+      swimAxisLength: 2,
+    },
+    'lyretail-anthias': {
+      url: new URL('../assets/splat-fish/lyretail-anthias.glb', import.meta.url).href,
+      swimAxisLength: 1.99474,
     },
   }
   const webglFallbackFor = (id: string) => (!gpu ? webglFallbackModels[id] : undefined)
