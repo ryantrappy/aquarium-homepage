@@ -1154,7 +1154,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       return
     }
     if (meshNavigationSettledGeneration !== meshNavigationGeneration) return
-    if (!loaded || lookDevPendingAssets.size > 0 || lazyQueue.length > 0 || lazyActiveLoads > 0) return
+    if (!loaded || lookDevPendingAssets.size > 0 || lazyQueue.length > 0 || lazyActiveLoads.size > 0) return
     const failedTextures = [...lookDevFailedAssets].filter(key => key.startsWith('thumbnail:'))
     if (failedTextures.length > 0) {
       rejectLookDevWaiters(new Error(`Current fish thumbnail texture failed: ${failedTextures.join(', ')}`))
@@ -1173,7 +1173,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         rejectLookDevWaiters(new Error('Complete look-dev roster cannot be staged safely.'))
         return
       }
-      if (lookDevPendingAssets.size > 0 || lazyQueue.length > 0 || lazyActiveLoads > 0) return
+      if (lookDevPendingAssets.size > 0 || lazyQueue.length > 0 || lazyActiveLoads.size > 0) return
     }
     const unresolved = lookDevSnapshot().unresolvedFishIds
     if (unresolved.length > 0) {
@@ -1282,7 +1282,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // initialize): resize() -> render() can pump the queue during setup, before
   // the initialize() block below has run, so these must be initialized here.
   let lazyQueue: string[] = []
-  let lazyActiveLoads = 0
+  // A species leaves the queue before its model has finished decoding.
+  // Roster edits during that interval must share the existing request.
+  const lazyActiveLoads = new Set<string>()
   const ray = new THREE.Raycaster(), projected = new THREE.Vector3(), sample = new THREE.Vector3(), hitMeshes: THREE.Object3D[] = []
   const reefMeshes: THREE.Object3D[] = []
   let reefMeshTriangleCount = 0
@@ -3257,8 +3259,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // stays queued until it re-enters; the queue is re-pumped on the ~0.24 s
   // label cadence.
   function enqueueLazyFishLoads(fishIds: readonly string[]) {
+    // initialize() enqueues the latest roster once the initial models settle.
+    if (!loaded) return
     const pending = orderLazyLoadQueue(
-      fishIds.filter(id => !modelBases.has(id) && !lazyQueue.includes(id)),
+      fishIds.filter(id => !modelBases.has(id) && !lazyActiveLoads.has(id) && !lazyQueue.includes(id)),
       services.map(service => service.fishId),
     )
     lazyQueue.push(...pending)
@@ -3270,7 +3274,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   }
   function pumpLazyLoads() {
     if (!loaded || disposed || failed || lazyQueue.length === 0) return
-    while (lazyActiveLoads < LAZY_MAX_CONCURRENT_LOADS && lazyQueue.length > 0) {
+    while (lazyActiveLoads.size < LAZY_MAX_CONCURRENT_LOADS && lazyQueue.length > 0) {
       const inhabitants = [...fish, ...schoolmates]
       // Keep off-screen species queued, while allowing later visible
       // species to load. Any member of a species can make it visible.
@@ -3289,9 +3293,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (modelBases.has(id)) { targets.forEach(swapFallbackToGlb); continue }
       const authoredResidentWithoutSprite = id === SNOWFLAKE_MORAY_EEL_ID && services.some(service => service.fishId === id)
       if (targets.length === 0 && !authoredResidentWithoutSprite) continue
-      lazyActiveLoads++
+      lazyActiveLoads.add(id)
       void loadFishModel(id).then(model => {
-        lazyActiveLoads--
+        lazyActiveLoads.delete(id)
         if (disposed || failed) { if (model) disposeTree(model.scene, environmentMap?.texture); return }
         if (model) {
           modelBases.set(id, model)
@@ -3551,6 +3555,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           const activeSpecies = new Set(next.map(service => service.fishId))
           for (const key of [...lookDevCurrentAssets]) if (key.startsWith('fish:') && !activeSpecies.has(key.slice('fish:'.length))) {
             lookDevCurrentAssets.delete(key); lookDevPendingAssets.delete(key); lookDevFailedAssets.delete(key)
+          }
+          // A removed species can return before its shared load completes.
+          for (const id of lazyActiveLoads) {
+            if (activeSpecies.has(id) && !lookDevCurrentAssets.has(`fish:${id}`)) beginLookDevAsset(`fish:${id}`)
           }
         }
         const rebuilt = reconcileFish()

@@ -788,3 +788,5 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-26 evening audit review — Root reviewed all retained entries through AQ-184. Completed deliveries and the separate feature brainstorming entry are actioned. Earlier sequencing and branch directions are superseded. The local two-size WebGPU review, WebGL compatibility, original asset preservation and user-managed deployment remain current policy. The AQ-168–182 queue, PR 112 review and DRAFT-1 remain pending separately. AQ-185 is in progress.
 
 2026-12-26 — AQ-185 actioned. Root verified fallback to Standard, resource disposal and the yellow tang preview link. Eight healthy production sessions loaded without browser warnings or errors. No source models changed or deployed.
+
+2026-12-26 — AQ-186 actioned. Root verified one model per species during overlapping demo and service changes. AQ-174 is actioned on main. The pump and cleaner controls passed integration checks on both sizes. Deployment remains with the owner.

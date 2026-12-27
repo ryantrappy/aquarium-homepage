@@ -1642,6 +1642,87 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(state.created).toHaveLength(5)
     expect(overlay.querySelector<HTMLAnchorElement>('[data-service-id="four"]')!.title).not.toContain('artwork preview')
   }, 15000)
+  it('starts background loads from the latest roster when settings arrive before the first paint', async () => {
+    const initial = [service('first')]
+    state.deferFishLoads = true
+    anchors(initial)
+    controller = createAquarium(host.querySelector('canvas')!, overlay, initial, false, status)
+    await vi.waitFor(() => expect(state.pendingFishLoadReleases).toHaveLength(1))
+    const loads = vi.spyOn(GLTFLoader.prototype, 'loadAsync')
+    update([...initial, service('removed', 'firefish')])
+    update([...initial, service('added', 'blue-tang')])
+    state.deferFishLoads = false
+    state.pendingFishLoadReleases.shift()!()
+    await vi.waitFor(() => expect(meshFor('added')).toBeDefined())
+    expect(rootFor('removed')).toBeUndefined()
+    expect(loads.mock.calls.filter(([url]) => url.includes('firefish'))).toHaveLength(0)
+    expect(loads.mock.calls.filter(([url]) => url.includes('blue-tang'))).toHaveLength(1)
+  })
+
+  it('shares an in-flight model and leaves the other background slot free for a new species', async () => {
+    const base = [service('first'), service('second', 'yellow-tang'), service('third', 'royal-gramma')]
+    await start(base)
+    const loads = vi.spyOn(GLTFLoader.prototype, 'loadAsync')
+    state.deferFishLoads = true
+    const tang = service('tang', 'blue-tang')
+    update([...base, tang])
+    await vi.waitFor(() => expect(state.pendingFishLoadReleases).toHaveLength(1))
+    const original = rootFor('tang')
+    update([...base, tang, service('twin', 'blue-tang'), service('dart', 'firefish')])
+    await vi.waitFor(() => expect(state.pendingFishLoadReleases).toHaveLength(2))
+    expect(loads.mock.calls.map(([url]) => url.split('/').pop())).toEqual(['blue-tang.glb', 'firefish.glb'])
+    const [releaseTang, releaseFirefish] = state.pendingFishLoadReleases.splice(0)
+    releaseFirefish!()
+    await vi.waitFor(() => expect(meshFor('dart')).toBeDefined())
+    expect(meshFor('tang')).toBeUndefined()
+    releaseTang!()
+    await vi.waitFor(() => expect(meshFor('twin')).toBeDefined())
+    expect(rootFor('tang')).toBe(original)
+    expect(meshFor('tang')).toBeDefined()
+    expect(meshFor('twin')).not.toBe(meshFor('tang'))
+    expect(loads).toHaveBeenCalledTimes(2)
+  })
+
+  it('reuses a pending species when a service is removed and another takes its place', async () => {
+    window.history.replaceState({}, '', '/?lookdev=1&seed=11')
+    const base = [service('first')]
+    await start(base)
+    const bridge = window.__AQUARIUM_LOOKDEV__!
+    await bridge.ready()
+    const loads = vi.spyOn(GLTFLoader.prototype, 'loadAsync')
+    state.deferFishLoads = true
+    update([...base, service('old', 'blue-tang')])
+    await vi.waitFor(() => expect(state.pendingFishLoadReleases).toHaveLength(1))
+    update(base)
+    update([...base, service('new', 'blue-tang')])
+    for (const texture of state.textures) texture.load?.()
+    expect(bridge.state().ready).toBe(false)
+    expect(bridge.state().pendingAssetCount).toBe(1)
+    state.pendingFishLoadReleases.shift()!()
+    await vi.waitFor(() => expect(bridge.state().ready).toBe(true))
+    expect((await bridge.ready()).unresolvedFishIds).toEqual([])
+    expect(loads).toHaveBeenCalledTimes(1)
+    expect(rootFor('old')).toBeUndefined()
+    expect(meshFor('new').userData.serviceId).toBe('new')
+  })
+
+  it('releases a failed background slot for a later retry without losing the service link', async () => {
+    const base = [service('first')]
+    await start(base)
+    const loads = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockRejectedValueOnce(new Error('decode failed'))
+    const tang = service('retry', 'blue-tang')
+    update([...base, tang])
+    await vi.waitFor(() => expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('keeping thumbnail'), 'blue-tang', expect.any(Error)))
+    const anchor = overlay.querySelector<HTMLAnchorElement>('[data-service-id="retry"]')!
+    expect(anchor.href).toBe(tang.url + '/')
+    expect(anchor.title).toContain('artwork preview')
+    update([...base, { ...tang, name: 'Renamed' }])
+    await vi.waitFor(() => expect(meshFor('retry')).toBeDefined())
+    expect(anchor.title).toContain('Renamed')
+    expect(anchor.title).not.toContain('artwork preview')
+    expect(loads).toHaveBeenCalledTimes(2)
+  })
+
   it('uses current metadata for delayed artwork failure and ignores callbacks from a removed generation', async () => {
     await start([service('art', 'artwork-fixture')]); const old = state.textures[0]
     update([{ ...service('art', 'artwork-fixture'), name: 'Renamed artwork', url: 'https://renamed.example.test' }])
