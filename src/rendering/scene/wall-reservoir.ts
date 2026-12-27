@@ -21,8 +21,8 @@ const screenCenterY = 0.26
 const screenFaceZ = -0.068
 
 const localMinX = -0.155
-const restBacklight = 0.86
-const inspectBacklight = 1.78
+const restBacklight = 1.12
+const inspectBacklight = 1.92
 
 const freshPalette = {
   waterColor: '#29d4e4',
@@ -151,8 +151,8 @@ function housing() {
   // Integrated recessed digital readout bezel beside the lower cap (matching wall-pump.ts)
   add(new RoundedBoxGeometry(screenWidth + 0.12, screenHeight + 0.1, 0.17, 4, 0.032)
     .translate(screenCenterX, screenCenterY, -0.158), graphite)
-  add(new RoundedBoxGeometry(screenWidth + 0.06, screenHeight + 0.056, 0.055, 2, 0.02)
-    .translate(screenCenterX, screenCenterY, -0.072), rubber)
+  add(new RoundedBoxGeometry(screenWidth + 0.06, screenHeight + 0.056, 0.022, 2, 0.01)
+    .translate(screenCenterX, screenCenterY, -0.084), rubber)
 
   const bezel = roundedRectShape(screenWidth / 2 + 0.042, screenHeight / 2 + 0.036, 0.044)
   bezel.holes.push(roundedRectShape(screenWidth / 2 + 0.006, screenHeight / 2 + 0.006, 0.024))
