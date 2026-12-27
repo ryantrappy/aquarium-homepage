@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-spotted-garden-eel",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.123642,
+        0.137911,
+        2.0
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "6b6b2932517a2fe9f9037b2a04371ed916e8c0541c8944d098929edf5e1f2bb9",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_spotted_garden_eel.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Spotted garden eel (Heteroconger hassi) authored in Blender 5.2.3 LTS with procedural biological PBR maps (AQ-170)."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.061821,
+      -0.061955,
+      -1.0
+    ],
+    "max": [
+      0.061821,
+      0.075955,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "spotted_garden_eel_body",
+      "role": "fish",
+      "vertexCount": 2740,
+      "boundsM": {
+        "min": [
+          -0.061821,
+          -0.061955,
+          -1.0
+        ],
+        "max": [
+          0.061821,
+          0.075955,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "Heteroconger hassi slender congrid eel proportions (~1:16-1:20 body depth to total length)",
+    "sourceUrl": "https://www.fishbase.se/summary/Heteroconger-hassi",
+    "referenceHeightToLength": 0.072,
+    "measuredHeightToLength": 0.068956,
+    "relativeDeviationPct": 4.23
+  }
+}

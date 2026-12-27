@@ -340,10 +340,9 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Synchiropus splendidus: fan-like gossamer teal-and-amber rowing pectorals and electric-cyan
   // rimmed dorsal flag & patterned caudal fan with structural blue iridescence.
   'mandarin-dragonet': {
-    pectoralRootZ: 0.341,
-    pectoralRootY: -0.0763,
-    pectoralRadius: 0.200336,
-    pectoralSweepCenter: 0.56,
+    pectoralRootZ: 0.413208,
+    pectoralRootY: -0.060377,
+    pectoralRadius: 0.411321,
     pectoralRayFreq: 28,
     pectoralBaseAlpha: 0.82,
     pectoralWebAlpha: 0.52,
@@ -456,10 +455,9 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Pseudanthias squamipinnis: sheer peach-clear pectorals and luminous tangerine-to-rose
   // dorsal/anal & deeply lunate lyre tail with sunlit coral-gold ray transmission.
   'lyretail-anthias': {
-    pectoralRootZ: 0.374,
-    pectoralRootY: -0.0667,
-    pectoralRadius: 0.186828,
-    pectoralSweepCenter: 0.55,
+    pectoralRootZ: 0.539609,
+    pectoralRootY: -0.119292,
+    pectoralRadius: 0.424993,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.72,
     pectoralWebAlpha: 0.38,
@@ -485,10 +483,9 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Centropyge loricula: translucent warm amber-orange pectorals and fiery scarlet rear dorsal/anal
   // fins transitioning into glowing electric-cobalt translucent margins.
   'flame-angelfish': {
-    pectoralRootZ: 0.3857,
-    pectoralRootY: -0.0767,
-    pectoralRadius: 0.183702,
-    pectoralSweepCenter: 0.61,
+    pectoralRootZ: 0.493646,
+    pectoralRootY: -0.156403,
+    pectoralRadius: 0.407436,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.80,
     pectoralWebAlpha: 0.48,
@@ -514,10 +511,9 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Chelmon rostratus: ultra-clear crystal-hyaline glass pectorals & signature glassy-clear
   // translucent caudal fin, with delicate pearlescent trailing dorsal/anal fins (ocellus preserved).
   'copperband-butterflyfish': {
-    pectoralRootZ: 0.328,
-    pectoralRootY: -0.0967,
-    pectoralRadius: 0.175696,
-    pectoralSweepCenter: 0.44,
+    pectoralRootZ: 0.304433,
+    pectoralRootY: -0.181281,
+    pectoralRadius: 0.394089,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.68,
     pectoralWebAlpha: 0.32,

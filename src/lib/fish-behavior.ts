@@ -25,6 +25,7 @@ export const SPECIES_BEHAVIOR_IDS = [
   'desjardins-sailfin-tang',
   'snowflake-moray-eel',
   'flagtail-grouper',
+  'spotted-garden-eel',
   'banded-trochus-snail',
   'scarlet-reef-hermit-crab',
   'emerald-mithrax-crab',
@@ -535,6 +536,30 @@ const profiles = {
     ]),
     individuality: { phaseOffsetRadians: [0, Math.PI * 2], homeOffsetTankWidths: [0.018, 0.068] },
     evidence: { kind: 'documented-behavior', summary: 'Small epinephelid reef grouper (max 28 cm TL) sheltering near ledges and preying on small fishes and crustaceans; patrol speeds and ambush timing are visual tuning.', sourceRefs: ['https://www.fishbase.se/summary/Cephalopholis-urodeta'] },
+  },
+  'spotted-garden-eel': {
+    speciesId: 'spotted-garden-eel', habitatMode: 'burrow-associated', preferredZone: 'substrate', depthRange: [0.80, 0.99],
+    anchors: ['sandBurrowEntrance', 'foragingPatch'],
+    locomotion: { gait: 'sand-burrow-hover', speedTankWidthsPerSecond: [0.002, 0.008], turnDegreesPerSecond: [18, 42] },
+    states: {
+      idle: { cue: 'Rise upright from the sand burrow and sway gently into the current.', durationSeconds: [3.2, 8.5], anchor: 'sandBurrowEntrance', speedMultiplier: 0.15 },
+      swim: { cue: 'Lean into the current to scan drifting zooplankton while staying tail-anchored.', durationSeconds: [2.4, 5.8], anchor: 'sandBurrowEntrance', speedMultiplier: 0.35 },
+      forage: { cue: 'Make quick forward plankton-picking strikes from the sand burrow.', durationSeconds: [0.6, 2.2], anchor: 'foragingPatch', speedMultiplier: 0.6 },
+      retreat: { cue: 'Retract smoothly tail-first into the sand burrow when disturbed.', durationSeconds: [1.2, 3.8], anchor: 'sandBurrowEntrance', destination: 'sandBurrowEntrance', speedMultiplier: 1.4 },
+    },
+    transitions: transitionsFor([
+      { from: 'swim', to: 'forage', trigger: 'foraging-opportunity', selectionWeight: 0.55 },
+      { from: 'forage', to: 'swim', trigger: 'foraging-window-complete', selectionWeight: 0.92 },
+      { from: 'idle', to: 'retreat', trigger: 'threat-cue', selectionWeight: 1 },
+      { from: 'swim', to: 'retreat', trigger: 'threat-cue', selectionWeight: 1 },
+      { from: 'retreat', to: 'idle', trigger: 'refuge-reached', selectionWeight: 1 },
+    ]),
+    individuality: { phaseOffsetRadians: [0, Math.PI * 2], homeOffsetTankWidths: [0.004, 0.018] },
+    evidence: {
+      kind: 'documented-behavior',
+      summary: 'Tail-anchored colonial sand-burrow residency, current-facing planktivory, and rapid burrow retraction are documented for Heteroconger hassi; visual timing and radii are scene tuning.',
+      sourceRefs: ['https://www.fishbase.se/summary/Heteroconger-hassi', 'https://www.aquariumofpacific.org/onlinelearningcenter/species/spotted_garden_eel'],
+    },
   },
   'banded-trochus-snail': {
     speciesId: 'banded-trochus-snail', habitatMode: 'substrate-foraging', preferredZone: 'substrate', depthRange: [0.88, 0.98],

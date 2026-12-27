@@ -19,6 +19,8 @@ describe('live fish behavior activity classification (AQ-178 AC #2)', () => {
     expect(resolveFishBehaviorActivity({ speciesId: 'flagtail-grouper', behaviorState: 'swim' })).toBe('Patrolling')
     expect(resolveFishBehaviorActivity({ speciesId: 'tailspot-blenny', behaviorState: 'idle' })).toBe('Perching')
     expect(resolveFishBehaviorActivity({ speciesId: 'yellow-watchman-goby', behaviorState: 'idle' })).toBe('Perching')
+    expect(resolveFishBehaviorActivity({ speciesId: 'spotted-garden-eel', behaviorState: 'forage' })).toBe('Foraging')
+    expect(resolveFishBehaviorActivity({ speciesId: 'spotted-garden-eel', behaviorState: 'retreat' })).toBe('Sheltering')
     expect(resolveFishBehaviorActivity({ speciesId: 'mccoskers-flasher-wrasse', behaviorState: 'display' })).toBe('Displaying')
     expect(resolveFishBehaviorActivity({ speciesId: 'yellow-tang', behaviorState: 'burst' })).toBe('Darting')
   })

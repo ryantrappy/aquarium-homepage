@@ -128,7 +128,14 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
         return bindBlueTangGait(rig, !model.getObjectByName(BLUE_TANG_FIN))
       }
       if (
-        (id === 'royal-gramma' || id === 'banggai-cardinalfish')
+        (
+          id === 'royal-gramma'
+          || id === 'banggai-cardinalfish'
+          || id === 'flame-angelfish'
+          || id === 'copperband-butterflyfish'
+          || id === 'mandarin-dragonet'
+          || id === 'lyretail-anthias'
+        )
         && rig.pectoralLeft
         && rig.pectoralRight
       ) {
@@ -137,12 +144,20 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
           y: rig.pectoralLeft.position.y,
           z: rig.pectoralLeft.position.z,
           clearance: 0,
-          minimum: -.06,
-          amplitude: id === 'banggai-cardinalfish' ? .34 : .28,
-          lift: id === 'royal-gramma' ? .14 : .18,
-          hz: id === 'banggai-cardinalfish' ? 1.35 : 1.45,
-          feather: .18,
-          hoverAsymmetry: .40,
+          minimum: id === 'mandarin-dragonet' ? .02 : -.06,
+          amplitude:
+            id === 'mandarin-dragonet' ? .36
+            : id === 'banggai-cardinalfish' ? .34
+            : id === 'copperband-butterflyfish' ? .32
+            : .28,
+          lift: id === 'royal-gramma' || id === 'lyretail-anthias' ? .14 : .18,
+          hz:
+            id === 'mandarin-dragonet' ? 1.85
+            : id === 'copperband-butterflyfish' ? 1.22
+            : id === 'banggai-cardinalfish' ? 1.35
+            : 1.48,
+          feather: id === 'mandarin-dragonet' ? .22 : .18,
+          hoverAsymmetry: id === 'mandarin-dragonet' ? .55 : .40,
           maxSweep: .78,
         })
       }
