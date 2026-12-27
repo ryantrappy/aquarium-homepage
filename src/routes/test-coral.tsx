@@ -6,6 +6,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { AquariumScene } from '../components/AquariumScene'
 import { useAuth } from '../lib/useAuth'
 import { useServices } from '../lib/useServices'
+import { coralViewDistance, createCoralPreview, type CoralMeasurements } from '../rendering/scene/coral-preview'
+import '../styles/coral-preview.css'
 
 export const Route = createFileRoute('/test-coral')({
   component: ProceduralCoralTestPage,
@@ -13,16 +15,7 @@ export const Route = createFileRoute('/test-coral')({
 
 type ViewMode = 'split' | 'turntable' | 'tank'
 
-interface MeshDiagnostics {
-  loaded: boolean
-  vertices: number
-  triangles: number
-  dimensionsM: [number, number, number]
-  hasBaseColorMap: boolean
-  hasRoughnessMap: boolean
-  hasNormalMap: boolean
-  error?: string
-}
+type PreviewStatus = { state: 'loading' } | { state: 'ready'; data: CoralMeasurements } | { state: 'error'; message: string }
 
 function ProceduralCoralTestPage() {
   const { authStatus, authLoaded } = useAuth()
@@ -32,15 +25,9 @@ function ProceduralCoralTestPage() {
   const [autoRotate, setAutoRotate] = useState(true)
   const [wireframe, setWireframe] = useState(false)
   const [pausedTank, setPausedTank] = useState(false)
-  const [diagnostics, setDiagnostics] = useState<MeshDiagnostics>({
-    loaded: false,
-    vertices: 0,
-    triangles: 0,
-    dimensionsM: [0, 0, 0],
-    hasBaseColorMap: false,
-    hasRoughnessMap: false,
-    hasNormalMap: false,
-  })
+  const [preview, setPreview] = useState<PreviewStatus>({ state: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const showStudio = viewMode !== 'tank'
 
   const studioCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const controlsRef = useRef({ lightingPreset, autoRotate, wireframe })
@@ -48,19 +35,29 @@ function ProceduralCoralTestPage() {
 
   useEffect(() => {
     const canvas = studioCanvasRef.current
-    if (!canvas || viewMode === 'tank') return
+    if (!canvas || !showStudio) return
 
     let disposed = false
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false })
+    function showFailure(error: unknown) {
+      if (!disposed) setPreview({ state: 'error', message: error instanceof Error ? error.message : String(error) })
+    }
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false })
+    } catch (error) {
+      showFailure(error)
+      return
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.15
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.shadowMap.type = THREE.PCFShadowMap
 
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color('#3b4e63')
+    const background = new THREE.Color('#3b4e63')
+    scene.background = background
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 50)
     camera.position.set(0, 0.65, 3.1)
@@ -92,64 +89,25 @@ function ProceduralCoralTestPage() {
     const coralGroup = new THREE.Group()
     scene.add(coralGroup)
 
-    const meshes: THREE.Mesh[] = []
-    const loader = new GLTFLoader()
-    loader.load(
+    const specimen = createCoralPreview(coralGroup)
+    let materials: THREE.MeshStandardMaterial[] = []
+    let radius = 0, fittedDistance = 0
+    new GLTFLoader().load(
       '/test-assets/procedural-coral-rock.glb',
-      (gltf) => {
-        if (disposed) return
-        let vertices = 0
-        let triangles = 0
-        let hasBaseColorMap = false
-        let hasRoughnessMap = false
-        let hasNormalMap = false
-
-        gltf.scene.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            meshes.push(obj)
-            obj.castShadow = true
-            obj.receiveShadow = true
-            const geom = obj.geometry as THREE.BufferGeometry
-            const pos = geom.getAttribute('position')
-            if (pos) vertices += pos.count
-            if (geom.index) triangles += geom.index.count / 3
-            else if (pos) triangles += pos.count / 3
-
-            const mat = obj.material as THREE.MeshStandardMaterial
-            if (mat) {
-              if (mat.map) hasBaseColorMap = true
-              if (mat.roughnessMap) hasRoughnessMap = true
-              if (mat.normalMap) hasNormalMap = true
-              mat.wireframe = controlsRef.current.wireframe
-            }
-          }
-        })
-
-        const box = new THREE.Box3().setFromObject(gltf.scene)
-        const size = box.getSize(new THREE.Vector3())
-        const center = box.getCenter(new THREE.Vector3())
-        gltf.scene.position.sub(center)
-        coralGroup.add(gltf.scene)
-
-        setDiagnostics({
-          loaded: true,
-          vertices,
-          triangles: Math.round(triangles),
-          dimensionsM: [
-            Number(size.x.toFixed(3)),
-            Number(size.y.toFixed(3)),
-            Number(size.z.toFixed(3)),
-          ],
-          hasBaseColorMap,
-          hasRoughnessMap,
-          hasNormalMap,
-        })
+      model => {
+        try {
+          const result = specimen.receive(model)
+          if (!result) return
+          radius = result.radius
+          materials = result.materials
+          resize()
+          setPreview({ state: 'ready', data: result.measurements })
+        } catch (error) {
+          showFailure(error)
+        }
       },
       undefined,
-      (err) => {
-        if (disposed) return
-        setDiagnostics((prev) => ({ ...prev, error: String(err) }))
-      },
+      showFailure,
     )
 
     function resize() {
@@ -159,39 +117,46 @@ function ProceduralCoralTestPage() {
       renderer.setSize(rect.width, rect.height, false)
       camera.aspect = rect.width / rect.height
       camera.updateProjectionMatrix()
+      if (radius) {
+        const fit = coralViewDistance(radius, camera.aspect, camera.fov)
+        // Preserve the orbit, pan and relative zoom when the grid changes.
+        const prior = fittedDistance || camera.position.distanceTo(orbit.target)
+        camera.position.sub(orbit.target).multiplyScalar(fit / prior).add(orbit.target)
+        fittedDistance = fit
+      }
     }
     const ro = new ResizeObserver(resize)
     ro.observe(canvas)
     resize()
 
     let last = performance.now()
+    let previousPreset: typeof lightingPreset | undefined
     renderer.setAnimationLoop((now) => {
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
 
       const { lightingPreset: preset, autoRotate: rotate, wireframe: wf } = controlsRef.current
-      if (preset === 'tutorial-studio') {
-        scene.background = new THREE.Color('#42566e')
-        blueKeyLight.color.set('#3b9eff')
-        blueKeyLight.intensity = 3.4
-        warmRimLight.color.set('#fff0c7')
-        warmRimLight.intensity = 2.4
-        bounceHemi.color.set('#8cb8db')
-        bounceHemi.groundColor.set('#1461d8')
-      } else {
-        scene.background = new THREE.Color('#061a36')
-        blueKeyLight.color.set('#2e6be6')
-        blueKeyLight.intensity = 3.8
-        warmRimLight.color.set('#eef6ff')
-        warmRimLight.intensity = 2.1
-        bounceHemi.color.set('#3b78b8')
-        bounceHemi.groundColor.set('#081b38')
+      if (preset !== previousPreset) {
+        previousPreset = preset
+        if (preset === 'tutorial-studio') {
+          background.set('#42566e')
+          blueKeyLight.color.set('#3b9eff')
+          blueKeyLight.intensity = 3.4
+          warmRimLight.color.set('#fff0c7')
+          warmRimLight.intensity = 2.4
+          bounceHemi.color.set('#8cb8db')
+          bounceHemi.groundColor.set('#1461d8')
+        } else {
+          background.set('#061a36')
+          blueKeyLight.color.set('#2e6be6')
+          blueKeyLight.intensity = 3.8
+          warmRimLight.color.set('#eef6ff')
+          warmRimLight.intensity = 2.1
+          bounceHemi.color.set('#3b78b8')
+          bounceHemi.groundColor.set('#081b38')
+        }
       }
-
-      for (const m of meshes) {
-        const mat = m.material as THREE.MeshStandardMaterial
-        if (mat && mat.wireframe !== wf) mat.wireframe = wf
-      }
+      for (const material of materials) material.wireframe = wf
 
       if (rotate) {
         coralGroup.rotation.y += dt * 0.42
@@ -205,12 +170,15 @@ function ProceduralCoralTestPage() {
       ro.disconnect()
       renderer.setAnimationLoop(null)
       orbit.dispose()
+      specimen.dispose()
+      blueKeyLight.shadow.dispose()
       renderer.dispose()
     }
-  }, [viewMode])
+  }, [showStudio, attempt])
 
   return (
     <div
+      className="coral-preview"
       style={{
         minHeight: '100vh',
         background: '#081826',
@@ -238,6 +206,7 @@ function ProceduralCoralTestPage() {
               style={{
                 fontSize: '11px',
                 fontWeight: 700,
+                whiteSpace: 'nowrap',
                 textTransform: 'uppercase',
                 letterSpacing: '0.08em',
                 padding: '3px 8px',
@@ -247,14 +216,14 @@ function ProceduralCoralTestPage() {
                 border: '1px solid rgba(124, 196, 255, 0.35)',
               }}
             >
-              Unintegrated Test Sandbox
+              Asset preview
             </span>
             <h1 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>
-              Procedural Coral / Live Rock Asset Testbench
+              Procedural coral rock
             </h1>
           </div>
           <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#9ec0d8' }}>
-            Cycles Adaptive Displacement (`Dicing Scale 5.0`, `Filmic Very High Contrast`) &amp; Three.js GLB Test Preview — isolated from production `/`
+            Compare the interactive mesh with its Blender render and the live aquarium.
           </p>
         </div>
 
@@ -264,6 +233,7 @@ function ProceduralCoralTestPage() {
             aria-label="Test view mode"
             style={{
               display: 'inline-flex',
+              maxWidth: '100%',
               background: '#0d2438',
               padding: '3px',
               borderRadius: '8px',
@@ -272,15 +242,19 @@ function ProceduralCoralTestPage() {
           >
             {(
               [
-                ['split', 'Split Comparison + Tank'],
-                ['turntable', '3D Turntable + Cycles'],
-                ['tank', 'Full Test Tank Overlay'],
+                ['split', 'Compare all'],
+                ['turntable', 'Model and render'],
+                ['tank', 'Tank only'],
               ] as const
             ).map(([mode, label]) => (
               <button
                 key={mode}
                 type="button"
-                onClick={() => setViewMode(mode)}
+                aria-pressed={viewMode === mode}
+                onClick={() => {
+                  if (mode === 'tank') setPreview({ state: 'loading' })
+                  setViewMode(mode)
+                }}
                 style={{
                   padding: '6px 11px',
                   fontSize: '13px',
@@ -309,7 +283,7 @@ function ProceduralCoralTestPage() {
               border: '1px solid rgba(255, 255, 255, 0.16)',
             }}
           >
-            Production Tank (/)
+            Back to aquarium
           </Link>
         </div>
       </header>
@@ -318,17 +292,12 @@ function ProceduralCoralTestPage() {
         style={{
           flex: 1,
           display: 'grid',
-          gridTemplateColumns:
-            viewMode === 'tank'
-              ? '1fr'
-              : viewMode === 'turntable'
-                ? 'minmax(380px, 1.2fr) minmax(340px, 1fr)'
-                : 'minmax(360px, 1.15fr) minmax(340px, 0.95fr) minmax(360px, 1.1fr)',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
           gap: '14px',
           padding: '14px',
         }}
       >
-        {viewMode !== 'tank' && (
+        {showStudio && (
           <section
             aria-label="Three.js Interactive 3D Coral Rock GLB Turntable"
             style={{
@@ -352,14 +321,15 @@ function ProceduralCoralTestPage() {
               }}
             >
               <div>
-                <strong style={{ fontSize: '14px' }}>Three.js Live WebGL Render (`.glb`)</strong>
+                <strong style={{ fontSize: '14px' }}>Interactive GLB</strong>
                 <span style={{ display: 'block', fontSize: '12px', color: '#8fb4d0' }}>
-                  Displaced 15,360-tri mesh + baked procedural BaseColor, Roughness &amp; Dual-Bump Normal maps
+                  {preview.state === 'ready' ? preview.data.maps.join(' · ') || 'Untextured mesh' : 'Procedural coral rock'}
                 </span>
               </div>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
+                  aria-label={lightingPreset === 'tutorial-studio' ? 'Lighting, studio' : 'Lighting, actinic 14,000 K'}
                   onClick={() =>
                     setLightingPreset((p) => (p === 'tutorial-studio' ? 'reef-actinic' : 'tutorial-studio'))
                   }
@@ -373,10 +343,11 @@ function ProceduralCoralTestPage() {
                     cursor: 'pointer',
                   }}
                 >
-                  Lighting: {lightingPreset === 'tutorial-studio' ? 'Tutorial Studio' : 'Reef 14,000K Actinic'}
+                  {lightingPreset === 'tutorial-studio' ? 'Studio light' : 'Actinic light'}
                 </button>
                 <button
                   type="button"
+                  aria-pressed={autoRotate}
                   onClick={() => setAutoRotate((r) => !r)}
                   style={{
                     padding: '5px 9px',
@@ -388,10 +359,11 @@ function ProceduralCoralTestPage() {
                     cursor: 'pointer',
                   }}
                 >
-                  {autoRotate ? 'Auto-Rotate: On' : 'Auto-Rotate: Off'}
+                  Auto-rotate
                 </button>
                 <button
                   type="button"
+                  aria-pressed={wireframe}
                   onClick={() => setWireframe((w) => !w)}
                   style={{
                     padding: '5px 9px',
@@ -412,47 +384,32 @@ function ProceduralCoralTestPage() {
               <canvas
                 ref={studioCanvasRef}
                 aria-label="Interactive 3D Procedural Coral Rock"
-                style={{ width: '100%', height: '100%', display: 'block' }}
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}
               />
-              <div
-                style={{
-                  position: 'absolute',
-                  bottom: '10px',
-                  left: '10px',
-                  right: '10px',
-                  padding: '8px 12px',
-                  borderRadius: '8px',
-                  background: 'rgba(6, 18, 29, 0.84)',
-                  border: '1px solid rgba(124, 196, 255, 0.2)',
-                  fontSize: '12px',
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  justifyContent: 'space-between',
-                  gap: '8px',
-                }}
-              >
-                <span>
-                  Status:{' '}
-                  <strong style={{ color: diagnostics.loaded ? '#6be6a8' : '#ffd166' }}>
-                    {diagnostics.error
-                      ? `Error: ${diagnostics.error}`
-                      : diagnostics.loaded
-                        ? 'GLB Ready (Drag to Orbit / Scroll to Zoom)'
-                        : 'Loading GLB…'}
-                  </strong>
-                </span>
-                {diagnostics.loaded && (
+            </div>
+            <div className="coral-preview-status" role="status">
+              {preview.state === 'error' ? (
+                <>
+                  <strong style={{ color: '#ffd166' }}>Preview unavailable. {preview.message}</strong>
+                  <button type="button" onClick={() => {
+                    setPreview({ state: 'loading' })
+                    setAttempt(value => value + 1)
+                  }}>Reload model</button>
+                </>
+              ) : preview.state === 'ready' ? (
+                <>
+                  <strong style={{ color: '#6be6a8' }}>GLB ready · Drag to orbit, scroll to zoom</strong>
                   <span>
-                    {diagnostics.vertices.toLocaleString()} verts · {diagnostics.triangles.toLocaleString()} tris ·{' '}
-                    {diagnostics.dimensionsM.join(' × ')} m
+                    {preview.data.vertices.toLocaleString()} vertices · {preview.data.triangles.toLocaleString()} triangles ·{' '}
+                    {preview.data.dimensionsM.join(' × ')} m
                   </span>
-                )}
-              </div>
+                </>
+              ) : 'Loading GLB…'}
             </div>
           </section>
         )}
 
-        {viewMode !== 'tank' && (
+        {showStudio && (
           <section
             aria-label="Blender Cycles Adaptive Displacement Reference & Node Specifications"
             style={{
@@ -474,7 +431,7 @@ function ProceduralCoralTestPage() {
                 Blender 5.2 Cycles Adaptive Displacement Render
               </strong>
               <span style={{ display: 'block', fontSize: '12px', color: '#8fb4d0' }}>
-                Direct Cycles render (`Dicing Scale: 5.0`, `Filmic` + `Very High Contrast`, `Displacement and Bump`)
+                Dicing scale 5.0 · Filmic, very high contrast · Displacement and bump
               </span>
             </div>
 
@@ -501,20 +458,20 @@ function ProceduralCoralTestPage() {
                 }}
               >
                 <div style={{ fontWeight: 600, marginBottom: '6px', color: '#a8d8ff' }}>
-                  Verified Shader Node Tree (`Procedural Coral Rock`)
+                  Procedural coral rock shader
                 </div>
-                <ul style={{ margin: 0, paddingLeft: '18px', color: '#cbe0f0' }}>
+                <ul className="coral-shader" style={{ margin: 0, paddingLeft: '18px', color: '#cbe0f0' }}>
                   <li>
-                    <strong>Pores / Holes Mask:</strong> `Texture Coordinate (Object)` → `Noise (Scale 15, Detail 15, Rough 0.5)` + `MixRGB (Linear Light, Fac 0.010)` → `Voronoi (3D, Smooth F1, Euclidean, Scale 14, Smoothness 0.200)` → `ColorRamp (#303030 @ 0.0, #FFFFFF @ 0.535)`
+                    <strong>Pore mask</strong> <code>Texture Coordinate (Object)</code> → <code>Noise (Scale 15, Detail 15, Rough 0.5)</code> + <code>MixRGB (Linear Light, Fac 0.010)</code> → <code>Voronoi (3D, Smooth F1, Euclidean, Scale 14, Smoothness 0.200)</code> → <code>ColorRamp (#303030 @ 0.0, #FFFFFF @ 0.535)</code>
                   </li>
                   <li>
-                    <strong>Macro Variation &amp; Displacement:</strong> `Noise (Scale 2, Detail 15, Rough 0.5)` → `ColorRamp (0.353..0.561)` → `MixRGB (Fac=Macro, Color1=VoronoiRamp, Color2=#000000)` → `Displacement (Midlevel 0.500, Scale 0.140)`
+                    <strong>Macro variation and displacement</strong> <code>Noise (Scale 2, Detail 15, Rough 0.5)</code> → <code>ColorRamp (0.353..0.561)</code> → <code>MixRGB (Fac=Macro, Color1=VoronoiRamp, Color2=#000000)</code> → <code>Displacement (Midlevel 0.500, Scale 0.140)</code>
                   </li>
                   <li>
-                    <strong>Chained Micro-Bump:</strong> `Bump 1 (Strength 0.400, Height=VoronoiRamp)` → `Bump 2 (Strength 0.300, Height=Noise15.Fac)` → `Principled BSDF (Normal)`
+                    <strong>Chained bump maps</strong> <code>Bump 1 (Strength 0.400, Height=VoronoiRamp)</code> → <code>Bump 2 (Strength 0.300, Height=Noise15.Fac)</code> → <code>Principled BSDF (Normal)</code>
                   </li>
                   <li>
-                    <strong>Roughness &amp; Base Color:</strong> `ColorRamp (#404040..#FFFFFF)` on `Noise15.Fac`; `Noise (Scale 8, Detail 15)` → `ColorRamp (0.208=#31140B, 0.530=#8A5D40, 0.938=#BF9B7C)`
+                    <strong>Roughness and base color</strong> <code>ColorRamp (#404040..#FFFFFF)</code> on <code>Noise15.Fac</code><br /><code>Noise (Scale 8, Detail 15)</code> → <code>ColorRamp (0.208=#31140B, 0.530=#8A5D40, 0.938=#BF9B7C)</code>
                   </li>
                 </ul>
               </div>
@@ -524,7 +481,7 @@ function ProceduralCoralTestPage() {
 
         {(viewMode === 'split' || viewMode === 'tank') && (
           <section
-            aria-label="Test Aquarium Website Scene with Procedural Coral Specimen Overlay"
+            aria-label="Live aquarium and coral reference"
             style={{
               background: '#0c2033',
               borderRadius: '12px',
@@ -546,15 +503,16 @@ function ProceduralCoralTestPage() {
               }}
             >
               <div>
-                <strong style={{ fontSize: '14px' }}>Live Aquarium Test Scene (Unintegrated Specimen)</strong>
+                <strong style={{ fontSize: '14px' }}>Live aquarium</strong>
                 <span style={{ display: 'block', fontSize: '12px', color: '#8fb4d0' }}>
-                  Renders the live aquarium tank with the test coral rock specimen previewed in-context
+                  Use the tank as a reference for scale and lighting.
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setPausedTank((p) => !p)}
+                <button
+                  type="button"
+                  onClick={() => setPausedTank((p) => !p)}
                 style={{
+                    whiteSpace: 'nowrap',
                   padding: '5px 10px',
                   fontSize: '12px',
                   borderRadius: '6px',
@@ -568,50 +526,19 @@ function ProceduralCoralTestPage() {
               </button>
             </div>
 
-            <div style={{ position: 'relative', flex: 1, minHeight: '360px' }}>
+            <div className="coral-preview-tank">
               <AquariumScene
                 services={services}
                 paused={pausedTank}
+                thermometerPlacement="hidden"
                 configurationReady={authLoaded && (!authStatus.canEdit || isLoaded)}
               />
-              {/* Floating specimen inspection card overlaid inside the test tank */}
-              <div
-                style={{
-                  position: 'absolute',
-                  bottom: '16px',
-                  left: '16px',
-                  zIndex: 10,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '10px 14px',
-                  borderRadius: '10px',
-                  background: 'rgba(6, 19, 32, 0.86)',
-                  backdropFilter: 'blur(8px)',
-                  border: '1px solid rgba(124, 196, 255, 0.32)',
-                  maxWidth: '420px',
-                  pointerEvents: 'none',
-                }}
-              >
-                <img
-                  src="/test-assets/procedural-coral-rock-cycles.png"
-                  alt="Procedural Coral Rock Specimen"
-                  style={{
-                    width: '68px',
-                    height: '52px',
-                    objectFit: 'cover',
-                    borderRadius: '6px',
-                    border: '1px solid rgba(124, 196, 255, 0.35)',
-                  }}
-                />
-                <div style={{ fontSize: '12px' }}>
-                  <div style={{ fontWeight: 600, color: '#e6f4ff' }}>
-                    Test Specimen: Procedural Coral Rock
-                  </div>
-                  <div style={{ color: '#9ec0d8', marginTop: '2px' }}>
-                    `/test-assets/procedural-coral-rock.glb` ({diagnostics.triangles.toLocaleString()} tris) · Not added to production manifest
-                  </div>
-                </div>
+            </div>
+            <div className="coral-preview-reference">
+              <img src="/test-assets/procedural-coral-rock-cycles.png" alt="" width={68} height={52} />
+              <div>
+                <strong>Coral rock reference</strong>
+                <div>The specimen is still separate from the aquarium.</div>
               </div>
             </div>
           </section>
