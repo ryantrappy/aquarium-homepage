@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { DiskReservoir, DiskReservoirSettings, useDiskReservoir } from '../components/DiskReservoir'
 import { NetworkPumpSettings, useNetworkPump } from '../components/NetworkPump'
-import { AquariumScene } from '../components/AquariumScene'
+import { AquariumScene, type FollowServiceRequest } from '../components/AquariumScene'
 import { DemoStockingControls } from '../components/DemoStockingControls'
 import { CloseIcon, FeedIcon, FishIcon, PauseIcon, ServicesIcon, SettingsIcon } from '../components/Icons'
 import { ServicesDialog } from '../components/ServicesDialog'
@@ -79,6 +79,7 @@ function ReefHome() {
   const [eatenServices, setEatenServices] = useState<readonly EatenServiceRecord[]>([])
   const [restockSignal, setRestockSignal] = useState(0)
   const [feedSignal, setFeedSignal] = useState(0)
+  const [followRequest, setFollowRequest] = useState<FollowServiceRequest | undefined>(undefined)
   const [feedPulse, setFeedPulse] = useState(false)
   const [feedAnnouncement, setFeedAnnouncement] = useState('')
   const feedPulseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -223,6 +224,11 @@ function ReefHome() {
     window.requestAnimationFrame(() => setManagerOpen(true))
   }
 
+  function followFromServices(serviceId: string) {
+    closeServices(false)
+    setFollowRequest((prev) => ({ serviceId, nonce: (prev?.nonce ?? 0) + 1 }))
+  }
+
   function closeManager() {
     setManagerOpen(false)
     window.requestAnimationFrame(() => managerTrigger.current?.focus())
@@ -326,6 +332,7 @@ function ReefHome() {
           onFeedDropped={handleFeedDropped}
           lightingMode={lightingMode}
           pointerReactionsEnabled={pointerReactionsEnabled}
+          followRequest={followRequest}
         />
         {canAccessPrivate && <DiskReservoir reservoir={reservoir} />}
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{feedAnnouncement}</div>
@@ -393,7 +400,7 @@ function ReefHome() {
           </section>
         )}
       </div>
-      {servicesOpen && <ServicesDialog services={activeServices} eatenServices={eatenServices} onRestockEatenFish={restockEatenFish} onClose={() => closeServices()} onManage={manageFromServices} demoMode={demoMode} />}
+      {servicesOpen && <ServicesDialog services={activeServices} eatenServices={eatenServices} onRestockEatenFish={restockEatenFish} onFollowService={followFromServices} onClose={() => closeServices()} onManage={manageFromServices} demoMode={demoMode} />}
       {managerOpen && <ServiceManager
         key={canAccessPrivate ? 'private' : 'demo'}
         equipmentSettings={canAccessPrivate ? <><DiskReservoirSettings reservoir={reservoir} /><NetworkPumpSettings pump={pump} /></> : undefined}

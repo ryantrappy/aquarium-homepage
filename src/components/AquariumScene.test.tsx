@@ -8,10 +8,42 @@ import type { Window as HappyWindow } from 'happy-dom'
 import { applyFishLinkVisibility } from '../rendering/scene/fish-link-focus'
 
 const mock = vi.hoisted(() => ({
-  update: vi.fn(), activate: vi.fn(), serviceAt: vi.fn<(x: number, y: number) => string | undefined>(), canActivate: vi.fn(() => true), dispose: vi.fn(), focusServiceFish: vi.fn(() => true), resetZoom: vi.fn(() => false), zoomIn: vi.fn(() => true), zoomOut: vi.fn(() => false), feedFish: vi.fn(() => true), tapClamAt: vi.fn(() => false), setPointerReactionsEnabled: vi.fn(), setPointerPresence: vi.fn(), tapGlass: vi.fn(() => true),
+  update: vi.fn(),
+  activate: vi.fn(),
+  serviceAt: vi.fn<(x: number, y: number) => string | undefined>(),
+  canActivate: vi.fn(() => true),
+  dispose: vi.fn(),
+  focusServiceFish: vi.fn(() => true),
+  followServiceFish: vi.fn(() => true),
+  stopFollowingFish: vi.fn(),
+  getFollowingServiceId: vi.fn<() => string | undefined>(() => undefined),
+  getFishInspectionInfo: vi.fn<(id: string) => {
+    serviceId: string
+    speciesId: string
+    activity: 'Cruising' | 'Grazing' | 'Hosting' | 'Schooling' | 'Foraging' | 'Sheltering' | 'Feeding' | 'Resting' | 'Patrolling' | 'Perching' | 'Displaying' | 'Darting' | 'Hunting'
+    behaviorState: 'idle' | 'swim' | 'forage' | 'retreat' | 'display' | 'burst'
+    following: boolean
+    presentInTank: boolean
+    eaten: boolean
+  } | undefined>(() => undefined),
+  setCameraFollowListener: vi.fn<(listener: ((event: {
+    followingServiceId: string | undefined
+    focusedServiceId: string | undefined
+    zoomed: boolean
+    reason: string
+  }) => void) | undefined) => void>(),
+  zoomIn: vi.fn(() => true),
+  zoomOut: vi.fn(() => false),
+  resetZoom: vi.fn(() => false),
+  feedFish: vi.fn(() => true),
+  tapClamAt: vi.fn(() => false),
+  setPointerReactionsEnabled: vi.fn(),
+  setPointerPresence: vi.fn(),
+  tapGlass: vi.fn(() => true),
 }))
 const focusHandoff = vi.hoisted(() => ({ get: undefined as (() => HTMLElement | null) | undefined, status: undefined as ((value: string) => void) | undefined }))
 const frameRateHandoff = vi.hoisted(() => ({ onFrameRate: undefined as ((sample: { fps: number; frameTimeMs: number } | null) => void) | undefined }))
+const followHandoff = vi.hoisted(() => ({ listener: undefined as ((event: { followingServiceId: string | undefined; focusedServiceId: string | undefined; zoomed: boolean; reason: string }) => void) | undefined }))
 vi.mock('../rendering/scene/aquarium', () => ({ createAquarium: (_canvas: unknown, _overlay: unknown, _services: unknown, _paused: unknown, status: (value: string) => void, fallback: () => HTMLElement | null, _extensions: unknown, onFrameRate?: (sample: { fps: number; frameTimeMs: number } | null) => void) => { focusHandoff.get = fallback; focusHandoff.status = status; frameRateHandoff.onFrameRate = onFrameRate; status('ready'); return mock } }))
 const services: ServiceConfig[] = [
   { id: 'clown', fishId: 'ocellaris-clownfish', name: 'Home', url: 'https://home.example.test', isExample: false },
@@ -20,7 +52,20 @@ const services: ServiceConfig[] = [
 let container: HTMLDivElement, root: Root, previousChildNavigation: boolean
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  vi.clearAllMocks(); mock.canActivate.mockReturnValue(true); mock.serviceAt.mockReturnValue(undefined); mock.feedFish.mockReturnValue(true); mock.tapClamAt.mockReturnValue(false); mock.zoomIn.mockReturnValue(true); mock.tapGlass.mockReturnValue(true)
+  vi.clearAllMocks()
+  followHandoff.listener = undefined
+  mock.canActivate.mockReturnValue(true)
+  mock.serviceAt.mockReturnValue(undefined)
+  mock.feedFish.mockReturnValue(true)
+  mock.tapClamAt.mockReturnValue(false)
+  mock.tapGlass.mockReturnValue(true)
+  mock.focusServiceFish.mockReturnValue(true)
+  mock.followServiceFish.mockReturnValue(true)
+  mock.zoomIn.mockReturnValue(true)
+  mock.zoomOut.mockReturnValue(false)
+  mock.resetZoom.mockReturnValue(false)
+  mock.getFishInspectionInfo.mockReturnValue(undefined)
+  mock.setCameraFollowListener.mockImplementation((listener) => { followHandoff.listener = listener })
   // Happy DOM has no layout hit testing; supply the browser's measured stack.
   Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: vi.fn(() => []) })
   const navigation = (window as unknown as HappyWindow).happyDOM.settings.navigation
@@ -1074,6 +1119,211 @@ describe('AQ-175 pointer curiosity, glass double-tap ripple, and priority/suspen
       }
     } finally {
       vi.useRealTimers()
+    }
+  })
+})
+
+describe('follow-cam fish tracking and species field-guide inspection (AQ-178)', () => {
+  const rosterServices: ServiceConfig[] = [
+    { id: 'clown', fishId: 'ocellaris-clownfish', name: 'Home', url: 'https://home.example.test', isExample: false },
+    { id: 'blue-tang', fishId: 'blue-tang', name: 'Reef Scout', url: '', isExample: false },
+    { id: 'tang', fishId: 'yellow-tang', name: 'Photos', url: 'https://photos.example.test', isExample: false },
+  ]
+
+  it('renders species field-guide metadata, live behavior activity, Follow toggle, and Open service action', async () => {
+    mock.getFishInspectionInfo.mockImplementation((id) => ({
+      serviceId: id,
+      speciesId: id === 'blue-tang' ? 'blue-tang' : id === 'tang' ? 'yellow-tang' : 'ocellaris-clownfish',
+      activity: id === 'blue-tang' ? 'Cruising' : id === 'tang' ? 'Grazing' : 'Hosting',
+      behaviorState: id === 'tang' ? 'forage' : 'swim',
+      following: true,
+      presentInTank: true,
+      eaten: false,
+    }))
+    await act(async () => { root.render(<AquariumScene services={rosterServices} paused={false} />) })
+
+    mock.serviceAt.mockReturnValue('clown')
+    let clickEvent!: MouseEvent
+    await act(async () => { clickEvent = pointerClick(anchor('clown')) })
+    // Direct linked fish click retains native navigation without delay.
+    expect(clickEvent.defaultPrevented).toBe(false)
+    expect(mock.focusServiceFish).toHaveBeenCalledWith('clown')
+
+    const card = container.querySelector<HTMLElement>('.fish-inspect-card')!
+    expect(card).not.toBeNull()
+    expect(card.classList.contains('is-following')).toBe(true)
+    expect(card.querySelector<HTMLImageElement>('.fish-inspect-thumb img')?.getAttribute('src')).toBe('/fish/ocellaris-clownfish.webp')
+    expect(card.querySelector('.fish-inspect-species')?.textContent).toBe('Ocellaris clownfish')
+    expect(card.querySelector<HTMLElement>('.fish-inspect-scientific')?.textContent).toBe('Amphiprion ocellaris')
+    expect(card.querySelector('.fish-inspect-habitat')?.textContent).toContain('anemones')
+    expect(card.querySelector('.fish-inspect-activity')?.textContent).toContain('Hosting')
+
+    const launch = card.querySelector<HTMLAnchorElement>('.fish-inspect-launch')!
+    expect(launch.href).toBe('https://home.example.test/')
+    expect(launch.textContent).toContain('Open service')
+
+    const followBtn = card.querySelector<HTMLButtonElement>('.fish-inspect-follow')!
+    expect(followBtn.getAttribute('aria-pressed')).toBe('true')
+    expect(followBtn.textContent).toContain('Following')
+
+    // Toggling Following off stops camera tracking without closing the field guide.
+    await act(async () => { followBtn.click() })
+    expect(mock.stopFollowingFish).toHaveBeenCalledTimes(1)
+    expect(followBtn.getAttribute('aria-pressed')).toBe('false')
+    expect(followBtn.textContent).toContain('Follow')
+    expect(container.querySelector('.fish-inspect-card')).not.toBeNull()
+
+    // Toggling Follow back on re-locks follow-cam tracking.
+    await act(async () => { followBtn.click() })
+    expect(mock.followServiceFish).toHaveBeenCalledWith('clown')
+    expect(followBtn.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('cycles Previous/Next across non-eaten fish with wrap-around and updates taxonomy, habitat, and live activity', async () => {
+    mock.getFishInspectionInfo.mockImplementation((id) => ({
+      serviceId: id,
+      speciesId: id === 'blue-tang' ? 'blue-tang' : id === 'tang' ? 'yellow-tang' : 'ocellaris-clownfish',
+      activity: id === 'blue-tang' ? 'Cruising' : id === 'tang' ? 'Grazing' : 'Hosting',
+      behaviorState: id === 'tang' ? 'forage' : 'swim',
+      following: true,
+      presentInTank: true,
+      eaten: false,
+    }))
+    await act(async () => { root.render(<AquariumScene services={rosterServices} paused={false} />) })
+
+    mock.serviceAt.mockReturnValue('clown')
+    await act(async () => { pointerClick(anchor('clown')) })
+
+    const buttons = () => Array.from(container.querySelectorAll<HTMLButtonElement>('.fish-inspect-cycle'))
+    const prevBtn = () => buttons()[0]!
+    const nextBtn = () => buttons()[1]!
+
+    // Next -> display-only blue tang
+    await act(async () => { nextBtn().click() })
+    expect(mock.followServiceFish).toHaveBeenLastCalledWith('blue-tang')
+    let card = container.querySelector<HTMLElement>('.fish-inspect-card')!
+    expect(card.querySelector('.fish-inspect-name')?.textContent).toBe('Reef Scout')
+    expect(card.querySelector('.fish-inspect-scientific')?.textContent).toBe('Paracanthurus hepatus')
+    expect(card.querySelector('.fish-inspect-activity')?.textContent).toContain('Cruising')
+    expect(card.querySelector('.fish-inspect-launch')).toBeNull()
+    expect(card.querySelector('.fish-inspect-unlinked')?.textContent).toContain('Display only')
+
+    // Next -> yellow tang
+    await act(async () => { nextBtn().click() })
+    expect(mock.followServiceFish).toHaveBeenLastCalledWith('tang')
+    card = container.querySelector<HTMLElement>('.fish-inspect-card')!
+    expect(card.querySelector('.fish-inspect-scientific')?.textContent).toBe('Zebrasoma flavescens')
+    expect(card.querySelector('.fish-inspect-activity')?.textContent).toContain('Grazing')
+
+    // Next wraps around to clownfish
+    await act(async () => { nextBtn().click() })
+    expect(mock.followServiceFish).toHaveBeenLastCalledWith('clown')
+
+    // Prev wraps backwards to yellow tang
+    await act(async () => { prevBtn().click() })
+    expect(mock.followServiceFish).toHaveBeenLastCalledWith('tang')
+
+    // Skips eaten fish when cycling
+    const eaten = [{
+      serviceId: 'blue-tang',
+      serviceName: 'Reef Scout',
+      url: '',
+      domain: '',
+      preySpeciesId: 'blue-tang',
+      predatorServiceId: 'grouper',
+      predatorName: 'Flagtail grouper',
+      eatenAtMs: 1200,
+    }]
+    await act(async () => { root.render(<AquariumScene services={rosterServices} paused={false} eatenServices={eaten} />) })
+    await act(async () => { prevBtn().click() })
+    expect(mock.followServiceFish).toHaveBeenLastCalledWith('clown')
+  })
+
+  it('releases follow state cleanly on manual pan, zoom-out to overview, Esc, and handles Services followRequest', async () => {
+    vi.useFakeTimers()
+    try {
+      let currentActivity: 'Cruising' | 'Feeding' = 'Cruising'
+      mock.getFishInspectionInfo.mockImplementation((id) => ({
+        serviceId: id,
+        speciesId: 'blue-tang',
+        activity: currentActivity,
+        behaviorState: 'swim',
+        following: true,
+        presentInTank: true,
+        eaten: false,
+      }))
+      await act(async () => {
+        root.render(
+          <AquariumScene
+            services={rosterServices}
+            paused={false}
+            followRequest={{ serviceId: 'blue-tang', nonce: 1 }}
+          />,
+        )
+      })
+      expect(mock.followServiceFish).toHaveBeenCalledWith('blue-tang')
+      const followBtn = () => container.querySelector<HTMLButtonElement>('.fish-inspect-follow')!
+      expect(followBtn().getAttribute('aria-pressed')).toBe('true')
+      expect(container.querySelector('.fish-inspect-activity')?.textContent).toContain('Cruising')
+
+      // Low-frequency polling refreshes live activity when fish starts feeding.
+      currentActivity = 'Feeding'
+      await act(async () => { vi.advanceTimersByTime(550) })
+      expect(container.querySelector('.fish-inspect-activity')?.textContent).toContain('Feeding')
+
+      // Controller emits manual pan release -> Follow toggles off while card stays open.
+      await act(async () => {
+        followHandoff.listener?.({ followingServiceId: undefined, focusedServiceId: 'blue-tang', zoomed: true, reason: 'pan' })
+      })
+      expect(followBtn().getAttribute('aria-pressed')).toBe('false')
+      expect(container.querySelector('.fish-inspect-card')).not.toBeNull()
+
+      // Re-follow, then zoom-out to overview releases follow cleanly.
+      await act(async () => { followBtn().click() })
+      expect(followBtn().getAttribute('aria-pressed')).toBe('true')
+      await act(async () => {
+        followHandoff.listener?.({ followingServiceId: undefined, focusedServiceId: 'blue-tang', zoomed: false, reason: 'zoom-out' })
+      })
+      expect(followBtn().getAttribute('aria-pressed')).toBe('false')
+
+      // Pressing Esc resets panorama view and closes the inspect card.
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      })
+      expect(mock.resetZoom).toHaveBeenCalled()
+      expect(container.querySelector('.fish-inspect-card')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps inspect card controls interactive inside a rotated 402x874 mobile stage without triggering tap-to-feed', async () => {
+    const onFeedDropped = vi.fn()
+    const stage = document.createElement('div')
+    stage.className = 'aquarium-stage'
+    stage.dataset.stageRotated = 'true'
+    container.append(stage)
+    const rotatedRoot = createRoot(stage)
+    try {
+      await act(async () => {
+        rotatedRoot.render(
+          <AquariumScene
+            services={rosterServices}
+            paused={false}
+            onFeedDropped={onFeedDropped}
+            followRequest={{ serviceId: 'blue-tang', nonce: 1 }}
+          />,
+        )
+      })
+      const card = stage.querySelector<HTMLElement>('.fish-inspect-card')!
+      expect(card).not.toBeNull()
+      const followBtn = card.querySelector<HTMLButtonElement>('.fish-inspect-follow')!
+      await act(async () => { followBtn.click() })
+      expect(mock.stopFollowingFish).toHaveBeenCalled()
+      expect(onFeedDropped).not.toHaveBeenCalled()
+    } finally {
+      await act(async () => rotatedRoot.unmount())
+      stage.remove()
     }
   })
 })

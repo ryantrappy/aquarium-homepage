@@ -2,12 +2,15 @@
 import { PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import {
+  CAMERA_FOLLOW_SMOOTHING_RATE_PER_SECOND,
   clampCameraZoomState,
   dampCameraZoomState,
   DEFAULT_CAMERA_DISTANCE_M,
   DEFAULT_CAMERA_ZOOM_STATE,
   DEFAULT_FISH_FOCUS_DISTANCE_M,
   FOCAL_AREAS,
+  FOCAL_TARGET_BOUNDS,
+  followFishCameraState,
   isOverviewZoomState,
   MAX_CAMERA_DISTANCE_M,
   MIN_CAMERA_DISTANCE_M,
@@ -195,5 +198,68 @@ describe('click-to-focus fish camera dolly and tracking (AQ-100 AC #1, #2, #4)',
     expect(focus.targetY).toBeCloseTo(head.y, 5)
     expect(focus.targetY).toBeGreaterThan(-2.8)
     expect(focus.targetZ + focus.distance).toBeGreaterThanOrEqual(MIN_CAMERA_POSITION_Z_M)
+  })
+})
+
+describe('live follow-cam damped target clamping (AQ-178 AC #1, #4)', () => {
+  it('smoothly tracks a moving fish across frames while respecting FOCAL_TARGET_BOUNDS and MIN_CAMERA_POSITION_Z_M', () => {
+    let cam = { ...DEFAULT_CAMERA_ZOOM_STATE }
+    const startFish = { x: -1.2, y: 0.2, z: -0.5 }
+    const firstStep = followFishCameraState(cam, startFish, 1 / 60)
+    expect(firstStep.targetX).toBeLessThan(0)
+    expect(firstStep.targetX).toBeGreaterThan(startFish.x)
+    expect(firstStep.distance).toBeLessThan(DEFAULT_CAMERA_DISTANCE_M)
+    expect(firstStep.distance).toBeGreaterThan(DEFAULT_FISH_FOCUS_DISTANCE_M)
+    expect(firstStep.targetZ + firstStep.distance).toBeGreaterThanOrEqual(MIN_CAMERA_POSITION_Z_M)
+
+    // Fish swims smoothly across the tank; follow-cam tracks continuously without clipping.
+    cam = firstStep
+    for (let i = 1; i <= 40; i++) {
+      const movingFish = { x: -1.2 + i * 0.08, y: 0.2 - i * 0.02, z: -0.5 + i * 0.03 }
+      cam = followFishCameraState(cam, movingFish, 1 / 30)
+      expect(cam.targetX).toBeGreaterThanOrEqual(FOCAL_TARGET_BOUNDS.x.min)
+      expect(cam.targetX).toBeLessThanOrEqual(FOCAL_TARGET_BOUNDS.x.max)
+      expect(cam.targetY).toBeGreaterThanOrEqual(FOCAL_TARGET_BOUNDS.y.min)
+      expect(cam.targetY).toBeLessThanOrEqual(FOCAL_TARGET_BOUNDS.y.max)
+      expect(cam.targetZ).toBeGreaterThanOrEqual(FOCAL_TARGET_BOUNDS.z.min)
+      expect(cam.targetZ).toBeLessThanOrEqual(FOCAL_TARGET_BOUNDS.z.max)
+      expect(cam.targetZ + cam.distance).toBeGreaterThanOrEqual(MIN_CAMERA_POSITION_Z_M)
+    }
+    expect(cam.targetX).toBeGreaterThan(0.8)
+  })
+
+  it('clamps extreme rear-wall, front-glass, lateral, and non-finite fish positions safely', () => {
+    const extremes = [
+      { x: -8, y: 5, z: -4.6 },
+      { x: 9, y: -6, z: 2.8 },
+      { x: 0, y: -2.5, z: -3.9 },
+      { x: Number.NaN, y: Number.POSITIVE_INFINITY, z: Number.NEGATIVE_INFINITY },
+    ]
+    for (const pos of extremes) {
+      const next = followFishCameraState(
+        { targetX: 99, targetY: -99, targetZ: -99, distance: 1 },
+        pos,
+        1 / 30,
+        { distanceM: MIN_CAMERA_DISTANCE_M },
+      )
+      expect(next.targetX).toBeGreaterThanOrEqual(FOCAL_TARGET_BOUNDS.x.min)
+      expect(next.targetX).toBeLessThanOrEqual(FOCAL_TARGET_BOUNDS.x.max)
+      expect(next.targetY).toBeGreaterThanOrEqual(FOCAL_TARGET_BOUNDS.y.min)
+      expect(next.targetY).toBeLessThanOrEqual(FOCAL_TARGET_BOUNDS.y.max)
+      expect(next.targetZ).toBeGreaterThanOrEqual(FOCAL_TARGET_BOUNDS.z.min)
+      expect(next.targetZ).toBeLessThanOrEqual(FOCAL_TARGET_BOUNDS.z.max)
+      expect(next.distance).toBeGreaterThanOrEqual(MIN_CAMERA_DISTANCE_M)
+      expect(next.distance).toBeLessThanOrEqual(MAX_CAMERA_DISTANCE_M)
+      expect(next.targetZ + next.distance).toBeGreaterThanOrEqual(MIN_CAMERA_POSITION_Z_M)
+    }
+  })
+
+  it('snaps immediately under reducedMotion, paused, or non-positive dt and converges when close', () => {
+    const pos = { x: 1.5, y: -0.6, z: -0.9 }
+    const desired = zoomStateForFishPosition(pos, 5.1)
+    expect(followFishCameraState(DEFAULT_CAMERA_ZOOM_STATE, pos, 1 / 60, { distanceM: 5.1, reducedMotion: true })).toEqual(desired)
+    expect(followFishCameraState(DEFAULT_CAMERA_ZOOM_STATE, pos, 1 / 60, { distanceM: 5.1, paused: true })).toEqual(desired)
+    expect(followFishCameraState(DEFAULT_CAMERA_ZOOM_STATE, pos, 0, { distanceM: 5.1 })).toEqual(desired)
+    expect(followFishCameraState(DEFAULT_CAMERA_ZOOM_STATE, pos, 10, { distanceM: 5.1, smoothingRatePerSecond: CAMERA_FOLLOW_SMOOTHING_RATE_PER_SECOND })).toEqual(desired)
   })
 })

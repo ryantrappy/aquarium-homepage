@@ -242,3 +242,61 @@ export function trackFocusedFishCameraState(
   }
   return dampCameraZoomState(current, desired, dtSeconds)
 }
+
+/** Frame-rate-independent smoothing rate for live follow-cam tracking (AQ-178). */
+export const CAMERA_FOLLOW_SMOOTHING_RATE_PER_SECOND = 4.5
+
+export type FollowFishCameraOptions = {
+  /** Desired front-on dolly distance from the fish target, in metres. */
+  distanceM?: number
+  /** Snap immediately without smooth dolly interpolation under reduced motion. */
+  reducedMotion?: boolean
+  /** Snap immediately when simulation motion is paused. */
+  paused?: boolean
+  /** Optional damping rate override (per second) for follow smoothing. */
+  smoothingRatePerSecond?: number
+}
+
+/**
+ * Computes the next clamped front-on camera state while live-tracking a moving
+ * fish (AQ-178 AC #1). Smoothly damps toward the fish's clamped focal target and
+ * distance while guaranteeing the camera stays within `FOCAL_TARGET_BOUNDS` and
+ * ahead of `MIN_CAMERA_POSITION_Z_M` so it never clips front glass or live rock.
+ */
+export function followFishCameraState(
+  current: CameraZoomState,
+  fishPosition: Readonly<{ x: number; y: number; z: number }>,
+  dtSeconds: number,
+  options: FollowFishCameraOptions = {},
+): CameraZoomState {
+  const desired = zoomStateForFishPosition(
+    fishPosition,
+    options.distanceM ?? DEFAULT_FISH_FOCUS_DISTANCE_M,
+  )
+  if (options.reducedMotion || options.paused || !Number.isFinite(dtSeconds) || dtSeconds <= 0) {
+    return { ...desired }
+  }
+  const rate =
+    Number.isFinite(options.smoothingRatePerSecond) && (options.smoothingRatePerSecond ?? 0) > 0
+      ? options.smoothingRatePerSecond!
+      : CAMERA_FOLLOW_SMOOTHING_RATE_PER_SECOND
+  const factor = 1 - Math.exp(-rate * dtSeconds)
+  const safeCurrent = clampCameraZoomState({
+    targetX: Number.isFinite(current.targetX) ? current.targetX : desired.targetX,
+    targetY: Number.isFinite(current.targetY) ? current.targetY : desired.targetY,
+    targetZ: Number.isFinite(current.targetZ) ? current.targetZ : desired.targetZ,
+    distance: Number.isFinite(current.distance) ? current.distance : desired.distance,
+  })
+  const next = clampCameraZoomState({
+    targetX: safeCurrent.targetX + (desired.targetX - safeCurrent.targetX) * factor,
+    targetY: safeCurrent.targetY + (desired.targetY - safeCurrent.targetY) * factor,
+    targetZ: safeCurrent.targetZ + (desired.targetZ - safeCurrent.targetZ) * factor,
+    distance: safeCurrent.distance + (desired.distance - safeCurrent.distance) * factor,
+  })
+  const close =
+    Math.abs(next.targetX - desired.targetX) < 0.001 &&
+    Math.abs(next.targetY - desired.targetY) < 0.001 &&
+    Math.abs(next.targetZ - desired.targetZ) < 0.001 &&
+    Math.abs(next.distance - desired.distance) < 0.001
+  return close ? { ...desired } : next
+}
