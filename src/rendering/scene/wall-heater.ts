@@ -18,9 +18,9 @@ const SIDE_PLACEMENT_YAW = 0.72
 const SCREEN_WIDTH = 0.84
 const SCREEN_HEIGHT = 0.44
 const SCREEN_CENTER_Y = -0.04
-const SCREEN_FACE_Z = 0.508
+const SCREEN_FACE_Z = 0.522
 const PILOT_LED_Y = 0.275
-const PILOT_LED_Z = 0.516
+const PILOT_LED_Z = 0.528
 const OBSTACLE_PADDING_M = 0.06
 
 const WARM_THRESHOLD_C = 55
@@ -235,17 +235,17 @@ function housing() {
       bevelSize: 0.008,
       bevelSegments: 3,
       curveSegments: 6,
-    }).translate(0, SCREEN_CENTER_Y, 0.494),
+    }).translate(0, SCREEN_CENTER_Y, 0.506),
     graphite,
   )
   add(
-    new RoundedBoxGeometry(SCREEN_WIDTH + 0.04, SCREEN_HEIGHT + 0.04, 0.048, 2, 0.03)
-      .translate(0, SCREEN_CENTER_Y, 0.48),
+    new RoundedBoxGeometry(SCREEN_WIDTH + 0.04, SCREEN_HEIGHT + 0.04, 0.012, 2, 0.004)
+      .translate(0, SCREEN_CENTER_Y, 0.512),
     rubber,
   )
   // Forehead thermostat LED surround bezel.
-  add(new RoundedBoxGeometry(0.24, 0.088, 0.034, 2, 0.028).translate(0, PILOT_LED_Y, 0.506), rubber)
-  add(new RoundedBoxGeometry(0.26, 0.104, 0.018, 2, 0.032).translate(0, PILOT_LED_Y, 0.5), edge)
+  add(new RoundedBoxGeometry(0.24, 0.088, 0.034, 2, 0.028).translate(0, PILOT_LED_Y, 0.514), rubber)
+  add(new RoundedBoxGeometry(0.26, 0.104, 0.018, 2, 0.032).translate(0, PILOT_LED_Y, 0.508), edge)
 
   // Head-to-barrel transition collar.
   add(new THREE.CylinderGeometry(0.265, 0.238, 0.09, 36).translate(0, -0.405, 0.3), graphite)

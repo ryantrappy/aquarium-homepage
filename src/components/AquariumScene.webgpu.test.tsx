@@ -118,12 +118,12 @@ it('renders the 3D WebGPU reservoir with sr-only DOM text and restores the 2D fa
   }))
   expect(host.querySelector('.disk-reservoir')).toBeNull()
   expect(host.querySelector('.reservoir-chamber')).toBeNull()
-  expect(host.querySelector('section.sr-only')?.textContent).toContain('75% free')
+  expect(host.querySelector('section.sr-only[aria-label="Disk capacity top-off reservoir"]')?.textContent).toContain('75% free')
 
   // Switching to Hidden or ending private access clears the 3D reservoir cleanly.
   await act(async () => root.render(<AquariumScene services={services} paused diskReservoir={{ ...reservoir, scope: ':hidden' }} />))
   expect(setDiskReservoir).toHaveBeenLastCalledWith(undefined)
-  expect(host.querySelector('section.sr-only')).toBeNull()
+  expect(host.querySelector('section.sr-only[aria-label="Disk capacity top-off reservoir"]')).toBeNull()
 
   await act(async () => root.render(<AquariumScene services={services} paused diskReservoir={reservoir} />))
   await act(async () => root.render(<AquariumScene services={services} paused diskReservoir={undefined} />))
