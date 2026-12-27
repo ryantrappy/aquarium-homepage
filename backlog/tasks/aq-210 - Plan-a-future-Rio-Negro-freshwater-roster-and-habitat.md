@@ -1,14 +1,13 @@
 ---
-id: DRAFT-1
+id: AQ-210
 title: Plan a future Rio Negro freshwater roster and habitat
-status: Draft
-assignee:
-  - '@Sol'
+status: To Do
+assignee: []
 created_date: '2026-11-03T04:12:00Z'
-updated_date: '2026-12-03 22:17'
+updated_date: '2026-12-27 15:10'
 labels:
   - future
-  - not-ready
+  - gemini-research
 dependencies: []
 documentation:
   - docs/requirements.md
