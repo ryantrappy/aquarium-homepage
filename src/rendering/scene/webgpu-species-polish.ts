@@ -22,6 +22,7 @@ export const POLISHED_FISH_SPECIES = new Set<string>([
   'banggai-cardinalfish',
   'six-line-wrasse',
   'flagtail-grouper',
+  'spotted-garden-eel',
 ])
 
 export type PolishedFishSpeciesId =
@@ -39,6 +40,7 @@ export type PolishedFishSpeciesId =
   | 'banggai-cardinalfish'
   | 'six-line-wrasse'
   | 'flagtail-grouper'
+  | 'spotted-garden-eel'
 
 const speciesByMaterial = new WeakMap<Material, PolishedFishSpeciesId>()
 
@@ -253,16 +255,13 @@ export function applyWebGPUSpeciesPolish(
         emission: emission.add(vec3(0.84, 0.92, 1.0).mul(sun.mul(0.24).add(rim.pow(3.2).mul(0.28)))),
       }
     }
-    // Original AQ-168 studio-profile Zebrasoma desjardinii: preserve the authored ORM glossy
-    // eye cornea (~0.11) and velvety matte-satin surgeonfish skin/sail fins while gently
-    // enriching warm golden-amber vertical stripes & belly dots against 16,000K reef light.
-    const eyeCornea = smoothstep(0.08, 0.16, materialRoughness).oneMinus()
+    // Original AQ-168 studio-profile Zebrasoma desjardinii: preserve authored ORM glossy
+    // eye cornea (~0.11) and velvety matte-satin surgeonfish skin/sail fins verbatim via
+    // materialRoughness while gently enriching warm golden-amber vertical stripes & belly dots.
     const warmStripe = smoothstep(0.07, 0.28, baseColor.r.sub(baseColor.b))
     const goldenLift = baseColor.pow(vec3(0.98, 1.01, 1.12)).mul(vec3(1.10, 1.03, 0.86))
     const color = mix(baseColor, goldenLift, warmStripe)
-    node.roughnessNode = isFin
-      ? materialRoughness.clamp(0.48, 0.66)
-      : mix(materialRoughness.clamp(0.50, 0.70), float(0.06), eyeCornea)
+    if (isFin) node.roughnessNode = materialRoughness.clamp(0.48, 0.66)
     const warmBounce = vec3(0.76, 0.56, 0.18).mul(below.mul(0.14).add(sun.oneMinus().mul(0.06))).mul(warmStripe)
     const marineWrap = vec3(0.16, 0.42, 0.60).mul(rim.pow(2.6).mul(0.12).add(below.mul(0.08)))
     const finGlow = isFin ? color.mul(rim.pow(2.1)).mul(0.16) : vec3(0.0)
@@ -276,16 +275,13 @@ export function applyWebGPUSpeciesPolish(
     }
     // Original AQ-169 Chelmon rostratus: preserve authored ORM glossy eye cornea (~0.10),
     // luminous pearlescent-white scales, jet-black dorsal ocellus, and warm copper-amber bars.
-    const eyeCornea = smoothstep(0.07, 0.15, materialRoughness).oneMinus()
     const warmBand = smoothstep(0.10, 0.36, baseColor.r.sub(baseColor.b))
     const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
     const silverMask = smoothstep(0.45, 0.72, luma).mul(warmBand.oneMinus())
     const silverFlank = baseColor.mul(vec3(0.96, 0.99, 1.03))
     const copperBar = baseColor.pow(vec3(0.98, 1.02, 1.14)).mul(vec3(1.12, 0.98, 0.76))
     const color = mix(mix(baseColor, silverFlank, silverMask), copperBar, warmBand)
-    node.roughnessNode = isFin
-      ? materialRoughness.clamp(0.42, 0.62)
-      : mix(materialRoughness.clamp(0.42, 0.64), float(0.05), eyeCornea)
+    if (isFin) node.roughnessNode = materialRoughness.clamp(0.42, 0.62)
     const pearl = vec3(0.68, 0.84, 0.96).mul(rim.pow(2.4)).mul(silverMask).mul(0.16)
     const warmBounce = vec3(0.86, 0.56, 0.16).mul(below.mul(0.14).add(sun.oneMinus().mul(0.06))).mul(warmBand)
     return { color, emission: emission.add(pearl).add(warmBounce) }
@@ -298,16 +294,13 @@ export function applyWebGPUSpeciesPolish(
     }
     // Original AQ-169 Centropyge loricula: counter 16,000K blue shift on fiery vermilion-orange
     // flanks while preserving jet-black vertical bars, electric-cobalt rear fin rims, and glossy cornea.
-    const eyeCornea = smoothstep(0.07, 0.15, materialRoughness).oneMinus()
     const flameMask = smoothstep(0.10, 0.36, baseColor.r.sub(baseColor.b))
     const cobaltRim = smoothstep(0.10, 0.32, baseColor.b.sub(baseColor.r))
     const fiery = baseColor.pow(vec3(0.96, 1.03, 1.16)).mul(vec3(1.14, 0.96, 0.76))
     const cobalt = baseColor.mul(vec3(0.92, 1.04, 1.18))
     let color = mix(baseColor, fiery, flameMask)
     color = mix(color, cobalt, cobaltRim)
-    node.roughnessNode = isFin
-      ? materialRoughness.clamp(0.48, 0.66)
-      : mix(materialRoughness.clamp(0.48, 0.68), float(0.05), eyeCornea)
+    if (isFin) node.roughnessNode = materialRoughness.clamp(0.48, 0.66)
     const warmSss = vec3(0.96, 0.36, 0.08).mul(sun.oneMinus().mul(0.16).add(below.mul(0.14))).mul(flameMask)
     const cobaltGlow = vec3(0.24, 0.48, 1.0).mul(rim.pow(2.2).mul(0.24)).mul(cobaltRim)
     return { color, emission: emission.add(warmSss).add(cobaltGlow) }
@@ -320,16 +313,13 @@ export function applyWebGPUSpeciesPolish(
     }
     // Original AQ-169 Synchiropus splendidus: scaleless satin psychedelic skin with structural
     // turquoise-cobalt iridescence, vivid orange labyrinth bands, and glossy crimson-ringed cornea.
-    const eyeCornea = smoothstep(0.06, 0.14, materialRoughness).oneMinus()
     const warmOrange = smoothstep(0.08, 0.30, baseColor.r.sub(baseColor.b))
     const cyanBlue = smoothstep(0.06, 0.26, baseColor.b.max(baseColor.g).sub(baseColor.r))
     const vividOrange = baseColor.pow(vec3(0.96, 1.02, 1.16)).mul(vec3(1.16, 0.98, 0.74))
     const jewelCyan = baseColor.mul(vec3(0.90, 1.08, 1.14))
     let color = mix(baseColor, vividOrange, warmOrange)
     color = mix(color, jewelCyan, cyanBlue)
-    node.roughnessNode = isFin
-      ? materialRoughness.clamp(0.44, 0.62)
-      : mix(materialRoughness.clamp(0.40, 0.56), float(0.05), eyeCornea)
+    if (isFin) node.roughnessNode = materialRoughness.clamp(0.44, 0.62)
     const structuralSheen = vec3(0.22, 0.78, 0.98).mul(rim.pow(2.2).mul(0.22).add(below.mul(0.10))).mul(cyanBlue)
     const orangeGlow = vec3(0.92, 0.44, 0.12).mul(sun.oneMinus().mul(0.14).add(below.mul(0.12))).mul(warmOrange)
     return { color, emission: emission.add(structuralSheen).add(orangeGlow) }
@@ -342,16 +332,13 @@ export function applyWebGPUSpeciesPolish(
     }
     // Original AQ-169 Pseudanthias squamipinnis: warm coral-tangerine scales & lunate lyre tail
     // balanced under 16,000K reef light with shimmering violet eye ring & cheek stripe.
-    const eyeCornea = smoothstep(0.07, 0.15, materialRoughness).oneMinus()
     const warmCoral = smoothstep(0.08, 0.30, baseColor.r.sub(baseColor.b))
     const violetCheek = smoothstep(0.06, 0.22, baseColor.b.sub(baseColor.g))
     const coralGold = baseColor.pow(vec3(0.96, 1.01, 1.14)).mul(vec3(1.14, 1.02, 0.80))
     const violet = baseColor.mul(vec3(1.06, 0.92, 1.18))
     let color = mix(baseColor, coralGold, warmCoral)
     color = mix(color, violet, violetCheek)
-    node.roughnessNode = isFin
-      ? materialRoughness.clamp(0.46, 0.64)
-      : mix(materialRoughness.clamp(0.46, 0.66), float(0.05), eyeCornea)
+    if (isFin) node.roughnessNode = materialRoughness.clamp(0.46, 0.64)
     const sunlitCoral = vec3(0.98, 0.52, 0.18).mul(sun.oneMinus().mul(0.16).add(below.mul(0.14))).mul(warmCoral)
     const cheekIridescence = vec3(0.82, 0.46, 0.98).mul(rim.pow(2.0).mul(0.24)).mul(violetCheek)
     return { color, emission: emission.add(sunlitCoral).add(cheekIridescence) }
@@ -411,6 +398,31 @@ export function applyWebGPUSpeciesPolish(
     color = mix(color, baseColor.pow(vec3(1.25)).mul(vec3(0.78, 0.80, 0.84)), darkBarMask)
     const pearlSheen = vec3(0.78, 0.88, 0.98).mul(rim.pow(2.2).mul(0.20).add(below.mul(0.10))).mul(silverMask)
     return { color, emission: emission.add(pearlSheen) }
+  }
+
+  if (species === 'spotted-garden-eel') {
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return { color: baseColor, emission: emission.add(vec3(0.98, 0.92, 0.18).mul(sun.mul(0.28).add(rim.pow(2.8).mul(0.32)))) }
+    }
+    // Original AQ-170 Heteroconger hassi: luminous bright warm ivory-cream skin reflecting bright
+    // aragonite sand bounce underneath, crisp olive-black polka spots & 3 chocolate blotches,
+    // vivid canary-yellow iris, and glossy cornea preserved via authored ORM materialRoughness.
+    const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
+    const eyeCornea = smoothstep(0.06, 0.14, materialRoughness).oneMinus()
+    const yellowIris = smoothstep(0.16, 0.42, baseColor.r.min(baseColor.g).sub(baseColor.b)).mul(eyeCornea)
+    const ivoryMask = smoothstep(0.34, 0.68, luma).mul(yellowIris.oneMinus())
+    const darkSpotMask = smoothstep(0.26, 0.08, luma).mul(eyeCornea.oneMinus())
+    let color = mix(baseColor, baseColor.mul(vec3(1.18, 1.15, 1.06)), ivoryMask)
+    color = mix(color, baseColor.pow(vec3(1.18)).mul(vec3(0.74, 0.76, 0.72)), darkSpotMask)
+    color = mix(color, baseColor.mul(vec3(1.18, 1.12, 0.58)), yellowIris)
+    if (isFin) node.roughnessNode = materialRoughness.clamp(0.46, 0.64)
+    // Bright white aragonite sand directly underneath illuminates the slender ivory body evenly
+    // so spots and lateral blotches read crisply even against the deep arch shadow behind them.
+    const sandBounce = vec3(0.84, 0.82, 0.74).mul(below.mul(0.32).add(sun.oneMinus().mul(0.26)).add(0.14)).mul(ivoryMask)
+    const wetSheen = vec3(0.78, 0.88, 0.94).mul(rim.pow(2.4)).mul(sun.mul(0.55).add(0.45)).mul(0.18)
+    const irisCatch = vec3(0.98, 0.92, 0.16).mul(yellowIris).mul(0.42)
+    return { color, emission: emission.add(sandBounce).add(wetSheen).add(irisCatch) }
   }
 
   // Six-Line Wrasse: rich velvety bi-color iridescence & sleek wet sheen.

@@ -169,9 +169,9 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Amphiprion ocellaris: thick rounded tangerine-orange fins bordered by crisp jet-black rims
   // and a fine pale hyaline outermost tip; warm orange subsurface glow, black rim stays dense.
   'ocellaris-clownfish': {
-    pectoralRootZ: 0.450476,
-    pectoralRootY: -0.108571,
-    pectoralRadius: 0.30,
+    pectoralRootZ: 0.432306,
+    pectoralRootY: -0.095238,
+    pectoralRadius: 0.304852,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.94,
     pectoralWebAlpha: 0.82,
@@ -342,7 +342,7 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   'mandarin-dragonet': {
     pectoralRootZ: 0.413208,
     pectoralRootY: -0.060377,
-    pectoralRadius: 0.42,
+    pectoralRadius: 0.411321,
     pectoralRayFreq: 28,
     pectoralBaseAlpha: 0.82,
     pectoralWebAlpha: 0.52,
@@ -457,7 +457,7 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   'lyretail-anthias': {
     pectoralRootZ: 0.539609,
     pectoralRootY: -0.119292,
-    pectoralRadius: 0.40,
+    pectoralRadius: 0.424993,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.72,
     pectoralWebAlpha: 0.38,
@@ -485,7 +485,7 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   'flame-angelfish': {
     pectoralRootZ: 0.493646,
     pectoralRootY: -0.156403,
-    pectoralRadius: 0.38,
+    pectoralRadius: 0.407436,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.80,
     pectoralWebAlpha: 0.48,
@@ -513,7 +513,7 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   'copperband-butterflyfish': {
     pectoralRootZ: 0.304433,
     pectoralRootY: -0.181281,
-    pectoralRadius: 0.38,
+    pectoralRadius: 0.394089,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.68,
     pectoralWebAlpha: 0.32,
@@ -541,7 +541,7 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   'desjardins-sailfin-tang': {
     pectoralRootZ: 0.45951,
     pectoralRootY: -0.175141,
-    pectoralRadius: 0.34,
+    pectoralRadius: 0.366511,
     pectoralRayFreq: 30,
     pectoralBaseAlpha: 0.82,
     pectoralWebAlpha: 0.52,

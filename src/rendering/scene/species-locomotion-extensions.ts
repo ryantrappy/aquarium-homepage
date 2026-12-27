@@ -562,6 +562,30 @@ export const SPECIES_LOCOMOTION_SIGNATURES: Readonly<
     opportunityTrigger: 'display-opportunity',
     opportunityIntervalSeconds: 6.0,
   },
+  'spotted-garden-eel': {
+    speciesId: 'spotted-garden-eel',
+    basePlaybackByState: { idle: 0.72, swim: 0.84, forage: 1.15, display: 0.9, burst: 1.1, retreat: 0.55 },
+    pulseAmplitude: 0.06,
+    pulseFrequencyHz: 0.45,
+    speedPlaybackGain: 0.05,
+    gait: {
+      gaitMode: 'benthic_percher',
+      fCruiseHz: 0.45,
+      fMinHz: 0.25,
+      fMaxHz: 0.95,
+      fSpeedGainHz: 0.15,
+      tailAmplitudeCruiseBL: 0,
+      tailAmplitudeMaxBL: 0,
+      envelopeA: 0,
+      envelopeP: 2,
+      wavelengthBL: 1,
+      gaitTransitionSpeedNorm: 1,
+      gaitTransitionWidthNorm: 0.3,
+      finRippleAmpBL: 0,
+    },
+    opportunityTrigger: 'foraging-opportunity',
+    opportunityIntervalSeconds: 5.5,
+  },
 })
 
 function clampPlaybackRate(rate: number): number {

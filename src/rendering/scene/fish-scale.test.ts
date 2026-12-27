@@ -29,6 +29,7 @@ const runtimeModels: Record<string, string> = {
   'desjardins-sailfin-tang': 'src/rendering/assets/fish/desjardins-sailfin-tang.glb',
   'snowflake-moray-eel': 'src/rendering/assets/fish/snowflake-moray-eel.glb',
   'flagtail-grouper': 'src/rendering/assets/fish/flagtail-grouper.glb',
+  'spotted-garden-eel': 'src/rendering/assets/fish/spotted-garden-eel.glb',
   'banded-trochus-snail': 'src/rendering/assets/invertebrates/invertebrate-banded-trochus-snail.glb',
   'scarlet-reef-hermit-crab': 'src/rendering/assets/invertebrates/invertebrate-scarlet-reef-hermit-crab.glb',
   'emerald-mithrax-crab': 'src/rendering/assets/invertebrates/invertebrate-emerald-mithrax-crab.glb',

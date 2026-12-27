@@ -1,7 +1,7 @@
 import { MeshStandardNodeMaterial, ShaderMaterial, type Material, type CubeTexture, type DataTexture, type Node, type Vector4, type WebGPURenderer } from 'three/webgpu'
 import {
   abs, color as rgb, dot, float, materialColor, materialEmissive, mix, normalViewGeometry, normalWorldGeometry,
-  positionViewDirection, positionWorld, smoothstep, texture, texture3D, uv, vec3, vertexColor, wgslFn,
+  positionViewDirection, positionWorld, smoothstep, step, texture, texture3D, uv, vec3, vertexColor, wgslFn,
 } from 'three/tsl'
 import { shadeWebGPUSand } from './webgpu-sand'
 import { fixtureExcitationShader, fixtureShader } from './webgpu-fixture'
@@ -175,7 +175,15 @@ function shade(
     node.outputNode = applyWebGPUCaustics(inputs, light, up, photoperiod, gatedFluorescence)
   }
   if (!inputs.layer) {
+    const gardenEelSandY = typeof sourceMaterial?.userData?.gardenEelSandY === 'number'
+      ? sourceMaterial.userData.gardenEelSandY
+      : undefined
     if (node.transparent && !node.opacityNode) node.opacityNode = alpha.mul(node.opacity)
+    if (gardenEelSandY !== undefined) {
+      const aboveSand = step(float(gardenEelSandY), positionWorld.y)
+      node.opacityNode = node.opacityNode ? aboveSand.mul(node.opacityNode as Node<'float'>) : aboveSand
+      node.alphaTest = Math.max(node.alphaTest, node.transparent ? 0.01 : 0.5)
+    }
     node.colorNode = color
     node.emissiveNode = emission
   }

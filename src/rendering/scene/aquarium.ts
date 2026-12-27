@@ -53,7 +53,21 @@ import {
   type CleaningStationSnapshot,
 } from './cleaning-station'
 import { getGrouperStrikeClip } from './grouper-strike-clip'
-import { FLAGTAIL_GROUPER_ID, getFishById, isInvertebrateSpecies, SNOWFLAKE_MORAY_EEL_ID } from '../../lib/fish'
+import { FLAGTAIL_GROUPER_ID, getFishById, isInvertebrateSpecies, SNOWFLAKE_MORAY_EEL_ID, SPOTTED_GARDEN_EEL_ID } from '../../lib/fish'
+import {
+  applyGardenEelProceduralOverlay,
+  createGardenEelBurrowCollar,
+  createGardenEelState,
+  evaluateGardenEelPose,
+  isBurrowClearOfFootprints,
+  isGardenEelSpecies,
+  resolveGardenEelBurrowSites,
+  resolveGardenEelColonyCompanions,
+  stepGardenEelColony,
+  triggerGardenEelStartle,
+  type GardenEelBurrowSite,
+  type GardenEelRuntimeState,
+} from './garden-eel-colony'
 import {
   DEFAULT_LEFT_ISLAND_MOUNTS,
   WIDE_ISLAND_ENCRUSTING_SITES,
@@ -204,6 +218,7 @@ const modelUrls: Record<string, string> = {
   'flame-angelfish': new URL('../assets/fish/flame-angelfish.glb', import.meta.url).href,
   'copperband-butterflyfish': new URL('../assets/fish/copperband-butterflyfish.glb', import.meta.url).href,
   'flagtail-grouper': new URL('../assets/fish/flagtail-grouper.glb', import.meta.url).href,
+  'spotted-garden-eel': new URL('../assets/fish/spotted-garden-eel.glb', import.meta.url).href,
   [SNOWFLAKE_MORAY_EEL_ID]: new URL('../assets/fish/snowflake-moray-eel.glb', import.meta.url).href,
   'banded-trochus-snail': new URL('../assets/invertebrates/invertebrate-banded-trochus-snail.glb', import.meta.url).href,
   'scarlet-reef-hermit-crab': new URL('../assets/invertebrates/invertebrate-scarlet-reef-hermit-crab.glb', import.meta.url).href,
@@ -253,6 +268,17 @@ declare global {
       triggerVisit(clientServiceId?: string): boolean
       focusStation(): boolean
     }
+    __AQUARIUM_GARDEN_EELS__?: {
+      getSnapshot(): Array<{
+        id: string
+        schoolmate: boolean
+        burrow: GardenEelBurrowSite
+        emergence: number
+        alarmSeconds: number
+        strikeIntensity: number
+      }>
+      startleAt(x: number, y: number, z: number, radiusM?: number): number
+    }
     __AQUARIUM_PERF__?: {
       reefQuality: string
       qualityTier: string
@@ -283,7 +309,7 @@ export interface AquariumController {
 
 type ReefLayout = 'reef-fresh' | 'nsa' | 'legacy-wide' | 'legacy-narrow'
 
-type Inhabitant = { service: ServiceConfig; root: THREE.Group; motion: SwimmingFish; clipPlayer?: FishClipPlayer; turningRig?: FishTurningRig; flex?: FishFlexBinding; anchor?: HTMLAnchorElement; visible: boolean; fallback: boolean; releasedFocus: boolean; artwork?: THREE.Mesh; artworkUnavailable?: boolean; schoolmate: boolean; lod: FishLod; lodModel?: THREE.Object3D; headBone?: THREE.Bone; cleaningPitchOffset?: number }
+type Inhabitant = { service: ServiceConfig; root: THREE.Group; motion: SwimmingFish; clipPlayer?: FishClipPlayer; turningRig?: FishTurningRig; flex?: FishFlexBinding; anchor?: HTMLAnchorElement; visible: boolean; fallback: boolean; releasedFocus: boolean; artwork?: THREE.Mesh; artworkUnavailable?: boolean; schoolmate: boolean; lod: FishLod; lodModel?: THREE.Object3D; headBone?: THREE.Bone; cleaningPitchOffset?: number; gardenEel?: GardenEelRuntimeState; burrowCollar?: THREE.Mesh }
 
 function hasAuthoredSnowflakeMorayModel(model?: GLTF): boolean {
   return Boolean(model && model.animations.length === 1 && model.animations[0]?.name === 'crevice_idle'
@@ -868,6 +894,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const pointerGlassPlane = new THREE.Plane()
   const pointerGlassHit = new THREE.Vector3()
   const pointerPresence = createPointerPresenceTracker()
+  let lastPointerWorldPoint: { x: number; y: number; z: number } | null = null
   let pointerReactionsEnabled = true
   scene.add(feedingVisuals.group)
   const cleaningCallbacks: CleaningStationCallbacks = {
@@ -1139,7 +1166,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const loadedAssets = new Set<GLTF>()
   const glassEnclosure = createGlassEnclosure({
     surfaceY: optics.surfaceY,
-    excludeFromReflections: () => [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, feedingVisuals.group, ...(reservoir ? [reservoir.group] : []), ...(pump ? [pump.plumeGroup] : []), ...fish.map(item => item.root), ...schoolmates.map(item => item.root)],
+    excludeFromReflections: () => [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, feedingVisuals.group, ...(reservoir ? [reservoir.group] : []), ...(pump ? [pump.plumeGroup] : []), ...fish.map(item => item.root), ...schoolmates.map(item => item.root), ...[...fish, ...schoolmates].flatMap(item => item.burrowCollar ? [item.burrowCollar] : [])],
   })
   let pump: ReturnType<typeof createWallPump> | undefined
   let reservoir: ReturnType<typeof createWallReservoir> | undefined
@@ -1289,6 +1316,27 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const presentationYaw = inspectionYaw(item)
     const pose = item.motion
     const yaw = presentationYaw ?? pose.yaw
+    if (item.gardenEel) {
+      const eelPose = evaluateGardenEelPose(item.gardenEel)
+      pose.position = { ...eelPose.headPosition }
+      pose.yaw = eelPose.yaw
+      pose.pitch = 0
+      pose.bank = 0
+      pose.speed = 0
+      if (item.fallback) {
+        item.root.position.set(eelPose.rootPosition.x, item.gardenEel.burrow.sandY + eelPose.visibleHeightM * 0.5, eelPose.rootPosition.z)
+        item.root.rotation.set(0, 0, 0)
+        item.root.scale.setScalar(1)
+      } else {
+        item.root.position.set(eelPose.rootPosition.x, eelPose.rootPosition.y, eelPose.rootPosition.z)
+        item.root.rotation.set(-Math.PI / 2, presentationYaw ?? eelPose.yaw, 0, 'YXZ')
+        item.root.scale.setScalar(1)
+      }
+      if (item.burrowCollar) {
+        item.burrowCollar.position.set(item.gardenEel.burrow.x, item.gardenEel.burrow.sandY + 0.002, item.gardenEel.burrow.z)
+      }
+      return
+    }
     if (isInvertebrateSpecies(item.service.fishId)) {
       const narrow = isNarrowPortraitStage(width, height)
       const clampedSandZ = Math.min(pose.position.z, INVERTEBRATE_MAX_SAND_Z)
@@ -1601,6 +1649,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     return resolveAvailableSnowflakeMorayResidence(placements, hasReadyRightIslandCollider(placements, readyMeshIslandIds), isClear)
   }
   function isSafeCurrentInhabitantPosition(item: Inhabitant): boolean {
+    if (item.gardenEel) {
+      return isBurrowClearOfFootprints(item.gardenEel.burrow.x, item.gardenEel.burrow.z, contactFootprints)
+    }
     if (item.service.fishId === SNOWFLAKE_MORAY_EEL_ID) {
       const residence = currentMorayResidence()
       if (!residence) return false
@@ -1654,7 +1705,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   }
   function relocateFishClearOfWallHeater() {
     if (!loaded || disposed || failed || !heater?.group.visible) return
-    const allInhabitants = [...fish, ...schoolmates].filter(item => item.service.fishId !== SNOWFLAKE_MORAY_EEL_ID)
+    const allInhabitants = [...fish, ...schoolmates].filter(item => item.service.fishId !== SNOWFLAKE_MORAY_EEL_ID && !isGardenEelSpecies(item.service.fishId))
     const affected = allInhabitants.filter(item =>
       heater!.intersectsCapsule(
         item.motion.position,
@@ -2034,7 +2085,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           ).status === 'clear'
         // Fixed cave residents are validated at their authored residence and
         // must never enter the generic open-water relocation search.
-        const allInhabitants = [...fish, ...schoolmates].filter(item => item.service.fishId !== SNOWFLAKE_MORAY_EEL_ID)
+        const allInhabitants = [...fish, ...schoolmates].filter(item => item.service.fishId !== SNOWFLAKE_MORAY_EEL_ID && !isGardenEelSpecies(item.service.fishId))
         const occupiedForRelocation: Array<{ position: SwimmingFish['position']; clearance: number; bodyRadiusM?: number }> = []
         for (const item of allInhabitants) {
           if (isSafeCurrentInhabitantPosition(item)) {
@@ -2110,6 +2161,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (item.artwork) {
       ownedSprites.delete(item.artwork); spriteMasks.delete(item.artwork); disposeTree(item.artwork, environmentMap?.texture)
     }
+    if (item.burrowCollar) {
+      scene.remove(item.burrowCollar)
+      item.burrowCollar.geometry.dispose()
+      if (item.burrowCollar.material instanceof THREE.Material) item.burrowCollar.material.dispose()
+      item.burrowCollar = undefined
+    }
     item.anchor?.removeAttribute('data-artwork-error')
   }
   // Bind a loaded GLB to an inhabitant: clone, scale, env intensity, and the
@@ -2131,10 +2188,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     })
     item.root.add(model); item.lodModel = model; item.lod = 0
     const caveResident = item.service.fishId === SNOWFLAKE_MORAY_EEL_ID
-    if (caveResident) {
+    const gardenEel = isGardenEelSpecies(item.service.fishId)
+    if (caveResident || gardenEel) {
       const head = model.getObjectByName('head')
-      if (!(head instanceof THREE.Bone)) throw new Error('The snowflake moray asset is missing its authored head bone.')
-      item.headBone = head
+      if (caveResident && !(head instanceof THREE.Bone)) {
+        throw new Error('The snowflake moray asset is missing its authored head bone.')
+      }
+      if (head instanceof THREE.Bone) item.headBone = head
     }
     // The player restores the clean clip pose before every turning overlay.
     if (base.animations.length === 1) {
@@ -2143,7 +2203,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const initialClipTime = lookDevConfig
           ? (clip.duration > 0 ? lookDevTimeSeconds % clip.duration : 0)
           : (seedForId(item.service.id) % 1500) / 1000
-        const rig = !caveResident && !isInvertebrateSpecies(item.service.fishId)
+        const rig = !caveResident && !gardenEel && !isInvertebrateSpecies(item.service.fishId)
           ? bindFishTurningRig(model, item.service.fishId) : undefined
         if (rig) rig.pectoralStroke = gpu?.bindPectorals(item.service.fishId, model, rig)
           ?? bindPectoralStroke(item.service.fishId, rig.pectoralLeft, rig.pectoralRight)
@@ -2172,8 +2232,21 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     // Fish also cast shadows onto the sand and rock now.
     model.traverse(object => {
       if (!(object instanceof THREE.Mesh)) return
-      for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {
-        if (mat instanceof THREE.MeshStandardMaterial) applyCaustics(mat, caustics, { skinned: true })
+      const mats = Array.isArray(object.material) ? object.material : [object.material]
+      const nextMats = item.gardenEel ? mats.map(m => (m instanceof THREE.Material ? m.clone() : m)) : mats
+      if (item.gardenEel) object.material = Array.isArray(object.material) ? nextMats : nextMats[0]
+      for (const mat of nextMats) {
+        if (mat instanceof THREE.MeshStandardMaterial) {
+          applyCaustics(mat, caustics, { skinned: true })
+          if (item.gardenEel) {
+            const sandClipY = item.gardenEel.burrow.sandY - 0.006
+            mat.userData.gardenEelSandY = sandClipY
+            if (!gpu && gl) {
+              gl.localClippingEnabled = true
+              mat.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -sandClipY)]
+            }
+          }
+        }
       }
     })
     gpu?.prepare(model)
@@ -2275,7 +2348,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     schoolmates.forEach(item => item.root.traverse(object => { if (object instanceof THREE.Mesh) { fishMeshes.push(object); ambientMeshes.add(object) } }))
     hitMeshes.push(...fishMeshes, ...reefMeshes)
   }
-  type FishSpawn = { species: NonNullable<ReturnType<typeof getFishById>>; clearance: number; position: SwimmingFish['position']; yaw: number; residence?: MorayResidence }
+  type FishSpawn = { species: NonNullable<ReturnType<typeof getFishById>>; clearance: number; position: SwimmingFish['position']; yaw: number; residence?: MorayResidence; burrowSite?: GardenEelBurrowSite }
   function createInhabitant(service: ServiceConfig, spawn: FishSpawn, anchor?: HTMLAnchorElement, schoolmate = false): Inhabitant {
     const { clearance, position, yaw } = spawn
     const root = new THREE.Group(), base = modelBases.get(service.fishId), fallback = !base
@@ -2284,7 +2357,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       throw new Error('The snowflake moray requires its authored GLB and measured right-cave residence.')
     }
     const motion = createSwimmingFish(service.id, service.fishId, position, clearance, fishExtensions, { initialYaw: yaw, collisionRadiusM: MESH_NAVIGATION_COLLISION_RADIUS_M })
-    const item: Inhabitant = { service, root, motion, anchor, visible: false, fallback, releasedFocus: false, schoolmate, lod: 0 }
+    const gardenEel = spawn.burrowSite ? createGardenEelState(service.id, spawn.burrowSite) : undefined
+    const burrowCollar = spawn.burrowSite ? createGardenEelBurrowCollar(spawn.burrowSite) : undefined
+    const item: Inhabitant = { service, root, motion, anchor, visible: false, fallback, releasedFocus: false, schoolmate, lod: 0, gardenEel, burrowCollar }
     try {
       if (base) bindGlbToInhabitant(item, base)
       else if (!caveResident) item.artwork = buildSprite(item)
@@ -2295,6 +2370,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       // hitMeshes for honest occlusion of the fish behind them.
       if (!schoolmate) root.traverse(object => { if (object instanceof THREE.Mesh) object.userData.serviceId = service.id })
       scene.add(root)
+      if (burrowCollar) scene.add(burrowCollar)
       return item
     } catch (error) { disposeInhabitant(item); throw error }
   }
@@ -2353,6 +2429,37 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       ))
       occupied.push({ position, clearance, bodyRadiusM: fishBodyRadiusM(mate.speciesId) })
     }
+    // Visual-only Spotted garden eel colony companions on open foreground aragonite sand (AQ-170)
+    const gardenEelCompanions = resolveGardenEelColonyCompanions(nextServices)
+    if (gardenEelCompanions.length > 0) {
+      const narrow = isNarrowPortraitStage(width, height)
+      const serviceEelCount = nextServices.filter(service => service.fishId === SPOTTED_GARDEN_EEL_ID).length
+      const allBurrows = resolveGardenEelBurrowSites(serviceEelCount + gardenEelCompanions.length, narrow, contactFootprints, habitat.bounds)
+      const companionBurrows = allBurrows.slice(serviceEelCount)
+      const eelSpecies = getFishById(SPOTTED_GARDEN_EEL_ID)!
+      const eelClearance = fishClearanceRadius(SPOTTED_GARDEN_EEL_ID)
+      gardenEelCompanions.forEach((companion, idx) => {
+        const burrowSite = companionBurrows[idx]
+        if (!burrowSite) return
+        const existing = currentMates.get(companion.id)
+        if (existing && existing.gardenEel && isSafeCurrentInhabitantPosition(existing)) {
+          nextMates.push(existing)
+          return
+        }
+        nextMates.push(createInhabitant(
+          { id: companion.id, name: '', url: '', fishId: SPOTTED_GARDEN_EEL_ID, isExample: false },
+          {
+            species: eelSpecies,
+            clearance: eelClearance,
+            position: { x: burrowSite.x, y: burrowSite.sandY + 0.45, z: burrowSite.z },
+            yaw: burrowSite.facingYaw,
+            burrowSite,
+          },
+          undefined,
+          true,
+        ))
+      })
+    }
     for (const old of schoolmates) if (!nextMates.includes(old)) disposeInhabitant(old)
     schoolmates = [...nextMates]
   }
@@ -2388,8 +2495,32 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
             && mesh.queryCapsule!(candidate, candidate, MESH_NAVIGATION_COLLISION_RADIUS_M, { ...mesh.movementBudget }).status === 'clear'
         }
       : undefined
+    const gardenEelServiceIds = nextServices.filter(service => service.fishId === SPOTTED_GARDEN_EEL_ID).map(service => service.id)
+    const gardenEelBurrows = gardenEelServiceIds.length > 0
+      ? resolveGardenEelBurrowSites(
+          Math.max(gardenEelServiceIds.length, 3),
+          isNarrowPortraitStage(width, height),
+          contactFootprints,
+          habitat.bounds,
+        )
+      : []
+    let nextGardenEelBurrowIndex = 0
     for (const service of nextServices) {
       const previous = current.get(service.id)
+      if (service.fishId === SPOTTED_GARDEN_EEL_ID) {
+        const burrowSite = gardenEelBurrows[nextGardenEelBurrowIndex++]
+        if (previous?.service.fishId === service.fishId && previous.gardenEel && isSafeCurrentInhabitantPosition(previous)) continue
+        if (!burrowSite) {
+          refreshRetainedLinks()
+          spawnUnavailable = true; syncLoop(); return false
+        }
+        const species = getFishById(service.fishId)!
+        const clearance = fishClearanceRadius(service.fishId)
+        const position = { x: burrowSite.x, y: burrowSite.sandY + 0.45, z: burrowSite.z }
+        spawns.set(service.id, { species, clearance, position, yaw: burrowSite.facingYaw, burrowSite })
+        occupied.push({ position, clearance, bodyRadiusM: fishBodyRadiusM(service.fishId) })
+        continue
+      }
       if (previous?.service.fishId === service.fishId) continue
       const species = getFishById(service.fishId)!
       const clearance = fishClearanceRadius(service.fishId)
@@ -2514,14 +2645,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (force || uiObstaclesDirty) refreshUiObstacles()
     const bodies = new Map<Inhabitant, LabelRect>()
     for (const item of [...fish, ...schoolmates]) {
-      if (isInvertebrateSpecies(item.service.fishId) && !item.fallback) {
+      if ((isInvertebrateSpecies(item.service.fishId) || item.gardenEel) && !item.fallback) {
         const linkPt = fishLinkPoint(item)
         const invBounds = projectFishLinkBounds(
           linkPt,
           camera,
           width,
           height,
-          fishRenderLength(item.service.fishId),
+          item.gardenEel ? 0.24 : fishRenderLength(item.service.fishId),
           projected,
         )
         if (invBounds) {
@@ -2814,11 +2945,32 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const controlledByPredation = predation.isHunting(item.service.id) || predation.isPreyBeingCaptured(item.service.id)
         const controlledByFeeding = feedingActive && !controlledByPredation && !focusStoppedFlags[index] && item.motion.startleSeconds <= 0 && feeding.isFishFeeding(item.service.id)
         const controlledByCleaning = cleaningEligible && !controlledByPredation && !controlledByFeeding && !focusStoppedFlags[index] && item.motion.startleSeconds <= 0 && cleaningStation.isParticipating(item.service.id)
-        return paused || document.hidden || (!lookDevConfig && reducedMotion) || focusStoppedFlags[index]! || controlledByPredation || controlledByFeeding || controlledByCleaning
+        return paused || document.hidden || (!lookDevConfig && reducedMotion) || focusStoppedFlags[index]! || controlledByPredation || controlledByFeeding || controlledByCleaning || Boolean(item.gardenEel)
       })
       const reactionsActive = pointerReactionsEnabled && !paused && !document.hidden && !reducedMotion && !lookDevConfig && loaded && !spawnUnavailable && zoomPointers.size === 0 && !zoomDragged
       const pointerCuriosity = pointerPresence.step(SIMULATION_STEP_SECONDS, reactionsActive)
       stepSwimmingSchool(swimmers.map(item => item.motion), habitat, SIMULATION_STEP_SECONDS, stoppedFlags, { paused, reducedMotion, pointerCuriosity })
+      const gardenEelStates = swimmers.flatMap(item => item.gardenEel ? [item.gardenEel] : [])
+      if (gardenEelStates.length > 0) {
+        const flowSnap = reefFlow?.getSnapshot()
+        stepGardenEelColony(gardenEelStates, {
+          dtSeconds: SIMULATION_STEP_SECONDS,
+          paused: paused || document.hidden,
+          reducedMotion: !lookDevConfig && reducedMotion,
+          swimmers: swimmers
+            .filter(item => !item.gardenEel)
+            .map(item => ({
+              id: item.service.id,
+              speciesId: item.service.fishId,
+              position: item.motion.position,
+              speed: item.motion.speed,
+              hunting: predation.isHunting(item.service.id),
+            })),
+          pointerWorld: reactionsActive ? (pointerCuriosity?.position ?? lastPointerWorldPoint) : null,
+          flowIntensity: flowSnap?.flowIntensity ?? 0.55,
+          flowDirectionX: -1,
+        })
+      }
       const tankWidthM = Math.max(1, habitat.bounds.max.x - habitat.bounds.min.x)
       const feedingStep = feedingActive
         ? feeding.step(
@@ -2876,7 +3028,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         ? predation.step(
           SIMULATION_STEP_SECONDS,
           fish
-            .filter(item => !predation.isEaten(item.service.id))
+            .filter(item => !predation.isEaten(item.service.id) && !item.gardenEel)
             .map(item => ({
               service: item.service,
               position: item.motion.position,
@@ -2966,7 +3118,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const feedOverride = controlled ? undefined : feedingStep?.overrides.get(item.service.id)
         const cleanOverride = (controlled || feedOverride) ? undefined : cleaningStep?.overrides.get(item.service.id)
         const isStriking = predation.isPredatorStriking(item.service.id) || item.clipPlayer?.isPlayingOneShot() === true
-        const stopped = stoppedFlags[index] && !controlled && !feedOverride && !cleanOverride
+        const gardenEelStopped = Boolean(item.gardenEel) && (paused || document.hidden || (!lookDevConfig && reducedMotion))
+        const stopped = item.gardenEel ? gardenEelStopped : (stoppedFlags[index] && !controlled && !feedOverride && !cleanOverride)
         let animationState = animationDeltas.get(item.motion)
         if (!animationState) {
           animationState = createLodAnimationDeltaState(item.lod)
@@ -2975,7 +3128,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         // On the last stalk step the clip has just started at time zero.
         // From the next step both actors run on the same 60 Hz physics clock.
         const starting = isStriking && predationStep?.phase === 'stalk'
-        const animationDt = consumeLodAnimationDelta(animationState, SIMULATION_STEP_SECONDS, (controlled || feedOverride || cleanOverride) ? 0 : item.lod, stopped || starting)
+        const animationDt = consumeLodAnimationDelta(animationState, SIMULATION_STEP_SECONDS, (controlled || feedOverride || cleanOverride || item.gardenEel) ? 0 : item.lod, stopped || starting)
         if (animationDt > 0) {
           try {
             // The regular behaviour timer can still be in its idle window
@@ -2988,8 +3141,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
                 : cleanOverride
                   ? cleanOverride.effortMultiplier
                   : item.motion.animationPlaybackRate
-            const playbackRate = isStriking ? 1 : computeFishClipPlaybackRate(length, item.motion.speed, effort)
+            const playbackRate = item.gardenEel
+              ? (0.68 + 0.36 * item.gardenEel.flowLean)
+              : isStriking ? 1 : computeFishClipPlaybackRate(length, item.motion.speed, effort)
             item.clipPlayer?.advance(animationDt * playbackRate)
+            if (item.gardenEel && item.lodModel) {
+              applyGardenEelProceduralOverlay(item.lodModel, item.gardenEel)
+            }
           } catch (error) {
             // The player has restored its complete last clean pose. Retire this
             // unsupported animation once; other fish and native links keep working.
@@ -4037,6 +4195,29 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         })
       : undefined
   if (cleaningDebugHandle && typeof window !== 'undefined') window.__AQUARIUM_CLEANING__ = cleaningDebugHandle
+  const gardenEelsDebugHandle: NonNullable<Window['__AQUARIUM_GARDEN_EELS__']> | undefined =
+    typeof window !== 'undefined'
+      ? Object.freeze({
+          getSnapshot: () =>
+            [...fish, ...schoolmates]
+              .filter(item => Boolean(item.gardenEel))
+              .map(item => ({
+                id: item.service.id,
+                schoolmate: item.schoolmate,
+                burrow: item.gardenEel!.burrow,
+                emergence: item.gardenEel!.emergence,
+                alarmSeconds: item.gardenEel!.alarmSeconds,
+                strikeIntensity: item.gardenEel!.strikeIntensity,
+              })),
+          startleAt: (x: number, y: number, z: number, radiusM?: number) =>
+            triggerGardenEelStartle(
+              [...fish, ...schoolmates].flatMap(item => item.gardenEel ? [item.gardenEel] : []),
+              { x, y, z },
+              radiusM,
+            ),
+        })
+      : undefined
+  if (gardenEelsDebugHandle && typeof window !== 'undefined') window.__AQUARIUM_GARDEN_EELS__ = gardenEelsDebugHandle
   syncLoop()
   return {
     update(next, stopped, configurationReady = true) {
@@ -4168,20 +4349,24 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           eaten,
         }
       }
+      const gardenEelState = item.gardenEel
+      const behaviorState = gardenEelState
+        ? ((gardenEelState.alarmSeconds > 0 || gardenEelState.emergence < 0.72) ? 'retreat' as const : 'forage' as const)
+        : item.motion.behavior.state
       return {
         serviceId: id,
         speciesId,
         activity: resolveFishBehaviorActivity({
           speciesId,
-          behaviorState: item.motion.behavior.state,
+          behaviorState,
           targetAnchor: item.motion.behavior.targetAnchor,
           navigationAnchor: item.motion.navigationAnchor,
           feeding: feeding.isFishFeeding(id),
           hunting: predation.isHunting(id),
           striking: predation.isPredatorStriking(id),
-          startled: item.motion.startleSeconds > 0,
+          startled: gardenEelState ? false : item.motion.startleSeconds > 0,
         }),
-        behaviorState: item.motion.behavior.state,
+        behaviorState,
         following: followingServiceId === id,
         presentInTank: true,
         eaten: false,
@@ -4381,9 +4566,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     setPointerPresence(point) {
       if (!point || !pointerReactionsEnabled || disposed || failed || paused || document.hidden || Boolean(reducedMotionQuery?.matches) || !loaded || spawnUnavailable || lookDevConfig || zoomPointers.size > 0 || zoomDragged) {
         pointerPresence.setTarget(null)
+        lastPointerWorldPoint = null
         return
       }
-      pointerPresence.setTarget(projectClientToFrontGlassWorld(point.clientX, point.clientY))
+      const worldPt = projectClientToFrontGlassWorld(point.clientX, point.clientY)
+      lastPointerWorldPoint = worldPt
+      pointerPresence.setTarget(worldPt)
     },
     tapGlass(options) {
       if (!pointerReactionsEnabled || disposed || failed || paused || document.hidden || Boolean(reducedMotionQuery?.matches) || !loaded || spawnUnavailable || lookDevConfig || zoomDragged) {
@@ -4392,15 +4580,21 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const worldPoint = projectClientToFrontGlassWorld(options.clientX, options.clientY)
       if (!worldPoint) return false
       pointerPresence.clear()
+      lastPointerWorldPoint = null
       const eligibleSwimmers = [...fish, ...schoolmates]
         .filter(item =>
-          !predation.isEaten(item.service.id)
+          !item.gardenEel
+          && !predation.isEaten(item.service.id)
           && !predation.isHunting(item.service.id)
           && !predation.isPreyBeingCaptured(item.service.id)
           && !(document.activeElement === item.anchor && !item.releasedFocus),
         )
         .map(item => item.motion)
       triggerGlassTapStartle(eligibleSwimmers, habitat, worldPoint)
+      triggerGardenEelStartle(
+        [...fish, ...schoolmates].flatMap(item => item.gardenEel ? [item.gardenEel] : []),
+        worldPoint,
+      )
       return true
     },
     captureSnapshot() {
@@ -4442,6 +4636,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (import.meta.env.DEV && lookDevBridge && window.__AQUARIUM_LOOKDEV__ === lookDevBridge) delete window.__AQUARIUM_LOOKDEV__
       if (devPerfHandle && typeof window !== 'undefined' && window.__AQUARIUM_PERF__ === devPerfHandle) delete window.__AQUARIUM_PERF__
       if (cleaningDebugHandle && typeof window !== 'undefined' && window.__AQUARIUM_CLEANING__ === cleaningDebugHandle) delete window.__AQUARIUM_CLEANING__
+      if (gardenEelsDebugHandle && typeof window !== 'undefined' && window.__AQUARIUM_GARDEN_EELS__ === gardenEelsDebugHandle) delete window.__AQUARIUM_GARDEN_EELS__
       retinaAA?.dispose()
       cleaningStation.reset()
       feeding.clear(); scene.remove(feedingVisuals.group); feedingVisuals.dispose()

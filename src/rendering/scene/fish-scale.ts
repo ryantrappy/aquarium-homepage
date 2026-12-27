@@ -32,6 +32,7 @@ export const FISH_RENDER_LENGTH_INCHES: Readonly<Record<string, number>> = Objec
   'desjardins-sailfin-tang': 12,
   'snowflake-moray-eel': 9,
   'flagtail-grouper': 9.5,
+  'spotted-garden-eel': 9,
   'banded-trochus-snail': 1.75,
   'scarlet-reef-hermit-crab': 2,
   'emerald-mithrax-crab': 2,
@@ -76,6 +77,7 @@ export const MODEL_SWIM_AXIS_LENGTH: Readonly<Record<string, number>> = Object.f
   'desjardins-sailfin-tang': 1.9962335229, // src/rendering/assets/fish/desjardins-sailfin-tang.glb, z -0.9962335229 … 1
   'snowflake-moray-eel': 2.0055999756, // src/rendering/assets/fish/snowflake-moray-eel.glb; cut rear to head, no tail
   'flagtail-grouper': 1.999738, // src/rendering/assets/fish/flagtail-grouper.glb, z -1 … 0.999738
+  'spotted-garden-eel': 2, // src/rendering/assets/fish/spotted-garden-eel.glb, z -1 … 1
   'banded-trochus-snail': 0.0514188, // src/rendering/assets/invertebrates/invertebrate-banded-trochus-snail.glb
   'scarlet-reef-hermit-crab': 0.05348665, // src/rendering/assets/invertebrates/invertebrate-scarlet-reef-hermit-crab.glb
   'emerald-mithrax-crab': 0.04461663, // src/rendering/assets/invertebrates/invertebrate-emerald-mithrax-crab.glb
@@ -107,6 +109,7 @@ export const SPRITE_ARTWORK_LENGTH_FRACTION: Readonly<Record<string, number>> = 
   'copperband-butterflyfish': .875,
   'desjardins-sailfin-tang': .898333,
   'flagtail-grouper': .94,
+  'spotted-garden-eel': .251667,
   'banded-trochus-snail': .433333,
   'scarlet-reef-hermit-crab': .451667,
   'emerald-mithrax-crab': .536667,
