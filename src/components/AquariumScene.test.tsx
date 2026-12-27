@@ -40,6 +40,7 @@ const mock = vi.hoisted(() => ({
   setPointerReactionsEnabled: vi.fn(),
   setPointerPresence: vi.fn(),
   tapGlass: vi.fn(() => true),
+  captureSnapshot: vi.fn<() => Promise<Blob | null>>().mockResolvedValue(new Blob(['png'], { type: 'image/png' })),
 }))
 const focusHandoff = vi.hoisted(() => ({ get: undefined as (() => HTMLElement | null) | undefined, status: undefined as ((value: string) => void) | undefined }))
 const frameRateHandoff = vi.hoisted(() => ({ onFrameRate: undefined as ((sample: { fps: number; frameTimeMs: number } | null) => void) | undefined }))
@@ -66,6 +67,7 @@ beforeEach(async () => {
   mock.resetZoom.mockReturnValue(false)
   mock.getFishInspectionInfo.mockReturnValue(undefined)
   mock.setCameraFollowListener.mockImplementation((listener) => { followHandoff.listener = listener })
+  mock.captureSnapshot.mockResolvedValue(new Blob(['png'], { type: 'image/png' }))
   // Happy DOM has no layout hit testing; supply the browser's measured stack.
   Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: vi.fn(() => []) })
   const navigation = (window as unknown as HappyWindow).happyDOM.settings.navigation
@@ -1395,5 +1397,95 @@ describe('live fish spotlight and quick-launcher fish focus (AQ-179)', () => {
     expect(card!.textContent).toContain('Tank Mascot')
     expect(card!.textContent).toContain('Display only')
     expect(anchor('mascot').classList.contains('is-acknowledged')).toBe(true)
+  })
+})
+
+describe('Zen display mode & live snapshot wiring in AquariumScene (AQ-180)', () => {
+  it('marks scene chrome and link layer inert in Zen mode and defers Escape to the parent Zen exit handler', async () => {
+    mock.serviceAt.mockReturnValue('clown')
+    await act(async () => {
+      root.render(
+        <AquariumScene
+          services={services}
+          paused={false}
+          fpsCounterEnabled
+          thermometerPlacement="front"
+          zenMode={false}
+        />,
+      )
+    })
+    await act(async () => { pointerClick(anchor('clown')) })
+    expect(container.querySelector('.fish-inspect-card')).not.toBeNull()
+
+    await act(async () => {
+      root.render(
+        <AquariumScene
+          services={services}
+          paused={false}
+          fpsCounterEnabled
+          thermometerPlacement="front"
+          zenMode
+        />,
+      )
+    })
+
+    const scene = container.querySelector<HTMLElement>('.aquarium-scene')!
+    expect(scene.classList.contains('is-zen-mode')).toBe(true)
+    expect(container.querySelector('.aquarium-link-layer')?.hasAttribute('inert')).toBe(true)
+    expect(container.querySelector('.aquarium-zoom-controls')?.hasAttribute('inert')).toBe(true)
+    expect(container.querySelector('.fish-inspect-card')?.hasAttribute('inert')).toBe(true)
+    expect(container.querySelector('.aquarium-thermometer')?.hasAttribute('inert')).toBe(true)
+
+    // In Zen mode, Escape must not prematurely reset zoom before Zen exits.
+    mock.resetZoom.mockClear()
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(mock.resetZoom).not.toHaveBeenCalled()
+
+    // Once Zen mode exits, inert clears and Escape resets zoom normally.
+    await act(async () => {
+      root.render(
+        <AquariumScene
+          services={services}
+          paused={false}
+          fpsCounterEnabled
+          thermometerPlacement="front"
+          zenMode={false}
+        />,
+      )
+    })
+    expect(scene.classList.contains('is-zen-mode')).toBe(false)
+    expect(container.querySelector('.aquarium-link-layer')?.hasAttribute('inert')).toBe(false)
+    expect(container.querySelector('.aquarium-zoom-controls')?.hasAttribute('inert')).toBe(false)
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(mock.resetZoom).toHaveBeenCalledTimes(1)
+  })
+
+  it('exposes controller.captureSnapshot via snapshotCaptureRef when ready and clears it on failure', async () => {
+    const snapshotCaptureRef: { current: (() => Promise<Blob | null>) | null } = { current: null }
+    const onSceneStatusChange = vi.fn()
+    await act(async () => {
+      root.render(
+        <AquariumScene
+          services={services}
+          paused={false}
+          snapshotCaptureRef={snapshotCaptureRef}
+          onSceneStatusChange={onSceneStatusChange}
+        />,
+      )
+    })
+
+    expect(onSceneStatusChange).toHaveBeenLastCalledWith('ready')
+    expect(snapshotCaptureRef.current).toBeTypeOf('function')
+    const blob = await snapshotCaptureRef.current!()
+    expect(mock.captureSnapshot).toHaveBeenCalledTimes(1)
+    expect(blob).toBeInstanceOf(Blob)
+
+    await act(async () => { focusHandoff.status!('failed') })
+    expect(onSceneStatusChange).toHaveBeenLastCalledWith('failed')
+    expect(snapshotCaptureRef.current).toBeNull()
   })
 })

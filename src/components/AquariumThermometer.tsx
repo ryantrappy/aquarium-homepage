@@ -46,6 +46,7 @@ export type AquariumThermometerProps = {
   sensorId?: string
   reading?: CpuTemperatureReading
   pollWhenUncontrolled?: boolean
+  zenHidden?: boolean
 }
 
 function SevenSegmentDigit({
@@ -74,6 +75,7 @@ export function AquariumThermometer({
   sensorId = DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
   reading: controlledReading,
   pollWhenUncontrolled = false,
+  zenHidden = false,
 }: AquariumThermometerProps) {
   const [polledReading, setPolledReading] = useState<CpuTemperatureReading | undefined>(undefined)
 
@@ -100,6 +102,7 @@ export function AquariumThermometer({
       data-placement={placement}
       data-status={lcd.status}
       aria-label="Aquarium CPU thermometer"
+      inert={zenHidden || undefined}
     >
       <span className="sr-only">{lcd.ariaText}</span>
 

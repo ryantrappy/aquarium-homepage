@@ -2365,4 +2365,65 @@ describe('camera zoom (AQ-62)', () => {
       vi.useRealTimers()
     }
   })
+
+  it('renders synchronously before canvas.toBlob in captureSnapshot for WebGL and WebGPU and returns null after dispose (AQ-180)', async () => {
+    await start([service('tang', 'yellow-tang')])
+    const canvas = host.querySelector('canvas')!
+    canvas.width = 1440
+    canvas.height = 900
+    const order: string[] = []
+    const renderSpy = vi.spyOn(state.renderer as unknown as { render: (...args: unknown[]) => void }, 'render').mockImplementation(() => {
+      order.push('webgl-render')
+    })
+    const expectedBlob = new Blob(['fake-png'], { type: 'image/png' })
+    canvas.toBlob = vi.fn((cb: BlobCallback, type?: string) => {
+      order.push(`toBlob:${type}`)
+      cb(expectedBlob)
+    })
+
+    const blob = await controller.captureSnapshot!()
+    expect(blob).toBe(expectedBlob)
+    expect(order).toEqual(['webgl-render', 'toBlob:image/png'])
+    renderSpy.mockRestore()
+
+    // Disposed controller refuses snapshot cleanly without throwing.
+    controller.dispose()
+    expect(await controller.captureSnapshot!()).toBeNull()
+  })
+
+  it('triggers WebGPU gpu.render synchronously before canvas.toBlob in captureSnapshot (AQ-180)', async () => {
+    const order: string[] = []
+    const renderer = Object.assign(new THREE.WebGLRenderer({}), { getMaxAnisotropy: () => 1 })
+    const fakeGpu = {
+      renderer,
+      environment: () => undefined,
+      prepare: vi.fn(),
+      prepareFish: vi.fn(),
+      capture: vi.fn(),
+      particles: vi.fn(() => new THREE.Group()),
+      getBufferSizes: vi.fn(() => ({ depth: [1440, 900], shaft: [720, 450] })),
+      setFishShadows: vi.fn(),
+      dispose: vi.fn(),
+      render: vi.fn((scene: THREE.Scene, camera: THREE.Camera) => {
+        order.push('webgpu-render')
+        renderer.render(scene, camera)
+      }),
+    } as unknown as ReefWebGPU
+
+    const canvas = host.querySelector('canvas')!
+    controller = createAquarium(canvas, overlay, [], false, status, undefined, undefined, undefined, true, fakeGpu)
+    await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith('ready'))
+    canvas.width = 1440
+    canvas.height = 900
+    order.length = 0
+    const expectedBlob = new Blob(['webgpu-png'], { type: 'image/png' })
+    canvas.toBlob = vi.fn((cb: BlobCallback, type?: string) => {
+      order.push(`toBlob:${type}`)
+      cb(expectedBlob)
+    })
+
+    const blob = await controller.captureSnapshot!()
+    expect(blob).toBe(expectedBlob)
+    expect(order).toEqual(['webgpu-render', 'toBlob:image/png'])
+  })
 })

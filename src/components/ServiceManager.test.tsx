@@ -688,3 +688,65 @@ describe('ServiceManager optional service categories (AQ-179)', () => {
     })
   })
 })
+
+describe('ServiceManager Zen display mode & photo capture (AQ-180)', () => {
+  it('toggles Zen display mode via an explicitly labeled checkbox and captures a live aquarium photo with polite feedback', async () => {
+    const onToggleZenMode = vi.fn<(enabled: boolean) => void>()
+    let resolveCapture!: (result: { ok: true; filename: string; bytes: number }) => void
+    const onCaptureSnapshot = vi.fn(
+      () => new Promise<{ ok: true; filename: string; bytes: number }>((resolve) => { resolveCapture = resolve }),
+    )
+    const view = await renderManager(props({
+      zenMode: false,
+      onToggleZenMode,
+      onCaptureSnapshot,
+      canCaptureSnapshot: true,
+    }))
+
+    const zenToggle = view.querySelector<HTMLInputElement>('#zen-display-mode-checkbox')!
+    expect(zenToggle).not.toBeNull()
+    expect(zenToggle.checked).toBe(false)
+    expect(view.querySelector('label[for="zen-display-mode-checkbox"]')?.textContent).toContain('Zen display mode')
+
+    await act(async () => { zenToggle.click() })
+    expect(onToggleZenMode).toHaveBeenCalledExactlyOnceWith(true)
+
+    const captureBtn = view.querySelector<HTMLButtonElement>('.snapshot-action-button')!
+    expect(captureBtn.disabled).toBe(false)
+    expect(captureBtn.textContent).toContain('Capture photo')
+
+    await act(async () => { captureBtn.click() })
+    expect(onCaptureSnapshot).toHaveBeenCalledTimes(1)
+    expect(captureBtn.disabled).toBe(true)
+    expect(captureBtn.textContent).toContain('Capturing…')
+
+    await act(async () => {
+      resolveCapture({ ok: true, filename: 'aquarium-reef-2026-12-26-120000.png', bytes: 4096 })
+    })
+    expect(captureBtn.disabled).toBe(false)
+    expect(view.querySelector('.display-action-status')?.getAttribute('role')).toBe('status')
+    expect(view.querySelector('.display-action-status')?.getAttribute('aria-live')).toBe('polite')
+    expect(view.querySelector('.display-action-status')?.textContent).toBe(
+      'Aquarium photo saved as aquarium-reef-2026-12-26-120000.png.',
+    )
+  })
+
+  it('disables Capture photo when the live 3D scene is unavailable and surfaces capture errors cleanly', async () => {
+    const unavailableView = await renderManager(props({
+      onCaptureSnapshot: vi.fn().mockResolvedValue({ ok: false, reason: 'unavailable' }),
+      canCaptureSnapshot: false,
+    }))
+    expect(unavailableView.querySelector<HTMLButtonElement>('.snapshot-action-button')?.disabled).toBe(true)
+
+    await unmountManager()
+    const failingCapture = vi.fn().mockResolvedValue({ ok: false as const, reason: 'empty' as const })
+    const readyView = await renderManager(props({
+      zenMode: true,
+      onCaptureSnapshot: failingCapture,
+      canCaptureSnapshot: true,
+    }))
+    expect(readyView.querySelector<HTMLInputElement>('#zen-display-mode-checkbox')?.checked).toBe(true)
+    await act(async () => { readyView.querySelector<HTMLButtonElement>('.snapshot-action-button')!.click() })
+    expect(readyView.querySelector('.display-action-status')?.textContent).toContain('Could not capture')
+  })
+})

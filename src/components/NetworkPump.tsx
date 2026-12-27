@@ -240,10 +240,12 @@ export function NetworkPump({
   pump,
   paused,
   inScene = false,
+  zenHidden = false,
 }: {
   pump: NetworkPumpState
   paused: boolean
   inScene?: boolean
+  zenHidden?: boolean
 }) {
   const display = networkPumpDisplay(pump, paused)
   if (!display) return null
@@ -273,6 +275,7 @@ export function NetworkPump({
       data-active={dynamics.active ? 'true' : 'false'}
       data-ingress-active={dynamics.ingressActive ? 'true' : 'false'}
       data-egress-active={dynamics.egressActive ? 'true' : 'false'}
+      inert={zenHidden || undefined}
       style={styleVars}
     >
       {!inScene && <div className="network-pump-fixture" aria-hidden="true">

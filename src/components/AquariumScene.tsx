@@ -55,6 +55,9 @@ type AquariumSceneProps = {
   followRequest?: FollowServiceRequest
   highlightedServiceId?: string
   focusFishRequest?: { serviceId: string; seq: number }
+  zenMode?: boolean
+  snapshotCaptureRef?: RefObject<(() => Promise<Blob | null>) | null>
+  onSceneStatusChange?: (status: SceneStatus) => void
 }
 
 type GlassTapRipple = Readonly<{
@@ -63,7 +66,7 @@ type GlassTapRipple = Readonly<{
   localY: number
 }>
 
-const INTERACTIVE_OR_HUD_SELECTOR = 'a, button, dialog, [role="dialog"], .fish-inspect-card, .aquarium-zoom-controls, .aquarium-controls, .demo-stocking-popover, .aquarium-toast-region, .network-pump, .disk-reservoir, .aquarium-thermometer'
+const INTERACTIVE_OR_HUD_SELECTOR = 'a, button, dialog, [role="dialog"], .fish-inspect-card, .aquarium-zoom-controls, .aquarium-controls, .zen-reveal-bar, .demo-stocking-popover, .aquarium-toast-region, .network-pump, .disk-reservoir, .aquarium-thermometer'
 const GLASS_RIPPLE_LIFETIME_MS = 760
 const MAX_GLASS_RIPPLES = 3
 
@@ -115,6 +118,9 @@ export function AquariumScene({
   followRequest,
   highlightedServiceId,
   focusFishRequest,
+  zenMode = false,
+  snapshotCaptureRef,
+  onSceneStatusChange,
 }: AquariumSceneProps) {
   const sceneRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null)
@@ -122,7 +128,7 @@ export function AquariumScene({
   const inspectFollowBtnRef = useRef<HTMLButtonElement>(null)
   const controller = useRef<AquariumController | undefined>(undefined)
   const [status, setStatus] = useState<SceneStatus>('loading')
-  const current = useRef({ services, paused, configurationReady, focusFallbackRef, status, lightingMode }); current.current = { services, paused, configurationReady, focusFallbackRef, status, lightingMode }
+  const current = useRef({ services, paused, configurationReady, focusFallbackRef, status, lightingMode, zenMode }); current.current = { services, paused, configurationReady, focusFallbackRef, status, lightingMode, zenMode }
   const [useFallback, setUseFallback] = useState(false)
   const [renderer, setRenderer] = useState<'webgpu' | 'webgl'>()
   const [zoomed, setZoomed] = useState(false)
@@ -152,6 +158,8 @@ export function AquariumScene({
   onEatenChangeRef.current = onEatenServicesChange
   const onFeedDroppedRef = useRef(onFeedDropped)
   onFeedDroppedRef.current = onFeedDropped
+  const onSceneStatusChangeRef = useRef(onSceneStatusChange)
+  onSceneStatusChangeRef.current = onSceneStatusChange
   const eatenById = new Map(eatenServices.map(record => [record.serviceId, record]))
   const reactionsAllowed = status === 'ready' && pointerReactionsEnabled && !paused && !reducedMotion && !dialogOpen
   reactionsAllowedRef.current = reactionsAllowed
@@ -180,6 +188,7 @@ export function AquariumScene({
       if (event.defaultPrevented) return
       if (document.querySelector('dialog[open], .demo-stocking-popover')) return
       if (event.key === 'Escape') {
+        if (current.current.zenMode) return
         resetPanoramaView()
         return
       }
@@ -429,6 +438,18 @@ export function AquariumScene({
     window.addEventListener('blur', onWindowBlur)
     return () => window.removeEventListener('blur', onWindowBlur)
   }, [])
+  useEffect(() => {
+    onSceneStatusChangeRef.current?.(status)
+    if (!snapshotCaptureRef) return
+    if (status === 'ready') {
+      snapshotCaptureRef.current = () => controller.current?.captureSnapshot?.() ?? Promise.resolve(null)
+    } else {
+      snapshotCaptureRef.current = null
+    }
+    return () => {
+      snapshotCaptureRef.current = null
+    }
+  }, [status, snapshotCaptureRef])
   useEffect(() => { if (status !== 'ready') overlayRef.current?.querySelectorAll<HTMLAnchorElement>('a').forEach(anchor => { anchor.tabIndex = 0; anchor.removeAttribute('aria-hidden'); delete anchor.dataset.occluded }) }, [status])
 
   function captionAtPoint(x: number, y: number) {
@@ -706,7 +727,7 @@ export function AquariumScene({
     setZoomed(started)
   }
   return (
-    <section ref={sceneRef} className={`aquarium-scene aquarium-three ${status === 'ready' ? 'is-rendered' : 'is-fallback'}${paused ? ' is-paused' : ''}${mounted && showUnlinkedLabels ? ' show-unlinked-labels' : ''}`} aria-label="Aquarium with clickable service fish" onClick={onSceneClick} onPointerDown={onScenePointerDown} onPointerMove={onScenePointerMove} onPointerUp={onScenePointerUp} onPointerCancel={onScenePointerCancel} onPointerLeave={onScenePointerLeave}>
+    <section ref={sceneRef} className={`aquarium-scene aquarium-three ${status === 'ready' ? 'is-rendered' : 'is-fallback'}${paused ? ' is-paused' : ''}${mounted && showUnlinkedLabels ? ' show-unlinked-labels' : ''}${zenMode ? ' is-zen-mode' : ''}`} aria-label="Aquarium with clickable service fish" onClick={onSceneClick} onPointerDown={onScenePointerDown} onPointerMove={onScenePointerMove} onPointerUp={onScenePointerUp} onPointerCancel={onScenePointerCancel} onPointerLeave={onScenePointerLeave}>
       <canvas key={useFallback ? 'fallback' : 'primary'} ref={canvasRef} className="aquarium-canvas" aria-hidden="true" />
       {glassRipples.length > 0 && (
         <div className="glass-tap-layer" aria-hidden="true">
@@ -723,7 +744,7 @@ export function AquariumScene({
           ))}
         </div>
       )}
-      <div ref={overlayRef} className="aquarium-link-layer">
+      <div ref={overlayRef} className="aquarium-link-layer" inert={zenMode || undefined}>
         {services.map(service => {
           const species = getFishById(service.fishId)
           if (!species) return null
@@ -751,16 +772,17 @@ export function AquariumScene({
         })}
       </div>
       {mounted && fpsCounterEnabled && <div ref={fpsBadgeRef} className="fps-counter-badge" aria-hidden="true">—</div>}
-      {networkPump && <NetworkPump pump={networkPump} paused={paused} inScene={renderer !== 'webgl'} />}
+      {networkPump && <NetworkPump pump={networkPump} paused={paused} inScene={renderer !== 'webgl'} zenHidden={zenMode} />}
       {mounted && thermometerPlacement !== 'hidden' && (
         <AquariumThermometer
           placement={thermometerPlacement}
           sensorId={thermometerSensorId}
           reading={thermometerReading}
+          zenHidden={zenMode}
         />
       )}
       {status === 'ready' && focusedService && focusedSpecies && (
-        <aside className={`fish-inspect-card${isFollowingFocused ? ' is-following' : ''}`} aria-label={`Field guide for ${focusedService.name}`}>
+        <aside className={`fish-inspect-card${isFollowingFocused ? ' is-following' : ''}`} aria-label={`Field guide for ${focusedService.name}`} inert={zenMode || undefined}>
           <div className="fish-inspect-top">
             <span className="fish-inspect-thumb" aria-hidden="true">
               <img src={focusedSpecies.thumbnail} alt="" />
@@ -860,7 +882,7 @@ export function AquariumScene({
         </aside>
       )}
       {mounted && toastRecord && !dialogOpen && (
-        <div className="aquarium-toast-region" role="region" aria-label="Aquarium events">
+        <div className="aquarium-toast-region" role="region" aria-label="Aquarium events" inert={zenMode || undefined}>
           <div className="aquarium-toast" role="status" aria-live="polite">
             <span className="aquarium-toast-copy">
               <strong>{toastRecord.predatorName}</strong> swallowed <em>{toastRecord.serviceName}</em> ({toastRecord.domain}) — <code>410 Gone</code>
@@ -874,7 +896,7 @@ export function AquariumScene({
           </div>
         </div>
       )}
-      {status === 'ready' && <div className="aquarium-zoom-controls" role="group" aria-label="Camera zoom">
+      {status === 'ready' && <div className="aquarium-zoom-controls" role="group" aria-label="Camera zoom" inert={zenMode || undefined}>
         <button className="scene-control icon-control" type="button" onClick={() => { const isZoomed = controller.current?.zoomIn(); if (isZoomed !== undefined) setZoomed(isZoomed) }} aria-label="Zoom in" title="Zoom in"><span aria-hidden="true">+</span></button>
         <button className="scene-control icon-control" type="button" onClick={() => {
           const isZoomed = controller.current?.zoomOut()

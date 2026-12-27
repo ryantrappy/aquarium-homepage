@@ -94,13 +94,13 @@ export function DiskReservoirSettings({ reservoir }: { reservoir: ReservoirState
   </section>
 }
 
-export function DiskReservoir({ reservoir }: { reservoir: ReservoirState }) {
+export function DiskReservoir({ reservoir, zenHidden = false }: { reservoir: ReservoirState; zenHidden?: boolean }) {
   const { scope, sources, reading } = reservoir
   if (scope === ':hidden' || (!sources.length && scope === 'all')) return null
   const measured = reading && reading.status !== 'unavailable' ? reading : undefined
   const label = scope === 'all' ? 'All configured disks' : sources.find(source => source.id === scope)?.label ?? scope
   const status = reading?.status ?? 'unavailable'
-  return <section className="disk-reservoir" aria-label="Disk capacity top-off reservoir" data-status={status}>
+  return <section className="disk-reservoir" aria-label="Disk capacity top-off reservoir" data-status={status} inert={zenHidden || undefined}>
     <div className="reservoir-chamber" aria-hidden="true">
       {measured && <i className="reservoir-water" style={{ height: measured.availablePercent + '%' }} />}
     </div>
