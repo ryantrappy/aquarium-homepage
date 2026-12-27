@@ -269,6 +269,12 @@ export type FeedingCallbacks = Readonly<{
   sandHeightAt?: (x: number, z: number) => number
   /** Optional lateral X clamp at a given world Z (perspective frustum half-width). */
   maxAbsXAtDepth?: (z: number) => number
+  /**
+   * Optional local water-current velocity (m/s) applied to falling food morsels
+   * and entrained particles (WebGPU powerhead jet coupling, AQ-172). Clamped
+   * safely; omitted on WebGL and calm baseline.
+   */
+  waterCurrentAt?: (position: Vec3, kind: FoodKind) => Readonly<{ x: number; y?: number; z?: number }>
   /** Optional callback fired each time a fish or invertebrate consumes a morsel. */
   onMorselEaten?: (event: FeedingBiteEvent) => void
 }>
@@ -733,13 +739,17 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
           morsels.splice(i, 1)
           continue
         }
-        // Gentle shared-rhythm reef current + flake flutter sway.
+        // Gentle shared-rhythm reef current + flake flutter sway + optional WebGPU powerhead advection.
         const currentX = 0.085 * Math.sin(simulationSeconds * 0.55 + m.position.y * 0.65 + m.position.z * 0.35)
         const currentZ = 0.035 * Math.cos(simulationSeconds * 0.42 + m.position.x * 0.5)
+        const extraCurrent = callbacks?.waterCurrentAt?.(m.position, m.kind)
+        const extraVx = extraCurrent && Number.isFinite(extraCurrent.x) ? clamp(extraCurrent.x, -0.35, 0.35) : 0
+        const extraVy = extraCurrent?.y !== undefined && Number.isFinite(extraCurrent.y) ? clamp(extraCurrent.y, -0.08, 0.08) : 0
+        const extraVz = extraCurrent?.z !== undefined && Number.isFinite(extraCurrent.z) ? clamp(extraCurrent.z, -0.18, 0.18) : 0
         const flutterAngle = simulationSeconds * m.flutterFreq + m.flutterPhase
-        const targetVx = currentX + Math.sin(flutterAngle) * m.flutterAmp
-        const targetVz = currentZ + Math.cos(flutterAngle * 0.83) * m.flutterAmp * 0.65
-        const targetVy = -m.terminalSinkSpeed * (m.kind === 'flake' ? 0.82 + 0.24 * Math.cos(flutterAngle * 1.4) : 1)
+        const targetVx = currentX + extraVx + Math.sin(flutterAngle) * m.flutterAmp
+        const targetVz = currentZ + extraVz + Math.cos(flutterAngle * 0.83) * m.flutterAmp * 0.65
+        const targetVy = -m.terminalSinkSpeed * (m.kind === 'flake' ? 0.82 + 0.24 * Math.cos(flutterAngle * 1.4) : 1) + extraVy
 
         const damp = 1 - Math.exp(-m.drag * dt)
         m.velocity.x += (targetVx - m.velocity.x) * damp
@@ -807,12 +817,19 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
     for (let i = bubbles.length - 1; i >= 0; i--) {
       const b = bubbles[i]!
       b.ageSeconds += dt
+      const extraBubbleCurrent = callbacks?.waterCurrentAt?.(b.position, 'flake')
+      const bubbleAdvX = extraBubbleCurrent && Number.isFinite(extraBubbleCurrent.x)
+        ? clamp(extraBubbleCurrent.x, -0.35, 0.35) * 0.45
+        : 0
+      const bubbleAdvZ = extraBubbleCurrent?.z !== undefined && Number.isFinite(extraBubbleCurrent.z)
+        ? clamp(extraBubbleCurrent.z, -0.18, 0.18) * 0.45
+        : 0
       b.velocity.y += (0.58 - b.velocity.y) * (1 - Math.exp(-3.4 * dt))
       b.velocity.x *= Math.exp(-2.8 * dt)
       b.velocity.z *= Math.exp(-2.8 * dt)
-      b.position.x += (b.velocity.x + Math.sin(simulationSeconds * 5.2 + b.wobblePhase) * 0.03) * dt
+      b.position.x += (b.velocity.x + bubbleAdvX + Math.sin(simulationSeconds * 5.2 + b.wobblePhase) * 0.03) * dt
       b.position.y += b.velocity.y * dt
-      b.position.z += (b.velocity.z + Math.cos(simulationSeconds * 4.4 + b.wobblePhase) * 0.02) * dt
+      b.position.z += (b.velocity.z + bubbleAdvZ + Math.cos(simulationSeconds * 4.4 + b.wobblePhase) * 0.02) * dt
       if (b.ageSeconds >= b.maxAgeSeconds || b.position.y >= b.surfaceY) {
         bubbles.splice(i, 1)
       }
@@ -822,12 +839,19 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
     for (let i = crumbs.length - 1; i >= 0; i--) {
       const c = crumbs[i]!
       c.ageSeconds += dt
+      const extraCrumbCurrent = callbacks?.waterCurrentAt?.(c.position, 'flake')
+      const crumbAdvX = extraCrumbCurrent && Number.isFinite(extraCrumbCurrent.x)
+        ? clamp(extraCrumbCurrent.x, -0.35, 0.35) * 0.60
+        : 0
+      const crumbAdvZ = extraCrumbCurrent?.z !== undefined && Number.isFinite(extraCrumbCurrent.z)
+        ? clamp(extraCrumbCurrent.z, -0.18, 0.18) * 0.60
+        : 0
       c.velocity.x *= Math.exp(-4.2 * dt)
       c.velocity.y = c.velocity.y * Math.exp(-3.5 * dt) - 0.04 * dt
       c.velocity.z *= Math.exp(-4.2 * dt)
-      c.position.x += c.velocity.x * dt
+      c.position.x += (c.velocity.x + crumbAdvX) * dt
       c.position.y += c.velocity.y * dt
-      c.position.z += c.velocity.z * dt
+      c.position.z += (c.velocity.z + crumbAdvZ) * dt
       if (c.ageSeconds >= c.durationSeconds) {
         crumbs.splice(i, 1)
       }

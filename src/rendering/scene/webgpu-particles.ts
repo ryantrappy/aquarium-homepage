@@ -14,15 +14,18 @@ import {
   instanceIndex,
   max,
   mix,
+  modelWorldMatrix,
   normalize,
   sin,
   smoothstep,
   sqrt,
   uv,
   vec3,
+  vec4,
 } from 'three/tsl'
 
 export type WebGPUParticleKind = 'bubble' | 'mote'
+export type WebGPUPlumeParticleKind = 'plume-bubble' | 'plume-mote'
 
 /**
  * Classifies a Three.js `PointsMaterial` passed from `aquarium.ts` into
@@ -167,5 +170,95 @@ export function createWebGPUParticleMaterial(
     depthWrite: false,
     alphaToCoverage: false,
     alphaTest: 0.005,
+  })
+}
+
+/**
+ * Creates a resolution-independent analytical TSL `PointsNodeMaterial` for the
+ * WebGPU rear powerhead discharge plume (`AQ-172`):
+ * - `'plume-bubble'`: fine refractive micro-bubbles emerging from the collar
+ *   with grazing Fresnel rim, overhead LED catchlight, and smooth life fade via
+ *   per-instance `plumeState = (scale, alpha, seed)`.
+ * - `'plume-mote'`: flow-accelerated sparkling plankton specks catching subtle
+ *   warm-aqua backscatter as they disperse through the overhead LED beams.
+ */
+export function createWebGPUPlumeParticleMaterial(
+  style: PointsMaterial,
+  kind: WebGPUPlumeParticleKind,
+): PointsNodeMaterial {
+  const center = attribute('center', 'vec3')
+  const plumeState = attribute('plumeState', 'vec3')
+  const worldCenter = modelWorldMatrix.mul(vec4(center, 1.0)).xyz
+
+  const p = uv().mul(2.0).sub(1.0)
+  const r2 = dot(p, p)
+  const r = sqrt(r2)
+
+  // Overhead LED light pools in world space (-1.75, 0, +1.75) + depth light falloff.
+  const heightLight = smoothstep(-2.4, 2.2, worldCenter.y)
+  const dxLeft = worldCenter.x.add(1.75)
+  const dxCenter = worldCenter.x
+  const dxRight = worldCenter.x.sub(1.75)
+  const poolLeft = exp(dxLeft.mul(dxLeft).negate().mul(0.95))
+  const poolCenter = exp(dxCenter.mul(dxCenter).negate().mul(0.95))
+  const poolRight = exp(dxRight.mul(dxRight).negate().mul(0.95))
+  const ledPool = clamp(poolLeft.add(poolCenter).add(poolRight), 0.0, 1.15)
+
+  const scaleNode = max(float(0.0), plumeState.x)
+  const lifeAlpha = clamp(plumeState.y, 0.0, 1.0)
+
+  if (kind === 'plume-bubble') {
+    const disc = smoothstep(1.0, 0.78, r)
+    const nz = sqrt(max(0.0, float(1.0).sub(r2)))
+    const normal = normalize(vec3(p.x, p.y, nz))
+    const fresnel = clamp(float(1.0).sub(nz), 0.0, 1.0).pow(2.1)
+    const upperSky = smoothstep(-0.05, 0.88, p.y)
+    const interior = mix(vec3(0.04, 0.14, 0.24), vec3(0.32, 0.66, 0.84), upperSky.mul(0.55))
+
+    const specTop = max(0.0, dot(normal, normalize(vec3(-0.32, 0.66, 0.68)))).pow(24.0)
+    const specBot = max(0.0, dot(normal, normalize(vec3(0.34, -0.58, 0.74)))).pow(10.0).mul(0.42)
+    const poolBoost = mix(0.62, 1.24, clamp(ledPool, 0.0, 1.0)).mul(mix(0.76, 1.18, heightLight))
+
+    const colorNode = interior
+      .add(vec3(0.68, 0.93, 1.0).mul(fresnel).mul(mix(0.68, 1.15, heightLight)))
+      .add(vec3(1.16, 1.28, 1.36).mul(specTop).mul(poolBoost))
+      .add(vec3(0.58, 0.90, 1.0).mul(specBot).mul(mix(0.58, 1.06, heightLight)))
+
+    const opacityNode = clamp(
+      float(0.20).add(fresnel.mul(0.76)).add(specTop.mul(0.95)).add(specBot.mul(0.38)),
+      0.0,
+      0.96,
+    ).mul(lifeAlpha).mul(disc)
+
+    return new PointsNodeMaterial({
+      positionNode: center,
+      scaleNode,
+      colorNode,
+      opacityNode,
+      size: style.size,
+      transparent: true,
+      depthWrite: false,
+      alphaToCoverage: false,
+      alphaTest: 0.004,
+    })
+  }
+
+  // Flow-accelerated sparkling plankton motes caught in the powerhead jet.
+  const softDisc = exp(r2.negate().mul(4.1)).mul(smoothstep(1.0, 0.65, r))
+  const beamLit = clamp(ledPool, 0.0, 1.0).mul(heightLight)
+  const sparkle = float(0.84).add(plumeState.z.mul(0.28))
+  const colorNode = mix(vec3(0.52, 0.76, 0.90), vec3(1.0, 0.98, 0.90), beamLit.mul(0.80)).mul(sparkle)
+  const opacityNode = lifeAlpha.mul(mix(0.68, 1.44, beamLit)).mul(softDisc)
+
+  return new PointsNodeMaterial({
+    positionNode: center,
+    scaleNode,
+    colorNode,
+    opacityNode,
+    size: style.size,
+    transparent: true,
+    depthWrite: false,
+    alphaToCoverage: false,
+    alphaTest: 0.004,
   })
 }

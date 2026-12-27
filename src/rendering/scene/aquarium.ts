@@ -1,4 +1,5 @@
 import { createWallPump } from './wall-pump'
+import { createReefFlowController, evaluateReefCurrentAtPosition } from './wall-pump-flow'
 import type { NetworkPumpDisplay } from '../../lib/network-pump'
 import { createWallReservoir } from './wall-reservoir'
 import type { DiskReservoirDisplay } from '../../lib/disk-reservoir'
@@ -811,6 +812,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let reefControllers: Array<{ update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean): void }> = []
   let coralElapsedSec = 0
   const reducedMotionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
+  let lastReducedMotion = Boolean(reducedMotionQuery?.matches)
+  const reefFlow = gpu ? createReefFlowController() : undefined
+  const pumpOutletWorld = new THREE.Vector3()
   let disposed = false, failed = false, loaded = false, paused = initialPaused, services = initialServices, fish: Inhabitant[] = []
   // Preserve legacy WebGL fallback meshes and measured swim axes unchanged when WebGPU is unavailable.
   const webglFallbackModels: Readonly<Record<string, { url: string; swimAxisLength: number }>> = {
@@ -1012,6 +1016,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     maxAbsXAtDepth(z) {
       return habitat.maxAbsXAtDepth ? habitat.maxAbsXAtDepth(z) : Math.max(Math.abs(habitat.bounds.min.x), Math.abs(habitat.bounds.max.x))
     },
+    ...(gpu && reefFlow ? {
+      waterCurrentAt(pos, kind) {
+        const flow = reefFlow.getSnapshot()
+        const outlet = pump?.group.visible ? pump.getOutletWorldPosition(pumpOutletWorld) : undefined
+        return evaluateReefCurrentAtPosition(pos, kind, flow, outlet)
+      },
+    } : {}),
   }
   let predationEatenListener: ((records: readonly EatenServiceRecord[]) => void) | undefined
   const predationCallbacks: PredationCallbacks = {
@@ -1109,7 +1120,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const loadedAssets = new Set<GLTF>()
   const glassEnclosure = createGlassEnclosure({
     surfaceY: optics.surfaceY,
-    excludeFromReflections: () => [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, feedingVisuals.group, ...(reservoir ? [reservoir.group] : []), ...fish.map(item => item.root), ...schoolmates.map(item => item.root)],
+    excludeFromReflections: () => [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, feedingVisuals.group, ...(reservoir ? [reservoir.group] : []), ...(pump ? [pump.plumeGroup] : []), ...fish.map(item => item.root), ...schoolmates.map(item => item.root)],
   })
   let pump: ReturnType<typeof createWallPump> | undefined
   let reservoir: ReturnType<typeof createWallReservoir> | undefined
@@ -2520,9 +2531,27 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const frameStartMs = devPerf ? performance.now() : 0
     const habitatStopped = paused || document.hidden
     const reducedMotion = Boolean(reducedMotionQuery?.matches)
+    if (reducedMotion !== lastReducedMotion) {
+      lastReducedMotion = reducedMotion
+      particleBuffersDirty = true
+    }
+    pump?.setReducedMotion(reducedMotion)
     if (lookDevConfig) applyLookDevPresentation()
+    if (gpu && reefFlow) {
+      if (reducedMotion) {
+        reefFlow.step(0, { reducedMotion: true })
+        gpu.setReefFlow?.(0, 1, 0)
+      } else if (!habitatStopped && steps > 0) {
+        const stepDt = steps * SIMULATION_STEP_SECONDS
+        const flowSnap = reefFlow.step(stepDt, { paused: false, reducedMotion: false, hidden: false })
+        pump?.advance(stepDt, flowSnap)
+        gpu.setReefFlow?.(reefFlow.getCoralPhaseOffset(), flowSnap.coralAmplitudeScale, flowSnap.coralLeftwardLean)
+      } else {
+        reefFlow.step(0, { paused, reducedMotion: false, hidden: document.hidden })
+      }
+    }
     if (!habitatStopped && !reducedMotion && steps > 0) {
-      pump?.advance(steps * SIMULATION_STEP_SECONDS)
+      if (!gpu) pump?.advance(steps * SIMULATION_STEP_SECONDS)
       reservoir?.advance(steps * SIMULATION_STEP_SECONDS, false)
       coralElapsedSec = (coralElapsedSec + steps * SIMULATION_STEP_SECONDS) % 3600
     }
@@ -2599,11 +2628,18 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const motesMoving = !habitatStopped && !reducedMotion
     const uploadParticles = motesMoving || particleBuffersDirty
     if (uploadParticles) {
+      const moteFlowOptions = gpu && reefFlow && !environmentStopped && !environmentReducedMotion
+        ? {
+            flowAdvectionX: reefFlow.getMoteDriftAccumX(),
+            flowIntensity: reefFlow.getSnapshot().flowIntensity,
+          }
+        : undefined
       for (let i = 0; i < foregroundParticleCount; i++) {
         const pt = evaluateSuspendedParticlePosition(i, habitat.bounds, sceneTime, {
           paused: environmentStopped,
           reducedMotion: environmentReducedMotion,
           zBand: { min: -1.5, max: 2.8 },
+          ...moteFlowOptions,
         })
         foregroundParticlePositions[i * 3] = pt.x
         foregroundParticlePositions[i * 3 + 1] = pt.y
@@ -2615,6 +2651,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           paused: environmentStopped,
           reducedMotion: environmentReducedMotion,
           zBand: { min: -4.6, max: -1.5 },
+          ...moteFlowOptions,
         })
         backgroundParticlePositions[i * 3] = pt.x
         backgroundParticlePositions[i * 3 + 1] = pt.y
@@ -4053,12 +4090,17 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     serviceAt: nearest,
     canActivate(id, x, y) { if (predation.isEaten(id)) return false; const item = fish.find(item => item.service.id === id); return Boolean(item && (x === undefined || y === undefined ? updateVisibility(item) : nearest(x, y) === id)) },
     setNetworkPump(display) {
-      if (!gpu || disposed || failed || (!display && !pump)) return
+      if (!gpu || disposed || failed) return
+      reefFlow?.setDisplay(display)
+      if (!display && !pump) return
       if (!pump) {
-        pump = createWallPump()
+        pump = createWallPump({
+          createPlumeMesh: (source, style, kind) => gpu.plumeParticles?.(source, style, kind),
+        })
         pump.setLayout(glassEnclosureLayout(narrow, optics.surfaceY, glassLayoutHalfWidth), camera.aspect, height)
         scene.add(pump.group)
       }
+      pump.setReducedMotion(Boolean(reducedMotionQuery?.matches))
       pump.setDisplay(display)
       if (paused && !document.hidden) render(0, true)
     },
@@ -4251,12 +4293,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       rockDetailMap?.dispose()
       glassEnclosure.dispose()
       if (pump) {
+        pump.dispose()
         pump.group.traverse(object => { if (object instanceof THREE.InstancedMesh) object.dispose() })
         disposeTree(pump.group)
       }
       if (reservoir) {
         disposeTree(reservoir.group)
       }
+      gpu?.setReefFlow?.(0, 1, 0)
       authoredReefPlacements.splice(0).forEach(disposeCenterArchMaterials)
       if (rubbleTalusPlacement) { disposeRubbleTalusMaterials(rubbleTalusPlacement); rubbleTalusPlacement = undefined }
       if (reefFreshAssembly) { reefFreshAssembly.dispose(); reefFreshAssembly = undefined }
