@@ -7,6 +7,8 @@ import type { ReefWebGPU } from '../rendering/scene/webgpu'
 import type { AquariumController, SceneStatus } from '../rendering/scene/aquarium'
 import { formatFrameRate, type FrameRateSample } from '../rendering/scene/frame-rate'
 import { clientPointToStage, isElementInRotatedStage } from '../lib/viewport-orientation'
+import { NetworkPump, type NetworkPumpState } from './NetworkPump'
+import { networkPumpDisplay } from '../lib/network-pump'
 import { AquariumThermometer } from './AquariumThermometer'
 import {
   DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
@@ -25,6 +27,7 @@ type AquariumSceneProps = {
   thermometerPlacement?: ThermometerPlacement
   thermometerSensorId?: string
   thermometerReading?: CpuTemperatureReading
+  networkPump?: NetworkPumpState
   predationEnabled?: boolean
   eatenServices?: readonly EatenServiceRecord[]
   onEatenServicesChange?: (records: readonly EatenServiceRecord[]) => void
@@ -56,6 +59,7 @@ export function AquariumScene({
   thermometerPlacement = DEFAULT_THERMOMETER_PLACEMENT,
   thermometerSensorId = DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
   thermometerReading,
+  networkPump,
   predationEnabled = false,
   eatenServices = [],
   onEatenServicesChange,
@@ -70,6 +74,7 @@ export function AquariumScene({
   const [status, setStatus] = useState<SceneStatus>('loading')
   const current = useRef({ services, paused, configurationReady, focusFallbackRef, status }); current.current = { services, paused, configurationReady, focusFallbackRef, status }
   const [useFallback, setUseFallback] = useState(false)
+  const [renderer, setRenderer] = useState<'webgpu' | 'webgl'>()
   const [zoomed, setZoomed] = useState(false)
   const [focusedServiceId, setFocusedServiceId] = useState<string | undefined>(undefined)
   const [toastRecord, setToastRecord] = useState<EatenServiceRecord | undefined>(undefined)
@@ -105,7 +110,7 @@ export function AquariumScene({
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented) return
-      if (document.querySelector('dialog[open]')) return
+      if (document.querySelector('dialog[open], .demo-stocking-popover')) return
       if (event.key === 'Escape') {
         resetPanoramaView()
         return
@@ -139,6 +144,7 @@ export function AquariumScene({
       setStatus('loading')
       setFocusedServiceId(undefined)
       setZoomed(false)
+      setRenderer(undefined)
       setUseFallback(true)
     }
     void import('../rendering/scene/aquarium').then(async ({ createAquarium }) => {
@@ -173,7 +179,10 @@ export function AquariumScene({
         controller.current = createAquarium(canvas, overlayRef.current, current.current.services, current.current.paused, value => {
           if (cancelled) return
           if (gpu && value === 'failed') fallback()
-          else setStatus(value)
+          else {
+            setRenderer(gpu ? 'webgpu' : 'webgl')
+            setStatus(value)
+          }
         }, () => current.current.focusFallbackRef?.current ?? null, undefined, onFrameRate, current.current.configurationReady, gpu)
         controller.current.setPredation?.(predationEnabled, records => onEatenChangeRef.current?.(records))
       } catch (error) {
@@ -185,6 +194,9 @@ export function AquariumScene({
     }).catch(error => { console.error('Aquarium renderer unavailable', error); if (!cancelled) setStatus('failed') })
     return () => { cancelled = true; controller.current?.dispose(); controller.current = undefined; acknowledgments.current.forEach(clearTimeout); acknowledgments.current.clear() }
   }, [useFallback])
+  useEffect(() => {
+    if (renderer === 'webgpu' && status === 'ready') controller.current?.setNetworkPump?.(networkPump && networkPumpDisplay(networkPump, paused))
+  }, [renderer, status, networkPump, paused])
   useEffect(() => {
     controller.current?.update(services, paused, configurationReady)
     if (focusedServiceId && !services.some(service => service.id === focusedServiceId)) {
@@ -351,7 +363,21 @@ export function AquariumScene({
           const species = getFishById(service.fishId)
           if (!species) return null
           const linked = hasServiceUrl(service)
-          return <a key={service.id} data-service-id={service.id} className={`aquarium-fish-link${linked ? '' : ' is-unlinked'}`} href={linked ? service.url : undefined} target={linked ? '_blank' : undefined} rel={linked ? 'noreferrer' : undefined} aria-label={linked ? `Open ${service.name} in a new tab` : `Inspect ${service.name} (${species.commonName}, no link)`} title={linked ? `${service.name} · ${species.commonName}` : `${service.name} · ${species.commonName} · no link`} onClick={event => activate(event, service)} onAuxClick={event => { if (event.button === 1) activate(event, service) }} onContextMenu={event => { nativeTarget(event, service) }}>
+          return <a key={service.id} data-service-id={service.id}
+            role={linked ? undefined : 'button'}
+            onKeyDown={event => {
+              if (event.key !== 'Enter' && event.key !== ' ') return
+              // A context menu on an overlapping fish may have borrowed its URL.
+              // Restore the focused fish before the browser decides how to activate it.
+              setNativeFishLink(event.currentTarget, service)
+              if (linked) return
+              event.preventDefault()
+              if (event.key === 'Enter' && !event.repeat) event.currentTarget.click()
+            }}
+            onKeyUp={event => {
+              if (!linked && event.key === ' ') event.currentTarget.click()
+            }}
+            className={`aquarium-fish-link${linked ? '' : ' is-unlinked'}`} href={linked ? service.url : undefined} target={linked ? '_blank' : undefined} rel={linked ? 'noreferrer' : undefined} aria-label={linked ? `Open ${service.name} in a new tab` : `Inspect ${service.name} (${species.commonName}, no link)`} title={linked ? `${service.name} · ${species.commonName}` : `${service.name} · ${species.commonName} · no link`} onClick={event => activate(event, service)} onAuxClick={event => { if (event.button === 1) activate(event, service) }} onContextMenu={event => { nativeTarget(event, service) }}>
             <FishFigure fish={species} />
             <span className="fish-name"><i className={`fish-status-dot${linked ? '' : ' is-unlinked'}`} aria-hidden="true" /><span>{service.name}</span>{!linked && <small className="no-link-badge">no link</small>}{service.isExample && <small>example</small>}</span>
             <span className="fish-link-tooltip" aria-hidden="true">{service.name}</span>
@@ -359,6 +385,7 @@ export function AquariumScene({
         })}
       </div>
       {mounted && fpsCounterEnabled && <div ref={fpsBadgeRef} className="fps-counter-badge" aria-hidden="true">—</div>}
+      {networkPump && <NetworkPump pump={networkPump} paused={paused} inScene={renderer !== 'webgl'} />}
       {mounted && thermometerPlacement !== 'hidden' && (
         <AquariumThermometer
           placement={thermometerPlacement}

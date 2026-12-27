@@ -1,3 +1,5 @@
+import { createWallPump } from './wall-pump'
+import type { NetworkPumpDisplay } from '../../lib/network-pump'
 import type { ReefWebGPU } from './webgpu'
 import { setSurfaceInputs } from './surface-inputs'
 import { CLEANING_STATION_CLEANER_SPECIES_ID, getSpeciesBehaviorProfile, isCleaningStationClientSpecies } from '../../lib/fish-behavior'
@@ -10,6 +12,7 @@ import * as THREE from 'three'
 import { applyLiveRockMaterial } from './coral-material'
 import { mountedAnemoneHosts } from './anemone-host'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
+import { MissingModelTexture, validateAquariumModel } from './model-validation'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import type { ServiceConfig } from '../../lib/services'
@@ -84,7 +87,7 @@ import {
 import { createGlassEnclosure, glassEnclosureLayout } from './glass-enclosure'
 import { createWaterSurface } from './water-surface'
 import { WaterRadianceProbeManager } from './water-radiance-probe'
-import { HUD_OBSTACLE_MARGIN_PX, collectHudObstacleRects, estimateCaptionRect, resolveLabelDeconflicts, type LabelRect } from './fish-label-layout'
+import { HUD_OBSTACLE_ID_PREFIX, HUD_OBSTACLE_MARGIN_PX, collectHudObstacleRects, estimateCaptionRect, resolveLabelDeconflicts, type LabelRect } from './fish-label-layout'
 import {
   MOBILE_ROTATE_MEDIA_QUERY,
   clientDeltaToStageDelta,
@@ -173,7 +176,7 @@ const modelUrls: Record<string, string> = {
   'scarlet-skunk-cleaner-shrimp': new URL('../assets/invertebrates/invertebrate-scarlet-skunk-cleaner-shrimp.glb', import.meta.url).href,
 }
 export type SceneStatus = 'loading' | 'ready' | 'failed'
-export type AquariumController = { update(services: ServiceConfig[], paused: boolean, configurationReady?: boolean): void; activate(id: string): void; serviceAt(x: number, y: number): string | undefined; canActivate(id: string, x?: number, y?: number): boolean; dispose(): void; zoomIn(): boolean; zoomOut(): boolean; zoomToFocalArea(id: FocalAreaId): boolean; resetZoom(): boolean; isZoomed(): boolean; getCameraZoom(): CameraZoomState; focusServiceFish?(id: string): boolean; getFocusedServiceId?(): string | undefined; setPredation?(enabled: boolean, onEatenChange?: (records: readonly EatenServiceRecord[]) => void): void; restockEatenFish?(): void; feedFish?(options?: { clientX?: number; clientY?: number }): boolean; getActiveFoodCount?(): number; getCleaningStationSnapshot?(): CleaningStationSnapshot; triggerCleaningVisit?(clientServiceId?: string): boolean }
+export type AquariumController = { setNetworkPump?(display?: NetworkPumpDisplay): void; update(services: ServiceConfig[], paused: boolean, configurationReady?: boolean): void; activate(id: string): void; serviceAt(x: number, y: number): string | undefined; canActivate(id: string, x?: number, y?: number): boolean; dispose(): void; zoomIn(): boolean; zoomOut(): boolean; zoomToFocalArea(id: FocalAreaId): boolean; resetZoom(): boolean; isZoomed(): boolean; getCameraZoom(): CameraZoomState; focusServiceFish?(id: string): boolean; getFocusedServiceId?(): string | undefined; setPredation?(enabled: boolean, onEatenChange?: (records: readonly EatenServiceRecord[]) => void): void; restockEatenFish?(): void; feedFish?(options?: { clientX?: number; clientY?: number }): boolean; getActiveFoodCount?(): number; getCleaningStationSnapshot?(): CleaningStationSnapshot; triggerCleaningVisit?(clientServiceId?: string): boolean }
 declare global {
   interface Window {
     __AQUARIUM_LOOKDEV__?: LookDevBridge
@@ -313,6 +316,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
     camera.updateProjectionMatrix()
   }
   function setCameraZoomDesired(next: CameraZoomState) {
+    pump?.inspect(false)
     cameraZoomDesired = clampCameraZoomState(next)
     // Apply once immediately so zoom responds while paused (no animation
     // loop): render() snaps when the loop is stopped, and damps when it runs.
@@ -959,6 +963,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     surfaceY: optics.surfaceY,
     excludeFromReflections: () => [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, feedingVisuals.group, ...fish.map(item => item.root), ...schoolmates.map(item => item.root)],
   })
+  let pump: ReturnType<typeof createWallPump> | undefined
   scene.add(glassEnclosure.group)
   gpu?.prepare(scene)
   const probeExclusions = () => [
@@ -966,6 +971,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     ...fish.map(item => item.root),
     ...schoolmates.map(item => item.root),
     glassEnclosure.group,
+    ...(pump ? [pump.group] : []),
     shaftPlane,
     hazePlane,
     foregroundParticles,
@@ -1148,7 +1154,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       return
     }
     if (meshNavigationSettledGeneration !== meshNavigationGeneration) return
-    if (!loaded || lookDevPendingAssets.size > 0 || lazyQueue.length > 0 || lazyActiveLoads > 0) return
+    if (!loaded || lookDevPendingAssets.size > 0 || lazyQueue.length > 0 || lazyActiveLoads.size > 0) return
     const failedTextures = [...lookDevFailedAssets].filter(key => key.startsWith('thumbnail:'))
     if (failedTextures.length > 0) {
       rejectLookDevWaiters(new Error(`Current fish thumbnail texture failed: ${failedTextures.join(', ')}`))
@@ -1167,7 +1173,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         rejectLookDevWaiters(new Error('Complete look-dev roster cannot be staged safely.'))
         return
       }
-      if (lookDevPendingAssets.size > 0 || lazyQueue.length > 0 || lazyActiveLoads > 0) return
+      if (lookDevPendingAssets.size > 0 || lazyQueue.length > 0 || lazyActiveLoads.size > 0) return
     }
     const unresolved = lookDevSnapshot().unresolvedFishIds
     if (unresolved.length > 0) {
@@ -1199,6 +1205,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (!lookDevConfig || !lookDevCurrentAssets.has(key)) return
     lookDevPendingAssets.delete(key)
     if (failedAsset) lookDevFailedAssets.add(key)
+    else lookDevFailedAssets.delete(key)
     settleLookDevReadiness()
   }
   let meshNavigationGeneration = 0
@@ -1275,7 +1282,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // initialize): resize() -> render() can pump the queue during setup, before
   // the initialize() block below has run, so these must be initialized here.
   let lazyQueue: string[] = []
-  let lazyActiveLoads = 0
+  // A species leaves the queue before its model has finished decoding.
+  // Roster edits during that interval must share the existing request.
+  const lazyActiveLoads = new Set<string>()
   const ray = new THREE.Raycaster(), projected = new THREE.Vector3(), sample = new THREE.Vector3(), hitMeshes: THREE.Object3D[] = []
   const reefMeshes: THREE.Object3D[] = []
   let reefMeshTriangleCount = 0
@@ -2283,6 +2292,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     // offsets from its measured initial rectangle; native link bounds stay
     // independent of every caption placement and suppression decision.
     if (placedLabels.length >= 1) {
+      const pumpBounds = pump?.labelObstacle(camera, width, height)
       const resolved = resolveLabelDeconflicts(
         placedLabels.map(entry => ({
           id: entry.id,
@@ -2294,7 +2304,11 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         { width, height },
         // Also reserve bodies whose native origin projection is unavailable
         // (for example a near-plane crossing), ambient fish with no link, and HUD chrome.
-        [...[...bodies].map(([item, body]) => ({ id: item.service.id, body })), ...cachedUiObstacles],
+        [
+          ...[...bodies].map(([item, body]) => ({ id: item.service.id, body })),
+          ...cachedUiObstacles,
+          ...(pumpBounds ? [{ id: HUD_OBSTACLE_ID_PREFIX + 'pump', body: pumpBounds }] : []),
+        ],
       )
       for (const result of resolved) {
         const entry = placedLabels.find(candidate => candidate.id === result.id)
@@ -2337,6 +2351,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     else if (steps > 0) cameraZoomCurrent = dampCameraZoomState(cameraZoomCurrent, cameraZoomDesired, steps * SIMULATION_STEP_SECONDS)
     applyCameraZoom()
     if (!habitatStopped && !reducedMotion && steps > 0) {
+      pump?.advance(steps * SIMULATION_STEP_SECONDS)
       coralElapsedSec = (coralElapsedSec + steps * SIMULATION_STEP_SECONDS) % 3600
     }
     const sceneTime = lookDevConfig ? lookDevTimeSeconds : coralElapsedSec
@@ -2996,6 +3011,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       glassLayoutNarrow = newNarrow
       glassLayoutHalfWidth = enclosureMinHalfWidth
     }
+    pump?.setLayout(glassEnclosureLayout(newNarrow, optics.surfaceY, enclosureMinHalfWidth), camera.aspect, height)
     const recoveringFromUnavailableSpawn = spawnUnavailable
     let rebuildSucceeded: boolean | undefined
     // AQ-73: the sand bed follows the single-/dual-island layout with the
@@ -3049,6 +3065,25 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const { ndcX, ndcY } = clientPointToStage(box, clientX, clientY, isElementInRotatedStage(canvas), { width, height })
     return { x: ndcX, y: ndcY }
   }
+  function hitsPowerhead(event: MouseEvent) {
+    if (!pump?.group.visible || !(event.target instanceof Element)
+      || event.target.closest('a, button, .fish-inspect-card, .aquarium-zoom-controls')) return false
+    const ndc = zoomNdc(event.clientX, event.clientY)
+    ray.setFromCamera(ndcSample.set(ndc.x, ndc.y), camera)
+    return pump.hit(ray.ray)
+  }
+  function inspectPowerhead(show: boolean) {
+    if (pump?.inspect(show) && paused && !document.hidden) render(0, true)
+  }
+  zoomHost.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'mouse') inspectPowerhead(false)
+  }, { signal: abort.signal })
+  zoomHost.addEventListener('click', event => {
+    if (!pump?.group.visible || event.defaultPrevented) return
+    const hit = hitsPowerhead(event)
+    inspectPowerhead(hit)
+    if (hit) event.preventDefault() // A tap on the pump is not a feeding gesture.
+  }, { signal: abort.signal })
   zoomHost.addEventListener('wheel', event => {
     event.preventDefault()
     const ndc = zoomNdc(event.clientX, event.clientY)
@@ -3067,7 +3102,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   }, { signal: abort.signal })
   zoomHost.addEventListener('pointermove', event => {
     const previous = zoomPointers.get(event.pointerId)
-    if (!previous) return
+    if (!previous) {
+      if (pump?.group.visible && event.pointerType === 'mouse') inspectPowerhead(hitsPowerhead(event))
+      return
+    }
     const rotated = isElementInRotatedStage(zoomHost)
     const moved = clientDeltaToStageDelta(event.clientX - previous.x, event.clientY - previous.y, rotated)
     zoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -3181,6 +3219,16 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     })
     window.__AQUARIUM_LOOKDEV__ = lookDevBridge
   }
+  async function loadModel(url: string): Promise<GLTF> {
+    const model = await loader.loadAsync(url)
+    try {
+      validateAquariumModel(model)
+      return model
+    } catch (error) {
+      disposeTree(model.scene, environmentMap?.texture)
+      throw error
+    }
+  }
   // Per-asset fish load with failure isolation (AQ-76 AC #2): a single GLB
   // failure logs a warning and leaves that species on its thumbnail sprite
   // instead of failing the whole scene, as the old single Promise.all did.
@@ -3190,9 +3238,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     beginLookDevAsset(lookDevKey)
     try {
       const url = webglFallbackFor(id)?.url ?? modelUrls[id]
-      const model = await loader.loadAsync(url)
+      const model = await loadModel(url)
       if (disposed || failed) { disposeTree(model.scene, environmentMap?.texture); finishLookDevAsset(lookDevKey); return undefined }
-      gpu?.prepareFish(id, model.scene)
+      gpu?.prepareFish(id, model.scene, model.animations[0])
       loadedAssets.add(model)
       finishLookDevAsset(lookDevKey)
       return model
@@ -3211,8 +3259,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // stays queued until it re-enters; the queue is re-pumped on the ~0.24 s
   // label cadence.
   function enqueueLazyFishLoads(fishIds: readonly string[]) {
+    // initialize() enqueues the latest roster once the initial models settle.
+    if (!loaded) return
     const pending = orderLazyLoadQueue(
-      fishIds.filter(id => !modelBases.has(id) && !lazyQueue.includes(id)),
+      fishIds.filter(id => !modelBases.has(id) && !lazyActiveLoads.has(id) && !lazyQueue.includes(id)),
       services.map(service => service.fishId),
     )
     lazyQueue.push(...pending)
@@ -3224,7 +3274,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   }
   function pumpLazyLoads() {
     if (!loaded || disposed || failed || lazyQueue.length === 0) return
-    while (lazyActiveLoads < LAZY_MAX_CONCURRENT_LOADS && lazyQueue.length > 0) {
+    while (lazyActiveLoads.size < LAZY_MAX_CONCURRENT_LOADS && lazyQueue.length > 0) {
       const inhabitants = [...fish, ...schoolmates]
       // Keep off-screen species queued, while allowing later visible
       // species to load. Any member of a species can make it visible.
@@ -3243,9 +3293,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (modelBases.has(id)) { targets.forEach(swapFallbackToGlb); continue }
       const authoredResidentWithoutSprite = id === SNOWFLAKE_MORAY_EEL_ID && services.some(service => service.fishId === id)
       if (targets.length === 0 && !authoredResidentWithoutSprite) continue
-      lazyActiveLoads++
+      lazyActiveLoads.add(id)
       void loadFishModel(id).then(model => {
-        lazyActiveLoads--
+        lazyActiveLoads.delete(id)
         if (disposed || failed) { if (model) disposeTree(model.scene, environmentMap?.texture); return }
         if (model) {
           modelBases.set(id, model)
@@ -3268,7 +3318,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (started) return started
     const lookDevKey = `scene:${url}`
     beginLookDevAsset(lookDevKey)
-    const request = loader.loadAsync(url).then(model => {
+    const request = loadModel(url).then(model => {
       if (disposed || failed) disposeTree(model.scene, environmentMap?.texture)
       else loadedAssets.add(model)
       finishLookDevAsset(lookDevKey)
@@ -3306,11 +3356,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const base = typeof import.meta.env?.BASE_URL === 'string' ? import.meta.env.BASE_URL : '/'
         const urls = reefFreshAssetUrls(reefQuality, base, !!gpu)
         const loadWithFallback = async (primary: string, fallback: string): Promise<GLTF> => {
-          if (primary === fallback) return loadSceneAsset(primary)
           try {
             return await loadSceneAsset(primary)
           } catch (error) {
-            console.warn(`Reef asset unavailable (${primary}), falling back to the original Standard asset`, error)
+            if (disposed || failed) throw error
+            // With no lower tier available, retry a transient image decode once.
+            if (primary === fallback && !(error instanceof MissingModelTexture)) throw error
+            console.warn(`Reef asset unavailable (${primary}), loading the Standard asset`, error)
             return loadSceneAsset(fallback)
           }
         }
@@ -3504,6 +3556,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           for (const key of [...lookDevCurrentAssets]) if (key.startsWith('fish:') && !activeSpecies.has(key.slice('fish:'.length))) {
             lookDevCurrentAssets.delete(key); lookDevPendingAssets.delete(key); lookDevFailedAssets.delete(key)
           }
+          // A removed species can return before its shared load completes.
+          for (const id of lazyActiveLoads) {
+            if (activeSpecies.has(id) && !lookDevCurrentAssets.has(`fish:${id}`)) beginLookDevAsset(`fish:${id}`)
+          }
         }
         const rebuilt = reconcileFish()
         if (rebuilt !== undefined) status(fishSceneStatus(!rebuilt))
@@ -3550,6 +3606,16 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     getCameraZoom() { return { ...cameraZoomCurrent } },
     serviceAt: nearest,
     canActivate(id, x, y) { if (predation.isEaten(id)) return false; const item = fish.find(item => item.service.id === id); return Boolean(item && (x === undefined || y === undefined ? updateVisibility(item) : nearest(x, y) === id)) },
+    setNetworkPump(display) {
+      if (!gpu || disposed || failed || (!display && !pump)) return
+      if (!pump) {
+        pump = createWallPump()
+        pump.setLayout(glassEnclosureLayout(narrow, optics.surfaceY, glassLayoutHalfWidth), camera.aspect, height)
+        scene.add(pump.group)
+      }
+      pump.setDisplay(display)
+      if (paused && !document.hidden) render(0, true)
+    },
     setPredation(enabled, onEatenChange) {
       predationEatenListener = onEatenChange
       const priorEaten = predation.getEatenRecords().map(record => record.serviceId)
@@ -3603,6 +3669,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       rejectLookDevWaiters(new Error('Aquarium was disposed before look-dev capture readiness.'))
       rockDetailMap?.dispose()
       glassEnclosure.dispose()
+      if (pump) {
+        pump.group.traverse(object => { if (object instanceof THREE.InstancedMesh) object.dispose() })
+        disposeTree(pump.group)
+      }
       authoredReefPlacements.splice(0).forEach(disposeCenterArchMaterials)
       if (rubbleTalusPlacement) { disposeRubbleTalusMaterials(rubbleTalusPlacement); rubbleTalusPlacement = undefined }
       if (reefFreshAssembly) { reefFreshAssembly.dispose(); reefFreshAssembly = undefined }
