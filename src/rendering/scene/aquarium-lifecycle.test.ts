@@ -12,6 +12,7 @@ import { computeFishClipPlaybackRate, type FishClipPlayer } from './fish-animati
 import { fishRenderLength } from './fish-scale'
 import { refreshFishLink } from './fish-inhabitants'
 import { createAquarium, type AquariumController, type SceneStatus } from './aquarium'
+import { NETWORK_PUMP_AUTO, NETWORK_PUMP_HIDDEN, networkPumpDisplay, type NetworkPumpReading } from '../../lib/network-pump'
 import type { ReefWebGPU } from './webgpu'
 import { DEFAULT_CAMERA_DISTANCE_M, FOCAL_TARGET_BOUNDS, MIN_CAMERA_POSITION_Z_M, OVERVIEW_CAMERA_FOV_DEGREES, zoomStateForFocalArea } from './camera-zoom'
 import { ENVIRONMENT_MAP_INTENSITY } from './environment-map'
@@ -2530,5 +2531,132 @@ describe('camera zoom (AQ-62)', () => {
     controller.setDiskReservoir?.(undefined)
     expect(reservoirGroup.visible).toBe(false)
     expect(screen.material.color.r).toBeCloseTo(restBrightness)
+  })
+
+  it('couples WebGPU rear powerhead plume and reef flow to live telemetry, obeys Pause/Hidden/stale/reduced-motion, and leaves WebGL unchanged (AQ-172)', async () => {
+    const ctxSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      canvas: { width: 510, height: 230 },
+      fillRect: vi.fn(),
+      fillText: vi.fn(),
+      measureText: (text: string) => ({ width: text.length * 25 }),
+    } as unknown as CanvasRenderingContext2D)
+
+    const source = { id: 'lan', label: 'Home LAN' }
+    const freshReading: NetworkPumpReading = {
+      status: 'fresh',
+      sourceId: source.id,
+      label: source.label,
+      unit: 'B/s',
+      ingressBytesPerSecond: 45_000_000,
+      egressBytesPerSecond: 30_000_000,
+      observedAt: '2026-12-26T18:00:00Z',
+      ageMs: 0,
+    }
+    const staleReading: NetworkPumpReading = {
+      ...freshReading,
+      status: 'stale',
+      ageMs: 120_000,
+      message: 'Stale sample',
+    }
+    const mkDisplay = (reading: NetworkPumpReading | undefined, paused = false, selection = NETWORK_PUMP_AUTO) =>
+      networkPumpDisplay({ enabled: true, selection, sources: [source], reading }, paused)
+
+    try {
+      // 1. WebGL fallback: never creates powerhead or discharge plume.
+      await start([service('first')])
+      controller.setNetworkPump?.(mkDisplay(freshReading, false))
+      expect(state.renderer!.scene!.getObjectByName('NetworkPump')).toBeUndefined()
+      expect(state.renderer!.scene!.getObjectByName('PumpJetPlume')).toBeUndefined()
+      controller.dispose()
+
+      // 2. WebGPU: couples plume + shared coral flow uniforms and respects lifecycle states.
+      const mql = { matches: false, addEventListener() {}, removeEventListener() {} }
+      vi.stubGlobal('matchMedia', () => mql)
+      const renderer = Object.assign(new THREE.WebGLRenderer({}), { getMaxAnisotropy: () => 1 })
+      const setReefFlow = vi.fn()
+      const plumeParticles = vi.fn((geom: THREE.BufferGeometry, style: THREE.PointsMaterial) => new THREE.Points(geom, style))
+      const gpu = {
+        renderer,
+        environment: () => undefined,
+        prepare: vi.fn(),
+        capture: vi.fn(),
+        particles: vi.fn((geom: THREE.BufferGeometry, style: THREE.PointsMaterial) => new THREE.Points(geom, style)),
+        plumeParticles,
+        setReefFlow,
+        getBufferSizes: vi.fn(),
+        setFishShadows: vi.fn(),
+        dispose: vi.fn(),
+        render: vi.fn((scene: THREE.Scene, camera: THREE.Camera) => renderer.render(scene, camera)),
+      } as unknown as ReefWebGPU
+
+      controller = createAquarium(
+        host.querySelector('canvas')!,
+        overlay,
+        [service('first')],
+        false,
+        status,
+        undefined,
+        undefined,
+        undefined,
+        true,
+        gpu,
+      )
+      await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith('ready'))
+
+      controller.setNetworkPump?.(mkDisplay(freshReading, false))
+      expect(plumeParticles).toHaveBeenCalledTimes(2)
+      const pumpGroup = state.renderer!.scene!.getObjectByName('NetworkPump')!
+      const plumeGroup = state.renderer!.scene!.getObjectByName('PumpJetPlume')!
+      expect(pumpGroup.visible).toBe(true)
+      expect(plumeGroup.visible).toBe(true)
+
+      const tick = state.renderer!.loop!
+      let now = 0
+      for (let i = 0; i < 45; i++) tick(now += 1000 / 60)
+
+      expect(setReefFlow).toHaveBeenCalled()
+      const [phaseOffset, ampScale, leanX] = setReefFlow.mock.lastCall as [number, number, number]
+      expect(phaseOffset).toBeGreaterThan(0)
+      expect(ampScale).toBeGreaterThan(1)
+      expect(ampScale).toBeLessThanOrEqual(1.10)
+      expect(leanX).toBeGreaterThan(0)
+      expect(leanX).toBeLessThanOrEqual(0.08)
+
+      // Pause stops the loop and freezes live reef flow without resetting coral phase.
+      setReefFlow.mockClear()
+      controller.setNetworkPump?.(mkDisplay(freshReading, true))
+      controller.update([service('first')], true)
+      expect(state.renderer!.loop).toBeNull()
+      expect(plumeGroup.visible).toBe(true)
+      expect(setReefFlow).not.toHaveBeenCalled()
+
+      // Resume and transition to Stale -> plume hides immediately, flow relaxes toward baseline.
+      controller.update([service('first')], false)
+      controller.setNetworkPump?.(mkDisplay(staleReading, false))
+      expect(plumeGroup.visible).toBe(false)
+      const activeTick = state.renderer!.loop!
+      for (let i = 0; i < 200; i++) activeTick(now += 1000 / 60)
+      const [, staleAmp, staleLean] = setReefFlow.mock.lastCall as [number, number, number]
+      expect(staleAmp).toBeCloseTo(1, 2)
+      expect(staleLean).toBeCloseTo(0, 3)
+
+      // Hidden / demo (undefined) hides powerhead + plume immediately.
+      controller.setNetworkPump?.(mkDisplay(freshReading, false))
+      expect(plumeGroup.visible).toBe(true)
+      controller.setNetworkPump?.(mkDisplay(freshReading, false, NETWORK_PUMP_HIDDEN))
+      expect(pumpGroup.visible).toBe(false)
+      expect(plumeGroup.visible).toBe(false)
+
+      // Reduced motion hides plume immediately and resets reef flow uniforms to calm baseline.
+      controller.setNetworkPump?.(mkDisplay(freshReading, false))
+      expect(plumeGroup.visible).toBe(true)
+      setReefFlow.mockClear()
+      mql.matches = true
+      controller.update([service('first')], true)
+      expect(plumeGroup.visible).toBe(false)
+      expect(setReefFlow).toHaveBeenLastCalledWith(0, 1, 0)
+    } finally {
+      ctxSpy.mockRestore()
+    }
   })
 })

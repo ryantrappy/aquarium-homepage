@@ -1,9 +1,15 @@
 import type { Node } from 'three/webgpu'
-import { attribute, normalLocal, positionLocal, reference, uv, vec2, vec3, vec4, wgslFn } from 'three/tsl'
+import { attribute, float, normalLocal, positionLocal, reference, uv, vec2, vec3, vec4, wgslFn } from 'three/tsl'
 import { FLEX_MOUTH_RETRACTION_RATIO } from './fish-body-flex'
 import type { FishFlexUniforms } from './fish-flex-material'
 import { STRAND_SHOULDER } from './strand-flow'
 import type { SurfaceInputs } from './surface-inputs'
+
+export type WebGPUReefFlowUniforms = Readonly<{
+  phaseOffset: { value: number }
+  ampScale: { value: number }
+  leanX: { value: number }
+}>
 
 // Read the simulation's accumulated phase, including pause, LOD and reduced
 // motion. NodeMaterial evaluates positionNode after skinning and morph targets.
@@ -36,8 +42,8 @@ export function fishPosition(u: FishFlexUniforms) {
 // One reversing current passes through the colony. The wave reaches each
 // strand at a different time, then travels along it from root to shoulder.
 // The last part of the curve has zero slope so the crown keeps its shape.
-const surge = wgslFn<[Node, Node, Node]>(`
-fn reefSurge(mask: vec2f, flow: vec4f, strand: vec4f) -> vec3f {
+const surge = wgslFn<[Node, Node, Node, Node]>(`
+fn reefSurge(mask: vec2f, flow: vec4f, strand: vec4f, lean: f32) -> vec3f {
   let w = clamp(mask.x, 0.0, 1.0);
   if (w <= 0.0005 || flow.y <= 0.0) { return vec3f(0.0); }
   let phase = mask.y * 6.2831853;
@@ -54,14 +60,14 @@ fn reefSurge(mask: vec2f, flow: vec4f, strand: vec4f) -> vec3f {
   // after the main flow reverses. It is weaker near the attachment.
   let curl = 2.17 * time - 2.4 * lag + 3.64 * arrival + 0.52 * sin(phase);
   let drift = sin((1.39 + 0.65 * flex) * time + phase - 1.48 * lag - arrival);
-  let x = 0.83 * strength * sin(wave) + 0.22 * arc * sin(curl) + 0.16 * drift;
+  let x = 0.83 * strength * sin(wave) + 0.22 * arc * sin(curl) + 0.16 * drift - lean * (0.45 + 0.55 * arc);
   let z = 0.31 * cos(0.76 * wave + arrival * 2.1) + 0.19 * arc * cos(curl) + 0.11 * sin(phase + time - lag);
   let y = 0.13 * cos(wave + arrival * 4.15 + 0.52 * sin(phase)) - 0.14 * (x*x + z*z);
   let d = vec3f(x, y, z);
   // Let a leaning stalk bend sideways instead of lengthening along its axis.
   let bend = d - 0.54 * dot(d, axis) * axis;
-  // |x| <= 1.21, |z| <= 0.61, |y| < 0.39. The projection only shortens d.
-  // With weight <= 1 and response <= 1.13, travel stays below 1.6 amplitudes.
+  // With lean <= 0.08 and ampScale <= 1.10, total travel stays inside the
+  // pre-reserved 1.75x sway safety margin so corals never distort or clip.
   let weight = pow(w, flow.w) * (1.0 + flow.w * (1.0 - w));
   let response = 0.85 + 0.22 * flex + 0.06 * cos(phase * 2.0);
   return bend * (flow.y * response * weight);
@@ -76,6 +82,7 @@ fn reefSway(p: vec3f, n: vec3f, mask: vec2f, flow: vec4f, profile: vec3f) -> vec
   let freq = flow.z;
   let vertical = flow.w;
   let mode = profile.x;
+  let lean = profile.z;
   let weight = pow(w, profile.y);
   let phase = mask.y * 6.2831853;
   let a = sin(t + phase + p.x * freq + p.z * freq * 0.65);
@@ -85,13 +92,13 @@ fn reefSway(p: vec3f, n: vec3f, mask: vec2f, flow: vec4f, profile: vec3f) -> vec
   var d = vec3f(0.0);
   if (mode < 0.5) {
     let current = sin(t * 0.83 + p.z * 2.3 - w * 0.95);
-    let x = (current * 0.55 + a * 0.45 + b * 0.15) * gust;
+    let x = (current * 0.55 + a * 0.45 + b * 0.15) * gust - lean;
     let z = (b * 0.65 - a * 0.25) * gust;
     d = vec3f(x, sin(t * 0.85 + phase * 1.3) * vertical - 0.22 * (x*x + z*z) * weight, z);
   } else if (mode < 1.5) {
     let flutter = sin(t * 1.35 + phase * 2.0 + p.x * freq);
     let curl = cos(t * 0.92 + phase * 1.4 - p.z * freq);
-    d = vec3f(flutter * 0.75 + radial.x * curl * 0.35, curl * vertical, curl * 0.65 + radial.y * flutter * 0.35);
+    d = vec3f(flutter * 0.75 + radial.x * curl * 0.35 - lean * 0.65, curl * vertical, curl * 0.65 + radial.y * flutter * 0.35);
   } else if (mode < 2.5) {
     let ripple = sin(t * 1.15 - phase * 2.0);
     let breathe = sin(t * 0.42) * 0.30;
@@ -106,21 +113,29 @@ fn reefSway(p: vec3f, n: vec3f, mask: vec2f, flow: vec4f, profile: vec3f) -> vec
   return p + d * (flow.y * weight);
 }`)
 
-export function coralPosition(u: NonNullable<SurfaceInputs['sway']>, hammer = false, tissue?: SurfaceInputs['tissue']) {
+export function coralPosition(
+  u: NonNullable<SurfaceInputs['sway']>,
+  hammer = false,
+  tissue?: SurfaceInputs['tissue'],
+  reefFlow?: WebGPUReefFlowUniforms,
+) {
   const bubble = tissue === 'bubble'
+  const liveTime = reefFlow ? live(u.uReefFreshTime).add(live(reefFlow.phaseOffset)) : live(u.uReefFreshTime)
+  const ampScale = reefFlow ? live(reefFlow.ampScale) : float(1)
+  const leanX = reefFlow ? live(reefFlow.leanX) : float(0)
   if (hammer || bubble || u.uReefFreshMode.value === -1) {
-    const amplitude = u.uReefFreshAmp.value * (bubble ? .72 : 1)
+    const amplitude = float(u.uReefFreshAmp.value * (bubble ? .72 : 1)).mul(ampScale)
     const lag = hammer ? .68 : bubble ? .81 : 1.28
     const shoulder = STRAND_SHOULDER[hammer ? 'hammer' : bubble ? 'bubble' : 'torch']
     const mask = vec2(uv(1).x.div(shoulder), uv(1).y)
     const strand = hammer || bubble || tissue === 'torch' ? attribute('strandFlow', 'vec4') : vec4(0)
-    return positionLocal.add(surge(mask, vec4(live(u.uReefFreshTime),
-      amplitude, lag, u.uReefFreshFlexPow.value), strand) as Node<'vec3'>)
+    return positionLocal.add(surge(mask, vec4(liveTime,
+      amplitude, lag, u.uReefFreshFlexPow.value), strand, leanX) as Node<'vec3'>)
   }
   // Carry an Acan's small feeding tentacles with the inflated polyp.
   // Full normal extrusion would turn the tips inside out on contraction.
   const axis = tissue === 'acan' ? normalLocal.add(vec3(0, 3, 2)) : normalLocal
   return sway(positionLocal, axis, uv(1),
-    vec4(live(u.uReefFreshTime).mul(u.uReefFreshSpeed.value), u.uReefFreshAmp.value, u.uReefFreshFreq.value, u.uReefFreshVertRatio.value),
-    vec3(u.uReefFreshMode.value, u.uReefFreshFlexPow.value, 0))
+    vec4(liveTime.mul(u.uReefFreshSpeed.value), float(u.uReefFreshAmp.value).mul(ampScale), u.uReefFreshFreq.value, u.uReefFreshVertRatio.value),
+    vec3(u.uReefFreshMode.value, u.uReefFreshFlexPow.value, leanX))
 }

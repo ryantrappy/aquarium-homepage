@@ -139,6 +139,65 @@ describe('WebGPU wall pump', () => {
       expect(pump.group.visible).toBe(true)
       pump.setDisplay(networkPumpDisplay(state, false))
       expect(pump.group.visible).toBe(false)
+      expect(pump.plumeGroup.visible).toBe(false)
     }
+    pump.dispose()
+  })
+
+  it('emits a leftward conical discharge plume when active, freezes it on Pause, and hides it on degraded, hidden, or reduced-motion states (AQ-172)', () => {
+    const createPlumeMesh = vi.fn((source: THREE.BufferGeometry, style: THREE.PointsMaterial) => new THREE.Points(source, style))
+    const pump = createWallPump({ createPlumeMesh })
+    expect(createPlumeMesh).toHaveBeenCalledTimes(2)
+    pump.setLayout(glassEnclosureLayout(false, WATER_SURFACE_Y), 1.6, 900)
+
+    const outletWorld = pump.getOutletWorldPosition()
+    expect(Number.isFinite(outletWorld.x)).toBe(true)
+    expect(outletWorld.y).toBeLessThan(WATER_SURFACE_Y)
+
+    // Active live traffic emits leftward micro-bubbles and sparkling flow motes.
+    pump.setDisplay(display({ ...fresh, ingressBytesPerSecond: 12_000_000, egressBytesPerSecond: 8_000_000 }))
+    expect(pump.plumeGroup.visible).toBe(true)
+    expect(pump.plumeGeometries.bubbles.drawRange.count).toBeGreaterThan(0)
+    expect(pump.plumeGeometries.motes.drawRange.count).toBeGreaterThan(0)
+
+    const bubblePos = pump.plumeGeometries.bubbles.getAttribute('position') as THREE.BufferAttribute
+    const motePos = pump.plumeGeometries.motes.getAttribute('position') as THREE.BufferAttribute
+    const firstBubbleWorld = () => pump.head.localToWorld(new THREE.Vector3(bubblePos.getX(0), bubblePos.getY(0), bubblePos.getZ(0)))
+    const startBubble = firstBubbleWorld()
+    pump.advance(0.25)
+    const movedBubble = firstBubbleWorld()
+    expect(movedBubble.x).toBeLessThan(startBubble.x)
+
+    // Pausing freezes every plume particle position bit-for-bit across ticks.
+    const frozenBubbles = Array.from(bubblePos.array)
+    const frozenMotes = Array.from(motePos.array)
+    pump.setDisplay(display({ ...fresh, ingressBytesPerSecond: 12_000_000, egressBytesPerSecond: 8_000_000 }, true))
+    expect(pump.plumeGroup.visible).toBe(true)
+    pump.advance(1.0)
+    expect(Array.from(bubblePos.array)).toEqual(frozenBubbles)
+    expect(Array.from(motePos.array)).toEqual(frozenMotes)
+
+    // Degraded (stale, unavailable, 0 B/s), Hidden/demo (undefined), and reduced-motion hide plume immediately.
+    for (const next of [
+      display({ ...fresh, status: 'stale', message: 'Stale sample' }),
+      display({ status: 'unavailable', unit: 'B/s', sourceId: 'lan', message: 'Offline' }),
+      display({ ...fresh, ingressBytesPerSecond: 0, egressBytesPerSecond: 0 }),
+      undefined,
+    ]) {
+      pump.setDisplay(display({ ...fresh, ingressBytesPerSecond: 12_000_000, egressBytesPerSecond: 8_000_000 }))
+      expect(pump.plumeGroup.visible).toBe(true)
+      pump.setDisplay(next)
+      expect(pump.plumeGroup.visible).toBe(false)
+      expect(pump.plumeGeometries.bubbles.drawRange.count).toBe(0)
+      expect(pump.plumeGeometries.motes.drawRange.count).toBe(0)
+    }
+
+    pump.setDisplay(display({ ...fresh, ingressBytesPerSecond: 12_000_000, egressBytesPerSecond: 8_000_000 }))
+    expect(pump.plumeGroup.visible).toBe(true)
+    pump.setReducedMotion(true)
+    expect(pump.plumeGroup.visible).toBe(false)
+    pump.advance(0.5)
+    expect(pump.plumeGroup.visible).toBe(false)
+    pump.dispose()
   })
 })

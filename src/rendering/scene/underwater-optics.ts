@@ -505,6 +505,12 @@ export function evaluateSuspendedParticlePosition(
      * foreground z -1.5..+2.8, background z -4.6..-1.5). Without it the
      * mote is drawn from the full bounds, as before. */
     zBand?: Readonly<{ min: number; max: number }>
+    /** Optional accumulated horizontal current drift in meters (WebGPU powerhead
+     * coupling, AQ-172). Omitted or 0 leaves baseline/WebGL drift unchanged. */
+    flowAdvectionX?: number
+    /** Optional clamped shared flow intensity in [1.0, 1.65] for gentle local
+     * turbulence modulation on WebGPU. */
+    flowIntensity?: number
   },
 ): { x: number; y: number; z: number } {
   const hash = (n: number) => {
@@ -535,10 +541,30 @@ export function evaluateSuspendedParticlePosition(
   const driftY = ((uY + t * 0.012) % 0.84) * spanY + bounds.min.y + 0.08 * spanY - baseY
   const driftZ = 0.04 * Math.cos(t * 0.29 - phase)
 
+  const advectionX = Number.isFinite(options?.flowAdvectionX) ? options!.flowAdvectionX! : 0
+  const surge01 = Number.isFinite(options?.flowIntensity)
+    ? clamp((options!.flowIntensity! - 1) / 0.65, 0, 1)
+    : 0
+  if (Math.abs(advectionX) <= 1e-6 && surge01 <= 1e-6) {
+    return {
+      x: clamp(baseX + driftX, bounds.min.x, bounds.max.x),
+      y: clamp(baseY + driftY, bounds.min.y, bounds.max.y),
+      z: clamp(baseZ + driftZ, bounds.min.z, bounds.max.z),
+    }
+  }
+
+  const nextY = clamp(baseY + driftY, bounds.min.y, bounds.max.y)
+  const heightWeight = 0.45 + 0.55 * clamp((nextY - bounds.min.y) / Math.max(0.01, spanY), 0, 1)
+  const innerSpanX = Math.max(0.01, 0.84 * spanX)
+  const wrappedOffsetX = (uX * innerSpanX + advectionX * heightWeight) % innerSpanX
+  const advectedBaseX = bounds.min.x + 0.08 * spanX + (wrappedOffsetX < 0 ? wrappedOffsetX + innerSpanX : wrappedOffsetX)
+  const swirlY = 0.022 * surge01 * heightWeight * Math.sin(t * 1.45 + phase * 1.7)
+  const swirlZ = 0.025 * surge01 * heightWeight * Math.cos(t * 1.25 - phase * 1.3)
+
   return {
-    x: clamp(baseX + driftX, bounds.min.x, bounds.max.x),
-    y: clamp(baseY + driftY, bounds.min.y, bounds.max.y),
-    z: clamp(baseZ + driftZ, bounds.min.z, bounds.max.z),
+    x: clamp(advectedBaseX + driftX, bounds.min.x, bounds.max.x),
+    y: clamp(nextY + swirlY, bounds.min.y, bounds.max.y),
+    z: clamp(baseZ + driftZ + swirlZ, bounds.min.z, bounds.max.z),
   }
 }
 

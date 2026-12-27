@@ -4,7 +4,13 @@ import {
   PlaneGeometry, PMREMGenerator, Vector4, WebGPURenderer,
   type AnimationClip, type BufferGeometry, type Object3D, type PerspectiveCamera, type PointsMaterial, type Scene,
 } from 'three/webgpu'
-import { createWebGPUParticleMaterial } from './webgpu-particles'
+import {
+  createWebGPUParticleMaterial,
+  createWebGPUPlumeParticleMaterial,
+  type WebGPUPlumeParticleKind,
+} from './webgpu-particles'
+import type { WebGPUReefFlowUniforms } from './webgpu-motion'
+import { REEF_FLOW_LIMITS } from './wall-pump-flow'
 import { buildAquariumEnvironmentScene, disposeEnvironmentScene } from './environment-map'
 import { getSurfaceInputs } from './surface-inputs'
 import { resolveReefFreshQuality } from './reef-fresh'
@@ -78,11 +84,25 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
 
   const fishShadowSlots = Array.from({ length: WEBGPU_FISH_SHADOW_SLOTS }, () => new Vector4(0, 0, 0, 0))
   const photoperiod = createWebGPUPhotoperiodUniforms()
-  surfaces = createSurfaceLibrary(renderer, target.texture, led, fishShadowSlots, photoperiod)
+  const reefFlow: WebGPUReefFlowUniforms = {
+    phaseOffset: { value: 0 },
+    ampScale: { value: 1 },
+    leanX: { value: 0 },
+  }
+  surfaces = createSurfaceLibrary(renderer, target.texture, led, fishShadowSlots, photoperiod, reefFlow)
   return {
     renderer, dispose, fixture: WEBGPU_FIXTURE,
     setPhotoperiodWeights(weights: PhotoperiodWeights) {
       return photoperiod.apply(weights)
+    },
+    setReefFlow(phaseOffset: number, ampScale: number, leanX: number) {
+      reefFlow.phaseOffset.value = Number.isFinite(phaseOffset) ? phaseOffset : 0
+      reefFlow.ampScale.value = Number.isFinite(ampScale)
+        ? Math.min(REEF_FLOW_LIMITS.MAX_CORAL_AMPLITUDE_SCALE, Math.max(1, ampScale))
+        : 1
+      reefFlow.leanX.value = Number.isFinite(leanX)
+        ? Math.min(REEF_FLOW_LIMITS.MAX_CORAL_LEFTWARD_LEAN, Math.max(0, leanX))
+        : 0
     },
     setFishShadows(casters: readonly WebGPUFishShadowCaster[]) {
       const active = selectWebGPUFishShadowCasters(casters, fishShadowSlots.length)
@@ -150,6 +170,35 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
       mesh.onBeforeRender = () => {
         geometry.instanceCount = Math.min(positions.count, source.drawRange.count)
         centers.needsUpdate = true
+      }
+      source.addEventListener('dispose', () => {
+        geometry.dispose()
+        material.dispose()
+        style.map?.dispose()
+      })
+      return mesh
+    },
+    plumeParticles(source: BufferGeometry, style: PointsMaterial, kind: WebGPUPlumeParticleKind) {
+      const positions = source.getAttribute('position')
+      const plumeStates = source.getAttribute('plumeState')
+      const centers = new InstancedBufferAttribute(positions.array, 3)
+      const states = new InstancedBufferAttribute(plumeStates.array, 3)
+      const plane = new PlaneGeometry()
+      const geometry = new InstancedBufferGeometry()
+      geometry.setIndex(plane.index)
+      for (const [key, attr] of Object.entries(plane.attributes)) geometry.setAttribute(key, attr)
+      geometry.setAttribute('center', centers)
+      geometry.setAttribute('plumeState', states)
+      const material = createWebGPUPlumeParticleMaterial(style, kind)
+      const mesh = new Mesh(geometry, material)
+      mesh.frustumCulled = false
+      mesh.raycast = () => {}
+      mesh.userData.shaftNonOccluder = true
+      mesh.renderOrder = 3
+      mesh.onBeforeRender = () => {
+        geometry.instanceCount = Math.min(positions.count, source.drawRange.count)
+        centers.needsUpdate = true
+        states.needsUpdate = true
       }
       source.addEventListener('dispose', () => {
         geometry.dispose()

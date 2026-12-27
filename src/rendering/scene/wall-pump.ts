@@ -4,6 +4,16 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { formatTrafficRate, type NetworkPumpDisplay } from '../../lib/network-pump'
 import type { glassEnclosureLayout } from './glass-enclosure'
 import { DEFAULT_CAMERA_DISTANCE_M, OVERVIEW_CAMERA_FOV_DEGREES } from './camera-zoom'
+import { createParticleSprite } from './underwater-optics'
+import {
+  REEF_FLOW_LIMITS,
+  activePlumeParticleCount,
+  computeTargetReefFlowIntensity,
+  deriveReefFlowSnapshot,
+  evaluatePowerheadPlumeParticle,
+  hasFreshActivePumpTraffic,
+  type ReefFlowSnapshot,
+} from './wall-pump-flow'
 
 const TAU = 2 * Math.PI
 const outletZ = 1.26
@@ -170,12 +180,177 @@ function flow(incoming: boolean) {
   return { mesh, advance }
 }
 
-export function createWallPump() {
+export type WallPumpOptions = Readonly<{
+  createPlumeMesh?: (
+    source: THREE.BufferGeometry,
+    style: THREE.PointsMaterial,
+    kind: 'plume-bubble' | 'plume-mote',
+  ) => THREE.Object3D | undefined
+}>
+
+function createJetPlume(options?: WallPumpOptions) {
+  const group = new THREE.Group()
+  group.name = 'PumpJetPlume'
+  group.visible = false
+
+  const bubbleCount = REEF_FLOW_LIMITS.PLUME_BUBBLE_COUNT
+  const bubblePositions = new Float32Array(bubbleCount * 3)
+  const bubbleStates = new Float32Array(bubbleCount * 3)
+  const bubbleGeometry = new THREE.BufferGeometry()
+  const bubblePosAttr = new THREE.BufferAttribute(bubblePositions, 3)
+  const bubbleStateAttr = new THREE.BufferAttribute(bubbleStates, 3)
+  bubbleGeometry.setAttribute('position', bubblePosAttr)
+  bubbleGeometry.setAttribute('plumeState', bubbleStateAttr)
+  bubbleGeometry.setDrawRange(0, 0)
+  const bubbleStyle = new THREE.PointsMaterial({
+    color: '#e8f8ff',
+    size: 0.118,
+    transparent: true,
+    opacity: 0.86,
+    depthWrite: false,
+    map: createParticleSprite('bubble'),
+    alphaTest: 0.01,
+  })
+  const bubbleMesh = options?.createPlumeMesh?.(bubbleGeometry, bubbleStyle, 'plume-bubble')
+    ?? new THREE.Points(bubbleGeometry, bubbleStyle)
+  bubbleMesh.name = 'PumpPlumeBubbles'
+  bubbleMesh.raycast = () => {}
+  bubbleMesh.frustumCulled = false
+  bubbleMesh.userData.shaftNonOccluder = true
+
+  const moteCount = REEF_FLOW_LIMITS.PLUME_MOTE_COUNT
+  const motePositions = new Float32Array(moteCount * 3)
+  const moteStates = new Float32Array(moteCount * 3)
+  const moteGeometry = new THREE.BufferGeometry()
+  const motePosAttr = new THREE.BufferAttribute(motePositions, 3)
+  const moteStateAttr = new THREE.BufferAttribute(moteStates, 3)
+  moteGeometry.setAttribute('position', motePosAttr)
+  moteGeometry.setAttribute('plumeState', moteStateAttr)
+  moteGeometry.setDrawRange(0, 0)
+  const moteStyle = new THREE.PointsMaterial({
+    color: '#daf3ff',
+    size: 0.076,
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+    map: createParticleSprite('mote'),
+    alphaTest: 0.01,
+  })
+  const moteMesh = options?.createPlumeMesh?.(moteGeometry, moteStyle, 'plume-mote')
+    ?? new THREE.Points(moteGeometry, moteStyle)
+  moteMesh.name = 'PumpPlumeMotes'
+  moteMesh.raycast = () => {}
+  moteMesh.frustumCulled = false
+  moteMesh.userData.shaftNonOccluder = true
+
+  group.add(bubbleMesh, moteMesh)
+
+  let phase = 0
+  let hasFrozenFrame = false
+
+  function hide() {
+    group.visible = false
+    hasFrozenFrame = false
+    bubbleGeometry.setDrawRange(0, 0)
+    moteGeometry.setDrawRange(0, 0)
+  }
+
+  function writeLayer(
+    kind: 'bubble' | 'mote',
+    activeCount: number,
+    maxCount: number,
+    positions: Float32Array,
+    states: Float32Array,
+    posAttr: THREE.BufferAttribute,
+    stateAttr: THREE.BufferAttribute,
+    geometry: THREE.BufferGeometry,
+    flow: ReefFlowSnapshot,
+  ) {
+    for (let i = 0; i < activeCount; i++) {
+      const sample = evaluatePowerheadPlumeParticle(i, activeCount, kind, phase, flow)
+      positions[i * 3] = sample.x
+      positions[i * 3 + 1] = sample.y
+      positions[i * 3 + 2] = sample.z
+      states[i * 3] = sample.scale
+      states[i * 3 + 1] = sample.alpha
+      states[i * 3 + 2] = sample.seed
+    }
+    for (let i = activeCount; i < maxCount; i++) {
+      states[i * 3] = 0
+      states[i * 3 + 1] = 0
+    }
+    geometry.setDrawRange(0, activeCount)
+    posAttr.needsUpdate = true
+    stateAttr.needsUpdate = true
+  }
+
+  function update(
+    dt: number,
+    display: NetworkPumpDisplay | undefined,
+    reducedMotion: boolean,
+    flowOverride?: ReefFlowSnapshot,
+  ) {
+    if (!display || reducedMotion || !hasFreshActivePumpTraffic(display)) {
+      hide()
+      return
+    }
+    if (!display.dynamics.active) {
+      // On Pause after live emission, hold exact frozen particle coordinates.
+      if (display.statusBadge === 'Paused' && hasFrozenFrame) {
+        group.visible = true
+        return
+      }
+      hide()
+      return
+    }
+
+    const flow = flowOverride ?? (() => {
+      const target = computeTargetReefFlowIntensity(display)
+      return deriveReefFlowSnapshot(target.targetIntensity, target.plumeActive ? 1 : 0, target.plumeActive)
+    })()
+
+    if (!flow.plumeActive) {
+      hide()
+      return
+    }
+
+    if (Number.isFinite(dt) && dt > 0) {
+      phase = (phase + (dt * flow.plumeSpeedScale) / REEF_FLOW_LIMITS.PLUME_BASE_CYCLE_SEC) % 1
+    }
+
+    const activeBubbles = activePlumeParticleCount('bubble', flow.throughput01, true)
+    const activeMotes = activePlumeParticleCount('mote', flow.throughput01, true)
+    writeLayer('bubble', activeBubbles, bubbleCount, bubblePositions, bubbleStates, bubblePosAttr, bubbleStateAttr, bubbleGeometry, flow)
+    writeLayer('mote', activeMotes, moteCount, motePositions, moteStates, motePosAttr, moteStateAttr, moteGeometry, flow)
+    group.visible = activeBubbles > 0 || activeMotes > 0
+    hasFrozenFrame = group.visible
+  }
+
+  function dispose() {
+    bubbleGeometry.dispose()
+    bubbleStyle.map?.dispose()
+    bubbleStyle.dispose()
+    moteGeometry.dispose()
+    moteStyle.map?.dispose()
+    moteStyle.dispose()
+  }
+
+  return {
+    group,
+    geometries: { bubbles: bubbleGeometry, motes: moteGeometry },
+    update,
+    hide,
+    dispose,
+  }
+}
+
+export function createWallPump(options?: WallPumpOptions) {
   const group = new THREE.Group()
   group.visible = false
   group.name = 'NetworkPump'
   const rotor = impeller()
   const inlet = flow(true), outlet = flow(false)
+  const plume = createJetPlume(options)
   const canvas = document.createElement('canvas')
   canvas.width = 510
   canvas.height = 230
@@ -193,13 +368,14 @@ export function createWallPump() {
   head.name = 'Powerhead'
   head.rotation.y = -Math.PI / 2
   head.position.z = spindleDepth
-  head.add(body, rotor, inlet.mesh, outlet.mesh, screen)
+  head.add(body, rotor, inlet.mesh, outlet.mesh, plume.group, screen)
   group.add(head)
   const bounds = new THREE.Box3()
   const clip = new THREE.Matrix4()
   const projected = new THREE.Box3()
   let display: NetworkPumpDisplay | undefined
   let inspecting = false
+  let reducedMotion = false
   function inspect(show: boolean) {
     // Inspection only raises the backlight. The display never leaves the casing.
     if (inspecting === show) return false
@@ -207,19 +383,42 @@ export function createWallPump() {
     screen.material.color.setScalar(inspecting ? 2 : 1)
     return true
   }
-  function advance(dt: number) {
+  function advance(dt: number, flowOverride?: ReefFlowSnapshot) {
     if (!display) return
+    if (reducedMotion) {
+      inlet.mesh.visible = false
+      outlet.mesh.visible = false
+      plume.hide()
+      return
+    }
     const { impellerDurationSec, ingressDurationSec, egressDurationSec } = display.dynamics
     if (impellerDurationSec) rotor.rotation.z = (rotor.rotation.z - TAU * dt / impellerDurationSec) % TAU
     inlet.advance(dt, ingressDurationSec)
     outlet.advance(dt, egressDurationSec)
+    plume.update(dt, display, reducedMotion, flowOverride)
   }
   return {
-    group, head, body, screen, advance,
+    group, head, body, screen, plumeGroup: plume.group, plumeGeometries: plume.geometries, advance,
     hit(ray: THREE.Ray) {
       return group.visible && ray.intersectsBox(bounds)
     },
     inspect,
+    setReducedMotion(reduced: boolean) {
+      const next = Boolean(reduced)
+      if (reducedMotion === next) return
+      reducedMotion = next
+      if (reducedMotion) {
+        inlet.mesh.visible = false
+        outlet.mesh.visible = false
+        plume.hide()
+      } else if (display) {
+        advance(0)
+      }
+    },
+    getOutletWorldPosition(target = new THREE.Vector3()) {
+      head.updateMatrixWorld()
+      return target.set(0, 0, outletZ).applyMatrix4(head.matrixWorld)
+    },
     labelObstacle(camera: THREE.PerspectiveCamera, width: number, height: number) {
       if (!group.visible) return undefined
       clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -237,6 +436,7 @@ export function createWallPump() {
       display = next
       if (!next) {
         inspect(false)
+        plume.hide()
         return
       }
       drawScreen(ctx, next)
@@ -254,6 +454,9 @@ export function createWallPump() {
       group.position.set(x, layout.surfaceY - 1.42 * scale, layout.backZ)
       group.updateMatrixWorld()
       bounds.setFromObject(body)
+    },
+    dispose() {
+      plume.dispose()
     },
   }
 }

@@ -452,6 +452,27 @@ describe('aquarium-scale underwater optics, restrained caustics, and suspended p
     expect(Array.from(snow.positions.slice(0, 18))).toEqual(frozenBaseline)
     snow.dispose()
   })
+
+  it('couples optional WebGPU powerhead drift into suspended motes while preserving baseline and Pause/reduced-motion freeze (AQ-172)', () => {
+    const bounds = { min: { x: -4, y: -2.25, z: -4.6 }, max: { x: 4, y: 2.8, z: 2.8 } }
+    const baseline = evaluateSuspendedParticlePosition(4, bounds, 3.0)
+    const explicitZero = evaluateSuspendedParticlePosition(4, bounds, 3.0, { flowAdvectionX: 0, flowIntensity: 1.0 })
+    expect(explicitZero).toEqual(baseline)
+
+    const drifted = evaluateSuspendedParticlePosition(4, bounds, 3.0, { flowAdvectionX: -0.6, flowIntensity: 1.55 })
+    expect(drifted.x).not.toBeCloseTo(baseline.x, 3)
+    expect(drifted.x).toBeGreaterThanOrEqual(bounds.min.x)
+    expect(drifted.x).toBeLessThanOrEqual(bounds.max.x)
+    expect(drifted.y).toBeGreaterThanOrEqual(bounds.min.y)
+    expect(drifted.y).toBeLessThanOrEqual(bounds.max.y)
+    expect(drifted.z).toBeGreaterThanOrEqual(bounds.min.z)
+    expect(drifted.z).toBeLessThanOrEqual(bounds.max.z)
+
+    // Paused and reduced-motion ignore flowAdvectionX and stay at exact frozen base coordinates.
+    const pausedBase = evaluateSuspendedParticlePosition(4, bounds, 3.0, { paused: true })
+    expect(evaluateSuspendedParticlePosition(4, bounds, 3.0, { paused: true, flowAdvectionX: -1.5, flowIntensity: 1.65 })).toEqual(pausedBase)
+    expect(evaluateSuspendedParticlePosition(4, bounds, 3.0, { reducedMotion: true, flowAdvectionX: -1.5, flowIntensity: 1.65 })).toEqual(pausedBase)
+  })
 })
 
 function spriteAlphaAt(texture: THREE.DataTexture, fx: number, fy: number): number {

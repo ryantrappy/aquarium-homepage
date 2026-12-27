@@ -5,6 +5,7 @@ import { PointsMaterial } from 'three/webgpu'
 import { createParticleSprite } from './underwater-optics'
 import {
   createWebGPUParticleMaterial,
+  createWebGPUPlumeParticleMaterial,
   detectWebGPUParticleKind,
   evaluateBubbleDecompressionScale,
   evaluateBubbleOpacityScale,
@@ -71,5 +72,22 @@ describe('webgpu-particles (AQ-43.1)', () => {
     expect(mid).toBeLessThan(top)
     expect(evaluateBubbleDecompressionScale(0, 0)).toBeLessThan(evaluateBubbleDecompressionScale(1, 0))
     expect(evaluateBubbleDecompressionScale(Number.NaN, 0)).toBe(1)
+  })
+
+  it('builds analytical TSL PointsNodeMaterials for WebGPU powerhead discharge micro-bubbles and motes (AQ-172)', () => {
+    const bubbleStyle = new PointsMaterial({ size: 0.032, opacity: 0.72, map: createParticleSprite('bubble') })
+    const moteStyle = new PointsMaterial({ size: 0.026, opacity: 0.44, map: createParticleSprite('mote') })
+
+    const plumeBubbleMat = createWebGPUPlumeParticleMaterial(bubbleStyle, 'plume-bubble')
+    const plumeMoteMat = createWebGPUPlumeParticleMaterial(moteStyle, 'plume-mote')
+
+    for (const mat of [plumeBubbleMat, plumeMoteMat]) {
+      expect(mat.positionNode).toBeDefined()
+      expect(mat.scaleNode).toBeDefined()
+      expect(mat.colorNode).toBeDefined()
+      expect(mat.opacityNode).toBeDefined()
+      expect(mat.transparent).toBe(true)
+      expect(mat.depthWrite).toBe(false)
+    }
   })
 })

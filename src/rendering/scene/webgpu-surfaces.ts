@@ -10,7 +10,7 @@ import {
   type WebGPUPhotoperiodUniforms,
 } from './webgpu-photoperiod'
 import type { SurfaceInputs } from './surface-inputs'
-import { fishPosition, coralPosition } from './webgpu-motion'
+import { fishPosition, coralPosition, type WebGPUReefFlowUniforms } from './webgpu-motion'
 import { clamPosition, createWebGPUClamUniforms, getWebGPUClamPart, isWebGPUClamMaterial, shadeReactiveWebGPUClam, type WebGPUClamUniforms } from './webgpu-clam'
 import { shadeWebGPUFish } from './webgpu-fish-shading'
 import { getWebGPUFishFinSpecies } from './webgpu-fish-fins'
@@ -36,6 +36,7 @@ function shade(
   photoperiod: WebGPUPhotoperiodUniforms,
   sourceMaterial?: Material,
   fishShadowSlots?: readonly Vector4[],
+  reefFlow?: WebGPUReefFlowUniforms,
 ) {
   const { grade, caustics, fish, sway } = inputs
   if (inputs.layer === 'rear') {
@@ -53,7 +54,7 @@ function shade(
   const { clamUniforms } = inputs
   if (fish) node.positionNode = fishPosition(fish)
   else if (clamPart && clamUniforms) node.positionNode = clamPosition(clamPart, clamUniforms)
-  else if (sway) node.positionNode = coralPosition(sway, inputs.hammer, inputs.tissue)
+  else if (sway) node.positionNode = coralPosition(sway, inputs.hammer, inputs.tissue, reefFlow)
   let color = materialColor.rgb
   let emission: Node<'vec3'> = materialEmissive
   let biofluorescence: Node<'vec3'> | undefined
@@ -189,6 +190,7 @@ export function createSurfaceLibrary(
   led: DataTexture,
   fishShadowSlots?: readonly Vector4[],
   photoperiod: WebGPUPhotoperiodUniforms = createWebGPUPhotoperiodUniforms(),
+  reefFlow?: WebGPUReefFlowUniforms,
 ) {
   const cups = createCoralliteMap()
   const clamUniforms = createWebGPUClamUniforms()
@@ -200,7 +202,7 @@ export function createSurfaceLibrary(
     const node = material instanceof ShaderMaterial
       ? waterMaterial(material, inputs.layer, probe, led, photoperiod)
       : standard(material)
-    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs, cups, photoperiod, material, fishShadowSlots)
+    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs, cups, photoperiod, material, fishShadowSlots, reefFlow)
     if (
       inputs.sway
       || inputs.fish

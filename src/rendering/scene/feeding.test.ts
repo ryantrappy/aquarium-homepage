@@ -265,4 +265,58 @@ describe('fish feeding simulation (AQ-154)', () => {
     expect(bites).toBeGreaterThan(0)
     expect(maxPitch).toBeLessThanOrEqual(limit)
   })
+
+  it('advects falling flakes smoothly leftward under powerhead current while clamping extreme currents and leaving settled food grounded (AQ-172)', () => {
+    const calm = createFeedingController(555)
+    const flowing = createFeedingController(555)
+    const clampedExtreme = createFeedingController(555)
+
+    calm.dropFood(bounds, { x: 1.0, z: 0.4, pelletCount: 4, flakeCount: 6 })
+    flowing.dropFood(bounds, { x: 1.0, z: 0.4, pelletCount: 4, flakeCount: 6 })
+    clampedExtreme.dropFood(bounds, { x: 1.0, z: 0.4, pelletCount: 4, flakeCount: 6 })
+
+    const dt = 1 / 60
+    const sandY = -2.15
+    for (let i = 0; i < 150; i++) {
+      calm.step(dt, [], bounds, { sandHeightAt: () => sandY })
+      flowing.step(dt, [], bounds, {
+        sandHeightAt: () => sandY,
+        waterCurrentAt: (_pos, kind) => ({ x: kind === 'flake' ? -0.22 : -0.06, z: 0.02 }),
+      })
+      clampedExtreme.step(dt, [], bounds, {
+        sandHeightAt: () => sandY,
+        waterCurrentAt: () => ({ x: -999, y: Number.NaN, z: 999 }),
+      })
+    }
+
+    const meanX = (snap: ReturnType<typeof calm.getSnapshot>, kind: 'flake' | 'pellet') => {
+      const items = snap.morsels.filter(m => m.kind === kind)
+      return items.reduce((sum, m) => sum + m.position.x, 0) / items.length
+    }
+
+    const calmFlakeX = meanX(calm.getSnapshot(), 'flake')
+    const flowFlakeX = meanX(flowing.getSnapshot(), 'flake')
+    const calmPelletX = meanX(calm.getSnapshot(), 'pellet')
+    const flowPelletX = meanX(flowing.getSnapshot(), 'pellet')
+
+    expect(flowFlakeX).toBeLessThan(calmFlakeX - 0.35)
+    expect(calmFlakeX - flowFlakeX).toBeGreaterThan(calmPelletX - flowPelletX)
+
+    // Extreme/NaN current callbacks stay finite and bounded inside tank water.
+    for (const m of clampedExtreme.getSnapshot().morsels) {
+      expect(Number.isFinite(m.position.x)).toBe(true)
+      expect(Number.isFinite(m.position.y)).toBe(true)
+      expect(Number.isFinite(m.position.z)).toBe(true)
+      expect(m.position.x).toBeGreaterThanOrEqual(bounds.min.x)
+      expect(m.position.x).toBeLessThanOrEqual(bounds.max.x)
+    }
+
+    // Pause freeze (dt = 0) stops advection completely.
+    const beforePause = flowing.getSnapshot()
+    flowing.step(0, [], bounds, {
+      sandHeightAt: () => sandY,
+      waterCurrentAt: () => ({ x: -0.22 }),
+    })
+    expect(flowing.getSnapshot().morsels).toEqual(beforePause.morsels)
+  })
 })
