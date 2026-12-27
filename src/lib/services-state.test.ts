@@ -42,6 +42,25 @@ describe('concurrent service edits', () => {
     expect(() => updateServiceById([], 'removed-service', patch)).toThrow(/removed in another browser/)
     expect(patch).toEqual({ name: 'My unfinished edit' })
   })
+
+  it('sets, updates, and clears optional service category cleanly', () => {
+    const base = [{
+      id: 'plex',
+      name: 'Plex',
+      url: 'https://plex.example.test',
+      fishId: 'blue-tang',
+      isExample: false,
+    }]
+    const withCategory = updateServiceById(base, 'plex', { category: ' Media ' })
+    expect(withCategory[0].category).toBe('Media')
+
+    const updatedCategory = updateServiceById(withCategory, 'plex', { category: 'Home' })
+    expect(updatedCategory[0].category).toBe('Home')
+
+    const cleared = updateServiceById(updatedCategory, 'plex', { category: undefined })
+    expect(cleared[0].category).toBeUndefined()
+    expect('category' in cleared[0]).toBe(false)
+  })
 })
 
 describe('initial configuration recovery request', () => {

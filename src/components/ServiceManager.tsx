@@ -3,7 +3,15 @@ import { ZodError } from 'zod'
 import { REEF_FISH, getFishById } from '../lib/fish'
 import { DEFAULT_DEMO_FISH_COUNT } from '../lib/demo-services'
 import { isPredatorSpecies, type EatenServiceRecord } from '../lib/predation-settings'
-import { hasServiceUrl, type ServiceConfig, type ServiceDraft } from '../lib/services'
+import {
+  SUGGESTED_SERVICE_CATEGORIES,
+  getServiceCategories,
+  hasServiceUrl,
+  normalizeServiceCategory,
+  type ServiceConfig,
+  type ServiceDraft,
+} from '../lib/services'
+import { MAX_SERVICE_CATEGORY_LENGTH } from '../lib/validation'
 import { DEFAULT_AUTH_STATUS, type AuthStatus } from '../lib/auth'
 import { DemoStockingControls } from './DemoStockingControls'
 import { CloseIcon } from './Icons'
@@ -79,6 +87,7 @@ function readableError(error: unknown) {
     if (field === 'name') return `${row}Add a service name of 80 characters or fewer.`
     if (field === 'url') return `${row}Enter a complete http:// or https:// address without a username or password.`
     if (field === 'fishId') return `${row}Choose a fish from the catalog.`
+    if (field === 'category') return `${row}Use a category of ${MAX_SERVICE_CATEGORY_LENGTH} characters or fewer.`
     if (field === 'id') return `${row}Add an id to every imported service.`
     return 'Use a list of service objects with a name, web address, fish, and id.'
   }
@@ -178,6 +187,7 @@ export function ServiceManager({
       name: service.name,
       url: unlinked ? '' : service.url,
       fishId: service.fishId,
+      ...(service.category ? { category: service.category } : {}),
       ...(service.requiresAuth ? { requiresAuth: true } : {}),
     })
     setFormError('')
@@ -192,14 +202,24 @@ export function ServiceManager({
     try {
       const chosenFish = getFishById(draft.fishId) ?? REEF_FISH[0]
       const normalizedUrl = draft.url.trim()
+      const editingService = editingId ? services.find((service) => service.id === editingId) : undefined
+      const normalizedCategory = normalizeServiceCategory(draft.category)
+      const categoryPatch = normalizedCategory !== undefined
+        ? { category: normalizedCategory }
+        : editingService?.category
+          ? { category: undefined }
+          : {}
+      const { category: _draftCategory, ...draftWithoutCategory } = draft
       const normalizedDraft: ServiceDraft = displayOnly
         ? {
-            ...draft,
+            ...draftWithoutCategory,
+            ...categoryPatch,
             name: draft.name.trim() || chosenFish.commonName,
             url: '',
           }
         : {
-            ...draft,
+            ...draftWithoutCategory,
+            ...categoryPatch,
             name: draft.name.trim(),
             url: normalizedUrl === 'https://' || normalizedUrl === 'http://' ? '' : normalizedUrl,
           }
@@ -290,6 +310,10 @@ export function ServiceManager({
   const eatenById = new Map(eatenServices.map((record) => [record.serviceId, record]))
   const hasGrouper = services.some((service) => isPredatorSpecies(service.fishId))
   const selectedCount = speciesCounts.get(selectedFish.id) ?? 0
+  const categorySuggestions = getServiceCategories([
+    ...SUGGESTED_SERVICE_CATEGORIES.map((category) => ({ category })),
+    ...services,
+  ])
 
   return (
     <dialog ref={dialogRef} className="service-manager-dialog" aria-labelledby="manager-title" onCancel={(event) => { event.preventDefault(); onClose() }} onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
@@ -343,7 +367,7 @@ export function ServiceManager({
             const eaten = eatenById.get(service.id)
             return <article className={`managed-service${linked ? '' : ' is-unlinked'}${eaten ? ' is-eaten' : ''}`} key={service.id}>
               <span className={`managed-fish managed-${service.fishId}`}><img src={fish?.thumbnail} alt="" /></span>
-              <div className="managed-details"><strong>{service.name}{eaten && <small className="eaten-badge">eaten</small>}{service.requiresAuth && <small className="private-badge">private</small>}{!linked && <small className="no-link-badge">no link</small>}{service.isExample && <small>example</small>}</strong><span>{eaten ? `Swallowed by ${eaten.predatorName} · 410 Gone` : linked ? service.url : 'No link · Display fish'}</span><em>{fish?.commonName}</em></div>
+              <div className="managed-details"><strong>{service.name}{service.category && <small className="category-badge">{service.category}</small>}{eaten && <small className="eaten-badge">eaten</small>}{service.requiresAuth && <small className="private-badge">private</small>}{!linked && <small className="no-link-badge">no link</small>}{service.isExample && <small>example</small>}</strong><span>{eaten ? `Swallowed by ${eaten.predatorName} · 410 Gone` : linked ? service.url : 'No link · Display fish'}</span><em>{fish?.commonName}</em></div>
               <div className="row-actions">{eaten ? <span className="managed-open is-eaten" aria-label={`${service.name} was eaten by ${eaten.predatorName}`}>410 · Eaten</span> : linked ? <a className="managed-open" href={service.url} target="_blank" rel="noreferrer" aria-label={`Open ${service.name} in a new tab`}>Open</a> : <span className="managed-open is-unlinked" aria-label={`${service.name} has no link`}>No link</span>}{canEdit && <><button type="button" onClick={() => beginEdit(service)} disabled={formDisabled} aria-label={`Edit ${service.name}`}>Edit</button><button ref={(element) => { if (element) removeButtonRefs.current.set(service.id, element); else removeButtonRefs.current.delete(service.id) }} type="button" className="remove-action" onClick={() => setConfirmDelete(service.id)} disabled={formDisabled} aria-label={`Remove ${service.name}`}>Remove</button></>}</div>
               {canEdit && confirmDelete === service.id && <div className="delete-confirm"><span>Remove {service.name}?</span><button type="button" onClick={() => { void removeService(service.id) }} disabled={busy !== null}>{busy === 'delete' ? 'Removing…' : 'Remove'}</button><button type="button" onClick={() => { setConfirmDelete(null); scheduleFocus(() => removeButtonRefs.current.get(service.id) ?? null) }} disabled={busy !== null}>Keep</button></div>}
             </article>
@@ -390,6 +414,25 @@ export function ServiceManager({
             </label>
             <label>{displayOnly ? 'Display name (optional)' : 'Service name'}<input ref={nameInput} value={draft.name} onChange={(e) => { setDraft({ ...draft, name: e.target.value }); setFormError('') }} maxLength={80} placeholder={displayOnly ? selectedFish.commonName : 'e.g. Home Assistant'} required={!displayOnly} disabled={formDisabled} /></label>
             {!displayOnly && <label>Web address (optional — leave blank for display fish)<input type="url" value={draft.url} onChange={(e) => { setDraft({ ...draft, url: e.target.value }); setFormError('') }} placeholder="https://example.com or leave blank" disabled={formDisabled} /></label>}
+            <div className="service-form-field">
+              <label htmlFor="service-category-input">Category (optional)</label>
+              <input
+                id="service-category-input"
+                type="text"
+                list="service-category-suggestions"
+                value={draft.category ?? ''}
+                onChange={(e) => { setDraft({ ...draft, category: e.target.value }); setFormError('') }}
+                maxLength={MAX_SERVICE_CATEGORY_LENGTH}
+                placeholder="e.g. Media, Home, Infra"
+                autoComplete="off"
+                disabled={formDisabled}
+              />
+              <datalist id="service-category-suggestions">
+                {categorySuggestions.map((category) => (
+                  <option key={category} value={category} />
+                ))}
+              </datalist>
+            </div>
             <fieldset className="fish-picker" disabled={formDisabled}>
               <legend>Choose a fish</legend>
               <div className="fish-picker-selected" aria-live="polite">

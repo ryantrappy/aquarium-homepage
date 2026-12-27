@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
-import { EXAMPLE_SERVICES, loadSharedConfig, parseImportedServices, saveSharedConfig, type ServiceConfig, type ServiceDraft } from './services'
+import { compactServiceConfig, EXAMPLE_SERVICES, loadSharedConfig, parseImportedServices, saveSharedConfig, type ServiceConfig, type ServiceDraft } from './services'
 import { createServicesState, resetSharedConfigForSnapshot, type ServicesSnapshot, updateServiceById } from './services-state'
 import { serviceConfigSchema, sharedConfigSchema } from './validation'
 
@@ -60,7 +60,7 @@ export function useServices(enabled: boolean) {
     },
     addService(draft: ServiceDraft): Promise<void> {
       ensureLoaded()
-      const service = serviceConfigSchema.parse({ ...draft, id: makeId(), isExample: false })
+      const service = compactServiceConfig(serviceConfigSchema.parse({ ...draft, id: makeId(), isExample: false }))
       return persist([...state.getSnapshot().services, service])
     },
     updateService(id: string, patch: Partial<ServiceDraft>): Promise<void> {

@@ -53,6 +53,8 @@ type AquariumSceneProps = {
   lightingMode?: LightingMode
   pointerReactionsEnabled?: boolean
   followRequest?: FollowServiceRequest
+  highlightedServiceId?: string
+  focusFishRequest?: { serviceId: string; seq: number }
 }
 
 type GlassTapRipple = Readonly<{
@@ -111,6 +113,8 @@ export function AquariumScene({
   lightingMode = DEFAULT_LIGHTING_MODE,
   pointerReactionsEnabled = DEFAULT_POINTER_REACTIONS_ENABLED,
   followRequest,
+  highlightedServiceId,
+  focusFishRequest,
 }: AquariumSceneProps) {
   const sceneRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null), overlayRef = useRef<HTMLDivElement>(null)
@@ -135,6 +139,7 @@ export function AquariumScene({
   const lastFeedSignalRef = useRef(feedSignal)
   const lastFollowRequestNonceRef = useRef(0)
   const pendingInspectFocusRef = useRef(false)
+  const lastFocusSeqRef = useRef(0)
   const lastPointerRef = useRef<{ clientX: number; clientY: number } | undefined>(undefined)
   const glassTapDetectorRef = useRef(createGlassTapGestureDetector())
   const rippleIdRef = useRef(0)
@@ -345,6 +350,29 @@ export function AquariumScene({
       onFeedDroppedRef.current?.()
     }
   }, [feedSignal, paused, status])
+  useEffect(() => {
+    if (!focusFishRequest || focusFishRequest.seq === lastFocusSeqRef.current) return
+    lastFocusSeqRef.current = focusFishRequest.seq
+    const target = services.find(candidate => candidate.id === focusFishRequest.serviceId)
+    if (!target || eatenServices.some(record => record.serviceId === target.id)) return
+    if (status === 'ready') {
+      controller.current?.activate(target.id)
+      const focused = controller.current?.focusServiceFish?.(target.id)
+      setFocusedServiceId(target.id)
+      if (focused !== undefined) setZoomed(focused)
+      else setZoomed(true)
+    }
+    const anchor = Array.from(overlayRef.current?.querySelectorAll<HTMLAnchorElement>('a[data-service-id]') ?? [])
+      .find(candidate => candidate.dataset.serviceId === target.id)
+    if (anchor) {
+      anchor.classList.add('is-acknowledged')
+      const timer = setTimeout(() => { anchor.classList.remove('is-acknowledged'); acknowledgments.current.delete(timer) }, 1000)
+      acknowledgments.current.add(timer)
+      if (anchor.tabIndex >= 0 && anchor.getAttribute('aria-hidden') !== 'true') {
+        window.requestAnimationFrame(() => anchor.focus({ preventScroll: true }))
+      }
+    }
+  }, [focusFishRequest, services, status, eatenServices])
   useEffect(() => {
     const currentIds = new Set(eatenServices.map(record => record.serviceId))
     if (followingServiceId && currentIds.has(followingServiceId)) {
@@ -700,7 +728,8 @@ export function AquariumScene({
           const species = getFishById(service.fishId)
           if (!species) return null
           const linked = hasServiceUrl(service)
-          return <a key={service.id} data-service-id={service.id}
+          const spotlight = Boolean(highlightedServiceId && highlightedServiceId === service.id && !eatenById.has(service.id))
+          return <a key={service.id} data-service-id={service.id} data-spotlight={spotlight ? 'true' : undefined}
             role={linked ? undefined : 'button'}
             onKeyDown={event => {
               if (event.key !== 'Enter' && event.key !== ' ') return

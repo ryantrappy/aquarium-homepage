@@ -96,6 +96,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .dialog-manage-button { min-height: 44px; padding: 0 12px; border: 1px solid rgba(239,172,133,.42); border-radius: 7px; color: #f2b18b; background: rgba(44,36,33,.25); cursor: pointer; font-size: 11px; }
 .dialog-manage-button:hover { border-color: var(--coral); background: rgba(78,51,41,.36); }
 .service-dock { width: 100%; margin: 0; padding: 15px 24px 21px; }
+.service-dock-search { display: grid; gap: 10px; }
 .search-field { position: relative; display: flex; align-items: center; min-width: 0; height: 44px; border: 1px solid rgba(199,231,208,.19); border-radius: 8px; background: rgba(9, 41, 46, .68); color: #a6cbc1; }
 .search-field:focus-within { border-color: rgba(199,231,208,.55); }
 .search-icon { flex: 0 0 auto; width: 16px; height: 16px; margin-left: 13px; }
@@ -104,6 +105,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .search-field input:focus-visible { outline: 0; }
 .search-field:focus-within { outline: 2px solid var(--seafoam); outline-offset: 2px; }
 .clear-search { width: 44px; height: 44px; display: grid; place-items: center; flex: 0 0 auto; margin-right: 2px; padding: 0; border: 0; color: #c4dfd4; background: transparent; cursor: pointer; font-size: 18px; line-height: 1; }
+.service-category-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.category-pill { min-height: 34px; padding: 0 11px; border: 1px solid rgba(199, 231, 208, .22); border-radius: 999px; color: #cde6dc; background: rgba(12, 47, 53, .62); cursor: pointer; font-size: 11px; font-weight: 550; line-height: 1; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+.category-pill:hover { border-color: rgba(199, 231, 208, .48); background: rgba(25, 76, 80, .74); color: #f3fbf6; }
+.category-pill.is-active,
+.category-pill[aria-pressed="true"] { border-color: var(--seafoam); color: #072226; background: var(--seafoam); font-weight: 700; }
+.category-badge { color: #b7ebd9 !important; border: 1px solid rgba(151, 218, 198, .35) !important; background: rgba(18, 72, 74, .55); border-radius: 4px; padding: 1px 6px; font-weight: 600; }
 .service-list { display: grid; grid-template-columns: 1fr; padding: 7px 0 0; margin: 0; list-style: none; }
 .service-list li { min-width: 0; }
 .service-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid rgba(199, 231, 208, .1); }
@@ -128,17 +135,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   color: #f4fcf7;
 }
 .service-follow-button:active { scale: 0.97; }
-.service-link { min-height: 68px; display: flex; align-items: center; gap: 14px; padding: 9px 8px 9px 3px; border-bottom: 1px solid rgba(199, 231, 208, .1); color: inherit; text-decoration: none; transition: background .16s ease; }
-.service-link:hover { background: rgba(101, 174, 154, .08); }
+.service-link { width: 100%; min-height: 68px; display: flex; align-items: center; gap: 14px; padding: 9px 10px 9px 6px; border: 0; border-bottom: 1px solid rgba(199, 231, 208, .1); border-radius: 6px; color: inherit; background: transparent; text-align: left; text-decoration: none; cursor: pointer; transition: background .16s ease, box-shadow .16s ease; }
+.service-link:hover { background: rgba(101, 174, 154, .09); }
+.service-link.is-active,
+.service-link[aria-selected="true"] { background: rgba(101, 174, 154, .17); box-shadow: inset 3px 0 0 var(--seafoam); }
 .dock-fish { width: 52px; height: 44px; flex: 0 0 auto; display: grid; place-items: center; }
 .dock-fish img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0,0,0,.18)); }
 .service-text { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
-.service-name { display: flex; align-items: center; gap: 8px; color: #e7f4eb; font-size: 13px; font-weight: 600; line-height: 1.2; }
+.service-name { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: #e7f4eb; font-size: 13px; font-weight: 600; line-height: 1.2; }
 .service-name small { padding: 2px 5px; border: 1px solid rgba(242,166,126,.22); border-radius: 4px; }
 .service-species { color: #8eafaa; font-size: 11px; line-height: 1.2; }
 .service-open { align-self: center; padding-right: 5px; color: #6b9d95; font-size: 16px; transition: color .15s ease, transform .15s ease; }
-.service-link:hover .service-open { color: var(--coral); transform: translate(2px, -2px); }
-.empty-search { margin: 25px 3px 30px; color: #a9c7c0; font-size: 13px; }
+.service-link:not(.is-unlinked):not(.is-eaten):hover .service-open,
+.service-link:not(.is-unlinked):not(.is-eaten).is-active .service-open,
+.service-link:not(.is-unlinked):not(.is-eaten)[aria-selected="true"] .service-open { color: var(--coral); transform: translate(2px, -2px); }
+.empty-search-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 3px 26px; }
+.empty-search { margin: 0; color: #a9c7c0; font-size: 13px; }
+.empty-search-reset { min-height: 36px; padding: 0 12px; border: 1px solid rgba(199, 231, 208, .3); border-radius: 999px; color: var(--seafoam); background: rgba(16, 56, 62, .62); cursor: pointer; font-size: 11px; font-weight: 600; }
+.empty-search-reset:hover { border-color: var(--seafoam); background: rgba(28, 82, 86, .75); }
 .dock-footnote { margin: 17px 2px 0; color: #759d99; font-size: 11px; }
 .dock-footnote span { color: #b3d4c4; }
 
@@ -184,7 +198,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .managed-fish { width: 50px; height: 42px; flex: 0 0 auto; display: grid; place-items: center; }
 .managed-fish img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .managed-details { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
-.managed-details strong { display: flex; align-items: center; gap: 7px; color: #e8f4ec; font-size: 12px; font-weight: 600; }
+.managed-details strong { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: #e8f4ec; font-size: 12px; font-weight: 600; }
 .managed-details span, .managed-details em { overflow: hidden; color: #8eafaa; font-size: 10px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
 .managed-details em { color: #a6c8b6; }
 .managed-details small { font-size: 9px; }
@@ -204,6 +218,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .service-form label.display-only-toggle { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 9px; min-height: 36px; color: #e8f4ec; font-size: 12px; cursor: pointer; }
 .service-form .display-only-toggle input[type="checkbox"] { width: 18px; height: 18px; flex: 0 0 auto; padding: 0; accent-color: var(--seafoam); }
 .service-form label:not(.display-only-toggle) { grid-column: span 1; }
+.service-form-field { grid-column: span 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.service-form-field label { display: block; color: #a7c6bc; font-size: 10px; }
 .fish-picker { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 0; border: 0; }
 .fish-picker legend { margin-bottom: 7px; color: #a7c6bc; font-size: 10px; }
 .fish-picker-selected { min-height: 62px; display: flex; align-items: center; gap: 12px; margin-bottom: 9px; padding: 7px 10px; border: 1px solid rgba(151,206,177,.3); border-radius: 7px; background: rgba(42,91,76,.2); }
@@ -493,7 +509,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
  * or click acknowledgement unless the user opts into persistent unlinked
  * labels in Settings (.show-unlinked-labels). De-conflicted captions (AQ-89)
  * remain hidden even on hover/focus. */
-.aquarium-three.is-rendered:not(.show-unlinked-labels) .aquarium-fish-link.is-unlinked:not(:hover):not(:focus-visible):not(:focus-within):not(.is-acknowledged) .fish-name {
+.aquarium-three.is-rendered:not(.show-unlinked-labels) .aquarium-fish-link.is-unlinked:not(:hover):not(:focus-visible):not(:focus-within):not(.is-acknowledged):not([data-spotlight="true"]) .fish-name {
   opacity: 0;
   pointer-events: none;
 }
@@ -516,12 +532,26 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-color: rgba(158, 196, 188, .32) !important;
 }
 .service-link.is-unlinked {
-  cursor: default;
+  cursor: pointer;
 }
 .service-link.is-unlinked:hover {
-  background: rgba(101, 174, 154, .04);
+  background: rgba(101, 174, 154, .09);
 }
-.service-open.is-unlinked,
+.service-link.is-unlinked.is-active,
+.service-link.is-unlinked[aria-selected="true"] {
+  background: rgba(101, 174, 154, .17);
+}
+.service-open.is-unlinked {
+  color: #8cb7b0;
+  font-size: 11px;
+  font-weight: 600;
+}
+.service-link.is-unlinked:hover .service-open.is-unlinked,
+.service-link.is-unlinked.is-active .service-open.is-unlinked,
+.service-link.is-unlinked[aria-selected="true"] .service-open.is-unlinked {
+  color: var(--seafoam);
+  transform: none;
+}
 .managed-open.is-unlinked {
   color: #749892;
   cursor: default;
@@ -850,6 +880,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .aquarium-three.is-rendered .aquarium-fish-link:focus-within .fish-name,
 .aquarium-three.is-rendered .aquarium-fish-link.is-acknowledged .fish-name { opacity: 1; }
 
+/* AQ-179 live fish spotlight from Services quick-launcher highlight.
+ * Scoped strictly to visible, non-occluded, non-deconflicted fish so hidden
+ * labels keep inline visibility: hidden and de-conflicted captions stay clear. */
+.aquarium-three.is-rendered .aquarium-fish-link[data-spotlight="true"]:not([data-occluded="true"]):not([aria-hidden="true"]):not(.fish-label-deconflicted) .fish-name,
+.aquarium-three.is-fallback .aquarium-fish-link[data-spotlight="true"]:not([data-occluded="true"]):not([aria-hidden="true"]) .fish-name {
+  opacity: 1;
+  color: #ffffff;
+  border-color: rgba(199, 247, 232, .95);
+  background: rgba(10, 58, 66, .94);
+  box-shadow: 0 0 0 2px rgba(199, 231, 208, .55), 0 0 22px 4px rgba(126, 236, 214, .65);
+}
+.aquarium-three.is-rendered .aquarium-fish-link[data-spotlight="true"]:not([data-occluded="true"]):not([aria-hidden="true"]) {
+  outline: 2px solid rgba(199, 247, 232, .85);
+  outline-offset: 2px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px rgba(199, 231, 208, .28), 0 0 20px 5px rgba(120, 224, 212, .52);
+}
+
 /* Hover glow (pointer devices only) and an equal-or-stronger keyboard glow.
  * The more specific selectors below override the global a:focus-visible
  * outline for fish links. */
@@ -1116,7 +1164,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .eaten-badge { margin-left: 6px; padding: 1px 6px; border: 1px solid rgba(244, 128, 108, .55); border-radius: 999px; background: rgba(124, 34, 26, .52); color: #ffd9d2; font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; vertical-align: middle; }
 .service-link.is-eaten { width: 100%; text-align: left; cursor: pointer; border-color: rgba(244, 128, 108, .42); background: rgba(66, 24, 26, .46); }
-.service-link.is-eaten:hover, .service-link.is-eaten:focus-visible { border-color: rgba(255, 162, 145, .78); background: rgba(88, 30, 32, .62); }
+.service-link.is-eaten:hover,
+.service-link.is-eaten:focus-visible,
+.service-link.is-eaten.is-active,
+.service-link.is-eaten[aria-selected="true"] { border-color: rgba(255, 162, 145, .78); background: rgba(88, 30, 32, .62); box-shadow: inset 3px 0 0 #ff9b89; }
 .service-link.is-eaten .dock-fish img { filter: grayscale(.65) opacity(.58); }
 .service-open.is-eaten, .managed-open.is-eaten { color: #ffc5ba; background: rgba(124, 34, 26, .5); border: 1px solid rgba(244, 128, 108, .5); border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .managed-service.is-eaten { border-color: rgba(244, 128, 108, .36); background: rgba(60, 22, 24, .4); }
@@ -1484,9 +1535,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .dialog-manage-button { min-height: 36px; padding: 0 10px; font-size: 11px; }
   .icon-button { width: 36px; height: 36px; }
   .service-dock { padding: 10px 18px 14px; }
+  .service-dock-search { gap: 7px; }
   .search-field { height: 38px; }
   .clear-search { width: 38px; height: 38px; }
-  .service-link { min-height: 52px; gap: 11px; padding: 6px 6px 6px 2px; }
+  .service-category-filters { gap: 5px; }
+  .category-pill { min-height: 30px; padding: 0 9px; font-size: 10.5px; }
+  .service-link { min-height: 52px; gap: 11px; padding: 6px 8px 6px 5px; }
   .service-follow-button { min-height: 32px; min-width: 52px; padding: 0 9px; font-size: 10.5px; }
   .dock-fish { width: 42px; height: 36px; }
   .dock-footnote { margin-top: 10px; font-size: 10px; }

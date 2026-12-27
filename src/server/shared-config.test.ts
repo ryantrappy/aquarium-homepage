@@ -119,4 +119,30 @@ describe('shared config file store', () => {
     await expect(store.write({ version: 2, mode: 'freshwater', services: [] }, current.revision)).rejects.toThrow(/invalid/)
     expect(await readdir(directory)).toEqual([])
   })
+
+  it('persists and reloads optional service categories alongside uncategorized services', async () => {
+    const { filePath, store } = await temporaryStore()
+    const initial = await store.read()
+    const services = [
+      {
+        id: 'plex',
+        name: 'Plex',
+        url: 'https://plex.example.test',
+        fishId: 'blue-tang',
+        category: 'Media',
+        isExample: false,
+      },
+      {
+        id: 'notes',
+        name: 'Notes',
+        url: 'https://notes.example.test',
+        fishId: 'yellow-tang',
+        isExample: false,
+      },
+    ]
+    const saved = await store.write({ ...initial.config, services }, initial.revision)
+    expect(saved.config.services).toEqual(services)
+    expect((await store.read()).config.services).toEqual(services)
+    expect(JSON.parse(await readFile(filePath, 'utf8')).services).toEqual(services)
+  })
 })

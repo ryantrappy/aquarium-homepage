@@ -5,8 +5,47 @@ export type ServiceConfig = ReturnType<typeof serviceConfigSchema.parse>
 export type ServiceDraft = ReturnType<typeof serviceDraftSchema.parse>
 export type { SharedConfig }
 
+export const SUGGESTED_SERVICE_CATEGORIES = ['Media', 'Home', 'Infra', 'Tools'] as const
+
 export function hasServiceUrl(service: Pick<ServiceConfig, 'url'>): boolean {
   return service.url.trim().length > 0
+}
+
+export function normalizeServiceCategory(value?: string): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : undefined
+}
+
+export function compactServiceConfig(service: ServiceConfig): ServiceConfig {
+  if (service.category !== undefined) return service
+  if (!Object.prototype.hasOwnProperty.call(service, 'category')) return service
+  const { category: _unused, ...rest } = service
+  return rest
+}
+
+export function getServiceCategories(services: readonly Pick<ServiceConfig, 'category'>[]): string[] {
+  const seen = new Set<string>()
+  const categories: string[] = []
+  for (const service of services) {
+    const normalized = normalizeServiceCategory(service.category)
+    if (!normalized) continue
+    const key = normalized.toLocaleLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    categories.push(normalized)
+  }
+  return categories
+}
+
+export function matchesServiceCategory(
+  service: Pick<ServiceConfig, 'category'>,
+  selectedCategory: string | null,
+): boolean {
+  if (!selectedCategory) return true
+  const normalized = normalizeServiceCategory(service.category)
+  if (!normalized) return false
+  return normalized.toLocaleLowerCase() === selectedCategory.toLocaleLowerCase()
 }
 
 // Public showcase examples. Inclusion does not indicate reachability or health.
@@ -136,6 +175,6 @@ export async function resetSharedConfig(revision?: string, repairInvalid = false
 
 export function parseImportedServices(json: string): ServiceConfig[] {
   const value: unknown = JSON.parse(json)
-  if (Array.isArray(value)) return serviceListSchema.parse(value)
-  return sharedConfigSchema.parse(value).services
+  if (Array.isArray(value)) return serviceListSchema.parse(value).map(compactServiceConfig)
+  return sharedConfigSchema.parse(value).services.map(compactServiceConfig)
 }
