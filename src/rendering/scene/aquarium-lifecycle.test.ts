@@ -13,6 +13,7 @@ import { fishRenderLength } from './fish-scale'
 import { refreshFishLink } from './fish-inhabitants'
 import { createAquarium, type AquariumController, type SceneStatus } from './aquarium'
 import { NETWORK_PUMP_AUTO, NETWORK_PUMP_HIDDEN, networkPumpDisplay, type NetworkPumpReading } from '../../lib/network-pump'
+import { WALL_HEATER_OBSTACLE_ID, wallHeaterDisplay } from './wall-heater'
 import type { ReefWebGPU } from './webgpu'
 import { DEFAULT_CAMERA_DISTANCE_M, FOCAL_TARGET_BOUNDS, MIN_CAMERA_POSITION_Z_M, OVERVIEW_CAMERA_FOV_DEGREES, zoomStateForFocalArea } from './camera-zoom'
 import { ENVIRONMENT_MAP_INTENSITY } from './environment-map'
@@ -2658,5 +2659,175 @@ describe('camera zoom (AQ-62)', () => {
     } finally {
       ctxSpy.mockRestore()
     }
+  })
+})
+
+describe('WebGPU 3D wall heater lifecycle, navigation clearance, and inspection (AQ-176)', () => {
+  function mockWebGPU() {
+    const renderer = Object.assign(new THREE.WebGLRenderer({}), { getMaxAnisotropy: () => 4 })
+    let capturedScene: THREE.Scene | undefined
+    const gpu = {
+      renderer,
+      dispose: vi.fn(),
+      setFishShadows: vi.fn(),
+      prepareFish: vi.fn(),
+      bindPectorals: vi.fn(),
+      getBufferSizes: vi.fn(),
+      render: vi.fn((scene: THREE.Scene, camera: THREE.Camera) => {
+        capturedScene = scene
+        renderer.render(scene, camera)
+      }),
+      particles: vi.fn(() => new THREE.Group()),
+      capture: vi.fn(),
+      prepare: vi.fn(),
+      environment: vi.fn(() => undefined),
+    } as unknown as ReefWebGPU
+    return { gpu, getScene: () => capturedScene }
+  }
+
+  it('ignores setWallHeater on WebGL fallback and mounts/updates/clears the 3D heater on WebGPU', async () => {
+    const canvasCtx = {
+      canvas: { width: 512, height: 268 },
+      fillRect: vi.fn(),
+      fillText: vi.fn(),
+      fillStyle: '',
+      font: '',
+      textAlign: 'center',
+      textBaseline: 'middle',
+      shadowColor: '',
+      shadowBlur: 0,
+    } as unknown as CanvasRenderingContext2D
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(canvasCtx)
+
+    // WebGL path: setWallHeater is a no-op and never inserts a WallHeater mesh.
+    await start([service('clown')])
+    const frontDisplay = wallHeaterDisplay({
+      placement: 'front',
+      sensorId: 'coretemp.0:package-id-0',
+      reading: {
+        status: 'fresh',
+        sensorId: 'coretemp.0:package-id-0',
+        chip: 'coretemp',
+        label: 'Package id 0',
+        value: 47.5,
+        unit: '°C',
+        observedAt: '2026-12-26T18:00:00.000Z',
+        ageMs: 100,
+      },
+    })!
+    controller.setWallHeater?.(frontDisplay)
+    expect(state.renderer!.scene!.getObjectByName('WallHeater')).toBeUndefined()
+    controller.dispose()
+
+    // WebGPU path: mounts WallHeater, registers collision obstacle, wraps mesh navigation, and brightens on hover/tap.
+    const webgpu = mockWebGPU()
+    const services = [service('clown')]
+    anchors(services)
+    state.meshNavigationResult = readyMeshNavigation(['reef-fresh-arch'])
+    status = vi.fn()
+    controller = createAquarium(
+      host.querySelector('canvas')!,
+      overlay,
+      services,
+      false,
+      status,
+      () => null,
+      undefined,
+      undefined,
+      true,
+      webgpu.gpu,
+    )
+    await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith('ready'))
+    await new Promise(resolve => setTimeout(resolve, 0))
+
+    controller.setWallHeater?.(frontDisplay)
+    const scene = webgpu.getScene()!
+    const heaterGroup = scene.getObjectByName('WallHeater') as THREE.Group
+    expect(heaterGroup).toBeDefined()
+    expect(heaterGroup.visible).toBe(true)
+
+    // Side-glass switch updates orientation and exposes heater obstacle to fish navigation.
+    const sideDisplay = wallHeaterDisplay({
+      placement: 'side',
+      sensorId: 'coretemp.0:package-id-0',
+      reading: {
+        status: 'fresh',
+        sensorId: 'coretemp.0:package-id-0',
+        chip: 'coretemp',
+        label: 'Package id 0',
+        value: 66.2,
+        unit: '°C',
+        observedAt: '2026-12-26T18:00:00.000Z',
+        ageMs: 100,
+      },
+    })!
+    controller.setWallHeater?.(sideDisplay)
+    expect(heaterGroup.rotation.y).toBeGreaterThan(0.5)
+
+    // Verify stepSwimmingSchool receives habitat with wall-heater obstacle and wrapped mesh query.
+    advance()
+    const lastHabitat = vi.mocked(stepSwimmingSchool).mock.calls.at(-1)?.[1]
+    expect(lastHabitat?.obstacles.some(obs => obs.id === WALL_HEATER_OBSTACLE_ID)).toBe(true)
+    const heaterObstacle = lastHabitat!.obstacles.find(obs => obs.id === WALL_HEATER_OBSTACLE_ID)!
+    const center = {
+      x: (heaterObstacle.bounds.min.x + heaterObstacle.bounds.max.x) / 2,
+      y: (heaterObstacle.bounds.min.y + heaterObstacle.bounds.max.y) / 2,
+      z: (heaterObstacle.bounds.min.z + heaterObstacle.bounds.max.z) / 2,
+    }
+    expect(
+      lastHabitat!.meshNavigation!.queryCapsule!(center, center, 0.04, { maxNodeVisits: 100, maxTriangleTests: 100 }).status,
+    ).toBe('blocked')
+
+    // Verify hover brightening works on the 3D heater without intercepting fish link clicks.
+    const canvas = host.querySelector('canvas')!
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, width: 1440, height: 900, right: 1440, bottom: 900, x: 0, y: 0, toJSON() { return {} },
+    })
+    const cam = new THREE.PerspectiveCamera(OVERVIEW_CAMERA_FOV_DEGREES, 1440 / 900, 0.1, 60)
+    const zoom = controller.getCameraZoom()
+    cam.position.set(zoom.targetX, zoom.targetY, zoom.targetZ + zoom.distance)
+    cam.lookAt(zoom.targetX, zoom.targetY, zoom.targetZ)
+    cam.updateMatrixWorld(true)
+    const projected = new THREE.Vector3(center.x, center.y, center.z).project(cam)
+    const clientX = (projected.x * 0.5 + 0.5) * 1440
+    const clientY = (1 - (projected.y * 0.5 + 0.5)) * 900
+    const screen = heaterGroup.getObjectByName('HeaterDisplay') as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
+    const baseBrightness = screen.material.color.r
+    host.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX, clientY, bubbles: true }))
+    expect(screen.material.color.r).toBeGreaterThan(baseBrightness)
+    host.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse', bubbles: true }))
+    expect(screen.material.color.r).toBe(baseBrightness)
+
+    // Clicking a fish anchor never triggers heater interception.
+    const anchorEl = overlay.querySelector<HTMLAnchorElement>('a')!
+    const anchorClick = new MouseEvent('click', { clientX, clientY, bubbles: true, cancelable: true })
+    anchorEl.dispatchEvent(anchorClick)
+    expect(anchorClick.defaultPrevented).toBe(false)
+    expect(screen.material.color.r).toBe(baseBrightness)
+
+    // Tapping the 3D heater directly brightens it and suppresses upper-water feeding gesture.
+    const heaterTap = new MouseEvent('click', { clientX, clientY, bubbles: true, cancelable: true })
+    host.dispatchEvent(heaterTap)
+    expect(heaterTap.defaultPrevented).toBe(true)
+    expect(screen.material.color.r).toBeGreaterThan(baseBrightness)
+
+    // Zooming clears heater inspection and dragging to pan from the heater never gets intercepted.
+    controller.zoomToFocalArea('left-reef')
+    expect(screen.material.color.r).toBe(baseBrightness)
+    const beforePan = controller.getCameraZoom()
+    host.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, clientX, clientY, bubbles: true }))
+    host.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, clientX: clientX + 90, clientY, bubbles: true }))
+    host.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, clientX: clientX + 90, clientY, bubbles: true }))
+    expect(screen.material.color.r).toBe(baseBrightness)
+    for (let i = 0; i < 6; i++) state.renderer!.loop?.(500 + i * 100)
+    expect(controller.getCameraZoom().targetX).not.toBeCloseTo(beforePan.targetX, 2)
+
+    // Hiding removes the heater obstacle and unblocks mesh navigation through that space.
+    controller.setWallHeater?.(undefined)
+    expect(heaterGroup.visible).toBe(false)
+    expect(lastHabitat!.obstacles.some(obs => obs.id === WALL_HEATER_OBSTACLE_ID)).toBe(false)
+    expect(
+      lastHabitat!.meshNavigation!.queryCapsule!(center, center, 0.04, { maxNodeVisits: 100, maxTriangleTests: 100 }).status,
+    ).toBe('clear')
   })
 })

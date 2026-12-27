@@ -6,8 +6,8 @@ import { AquariumScene } from './AquariumScene'
 import type { DiskReservoirState } from './DiskReservoir'
 import type { SceneStatus } from '../rendering/scene/aquarium'
 
-const { init, start, stop, release, setDiskReservoir } = vi.hoisted(() => ({
-  init: vi.fn(), start: vi.fn(), stop: vi.fn(), release: vi.fn(), setDiskReservoir: vi.fn(),
+const { init, start, stop, release, setDiskReservoir, setWallHeater } = vi.hoisted(() => ({
+  init: vi.fn(), start: vi.fn(), stop: vi.fn(), release: vi.fn(), setDiskReservoir: vi.fn(), setWallHeater: vi.fn(),
 }))
 vi.mock('../rendering/scene/webgpu', () => ({ createReefWebGPU: init }))
 vi.mock('../rendering/scene/aquarium', () => ({ createAquarium: start }))
@@ -25,7 +25,7 @@ beforeEach(() => {
   init.mockResolvedValue(device)
   start.mockImplementation((_canvas, _overlay, _services, _paused, status: (s: SceneStatus) => void) => {
     status('ready')
-    return { update: vi.fn(), dispose: stop, setDiskReservoir }
+    return { update: vi.fn(), dispose: stop, setDiskReservoir, setWallHeater }
   })
   host = document.createElement('div')
   document.body.append(host)
@@ -118,12 +118,12 @@ it('renders the 3D WebGPU reservoir with sr-only DOM text and restores the 2D fa
   }))
   expect(host.querySelector('.disk-reservoir')).toBeNull()
   expect(host.querySelector('.reservoir-chamber')).toBeNull()
-  expect(host.querySelector('section.sr-only')?.textContent).toContain('75% free')
+  expect(host.querySelector('section.sr-only[aria-label="Disk capacity top-off reservoir"]')?.textContent).toContain('75% free')
 
   // Switching to Hidden or ending private access clears the 3D reservoir cleanly.
   await act(async () => root.render(<AquariumScene services={services} paused diskReservoir={{ ...reservoir, scope: ':hidden' }} />))
   expect(setDiskReservoir).toHaveBeenLastCalledWith(undefined)
-  expect(host.querySelector('section.sr-only')).toBeNull()
+  expect(host.querySelector('section.sr-only[aria-label="Disk capacity top-off reservoir"]')).toBeNull()
 
   await act(async () => root.render(<AquariumScene services={services} paused diskReservoir={reservoir} />))
   await act(async () => root.render(<AquariumScene services={services} paused diskReservoir={undefined} />))
@@ -138,4 +138,94 @@ it('renders the 3D WebGPU reservoir with sr-only DOM text and restores the 2D fa
   expect(setDiskReservoir).toHaveBeenCalledTimes(callsBeforeFallback)
   expect(host.querySelector('.disk-reservoir')).not.toBeNull()
   expect(host.querySelector('.reservoir-chamber')).not.toBeNull()
+})
+
+it('renders the 3D heater in WebGPU with sr-only status and restores the 2D thermometer on WebGL fallback (AQ-176)', async () => {
+  const reading = {
+    status: 'fresh' as const,
+    sensorId: 'coretemp.0:package-id-0',
+    chip: 'coretemp' as const,
+    label: 'Package id 0',
+    value: 47.5,
+    unit: '°C' as const,
+    observedAt: '2026-12-26T18:00:00.000Z',
+    ageMs: 120,
+  }
+  await act(async () => {
+    root.render(
+      <AquariumScene
+        services={services}
+        paused={false}
+        thermometerPlacement="front"
+        thermometerSensorId="coretemp.0:package-id-0"
+        thermometerReading={reading}
+      />,
+    )
+  })
+  await vi.waitFor(() => expect(setWallHeater).toHaveBeenCalled())
+  expect(setWallHeater).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      placement: 'front',
+      thermalState: 'cool',
+      digits: '47.5°C',
+      sensorLabel: 'PACKAGE ID 0',
+    }),
+  )
+  // Flat 2D DOM/SVG thermometer is hidden on WebGPU while accessible screen-reader live text stays present.
+  expect(host.querySelector('.aquarium-thermometer')).toBeNull()
+  expect(host.querySelector('.thermometer-lcd-svg')).toBeNull()
+  const srThermometer = host.querySelector<HTMLElement>('section.sr-only[aria-label="Aquarium CPU thermometer"]')
+  expect(srThermometer).not.toBeNull()
+  expect(srThermometer?.dataset.inScene).toBe('true')
+  expect(srThermometer?.textContent).toContain('47.5°C')
+
+  // Switching to side glass updates the 3D heater placement.
+  await act(async () => {
+    root.render(
+      <AquariumScene
+        services={services}
+        paused={false}
+        thermometerPlacement="side"
+        thermometerSensorId="coretemp.0:package-id-0"
+        thermometerReading={reading}
+      />,
+    )
+  })
+  expect(setWallHeater).toHaveBeenLastCalledWith(expect.objectContaining({ placement: 'side' }))
+
+  // Hiding (or unauthenticated private-only gating passing placement='hidden') clears 3D heater and sr-only status.
+  await act(async () => {
+    root.render(
+      <AquariumScene
+        services={services}
+        paused={false}
+        thermometerPlacement="hidden"
+        thermometerSensorId="coretemp.0:package-id-0"
+        thermometerReading={undefined}
+      />,
+    )
+  })
+  expect(setWallHeater).toHaveBeenLastCalledWith(undefined)
+  expect(host.querySelector('[aria-label="Aquarium CPU thermometer"]')).toBeNull()
+
+  // Re-enable and lose WebGPU device -> falls back to unchanged 2D WebGL thermometer overlay.
+  await act(async () => {
+    root.render(
+      <AquariumScene
+        services={services}
+        paused={false}
+        thermometerPlacement="front"
+        thermometerSensorId="coretemp.0:package-id-0"
+        thermometerReading={reading}
+      />,
+    )
+  })
+  const lost = init.mock.calls[0][1]
+  await act(async () => lost())
+  await vi.waitFor(() => expect(canvas().dataset.renderer).toBe('webgl'))
+  const fallback2d = host.querySelector<HTMLElement>('.aquarium-thermometer')
+  expect(fallback2d).not.toBeNull()
+  expect(fallback2d?.dataset.placement).toBe('front')
+  expect(fallback2d?.querySelector('.thermometer-lcd-svg')).not.toBeNull()
+  expect(fallback2d?.querySelector('.thermometer-metal-block')).not.toBeNull()
 })

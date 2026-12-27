@@ -22,6 +22,7 @@ import { DiskReservoir, type DiskReservoirState } from './DiskReservoir'
 import { diskReservoirDisplay } from '../lib/disk-reservoir'
 import { AquariumThermometer } from './AquariumThermometer'
 import { DEFAULT_LIGHTING_MODE, type LightingMode } from '../lib/lighting-settings'
+import { wallHeaterDisplay } from '../rendering/scene/wall-heater'
 import {
   DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
   DEFAULT_THERMOMETER_PLACEMENT,
@@ -297,6 +298,23 @@ export function AquariumScene({
   useEffect(() => {
     if (renderer === 'webgpu' && status === 'ready') controller.current?.setNetworkPump?.(networkPump && networkPumpDisplay(networkPump, paused))
   }, [renderer, status, networkPump, paused])
+  const heaterReady = renderer === 'webgpu' && status === 'ready'
+  const preferWebGPU = !useFallback
+    && typeof navigator !== 'undefined'
+    && Boolean(navigator.gpu)
+    && (typeof window === 'undefined' || new URLSearchParams(window.location.search).get('renderer') !== 'webgl')
+  const heaterInScene = heaterReady || (status === 'loading' && renderer === undefined && preferWebGPU)
+  useEffect(() => {
+    if (heaterReady) {
+      controller.current?.setWallHeater?.(
+        wallHeaterDisplay({
+          placement: thermometerPlacement,
+          sensorId: thermometerSensorId,
+          reading: thermometerReading,
+        }),
+      )
+    }
+  }, [heaterReady, thermometerPlacement, thermometerSensorId, thermometerReading])
   useEffect(() => {
     if (renderer === 'webgpu' && status === 'ready') controller.current?.setDiskReservoir?.(diskReservoir && diskReservoirDisplay(diskReservoir))
   }, [renderer, status, diskReservoir])
@@ -794,6 +812,7 @@ export function AquariumScene({
           sensorId={thermometerSensorId}
           reading={thermometerReading}
           zenHidden={zenMode}
+          inScene={heaterInScene}
         />
       )}
       {status === 'ready' && focusedService && focusedSpecies && (

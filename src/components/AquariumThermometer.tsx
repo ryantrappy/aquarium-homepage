@@ -47,6 +47,7 @@ export type AquariumThermometerProps = {
   reading?: CpuTemperatureReading
   pollWhenUncontrolled?: boolean
   zenHidden?: boolean
+  inScene?: boolean
 }
 
 function SevenSegmentDigit({
@@ -76,6 +77,7 @@ export function AquariumThermometer({
   reading: controlledReading,
   pollWhenUncontrolled = false,
   zenHidden = false,
+  inScene = false,
 }: AquariumThermometerProps) {
   const [polledReading, setPolledReading] = useState<CpuTemperatureReading | undefined>(undefined)
 
@@ -95,6 +97,20 @@ export function AquariumThermometer({
 
   const effectiveReading = controlledReading ?? polledReading
   const lcd = formatThermometerLcd(effectiveReading, sensorId)
+
+  if (inScene) {
+    return (
+      <section
+        className="sr-only"
+        data-placement={placement}
+        data-status={lcd.status}
+        data-in-scene="true"
+        aria-label="Aquarium CPU thermometer"
+      >
+        <span role="status" aria-live="polite" aria-atomic="true">{lcd.ariaText}</span>
+      </section>
+    )
+  }
 
   return (
     <section

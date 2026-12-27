@@ -3,6 +3,8 @@ import { createReefFlowController, evaluateReefCurrentAtPosition } from './wall-
 import type { NetworkPumpDisplay } from '../../lib/network-pump'
 import { createWallReservoir } from './wall-reservoir'
 import type { DiskReservoirDisplay } from '../../lib/disk-reservoir'
+import { createWallHeater, WALL_HEATER_OBSTACLE_ID, type WallHeaterDisplay } from './wall-heater'
+import type { CapsuleClearanceQuery } from '../../simulation/mesh-navigation'
 import type { ReefWebGPU } from './webgpu'
 import { evaluateWebGPUPhotoperiod, type EvaluatedWebGPUPhotoperiod } from './webgpu-photoperiod'
 import {
@@ -221,6 +223,7 @@ export type SceneStatus = 'loading' | 'ready' | 'failed'
 export interface AquariumController {
   setNetworkPump?(display?: NetworkPumpDisplay): void
   setDiskReservoir?(display?: DiskReservoirDisplay): void
+  setWallHeater?(display?: WallHeaterDisplay): void
   update(services: ServiceConfig[], paused: boolean, configurationReady?: boolean): void
   activate(id: string): void
   serviceAt(x: number, y: number): string | undefined
@@ -408,6 +411,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   function setCameraZoomDesired(next: CameraZoomState) {
     pump?.inspect(false)
     reservoir?.inspect(false)
+    heater?.inspect(false)
     cameraZoomDesired = clampCameraZoomState(next)
     // Apply once immediately so zoom responds while paused (no animation
     // loop): render() snaps when the loop is stopped, and damps when it runs.
@@ -1124,6 +1128,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   })
   let pump: ReturnType<typeof createWallPump> | undefined
   let reservoir: ReturnType<typeof createWallReservoir> | undefined
+  let heater: ReturnType<typeof createWallHeater> | undefined
   scene.add(glassEnclosure.group)
   gpu?.prepare(scene)
   const probeExclusions = () => [
@@ -1133,6 +1138,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     glassEnclosure.group,
     ...(pump ? [pump.group] : []),
     ...(reservoir ? [reservoir.group] : []),
+    ...(heater ? [heater.group] : []),
     shaftPlane,
     hazePlane,
     foregroundParticles,
@@ -1616,6 +1622,76 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       habitat.maxAbsXAtDepth,
     )
   }
+  function syncWallHeaterObstacle() {
+    for (let i = habitat.obstacles.length - 1; i >= 0; i--) {
+      if (habitat.obstacles[i]!.id === WALL_HEATER_OBSTACLE_ID) habitat.obstacles.splice(i, 1)
+    }
+    const obstacle = heater?.obstacle()
+    if (obstacle && habitat.obstacles.length < 32) habitat.obstacles.push(obstacle)
+  }
+  function wrapCapsuleQueryWithWallHeater(base: CapsuleClearanceQuery): CapsuleClearanceQuery {
+    return (start, end, radiusM, remainingWork) => {
+      if (heater?.intersectsCapsule(start, end, radiusM)) {
+        return { status: 'blocked', reason: 'wall-heater', work: { nodeVisits: 0, triangleTests: 0 } }
+      }
+      return base(start, end, radiusM, remainingWork)
+    }
+  }
+  function relocateFishClearOfWallHeater() {
+    if (!loaded || disposed || failed || !heater?.group.visible) return
+    const allInhabitants = [...fish, ...schoolmates].filter(item => item.service.fishId !== SNOWFLAKE_MORAY_EEL_ID)
+    const affected = allInhabitants.filter(item =>
+      heater!.intersectsCapsule(
+        item.motion.position,
+        item.motion.position,
+        habitat.meshNavigation ? MESH_NAVIGATION_COLLISION_RADIUS_M : item.motion.clearance,
+      ),
+    )
+    if (affected.length === 0) return
+    const affectedSet = new Set(affected)
+    const occupied = allInhabitants
+      .filter(item => !affectedSet.has(item))
+      .map(item => ({ position: item.motion.position, clearance: item.motion.clearance, bodyRadiusM: fishBodyRadiusM(item.service.fishId) }))
+    const meshCheck = habitat.meshNavigation?.queryCapsule
+      ? (candidate: SwimmingFish['position']) =>
+        isSafeFishPosition(candidate, MESH_NAVIGATION_COLLISION_RADIUS_M, habitat.bounds, [], habitat.maxAbsXAtDepth)
+        && habitat.meshNavigation!.queryCapsule!(
+          candidate,
+          candidate,
+          MESH_NAVIGATION_COLLISION_RADIUS_M,
+          { ...habitat.meshNavigation!.movementBudget },
+        ).status === 'clear'
+      : undefined
+    for (const item of affected) {
+      const relocationBounds = isInvertebrateSpecies(item.service.fishId)
+        ? {
+            min: habitat.bounds.min,
+            max: {
+              ...habitat.bounds.max,
+              z: Math.min(habitat.bounds.max.z, INVERTEBRATE_MAX_SAND_Z + item.motion.clearance),
+            },
+          }
+        : habitat.bounds
+      const relocated = findSafeFishSpawn(
+        item.motion.position,
+        relocationBounds,
+        habitat.obstacles,
+        item.motion.clearance,
+        occupied,
+        meshCheck,
+        fishBodyRadiusM(item.service.fishId),
+        evaluateTieredVerticalDepthRange(item.service.fishId, relocationBounds, item.motion.clearance)?.worldYRange,
+        habitat.maxAbsXAtDepth,
+      )
+      if (relocated) {
+        item.motion.position = relocated
+        item.motion.route = []
+        item.motion.speed = 0
+        applyInhabitantRootTransform(item)
+        occupied.push({ position: relocated, clearance: item.motion.clearance, bodyRadiusM: fishBodyRadiusM(item.service.fishId) })
+      }
+    }
+  }
   function failReefSetup(reason: string) {
     failed = true
     renderer.setAnimationLoop(null)
@@ -1892,39 +1968,54 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       applyEnvironmentMapIntensity(rubble, envIntensity.reef, environmentMap?.texture)
     }
     hitMeshes.push(sand)
+    syncWallHeaterObstacle()
     // Mesh routing builds after first paint (~1 s per island on the main
     // thread) and activates only for this generation. Any failure keeps the
     // existing AABB routing; nothing below depends on the mesh being ready.
     createReefMeshNavigation(meshIslands).then(result => {
       if (disposed || generation !== meshNavigationGeneration) return
       if (result.status === 'ready') {
-        habitat.meshNavigation = result.meshNavigation
+        const baseMesh = result.meshNavigation
+        const wrappedSpecies = baseMesh.queryCapsuleForSpecies
+          ? Object.fromEntries(
+              Object.entries(baseMesh.queryCapsuleForSpecies).map(([speciesId, query]) => [
+                speciesId,
+                wrapCapsuleQueryWithWallHeater(query),
+              ]),
+            )
+          : undefined
+        const wrappedMesh = {
+          ...baseMesh,
+          queryCapsule: baseMesh.queryCapsule ? wrapCapsuleQueryWithWallHeater(baseMesh.queryCapsule) : undefined,
+          queryCapsuleForSpecies: wrappedSpecies,
+        }
+        habitat.meshNavigation = wrappedMesh
         readyMeshIslandIds = new Set(result.diagnostics.islands.map(island => island.islandId))
-        if (isReefFresh && result.meshNavigation.queryCapsule) {
+        if (isReefFresh && wrappedMesh.queryCapsule) {
           habitat.anchors.push(...createReefFreshHabitatAnchors(
             meshIslands,
             habitat.bounds,
             habitat.maxAbsXAtDepth,
-            result.meshNavigation.queryCapsule,
+            wrappedMesh.queryCapsule,
             width < 600,
-            result.meshNavigation.queryCapsuleForSpecies,
+            wrappedMesh.queryCapsuleForSpecies,
           ))
-        } else if (kit && result.meshNavigation.queryCapsule) {
-          habitat.anchors.push(...createNsaHabitatAnchors(meshIslands, habitat.bounds, habitat.maxAbsXAtDepth, result.meshNavigation.queryCapsule))
-        } else if (result.meshNavigation.queryCapsule) {
+        } else if (kit && wrappedMesh.queryCapsule) {
+          habitat.anchors.push(...createNsaHabitatAnchors(meshIslands, habitat.bounds, habitat.maxAbsXAtDepth, wrappedMesh.queryCapsule))
+        } else if (wrappedMesh.queryCapsule) {
           for (const [reef, hints] of legacyPerches) {
-            habitat.anchors.push(...measureRockPerches(reef, hints, habitat.bounds, habitat.maxAbsXAtDepth, result.meshNavigation.queryCapsule))
+            habitat.anchors.push(...measureRockPerches(reef, hints, habitat.bounds, habitat.maxAbsXAtDepth, wrappedMesh.queryCapsule))
           }
         }
         // Relocate any fish or schoolmate that drifted into a coral envelope
         // during the brief AABB window before the async mesh collider resolved.
         const meshCheck = (candidate: SwimmingFish['position']) =>
           isSafeFishPosition(candidate, MESH_NAVIGATION_COLLISION_RADIUS_M, habitat.bounds, [], habitat.maxAbsXAtDepth)
-          && result.meshNavigation.queryCapsule!(
+          && wrappedMesh.queryCapsule!(
             candidate,
             candidate,
             MESH_NAVIGATION_COLLISION_RADIUS_M,
-            { ...result.meshNavigation.movementBudget },
+            { ...wrappedMesh.movementBudget },
           ).status === 'clear'
         // Fixed cave residents are validated at their authored residence and
         // must never enter the generic open-water relocation search.
@@ -2490,6 +2581,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (placedLabels.length >= 1) {
       const pumpBounds = pump?.labelObstacle(camera, width, height)
       const reservoirBounds = reservoir?.labelObstacle(camera, width, height)
+      const heaterBounds = heater?.labelObstacle(camera, width, height)
       const resolved = resolveLabelDeconflicts(
         placedLabels.map(entry => ({
           id: entry.id,
@@ -2506,6 +2598,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           ...cachedUiObstacles,
           ...(pumpBounds ? [{ id: HUD_OBSTACLE_ID_PREFIX + 'pump', body: pumpBounds }] : []),
           ...(reservoirBounds ? [{ id: HUD_OBSTACLE_ID_PREFIX + 'reservoir', body: reservoirBounds }] : []),
+          ...(heaterBounds ? [{ id: HUD_OBSTACLE_ID_PREFIX + 'heater', body: heaterBounds }] : []),
         ],
       )
       for (const result of resolved) {
@@ -2553,6 +2646,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (!habitatStopped && !reducedMotion && steps > 0) {
       if (!gpu) pump?.advance(steps * SIMULATION_STEP_SECONDS)
       reservoir?.advance(steps * SIMULATION_STEP_SECONDS, false)
+      heater?.advance(steps * SIMULATION_STEP_SECONDS)
       coralElapsedSec = (coralElapsedSec + steps * SIMULATION_STEP_SECONDS) % 3600
     }
     const sceneTime = lookDevConfig ? lookDevTimeSeconds : coralElapsedSec
@@ -3304,6 +3398,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const wallLayout = glassEnclosureLayout(newNarrow, optics.surfaceY, enclosureMinHalfWidth)
     pump?.setLayout(wallLayout, camera.aspect, height)
     reservoir?.setLayout(wallLayout, camera.aspect, height)
+    heater?.setLayout(wallLayout, camera.aspect, height)
+    syncWallHeaterObstacle()
     const recoveringFromUnavailableSpawn = spawnUnavailable
     let rebuildSucceeded: boolean | undefined
     // AQ-73: the sand bed follows the single-/dual-island layout with the
@@ -3364,21 +3460,23 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     ray.setFromCamera(ndcSample.set(ndc.x, ndc.y), camera)
     return ray.ray
   }
-  function inspectHardware(showPump: boolean, showReservoir: boolean) {
+  function inspectHardware(showPump: boolean, showReservoir: boolean, showHeater = false) {
     const changedPump = pump?.inspect(showPump) ?? false
     const changedReservoir = reservoir?.inspect(showReservoir) ?? false
-    if ((changedPump || changedReservoir) && paused && !document.hidden) render(0, true)
+    const changedHeater = heater?.inspect(showHeater) ?? false
+    if ((changedPump || changedReservoir || changedHeater) && paused && !document.hidden) render(0, true)
   }
   zoomHost.addEventListener('pointerleave', event => {
-    if (event.pointerType === 'mouse') inspectHardware(false, false)
+    if (event.pointerType === 'mouse') inspectHardware(false, false, false)
   }, { signal: abort.signal })
   zoomHost.addEventListener('click', event => {
-    if ((!pump?.group.visible && !reservoir?.group.visible) || event.defaultPrevented) return
+    if ((!pump?.group.visible && !reservoir?.group.visible && !heater?.group.visible) || event.defaultPrevented || zoomDragged) return
     const targetRay = hardwareRay(event)
     const hitPump = Boolean(targetRay && pump?.hit(targetRay))
     const hitReservoir = Boolean(!hitPump && targetRay && reservoir?.hit(targetRay))
-    inspectHardware(hitPump, hitReservoir)
-    if (hitPump || hitReservoir) event.preventDefault() // A tap on tank hardware is not a feeding or zoom-reset gesture.
+    const hitHeater = Boolean(!hitPump && !hitReservoir && targetRay && heater?.hit(targetRay))
+    inspectHardware(hitPump, hitReservoir, hitHeater)
+    if (hitPump || hitReservoir || hitHeater) event.preventDefault() // A tap on tank hardware is not a feeding or zoom-reset gesture.
   }, { signal: abort.signal })
   function projectClientToFrontGlassWorld(clientX: number, clientY: number) {
     if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return null
@@ -3444,11 +3542,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   zoomHost.addEventListener('pointermove', event => {
     const previous = zoomPointers.get(event.pointerId)
     if (!previous) {
-      if ((pump?.group.visible || reservoir?.group.visible) && event.pointerType === 'mouse') {
+      if ((pump?.group.visible || reservoir?.group.visible || heater?.group.visible) && event.pointerType === 'mouse') {
         const targetRay = hardwareRay(event)
         const hitPump = Boolean(targetRay && pump?.hit(targetRay))
         const hitReservoir = Boolean(!hitPump && targetRay && reservoir?.hit(targetRay))
-        inspectHardware(hitPump, hitReservoir)
+        const hitHeater = Boolean(!hitPump && !hitReservoir && targetRay && heater?.hit(targetRay))
+        inspectHardware(hitPump, hitReservoir, hitHeater)
       }
       return
     }
@@ -4166,6 +4265,22 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       reservoir.setDisplay(display)
       if (paused && !document.hidden) render(0, true)
     },
+    setWallHeater(display) {
+      if (!gpu || disposed || failed || (!display && !heater)) return
+      const wasVisible = Boolean(heater?.group.visible)
+      if (!heater) {
+        heater = createWallHeater()
+        heater.setLayout(glassEnclosureLayout(narrow, optics.surfaceY, glassLayoutHalfWidth), camera.aspect, height)
+        scene.add(heater.group)
+      }
+      const placementChanged = heater.setDisplay(display)
+      syncWallHeaterObstacle()
+      if (loaded && heater.group.visible && (!wasVisible || placementChanged)) {
+        relocateFishClearOfWallHeater()
+      }
+      if (paused && !document.hidden) render(0, true)
+      else if (loaded && (wasVisible !== heater.group.visible || placementChanged)) positionLabels(true)
+    },
     setPredation(enabled, onEatenChange) {
       predationEatenListener = onEatenChange
       const priorEaten = predation.getEatenRecords().map(record => record.serviceId)
@@ -4299,6 +4414,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       }
       if (reservoir) {
         disposeTree(reservoir.group)
+      }
+      if (heater) {
+        disposeTree(heater.group)
       }
       gpu?.setReefFlow?.(0, 1, 0)
       authoredReefPlacements.splice(0).forEach(disposeCenterArchMaterials)

@@ -602,6 +602,35 @@ describe('aquarium stick-on LCD thermometer display (AQ-15 AC #1/#2/#3/#4)', () 
     expect(event.defaultPrevented).toBe(false)
     expect(mock.activate).toHaveBeenCalledExactlyOnceWith('clown')
   })
+
+  it('hides the 2D acrylic thermometer markup when inScene is true while preserving accessible live text (AQ-176)', async () => {
+    const { AquariumThermometer } = await import('./AquariumThermometer')
+    await act(async () => {
+      root.render(
+        <AquariumThermometer
+          placement="front"
+          sensorId="coretemp.0:package-id-0"
+          inScene
+          reading={{
+            status: 'fresh',
+            sensorId: 'coretemp.0:package-id-0',
+            chip: 'coretemp',
+            label: 'Package id 0',
+            value: 52.3,
+            unit: '°C',
+            observedAt: '2026-12-26T18:00:00.000Z',
+            ageMs: 100,
+          }}
+        />,
+      )
+    })
+    expect(container.querySelector('.aquarium-thermometer')).toBeNull()
+    expect(container.querySelector('svg')).toBeNull()
+    const sr = container.querySelector<HTMLElement>('section.sr-only[aria-label="Aquarium CPU thermometer"]')
+    expect(sr).not.toBeNull()
+    expect(sr?.dataset.status).toBe('fresh')
+    expect(sr?.textContent).toContain('52.3°C')
+  })
 })
 
 describe('unlinked fish label visibility (AQ-89.1)', () => {
