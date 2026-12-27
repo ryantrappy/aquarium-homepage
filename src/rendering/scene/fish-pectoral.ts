@@ -34,11 +34,6 @@ export type StrokeProfile = {
 }
 
 const strokes = {
-  'ocellaris-clownfish': {
-    x: .202, y: -.027, z: -.105, clearance: 0,
-    minimum: .075, amplitude: .235, lift: .14, hz: 1,
-    feather: .14, hoverAsymmetry: .35,
-  },
   'banggai-cardinalfish': {
     x: .102, y: .125, z: -.058, clearance: .023,
     minimum: .23, amplitude: .42, lift: .22, hz: 1.4,
@@ -47,8 +42,7 @@ const strokes = {
 } as const satisfies Record<string, StrokeProfile>
 
 // Capture these transforms on the instance before starting its animation mixer.
-// The clownfish bones pivot near the snout. Rotate about the actual fin insertion
-// instead, in spine_1 space (+X left, +Y tailward, +Z dorsal).
+// Hinge coordinates are in spine_1 space (+X left, +Y tailward, +Z dorsal).
 export function bindPectoralStroke(
   speciesId: string, left?: THREE.Object3D, right?: THREE.Object3D, override?: StrokeProfile,
 ): PectoralStroke | undefined {

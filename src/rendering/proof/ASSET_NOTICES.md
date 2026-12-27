@@ -4,9 +4,9 @@
 Category: Evidence / Asset Attribution
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-12, AQ-40, AQ-70.10, AQ-70.11, AQ-70.12, AQ-94, AQ-151, AQ-152
+Backlog: AQ-12, AQ-40, AQ-70.10, AQ-70.11, AQ-70.12, AQ-94, AQ-151, AQ-152, AQ-168, AQ-189
 Owner: @root
-Updated: 2026-12-20
+Updated: 2026-12-27
 Upstream: docs/requirements.md, src/rendering/proof/asset-manifest.json
 Downstream: Rendering study assets and candidate attribution
 -->
@@ -45,18 +45,17 @@ not accepted final biological artwork.
 - Limits: baked shading, absent exported tangents, coarse fin attachments and
   angular translucent inner triangles; no independent mouth/eye/gill animation.
 
-### Separate runtime testing copy
+### Historical clownfish and sailfin studies
 
-The current aquarium maps ocellaris clownfish to `download_testing_copies/clownfish-copy.glb`.
-Its embedded attribution identifies `download_testing/clownfish.glb` with
-SHA-256 prefix `54c99b0dc39a`. The downloaded source matches that prefix
-and identifies ernielo18 and CC BY-NC 4.0. The source and runtime copy have
-SHA-256 `54c99b0dc39a72baecbd7d58afcb33582f1549edc599094a0d71df146355b110`
-and `be6e9cbd2b5b6a76d5204f3a140ae7538a0115e6a067dcbabd0dfd1a273db7ac`.
-The study model above is a distinct CC BY 4.0 donor. The runtime testing copy
-falls outside the project's standard asset whitelist.
-[ernielo18 listing](https://sketchfab.com/3d-models/clownfish-fd393e0b695842629bc8e861d6499c09) ·
-[Publisher metadata](https://api.sketchfab.com/v3/models/fd393e0b695842629bc8e861d6499c09).
+Both renderers use the original AQ-168 models described below. These two
+ernielo18 downloads and the prepared testing copies remain offline study
+material only. They are outside the project's asset whitelist. The separate
+CC BY 4.0 rig donor above has a different author and license.
+
+| Study by ernielo18 | License | Download SHA-256 | Prepared study SHA-256 |
+| --- | --- | --- | --- |
+| [Clownfish](https://sketchfab.com/3d-models/clownfish-fd393e0b695842629bc8e861d6499c09) | [CC BY-NC 4.0](https://api.sketchfab.com/v3/models/fd393e0b695842629bc8e861d6499c09) | `54c99b0dc39a72baecbd7d58afcb33582f1549edc599094a0d71df146355b110` | `f7d29b7bdbfa751f59b8607bbc4b42ef340e0efbc586264f4644e0b44046d4db` |
+| [Zebrasoma desjardinii](https://sketchfab.com/3d-models/zebrasoma-desjardinii-61ead32801064cf583711dbfcf88af88) | [CC BY-NC 4.0](https://api.sketchfab.com/v3/models/61ead32801064cf583711dbfcf88af88) | `2366ba739ef50a18c21021794d6ee5e86483ce65e818b723d9f690a0ac97790a` | `781b2f5751cd365f06921a8e0073e768562eeb825882a27d5d6cd1a1b9bddf92` |
 
 ## Oxidane - Yellow Tang
 
@@ -304,7 +303,7 @@ The [real-time hunt](../../../docs/asset-evidence/aq152/hunt.webp) and [quarter-
   - `overrides/yellow-tang.glb`: `12,800` triangles, `773,664` bytes (`0.738` MiB), SHA-256 `6e3060cf377e80ec26a2a5b7c53db8856924df8ebf33695f22f927aaa44ad592`, clip `yellow_tang_labriform_swim` (reconstructed from project-original `public/fish/yellow-tang.webp`)
   - `overrides/ocellaris-clownfish.glb`: `12,580` triangles, `819,648` bytes (`0.782` MiB), SHA-256 `173d767ebdd241b6983c05b0e527af1176fe2f3c5cdccabfcb0af164ec791ef3`, clip `clownfish_subcarangiform_swim` (reconstructed from project-original `public/fish/ocellaris-clownfish.webp`)
   - `overrides/desjardins-sailfin-tang.glb`: `13,184` triangles, `940,252` bytes (`0.897` MiB), SHA-256 `5ffd16a9396767fc6a77263eaddd8e0316eb4e7a495761b232311a59bd09ca1e`, clip `zebrasoma_labriform_swim` (100% original procedural Zebrasoma desjardinii artwork synthesized in `build_fish_desjardins_sailfin_tang.py`, delivered as a license-clean replacement candidate for the `CC-BY-NC-4.0`-flagged `download_testing_copies/zebrasoma_desjardinii-copy.glb`)
-- Delivered alongside existing `candidate-real-{tang,clown}.glb`, `download_testing_copies/*`, `blue-green-chromis.glb`, `learned-shape-guide.json`, and active runtime `modelUrls` untouched; runtime promotion awaits Root visual review (`AQ-70.9` / `AQ-79`).
+- These measurements describe the historical eight-joint revisions. AQ-168 superseded the clownfish and sailfin overrides with the eleven-joint models below.
 
 ## Photorealistic Hawaiian Yellow tang & Regal blue tang — `AQ-70.9`
 
@@ -323,10 +322,10 @@ The [real-time hunt](../../../docs/asset-evidence/aq152/hunt.webp) and [quarter-
 
 ## Photorealistic original Ocellaris clownfish & Desjardins' sailfin tang — `AQ-168`
 
-- Original **$0** sculpted, 11-joint rigged, animated, and high-resolution PBR-textured models authored in Blender 5.2.3 LTS from project-original studio lateral profiles archived at `docs/asset-evidence/aq70-9/originals/ocellaris-clownfish.png` and `docs/asset-evidence/aq168/originals/desjardins-sailfin-tang.png` (see [docs/fish-art-provenance.json](../../../docs/fish-art-provenance.json)), replacing the final `CC-BY-NC-4.0` Sketchfab testing copies in WebGPU runtime mappings. Each model ships two shared-vertex primitives (opaque body/median fins + `BLEND` translucent 3D pectoral paddles seated flush on a cleanly reconstructed flank), convex 3D eyes with glossy mapped cornea roughness, sculpted opercula and hinged jaw, `1024×683` 4:4:4 JPEG BaseColor, and `603×402` PNG Normal + packed ORM maps:
-  - **Ocellaris clownfish (*Amphiprion ocellaris*)**: [WebGPU model](../assets/fish/ocellaris-clownfish.glb) and [override](../assets/splat-fish/overrides/ocellaris-clownfish.glb) (`7,472` triangles, `3,789` vertices, `678,316` bytes, SHA-256 `f50c6c44ce50472c62e7a51db3788a8ecc73cb46313b1fc55babc27c4b96d352`, clip `clownfish_subcarangiform_swim`, packed source [ocellaris-clownfish.blend](../assets/splat-fish/blend/ocellaris-clownfish.blend), picker thumbnail `public/fish/ocellaris-clownfish.webp`). Rebuild via `blender --background --python src/rendering/modeling/build_fish_ocellaris_clownfish.py`.
-  - **Desjardins' sailfin tang (*Zebrasoma desjardinii*)**: [WebGPU model](../assets/fish/desjardins-sailfin-tang.glb) and [override](../assets/splat-fish/overrides/desjardins-sailfin-tang.glb) (`10,108` triangles, `5,098` vertices, `921,156` bytes, SHA-256 `fcda654cffd4afa643542ad79c5ff6a1d2b1a6345186a9c9330ef757b1863120`, clip `sailfin_tang_labriform_swim`, packed source [desjardins-sailfin-tang.blend](../assets/splat-fish/blend/desjardins-sailfin-tang.blend), picker thumbnail `public/fish/desjardins-sailfin-tang.webp`). Rebuild via `blender --background --python src/rendering/modeling/build_fish_desjardins_sailfin_tang.py`.
-- **WebGL fallback preserved unchanged**: When WebGPU is unavailable, `src/rendering/scene/aquarium.ts` retains the existing legacy WebGL fallback entries unchanged while zero WebGPU species reference `download_testing_copies/`.
+- Original **$0** sculpted, 11-joint rigged, animated, and high-resolution PBR-textured models authored in Blender 5.2.3 LTS from project-original studio lateral profiles archived at `docs/asset-evidence/aq70-9/originals/ocellaris-clownfish.png` and `docs/asset-evidence/aq168/originals/desjardins-sailfin-tang.png` (see [docs/fish-art-provenance.json](../../../docs/fish-art-provenance.json)), replacing the final `CC-BY-NC-4.0` Sketchfab testing copies on WebGPU and WebGL. Each model ships two shared-vertex primitives (opaque body/median fins + `BLEND` translucent 3D pectoral paddles seated flush on a cleanly reconstructed flank), convex 3D eyes with glossy mapped cornea roughness, sculpted opercula and hinged jaw, `1024×683` 4:4:4 JPEG BaseColor, and `603×402` PNG Normal + packed ORM maps:
+  - **Ocellaris clownfish (*Amphiprion ocellaris*)**: [Runtime model](../assets/fish/ocellaris-clownfish.glb) and [override](../assets/splat-fish/overrides/ocellaris-clownfish.glb) (`7,472` triangles, `3,789` vertices, `678,316` bytes, SHA-256 `f50c6c44ce50472c62e7a51db3788a8ecc73cb46313b1fc55babc27c4b96d352`, clip `clownfish_subcarangiform_swim`, packed source [ocellaris-clownfish.blend](../assets/splat-fish/blend/ocellaris-clownfish.blend), picker thumbnail `public/fish/ocellaris-clownfish.webp`). Rebuild via `blender --background --python src/rendering/modeling/build_fish_ocellaris_clownfish.py`.
+  - **Desjardins' sailfin tang (*Zebrasoma desjardinii*)**: [Runtime model](../assets/fish/desjardins-sailfin-tang.glb) and [override](../assets/splat-fish/overrides/desjardins-sailfin-tang.glb) (`10,108` triangles, `5,098` vertices, `921,156` bytes, SHA-256 `fcda654cffd4afa643542ad79c5ff6a1d2b1a6345186a9c9330ef757b1863120`, clip `sailfin_tang_labriform_swim`, packed source [desjardins-sailfin-tang.blend](../assets/splat-fish/blend/desjardins-sailfin-tang.blend), picker thumbnail `public/fish/desjardins-sailfin-tang.webp`). Rebuild via `blender --background --python src/rendering/modeling/build_fish_desjardins_sailfin_tang.py`.
+- AQ-189 uses the same two GLBs and fin pivots on WebGPU and WebGL. A runtime material adjustment deepens the orange areas of the clownfish. The source meshes and textures are unchanged.
 
 ## Photorealistic Flame angelfish, Copperband butterflyfish, Mandarin dragonet & Lyretail anthias — `AQ-169`
 

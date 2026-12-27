@@ -22,7 +22,7 @@ export function clownfishDrive(speed: number, escape: boolean) {
   }
 }
 
-export function bindClownfishGait(rig: FishTurningRig): PectoralStroke | undefined {
+function bindClownfishGait(rig: FishTurningRig): PectoralStroke | undefined {
   const { spineJoints, pectoralLeft, pectoralRight } = rig
   if (spineJoints.length !== 6 || !pectoralLeft || !pectoralRight) return
   const stroke = bindPectoralStroke('ocellaris-clownfish', pectoralLeft, pectoralRight, {
@@ -69,4 +69,20 @@ export function bindClownfishGait(rig: FishTurningRig): PectoralStroke | undefin
       stroke.advance(dt * drive.hz / 1.15, steering, drive.sweep)
     },
   }
+}
+
+// Both renderers use the same authored shoulders on the AQ-168 rigs.
+// Separate WebGL compatibility meshes retain their own hinge profiles.
+export function bindSharedFishGait(id: string, rig: FishTurningRig): PectoralStroke | undefined {
+  if (id === 'ocellaris-clownfish') return bindClownfishGait(rig)
+  const { pectoralLeft, pectoralRight } = rig
+  if (id === 'desjardins-sailfin-tang' && pectoralLeft && pectoralRight) {
+    const { x, y, z } = pectoralLeft.position
+    return bindPectoralStroke(id, pectoralLeft, pectoralRight, {
+      x, y, z, clearance: 0,
+      minimum: -.04, amplitude: .32, lift: .18, hz: 1.22,
+      feather: .22, hoverAsymmetry: .45, maxSweep: .78,
+    })
+  }
+  return bindPectoralStroke(id, pectoralLeft, pectoralRight)
 }

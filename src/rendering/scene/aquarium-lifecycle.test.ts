@@ -1735,6 +1735,18 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(state.created).toHaveLength(5)
     expect(overlay.querySelector<HTMLAnchorElement>('[data-service-id="four"]')!.title).not.toContain('artwork preview')
   }, 15000)
+  it('loads the original clownfish and sailfin on WebGL while retaining the yellow tang fallback', async () => {
+    const loads = vi.spyOn(GLTFLoader.prototype, 'loadAsync')
+    await start([service('clown'), service('sail', 'desjardins-sailfin-tang'), service('yellow', 'yellow-tang')])
+    const paths = loads.mock.calls.map(([url]) => url)
+    expect(paths).toEqual(expect.arrayContaining([
+      expect.stringContaining('/fish/ocellaris-clownfish.glb'),
+      expect.stringContaining('/fish/desjardins-sailfin-tang.glb'),
+      expect.stringContaining('/proof/candidate-real-tang.glb'),
+    ]))
+    expect(paths.some(url => url.includes('download_testing'))).toBe(false)
+  })
+
   it('starts background loads from the latest roster when settings arrive before the first paint', async () => {
     const initial = [service('first')]
     state.deferFishLoads = true

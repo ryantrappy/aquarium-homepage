@@ -142,8 +142,8 @@ describe('AQ-94 NSA modular rock library & rubble-talus grounding', () => {
 
     const species = 'ocellaris-clownfish'
     const halfAxis = .16
-    const envelope = analyzeFishClipEnvelope(readFileSync(new URL('../assets/fish/download_testing_copies/clownfish-copy.glb', import.meta.url)), {
-      expectedSha256: 'f7d29b7bdbfa751f59b8607bbc4b42ef340e0efbc586264f4644e0b44046d4db',
+    const envelope = analyzeFishClipEnvelope(readFileSync(new URL('../assets/fish/ocellaris-clownfish.glb', import.meta.url)), {
+      expectedSha256: 'f50c6c44ce50472c62e7a51db3788a8ecc73cb46313b1fc55babc27c4b96d352',
       clipName: 'clownfish_subcarangiform_swim',
       adultLengthM: fishRenderLength(species),
       sourceReference: { lengthAxis: '+Z', lengthM: MODEL_SWIM_AXIS_LENGTH[species], authority: 'AQ-58 runtime scene scale fixture' },

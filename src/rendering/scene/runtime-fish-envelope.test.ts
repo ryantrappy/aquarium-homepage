@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { Bone, MeshBasicMaterial, SkinnedMesh } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { expect, it } from 'vitest'
-import { isInvertebrateSpecies, SNOWFLAKE_MORAY_EEL_ID } from '../../lib/fish'
+import { isInvertebrateSpecies, SNOWFLAKE_MORAY_EEL_ID, SPOTTED_GARDEN_EEL_ID } from '../../lib/fish'
 import type { SpeciesBehaviorId } from '../../lib/fish-behavior'
 import { analyzeFishClipEnvelope, type BoundedFishOverlayContract } from '../assets/fish-clip-envelope'
 import { boundFishFlexDisplacementBL } from './fish-body-flex'
@@ -74,7 +74,9 @@ it('measures source-pinned clip, turn and post-skinning flex budgets for the liv
   const measurements = []
   for (const asset of proof.assets) {
     const { id, path, sourceSha256, clip } = asset
-    if (id === SNOWFLAKE_MORAY_EEL_ID || isInvertebrateSpecies(id)) continue
+    // Both eels stay at their authored cave or sand burrow. Their clips
+    // still run in the reset probe, but they never swim through the arch.
+    if (id === SNOWFLAKE_MORAY_EEL_ID || id === SPOTTED_GARDEN_EEL_ID || isInvertebrateSpecies(id)) continue
     const bytes = read(path)
     expect(sha(bytes)).toBe(sourceSha256)
     expect(asset).toMatchObject({ frames: 120, pausePreservesOverlay: true, sourceTracksUnchanged: true })

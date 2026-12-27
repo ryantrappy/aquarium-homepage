@@ -6,6 +6,7 @@ import {
   type Object3D,
 } from 'three/webgpu'
 import { float, materialRoughness, mix, positionGeometry, smoothstep, vec3 } from 'three/tsl'
+import { CLOWNFISH_ORANGE } from './fish-flex-material'
 
 export const POLISHED_FISH_SPECIES = new Set<string>([
   'ocellaris-clownfish',
@@ -113,15 +114,11 @@ export function applyWebGPUSpeciesPolish(
         emission: emission.add(vec3(0.96, 0.80, 0.36).mul(sun.mul(0.22).add(rim.pow(3.2).mul(0.26)))),
       }
     }
-    // Keep white bars and jet-black margins neutral while enriching orange flank warmth
-    // and preserving the authored glossy cornea & satin skin ORM roughness.
+    // Match the WebGL pigment mask. Extra orange emission washes out the
+    // shaded flank, which already receives the shared sand bounce.
     const orange = smoothstep(0.08, 0.32, baseColor.r.sub(baseColor.g))
-    const pigment = baseColor.mul(vec3(1.06, 0.78, 0.72))
-    const fill = pigment.mul(sun.oneMinus()).mul(isFin ? 0.025 : 0.09)
-    return {
-      color: mix(baseColor, pigment, orange),
-      emission: emission.add(fill.mul(orange)),
-    }
+    const pigment = baseColor.mul(vec3(...CLOWNFISH_ORANGE))
+    return { color: mix(baseColor, pigment, orange), emission }
   }
 
   if (species === 'yellow-tang') {

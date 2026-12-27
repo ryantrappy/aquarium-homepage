@@ -7,6 +7,7 @@ import {
 } from './fish-body-flex'
 import {
   bindFishFlexToModel,
+  CLOWNFISH_ORANGE,
   classifyFishMaterialPartRole,
   evaluateFishFlexVertex,
   patchFishFlexShader,
@@ -159,6 +160,28 @@ describe('fish flex material (AQ-12 / AQ-49 / AQ-74)', () => {
     expect(shader.fragmentShader).toContain('membrane = vFinMembrane')
     expect(shader.fragmentShader).toContain('clearcoatSpecularDirect *= glint')
     flex.dispose()
+  })
+
+  it('grades only clownfish skin and fin pigment after sampling the albedo on WebGL', () => {
+    const source = new THREE.MeshStandardMaterial()
+    const body = upgradeFishMaterialForPhotorealism(source, 'ocellaris-clownfish')
+    const fin = upgradeFishMaterialForPhotorealism(source, 'ocellaris-clownfish', 'fin')
+    const eye = upgradeFishMaterialForPhotorealism(source, 'ocellaris-clownfish', 'eye')
+    const sailfin = upgradeFishMaterialForPhotorealism(source, 'desjardins-sailfin-tang')
+    expect(body.defines?.CLOWNFISH).toBe(1)
+    expect(fin.defines?.CLOWNFISH).toBe(1)
+    expect(eye.defines?.CLOWNFISH).toBeUndefined()
+    expect(sailfin.defines?.CLOWNFISH).toBeUndefined()
+    expect(source.defines?.CLOWNFISH).toBeUndefined()
+    expect(CLOWNFISH_ORANGE.every(channel => channel > 0 && channel < 1)).toBe(true)
+    expect(CLOWNFISH_ORANGE[0]).toBeGreaterThan(CLOWNFISH_ORANGE[1])
+    const shader = { ...THREE.ShaderLib.physical, uniforms: {} }
+    patchFishFlexShader(shader, {} as FishFlexUniforms)
+    const grade = shader.fragmentShader.indexOf('#ifdef CLOWNFISH')
+    expect(grade).toBeGreaterThan(shader.fragmentShader.indexOf('#include <map_fragment>'))
+    expect(grade).toBeLessThan(shader.fragmentShader.indexOf('#include <lights_physical_fragment>'))
+    expect(shader.fragmentShader).toContain('diffuseColor.r - diffuseColor.g')
+    expect(shader.fragmentShader).toContain(`vec3(${CLOWNFISH_ORANGE.join(', ')})`)
   })
 
   it('leaves a shader without a skinning include unchanged', () => {

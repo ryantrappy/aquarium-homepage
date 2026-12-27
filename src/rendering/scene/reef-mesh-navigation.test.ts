@@ -1060,10 +1060,10 @@ async function loadActualGlb(bytes: Uint8Array) {
     }
 
     const clownHalfAxis = .16
-    const clownUrl = new URL('../assets/fish/download_testing_copies/clownfish-copy.glb', import.meta.url)
+    const clownUrl = new URL('../assets/fish/ocellaris-clownfish.glb', import.meta.url)
     const clownRadius = await measureClipBodyRadius(clownUrl, fishModelScale('ocellaris-clownfish'), clownHalfAxis)
     const clownClipRadius = certifiedClipRadius(clownUrl, 'ocellaris-clownfish',
-      'f7d29b7bdbfa751f59b8607bbc4b42ef340e0efbc586264f4644e0b44046d4db', 'clownfish_subcarangiform_swim', clownHalfAxis)
+      'f50c6c44ce50472c62e7a51db3788a8ecc73cb46313b1fc55babc27c4b96d352', 'clownfish_subcarangiform_swim', clownHalfAxis)
     expect(clownRadius).toBeGreaterThan(MESH_NAVIGATION_COLLISION_RADIUS_M)
     const [host] = mountedAnemoneHosts(assembled.mountedCorals, 'reef-left')
     expect(host).toBeDefined()
@@ -1076,10 +1076,12 @@ async function loadActualGlb(bytes: Uint8Array) {
     expect(querySweptBodyCapsule(residentQuery, approachPose(0, .4), approachPose(0, 0), clownRadius, budget).status).toBe('clear')
     expect(querySweptBodyCapsule(residentQuery, approachPose(Math.PI / 2, .4), approachPose(Math.PI / 2, 0), clownRadius, budget).status).toBe('clear')
     expect(querySweptBodyCapsule(residentQuery, approachPose(0, .4), approachPose(0, 0), clownClipRadius, budget).status).toBe('clear')
-    const clownBody = measuredBodies.find((body: { id: string }) => body.id === 'ocellaris-clownfish')
+    const clownBody = JSON.parse(readFileSync(new URL(
+      '../../../docs/asset-evidence/aq189/runtime-fish-envelopes.json', import.meta.url), 'utf8'))
+      .measurements.find((body: { id: string }) => body.id === 'ocellaris-clownfish')
     expect(clownBody).toMatchObject({
       status: 'bounded', capsuleHalfAxisM: clownHalfAxis, clipRadiusM: clownClipRadius,
-      sourceSha256: 'f7d29b7bdbfa751f59b8607bbc4b42ef340e0efbc586264f4644e0b44046d4db',
+      sourceSha256: 'f50c6c44ce50472c62e7a51db3788a8ecc73cb46313b1fc55babc27c4b96d352',
     })
     const fullHostApproach = querySweptBodyCapsule(
       residentQuery, approachPose(0, .4), approachPose(0, 0), clownBody.combinedRadiusM, budget,

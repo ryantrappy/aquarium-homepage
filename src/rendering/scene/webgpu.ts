@@ -20,7 +20,6 @@ import { bindPectoralStroke } from './fish-pectoral'
 import { bindYellowTangGait, prepareYellowTang } from './webgpu-yellow-tang'
 import { BLUE_TANG_FIN, bindBlueTangGait, prepareBlueTang } from './webgpu-blue-tang'
 import { bindGrouperGait } from './webgpu-grouper'
-import { bindClownfishGait } from './webgpu-clownfish'
 import { WEBGPU_FIXTURE } from './webgpu-fixture'
 import { createWebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
 import type { PhotoperiodWeights } from '../../lib/lighting-settings'
@@ -133,7 +132,6 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
       tagWebGPUFishFins(id, model)
     },
     bindPectorals(id: string, model: Object3D, rig: FishTurningRig) {
-      if (id === 'ocellaris-clownfish') return bindClownfishGait(rig)
       if (id === 'flagtail-grouper') return bindGrouperGait(rig)
       if (id === 'yellow-tang') {
         return bindYellowTangGait(rig, !model.getObjectByName('Experimental_pectoral_membrane'))
@@ -143,8 +141,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
       }
       if (
         (
-          id === 'desjardins-sailfin-tang'
-          || id === 'royal-gramma'
+          id === 'royal-gramma'
           || id === 'banggai-cardinalfish'
           || id === 'flame-angelfish'
           || id === 'copperband-butterflyfish'
@@ -159,20 +156,20 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
           y: rig.pectoralLeft.position.y,
           z: rig.pectoralLeft.position.z,
           clearance: 0,
-          minimum: id === 'mandarin-dragonet' ? .02 : id === 'desjardins-sailfin-tang' ? -.04 : -.06,
+          minimum: id === 'mandarin-dragonet' ? .02 : -.06,
           amplitude:
             id === 'mandarin-dragonet' ? .36
             : id === 'banggai-cardinalfish' ? .34
-            : id === 'desjardins-sailfin-tang' || id === 'copperband-butterflyfish' ? .32
+            : id === 'copperband-butterflyfish' ? .32
             : .28,
           lift: id === 'royal-gramma' || id === 'lyretail-anthias' ? .14 : .18,
           hz:
             id === 'mandarin-dragonet' ? 1.85
-            : id === 'desjardins-sailfin-tang' || id === 'copperband-butterflyfish' ? 1.22
+            : id === 'copperband-butterflyfish' ? 1.22
             : id === 'banggai-cardinalfish' ? 1.35
             : 1.48,
-          feather: id === 'desjardins-sailfin-tang' || id === 'mandarin-dragonet' ? .22 : .18,
-          hoverAsymmetry: id === 'mandarin-dragonet' ? .55 : id === 'desjardins-sailfin-tang' ? .45 : .40,
+          feather: id === 'mandarin-dragonet' ? .22 : .18,
+          hoverAsymmetry: id === 'mandarin-dragonet' ? .55 : .40,
           maxSweep: .78,
         })
       }

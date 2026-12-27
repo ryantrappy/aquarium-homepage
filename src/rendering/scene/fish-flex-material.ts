@@ -66,6 +66,10 @@ export type FishFlexBinding = Readonly<{
 
 const FLEX_PROGRAM_CACHE_KEY = 'fish-flex-v1'
 
+// Linear-light pigment response for the AQ-168 orange skin and fins.
+// Keep the neutral bars, black margins and eye reflections out of the tint.
+export const CLOWNFISH_ORANGE = [0.96, 0.69, 0.72] as const
+
 export type FishMaterialPartRole = 'body' | 'fin' | 'eye'
 
 export type SpeciesOpticalProfile = Readonly<{
@@ -292,6 +296,7 @@ export function upgradeFishMaterialForPhotorealism(
   const defines = physical.defines
   THREE.MeshStandardMaterial.prototype.copy.call(physical, source)
   physical.defines = { ...defines }
+  if (speciesId === 'ocellaris-clownfish' && partRole !== 'eye') physical.defines.CLOWNFISH = 1
 
   const setThicknessRange = (minNm: number, maxNm: number) => {
     const target = physical as THREE.MeshPhysicalMaterial & {
@@ -469,6 +474,14 @@ export function patchFishFlexShader(
   )
   if (typeof shader.fragmentShader === 'string') {
     shader.fragmentShader = 'varying float vFinMembrane;\n' + shader.fragmentShader
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+#ifdef CLOWNFISH
+  float orange = smoothstep(0.08, 0.32, diffuseColor.r - diffuseColor.g);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(${CLOWNFISH_ORANGE.join(', ')}), orange);
+#endif`,
+    )
     if (shader.fragmentShader.includes('#include <lights_physical_fragment>')) {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <lights_physical_fragment>',
