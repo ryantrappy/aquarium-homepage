@@ -247,4 +247,22 @@ describe('fish feeding simulation (AQ-154)', () => {
     const finalSep = Math.hypot(yellow.position.x - blue.position.x, yellow.position.y - blue.position.y, yellow.position.z - blue.position.z)
     expect(finalSep).toBeGreaterThan(0.18)
   })
+
+  it('keeps a sailfin tang within its feeding pitch while intercepting food overhead', () => {
+    // The predicted intercept passes almost directly above the fish during this climb.
+    const controller = createFeedingController(17)
+    controller.dropFood(bounds, { x: 0, z: 0, pelletCount: 2, flakeCount: 2 })
+    let sailfin = makeActor({ speciesId: 'desjardins-sailfin-tang', position: { x: 0, y: 0.2, z: 0 } })
+    const limit = getSpeciesFeedingProfile(sailfin.speciesId).maxFeedingPitchRad
+    let maxPitch = 0
+    let bites = 0
+    for (let frame = 0; frame < 600; frame++) {
+      const result = controller.step(1 / 60, [sailfin], bounds)
+      sailfin = applyOverride(sailfin, result.overrides)
+      maxPitch = Math.max(maxPitch, Math.abs(sailfin.pitch))
+      bites += result.bites.length
+    }
+    expect(bites).toBeGreaterThan(0)
+    expect(maxPitch).toBeLessThanOrEqual(limit)
+  })
 })

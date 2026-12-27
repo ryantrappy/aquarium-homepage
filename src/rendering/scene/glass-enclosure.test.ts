@@ -356,4 +356,21 @@ describe('physical glass enclosure', () => {
 
     enclosure.dispose()
   })
+
+  it('expands wide enclosure halfWidth for ultrawide mobile landscape viewports while keeping 1440x900 at 7.8 m (AQ-159)', () => {
+    expect(glassEnclosureLayout(false, 2.6).halfWidth).toBe(7.8)
+    expect(glassEnclosureLayout(false, 2.6, 7.2).halfWidth).toBe(7.8)
+    expect(glassEnclosureLayout(false, 2.6, 10.75).halfWidth).toBe(10.75)
+    expect(glassEnclosureLayout(true, 2.6, 10.75).halfWidth).toBe(2.3)
+
+    const enclosure = createGlassEnclosure({ surfaceY: 2.6 })
+    enclosure.setLayout(false, 10.75)
+    for (const wall of reflectionWalls(enclosure.group)) {
+      expect(Math.abs(wall.position.x)).toBeCloseTo(10.75)
+    }
+    for (const pane of [...namedMeshes(enclosure.group, 'FrontClearGlass'), ...namedMeshes(enclosure.group, 'BackClearGlass')]) {
+      expect((pane.geometry as THREE.PlaneGeometry).parameters.width).toBeCloseTo(21.5)
+    }
+    enclosure.dispose()
+  })
 })

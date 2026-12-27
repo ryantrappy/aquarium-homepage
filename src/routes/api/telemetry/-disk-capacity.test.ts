@@ -1,9 +1,36 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDiskCapacityStore } from '../../../server/disk-capacity'
 import { diskTelemetry } from '../../../lib/disk-reservoir'
 import { diskCapacityHandlers } from './disk-capacity'
 
 describe('disk capacity endpoint', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('checks private access before reading a disk or listing configured sources', async () => {
+    const store = createDiskCapacityStore({ sources: [{ id: 'media', label: 'Media', directory: '/trusted/media' }] })
+    const read = vi.spyOn(store, 'read').mockResolvedValue({ scopeId: 'media', status: 'unavailable', message: 'Offline' })
+    const list = vi.spyOn(store, 'getSources')
+    const { GET } = diskCapacityHandlers(store)
+    const url = 'https://aquarium.example.com/api/telemetry/disk-capacity?scope=media'
+    const signedIn = new Request(url, { headers: { 'Remote-User': 'viewer' } })
+    vi.stubEnv('REEF_AUTH_MODE', 'proxy')
+    const signedOut = await GET({ request: new Request(url) })
+    expect(signedOut.status).toBe(401)
+    expect(signedOut.headers.get('Cache-Control')).toBe('no-store')
+    vi.stubEnv('REEF_READ_ONLY', 'true')
+    const demo = await GET({ request: signedIn })
+    expect(demo.status).toBe(403)
+    expect(demo.headers.get('Cache-Control')).toBe('no-store')
+    expect(read).not.toHaveBeenCalled()
+    expect(list).not.toHaveBeenCalled()
+
+    vi.stubEnv('REEF_READ_ONLY', 'false')
+    const allowed = await GET({ request: signedIn })
+    expect(allowed.status).toBe(200)
+    expect(await allowed.json()).toMatchObject({ sources: [{ id: 'media', label: 'Media' }] })
+    expect(read).toHaveBeenCalledWith('media')
+  })
+
   it('exposes stable scopes and exact decimal bytes, with stale last-good values after a failure', async () => {
     const statfs = vi.fn(async () => ({ type: 0xef53n, bsize: 4096n, blocks: 4000000000000n, bavail: 1000000000000n }))
     const store = createDiskCapacityStore({

@@ -43,6 +43,52 @@ function pointerClick(target: Element, button = 0) {
   target.dispatchEvent(event); return event
 }
 describe('native fish links with geometry picking', () => {
+  it.each(['Enter', ' '])('inspects a display-only fish with %j and leaves native links alone', async key => {
+    const display = { ...services[0], url: '' }
+    await act(async () => { root.render(<AquariumScene services={[display, services[1]]} paused />) })
+    const fish = anchor('clown')
+    expect(fish.getAttribute('role')).toBe('button')
+    const press = async (target: HTMLElement) => {
+      const down = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      await act(async () => {
+        target.focus()
+        target.dispatchEvent(down)
+        target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, repeat: true }))
+        target.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }))
+      })
+      return down.defaultPrevented
+    }
+    // A prior overlapping context menu can leave a borrowed destination on this element.
+    fish.href = services[1].url
+    expect(await press(fish)).toBe(true)
+    expect(fish.hasAttribute('href')).toBe(false)
+    expect(mock.focusServiceFish).toHaveBeenCalledExactlyOnceWith('clown')
+    expect(container.querySelector('.fish-inspect-card')).not.toBeNull()
+    mock.canActivate.mockReturnValue(false)
+    await press(fish)
+    expect(mock.activate).toHaveBeenCalledTimes(1)
+    const link = anchor('tang')
+    expect(link.hasAttribute('role')).toBe(false)
+    expect(await press(link)).toBe(false)
+    expect(mock.activate).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves Escape and feed shortcuts to the open demo controls', async () => {
+    const panel = document.createElement('section')
+    panel.className = 'demo-stocking-popover'
+    panel.setAttribute('role', 'dialog')
+    document.body.append(panel)
+    try {
+      await act(async () => {
+        for (const key of ['f', 'Escape']) panel.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+      })
+      expect(mock.resetZoom).not.toHaveBeenCalled()
+      expect(mock.feedFish).not.toHaveBeenCalled()
+    } finally {
+      panel.remove()
+    }
+  })
+
   it('resolves the current real Services control for a renderer focus handoff', async () => {
     const getFallback = focusHandoff.get!
     expect(getFallback()).toBeNull()
@@ -661,5 +707,39 @@ describe('interactive fish feeding controls (AQ-154)', () => {
     })
     expect(mock.resetZoom).toHaveBeenCalled()
     expect(mock.feedFish).toHaveBeenCalledTimes(1)
+  })
+
+  it('maps upper-water tap-to-feed along the rotated tank top edge inside a +90deg mobile stage (AQ-159)', async () => {
+    const onFeedDropped = vi.fn()
+    const stage = document.createElement('div')
+    stage.className = 'aquarium-stage'
+    stage.dataset.stageRotated = 'true'
+    container.append(stage)
+    const rotatedRoot = createRoot(stage)
+    try {
+      await act(async () => {
+        rotatedRoot.render(<AquariumScene services={services} paused={false} onFeedDropped={onFeedDropped} />)
+      })
+      const scene = stage.querySelector<HTMLElement>('.aquarium-scene')!
+      // Physical 402x874 portrait box for a +90deg-rotated 874x402 landscape stage:
+      // tank top (water surface, localY <= 80.4) sits at physical right edge (clientX >= 321.6).
+      vi.spyOn(scene, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 402, 874))
+
+      // Physical top edge (clientY=40, clientX=150) is left mid-depth (localX=40, localY=252) -> no feed.
+      await act(async () => {
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 150, clientY: 40 }))
+      })
+      expect(mock.feedFish).not.toHaveBeenCalled()
+
+      // Physical right edge (clientX=360, clientY=420) is upper water surface (localX=420, localY=42 <= 80.4) -> feed!
+      await act(async () => {
+        scene.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 360, clientY: 420 }))
+      })
+      expect(mock.feedFish).toHaveBeenCalledExactlyOnceWith({ clientX: 360, clientY: 420 })
+      expect(onFeedDropped).toHaveBeenCalledTimes(1)
+    } finally {
+      await act(async () => rotatedRoot.unmount())
+      stage.remove()
+    }
   })
 })

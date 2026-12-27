@@ -290,4 +290,29 @@ describe('HUD-aware service label deconfliction', () => {
     expect(behindResult.faded).toBe(true)
     verifyVisible([behindPill], [behindResult], viewport, [controlsPill])
   })
+
+  it('transforms physical HUD bounding rects into +90deg rotated stage coordinates (AQ-159)', () => {
+    const fakeScope = {
+      querySelectorAll: () => [
+        // Top-right controls bar in an 874x402 stage (x=666..866, y=8..50, 200x42)
+        // sits at left=352..394, top=666..866 in physical 402x874 space.
+        { getBoundingClientRect: () => ({ left: 352, top: 666, width: 42, height: 200 }) },
+      ],
+    } as unknown as Element
+    const hostRect = { left: 0, top: 0, width: 402, height: 874 }
+    const obstacles = collectHudObstacleRects(fakeScope, hostRect, 10, true)
+    expect(obstacles).toEqual([
+      {
+        id: `${HUD_OBSTACLE_ID_PREFIX}0`,
+        body: { x: 656, y: -2, width: 220, height: 62 },
+      },
+    ])
+
+    // Verify label de-confliction uses the rotated local obstacle in an 874x402 stage.
+    const stageViewport = { width: 874, height: 402 }
+    const nearControls = placement('rotated-controls', { x: 635, y: 18, width: 62, height: 34 }, 1, 80, 22)
+    const result = resolveLabelDeconflicts([nearControls], stageViewport, obstacles)[0]
+    expect(result.faded).toBe(false)
+    expect(overlaps(resolved(nearControls, result), obstacles[0].body)).toBe(false)
+  })
 })

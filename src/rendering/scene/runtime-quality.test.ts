@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   ADAPTIVE_COOLDOWN_MS,
+  ADAPTIVE_MAX_STEP_UP_COOLDOWN_MS,
   ADAPTIVE_MIN_WINDOW_FRAMES,
+  ADAPTIVE_OSCILLATION_WINDOW_MS,
   ADAPTIVE_STEP_DOWN_EMA_MS,
   ADAPTIVE_STEP_DOWN_P95_MS,
+  ADAPTIVE_STEP_UP_COOLDOWN_MS,
   ADAPTIVE_STEP_UP_EMA_MS,
   ADAPTIVE_WINDOW_DURATION_MS,
   ADAPTIVE_WINDOW_FRAMES,
@@ -321,6 +324,79 @@ describe('AdaptiveQualityController (AQ-76 AC #3)', () => {
     // After the cooldown, the next sustained slow window steps down to Low.
     expect(feedWindow(controller, 25, 10000)).toBe('low')
     expect(ADAPTIVE_COOLDOWN_MS).toBe(5000)
+  })
+
+  it('holds stepped-down tiers sticky for 30 s before allowing step-up recovery', () => {
+    const controller = new AdaptiveQualityController()
+    expect(controller.stepUpCooldownMs).toBe(ADAPTIVE_STEP_UP_COOLDOWN_MS)
+    expect(feedWindow(controller, 25, 0)).toBe('high')
+    expect(feedWindow(controller, 25, 10_000)).toBe('balanced')
+
+    // Sustained 60 Hz windows inside the 30 s sticky hold keep Balanced active.
+    expect(feedWindow(controller, 1000 / 60, 15_000)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 22_000)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 30_000)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 39_000)).toBe('balanced')
+    // Once >= 30 s has elapsed since the step-down at 10,120 ms, recovery proceeds.
+    expect(feedWindow(controller, 1000 / 60, 40_200)).toBe('high')
+  })
+
+  it('backs off step-up cooldown 30 s -> 60 s -> 120 s on oscillation and resets after stability', () => {
+    const controller = new AdaptiveQualityController('balanced')
+    // Step up to High at 20,120 ms.
+    expect(feedWindow(controller, 1000 / 60, 0)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 10_000)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 20_000)).toBe('high')
+    // Relapse within 30 s (at 35,120 ms) -> backoff doubles to 60 s.
+    expect(feedWindow(controller, 25, 30_000)).toBe('high')
+    expect(feedWindow(controller, 25, 35_000)).toBe('balanced')
+    expect(controller.stepUpCooldownMs).toBe(60_000)
+
+    // Blocked at +40 s, allowed at +60 s (95,200 ms).
+    expect(feedWindow(controller, 1000 / 60, 50_000)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 60_000)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 75_000)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 95_200)).toBe('high')
+
+    // Second relapse within 30 s (at 110,120 ms) -> backoff doubles to 120 s cap.
+    expect(feedWindow(controller, 25, 105_000)).toBe('high')
+    expect(feedWindow(controller, 25, 110_000)).toBe('balanced')
+    expect(controller.stepUpCooldownMs).toBe(ADAPTIVE_MAX_STEP_UP_COOLDOWN_MS)
+
+    // Blocked before +120 s, allowed once >= 120 s has elapsed.
+    expect(feedWindow(controller, 1000 / 60, 160_000)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 190_000)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 229_000)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 230_200)).toBe('high')
+
+    // Third relapse would exceed 120 s but stays capped at 120 s.
+    expect(feedWindow(controller, 25, 240_000)).toBe('high')
+    expect(feedWindow(controller, 25, 245_000)).toBe('balanced')
+    expect(controller.stepUpCooldownMs).toBe(ADAPTIVE_MAX_STEP_UP_COOLDOWN_MS)
+
+    // After recovering and holding stably past ADAPTIVE_OSCILLATION_WINDOW_MS, backoff resets to 30 s.
+    expect(feedWindow(controller, 1000 / 60, 300_000)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 330_000)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 366_000)).toBe('high')
+    expect(feedWindow(controller, 1000 / 60, 366_200 + ADAPTIVE_OSCILLATION_WINDOW_MS)).toBe('high')
+    expect(controller.stepUpCooldownMs).toBe(ADAPTIVE_STEP_UP_COOLDOWN_MS)
+  })
+
+  it('preserves sticky hold and oscillation backoff across excluded frames', () => {
+    const controller = new AdaptiveQualityController('balanced')
+    expect(feedWindow(controller, 1000 / 60, 0)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 10_000)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 20_000)).toBe('high')
+    expect(feedWindow(controller, 25, 25_000)).toBe('high')
+    expect(feedWindow(controller, 25, 30_000)).toBe('balanced')
+    expect(controller.stepUpCooldownMs).toBe(60_000)
+
+    controller.recordFrameInterval(1000 / 60, 40_000, true)
+    expect(controller.stepUpCooldownMs).toBe(60_000)
+    expect(feedWindow(controller, 1000 / 60, 45_000)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 55_000)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 75_000)).toBe('balanced')
+    expect(feedWindow(controller, 1000 / 60, 90_200)).toBe('high')
   })
 
   it('ignores hidden/paused/reduced-motion frames and clears the window', () => {

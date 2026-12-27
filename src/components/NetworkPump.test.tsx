@@ -103,6 +103,12 @@ describe('NetworkPump visual indicator (AQ-17)', () => {
     expect(pumpEl.textContent).toContain('OUT')
     expect(pumpEl.textContent).toContain('320 KB/s')
 
+    act(() => root!.render(<NetworkPump pump={freshPump} paused={false} inScene />))
+    expect(host.querySelector('.network-pump, svg')).toBeNull()
+    expect(host.querySelector('aside.sr-only')).toBe(pumpEl)
+    expect(pumpEl.textContent).toContain('1.5 MB/s')
+    expect(pumpEl.textContent).toContain('320 KB/s')
+
     // Pausing freezes both impeller and directional flow immediately while keeping readings readable.
     act(() => {
       root!.render(<NetworkPump pump={freshPump} paused={true} />)

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { DiskReservoir, DiskReservoirSettings, useDiskReservoir } from '../components/DiskReservoir'
-import { NetworkPump, NetworkPumpSettings, useNetworkPump } from '../components/NetworkPump'
+import { NetworkPumpSettings, useNetworkPump } from '../components/NetworkPump'
 import { AquariumScene } from '../components/AquariumScene'
 import { DemoStockingControls } from '../components/DemoStockingControls'
 import { CloseIcon, FeedIcon, FishIcon, PauseIcon, ServicesIcon, SettingsIcon } from '../components/Icons'
@@ -107,6 +107,7 @@ function ReefHome() {
   const managerTrigger = useRef<HTMLElement | null>(null)
   const demoTrigger = useRef<HTMLButtonElement | null>(null)
   const demoPopover = useRef<HTMLElement | null>(null)
+  const demoClose = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -122,23 +123,26 @@ function ReefHome() {
 
   useEffect(() => {
     if (!demoPopoverOpen) return
+    demoClose.current?.focus({ preventScroll: true })
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
       event.preventDefault()
       setDemoPopoverOpen(false)
       window.requestAnimationFrame(() => demoTrigger.current?.focus())
     }
-    function onPointerDown(event: PointerEvent) {
+    function dismissOutside(event: PointerEvent | FocusEvent) {
       const target = event.target as Node | null
       if (!target) return
       if (demoPopover.current?.contains(target) || demoTrigger.current?.contains(target)) return
       setDemoPopoverOpen(false)
     }
     window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('pointerdown', dismissOutside)
+    window.addEventListener('focusin', dismissOutside)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('pointerdown', dismissOutside)
+      window.removeEventListener('focusin', dismissOutside)
     }
   }, [demoPopoverOpen])
 
@@ -203,7 +207,7 @@ function ReefHome() {
     window.requestAnimationFrame(() => managerTrigger.current?.focus())
   }
 
-  const reservoir = useDiskReservoir()
+  const reservoir = useDiskReservoir({ enabled: canAccessPrivate })
   const pump = useNetworkPump({ enabled: canAccessPrivate })
   const motionStopped = paused || reducedBySystem
 
@@ -269,89 +273,92 @@ function ReefHome() {
 
   return (
     <main className="page-shell">
-      <AquariumScene
-        services={activeServices}
-        paused={motionStopped}
-        configurationReady={demoMode ? true : isLoaded}
-        focusFallbackRef={servicesTrigger}
-        fpsCounterEnabled={fpsCounterEnabled}
-        showUnlinkedLabels={showUnlinkedLabels}
-        thermometerPlacement={canAccessPrivate ? thermometerPlacement : 'hidden'}
-        thermometerSensorId={thermometerSensorId}
-        thermometerReading={canAccessPrivate ? thermometerReading : undefined}
-        predationEnabled={predationEnabled}
-        eatenServices={eatenServices}
-        onEatenServicesChange={setEatenServices}
-        restockSignal={restockSignal}
-        onRestockEatenFish={restockEatenFish}
-        feedSignal={feedSignal}
-        onFeedDropped={handleFeedDropped}
-      />
-      <DiskReservoir reservoir={reservoir} />
-      {canAccessPrivate && <NetworkPump pump={pump} paused={motionStopped} />}
-      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{feedAnnouncement}</div>
-      <div className="aquarium-controls" role="group" aria-label="Aquarium controls">
-        <button ref={servicesTrigger} className="scene-control services-control" type="button" onClick={openServices} aria-haspopup="dialog" aria-expanded={servicesOpen} title={demoMode ? 'Open demo shortcuts' : 'Open service shortcuts'}><ServicesIcon /><span>Services</span></button>
-        {demoMode && (
-          <button
-            ref={demoTrigger}
-            className={`scene-control demo-fish-control${demoPopoverOpen ? ' is-open' : ''}`}
-            type="button"
-            onClick={() => setDemoPopoverOpen((open) => !open)}
-            aria-haspopup="dialog"
-            aria-expanded={demoPopoverOpen}
-            aria-controls="demo-stocking-popover"
-            aria-label={demoStocking.maxFish ? 'Demo fish: Max (all fish and invertebrates)' : `Demo fish: ${demoStocking.fishCount}`}
-            title={demoStocking.maxFish ? 'Demo stocking: all fish & inverts' : `Demo stocking: ${demoStocking.fishCount} fish`}
-          >
-            <FishIcon />
-            <span>{demoStocking.maxFish ? 'Max' : demoStocking.fishCount}</span>
-          </button>
-        )}
-        <button className={`scene-control feed-control${feedPulse ? ' is-feeding' : ''}`} type="button" onClick={triggerFeed} aria-disabled={motionStopped || undefined} aria-label={reducedBySystem ? 'Feed fish (unavailable while reduced motion is enabled)' : paused ? 'Feed fish (resume motion to feed)' : 'Feed fish'} title={reducedBySystem ? 'Reduced motion enabled' : paused ? 'Resume motion to feed fish' : 'Feed fish (F)'}><FeedIcon /><span>Feed</span></button>
-        <button className="scene-control icon-control" type="button" onClick={() => setPaused(!paused)} aria-pressed={motionStopped} disabled={reducedBySystem} aria-label={reducedBySystem ? 'Reduced motion enabled by system' : paused ? 'Resume fish movement' : 'Pause fish movement'} title={reducedBySystem ? 'Reduced motion' : paused ? 'Resume motion' : 'Pause motion'}><PauseIcon paused={paused && !reducedBySystem} /></button>
-        <button className="scene-control icon-control" type="button" onClick={openManager} aria-label={demoMode ? 'Demo aquarium settings' : 'Service settings'} aria-haspopup="dialog" title={demoMode ? 'Demo settings' : 'Manage services'}><SettingsIcon /></button>
-      </div>
-      {demoMode && demoPopoverOpen && (
-        <section
-          id="demo-stocking-popover"
-          ref={demoPopover}
-          className="demo-stocking-popover"
-          role="dialog"
-          aria-labelledby="demo-popover-title"
-        >
-          <header className="demo-popover-header">
-            <div>
-              <p className="demo-popover-kicker">Demo reef</p>
-              <h2 id="demo-popover-title">Stock the tank</h2>
-            </div>
+      <div className="aquarium-stage">
+        <AquariumScene
+          services={activeServices}
+          paused={motionStopped}
+          networkPump={canAccessPrivate ? pump : undefined}
+          configurationReady={demoMode ? true : isLoaded}
+          focusFallbackRef={servicesTrigger}
+          fpsCounterEnabled={fpsCounterEnabled}
+          showUnlinkedLabels={showUnlinkedLabels}
+          thermometerPlacement={canAccessPrivate ? thermometerPlacement : 'hidden'}
+          thermometerSensorId={thermometerSensorId}
+          thermometerReading={canAccessPrivate ? thermometerReading : undefined}
+          predationEnabled={predationEnabled}
+          eatenServices={eatenServices}
+          onEatenServicesChange={setEatenServices}
+          restockSignal={restockSignal}
+          onRestockEatenFish={restockEatenFish}
+          feedSignal={feedSignal}
+          onFeedDropped={handleFeedDropped}
+        />
+        {canAccessPrivate && <DiskReservoir reservoir={reservoir} />}
+        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{feedAnnouncement}</div>
+        <div className="aquarium-controls" role="group" aria-label="Aquarium controls">
+          <button ref={servicesTrigger} className="scene-control services-control" type="button" onClick={openServices} aria-haspopup="dialog" aria-expanded={servicesOpen} title={demoMode ? 'Open demo shortcuts' : 'Open service shortcuts'}><ServicesIcon /><span>Services</span></button>
+          {demoMode && (
             <button
+              ref={demoTrigger}
+              className={`scene-control demo-fish-control${demoPopoverOpen ? ' is-open' : ''}`}
               type="button"
-              className="icon-button close-button demo-popover-close"
-              onClick={() => {
-                setDemoPopoverOpen(false)
-                window.requestAnimationFrame(() => demoTrigger.current?.focus())
-              }}
-              aria-label="Close demo fish controls"
+              onClick={() => setDemoPopoverOpen((open) => !open)}
+              aria-haspopup="dialog"
+              aria-expanded={demoPopoverOpen}
+              aria-controls="demo-stocking-popover"
+              aria-label={demoStocking.maxFish ? 'Demo fish: Max (all fish and invertebrates)' : `Demo fish: ${demoStocking.fishCount}`}
+              title={demoStocking.maxFish ? 'Demo stocking: all fish & inverts' : `Demo stocking: ${demoStocking.fishCount} fish`}
             >
-              <CloseIcon />
+              <FishIcon />
+              <span>{demoStocking.maxFish ? 'Max' : demoStocking.fishCount}</span>
             </button>
-          </header>
-          <DemoStockingControls
-            fishCount={demoStocking.fishCount}
-            maxFish={demoStocking.maxFish}
-            onChangeFishCount={changeDemoFishCount}
-            onToggleMaxFish={toggleDemoMaxFish}
-            compact
-          />
-          {authStatus.authEnabled && !authStatus.authenticated && (
-            <div className="demo-popover-footer">
-              <span>Want your private links?</span>
-              <a className="demo-popover-signin" href={authStatus.loginUrl || '/login'}>Sign in</a>
-            </div>
           )}
-        </section>
-      )}
+          <button className={`scene-control feed-control${feedPulse ? ' is-feeding' : ''}`} type="button" onClick={triggerFeed} aria-disabled={motionStopped || undefined} aria-label={reducedBySystem ? 'Feed fish (unavailable while reduced motion is enabled)' : paused ? 'Feed fish (resume motion to feed)' : 'Feed fish'} title={reducedBySystem ? 'Reduced motion enabled' : paused ? 'Resume motion to feed fish' : 'Feed fish (F)'}><FeedIcon /><span>Feed</span></button>
+          <button className="scene-control icon-control" type="button" onClick={() => setPaused(!paused)} aria-pressed={motionStopped} disabled={reducedBySystem} aria-label={reducedBySystem ? 'Reduced motion enabled by system' : paused ? 'Resume fish movement' : 'Pause fish movement'} title={reducedBySystem ? 'Reduced motion' : paused ? 'Resume motion' : 'Pause motion'}><PauseIcon paused={paused && !reducedBySystem} /></button>
+          <button className="scene-control icon-control" type="button" onClick={openManager} aria-label={demoMode ? 'Demo aquarium settings' : 'Service settings'} aria-haspopup="dialog" title={demoMode ? 'Demo settings' : 'Manage services'}><SettingsIcon /></button>
+        </div>
+        {demoMode && demoPopoverOpen && (
+          <section
+            id="demo-stocking-popover"
+            ref={demoPopover}
+            className="demo-stocking-popover"
+            role="dialog"
+            aria-labelledby="demo-popover-title"
+          >
+            <header className="demo-popover-header">
+              <div>
+                <p className="demo-popover-kicker">Demo reef</p>
+                <h2 id="demo-popover-title">Stock the tank</h2>
+              </div>
+              <button
+                type="button"
+                ref={demoClose}
+                className="icon-button close-button demo-popover-close"
+                onClick={() => {
+                  setDemoPopoverOpen(false)
+                  window.requestAnimationFrame(() => demoTrigger.current?.focus())
+                }}
+                aria-label="Close demo fish controls"
+              >
+                <CloseIcon />
+              </button>
+            </header>
+            <DemoStockingControls
+              fishCount={demoStocking.fishCount}
+              maxFish={demoStocking.maxFish}
+              onChangeFishCount={changeDemoFishCount}
+              onToggleMaxFish={toggleDemoMaxFish}
+              compact
+            />
+            {authStatus.authEnabled && !authStatus.authenticated && (
+              <div className="demo-popover-footer">
+                <span>Want your private links?</span>
+                <a className="demo-popover-signin" href={authStatus.loginUrl || '/login'}>Sign in</a>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
       {servicesOpen && <ServicesDialog services={activeServices} eatenServices={eatenServices} onRestockEatenFish={restockEatenFish} onClose={() => closeServices()} onManage={manageFromServices} demoMode={demoMode} />}
       {managerOpen && <ServiceManager
         equipmentSettings={canAccessPrivate ? <><DiskReservoirSettings reservoir={reservoir} /><NetworkPumpSettings pump={pump} /></> : undefined}

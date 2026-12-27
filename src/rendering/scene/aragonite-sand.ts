@@ -26,6 +26,7 @@ export type AragoniteSandConfig = Readonly<{
   textureSize?: number
   narrow?: boolean
   contactFootprints?: readonly RockFootprint[]
+  halfWidth?: number
 }>
 
 export type AragoniteSandBed = SandSurfaceMaps & Readonly<{
@@ -37,7 +38,7 @@ export type AragoniteSandBed = SandSurfaceMaps & Readonly<{
   corallineInstances: THREE.InstancedMesh
   loadSurfaceMaps(): Promise<void>
   update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean): void
-  setLayout(narrow: boolean, layout?: Pick<AragoniteSandConfig, 'contactFootprints'>): void
+  setLayout(narrow: boolean, layout?: Pick<AragoniteSandConfig, 'contactFootprints' | 'halfWidth'>): void
   dispose(): void
 }>
 
@@ -48,8 +49,8 @@ export const FRONT_SAND_EDGE_Z = 1.22
 export const INVERTEBRATE_MAX_SAND_Z = FRONT_SAND_EDGE_Z - 0.14
 const FRONT_SAND_EDGE_BOTTOM_Y = -2.845
 
-function sandEnclosureBounds(narrow: boolean) {
-  const { halfWidth, backZ, bottomY } = glassEnclosureLayout(narrow, 2.6)
+function sandEnclosureBounds(narrow: boolean, minHalfWidth?: number) {
+  const { halfWidth, backZ, bottomY } = glassEnclosureLayout(narrow, 2.6, minHalfWidth)
   return {
     halfWidth,
     width: halfWidth * 2,
@@ -381,17 +382,18 @@ function applySandGeometryElevation(
   geometry.computeVertexNormals()
 }
 
-function createSandPlaneGeometry(narrow: boolean, footprints: readonly RockFootprint[]): THREE.PlaneGeometry {
-  const { width, depth, centerZ } = sandEnclosureBounds(narrow)
+function createSandPlaneGeometry(narrow: boolean, footprints: readonly RockFootprint[], minHalfWidth?: number): THREE.PlaneGeometry {
+  const { width, depth, centerZ } = sandEnclosureBounds(narrow, minHalfWidth)
   const geometry = new THREE.PlaneGeometry(width, depth, 128, 80)
   applySandGeometryElevation(geometry, narrow, centerZ, footprints)
   return geometry
 }
 
-function createFrontSandEdgeGeometry(narrow: boolean, footprints: readonly RockFootprint[]): THREE.BufferGeometry {
+function createFrontSandEdgeGeometry(narrow: boolean, footprints: readonly RockFootprint[], minHalfWidth?: number): THREE.BufferGeometry {
   const segmentsX = 96
-  const { width, frontZ, bottomY: baseSandY } = sandEnclosureBounds(narrow)
+  const { width, frontZ, bottomY: baseSandY } = sandEnclosureBounds(narrow, minHalfWidth)
   const bottomY = FRONT_SAND_EDGE_BOTTOM_Y
+  const uvRepeatX = (12 * width) / 15.6
 
   const positions = new Float32Array((segmentsX + 1) * 2 * 3)
   const normals = new Float32Array((segmentsX + 1) * 2 * 3)
@@ -410,14 +412,14 @@ function createFrontSandEdgeGeometry(narrow: boolean, footprints: readonly RockF
     positions[topIdx * 3 + 1] = topY
     positions[topIdx * 3 + 2] = frontZ
     normals[topIdx * 3 + 2] = 1
-    uvs[topIdx * 2] = u * 12
+    uvs[topIdx * 2] = u * uvRepeatX
     uvs[topIdx * 2 + 1] = 1
 
     positions[botIdx * 3] = wx
     positions[botIdx * 3 + 1] = bottomY
     positions[botIdx * 3 + 2] = frontZ
     normals[botIdx * 3 + 2] = 1
-    uvs[botIdx * 2] = u * 12
+    uvs[botIdx * 2] = u * uvRepeatX
     uvs[botIdx * 2 + 1] = 0
 
     if (i < segmentsX) {
@@ -444,10 +446,11 @@ function populateScatterInstances(
   narrow: boolean,
   footprints: readonly RockFootprint[],
   visibleFragments: boolean,
+  minHalfWidth?: number,
 ): void {
   const dummy = new THREE.Object3D()
   const color = new THREE.Color()
-  const { halfWidth, backZ, frontZ, bottomY: baseSandY } = sandEnclosureBounds(narrow)
+  const { halfWidth, backZ, frontZ, bottomY: baseSandY } = sandEnclosureBounds(narrow, minHalfWidth)
 
   let seed = narrow ? 4109 : 8293
   const rand = () => {
@@ -536,6 +539,7 @@ function populateScatterInstances(
 export function createAragoniteSandBed(config: AragoniteSandConfig = {}): AragoniteSandBed {
   let narrow = Boolean(config.narrow)
   let customContacts = config.contactFootprints
+  let customHalfWidth = config.halfWidth
   const resolveFootprints = () => customContacts ?? getRockFootprintsForViewport(narrow)
   let footprints = resolveFootprints()
   let contactSlots = Math.max(1, customContacts?.length ?? 2)
@@ -543,7 +547,7 @@ export function createAragoniteSandBed(config: AragoniteSandConfig = {}): Aragon
     config.textureSize ?? 512,
   )
 
-  let sandGeometry = createSandPlaneGeometry(narrow, footprints)
+  let sandGeometry = createSandPlaneGeometry(narrow, footprints, customHalfWidth)
 
   const sandUniforms = {
     uContactFootprints: { value: Array.from({ length: contactSlots }, () => new THREE.Vector4(0, 0, 1, 1)) },
@@ -730,14 +734,14 @@ normal = perturbNormalArb(-vViewPosition, normal, dHdxy_fwd(), faceDirection);
     )
   }
 
-  const initialBounds = sandEnclosureBounds(narrow)
+  const initialBounds = sandEnclosureBounds(narrow, customHalfWidth)
   const sandMesh = new THREE.Mesh(sandGeometry, sandMaterial)
   sandMesh.name = 'AragoniteSandBed'
   sandMesh.rotation.x = -Math.PI / 2
   sandMesh.position.set(0, initialBounds.bottomY, initialBounds.centerZ)
   sandMesh.receiveShadow = true
 
-  let frontEdgeGeometry = createFrontSandEdgeGeometry(narrow, footprints)
+  let frontEdgeGeometry = createFrontSandEdgeGeometry(narrow, footprints, customHalfWidth)
   const frontEdgeMaterial = new THREE.MeshStandardMaterial({
     map: surfaceMaps.albedoTexture,
     roughness: 0.94,
@@ -816,7 +820,7 @@ diffuseColor.rgb = edgeColor;`,
   corallineInstances.receiveShadow = true
   corallineInstances.raycast = () => {}
 
-  populateScatterInstances(rubbleInstances, shellInstances, corallineInstances, narrow, footprints, Boolean(customContacts))
+  populateScatterInstances(rubbleInstances, shellInstances, corallineInstances, narrow, footprints, Boolean(customContacts), customHalfWidth)
 
   const group = new THREE.Group()
   group.name = 'AragoniteSandGroup'
@@ -872,9 +876,10 @@ diffuseColor.rgb = edgeColor;`,
     update(_elapsedSeconds: number, _paused: boolean, _reducedMotion: boolean) {
       // No-op: sand caustics now come from the shared caustics chunk.
     },
-    setLayout(nextNarrow: boolean, layout?: Pick<AragoniteSandConfig, 'contactFootprints'>) {
-      const nextContacts = layout ? layout.contactFootprints : customContacts
-      if (narrow === nextNarrow && customContacts === nextContacts) return
+    setLayout(nextNarrow: boolean, layout?: Pick<AragoniteSandConfig, 'contactFootprints' | 'halfWidth'>) {
+      const nextContacts = layout && 'contactFootprints' in layout ? layout.contactFootprints : customContacts
+      const nextHalfWidth = layout && 'halfWidth' in layout ? layout.halfWidth : customHalfWidth
+      if (narrow === nextNarrow && customContacts === nextContacts && customHalfWidth === nextHalfWidth) return
       const nextSlots = Math.max(1, nextContacts?.length ?? 2)
       if (contactSlots !== nextSlots || Boolean(customContacts) !== Boolean(nextContacts)) {
         contactSlots = nextSlots
@@ -883,19 +888,20 @@ diffuseColor.rgb = edgeColor;`,
       }
       narrow = nextNarrow
       customContacts = nextContacts
+      customHalfWidth = nextHalfWidth
       footprints = resolveFootprints()
       syncFootprintUniforms()
-      const nextSandGeom = createSandPlaneGeometry(narrow, footprints)
+      const nextSandGeom = createSandPlaneGeometry(narrow, footprints, customHalfWidth)
       sandMesh.geometry.dispose()
       sandMesh.geometry = nextSandGeom
       sandGeometry = nextSandGeom
-      const nextBounds = sandEnclosureBounds(narrow)
+      const nextBounds = sandEnclosureBounds(narrow, customHalfWidth)
       sandMesh.position.set(0, nextBounds.bottomY, nextBounds.centerZ)
-      const nextFrontGeom = createFrontSandEdgeGeometry(narrow, footprints)
+      const nextFrontGeom = createFrontSandEdgeGeometry(narrow, footprints, customHalfWidth)
       frontEdgeMesh.geometry.dispose()
       frontEdgeMesh.geometry = nextFrontGeom
       frontEdgeGeometry = nextFrontGeom
-      populateScatterInstances(rubbleInstances, shellInstances, corallineInstances, narrow, footprints, Boolean(customContacts))
+      populateScatterInstances(rubbleInstances, shellInstances, corallineInstances, narrow, footprints, Boolean(customContacts), customHalfWidth)
     },
     dispose() {
       if (disposed) return

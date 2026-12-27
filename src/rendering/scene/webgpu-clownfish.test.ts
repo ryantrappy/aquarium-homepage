@@ -20,7 +20,7 @@ describe('WebGPU Ocellaris clownfish gait (AQ-70.9)', () => {
     expect(cruise.hz).toBeGreaterThan(hover.hz)
   })
 
-  it('binds cleanly to the authored 11-bone Ocellaris clownfish GLB without mutating rest poses on zero dt', async () => {
+  it('binds cleanly to the authored 11-bone Ocellaris clownfish GLB and keeps both fin roots fixed through a stroke', async () => {
     const bytes = readFileSync(resolve(root, 'src/rendering/assets/fish/ocellaris-clownfish.glb'))
     const loader = new GLTFLoader().register(() => ({
       name: 'SKIP_MAT',
@@ -32,10 +32,15 @@ describe('WebGPU Ocellaris clownfish gait (AQ-70.9)', () => {
     const gait = bindClownfishGait(rig!)
     expect(gait).toBeDefined()
 
+    const leftRoot = rig!.pectoralLeft!.position.clone()
+    const rightRoot = rig!.pectoralRight!.position.clone()
     gait!.seek(0)
     const before = rig!.pectoralLeft!.quaternion.clone()
     gait!.advance(0.25, { pectoralLeftFlareRad: 0, pectoralRightFlareRad: 0, pectoralLeftPitchRad: 0, pectoralRightPitchRad: 0 })
     expect(rig!.pectoralLeft!.quaternion.angleTo(before)).toBeGreaterThan(0.01)
+
+    expect(rig!.pectoralLeft!.position.distanceTo(leftRoot)).toBeLessThan(1e-6)
+    expect(rig!.pectoralRight!.position.distanceTo(rightRoot)).toBeLessThan(1e-6)
 
     const wave = gait!.afterClip?.(0.35, false, 1 / 60)
     expect(wave).toBeGreaterThan(0)

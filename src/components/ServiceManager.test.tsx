@@ -81,6 +81,18 @@ afterEach(async () => {
 })
 
 describe('ServiceManager fish picker', () => {
+  it('starts at Close and focuses the name only when an edit is requested', async () => {
+    const view = await renderManager(props({ services: [existingService] }))
+    expect(document.activeElement).toBe(view.querySelector('.manager-header .close-button'))
+    const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { callback(0); return 1 })
+    try {
+      await act(async () => { view.querySelector<HTMLButtonElement>('[aria-label="Edit Home Assistant"]')!.click() })
+      expect(document.activeElement).toBe(view.querySelector('[placeholder="e.g. Home Assistant"]'))
+    } finally {
+      frame.mockRestore()
+    }
+  })
+
   it('updates the selected preview and radio assignment when another species is chosen', async () => {
     const view = await renderManager(props())
     const radio = view.querySelector<HTMLInputElement>('input[type="radio"][value="flame-angelfish"]')!

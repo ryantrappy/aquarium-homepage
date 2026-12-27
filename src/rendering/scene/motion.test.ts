@@ -485,7 +485,7 @@ describe('rendered fish travel adapter', () => {
       expect(traveled, `${service.name} should keep navigating instead of wedging`).toBeGreaterThan(.5)
     })
   })
-  it('uses the exact 3D capsule query to route below an overhang and guards every movement segment', () => {
+  it.each(['yellow-tang', 'desjardins-sailfin-tang'])('guards the route under an overhang with the exact 3D capsule query for %s', speciesId => {
     const query = collisionQuery(), calls: Array<{ start: { x: number; y: number; z: number }; end: { x: number; y: number; z: number }; radius: number }> = []
     const checked: CapsuleClearanceQuery = (start, end, radius, budget) => {
       calls.push({ start: { ...start }, end: { ...end }, radius })
@@ -496,7 +496,7 @@ describe('rendered fish travel adapter', () => {
     expect(route.status).toBe('route')
     if (route.status !== 'route') return
     expect(route.path.some(point => point.y < -.05)).toBe(true)
-    const fish = createSwimmingFish('mesh-overhang', 'yellow-tang', start, .5, undefined, { collisionRadiusM: .04 })
+    const fish = createSwimmingFish('mesh-overhang', speciesId, start, .5, undefined, { collisionRadiusM: .04 })
     fish.route = route.path; fish.waypoint = 1
     for (let i = 0; i < 2400 && fish.position.x < .5; i++) {
       const previousPitch = fish.pitch
@@ -507,13 +507,16 @@ describe('rendered fish travel adapter', () => {
     expect(Math.min(...calls.map(call => Math.min(call.start.y, call.end.y)))).toBeLessThan(-.05)
     expect(calls.every(call => call.radius === .04)).toBe(true)
   })
-  it('follows upward and downward vertical metric routes with rate-limited pitch and safe bounds', () => {
+  it.each([
+    { speciesId: 'ocellaris-clownfish', pitchLimit: MAX_PITCH_RAD_METRIC },
+    { speciesId: 'desjardins-sailfin-tang', pitchLimit: MAX_PITCH_RAD_RIGID_DISC },
+  ])('follows vertical metric routes with rate-limited pitch and safe bounds for $speciesId', ({ speciesId, pitchLimit }) => {
     const verticalOnly: CapsuleClearanceQuery = (start, end) => ({
       status: Math.hypot(end.x - start.x, end.z - start.z) <= 1e-5 ? 'clear' : 'blocked',
       work: { nodeVisits: 0, triangleTests: 0 },
     })
     for (const targetY of [-.65, .65]) {
-      const fish = createSwimmingFish(`vertical-${targetY}`, 'ocellaris-clownfish', { x: 0, y: 0, z: 0 }, .5, undefined, { collisionRadiusM: .04 })
+      const fish = createSwimmingFish(`vertical-${targetY}`, speciesId, { x: 0, y: 0, z: 0 }, .5, undefined, { collisionRadiusM: .04 })
       fish.yaw = 0
       // Keep this route test inside a stable open-water state so an unrelated
       // behavior transition cannot replace the hand-authored metric path.
@@ -528,6 +531,7 @@ describe('rendered fish travel adapter', () => {
         fish.routeGeneration = fish.behavior.navigationGeneration
         stepSwimmingFish(fish, habitat, 1 / 60)
         expect(Math.abs(fish.pitch - beforePitch)).toBeLessThanOrEqual(1.2 / 60 + 1e-9)
+        expect(Math.abs(fish.pitch)).toBeLessThanOrEqual(pitchLimit)
         expect(fish.position.x).toBeGreaterThanOrEqual(meshWater.min.x + .04)
         expect(fish.position.x).toBeLessThanOrEqual(meshWater.max.x - .04)
         expect(fish.position.y).toBeGreaterThanOrEqual(meshWater.min.y + .04)
@@ -1644,9 +1648,36 @@ describe('smooth fish angular kinematics', () => {
     expect(maxMetricPitchRadForSpecies('desjardins-sailfin-tang', 1.0, 0.9)).toBe(MAX_PITCH_RAD_RIGID_DISC)
     expect(maxMetricPitchRadForSpecies('blue-tang', 1.0, 0.9)).toBe(MAX_PITCH_RAD_LABRIFORM_CRUISER)
     expect(maxMetricPitchRadForSpecies('ocellaris-clownfish', 1.0, 0.9)).toBe(MAX_PITCH_RAD_AGILE_SWIMMER)
-    // Pure near-vertical shaft still unlocks ±π/2 so vertical detours remain navigable.
     expect(maxMetricPitchRadForSpecies('yellow-tang', 0.005, 0.65)).toBe(MAX_PITCH_RAD_METRIC)
     expect(maxMetricPitchRadForSpecies('ocellaris-clownfish', 0, -0.65)).toBe(MAX_PITCH_RAD_METRIC)
+    expect(maxMetricPitchRadForSpecies('desjardins-sailfin-tang', 0, 0.65)).toBe(MAX_PITCH_RAD_RIGID_DISC)
+    expect(maxMetricPitchRadForSpecies('desjardins-sailfin-tang', 0.005, -0.02)).toBe(MAX_PITCH_RAD_RIGID_DISC)
+  })
+
+  it.each([
+    { route: 'descending', y: 1.95, dy: -1.3, dx: 0, dz: 0 },
+    { route: 'climbing', y: 0.4, dy: 1.3, dx: 0, dz: 0 },
+    { route: 'turning away', y: 1.95, dy: -1.3, dx: 0.16, dz: -0.16 },
+  ])('keeps the sailfin within its cruise pitch while $route near the front glass', ({ y, dy, dx, dz }) => {
+    const water = meshHabitat(() => ({ status: 'clear', work: { nodeVisits: 0, triangleTests: 0 } }))
+    water.bounds = { min: { x: -5.6, y: -2.25, z: -4.6 }, max: { x: 5.6, y: 2.15, z: 2.8 } }
+    const start = { x: -2, y, z: 2.74 }
+    const fish = createSwimmingFish('sailfin-no-vertical-dive', 'desjardins-sailfin-tang', start, 1.01, undefined, {
+      collisionRadiusM: 0.04, initialYaw: 0,
+    })
+    fish.behavior = { ...fish.behavior, state: 'swim', stateElapsedSeconds: 0, stateDurationSeconds: 100, targetAnchor: undefined }
+    fish.routeGeneration = fish.behavior.navigationGeneration
+    fish.route = [start, { x: start.x + dx, y: y + dy, z: start.z + dz }]
+    fish.waypoint = 1
+
+    let maxPitch = 0
+    for (let frame = 0; frame < 600 && fish.waypoint < fish.route.length; frame++) {
+      stepSwimmingFish(fish, water, 1 / 60)
+      expect(fish.position.z).toBeLessThanOrEqual(water.bounds.max.z - 0.04)
+      maxPitch = Math.max(maxPitch, Math.abs(fish.pitch))
+    }
+    expect(maxPitch).toBeLessThanOrEqual(MAX_PITCH_RAD_RIGID_DISC)
+    expect((fish.position.y - y) * Math.sign(dy)).toBeGreaterThan(0.8)
   })
 
   it('advances across intermediate waypoints without a 1-frame dead-stop or yaw-rate drop', () => {
