@@ -4,16 +4,16 @@
 Category: Runbook
 Status: Active
 Authority: Operational
-Backlog: AQ-158, AQ-166
+Backlog: AQ-158, AQ-166, AQ-187
 Owner: @root
 Updated: 2026-12-26
 Upstream: docs/requirements.md, docs/deployment.md
-Downstream: src/server/auth.ts, src/routes/index.tsx, src/routes/api/telemetry
+Downstream: src/server/auth.ts, src/lib/useAuth.ts, src/routes/index.tsx, src/routes/api/telemetry
 -->
 
 > [!NOTE]
 > **Agent Context & Authority**
-> This operations guide covers the public demo and private equipment under AQ-158 and AQ-166.
+> This guide covers the public demo, private equipment and session expiry under AQ-158, AQ-166 and AQ-187.
 
 This homepage supports sharing outside your home network using **Authelia** forward authentication through your reverse proxy (e.g. Caddy), with no built-in password file or login page to maintain in the app.
 
@@ -44,6 +44,8 @@ docker compose --env-file .env -f deploy/compose.yaml up -d --build
 - **Public visitors (signed out — Demo Mode)**: Watch a public demo aquarium whose fish link to popular websites (GitHub, Google, YouTube, Wikipedia, Internet Archive, Reddit, etc.) instead of anything from your saved `reef-config.json`. Visitors can choose how many fish to stock (picked in order of the most common reef species) or check **Max fish** to add all reef fish and invertebrates, pause/resume or feed fish, and adjust browser-local display preferences (labels, predation, FPS counter).
 - **Hidden internal links**: Unauthenticated `GET /api/config` responses never read or expose your saved `reef-config.json` entries — internal URLs and service names are returned only to authenticated users. All configuration write requests (`PUT`/`POST /api/config`) return `401 Unauthorized`.
 - **Private equipment** stays hidden in the demo, including Settings. The browser waits for private access before polling the thermometer, disk reservoir or circulation pump. The `cpu-temperature`, `disk-capacity` and `network-traffic` endpoints under `/api/telemetry/` return `401` for signed-out proxy requests and `403` in read-only mode.
+- **Session expiry** returns the page to the demo when a configuration or equipment request receives `401` or `403`. Returning to a private tab also rechecks the session. Private service links, unsaved edits and equipment readings disappear together. The page keeps local display preferences. Sign in again or reload after restoring access to load saved services.
+- **Temporary outages** can leave an authorized user’s equipment reading stale or unavailable. On first load the browser waits for a verified session before requesting saved services or private readings.
 - **Signed-in users** can see saved services, view configured equipment and edit shortcuts when the reverse proxy forwards their verified identity and the configured access rules allow it.
 - **Long-lived sessions**: Configure `expiration` / `remember_me_duration` in your Authelia `configuration.yml` (for example `remember_me_duration: 1y`).
 

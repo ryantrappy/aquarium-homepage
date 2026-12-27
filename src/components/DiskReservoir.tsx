@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { reportAccessDenied } from '../lib/auth'
 import { diskTelemetry, formatDiskBytes, type ReservoirTelemetry } from '../lib/disk-reservoir'
 
 const storageKey = 'aquarium.disk-reservoir-scope'
@@ -37,7 +38,7 @@ export function useDiskReservoir({ enabled }: { enabled: boolean }) {
           cache: 'no-store', signal: controller.signal,
         })
         if (!active || request !== controller) return
-        if (response.status === 401 || response.status === 403) {
+        if (reportAccessDenied(response)) {
           setSources([])
           setReading(undefined)
           setScope(undefined)

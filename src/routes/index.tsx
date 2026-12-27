@@ -45,9 +45,9 @@ import { useServices } from '../lib/useServices'
 export const Route = createFileRoute('/')({ component: ReefHome })
 
 function ReefHome() {
-  const { services, isLoaded, loadError, retryLoad, addService, updateService, deleteService, importServices, resetServices } = useServices()
   const { authStatus, authLoaded } = useAuth()
   const canAccessPrivate = authLoaded && canAccessPrivateAquarium(authStatus)
+  const { services, isLoaded, loadError, retryLoad, addService, updateService, deleteService, importServices, resetServices } = useServices(canAccessPrivate)
   const demoMode = authLoaded && isDemoModeStatus(authStatus)
   const [managerOpen, setManagerOpen] = useState(false)
   const [servicesOpen, setServicesOpen] = useState(false)
@@ -74,6 +74,11 @@ function ReefHome() {
   const [thermometerPrefsLoaded, setThermometerPrefsLoaded] = useState(false)
   const [thermometerSensors, setThermometerSensors] = useState<CpuTemperatureSensor[]>([])
   const [thermometerReading, setThermometerReading] = useState<CpuTemperatureReading | undefined>(undefined)
+
+  useEffect(() => {
+    // A predation record includes the service name and private hostname.
+    setEatenServices([])
+  }, [canAccessPrivate])
 
   useEffect(() => {
     setFpsCounterEnabled(readFpsCounterEnabled())
@@ -147,7 +152,7 @@ function ReefHome() {
   }, [demoPopoverOpen])
 
   const demoServices = useMemo(() => selectDemoServices(demoStocking), [demoStocking])
-  const activeServices = demoMode ? demoServices : services
+  const activeServices = canAccessPrivate ? services : demoServices
 
   function changeDemoFishCount(count: number) {
     setDemoStocking((prev) => {
@@ -278,7 +283,7 @@ function ReefHome() {
           services={activeServices}
           paused={motionStopped}
           networkPump={canAccessPrivate ? pump : undefined}
-          configurationReady={demoMode ? true : isLoaded}
+          configurationReady={authLoaded && (demoMode || isLoaded)}
           focusFallbackRef={servicesTrigger}
           fpsCounterEnabled={fpsCounterEnabled}
           showUnlinkedLabels={showUnlinkedLabels}
@@ -361,6 +366,7 @@ function ReefHome() {
       </div>
       {servicesOpen && <ServicesDialog services={activeServices} eatenServices={eatenServices} onRestockEatenFish={restockEatenFish} onClose={() => closeServices()} onManage={manageFromServices} demoMode={demoMode} />}
       {managerOpen && <ServiceManager
+        key={canAccessPrivate ? 'private' : 'demo'}
         equipmentSettings={canAccessPrivate ? <><DiskReservoirSettings reservoir={reservoir} /><NetworkPumpSettings pump={pump} /></> : undefined}
         services={activeServices}
         onClose={closeManager}

@@ -1,76 +1,62 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { EXAMPLE_SERVICES, loadSharedConfig, parseImportedServices, saveSharedConfig, type ServiceConfig, type ServiceDraft } from './services'
 import { createServicesState, resetSharedConfigForSnapshot, type ServicesSnapshot, updateServiceById } from './services-state'
 import { serviceConfigSchema, sharedConfigSchema } from './validation'
 
-const state = createServicesState([...EXAMPLE_SERVICES])
+type ServicesState = ReturnType<typeof createServicesState>
 const serverSnapshot: ServicesSnapshot = { services: EXAMPLE_SERVICES, isLoaded: false }
-let revision: string | undefined
-let loadStarted = false
 
 function getServerSnapshot() {
   return serverSnapshot
 }
 
-function notify(services: ServiceConfig[], nextRevision?: string) {
-  if (nextRevision) revision = nextRevision
-  state.setServices(services, revision)
-}
-
-function notifyError(error: unknown) {
-  state.setError(error)
-}
-
-function ensureLoaded() {
-  const current = state.getSnapshot()
-  if (current.loadError) throw new Error(current.loadError)
-  if (!current.isLoaded || !revision) throw new Error('Shared settings are still loading. Your draft stays on this screen; wait for the connection or retry.')
-}
-
-async function reloadSharedConfig() {
+async function reloadSharedConfig(state: ServicesState) {
   try {
     const shared = await loadSharedConfig()
-    notify(shared.config.services, shared.revision)
+    state.setServices(shared.config.services, shared.revision)
   } catch (error) {
-    notifyError(error)
+    state.setError(error)
     throw error
   }
 }
 
-async function persist(services: unknown): Promise<void> {
-  ensureLoaded()
-  const config = sharedConfigSchema.parse({ version: 1, mode: 'reef', services })
-  try {
-    const saved = await saveSharedConfig(config, revision!)
-    notify(saved.config.services, saved.revision)
-  } catch (error) {
-    if (error instanceof Error && error.name === 'ConfigConflictError') {
-      try {
-        const latest = await loadSharedConfig()
-        notify(latest.config.services, latest.revision)
-      } catch (reloadError) {
-        notifyError(reloadError)
-      }
-    }
-    throw error
-  }
-}
-
-export function useServices() {
+export function useServices(enabled: boolean) {
+  // Isolate each access period. A late fetch or save can update its old store,
+  // but it cannot repopulate the demo or a later signed-in session.
+  const state = useMemo(() => createServicesState(), [enabled])
   const current = useSyncExternalStore(state.subscribe, state.getSnapshot, getServerSnapshot)
 
   useEffect(() => {
-    if (loadStarted) return
-    loadStarted = true
-    void reloadSharedConfig().catch(() => undefined)
-  }, [])
+    if (enabled) void reloadSharedConfig(state).catch(() => undefined)
+  }, [enabled, state])
+
+  function ensureLoaded() {
+    const snapshot = state.getSnapshot()
+    if (snapshot.loadError) throw new Error(snapshot.loadError)
+    if (!snapshot.isLoaded || !snapshot.revision) throw new Error('Shared settings are still loading. Your draft stays on this screen; wait for the connection or retry.')
+    return snapshot.revision
+  }
+
+  async function persist(services: unknown): Promise<void> {
+    const revision = ensureLoaded()
+    const config = sharedConfigSchema.parse({ version: 1, mode: 'reef', services })
+    try {
+      const saved = await saveSharedConfig(config, revision)
+      state.setServices(saved.config.services, saved.revision)
+    } catch (error) {
+      if (error instanceof Error && error.name === 'ConfigConflictError') {
+        await reloadSharedConfig(state).catch(() => undefined)
+      }
+      throw error
+    }
+  }
 
   return {
     services: current.services,
     loadError: current.loadError,
     isLoaded: current.isLoaded,
     retryLoad(): Promise<void> {
-      return reloadSharedConfig()
+      return enabled ? reloadSharedConfig(state) : Promise.resolve()
     },
     addService(draft: ServiceDraft): Promise<void> {
       ensureLoaded()
@@ -91,16 +77,12 @@ export function useServices() {
       return persist(imported)
     },
     resetServices(): Promise<void> {
-      return resetSharedConfigForSnapshot(state.getSnapshot(), revision).then((saved) => {
-        notify(saved.config.services, saved.revision)
+      const snapshot = state.getSnapshot()
+      return resetSharedConfigForSnapshot(snapshot, snapshot.revision).then((saved) => {
+        state.setServices(saved.config.services, saved.revision)
       }).catch(async (error: unknown) => {
         if (error instanceof Error && error.name === 'ConfigConflictError') {
-          try {
-            const latest = await loadSharedConfig()
-            notify(latest.config.services, latest.revision)
-          } catch (reloadError) {
-            notifyError(reloadError)
-          }
+          await reloadSharedConfig(state).catch(() => undefined)
         }
         throw error
       })

@@ -1,3 +1,4 @@
+import { reportAccessDenied } from './auth'
 import { serviceConfigSchema, serviceDraftSchema, serviceListSchema, sharedConfigSchema, type SharedConfig } from './validation'
 
 export type ServiceConfig = ReturnType<typeof serviceConfigSchema.parse>
@@ -52,6 +53,7 @@ export function exportServices(services: ServiceConfig[]) {
 }
 
 async function responseError(response: Response) {
+  reportAccessDenied(response)
   let message = 'The shared configuration is unavailable. Your changes were not saved.'
   try {
     const body: unknown = await response.json()

@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { AquariumScene } from '../components/AquariumScene'
+import { useAuth } from '../lib/useAuth'
 import { useServices } from '../lib/useServices'
 
 export const Route = createFileRoute('/test-coral')({
@@ -24,7 +25,8 @@ interface MeshDiagnostics {
 }
 
 function ProceduralCoralTestPage() {
-  const { services, isLoaded } = useServices()
+  const { authStatus, authLoaded } = useAuth()
+  const { services, isLoaded } = useServices(authStatus.canEdit)
   const [viewMode, setViewMode] = useState<ViewMode>('split')
   const [lightingPreset, setLightingPreset] = useState<'tutorial-studio' | 'reef-actinic'>('tutorial-studio')
   const [autoRotate, setAutoRotate] = useState(true)
@@ -570,7 +572,7 @@ function ProceduralCoralTestPage() {
               <AquariumScene
                 services={services}
                 paused={pausedTank}
-                configurationReady={isLoaded}
+                configurationReady={authLoaded && (!authStatus.canEdit || isLoaded)}
               />
               {/* Floating specimen inspection card overlaid inside the test tank */}
               <div
