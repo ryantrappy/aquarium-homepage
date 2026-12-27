@@ -1,6 +1,7 @@
 import {
   PointsNodeMaterial,
   type DataTexture,
+  type Node,
   type PointsMaterial,
 } from 'three/webgpu'
 import {
@@ -79,6 +80,7 @@ export function evaluateBubbleOpacityScale(styleOpacity: number): number {
 export function createWebGPUParticleMaterial(
   style: PointsMaterial,
   kind: WebGPUParticleKind = detectWebGPUParticleKind(style),
+  tintNode?: Node<'vec3'>,
 ): PointsNodeMaterial {
   const center = attribute('center', 'vec3')
   const idx = float(instanceIndex)
@@ -118,10 +120,11 @@ export function createWebGPUParticleMaterial(
     const specBot = max(0.0, dot(normal, normalize(vec3(0.34, -0.58, 0.74)))).pow(10.0).mul(0.45)
 
     const poolBoost = mix(0.55, 1.20, clamp(ledPool, 0.0, 1.0)).mul(mix(0.72, 1.16, heightLight))
-    const colorNode = interior
+    const rawColorNode = interior
       .add(vec3(0.64, 0.91, 1.0).mul(fresnel).mul(mix(0.62, 1.12, heightLight)))
       .add(vec3(1.18, 1.28, 1.35).mul(specTop).mul(poolBoost))
       .add(vec3(0.56, 0.88, 1.0).mul(specBot).mul(mix(0.55, 1.05, heightLight)))
+    const colorNode = tintNode ? rawColorNode.mul(tintNode) : rawColorNode
 
     const opacityScale = evaluateBubbleOpacityScale(style.opacity)
     const opacityNode = opacityScale <= 0
@@ -150,7 +153,8 @@ export function createWebGPUParticleMaterial(
   const scaleNode = mix(0.68, 1.52, seedHash)
   const softDisc = exp(r2.negate().mul(3.8)).mul(smoothstep(1.0, 0.68, r))
   const beamLit = clamp(ledPool, 0.0, 1.0).mul(heightLight)
-  const colorNode = mix(vec3(0.44, 0.66, 0.80), vec3(0.98, 0.96, 0.88), beamLit.mul(0.78))
+  const rawColorNode = mix(vec3(0.44, 0.66, 0.80), vec3(0.98, 0.96, 0.88), beamLit.mul(0.78))
+  const colorNode = tintNode ? rawColorNode.mul(tintNode) : rawColorNode
   const opacityNode = float(style.opacity).mul(mix(0.65, 1.48, beamLit)).mul(softDisc)
 
   return new PointsNodeMaterial({

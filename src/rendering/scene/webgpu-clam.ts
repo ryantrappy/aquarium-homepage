@@ -69,7 +69,7 @@ export function shadeWebGPUClam(
   rim: Node<'float'>,
   emission: Node<'vec3'>,
   part: WebGPUClamPart = 'mantle',
-): { color: Node<'vec3'>; emission: Node<'vec3'> } {
+): { color: Node<'vec3'>; emission: Node<'vec3'>; fluorescence: Node<'vec3'> } {
   const sun = smoothstep(-0.22, 0.58, up)
   const p = positionGeometry
   const srcLuma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
@@ -89,7 +89,7 @@ export function shadeWebGPUClam(
     node.roughnessNode = mix(float(0.84), float(0.66), fluteCrest)
     // Warm sunlit aragonite sand bounce along the scalloped lower shell ridges so front flutes read bright ivory limestone.
     const ridgeBounce = mix(vec3(0.32, 0.29, 0.23), vec3(0.56, 0.52, 0.42), fluteCrest).mul(color)
-    return { color, emission: emission.add(ridgeBounce) }
+    return { color, emission: emission.add(ridgeBounce), fluorescence: vec3(0, 0, 0) }
   }
 
   const ruffleEdge = smoothstep(0.28, 0.88, uv(1).x)
@@ -151,5 +151,15 @@ export function shadeWebGPUClam(
     .add(lipGlow.mul(0.28).mul(sun.mul(0.58).add(0.42)))
     .add(veinGlow)
 
-  return { color, emission: nextEmission }
+  // Electric turquoise, cyan, and royal-violet iridophore mantle fluorescence under 450 nm actinic light.
+  const mantleBand = smoothstep(0.32, 0.86, bandSignal)
+  const mantleGlow = mix(vec3(0.04, 0.98, 1.18), vec3(0.76, 0.22, 1.24), rim.mul(0.68).add(0.16))
+  const speckGlow = vec3(0.24, 1.20, 1.06).mul(filigree.mul(0.68).add(ruffleEdge.mul(0.44)))
+  const fluorescence = mantleGlow.mul(mantleBand.mul(0.68).add(rim.pow(1.8).mul(0.42)))
+    .add(speckGlow.mul(smoothstep(0.40, 0.85, bandSignal)))
+    .add(vec3(0.08, 0.84, 1.12).mul(throatVeins.mul(0.32).add(siphonLip.mul(0.26))))
+    .mul(throatDepth)
+    .mul(sun.mul(0.55).add(0.45))
+
+  return { color, emission: nextEmission, fluorescence }
 }

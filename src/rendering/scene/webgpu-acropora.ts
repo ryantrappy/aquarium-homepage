@@ -38,5 +38,12 @@ export function shadeWebGPUAcropora(
   node.normalNode = reliefNormal(detail.a.mul(.0027))
   const wrap = smoothstep(-.72, .08, up).oneMinus().mul(height.mul(.055).add(.045))
   const scatter = rim.pow(2).mul(tip.mul(.34).add(lip.mul(.26)))
-  return { color, emission: emission.add(color.mul(wrap.add(scatter).add(polyp.mul(.41)).add(.21))) }
+  const luma = color.r.mul(0.2126).add(color.g.mul(0.7152)).add(color.b.mul(0.0722))
+  const chromaHue = color.sub(vec3(luma)).mul(1.95).add(color).clamp(0, 1.35)
+  const tipFluoro = chromaHue.mul(vec3(1.12, 1.18, 1.22)).add(vec3(0.08, 0.20, 0.28))
+    .mul(tip.mul(0.64).add(lip.mul(0.32)).add(rim.pow(2).mul(0.24)))
+  const polypFluoro = mix(vec3(0.18, 1.12, 0.56), vec3(1.14, 0.42, 0.22), color.r.sub(color.g).add(0.5).clamp(0, 1))
+    .mul(polyp.mul(0.85))
+  const fluorescence = tipFluoro.add(polypFluoro)
+  return { color, emission: emission.add(color.mul(wrap.add(scatter).add(polyp.mul(.41)).add(.21))), fluorescence }
 }

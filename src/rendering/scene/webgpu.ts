@@ -15,6 +15,8 @@ import { bindYellowTangGait, prepareYellowTang } from './webgpu-yellow-tang'
 import { BLUE_TANG_FIN, bindBlueTangGait, prepareBlueTang } from './webgpu-blue-tang'
 import { bindGrouperGait } from './webgpu-grouper'
 import { WEBGPU_FIXTURE } from './webgpu-fixture'
+import { createWebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
+import type { PhotoperiodWeights } from '../../lib/lighting-settings'
 import { createLedReflection } from './webgpu-led-reflection'
 import { createSurfaceLibrary } from './webgpu-surfaces'
 import { prepareWebGPUClam } from './webgpu-clam'
@@ -75,9 +77,13 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
   }
 
   const fishShadowSlots = Array.from({ length: WEBGPU_FISH_SHADOW_SLOTS }, () => new Vector4(0, 0, 0, 0))
-  surfaces = createSurfaceLibrary(renderer, target.texture, led, fishShadowSlots)
+  const photoperiod = createWebGPUPhotoperiodUniforms()
+  surfaces = createSurfaceLibrary(renderer, target.texture, led, fishShadowSlots, photoperiod)
   return {
     renderer, dispose, fixture: WEBGPU_FIXTURE,
+    setPhotoperiodWeights(weights: PhotoperiodWeights) {
+      return photoperiod.apply(weights)
+    },
     setFishShadows(casters: readonly WebGPUFishShadowCaster[]) {
       const active = selectWebGPUFishShadowCasters(casters, fishShadowSlots.length)
       for (let i = 0; i < fishShadowSlots.length; i++) {
@@ -121,7 +127,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
     render(scene: Scene, camera: PerspectiveCamera, seconds: number, shafts: boolean) {
       if (failed || disposed) return
       try {
-        lighting ??= createWebGPULighting(renderer, scene, camera)
+        lighting ??= createWebGPULighting(renderer, scene, camera, photoperiod)
         lighting.render(seconds, shafts)
       } catch (error) {
         recover(error)
@@ -137,7 +143,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
       geometry.setIndex(plane.index)
       for (const [key, attr] of Object.entries(plane.attributes)) geometry.setAttribute(key, attr)
       geometry.setAttribute('center', centers)
-      const material = createWebGPUParticleMaterial(style)
+      const material = createWebGPUParticleMaterial(style, undefined, photoperiod.particleTint)
       const mesh = new Mesh(geometry, material)
       mesh.frustumCulled = false
       mesh.onBeforeRender = () => {

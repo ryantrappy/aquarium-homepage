@@ -26,17 +26,29 @@ const waterDepth = (WATER_SURFACE_Y + 2.8).toFixed(2)
 
 // Shape the PBR result in linear light, retaining shadows and tissue detail.
 export const fixtureShader = `
-fn reefFixture(p: vec3f, up: f32, fish: f32) -> vec3f {
+fn reefFixture(p: vec3f, up: f32, fish: f32, shade: vec3f, crownColor: vec3f, fishShade: vec3f, fishCrown: vec3f) -> vec3f {
   let depth = clamp((${WATER_SURFACE_Y} - p.y) / ${waterDepth}, 0.0, 1.0);
   let dx = (vec3f(p.x) - vec3f(${centers})) / (1.04 + 0.82 * depth);
   let dz = (p.z - (${z})) / (2.15 + 1.4 * depth);
   let pool = dot(exp(-dx * dx), vec3f(0.98, 1.08, 0.95)) * exp(-dz * dz);
   let crown = smoothstep(-0.38, 0.76, up);
   let reach = (0.38 + 0.92 * pool) * (1.12 - 0.55 * depth * depth);
-  let shade = vec3f(0.32, 0.41, 0.60);
-  let daylight = vec3f(0.99, 1.10, 1.28);
-  let lit = mix(shade, daylight, crown) * reach;
-  return mix(lit, mix(vec3f(0.63, 0.69, 0.83), daylight, crown) * (0.86 + 0.30 * pool), fish);
+  let lit = mix(shade, crownColor, crown) * reach;
+  return mix(lit, mix(fishShade, fishCrown, crown) * (0.86 + 0.30 * pool), fish);
+}
+`
+
+// Overhead 450 nm royal-blue excitation field for post-fixture coral biofluorescence.
+// Corals facing upward directly beneath the three LED banks glow brightest while
+// shaded overhangs retain natural three-dimensional falloff.
+export const fixtureExcitationShader = `
+fn fixtureExcitation(p: vec3f, up: f32) -> f32 {
+  let depth = clamp((${WATER_SURFACE_Y} - p.y) / ${waterDepth}, 0.0, 1.0);
+  let dx = (vec3f(p.x) - vec3f(${centers})) / (1.35 + 0.85 * depth);
+  let dz = (p.z - (${z})) / (2.45 + 1.4 * depth);
+  let pool = dot(exp(-dx * dx), vec3f(0.98, 1.08, 0.95)) * exp(-dz * dz);
+  let facing = smoothstep(-0.35, 0.68, up);
+  return (0.42 + 0.58 * facing) * (0.58 + 0.52 * clamp(pool, 0.0, 1.15)) * (1.06 - 0.32 * depth * depth);
 }
 `
 
@@ -45,17 +57,17 @@ fn reefFixture(p: vec3f, up: f32, fish: f32) -> vec3f {
 // and through the central arch opening (never crushed pitch-black cave).
 // Avoid an independent animated light pattern behind the volumetric shafts.
 export const rearWaterShader = `
-fn rearWater(p: vec3f) -> vec3f {
+fn rearWater(p: vec3f, bottomCol: vec3f, midCol: vec3f, upperCol: vec3f, crownCol: vec3f, archCol: vec3f) -> vec3f {
   let h = clamp((p.y + 2.8) / ${waterDepth}, 0.0, 1.0);
   let dx = (vec3f(p.x) - vec3f(${centers})) / 2.55;
   let spill = dot(exp(-dx * dx), vec3f(0.84, 1.04, 0.80));
   let broadSpill = 0.48 + 0.52 * clamp(spill, 0.0, 1.15);
-  let deepNavy = vec3f(0.0085, 0.028, 0.062);
-  let midSapphire = vec3f(0.010, 0.048, 0.096) * smoothstep(0.02, 0.78, h) * broadSpill;
-  let upperTeal = vec3f(0.013, 0.075, 0.122) * smoothstep(0.32, 1.0, h) * spill;
-  let crownGlow = vec3f(0.014, 0.095, 0.145) * pow(h, 4.2) * spill;
+  let deepNavy = bottomCol;
+  let midSapphire = midCol * smoothstep(0.02, 0.78, h) * broadSpill;
+  let upperTeal = upperCol * smoothstep(0.32, 1.0, h) * spill;
+  let crownGlow = crownCol * pow(h, 4.2) * spill;
   let d = vec2f(p.x / 2.1, (h - 0.24) / 0.26);
-  let archDepth = exp(-dot(d, d)) * vec3f(0.010, 0.044, 0.088);
+  let archDepth = exp(-dot(d, d)) * archCol;
   let seamTuck = mix(0.76, 1.0, smoothstep(0.0, 0.14, h));
   return (deepNavy + midSapphire + upperTeal + crownGlow + archDepth) * seamTuck;
 }
