@@ -30,10 +30,14 @@ import type { FishFlexUniforms } from './fish-flex-material'
 import { setSurfaceInputs } from './surface-inputs'
 import { createSurfaceLibrary } from './webgpu-surfaces'
 
-const studioFish = ['blue-tang', 'yellow-tang', 'royal-gramma', 'banggai-cardinalfish', 'flagtail-grouper']
+const studioFish = [
+  'blue-tang', 'yellow-tang', 'royal-gramma', 'banggai-cardinalfish', 'flagtail-grouper',
+  'ocellaris-clownfish', 'desjardins-sailfin-tang',
+  'mandarin-dragonet', 'lyretail-anthias', 'flame-angelfish', 'copperband-butterflyfish',
+]
 const clipFish = [
-  'blue-green-chromis', 'firefish', 'yellow-watchman-goby', 'mandarin-dragonet', 'tailspot-blenny',
-  'six-line-wrasse', 'mccoskers-flasher-wrasse', 'lyretail-anthias', 'flame-angelfish', 'copperband-butterflyfish',
+  'blue-green-chromis', 'firefish', 'yellow-watchman-goby', 'tailspot-blenny',
+  'six-line-wrasse', 'mccoskers-flasher-wrasse',
 ]
 
 async function loadSwimmer(species: string) {
@@ -117,7 +121,7 @@ it.each(clipFish)('keeps both animated %s fin edges clear of the flank while ste
   player.dispose()
 })
 
-const ALL_SWIMMING_SPECIES = [...studioFish, ...clipFish, 'ocellaris-clownfish', 'desjardins-sailfin-tang']
+const ALL_SWIMMING_SPECIES = [...studioFish, ...clipFish]
 
 function makeFishUniforms(): FishFlexUniforms {
   return {

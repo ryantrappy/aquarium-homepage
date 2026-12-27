@@ -71,7 +71,7 @@ describe('public demo reef roster and stocking helpers (AQ-158)', () => {
 
     expect(selectDemoServices({ fishCount: 1, maxFish: false })).toEqual([DEMO_FISH_SERVICES[0]])
     expect(selectDemoServices({ fishCount: 8, maxFish: false })).toEqual(DEMO_FISH_SERVICES.slice(0, 8))
-    expect(selectDemoServices({ fishCount: 18, maxFish: false })).toEqual([...DEMO_FISH_SERVICES])
+    expect(selectDemoServices({ fishCount: MAX_DEMO_FISH_COUNT, maxFish: false })).toEqual([...DEMO_FISH_SERVICES])
 
     const maxed = selectDemoServices({ fishCount: 3, maxFish: true })
     expect(maxed).toEqual([...DEMO_MAX_SERVICES])

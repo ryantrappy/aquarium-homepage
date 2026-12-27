@@ -337,6 +337,10 @@ The [real-time hunt](../../../docs/asset-evidence/aq152/hunt.webp) and [quarter-
   - **Lyretail anthias (*Pseudanthias squamipinnis*)**: [WebGPU model](../assets/fish/lyretail-anthias.glb) and [override](../assets/splat-fish/overrides/lyretail-anthias.glb) (`4,930` vertices, `670,112` bytes, SHA-256 `f0005ba9e6b5a3f728deae0d249f8238efc9341d531515ae7566d8aad4d4cf28`, clip `lyretail_anthias_school_swim`, packed source [lyretail-anthias.blend](../assets/splat-fish/blend/lyretail-anthias.blend), picker thumbnail `public/fish/lyretail-anthias.webp`).
 - **WebGL fallback preserved unchanged**: When WebGPU is unavailable, `src/rendering/scene/aquarium.ts` retains `src/rendering/assets/splat-fish/{flame-angelfish,copperband-butterflyfish,mandarin-dragonet,lyretail-anthias}.glb` byte-identical.
 
+## Original Spotted garden eel (*Heteroconger hassi*) — `AQ-170`
+
+- Original **$0** sculpted, 9-joint tail-to-head burrow-rigged, animated (`garden_eel_burrow_sway`), and procedural biological PBR-textured (`1024×1024` sRGB BaseColor + `512×512` scaleless Normal + packed ORM with `0.05` glossy eye cornea roughness) model authored from scratch in Blender 5.2.3 LTS (`src/rendering/modeling/build_fish_spotted_garden_eel.py`). Ships identically at [WebGPU/WebGL model](../assets/fish/spotted-garden-eel.glb) and [override](../assets/splat-fish/overrides/spotted-garden-eel.glb), packed source [spotted-garden-eel.blend](../assets/splat-fish/blend/spotted-garden-eel.blend), contract report `overrides/fish-spotted-garden-eel-inspection.json`, and `600×400` Cycles studio picker thumbnail `public/fish/spotted-garden-eel.webp`.
+
 ## Live-rock surface detail
 
 The default islands and their rubble use a local texture derived from Rob Tuytel’s *Coral Ground 02*. The red channel carries grayscale diffuse detail, green carries ambient occlusion, and blue carries relief. Poly Haven distributes the source under CC0 1.0. [Asset](https://polyhaven.com/a/coral_ground_02) · [License](https://polyhaven.com/license) · [Source and derivative hashes](../assets/corals/textures/coral-ground-detail.json)

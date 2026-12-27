@@ -10,6 +10,7 @@ export type ReefFish = {
 
 export const SNOWFLAKE_MORAY_EEL_ID = 'snowflake-moray-eel'
 export const FLAGTAIL_GROUPER_ID = 'flagtail-grouper'
+export const SPOTTED_GARDEN_EEL_ID = 'spotted-garden-eel'
 
 export const INVERTEBRATE_SPECIES_IDS = [
   'banded-trochus-snail',
@@ -154,6 +155,13 @@ export const REEF_FISH: ReefFish[] = [
     scientificName: 'Cephalopholis urodeta',
     habitat: 'Compact Indo-Pacific coral-reef grouper sheltering under ledges and patrolling lower reef slopes.',
     thumbnail: '/fish/flagtail-grouper.webp',
+  },
+  {
+    id: SPOTTED_GARDEN_EEL_ID,
+    commonName: 'Spotted garden eel',
+    scientificName: 'Heteroconger hassi',
+    habitat: 'Open foreground aragonite sand beds, anchored tail-first in swaying colonies that pick drifting plankton.',
+    thumbnail: '/fish/spotted-garden-eel.webp',
   },
   {
     id: 'banded-trochus-snail',

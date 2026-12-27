@@ -136,6 +136,13 @@ export const DEMO_FISH_SERVICES: readonly ServiceConfig[] = [
     fishId: 'flagtail-grouper',
     isExample: true,
   },
+  {
+    id: 'demo-spotted-garden-eel',
+    name: 'Aquarium of the Pacific',
+    url: 'https://www.aquariumofpacific.org',
+    fishId: 'spotted-garden-eel',
+    isExample: true,
+  },
 ]
 
 /**
