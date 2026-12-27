@@ -307,6 +307,47 @@ describe('species-compatible reef habitat anchor interactions (AQ-45)', () => {
     const reducedB = evaluateAnchorInteractionOffset({ speciesId: 'ocellaris-clownfish', location: anchors[0]!, state: 'swim', elapsedSeconds: 9.5, reducedMotion: true })!
     expect(reducedA).toEqual(reducedB)
 
+    // 7b. Cleaning-station symbiosis (AQ-174): accepts shrimp + compatible client species, rejects incompatible species
+    const cleaningStationLoc: HabitatAnchorLocation = {
+      id: 'cleaning-station:shrimp-1',
+      anchor: 'cleaningStation',
+      position: { x: 0.4, y: -2.1, z: 0.5 },
+      compatibleSpecies: ['lyretail-anthias', 'yellow-tang', 'blue-tang', 'copperband-butterflyfish'],
+    }
+    expect(classifyAnchorInteraction('yellow-tang', 'cleaningStation')).toBe('cleaning-station-symbiosis')
+    expect(classifyAnchorInteraction('scarlet-skunk-cleaner-shrimp', 'cleaningStation')).toBe('cleaning-station-symbiosis')
+    expect(classifyAnchorInteraction('six-line-wrasse', 'cleaningStation')).toBeUndefined()
+    expect(isSpeciesCompatibleWithAnchor('yellow-tang', cleaningStationLoc)).toBe(true)
+    expect(isSpeciesCompatibleWithAnchor('blue-tang', cleaningStationLoc)).toBe(true)
+    expect(isSpeciesCompatibleWithAnchor('lyretail-anthias', cleaningStationLoc)).toBe(true)
+    expect(isSpeciesCompatibleWithAnchor('copperband-butterflyfish', cleaningStationLoc)).toBe(true)
+    expect(isSpeciesCompatibleWithAnchor('ocellaris-clownfish', cleaningStationLoc)).toBe(false)
+    expect(isSpeciesCompatibleWithAnchor('six-line-wrasse', cleaningStationLoc)).toBe(false)
+
+    const tangCleaningPose = evaluateAnchorInteractionOffset({
+      speciesId: 'yellow-tang',
+      location: cleaningStationLoc,
+      state: 'idle',
+      elapsedSeconds: 1.4,
+    })!
+    expect(tangCleaningPose.category).toBe('cleaning-station-symbiosis')
+    expect(tangCleaningPose.pitchOffsetRad).toBeLessThan(-0.15)
+    const tangCleaningPausedA = evaluateAnchorInteractionOffset({
+      speciesId: 'yellow-tang',
+      location: cleaningStationLoc,
+      state: 'idle',
+      elapsedSeconds: 1.4,
+      paused: true,
+    })!
+    const tangCleaningPausedB = evaluateAnchorInteractionOffset({
+      speciesId: 'yellow-tang',
+      location: cleaningStationLoc,
+      state: 'idle',
+      elapsedSeconds: 8.8,
+      paused: true,
+    })!
+    expect(tangCleaningPausedA).toEqual(tangCleaningPausedB)
+
     // 8. Chromis & Anthias schools position above branching coral heads (AC #9) and chromis dives to refuge on disturbance
     const chromisAnchor = selectSchoolBranchingCoralAnchor('blue-green-chromis', anchors, -1, 0)
     const anthiasAnchor = selectSchoolBranchingCoralAnchor('lyretail-anthias', anchors, 1, 0)

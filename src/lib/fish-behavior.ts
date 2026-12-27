@@ -32,6 +32,18 @@ export const SPECIES_BEHAVIOR_IDS = [
 ] as const
 
 export type SpeciesBehaviorId = typeof SPECIES_BEHAVIOR_IDS[number]
+export const CLEANING_STATION_CLEANER_SPECIES_ID = 'scarlet-skunk-cleaner-shrimp' as const
+export const CLEANING_STATION_CLIENT_SPECIES_IDS = [
+  'lyretail-anthias',
+  'yellow-tang',
+  'blue-tang',
+  'copperband-butterflyfish',
+] as const satisfies readonly SpeciesBehaviorId[]
+export type CleaningStationClientSpeciesId = typeof CLEANING_STATION_CLIENT_SPECIES_IDS[number]
+const CLEANING_STATION_CLIENT_SET: ReadonlySet<string> = new Set(CLEANING_STATION_CLIENT_SPECIES_IDS)
+export function isCleaningStationClientSpecies(speciesId: string): speciesId is CleaningStationClientSpeciesId {
+  return CLEANING_STATION_CLIENT_SET.has(speciesId)
+}
 export type HabitatAnchor =
   | 'hostAnemone'
   | 'grazingSurface'
@@ -45,6 +57,7 @@ export type HabitatAnchor =
   | 'reefSlopeRubble'
   | 'coralOutcrop'
   | 'schoolCenter'
+  | 'cleaningStation'
 
 export type BehaviorState = 'idle' | 'swim' | 'forage' | 'retreat' | 'display' | 'burst'
 export type BehaviorTrigger =
@@ -155,6 +168,7 @@ const turnRangeSchema = z.tuple([z.number().finite().positive(), z.number().fini
 const anchorSchema = z.enum([
   'hostAnemone', 'grazingSurface', 'branchingCoralRefuge', 'branchingCoralShelter', 'rockCrevice',
   'rockPerch', 'sandBurrowEntrance', 'seagrassEdge', 'foragingPatch', 'reefSlopeRubble', 'coralOutcrop', 'schoolCenter',
+  'cleaningStation',
 ])
 const stateConfigSchema = z.object({
   cue: z.string().min(4),
@@ -243,7 +257,7 @@ const profiles = {
   },
   'yellow-tang': {
     speciesId: 'yellow-tang', habitatMode: 'open-reef-cruise', preferredZone: 'reef-edge', depthRange: [0.22, 0.7],
-    anchors: ['grazingSurface'],
+    anchors: ['grazingSurface', 'cleaningStation'],
     locomotion: { gait: 'pectoral-cruise', speedTankWidthsPerSecond: [0.045, 0.12], turnDegreesPerSecond: [34, 82], higherEffortGaits: ['body-caudal-undulation', 'burst-and-coast'] },
     states: {
       idle: { cue: 'Pause in a steady hover near reef structure.', durationSeconds: [1.2, 3.8], speedMultiplier: 0.15 },
@@ -281,7 +295,7 @@ const profiles = {
   },
   'blue-tang': {
     speciesId: 'blue-tang', habitatMode: 'open-reef-cruise', preferredZone: 'midwater', depthRange: [0.22, 0.62],
-    anchors: ['schoolCenter', 'branchingCoralRefuge'],
+    anchors: ['schoolCenter', 'branchingCoralRefuge', 'cleaningStation'],
     locomotion: { gait: 'pectoral-cruise', speedTankWidthsPerSecond: [0.038, 0.082], turnDegreesPerSecond: [48, 96], higherEffortGaits: ['body-caudal-undulation'] },
     states: {
       idle: { cue: 'Hold loosely above the reef with small fin corrections.', durationSeconds: [1.2, 3.6], anchor: 'schoolCenter', speedMultiplier: 0.2 },
@@ -421,7 +435,7 @@ const profiles = {
   },
   'lyretail-anthias': {
     speciesId: 'lyretail-anthias', habitatMode: 'schooling-over-reef', preferredZone: 'midwater', depthRange: [0.26, 0.66],
-    anchors: ['coralOutcrop', 'schoolCenter', 'foragingPatch'],
+    anchors: ['coralOutcrop', 'schoolCenter', 'foragingPatch', 'cleaningStation'],
     locomotion: { gait: 'loose-group-cruise', speedTankWidthsPerSecond: [0.035, 0.1], turnDegreesPerSecond: [48, 108] },
     states: {
       idle: { cue: 'Hold in a loose group near the home coral outcrop.', durationSeconds: [1.5, 4.4], anchor: 'coralOutcrop', speedMultiplier: 0.22 },
@@ -453,7 +467,7 @@ const profiles = {
   },
   'copperband-butterflyfish': {
     speciesId: 'copperband-butterflyfish', habitatMode: 'near-cover-search', preferredZone: 'reef-edge', depthRange: [0.4, 0.84],
-    anchors: ['rockCrevice', 'foragingPatch'],
+    anchors: ['rockCrevice', 'foragingPatch', 'cleaningStation'],
     locomotion: { gait: 'crevice-inspection', speedTankWidthsPerSecond: [0.022, 0.068], turnDegreesPerSecond: [30, 74] },
     states: {
       idle: { cue: 'Hold near structure before inspecting another crevice.', durationSeconds: [1.3, 4.2], anchor: 'rockCrevice', speedMultiplier: 0.16 },
@@ -572,7 +586,7 @@ const profiles = {
   },
   'scarlet-skunk-cleaner-shrimp': {
     speciesId: 'scarlet-skunk-cleaner-shrimp', habitatMode: 'substrate-foraging', preferredZone: 'lower-reef', depthRange: [0.82, 0.96],
-    anchors: ['rockCrevice', 'foragingPatch'],
+    anchors: ['rockCrevice', 'foragingPatch', 'cleaningStation'],
     locomotion: { gait: 'near-rock-darts', speedTankWidthsPerSecond: [0.018, 0.036], turnDegreesPerSecond: [36, 66] },
     states: {
       idle: { cue: 'Hold station on a sandy ledge while swaying side-to-side with white antennae.', durationSeconds: [2.4, 6.0], anchor: 'rockCrevice', speedMultiplier: 0.1 },
