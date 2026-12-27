@@ -169,8 +169,8 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Amphiprion ocellaris: thick rounded tangerine-orange fins bordered by crisp jet-black rims
   // and a fine pale hyaline outermost tip; warm orange subsurface glow, black rim stays dense.
   'ocellaris-clownfish': {
-    pectoralRootZ: 0.42,
-    pectoralRootY: -0.04,
+    pectoralRootZ: 0.450476,
+    pectoralRootY: -0.108571,
     pectoralRadius: 0.30,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.94,
@@ -543,8 +543,8 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Zebrasoma desjardinii: tall velvety dusky-olive patterned dorsal/anal sails with subtle
   // warm-amber backlit ray margins and finely rayed dark-speckled caudal edge.
   'desjardins-sailfin-tang': {
-    pectoralRootZ: 0.45,
-    pectoralRootY: 0.02,
+    pectoralRootZ: 0.45951,
+    pectoralRootY: -0.175141,
     pectoralRadius: 0.34,
     pectoralRayFreq: 30,
     pectoralBaseAlpha: 0.82,

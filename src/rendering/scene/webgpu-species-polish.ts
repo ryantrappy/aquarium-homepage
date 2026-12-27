@@ -8,6 +8,7 @@ import {
 import { float, materialRoughness, mix, positionGeometry, smoothstep, vec3 } from 'three/tsl'
 
 export const POLISHED_FISH_SPECIES = new Set<string>([
+  'ocellaris-clownfish',
   'yellow-tang',
   'blue-tang',
   'snowflake-moray-eel',
@@ -22,6 +23,7 @@ export const POLISHED_FISH_SPECIES = new Set<string>([
 ])
 
 export type PolishedFishSpeciesId =
+  | 'ocellaris-clownfish'
   | 'yellow-tang'
   | 'blue-tang'
   | 'snowflake-moray-eel'
@@ -96,6 +98,25 @@ export function applyWebGPUSpeciesPolish(
   const sun = smoothstep(-0.25, 0.65, up)
   const below = up.negate().max(0)
   const p = positionGeometry
+
+  if (species === 'ocellaris-clownfish') {
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return {
+        color: baseColor,
+        emission: emission.add(vec3(0.96, 0.80, 0.36).mul(sun.mul(0.22).add(rim.pow(3.2).mul(0.26)))),
+      }
+    }
+    // Keep white bars and jet-black margins neutral while enriching orange flank warmth
+    // and preserving the authored glossy cornea & satin skin ORM roughness.
+    const orange = smoothstep(0.08, 0.32, baseColor.r.sub(baseColor.g))
+    const pigment = baseColor.mul(vec3(1.06, 0.78, 0.72))
+    const fill = pigment.mul(sun.oneMinus()).mul(isFin ? 0.025 : 0.09)
+    return {
+      color: mix(baseColor, pigment, orange),
+      emission: emission.add(fill.mul(orange)),
+    }
+  }
 
   if (species === 'yellow-tang') {
     if (isEye) {
@@ -228,15 +249,20 @@ export function applyWebGPUSpeciesPolish(
         emission: emission.add(vec3(0.84, 0.92, 1.0).mul(sun.mul(0.24).add(rim.pow(3.2).mul(0.28)))),
       }
     }
-    // Calm paper-bright cutout exposure into grounded, high-contrast underwater velvet bars & golden flecks,
-    // with subtle marine edge wrap & upward sand bounce so the foreground silhouette sits inside the water.
-    const grounded = baseColor.pow(vec3(1.24)).mul(vec3(0.84, 0.85, 0.82))
-    const counterShade = mix(vec3(0.84, 0.90, 0.98), vec3(0.78, 0.77, 0.74), smoothstep(0.25, 0.85, up))
-    const color = grounded.mul(counterShade)
-    if (isFin) node.roughnessNode = float(0.24)
-    const marineWrap = vec3(0.18, 0.44, 0.62).mul(rim.pow(2.4).mul(0.18).add(below.mul(0.14)))
-    const finGlow = isFin ? color.mul(rim.pow(1.9)).mul(0.24) : vec3(0.36, 0.52, 0.66).mul(rim.pow(2.8)).mul(0.12)
-    return { color, emission: emission.mul(0.72).add(finGlow).add(marineWrap) }
+    // Original AQ-168 studio-profile Zebrasoma desjardinii: preserve the authored ORM glossy
+    // eye cornea (~0.11) and velvety matte-satin surgeonfish skin/sail fins while gently
+    // enriching warm golden-amber vertical stripes & belly dots against 16,000K reef light.
+    const eyeCornea = smoothstep(0.08, 0.16, materialRoughness).oneMinus()
+    const warmStripe = smoothstep(0.07, 0.28, baseColor.r.sub(baseColor.b))
+    const goldenLift = baseColor.pow(vec3(0.98, 1.01, 1.12)).mul(vec3(1.10, 1.03, 0.86))
+    const color = mix(baseColor, goldenLift, warmStripe)
+    node.roughnessNode = isFin
+      ? materialRoughness.clamp(0.48, 0.66)
+      : mix(materialRoughness.clamp(0.50, 0.70), float(0.06), eyeCornea)
+    const warmBounce = vec3(0.76, 0.56, 0.18).mul(below.mul(0.14).add(sun.oneMinus().mul(0.06))).mul(warmStripe)
+    const marineWrap = vec3(0.16, 0.42, 0.60).mul(rim.pow(2.6).mul(0.12).add(below.mul(0.08)))
+    const finGlow = isFin ? color.mul(rim.pow(2.1)).mul(0.16) : vec3(0.0)
+    return { color, emission: emission.add(warmBounce).add(marineWrap).add(finGlow) }
   }
 
   if (species === 'copperband-butterflyfish') {

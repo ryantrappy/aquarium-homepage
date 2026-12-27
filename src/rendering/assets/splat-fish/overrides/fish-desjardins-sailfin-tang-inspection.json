@@ -8,16 +8,16 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.313532,
-        1.399238,
-        2
+        0.532007,
+        1.3258,
+        1.996234
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "5ffd16a9396767fc6a77263eaddd8e0316eb4e7a495761b232311a59bd09ca1e",
-        "recipe": "blender --background --python src/rendering/modeling/build_starter_fish_overrides.py",
-        "attribution": "Original photorealistic 3D rigged and animated fish asset (Zebrasoma desjardinii (Desjardin's Sailfin Tang)) procedurally synthesized in Blender with embedded PBR textures."
+        "sourceSha256": "d9377d84dac6aa06c6cc4788755247d460fab646acb1fc4c5b92c6da60693e41",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_desjardins_sailfin_tang.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Desjardins' sailfin tang (Zebrasoma desjardinii) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-168 studio profile."
       }
     }
   },
@@ -41,31 +41,31 @@
   },
   "boundsM": {
     "min": [
-      -0.156766,
-      -0.699619,
-      -1
+      -0.266003,
+      -0.642185,
+      -0.996234
     ],
     "max": [
-      0.156766,
-      0.699619,
-      1
+      0.266003,
+      0.683616,
+      1.0
     ]
   },
   "primitives": [
     {
       "id": "desjardins_sailfin_tang_body",
       "role": "fish",
-      "vertexCount": 6598,
+      "vertexCount": 5098,
       "boundsM": {
         "min": [
-          -0.156766,
-          -0.699619,
-          -1
+          -0.266003,
+          -0.642185,
+          -0.996234
         ],
         "max": [
-          0.156766,
-          0.699619,
-          1
+          0.266003,
+          0.683616,
+          1.0
         ]
       },
       "material": {
@@ -78,10 +78,10 @@
   "sockets": [],
   "collisionParts": [],
   "silhouetteReference": {
-    "source": "FishBase Zebrasoma desjardinii extended dorsal/anal sailfin lateral profile",
-    "sourceUrl": "https://www.fishbase.se/summary/Zebrasoma-desjardinii",
-    "referenceHeightToLength": 0.7,
-    "measuredHeightToLength": 0.699619,
-    "relativeDeviationPct": 0.05
+    "source": "AQ-168 original studio profile, including extended sail fins",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq168/originals/desjardins-sailfin-tang.png",
+    "referenceHeightToLength": 0.669492,
+    "measuredHeightToLength": 0.664151,
+    "relativeDeviationPct": 0.8
   }
 }
