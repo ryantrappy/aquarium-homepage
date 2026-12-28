@@ -5,6 +5,8 @@ import { WEBGPU_FIXTURE, rearWaterShader } from './webgpu-fixture'
 import { WEBGPU_PHOTOPERIOD_PRESETS, type WebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
 import { DERIVED_WAVES, SURFACE_FOCUS_NORMALISER } from './surface-waves'
 import type { SurfaceInputs } from './surface-inputs'
+import { surfaceDisturbances } from './webgpu-water-disturbances'
+import type { WaterDisturbanceUniforms } from './water-disturbances'
 
 const ledProjection = wgslFn<[Node, Node, Node]>(ledProjectionShader)
 const rear = wgslFn<[Node, Node, Node, Node, Node, Node]>(rearWaterShader)
@@ -116,16 +118,21 @@ export function waterMaterial(
   probe: CubeTexture,
   panel: DataTexture,
   photoperiod?: WebGPUPhotoperiodUniforms,
+  disturbances?: WaterDisturbanceUniforms,
 ) {
   const material = new NodeMaterial()
   const read = (key: string) => reference('value', 'float', source.uniforms[key])
   if (layer === 'water') {
-    const t = read('uTime')
+    const t = disturbances ? reference('value', 'float', disturbances.time) : read('uTime')
     const front = read('uFrontZ')
     const world = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz
-    const height = waveField(world.xz, t).x.mul(1.15).mul(smoothstep(front.sub(.64),front,world.z).oneMinus())
+    const at = (p: Node<'vec2'>) => {
+      const wave = waveField(p, t)
+      return disturbances ? wave.add(surfaceDisturbances(p, t, disturbances)).toVar() : wave
+    }
+    const height = at(world.xz).x.mul(1.15).mul(smoothstep(front.sub(.64),front,world.z).oneMinus())
     material.positionNode = positionLocal.sub(vec3(0, 0, height))
-    const wave = waveField(positionWorld.xz, t)
+    const wave = at(positionWorld.xz)
     const n = ripples(positionWorld, cameraPosition, t, wave) as Node<'vec3'>
     const reefNormal = normalize(mix(vec3(0, -1, 0), n, 0.52))
     const ray = reflect(normalize(positionWorld.sub(cameraPosition)), reefNormal)

@@ -867,12 +867,8 @@ diffuseColor.rgb = edgeColor;`,
         surfaceMaps = { albedoTexture: albedo.value, normalTexture: normal.value, roughnessTexture: roughness.value }
       })()
     },
-// AQ-70.6: the sand no longer carries its own caustic clock or ridge
-// network. The shared cellular caustic chunk (caustics.ts) is applied to
-// the sand material in rebuildHabitat and drives the pattern from the one
-// frozen/shared caustic time, so the sand can never disagree with the
-// rock, coral, and fish caustics. The update hook is kept (it is part of
-// the bed's interface) but is now a no-op for time.
+    // The renderer supplies the cellular caustics and their clock. WebGL
+    // uses the shared GLSL time and WebGPU follows the live surface field.
     update(_elapsedSeconds: number, _paused: boolean, _reducedMotion: boolean) {
       // No-op: sand caustics now come from the shared caustics chunk.
     },

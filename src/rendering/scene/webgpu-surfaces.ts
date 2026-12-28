@@ -14,7 +14,7 @@ import { fishPosition, coralPosition, type WebGPUReefFlowUniforms } from './webg
 import { clamPosition, createWebGPUClamUniforms, getWebGPUClamPart, isWebGPUClamMaterial, shadeReactiveWebGPUClam, type WebGPUClamUniforms } from './webgpu-clam'
 import { shadeWebGPUFish } from './webgpu-fish-shading'
 import { getWebGPUFishFinSpecies } from './webgpu-fish-fins'
-import { rearWater, waterMaterial, waveField } from './webgpu-water'
+import { rearWater, waterMaterial } from './webgpu-water'
 import { applyWebGPUCaustics } from './webgpu-caustics'
 import { getWebGPUTerraceColonyId, shadeWebGPUTerraceCoral } from './webgpu-terrace'
 import { WEBGPU_ROCK_UNDERSIDE_BOUNCE, rockSurface } from './webgpu-rock'
@@ -210,7 +210,7 @@ export function createSurfaceLibrary(
     const inputs = bindings.get(material)
     if (!inputs) return standard(material)
     const node = material instanceof ShaderMaterial
-      ? waterMaterial(material, inputs.layer, probe, led, photoperiod)
+      ? waterMaterial(material, inputs.layer, probe, led, photoperiod, inputs.waterDisturbances)
       : standard(material)
     if (node instanceof MeshStandardNodeMaterial) shade(node, inputs, cups, photoperiod, material, fishShadowSlots, reefFlow)
     if (

@@ -3,6 +3,7 @@ import type { CoralFlowUniforms } from './coral-material'
 import type { FishFlexUniforms } from './fish-flex-material'
 import type { ReefFreshGradingOptions, ReefFreshLayoutTransform } from './reef-fresh'
 import type { CausticUniforms } from './caustics'
+import type { WaterDisturbanceUniforms } from './water-disturbances'
 
 type Scalar = { value: number }
 export type SurfaceInputs = {
@@ -16,6 +17,7 @@ export type SurfaceInputs = {
     'uReefFreshVertRatio' | 'uReefFreshFlexPow' | 'uReefFreshMode', Scalar>
   caustics?: CausticUniforms & Record<'uCausticScaleA' | 'uCausticScaleB' | 'uCausticMaxAdd' |
     'uCausticThreshold' | 'uCausticDarkening', Scalar>
+  waterDisturbances?: WaterDisturbanceUniforms
   visibility?: { grid: Data3DTexture, layout: ReefFreshLayoutTransform }
   sand?: { uContactFootprints: { value: Vector4[] }, uContactCount: Scalar }
 }
