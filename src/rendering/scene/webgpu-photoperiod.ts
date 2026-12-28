@@ -364,6 +364,7 @@ export function createWebGPUPhotoperiodUniforms(
   const causticShoulderTint = vec3Uniform(init.causticShoulderTint)
   const causticPeakTint = vec3Uniform(init.causticPeakTint)
   const causticGainScale = uniform(init.causticGainScale)
+  const fishCausticGainScale = uniform(init.causticGainScale * init.keyIntensityScale)
   const rockBounceScale = vec3Uniform(init.rockBounceScale)
   const sandEdgeTint = vec3Uniform(init.sandEdgeTint)
   const particleTint = vec3Uniform(init.particleTint)
@@ -390,6 +391,7 @@ export function createWebGPUPhotoperiodUniforms(
     causticShoulderTint,
     causticPeakTint,
     causticGainScale,
+    fishCausticGainScale,
     rockBounceScale,
     sandEdgeTint,
     particleTint,
@@ -416,6 +418,7 @@ export function createWebGPUPhotoperiodUniforms(
       causticShoulderTint.value.set(next.causticShoulderTint[0], next.causticShoulderTint[1], next.causticShoulderTint[2])
       causticPeakTint.value.set(next.causticPeakTint[0], next.causticPeakTint[1], next.causticPeakTint[2])
       causticGainScale.value = next.causticGainScale
+      fishCausticGainScale.value = next.causticGainScale * next.keyIntensityScale
       rockBounceScale.value.set(next.rockBounceScale[0], next.rockBounceScale[1], next.rockBounceScale[2])
       sandEdgeTint.value.set(next.sandEdgeTint[0], next.sandEdgeTint[1], next.sandEdgeTint[2])
       particleTint.value.set(next.particleTint[0], next.particleTint[1], next.particleTint[2])

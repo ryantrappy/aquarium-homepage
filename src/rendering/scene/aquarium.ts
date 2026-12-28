@@ -2199,7 +2199,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           rig.pectoralStroke?.seek(lookDevConfig ? lookDevTimeSeconds : initialClipTime)
           try {
             const flexSeed = lookDevConfig ? `${lookDevConfig.seed}:${item.service.id}` : item.service.id
-            item.flex = bindFishFlexToModel(model, item.service.fishId, seedForId(flexSeed))
+            item.flex = bindFishFlexToModel(model, item.service.fishId, seedForId(flexSeed), gpu ? clip : undefined)
             if (lookDevConfig) item.flex?.seek(lookDevTimeSeconds)
           } catch (error) {
             console.warn('Fish body flex unavailable; retaining bone-only animation', item.service.fishId, error)
@@ -3206,7 +3206,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
               state: cleanOverride?.flexState ?? (feedOverride ? 'forage' : item.motion.behavior.state),
               maneuverStage: item.motion.turnKinematics.maneuverStage,
               startleSeconds: cleanOverride?.joltActive ? Math.max(item.motion.startleSeconds, 0.5) : item.motion.startleSeconds,
-            }, animationDt, reducedMotion || isStriking, tailGain)
+            }, animationDt, reducedMotion || isStriking, tailGain, feedOverride?.nipPulse)
           }
         }
       })

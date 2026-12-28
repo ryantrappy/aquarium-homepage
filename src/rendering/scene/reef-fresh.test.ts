@@ -571,7 +571,7 @@ describe('reef-fresh web-runtime assets and integration', () => {
 
         // Swept animated body capsules from the current 17-swimmer runtime envelope packet
         const envelopes = JSON.parse(fs.readFileSync(
-          path.resolve(process.cwd(), 'docs/asset-evidence/aq189/runtime-fish-envelopes.json'),
+          path.resolve(process.cwd(), 'docs/asset-evidence/aq193/runtime-fish-envelopes.json'),
           'utf8',
         )) as {
           measurements: Array<{
@@ -580,6 +580,7 @@ describe('reef-fresh web-runtime assets and integration', () => {
             capsuleHalfAxisM: number
             clipRadiusM: number
             flexMarginM: number
+            authoredFaceMarginM: number
             combinedRadiusM: number
           }>
         }
@@ -590,7 +591,7 @@ describe('reef-fresh web-runtime assets and integration', () => {
         let frontCombinedClear = 0
         let behindClipFlexClear = 0
         for (const m of envelopes.measurements) {
-          const cf = m.clipRadiusM + m.flexMarginM
+          const cf = m.clipRadiusM + m.flexMarginM + m.authoredFaceMarginM
           const ha = m.capsuleHalfAxisM
           const archSweep = querySweptBodyCapsule(
             query,

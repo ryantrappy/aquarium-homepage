@@ -1077,7 +1077,7 @@ async function loadActualGlb(bytes: Uint8Array) {
     expect(querySweptBodyCapsule(residentQuery, approachPose(Math.PI / 2, .4), approachPose(Math.PI / 2, 0), clownRadius, budget).status).toBe('clear')
     expect(querySweptBodyCapsule(residentQuery, approachPose(0, .4), approachPose(0, 0), clownClipRadius, budget).status).toBe('clear')
     const clownBody = JSON.parse(readFileSync(new URL(
-      '../../../docs/asset-evidence/aq189/runtime-fish-envelopes.json', import.meta.url), 'utf8'))
+      '../../../docs/asset-evidence/aq193/runtime-fish-envelopes.json', import.meta.url), 'utf8'))
       .measurements.find((body: { id: string }) => body.id === 'ocellaris-clownfish')
     expect(clownBody).toMatchObject({
       status: 'bounded', capsuleHalfAxisM: clownHalfAxis, clipRadiusM: clownClipRadius,

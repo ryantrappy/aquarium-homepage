@@ -141,6 +141,31 @@ describe('fish feeding simulation (AQ-154)', () => {
     expect(maxYawStep).toBeLessThan(0.15)
   })
 
+  it('reports a full jaw pulse at pellet interception and decays it during the final coast', () => {
+    const controller = createFeedingController(77)
+    controller.dropFood(bounds, { x: 0.3, z: 0.7, surfaceY: 1.4, pelletCount: 1, flakeCount: 0 })
+    const actor = makeActor({ speciesId: 'six-line-wrasse' })
+    const dt = 1 / 60
+    let hit = false
+    for (let step = 0; step < 60; step++) {
+      const [pellet] = controller.getSnapshot().morsels
+      const result = controller.step(dt, [{ ...actor, position: pellet.position }], bounds)
+      const [bite] = result.bites
+      if (!bite) {
+        expect(result.overrides.get(actor.id)?.nipPulse ?? 0).toBe(0)
+        continue
+      }
+      expect(bite.kind).toBe('pellet')
+      expect(result.overrides.get(actor.id)?.nipPulse).toBe(1)
+      hit = true
+      break
+    }
+    expect(hit).toBe(true)
+    expect(controller.step(dt, [actor], bounds).overrides.get(actor.id)?.nipPulse).toBeCloseTo(1 - dt / 0.24)
+    for (let step = 0; step < 14; step++) controller.step(dt, [actor], bounds)
+    expect(controller.step(dt, [actor], bounds).overrides.get(actor.id)?.nipPulse).toBe(0)
+  })
+
   it('keeps fixed cave residents anchored and respects stopped actors (paused, focused, predation)', () => {
     const controller = createFeedingController(9)
     controller.dropFood(bounds, { x: 0, z: 0.7 })
