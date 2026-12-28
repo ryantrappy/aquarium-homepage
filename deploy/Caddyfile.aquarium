@@ -1,0 +1,51 @@
+# Import inside the aquarium site with the Authelia and app upstreams, in that order.
+route {
+	request_header -Remote-User
+	request_header -Remote-Groups
+	request_header -Remote-Email
+	request_header -Remote-Name
+
+	@aquarium_dynamic path / /login /api/*
+	header @aquarium_dynamic >Cache-Control "no-store"
+
+	handle /login {
+		reverse_proxy {args[0]} {
+			method GET
+			rewrite /api/authz/forward-auth
+			header_up X-Forwarded-Method {method}
+			header_up X-Forwarded-Uri {uri}
+			@aquarium_login_verified status 2xx
+			handle_response @aquarium_login_verified {
+				redir * / 302
+			}
+		}
+	}
+
+	@aquarium_auth_api path /api/config /api/auth/session /api/telemetry/*
+	handle @aquarium_auth_api {
+		# Check the session without consuming the original API request body.
+		reverse_proxy {args[0]} {
+			method GET
+			rewrite /api/authz/forward-auth
+			header_up X-Forwarded-Method {method}
+			header_up X-Forwarded-Uri {uri}
+
+			@aquarium_verified status 2xx
+			handle_response @aquarium_verified {
+				request_header Remote-User {http.reverse_proxy.header.Remote-User}
+				request_header Remote-Groups {http.reverse_proxy.header.Remote-Groups}
+				reverse_proxy {args[1]}
+			}
+
+			# The app filters public reads and refuses private writes and polls.
+			@aquarium_signed_out status 302 303 307 308 401 403
+			handle_response @aquarium_signed_out {
+				reverse_proxy {args[1]}
+			}
+		}
+	}
+
+	handle {
+		reverse_proxy {args[1]}
+	}
+}
