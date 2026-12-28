@@ -8,6 +8,7 @@ import { CAUSTIC_SAMPLE_WARP } from './underwater-optics'
 import type { SurfaceInputs } from './surface-inputs'
 import { WEBGPU_PHOTOPERIOD_PRESETS, type WebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
 import { waveField } from './webgpu-water'
+import { surfaceDisturbances } from './webgpu-water-disturbances'
 
 /** World-space scale multiplier converting per-material tile scale to organic caustic cells/m. */
 export const WEBGPU_CAUSTIC_SAND_SCALE = 6.5
@@ -141,11 +142,14 @@ export function applyWebGPUCaustics(
 ): Node<'vec4'> {
   const u = inputs.caustics!
   const isSand = Boolean(inputs.sand)
-  const t = reference('value', 'float', u.uCausticTime)
+  const disturbances = inputs.waterDisturbances
+  const t = reference('value', 'float', disturbances?.shimmerTime ?? u.uCausticTime)
+  const waveTime = disturbances ? reference('value', 'float', disturbances.time) : t
   const sun = u.uSunDir.value
   const dist = positionWorld.y.negate().add(u.uSurfaceY.value).max(0).div(Math.max(0.2, sun.y))
   const surf = positionWorld.xz.add(vec2(sun.x, sun.z).mul(dist))
-  const wave = waveField(surf, t)
+  const baseWave = waveField(surf, waveTime)
+  const wave = disturbances ? baseWave.add(surfaceDisturbances(surf, waveTime, disturbances)).toVar() : baseWave
 
   const scaleMult = isSand ? WEBGPU_CAUSTIC_SAND_SCALE : WEBGPU_CAUSTIC_REEF_SCALE
   const warp = wave.yz.mul(CAUSTIC_SAMPLE_WARP)

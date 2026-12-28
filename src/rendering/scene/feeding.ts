@@ -255,6 +255,8 @@ export type FeedingDropOptions = Readonly<{
   z?: number
   /** Water surface Y level where food enters (defaults to WATER_SURFACE_Y). */
   surfaceY?: number
+  /** Keep the underwater ring meshes when the renderer cannot disturb the surface itself. */
+  legacySurfaceRipples?: boolean
   /** Optional pinch counts override (bounded by FEEDING_LIMITS). */
   pelletCount?: number
   flakeCount?: number
@@ -275,6 +277,8 @@ export type FeedingCallbacks = Readonly<{
    * safely; omitted on WebGL and calm baseline.
    */
   waterCurrentAt?: (position: Vec3, kind: FoodKind) => Readonly<{ x: number; y?: number; z?: number }>
+  /** Pellet crossings at the water plane, before their submerged descent. */
+  onPelletEntry?: (position: Vec3, strength: number) => void
   /** Optional callback fired each time a fish or invertebrate consumes a morsel. */
   onMorselEaten?: (event: FeedingBiteEvent) => void
 }>
@@ -287,7 +291,7 @@ export type FeedingStepResult = Readonly<{
 }>
 
 export type FeedingController = Readonly<{
-  dropFood(bounds: AxisAlignedBox, options?: FeedingDropOptions, callbacks?: Pick<FeedingCallbacks, 'maxAbsXAtDepth'>): number
+  dropFood(bounds: AxisAlignedBox, options?: FeedingDropOptions, callbacks?: Pick<FeedingCallbacks, 'maxAbsXAtDepth' | 'onPelletEntry'>): number
   step(
     dtSeconds: number,
     actors: readonly FeedingActor[],
@@ -606,7 +610,7 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
   function dropFood(
     bounds: AxisAlignedBox,
     options: FeedingDropOptions = {},
-    callbacks?: Pick<FeedingCallbacks, 'maxAbsXAtDepth'>,
+    callbacks?: Pick<FeedingCallbacks, 'maxAbsXAtDepth' | 'onPelletEntry'>,
   ): number {
     const surfaceY = Number.isFinite(options.surfaceY) ? options.surfaceY! : WATER_SURFACE_Y
     const defaultZ = clamp(-0.12 + (rand() - 0.5) * 0.56, bounds.min.z + 0.45, Math.min(bounds.max.z - 0.45, 0.65))
@@ -685,23 +689,28 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
           FEEDING_LIMITS.MIN_SETTLED_LIFETIME_S
           + rand() * (FEEDING_LIMITS.MAX_SETTLED_LIFETIME_S - FEEDING_LIMITS.MIN_SETTLED_LIFETIME_S),
       })
+      if (kind === 'pellet') {
+        callbacks?.onPelletEntry?.({ x: clampedX, y: surfaceY, z: clampedZ }, scale / 1.3)
+      }
     }
     trimToCap(morsels, FEEDING_LIMITS.MAX_ACTIVE_MORSELS, item => item.phase === 'settled')
 
-    // Spawn 4 concentric expanding underwater surface-entry ripple rings placed on
-    // the visible shimmering ceiling band directly above the drop column.
-    const rippleZ = clamp(Math.min(rawZ - 1.35, -1.95), bounds.min.z + 0.55, -1.65)
-    for (let i = 0; i < 4; i++) {
-      const rx = centerX + (rand() - 0.5) * 0.72
-      const rz = rippleZ + (rand() - 0.5) * 0.38
-      spawnRipple(
-        rx,
-        surfaceY - 0.045,
-        rz,
-        0.05 + i * 0.025,
-        0.58 + rand() * 0.28,
-        1.15 + rand() * 0.45,
-      )
+    if (options.legacySurfaceRipples !== false) {
+      // Spawn 4 concentric expanding underwater surface-entry ripple rings placed on
+      // the visible shimmering ceiling band directly above the drop column.
+      const rippleZ = clamp(Math.min(rawZ - 1.35, -1.95), bounds.min.z + 0.55, -1.65)
+      for (let i = 0; i < 4; i++) {
+        const rx = centerX + (rand() - 0.5) * 0.72
+        const rz = rippleZ + (rand() - 0.5) * 0.38
+        spawnRipple(
+          rx,
+          surfaceY - 0.045,
+          rz,
+          0.05 + i * 0.025,
+          0.58 + rand() * 0.28,
+          1.15 + rand() * 0.45,
+        )
+      }
     }
 
     // Spawn 12 delicate entrained plunge micro-bubbles that dive briefly then rise to pop.

@@ -15,6 +15,7 @@ import { createAquarium, type AquariumController, type SceneStatus } from './aqu
 import { NETWORK_PUMP_AUTO, NETWORK_PUMP_HIDDEN, networkPumpDisplay, type NetworkPumpReading } from '../../lib/network-pump'
 import { WALL_HEATER_OBSTACLE_ID, wallHeaterDisplay } from './wall-heater'
 import type { ReefWebGPU } from './webgpu'
+import { getSurfaceInputs } from './surface-inputs'
 import { DEFAULT_CAMERA_DISTANCE_M, FOCAL_TARGET_BOUNDS, MIN_CAMERA_POSITION_Z_M, OVERVIEW_CAMERA_FOV_DEGREES, zoomStateForFocalArea } from './camera-zoom'
 import { ENVIRONMENT_MAP_INTENSITY } from './environment-map'
 import { CENTER_ARCH_MOUNTS } from './reef-arch'
@@ -2138,6 +2139,11 @@ describe('camera zoom (AQ-62)', () => {
     expect(pellets.count).toBeGreaterThan(0)
     expect(flakes.count).toBeGreaterThan(0)
 
+    const surface = state.renderer!.scene!.getObjectByName('AquariumWaterSurface') as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
+    expect(getSurfaceInputs(surface.material)?.waterDisturbances).toBeUndefined()
+    const ripples = feedingGroup.getObjectByName('AquariumFeedSurfaceRipples') as THREE.InstancedMesh
+    expect(ripples.count).toBe(4)
+
     // Targeted water-surface drop succeeds as well.
     const beforeSecond = controller.getActiveFoodCount!()
     expect(controller.feedFish?.({ clientX: 720, clientY: 90 })).toBe(true)
@@ -2146,6 +2152,7 @@ describe('camera zoom (AQ-62)', () => {
     // Advance several simulation frames and confirm feeding ticks cleanly without errors.
     tickFrames(20)
     expect(feedingGroup.visible).toBe(true)
+    expect(surface.material.uniforms.uTime.value).toBeGreaterThan(0)
 
     // Pausing freezes feeding and rejects new feed drops.
     controller.update(initial, true)
@@ -2153,6 +2160,7 @@ describe('camera zoom (AQ-62)', () => {
     const frozenCount = controller.getActiveFoodCount!()
     expect(state.renderer!.loop).toBeNull()
     expect(controller.getActiveFoodCount!()).toBe(frozenCount)
+    expect(surface.material.uniforms.uTime.value).toBe(0)
 
     // Disposal detaches and cleans up feeding visuals cleanly.
     controller.dispose()
@@ -2583,6 +2591,7 @@ describe('camera zoom (AQ-62)', () => {
       controller.dispose()
 
       // 2. WebGPU: couples plume + shared coral flow uniforms and respects lifecycle states.
+      status.mockClear()
       const mql = { matches: false, addEventListener() {}, removeEventListener() {} }
       vi.stubGlobal('matchMedia', () => mql)
       const renderer = Object.assign(new THREE.WebGLRenderer({}), { getMaxAnisotropy: () => 1 })
@@ -2635,6 +2644,32 @@ describe('camera zoom (AQ-62)', () => {
       expect(leanX).toBeGreaterThan(0)
       expect(leanX).toBeLessThanOrEqual(0.08)
 
+      const ceiling = state.renderer!.scene!.getObjectByName('AquariumWaterSurface') as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
+      const floor = state.renderer!.scene!.getObjectByName('AragoniteSandBed') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+      const water = getSurfaceInputs(ceiling.material)?.waterDisturbances
+      const floorInputs = getSurfaceInputs(floor.material)
+      expect(water).toBeDefined()
+      expect(floorInputs?.waterDisturbances).toBe(water)
+      const renderGPU = vi.mocked(gpu.render)
+      const sharedCausticPhase = floorInputs!.caustics!.uCausticTime
+      const fixtureLights = state.renderer!.scene!.children.filter(child => child instanceof THREE.DirectionalLight)
+      const snapshotFixtureLights = () => fixtureLights.map(light => [light.intensity, ...light.position.toArray()])
+      expect(water!.chop.value.z).toBeGreaterThan(0)
+      expect(water!.shimmerTime.value).toBeGreaterThan(water!.time.value)
+      expect(controller.feedFish?.()).toBe(true)
+      expect(water!.entryCount.value).toBe(10)
+      const legacyRings = state.renderer!.scene!.getObjectByName('AquariumFeedSurfaceRipples') as THREE.InstancedMesh
+      expect(legacyRings.count).toBe(0)
+      tick(now += 1000 / 60)
+      const frozenRingAge = water!.entries[0]!.z
+      const frozenShimmerTime = water!.shimmerTime.value
+      const frozenLightingPhase = renderGPU.mock.lastCall![2]
+      const frozenFixtureLights = snapshotFixtureLights()
+      expect(frozenRingAge).toBeGreaterThan(0)
+      expect(frozenLightingPhase).toBeGreaterThan(0)
+      expect(sharedCausticPhase.value).toBe(frozenLightingPhase)
+      expect(ceiling.material.uniforms.uTime.value).toBe(frozenLightingPhase)
+
       // Pause stops the loop and freezes live reef flow without resetting coral phase.
       setReefFlow.mockClear()
       controller.setNetworkPump?.(mkDisplay(freshReading, true))
@@ -2642,6 +2677,19 @@ describe('camera zoom (AQ-62)', () => {
       expect(state.renderer!.loop).toBeNull()
       expect(plumeGroup.visible).toBe(true)
       expect(setReefFlow).not.toHaveBeenCalled()
+      expect(water!.entries[0]!.z).toBe(frozenRingAge)
+      expect(water!.shimmerTime.value).toBe(frozenShimmerTime)
+      expect(renderGPU.mock.lastCall![2]).toBe(frozenLightingPhase)
+      expect(sharedCausticPhase.value).toBe(frozenLightingPhase)
+      expect(snapshotFixtureLights()).toEqual(frozenFixtureLights)
+
+      // The first new telemetry sample redraws the paused WebGPU scene.
+      renderGPU.mockClear()
+      controller.setNetworkPump?.(mkDisplay({ ...freshReading, ingressBytesPerSecond: 12_000_000 }, true))
+      expect(renderGPU).toHaveBeenCalledTimes(1)
+      expect(renderGPU.mock.lastCall![2]).toBe(frozenLightingPhase)
+      expect(sharedCausticPhase.value).toBe(frozenLightingPhase)
+      expect(snapshotFixtureLights()).toEqual(frozenFixtureLights)
 
       // Resume and transition to Stale -> plume hides immediately, flow relaxes toward baseline.
       controller.update([service('first')], false)
@@ -2652,6 +2700,8 @@ describe('camera zoom (AQ-62)', () => {
       const [, staleAmp, staleLean] = setReefFlow.mock.lastCall as [number, number, number]
       expect(staleAmp).toBeCloseTo(1, 2)
       expect(staleLean).toBeCloseTo(0, 3)
+      expect(water!.chop.value.z).toBeLessThan(0.005)
+      expect(water!.entryCount.value).toBe(0)
 
       // Hidden / demo (undefined) hides powerhead + plume immediately.
       controller.setNetworkPump?.(mkDisplay(freshReading, false))
@@ -2664,10 +2714,17 @@ describe('camera zoom (AQ-62)', () => {
       controller.setNetworkPump?.(mkDisplay(freshReading, false))
       expect(plumeGroup.visible).toBe(true)
       setReefFlow.mockClear()
+      expect(controller.feedFish?.()).toBe(true)
+      expect(water!.entryCount.value).toBeGreaterThan(0)
+      const reducedLightingPhase = renderGPU.mock.lastCall![2]
       mql.matches = true
       controller.update([service('first')], true)
       expect(plumeGroup.visible).toBe(false)
       expect(setReefFlow).toHaveBeenLastCalledWith(0, 1, 0)
+      expect(water!.entryCount.value).toBe(0)
+      expect(water!.chop.value.z).toBe(0)
+      expect(renderGPU.mock.lastCall![2]).toBe(reducedLightingPhase)
+      expect(sharedCausticPhase.value).toBe(reducedLightingPhase)
     } finally {
       ctxSpy.mockRestore()
     }
