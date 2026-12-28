@@ -46,7 +46,7 @@ docker compose --env-file .env -f deploy/compose.yaml up -d --build
 
 - Keep the container bound to `127.0.0.1:3004` behind your reverse proxy, and **strip client-supplied `Remote-User` / `Remote-Groups` headers** before running Authelia `forward_auth`.
 - Signed-out visitors (no trusted `Remote-User` header) see a public **demo aquarium** linking to popular websites (GitHub, Google, YouTube, Wikipedia, Internet Archive, etc.) with controls to choose the number of fish (ordered from most common reef species) or check **Max fish** to add all fish and invertebrates. Saved internal links from `reef-config.json` are never returned to unauthenticated callers, and `PUT`/`POST /api/config` return `401 Unauthorized`.
-- CPU temperature thermometer and network circulation pump widgets, polling, Settings panels, and API endpoints (`/api/telemetry/cpu-temperature` and `/api/telemetry/network-traffic`) stay hidden and return `401`/`403` unless authenticated.
+- Route `/api/auth/session`, `/api/config` and `/api/telemetry/*` through the same identity check. A denied CPU, disk or network poll clears the private session. See the [Caddy example and troubleshooting steps](docs/external-sharing.md#caddy-and-authelia).
 - Configure long-lived sessions (`remember_me_duration` / `expiration`) in Authelia's `configuration.yml`.
 - Auth status endpoint: `GET /api/auth/session`.
 
@@ -59,7 +59,7 @@ docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.public.y
 ```
 
 - `reef-control` runs on `127.0.0.1:${REEF_HOST_PORT:-3004}` (LAN/Authelia admin).
-- `reef-public` runs on `${REEF_PUBLIC_BIND:-127.0.0.1}:${REEF_PUBLIC_HOST_PORT:-3005}` with `REEF_READ_ONLY=true`. All writes and CPU/pump telemetry endpoints return `403 Forbidden`, saved internal links are never exposed, and visitors interact with the public demo aquarium.
+- `reef-public` runs on `${REEF_PUBLIC_BIND:-127.0.0.1}:${REEF_PUBLIC_HOST_PORT:-3005}` with `REEF_READ_ONLY=true`. All writes and CPU, disk and network telemetry endpoints return `403 Forbidden`, saved internal links are never exposed, and visitors interact with the public demo aquarium.
 - Point your external reverse proxy or tunnel at `127.0.0.1:3005` (with `REEF_PUBLIC_ORIGIN` set to the public HTTPS URL).
 
 ### Environment variables summary

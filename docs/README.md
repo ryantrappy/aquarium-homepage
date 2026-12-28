@@ -4,9 +4,9 @@
 Category: Governance / Hub
 Status: Canonical / Active
 Authority: Binding Single Source of Documentation Truth
-Backlog: AQ-210, AQ-187, AQ-166, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.11.10, AQ-70.11.1, AQ-70.11.2, AQ-70.11.3, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-61, AQ-63, AQ-65, AQ-66, AQ-64, AQ-53, AQ-60, AQ-70.11, AQ-106
+Backlog: AQ-212, AQ-210, AQ-187, AQ-166, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.11.10, AQ-70.11.1, AQ-70.11.2, AQ-70.11.3, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-61, AQ-63, AQ-65, AQ-66, AQ-64, AQ-53, AQ-60, AQ-70.11, AQ-106
 Owner: @documentation
-Updated: 2026-12-27
+Updated: 2026-12-28
 Upstream: AGENTS.md, AGENT_TASKS.md, docs/requirements.md, docs/framework/DOCUMENTATION_FRAMEWORK.md
 Downstream: All repository documentation and active agent workflows
 -->
@@ -202,7 +202,7 @@ Directory of project documentation and verification evidence:
 ### Tier 5: Operations & Runbooks (Operational)
 | Document | Status | Authority | Backlog | Scope / Purpose |
 |---|---|---|---|---|
-| [External sharing](external-sharing.md) | **Active** | Operational | `AQ-158`, `AQ-166`, `AQ-187` | Authelia, session expiry, read-only demo mode and private equipment. |
+| [External sharing](external-sharing.md) | **Active** | Operational | `AQ-158`, `AQ-166`, `AQ-187`, `AQ-212` | Authelia, the Caddy matcher, session expiry, read-only demo mode and private equipment. |
 | [`deployment.md`](deployment.md) | **Active** | Operational | `AQ-10` | Production deployment guide: Docker container on `trappserv.er`, Node 24 runtime, environment config. |
 | [`socket-verification.md`](socket-verification.md) | **Active** | Operational | `AQ-52` | Offline verification tool instructions (`scripts/check-socket-reports.mjs`) for rock coral sockets. |
 

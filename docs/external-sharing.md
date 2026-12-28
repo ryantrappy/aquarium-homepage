@@ -4,16 +4,16 @@
 Category: Runbook
 Status: Active
 Authority: Operational
-Backlog: AQ-158, AQ-166, AQ-187
+Backlog: AQ-158, AQ-166, AQ-187, AQ-212
 Owner: @root
-Updated: 2026-12-26
+Updated: 2026-12-28
 Upstream: docs/requirements.md, docs/deployment.md
-Downstream: src/server/auth.ts, src/lib/useAuth.ts, src/routes/index.tsx, src/routes/api/telemetry
+Downstream: deploy/Caddyfile.aquarium, src/server/auth.ts, src/lib/useAuth.ts, src/routes/index.tsx, src/routes/api/telemetry
 -->
 
 > [!NOTE]
 > **Agent Context & Authority**
-> This guide covers the public demo, private equipment and session expiry under AQ-158, AQ-166 and AQ-187.
+> This guide covers the public demo, private equipment and session expiry under AQ-158, AQ-166, AQ-187 and AQ-212.
 
 This homepage supports sharing outside your home network using **Authelia** forward authentication through your reverse proxy (e.g. Caddy), with no built-in password file or login page to maintain in the app.
 
@@ -49,47 +49,41 @@ docker compose --env-file .env -f deploy/compose.yaml up -d --build
 - **Signed-in users** can see saved services, view configured equipment and edit shortcuts when the reverse proxy forwards their verified identity and the configured access rules allow it.
 - **Long-lived sessions**: Configure `expiration` / `remember_me_duration` in your Authelia `configuration.yml` (for example `remember_me_duration: 1y`).
 
-### Example Caddy + Authelia snippet
+### Caddy and Authelia
 
-> **Security requirement**: Keep the app container bound to `127.0.0.1:3004` (never expose port `3000` publicly), and **strip incoming `Remote-User` / `Remote-Groups` headers** from clients before invoking Authelia so nobody can spoof them.
+Keep the aquarium bound to loopback and set `REEF_AUTH_MODE=proxy` before opening the public route. Copy [the aquarium fragment](../deploy/Caddyfile.aquarium) beside the Caddyfile. [Import it](https://caddyserver.com/docs/caddyfile/directives/import) inside the aquarium site with the Authelia upstream first and the app upstream second. Replace the example addresses with the addresses reachable from Caddy.
 
 ```caddyfile
-@aquarium host aquarium.example.com
-handle @aquarium {
-    # Always strip client-supplied identity headers first.
-    request_header -Remote-User
-    request_header -Remote-Groups
-    request_header -Remote-Email
-    request_header -Remote-Name
-
-    # Clicking "Sign in" in Settings visits /login, which forces Authelia auth and redirects back.
-    handle /login {
-        forward_auth authelia:9091 {
-            uri /api/authz/forward-auth
-            copy_headers Remote-User Remote-Groups
-        }
-        redir / 302
-    }
-
-    # For all other requests:
-    # Option A: Let Caddy enforce Authelia on /api/config writes (GET / and GET /api/config stay public).
-    @writes method PUT POST PATCH DELETE
-    handle @writes {
-        forward_auth authelia:9091 {
-            uri /api/authz/forward-auth
-            copy_headers Remote-User Remote-Groups
-        }
-        reverse_proxy 127.0.0.1:3004
-    }
-
-    # Note: To pass Remote-User on GET /api/auth/session, GET /api/config, and GET /api/telemetry/*
-    # when a user already has an Authelia cookie (so internal links, CPU temp, and the circulation
-    # pump show up for signed-in users while anonymous visitors see the public demo), use Authelia's
-    # non-redirecting authz check OR protect a dedicated path/subdomain with Authelia while keeping
-    # the public hostname on deploy/compose.public.yaml (Option 2).
-    reverse_proxy 127.0.0.1:3004
+aquarium.example.com {
+    import Caddyfile.aquarium 127.0.0.1:9091 127.0.0.1:3004
 }
 ```
+
+The fragment strips incoming identity headers before any proxy request. It follows the [Authelia Caddy integration](https://www.authelia.com/integration/proxies/caddy/) and uses [Caddy response handlers](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#intercepting-responses) to distinguish two cases.
+
+- `/login` sends guests to the identity portal. Only a successful verification redirects back to the aquarium.
+- The API checks the same session without redirecting a background request to an HTML login page. Only a verified response supplies `Remote-User` and `Remote-Groups`. When verification reports no access, the app receives no identity and handles the public demo, private polls and writes itself. The original HTTP method and body reach the app.
+
+Use matching header names in the app and proxy. If you customize them, strip those names from client requests too. Keep the Authelia policy consistent across the login and API paths.
+
+### Sign in returns to the demo
+
+Check the browser’s network panel after signing in. If `/api/auth/session` reports `authenticated` and `canEdit` but a subsequent equipment poll returns `401` or `403`, the aquarium clears the private view. For a proxy that already checks session and configuration, include the entire [telemetry path prefix](https://caddyserver.com/docs/caddyfile/matchers#path) in that same handler.
+
+```caddyfile
+@aquarium_auth_api path /api/config /api/auth/session /api/telemetry/*
+```
+
+Back up the active file. Validate the edited configuration in the running Caddy environment before reloading. Verify these cases with separate browser sessions.
+
+| Check | Signed out | Authorized |
+| --- | --- | --- |
+| Sign in | Opens the identity portal | Returns to the private aquarium |
+| Session and configuration | Demo links only | Saved links remain visible after polling |
+| CPU, disk and network requests | Each returns `401` if requested | No `401` or `403`, even when a sensor has no reading |
+| Configuration writes | Refused | Allowed with a valid origin and revision |
+
+If the matcher already covers the paths, check the identity provider’s decision for each path and the app’s user and group allowlists. A genuine access denial must still end the private session.
 
 ## Option 2: Separate strictly read-only public container
 
