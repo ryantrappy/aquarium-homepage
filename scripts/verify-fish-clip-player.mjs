@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshBasicMaterial, SkinnedMesh } from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { SNOWFLAKE_MORAY_EEL_ID } from '../src/lib/fish.ts'
+import { modelUrls } from '../src/rendering/scene/fish-models.ts'
 import { createFishClipPlayer } from '../src/rendering/scene/fish-animation.ts'
 import { bindFishTurningRig, applyFishTurningRigOverlay } from '../src/rendering/scene/fish-turning.ts'
 const repo=fileURLToPath(new URL('..',import.meta.url)),sha=b=>createHash('sha256').update(b).digest('hex')
@@ -16,17 +17,9 @@ const inputs=process.argv.slice(2)
 if(inputs.some(a=>!['--include-unreviewed-splats','--runtime'].includes(a)) || inputs.includes('--runtime') && inputs.includes('--include-unreviewed-splats'))throw Error('Usage: node scripts/verify-fish-clip-player.mjs [--include-unreviewed-splats | --runtime]')
 const includeSplats=inputs.includes('--include-unreviewed-splats')
 const runtime=inputs.includes('--runtime')
-const aquariumUrl=new URL('../src/rendering/scene/aquarium.ts',import.meta.url)
-const aquariumSource=runtime?await readFile(aquariumUrl,'utf8'):''
-const runtimeBlock=runtime?aquariumSource.match(/const modelUrls: Record<string, string> = \{([\s\S]*?)^\}/m)?.[1]:''
-if(runtime&&!runtimeBlock)throw Error('Current runtime model URL map was not found')
-const runtimeMatches=runtime?[...runtimeBlock.matchAll(/^\s*(?:'([^']+)'|([\w-]+)|\[([^\]]+)\]):\s*new URL\('([^']+)'/gm)]:[]
-if(runtime&&runtimeMatches.length!==(runtimeBlock.match(/new URL\(/g)?.length??0))throw Error('Runtime URL map contains an unsupported nonliteral asset entry')
-const runtimeAssets=runtimeMatches.map(match=>{
- const computedKey=match[3]
- if(computedKey&&computedKey!=='SNOWFLAKE_MORAY_EEL_ID')throw Error(`Runtime URL map contains an unsupported computed key: ${computedKey}`)
- return [computedKey?SNOWFLAKE_MORAY_EEL_ID:match[1]??match[2],relative(repo,fileURLToPath(new URL(match[4],aquariumUrl))),'current-runtime-map']
-})
+const runtimeAssets=Object.entries(modelUrls).map(([id,url])=>[
+ id, relative(repo,fileURLToPath(url)),'current-runtime-map',
+])
 const active=runtime?runtimeAssets:[
  ['ocellaris-clownfish','src/rendering/proof/candidate-real-clown.glb','study'],['yellow-tang','src/rendering/proof/candidate-real-tang.glb','study'],
  ...supplied.filter(a=>!['ocellaris-clownfish','yellow-tang'].includes(a.fishSpeciesId)).map(a=>[a.fishSpeciesId,a.path,'supplied']),

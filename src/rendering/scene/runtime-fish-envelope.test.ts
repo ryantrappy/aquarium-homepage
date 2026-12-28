@@ -146,7 +146,7 @@ it('measures source-pinned clip, turn and post-skinning flex budgets for the liv
       scope: 'Continuous clip and turning envelope with analytic flex padding in aquarium world units',
       excludes: ['GPU flex arithmetic', 'fallback artwork', 'fixed residents', 'reef route clearance'],
       sourceSha256: Object.fromEntries([
-        'scene/aquarium.ts', 'scene/fish-animation.ts', 'scene/fish-turning.ts', 'scene/fish-scale.ts',
+        'scene/aquarium.ts', 'scene/fish-models.ts', 'scene/fish-animation.ts', 'scene/fish-turning.ts', 'scene/fish-scale.ts',
         'scene/fish-body-flex.ts', 'scene/fish-flex-material.ts', 'scene/species-locomotion-extensions.ts', 'assets/fish-clip-envelope.ts',
       ].map(path => [path, sha(read('src/rendering/' + path))])),
       resetProbeSha256: sha(read('scripts/verify-fish-clip-player.mjs')),

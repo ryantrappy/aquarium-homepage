@@ -55,7 +55,7 @@ import {
   type CleaningStationSnapshot,
 } from './cleaning-station'
 import { getGrouperStrikeClip } from './grouper-strike-clip'
-import { FLAGTAIL_GROUPER_ID, getFishById, isInvertebrateSpecies, SNOWFLAKE_MORAY_EEL_ID, SPOTTED_GARDEN_EEL_ID } from '../../lib/fish'
+import { getFishById, isInvertebrateSpecies, SNOWFLAKE_MORAY_EEL_ID, SPOTTED_GARDEN_EEL_ID } from '../../lib/fish'
 import {
   applyGardenEelProceduralOverlay,
   createGardenEelBurrowCollar,
@@ -147,6 +147,7 @@ import { consumeFrameSteps, createFrameClock, SIMULATION_STEP_SECONDS, suspendFr
 import { handleArtworkTextureFailure, nearestVisibleIntersection, readArtworkAlpha, type SpriteMasks } from './alpha-picking'
 import { applyFishLinkVisibility, isLabelSampleExposed } from './fish-link-focus'
 import { projectFishBodyBounds, projectFishLinkBounds } from './fish-link-projection'
+import { fishModelUrl, webglFallbackModels } from './fish-models'
 import { bindSharedFishGait } from './fish-gait'
 import { computeFishClipPlaybackRate, createFishClipPlayer, type FishClipPlayer } from './fish-animation'
 import { bindFishFlexToModel, updateFishFlex, type FishFlexBinding } from './fish-flex-material'
@@ -202,31 +203,6 @@ export interface AquariumController {
   setLightingMode?(mode: LightingMode): void
 }
 
-const modelUrls: Record<string, string> = {
-  'ocellaris-clownfish': new URL('../assets/fish/ocellaris-clownfish.glb', import.meta.url).href,
-  'yellow-tang': new URL('../assets/fish/yellow-tang.glb', import.meta.url).href,
-  'desjardins-sailfin-tang': new URL('../assets/fish/desjardins-sailfin-tang.glb', import.meta.url).href,
-  'blue-tang': new URL('../assets/fish/blue-tang.glb', import.meta.url).href,
-  'royal-gramma': new URL('../assets/fish/royal-gramma.glb', import.meta.url).href,
-  'banggai-cardinalfish': new URL('../assets/fish/banggai-cardinalfish.glb', import.meta.url).href,
-  'mandarin-dragonet': new URL('../assets/fish/mandarin-dragonet.glb', import.meta.url).href,
-  'blue-green-chromis': new URL('../assets/splat-fish/blue-green-chromis.glb', import.meta.url).href,
-  firefish: new URL('../assets/splat-fish/firefish.glb', import.meta.url).href,
-  'yellow-watchman-goby': new URL('../assets/splat-fish/yellow-watchman-goby.glb', import.meta.url).href,
-  'tailspot-blenny': new URL('../assets/splat-fish/tailspot-blenny.glb', import.meta.url).href,
-  'six-line-wrasse': new URL('../assets/splat-fish/six-line-wrasse.glb', import.meta.url).href,
-  'mccoskers-flasher-wrasse': new URL('../assets/splat-fish/mccoskers-flasher-wrasse.glb', import.meta.url).href,
-  'lyretail-anthias': new URL('../assets/fish/lyretail-anthias.glb', import.meta.url).href,
-  'flame-angelfish': new URL('../assets/fish/flame-angelfish.glb', import.meta.url).href,
-  'copperband-butterflyfish': new URL('../assets/fish/copperband-butterflyfish.glb', import.meta.url).href,
-  'flagtail-grouper': new URL('../assets/fish/flagtail-grouper.glb', import.meta.url).href,
-  'spotted-garden-eel': new URL('../assets/fish/spotted-garden-eel.glb', import.meta.url).href,
-  [SNOWFLAKE_MORAY_EEL_ID]: new URL('../assets/fish/snowflake-moray-eel.glb', import.meta.url).href,
-  'banded-trochus-snail': new URL('../assets/invertebrates/invertebrate-banded-trochus-snail.glb', import.meta.url).href,
-  'scarlet-reef-hermit-crab': new URL('../assets/invertebrates/invertebrate-scarlet-reef-hermit-crab.glb', import.meta.url).href,
-  'emerald-mithrax-crab': new URL('../assets/invertebrates/invertebrate-emerald-mithrax-crab.glb', import.meta.url).href,
-  'scarlet-skunk-cleaner-shrimp': new URL('../assets/invertebrates/invertebrate-scarlet-skunk-cleaner-shrimp.glb', import.meta.url).href,
-}
 export type SceneStatus = 'loading' | 'ready' | 'failed'
 export interface AquariumController {
   setNetworkPump?(display?: NetworkPumpDisplay): void
@@ -856,46 +832,6 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const reefFlow = gpu ? createReefFlowController() : undefined
   const pumpOutletWorld = new THREE.Vector3()
   let disposed = false, failed = false, loaded = false, paused = initialPaused, services = initialServices, fish: Inhabitant[] = []
-  // Preserve legacy WebGL fallback meshes and measured swim axes unchanged when WebGPU is unavailable.
-  const webglFallbackModels: Readonly<Record<string, { url: string; swimAxisLength: number }>> = {
-    [FLAGTAIL_GROUPER_ID]: {
-      url: new URL('../assets/fish/flagtail-grouper-webgl.glb', import.meta.url).href,
-      swimAxisLength: 1.991844,
-    },
-    'yellow-tang': {
-      url: new URL('../proof/candidate-real-tang.glb', import.meta.url).href,
-      swimAxisLength: 1.985423,
-    },
-    'blue-tang': {
-      url: new URL('../assets/splat-fish/blue-tang.glb', import.meta.url).href,
-      swimAxisLength: 2,
-    },
-    'royal-gramma': {
-      url: new URL('../assets/splat-fish/royal-gramma.glb', import.meta.url).href,
-      swimAxisLength: 2,
-    },
-    'banggai-cardinalfish': {
-      url: new URL('../assets/splat-fish/banggai-cardinalfish.glb', import.meta.url).href,
-      swimAxisLength: 1.999464,
-    },
-    'flame-angelfish': {
-      url: new URL('../assets/splat-fish/flame-angelfish.glb', import.meta.url).href,
-      swimAxisLength: 2,
-    },
-    'copperband-butterflyfish': {
-      url: new URL('../assets/splat-fish/copperband-butterflyfish.glb', import.meta.url).href,
-      swimAxisLength: 2,
-    },
-    'mandarin-dragonet': {
-      url: new URL('../assets/splat-fish/mandarin-dragonet.glb', import.meta.url).href,
-      swimAxisLength: 2,
-    },
-    'lyretail-anthias': {
-      url: new URL('../assets/splat-fish/lyretail-anthias.glb', import.meta.url).href,
-      swimAxisLength: 1.99474,
-    },
-  }
-  const webglFallbackFor = (id: string) => (!gpu ? webglFallbackModels[id] : undefined)
   const predation = createPredationController()
   const feeding = createFeedingController()
   const cleaningStation = createCleaningStationController({ fastCadence: cleanerDemoEnabled })
@@ -2221,7 +2157,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   function bindGlbToInhabitant(item: Inhabitant, base: GLTF) {
     const model = clone(base.scene)
     const { fishId } = item.service
-    const fallbackModel = webglFallbackFor(fishId)
+    const fallbackModel = gpu ? undefined : webglFallbackModels[fishId]
     model.scale.setScalar(fallbackModel ? fishRenderLength(fishId) / fallbackModel.swimAxisLength : fishModelScale(fishId))
     applyEnvironmentMapIntensity(model, envIntensity.fish, environmentMap?.texture)
     // Only service fish get a serviceId on their meshes (AQ-41 AC #4 / AQ-13):
@@ -4024,7 +3960,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const lookDevKey = `fish:${id}`
     beginLookDevAsset(lookDevKey)
     try {
-      const url = webglFallbackFor(id)?.url ?? modelUrls[id]
+      const url = fishModelUrl(id, !!gpu)
       const model = await loadModel(url)
       if (disposed || failed) { disposeTree(model.scene, environmentMap?.texture); finishLookDevAsset(lookDevKey); return undefined }
       gpu?.prepareFish(id, model.scene, model.animations[0])
@@ -4232,10 +4168,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     freezeStaticMatrixSubtree(sandBed.group)
   }
   async function initialize() {
-    // Phase 0 blocks first paint on the selected reef and the first 3
-    // configured species only. Other configured species load after `ready`.
-    const configuredFishIds = [...new Set(services.map(service => service.fishId))]
-    const phase0Ids = phase0SpeciesIds(configuredFishIds)
+    // Only block on the prefix that fits the selected renderer and tier.
+    // The existing lazy queue handles every remaining species after ready.
+    const phase0Ids = phase0SpeciesIds(services.map(service => service.fishId), !!gpu, reefQuality)
     const phase0Request = Promise.all(phase0Ids.map(id => loadFishModel(id)))
     while (!disposed && !failed) {
       const desired = reefLayoutForWidth(width, height)

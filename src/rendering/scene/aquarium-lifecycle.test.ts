@@ -1736,6 +1736,34 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(state.created).toHaveLength(5)
     expect(overlay.querySelector<HTMLAnchorElement>('[data-service-id="four"]')!.title).not.toContain('artwork preview')
   }, 15000)
+  it('makes the tank usable before a deferred WebGL blue tang finishes loading', async () => {
+    const services = [service('first'), service('second', 'yellow-tang'), service('third', 'blue-tang')]
+    const load = GLTFLoader.prototype.loadAsync
+    let release!: () => void
+    const pending = new Promise<void>(resolve => { release = resolve })
+    const loads = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockImplementation(async function (this: GLTFLoader, url) {
+      if (url.includes('blue-tang.glb')) await pending
+      return load.call(this, url)
+    })
+    try {
+      await start(services)
+      const link = overlay.querySelector<HTMLAnchorElement>('[data-service-id="third"]')!
+      expect(meshFor('first')).toBeDefined()
+      expect(meshFor('second')).toBeDefined()
+      expect(meshFor('third')).toBeUndefined()
+      expect(link.href).toBe('https://third.example.test/')
+      expect(link.title).toContain('artwork preview')
+      await vi.waitFor(() => expect(loads.mock.calls.filter(([url]) => url.includes('blue-tang.glb'))).toHaveLength(1))
+      release()
+      await vi.waitFor(() => expect(meshFor('third')).toBeDefined())
+      expect(link.title).not.toContain('artwork preview')
+      expect(link.href).toBe('https://third.example.test/')
+      expect(loads.mock.calls.filter(([url]) => url.includes('blue-tang.glb'))).toHaveLength(1)
+    } finally {
+      release()
+    }
+  })
+
   it('loads the original clownfish and sailfin on WebGL while retaining the yellow tang fallback', async () => {
     const loads = vi.spyOn(GLTFLoader.prototype, 'loadAsync')
     await start([service('clown'), service('sail', 'desjardins-sailfin-tang'), service('yellow', 'yellow-tang')])
@@ -2207,7 +2235,8 @@ describe('camera zoom (AQ-62)', () => {
     ]
     await start(services)
     await vi.waitFor(() => expect(state.reefNavigationIslandIds.length).toBeGreaterThan(0))
-    await new Promise(resolve => setTimeout(resolve, 0))
+    // The third GLB may enter the background queue on Standard WebGL.
+    await vi.waitFor(() => expect(meshFor('hosting-clown')).toBeDefined())
 
     // Place all three fish in front of the mock rock box at distinct X lanes facing +Z so raycasting hits each mesh,
     // while the BVH query represents solid reef occlusion on occluded-tang and host-anemone envelope on hosting-clown.

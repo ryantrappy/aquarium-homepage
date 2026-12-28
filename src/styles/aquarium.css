@@ -238,7 +238,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .fish-picker { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 0; border: 0; }
 .fish-picker legend { margin-bottom: 7px; color: #a7c6bc; font-size: 10px; }
 .fish-picker-selected { min-height: 62px; display: flex; align-items: center; gap: 12px; margin-bottom: 9px; padding: 7px 10px; border: 1px solid rgba(151,206,177,.3); border-radius: 7px; background: rgba(42,91,76,.2); }
-.fish-picker-selected img { width: 70px; height: 48px; flex: 0 0 auto; object-fit: contain; }
+.fish-picker-viewport { position: relative; display: grid; place-items: center; width: 152px; height: 92px; flex: 0 0 auto; overflow: hidden; border-radius: 5px; background: radial-gradient(ellipse at 45% 40%, #21494b, #0a252a 80%); }
+.fish-picker-viewport[data-ready] { cursor: grab; touch-action: none; }
+.fish-picker-viewport[data-ready]:active { cursor: grabbing; }
+.fish-picker-selected img { width: 80%; height: 78%; object-fit: contain; }
+.fish-picker-canvas { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.fish-picker-viewport[data-ready] .fish-picker-canvas { opacity: 1; }
+.fish-picker-canvas canvas { display: block; width: 100%; height: 100%; }
+.fish-picker-details { min-width: 0; }
+.fish-picker-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; }
+.fish-picker-controls .quiet-button { min-width: 36px; min-height: 36px; padding: 0 7px; font-size: 10px; }
+.fish-picker-controls .quiet-button[aria-pressed="true"] { border-color: var(--seafoam); color: var(--seafoam); }
+.fish-picker-predation { margin: 0 0 9px; padding: 8px 10px; border-left: 2px solid #deac72; border-radius: 3px; color: #ffdeb2; background: rgba(184,121,57,.13); font-size: 11px; line-height: 1.4; }
 .fish-picker-selected span, .fish-picker-option span { min-width: 0; display: grid; gap: 3px; }
 .fish-picker-selected strong { color: #eff8ee; font-size: 12px; font-weight: 650; }
 .fish-picker-selected em, .fish-picker-option em { color: #a5c4b9; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; font-style: italic; }
@@ -1848,7 +1859,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .service-form h3 { font-size: 14px; }
   .service-form input, .service-form select, .thermometer-sensor-field select, .lighting-mode-field select { height: 38px; font-size: 11.5px; }
   .fish-picker-selected { min-height: 50px; padding: 5px 8px; gap: 9px; margin-bottom: 7px; }
-  .fish-picker-selected img { width: 56px; height: 38px; }
+  .fish-picker-viewport { width: 128px; height: 80px; }
   .fish-picker-options { max-height: 165px; }
   .fish-picker-option { min-height: 44px; padding: 4px 6px; }
   .fish-picker-option img { width: 40px; height: 32px; }

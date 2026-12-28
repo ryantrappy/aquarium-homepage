@@ -36,6 +36,13 @@
  *   Only the WebGL fallback switches shadows off on Low.
  */
 
+import { REEF_DOWNLOAD_BUDGETS } from '../assets/budgets'
+
+declare const __FISH_MODEL_BYTES__: {
+  readonly webgpu: Readonly<Record<string, number>>
+  readonly webgl: Readonly<Record<string, number>>
+}
+
 /** Fish depth (camera z minus fish z) below which a fish is LOD0. */
 export const LOD_NEAR_DEPTH_M = 10.2
 /** Depth hysteresis so a fish on the band boundary does not flicker tiers. */
@@ -193,8 +200,24 @@ export function consumeLodAnimationDelta(
 
 /** Configured species whose GLBs block first paint, in service order.
  * Everything else loads in the background after `ready`. */
-export function phase0SpeciesIds(configuredFishIds: readonly string[]): string[] {
-  return [...new Set(configuredFishIds)].slice(0, LAZY_PHASE0_MAX_SPECIES)
+export function phase0SpeciesIds(
+  configuredFishIds: readonly string[],
+  webgpu: boolean,
+  quality: keyof typeof REEF_DOWNLOAD_BUDGETS,
+): string[] {
+  const sizes = webgpu ? __FISH_MODEL_BYTES__.webgpu : __FISH_MODEL_BYTES__.webgl
+  const selected: string[] = []
+  let remaining = REEF_DOWNLOAD_BUDGETS[quality].phase0FishMaxBytes
+  for (const id of new Set(configuredFishIds)) {
+    const size = sizes[id]
+    // Preserve configured priority. An unmeasured or oversized GLB and the
+    // rest of the list can still load via the normal non-blocking queue.
+    if (!Number.isFinite(size) || size > remaining) break
+    selected.push(id)
+    remaining -= size
+    if (selected.length === LAZY_PHASE0_MAX_SPECIES) break
+  }
+  return selected
 }
 
 /** Order pending background GLB loads: the focused species first (if any),

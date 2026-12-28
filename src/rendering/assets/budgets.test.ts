@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { selectDemoServices } from '../../lib/demo-services'
+import { fishModelUrl, modelUrls } from '../scene/fish-models'
 import { EXAMPLE_SERVICES } from '../../lib/services'
 import { reefFreshAssetUrls } from '../scene/reef-fresh'
 import {
@@ -567,21 +569,36 @@ describe('frame-time budget matches the runtime tier mechanism (AQ-70.3 AC #3)',
 })
 
 
-describe('reef-fresh delivery budgets', () => {
+describe('first-paint model selection', () => {
+  it.each([true, false])('uses the active model sizes for every ordered triple (WebGPU %s)', webgpu => {
+    const ids = Object.keys(modelUrls)
+    const bytes = Object.fromEntries(ids.map(id => [id, fs.statSync(fileURLToPath(fishModelUrl(id, webgpu))).size]))
+    const limit = REEF_DOWNLOAD_BUDGETS.standard.phase0FishMaxBytes
+    for (const a of ids) for (const b of ids) for (const c of ids) {
+      if (a === b || a === c || b === c) continue
+      const order = [a, b, c]
+      const selected = phase0SpeciesIds(order, webgpu, 'standard')
+      const used = selected.reduce((total, id) => total + bytes[id], 0)
+      const next = order[selected.length]
+      if (selected.some((id, i) => id !== order[i]) || used > limit || (next && used + bytes[next] <= limit)) {
+        throw new Error(`Wrong blocking set for ${order.join(', ')} on ${webgpu ? 'WebGPU' : 'WebGL'}`)
+      }
+    }
+  })
+})
+
+describe.each([
+  ['default public demo', selectDemoServices()],
+  ['example services', EXAMPLE_SERVICES],
+] as const)('reef-fresh delivery budgets for %s', (_, services) => {
   it.each([
-    ['standard', false], ['standard', true], ['medium', true], ['max', true],
-  ] as const)('checks %s with the five example services (WebGPU %s)', (quality, webgpu) => {
+    ['standard', false], ['standard', true], ['medium', false], ['medium', true], ['max', false], ['max', true],
+  ] as const)('checks %s (WebGPU %s)', (quality, webgpu) => {
     const urls = reefFreshAssetUrls(quality, '/', webgpu)
     const reef = [urls.liverock, urls.rubble, ...Object.values(urls.corals)]
     expect(new Set(reef).size).toBe(25)
-    // Preserve the original five-service fixture and its configured ordering.
-    const fish = [...new Set(EXAMPLE_SERVICES.map(service => service.fishId))]
-    const files = fish.map(id => {
-      const base = path.join(REPO_ROOT, 'src/rendering')
-      if (webgpu || id === 'ocellaris-clownfish') return path.join(base, 'assets/fish', id + '.glb')
-      if (id === 'yellow-tang') return path.join(base, 'proof/candidate-real-tang.glb')
-      return path.join(base, 'assets/splat-fish', id + '.glb')
-    })
+    const fish = [...new Set(services.map(service => service.fishId))]
+    const files = fish.map(id => fileURLToPath(fishModelUrl(id, webgpu)))
     for (const url of reef) {
       files.push(url.startsWith('file:') ? fileURLToPath(url) : path.join(REPO_ROOT, 'public', url))
     }
@@ -594,7 +611,7 @@ describe('reef-fresh delivery budgets', () => {
     })
     const sum = (length: number) => sizes.slice(0, length).reduce((a, b) => a + b, 0)
     const measured = {
-      phase0FishBytes: sum(phase0SpeciesIds(fish).length),
+      phase0FishBytes: sum(phase0SpeciesIds(fish, webgpu, quality).length),
       totalFishGlbBytes: sum(fish.length),
       totalSceneGlbBytes: sum(files.length),
       runtimeGpuTextureBytes,

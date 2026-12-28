@@ -107,6 +107,44 @@ describe('ServiceManager fish picker', () => {
     expect(radio.closest('label')?.textContent).toContain('Centropyge loricula')
   })
 
+  it('describes grouper risk for an eligible fish and still saves the assignment', async () => {
+    const grouper: ServiceConfig = {
+      id: 'grouper', name: 'Flagtail grouper', url: '', fishId: 'flagtail-grouper', isExample: false,
+    }
+    const manager = props({ services: [grouper], predationEnabled: true })
+    const view = await renderManager(manager)
+    const notice = () => view.querySelector('.fish-picker-predation')
+    const choose = async (id: string) => {
+      const radio = view.querySelector<HTMLInputElement>(`input[type="radio"][value="${id}"]`)!
+      await act(async () => { radio.click() })
+      return radio
+    }
+    expect(notice()).toBeNull()
+    const firefish = await choose('firefish')
+    expect(notice()?.textContent).toContain('Flagtail grouper may eat firefish')
+    expect(firefish.getAttribute('aria-describedby')).toBe(notice()?.id)
+    await choose('banded-trochus-snail')
+    expect(notice()).toBeNull()
+    await choose('firefish')
+
+    await act(async () => { root!.render(<ServiceManager {...manager} predationEnabled={false} />) })
+    expect(notice()).toBeNull()
+    await act(async () => { root!.render(<ServiceManager {...manager} services={[]} />) })
+    expect(notice()).toBeNull()
+    await act(async () => { root!.render(<ServiceManager {...manager} />) })
+    expect(notice()).not.toBeNull()
+
+    const form = view.querySelector<HTMLFormElement>('.service-form')!
+    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!
+    expect(submit.disabled).toBe(false)
+    await act(async () => {
+      changeTextInput(form.querySelector('input[placeholder="e.g. Home Assistant"]')!, 'New shortcut')
+      changeTextInput(form.querySelector('input[type="url"]')!, 'https://home.example.test/')
+    })
+    await submitForm(form)
+    expect(manager.onAdd).toHaveBeenCalledWith(expect.objectContaining({ name: 'New shortcut', fishId: 'firefish' }))
+  })
+
   it('restores the existing service assignment when editing', async () => {
     const view = await renderManager(props({ services: [existingService] }))
 
