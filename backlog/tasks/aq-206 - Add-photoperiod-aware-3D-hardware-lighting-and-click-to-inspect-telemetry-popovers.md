@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@Sol'
 created_date: '2026-12-27 15:08'
-updated_date: '2026-12-28 18:47'
+updated_date: '2026-12-28 23:43'
 labels:
   - webgpu
   - telemetry
@@ -54,6 +54,8 @@ Production WebGPU Max fixture review passed at 1440×900 and 402×874 in Dayligh
 After the reservoir placement correction, reran the WebGPU Max production fixture at 1440×900 and 402×874. The panel stayed 10 CSS pixels clear of the gauge at both sizes. Screenshots confirm the on-model percentage, exact source and readout, close control and Equipment settings button are simultaneously visible. All three physical click/tap targets, keyboard opening, Escape with focus restoration, the three direct Settings shortcuts, Pause, Zen, and stale heater readings passed again in the same run. No browser warnings, errors or failed responses. Script and captures are in /private/tmp/aquarium-audit-1226 under picker206.cjs and picker206-{desktop,phone}-reservoir.png. The 10 component checks and typecheck also passed after the correction.
 
 Integrated the corrected reservoir layout with merged main 0908f95. Root reran the production browser checks at both project sizes, including daylight, sunset and actinic, stale readings, physical clicks and taps, keyboard operation, focus return, all three Settings shortcuts, Pause and Zen. The demo requested only /api/auth/session. The forced WebGL control passed. No warnings or failed requests in the corrected private checks. Typecheck, 22 script checks, production build and all 1,764 tests passed.
+
+Root captured the same paused scene with synthetic readings on main 0908f95 and the AQ-206 production build. The desktop pump click and phone reservoir tap opened no panel before and the source panel after. Both runs completed without browser or request errors. The PR now pairs the views side by side.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
