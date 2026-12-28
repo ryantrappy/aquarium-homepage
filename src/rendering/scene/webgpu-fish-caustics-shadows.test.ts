@@ -8,16 +8,7 @@ import {
 } from './webgpu-sand'
 
 describe('webgpu wave-coupled fish caustics & analytical sand shadows', () => {
-  const causticsSource = readFileSync(resolve(__dirname, 'webgpu-caustics.ts'), 'utf8')
-  const fishShadingSource = readFileSync(resolve(__dirname, 'webgpu-fish-shading.ts'), 'utf8')
   const aquariumSource = readFileSync(resolve(__dirname, 'aquarium.ts'), 'utf8')
-
-  it('drives fish dorsal caustics from the wave-coupled caustic field while preserving #98 sand tuning', () => {
-    expect(causticsSource).toContain('isSand ? 2.95 : inputs.fish ? 0.96 : 0.85')
-    expect(causticsSource).toContain('const effectiveUp = inputs.fish')
-    expect(fishShadingSource).not.toContain('shimmerA')
-    expect(fishShadingSource).not.toContain('shimmerB')
-  })
 
   it('computes soft height-attenuated fish cast shadows on the sand bed without slot-swap popping', () => {
     expect(WEBGPU_FISH_SHADOW_SLOTS).toBe(12)

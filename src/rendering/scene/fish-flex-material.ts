@@ -13,6 +13,7 @@ import {
 } from './fish-body-flex'
 import { SPECIES_BEHAVIOR_IDS, type SpeciesBehaviorId } from '../../lib/fish-behavior'
 import { SPECIES_LOCOMOTION_SIGNATURES } from './species-locomotion-extensions'
+import { bindWebGPUFishFace, type WebGPUFishFaceUniforms } from './webgpu-fish-face'
 
 /**
  * GPU vertex flex & buccal-opercular articulation for fish (AQ-12 / AQ-49 / AQ-74).
@@ -40,6 +41,7 @@ export type FishFlexUniforms = {
   uFlexGillAmplitude: { value: number }
   uFlexMouthAmplitude: { value: number }
   uFlexEnabled: { value: number }
+  webgpuFace?: WebGPUFishFaceUniforms
 }
 
 export type FishFlexBinding = Readonly<{
@@ -54,7 +56,7 @@ export type FishFlexBinding = Readonly<{
    * simulation time (1/60 s per step); `dt <= 0` freezes the phase, and
    * `reducedMotion` neutralises the amplitude to zero.
    */
-  update(values: FishFlexValues, dtSeconds: number, reducedMotion: boolean): void
+  update(values: FishFlexValues, dtSeconds: number, reducedMotion: boolean, nipPulse?: number, speedNorm?: number): void
   /** Sets a deterministic absolute scene time while preserving the base phase. */
   seek(timeSeconds: number): void
   /** Prepare the current post-skinning shader displacement once per mesh/frame
@@ -382,8 +384,8 @@ function prepareFishFlexVertex(u: FishFlexUniforms): ((position: THREE.Vector3) 
   const tail = u.uFlexTailAmplitude.value, envelopeA = u.uFlexEnvelopeA.value, envelopeP = u.uFlexEnvelopeP.value
   const waveNumber = u.uFlexWaveNumber.value, finAmplitude = u.uFlexFinRippleAmp.value
   const resp = 2 * Math.PI * u.uFlexFrequencyHz.value * u.uFlexTime.value - u.uFlexPhase.value
-  const gillPulse = u.uFlexGillAmplitude.value * (.5 - .5 * Math.cos(resp - 1.57079632679))
-  const mouthPulse = u.uFlexMouthAmplitude.value * (.5 - .5 * Math.cos(resp))
+  const gillPulse = u.webgpuFace?.gill.value ?? u.uFlexGillAmplitude.value * (.5 - .5 * Math.cos(resp - 1.57079632679))
+  const mouthPulse = u.webgpuFace?.mouth.value ?? u.uFlexMouthAmplitude.value * (.5 - .5 * Math.cos(resp))
   return position => {
     const s = THREE.MathUtils.clamp((snout - position.z) / length, 0, 1)
     const env = tail * (envelopeA + (1 - envelopeA) * Math.pow(s, envelopeP))
@@ -593,6 +595,7 @@ export function bindFishFlexToModel(
   root: THREE.Object3D,
   speciesId: string,
   instanceSeed: number,
+  webgpuClip?: THREE.AnimationClip,
 ): FishFlexBinding | undefined {
   const gait = getFlexGait(speciesId)
   if (!gait) return undefined
@@ -618,6 +621,8 @@ export function bindFishFlexToModel(
 
   const phaseRad = flexPhaseForInstance(instanceSeed)
   const uniforms = createFlexUniforms(gait, maxZ, minZ, bodyLength, maxAbsY, phaseRad)
+  const face = webgpuClip && bindWebGPUFishFace(root, webgpuClip, bodyLength, phaseRad)
+  if (face) uniforms.webgpuFace = face.uniforms
   const records: FlexMeshRecord[] = []
   for (const mesh of skinned) {
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
@@ -670,7 +675,7 @@ export function bindFishFlexToModel(
     get flexTimeSeconds() {
       return flexTimeSeconds
     },
-    update(values: FishFlexValues, dtSeconds: number, reducedMotion: boolean): void {
+    update(values: FishFlexValues, dtSeconds: number, reducedMotion: boolean, nipPulse = 0, speedNorm = 0): void {
       if (disposed) return
       const prevTimeSeconds = flexTimeSeconds
       flexTimeSeconds = advanceFishFlexTime(flexTimeSeconds, reducedMotion ? 0 : dtSeconds)
@@ -708,6 +713,7 @@ export function bindFishFlexToModel(
       uniforms.uFlexGillAmplitude.value = currentGillAmp
       uniforms.uFlexMouthAmplitude.value = currentMouthAmp
       uniforms.uFlexEnabled.value = reducedMotion ? 0 : 1
+      if (!reducedMotion) face?.advance(stepDt, speedNorm, nipPulse)
     },
     seek(timeSeconds: number): void {
       if (disposed) return
@@ -744,11 +750,12 @@ export function updateFishFlex(
   dtSeconds: number,
   reducedMotion: boolean,
   tailGain = 1,
+  nipPulse = 0,
 ): void {
   const gait = getFlexGait(speciesId)
   if (!gait) return
   const values = evaluateLighthillFlexParams(gait, input)
   // Scale the tail alone. Gill and jaw motion continue during pectoral cruise.
   binding.update(tailGain === 1 ? values : { ...values, tailAmplitudeBL: values.tailAmplitudeBL * tailGain },
-    dtSeconds, reducedMotion)
+    dtSeconds, reducedMotion, nipPulse, input.speedNorm)
 }

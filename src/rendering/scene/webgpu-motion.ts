@@ -23,20 +23,27 @@ fn reefFish(p: vec3f, shape: vec4f, wave: vec4f, amplitude: vec4f, cycle: vec3f)
   let fin = amplitude.y * smoothstep(0.55, 0.95, abs(y)) * sin(phase - 1.57079633);
   let operculum = smoothstep(0.14, 0.20, s) * (1.0 - smoothstep(0.23, 0.29, s))
     * (1.0 - smoothstep(0.20, 0.52, abs(y + 0.10)));
-  let gill = select(-1.0, 1.0, p.x >= 0.0) * amplitude.z * operculum * (0.5 - 0.5 * cos(resp - 1.57079633));
+  let gill = select(-1.0, 1.0, p.x >= 0.0) * amplitude.z * operculum;
   let jaw = (1.0 - smoothstep(0.015, 0.075, s)) * smoothstep(-0.48, -0.06, y)
     * (1.0 - smoothstep(-0.03, 0.02, y));
-  let mouth = amplitude.w * jaw * (0.5 - 0.5 * cos(resp));
+  let mouth = jaw * amplitude.w;
   return p + shape.w * vec3f(tail + fin + gill, -mouth, -mouth * wave.w);
 }`)
 
 const live = (source: { value: number }) => reference('value', 'float', source)
 export function fishPosition(u: FishFlexUniforms) {
+  const cycle = vec3(live(u.uFlexFrequencyHz), live(u.uFlexTime), live(u.uFlexPhase))
+  const resp = cycle.x.mul(cycle.y).mul(2 * Math.PI).sub(cycle.z)
+  const gill = u.webgpuFace
+    ? live(u.webgpuFace.gill)
+    : resp.sub(Math.PI / 2).cos().mul(-0.5).add(0.5).mul(live(u.uFlexGillAmplitude))
+  const mouth = u.webgpuFace
+    ? live(u.webgpuFace.mouth)
+    : resp.cos().mul(-0.5).add(0.5).mul(live(u.uFlexMouthAmplitude))
   return flex(positionLocal,
     vec4(u.uFlexSnoutZ.value, u.uFlexBodyLength.value, u.uFlexBodyHalfHeight.value, live(u.uFlexEnabled)),
     vec4(live(u.uFlexWaveNumber), live(u.uFlexEnvelopeA), live(u.uFlexEnvelopeP), FLEX_MOUTH_RETRACTION_RATIO),
-    vec4(live(u.uFlexTailAmplitude), live(u.uFlexFinRippleAmp), live(u.uFlexGillAmplitude), live(u.uFlexMouthAmplitude)),
-    vec3(live(u.uFlexFrequencyHz), live(u.uFlexTime), live(u.uFlexPhase)))
+    vec4(live(u.uFlexTailAmplitude), live(u.uFlexFinRippleAmp), gill, mouth), cycle)
 }
 
 // One reversing current passes through the colony. The wave reaches each

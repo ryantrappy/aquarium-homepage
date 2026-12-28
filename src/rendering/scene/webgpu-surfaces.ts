@@ -174,7 +174,8 @@ function shade(
       const skyMask = visibilitySky ?? float(1)
       gatedFluorescence = biofluorescence.mul(excitation).mul(skyMask).mul(photoperiod.fluorescenceGain).mul(1.55)
     }
-    node.outputNode = applyWebGPUCaustics(inputs, light, up, photoperiod, gatedFluorescence, visibilitySample)
+    const flank = !node.defines?.FISH_EYE && !node.defines?.FISH_FIN
+    node.outputNode = applyWebGPUCaustics(inputs, light, up, photoperiod, gatedFluorescence, visibilitySample, flank)
   }
   if (!inputs.layer) {
     const gardenEelSandY = typeof sourceMaterial?.userData?.gardenEelSandY === 'number'

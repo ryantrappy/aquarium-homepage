@@ -224,7 +224,8 @@ vi.mock('three/addons/loaders/GLTFLoader.js', async () => {
         root.add(pectoralLeft, pectoralRight)
       }
       const geometry = new T.BufferGeometry()
-      geometry.setAttribute('position', new T.Float32BufferAttribute([-.2, 0, 0, .2, 0, 0, 0, .2, 0], 3))
+      const snoutZ = state.standardFishMaterials ? 0.2 : 0
+      geometry.setAttribute('position', new T.Float32BufferAttribute([-.2, 0, 0, .2, 0, 0, 0, .2, snoutZ], 3))
       geometry.setAttribute('skinIndex', new T.Uint16BufferAttribute(new Array(12).fill(0), 4))
       geometry.setAttribute('skinWeight', new T.Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4)); geometry.setIndex([0, 1, 2])
       const material = state.standardFishMaterials
@@ -1167,6 +1168,67 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(surfaceTime()).toBe(0)
     state.renderer!.loop?.(5300)
     expect(surfaceTime()).toBeCloseTo(beforePauseTime + 0.1)
+  })
+
+  it('holds the native swimmer caustic field and face pose through Pause and reduced motion', async () => {
+    let reducedMotion = false
+    vi.stubGlobal('matchMedia', () => ({
+      get matches() { return reducedMotion },
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+    state.standardFishMaterials = true
+    const renderer = Object.assign(new THREE.WebGLRenderer({}), { getMaxAnisotropy: () => 1 })
+    const gpu = {
+      renderer,
+      environment: () => undefined,
+      prepare: vi.fn(),
+      prepareFish: vi.fn(),
+      bindPectorals: vi.fn(),
+      capture: vi.fn(),
+      particles: vi.fn(),
+      getBufferSizes: vi.fn(),
+      setFishShadows: vi.fn(),
+      dispose: vi.fn(),
+      render: (scene: THREE.Scene, camera: THREE.Camera) => renderer.render(scene, camera),
+    } as unknown as ReefWebGPU
+    const services = [service('fish-flank')]
+    anchors(services)
+    controller = createAquarium(host.querySelector('canvas')!, overlay, services, false, status,
+      undefined, undefined, undefined, true, gpu)
+    await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith('ready'))
+    const inputs = getSurfaceInputs(meshFor('fish-flank').material as THREE.Material)!
+    const sample = () => ({
+      phase: inputs.caustics!.uCausticTime.value,
+      gill: inputs.fish!.webgpuFace!.gill.value,
+      mouth: inputs.fish!.webgpuFace!.mouth.value,
+    })
+
+    advance()
+    const moving = sample()
+    expect(moving.phase).toBeGreaterThan(0)
+    expect(moving.gill).toBeGreaterThan(0)
+
+    controller.update(services, true)
+    expect(state.renderer!.loop).toBeNull()
+    expect(sample()).toEqual(moving)
+    controller.update(services, false)
+    state.renderer!.loop?.(5000)
+    expect(sample()).toEqual(moving)
+    state.renderer!.loop?.(5050)
+    const resumed = sample()
+    expect(resumed.phase).toBeCloseTo(moving.phase + 0.05)
+    expect(resumed.gill).not.toBe(moving.gill)
+
+    reducedMotion = true
+    state.renderer!.loop?.(5200)
+    state.renderer!.loop?.(5250)
+    expect(sample()).toEqual(resumed)
+    reducedMotion = false
+    state.renderer!.loop?.(5300)
+    state.renderer!.loop?.(5350)
+    expect(sample().phase).toBeCloseTo(resumed.phase + 0.10)
+    expect(sample().gill).not.toBe(resumed.gill)
   })
 
   it('holds the side reflection phase on pause and under reduced motion', async () => {

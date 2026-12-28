@@ -11,6 +11,7 @@ import { boundFishFlexDisplacementBL } from './fish-body-flex'
 import { fishModelScale, fishRenderLength } from './fish-scale'
 import { bindFishTurningRig, fishTurningEnvelopeContract } from './fish-turning'
 import { SPECIES_LOCOMOTION_SIGNATURES } from './species-locomotion-extensions'
+import { WEBGPU_AUTHORED_FACE_MARGIN_BL } from './webgpu-fish-face'
 
 type ResetProof = {
   producerSha256: string
@@ -132,10 +133,15 @@ it('measures source-pinned clip, turn and post-skinning flex budgets for the liv
         throw new Error('No bounded overlay capsule')
       }
       const flexMarginM = bindLength * scale * flexFraction
+      // The analytic flex bound covers the shader. Reserve the independent
+      // skinned face margin on rigs whose swim pose can receive that overlay.
+      const authoredFaceMarginM = mesh.skeleton.bones.some(bone =>
+        bone.name === 'jaw' || bone.name.startsWith('operculum_'))
+        ? bindLength * scale * WEBGPU_AUTHORED_FACE_MARGIN_BL : 0
       measurements.push({
-        ...base, status: 'bounded' as const, bindLength, scale, capsuleHalfAxisM, clipRadiusM, turnRadiusM, flexMarginM,
+        ...base, status: 'bounded' as const, bindLength, scale, capsuleHalfAxisM, clipRadiusM, turnRadiusM, flexMarginM, authoredFaceMarginM,
         contractSha256: analysis.activeEnvelope.overlay.contractSha256,
-        combinedRadiusM: turnRadiusM + flexMarginM,
+        combinedRadiusM: turnRadiusM + flexMarginM + authoredFaceMarginM,
       })
     } catch (error) {
       measurements.push({ ...base, status: 'unavailable' as const, reason: (error as Error).message })
@@ -143,11 +149,12 @@ it('measures source-pinned clip, turn and post-skinning flex budgets for the liv
   }
   if (process.env.AQ58_ENVELOPE_REPORT) {
     writeFileSync(process.env.AQ58_ENVELOPE_REPORT, JSON.stringify({
-      scope: 'Continuous clip and turning envelope with analytic flex padding in aquarium world units',
+      scope: 'Continuous clip and turning envelope with shader flex and authored facial padding in aquarium world units',
       excludes: ['GPU flex arithmetic', 'fallback artwork', 'fixed residents', 'reef route clearance'],
       sourceSha256: Object.fromEntries([
         'scene/aquarium.ts', 'scene/fish-models.ts', 'scene/fish-animation.ts', 'scene/fish-turning.ts', 'scene/fish-scale.ts',
-        'scene/fish-body-flex.ts', 'scene/fish-flex-material.ts', 'scene/species-locomotion-extensions.ts', 'assets/fish-clip-envelope.ts',
+        'scene/fish-body-flex.ts', 'scene/fish-flex-material.ts', 'scene/webgpu-fish-face.ts',
+        'scene/species-locomotion-extensions.ts', 'assets/fish-clip-envelope.ts',
       ].map(path => [path, sha(read('src/rendering/' + path))])),
       resetProbeSha256: sha(read('scripts/verify-fish-clip-player.mjs')),
       measurements,

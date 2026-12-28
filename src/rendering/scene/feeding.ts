@@ -394,6 +394,8 @@ function advanceAlongHeading(pos: Vec3, yaw: number, pitch: number, dist: number
   }
 }
 
+const NIP_PULSE_SECONDS = 0.24
+
 function createPrng(initialSeed = 0x517cc1b7) {
   let state = initialSeed >>> 0
   return () => {
@@ -915,7 +917,7 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
           yawVelocityRadPerSec: actor.yawVelocityRadPerSec * Math.exp(-dt * 5),
           pitchVelocityRadPerSec: actor.pitchVelocityRadPerSec * Math.exp(-dt * 5),
           effortMultiplier: 1.05,
-          nipPulse: clamp(mem.nipPulseRemaining / 0.25, 0, 1),
+          nipPulse: clamp(mem.nipPulseRemaining / NIP_PULSE_SECONDS, 0, 1),
         })
       }
       return { overrides, bites }
@@ -944,7 +946,7 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
       if (mem.biteCoastRemaining > 0) {
         if (profile.mode === 'benthic-crawler') continue
         const coastSpeed = Math.max(actor.cruiseSpeed * 0.45, actor.speed * Math.exp(-dt * 2.0))
-        const nipLift = mem.nipPulseRemaining > 0 ? -0.18 * Math.sin((mem.nipPulseRemaining / 0.24) * Math.PI) : 0
+        const nipLift = mem.nipPulseRemaining > 0 ? -0.18 * Math.sin((mem.nipPulseRemaining / NIP_PULSE_SECONDS) * Math.PI) : 0
         const nextPitch = clamp(actor.pitch * Math.exp(-dt * 3.2) + nipLift * dt * 2.5, -profile.maxFeedingPitchRad, profile.maxFeedingPitchRad)
         const nextPos = clampInsideWater(
           advanceAlongHeading(actor.position, actor.yaw, nextPitch, coastSpeed * dt),
@@ -964,7 +966,7 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
           yawVelocityRadPerSec: actor.yawVelocityRadPerSec * Math.exp(-dt * 5),
           pitchVelocityRadPerSec: (nextPitch - actor.pitch) / Math.max(dt, 1e-6),
           effortMultiplier: 1.12,
-          nipPulse: clamp(mem.nipPulseRemaining / 0.24, 0, 1),
+          nipPulse: clamp(mem.nipPulseRemaining / NIP_PULSE_SECONDS, 0, 1),
         })
         continue
       }
@@ -1111,7 +1113,7 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
         mem.targetMorselId = undefined
         mem.satiation += 1
         mem.biteCoastRemaining = profile.biteCooldownS
-        mem.nipPulseRemaining = 0.24
+        mem.nipPulseRemaining = NIP_PULSE_SECONDS
         spawnBiteEffects(target.position, target.colorHex, surfaceY)
         const bite: FeedingBiteEvent = Object.freeze({
           fishId: actor.id,

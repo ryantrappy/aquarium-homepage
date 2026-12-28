@@ -78,6 +78,7 @@ export const BALISTIFORM_FLEX_GAIT: FishFlexGaitParams = Object.freeze({
 export const MAX_FLEX_TAIL_OFFSET_BL = 0.1
 export const MAX_FLEX_GILL_OFFSET_BL = 0.0042
 export const MAX_FLEX_MOUTH_DROP_BL = 0.0038
+export const MAX_WEBGPU_FISH_MOUTH_DROP_BL = 0.011
 export const FLEX_MOUTH_RETRACTION_RATIO = 0.35
 
 /** Post-skinning displacement bound for uniforms produced by the gait evaluator. */
@@ -90,8 +91,8 @@ export function boundFishFlexDisplacementBL(gait: FishFlexGaitParams): number | 
   // interpolation of zero and the current gait targets.
   return Math.hypot(
     tail + Math.abs(finRippleAmpBL) + MAX_FLEX_GILL_OFFSET_BL,
-    MAX_FLEX_MOUTH_DROP_BL,
-    FLEX_MOUTH_RETRACTION_RATIO * MAX_FLEX_MOUTH_DROP_BL,
+    MAX_WEBGPU_FISH_MOUTH_DROP_BL,
+    FLEX_MOUTH_RETRACTION_RATIO * MAX_WEBGPU_FISH_MOUTH_DROP_BL,
   )
 }
 

@@ -1,4 +1,4 @@
-import type { Node } from 'three/webgpu'
+import { MathUtils, type Node } from 'three/webgpu'
 import {
   diffuseColor, texture, float, normalWorldGeometry, output, positionWorld,
   reference, smoothstep, texture3D, vec2, vec3, vec4, wgsl, wgslFn,
@@ -9,10 +9,12 @@ import type { SurfaceInputs } from './surface-inputs'
 import { WEBGPU_PHOTOPERIOD_PRESETS, type WebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
 import { waveField } from './webgpu-water'
 import { surfaceDisturbances } from './webgpu-water-disturbances'
+import { shaftFootprintShader } from './webgpu-fixture'
 
 /** World-space scale multiplier converting per-material tile scale to organic caustic cells/m. */
 export const WEBGPU_CAUSTIC_SAND_SCALE = 6.5
 export const WEBGPU_CAUSTIC_REEF_SCALE = 3.2
+const WEBGPU_CAUSTIC_FISH_SCALE = 7.2
 /** Subtle chromatic dispersion offset in caustic-field units along sun slant + wave slope (sand). */
 export const WEBGPU_CAUSTIC_DISPERSION = 0.032
 
@@ -123,6 +125,43 @@ fn applyCausticLight(
 }
 `)
 
+const fishCausticFootprint = wgslFn<[Node]>(shaftFootprintShader)
+
+const FISH_CAUSTIC_MAX_BOOST = 0.24
+const FISH_CAUSTIC_MAX_TROUGH = 0.025
+const FISH_CAUSTIC_BELLY = -0.10
+const FISH_CAUSTIC_SHOULDER = 0.64
+const FISH_CAUSTIC_NEAR = 0.25
+const FISH_CAUSTIC_FAR = 7.0
+const FISH_CAUSTIC_DEPTH_LOSS = 0.88
+const FISH_CAUSTIC_RIDGE_START = 0.12
+
+/** CPU mirror of flank projection for fixture and skin-response tests. */
+export function evaluateFishCausticFactor(
+  up: number,
+  depth: number,
+  illumination: number,
+  photoperiodGain: number,
+  ridge: number,
+  core: number,
+): number {
+  const incidence = MathUtils.smoothstep(up, FISH_CAUSTIC_BELLY, FISH_CAUSTIC_SHOULDER)
+  const transmission = 1 - FISH_CAUSTIC_DEPTH_LOSS * MathUtils.smoothstep(depth, FISH_CAUSTIC_NEAR, FISH_CAUSTIC_FAR)
+  const strength = MathUtils.clamp(incidence * transmission * illumination * photoperiodGain, 0, 1)
+  const highlight = MathUtils.smoothstep(ridge, FISH_CAUSTIC_RIDGE_START, 1)
+  return 1 + strength * (FISH_CAUSTIC_MAX_BOOST * highlight - FISH_CAUSTIC_MAX_TROUGH * (1 - core))
+}
+
+const fishCausticFactor = wgslFn<[Node, Node, Node, Node, Node]>(`
+fn fishCausticFactor(lit: vec3f, albedo: vec3f, field: vec4f, projectedMask: f32, daylightScale: f32) -> f32 {
+  let luma = vec3f(0.2126, 0.7152, 0.0722);
+  let shadow = smoothstep(0.30, 0.78, dot(lit, luma) / max(dot(albedo, luma), 0.03));
+  let strength = clamp(projectedMask * shadow * daylightScale, 0.0, 1.0);
+  let ridge = smoothstep(${FISH_CAUSTIC_RIDGE_START}, 1.0, field.g);
+  return 1.0 + strength * (${FISH_CAUSTIC_MAX_BOOST} * ridge - ${FISH_CAUSTIC_MAX_TROUGH} * (1.0 - field.w));
+}
+`)
+
 const DAYLIGHT_CAUSTIC_SHOULDER = WEBGPU_PHOTOPERIOD_PRESETS.daylight.causticShoulderTint
 const DAYLIGHT_CAUSTIC_PEAK = WEBGPU_PHOTOPERIOD_PRESETS.daylight.causticPeakTint
 
@@ -139,9 +178,13 @@ export function applyWebGPUCaustics(
   photoperiod?: WebGPUPhotoperiodUniforms,
   biofluorescence?: Node<'vec3'>,
   visibilitySample?: Node<'vec4'>,
+  fishFlank = true,
 ): Node<'vec4'> {
   const u = inputs.caustics!
   const isSand = Boolean(inputs.sand)
+  if (inputs.fish && !fishFlank) return vec4(output.rgb.mul(fixtureLight), output.a)
+  // Swimmers and reef share the suspended environment clock. The sand
+  // integrates a separate shimmer rate from the pump without shifting waves.
   const disturbances = inputs.waterDisturbances
   const t = reference('value', 'float', disturbances?.shimmerTime ?? u.uCausticTime)
   const waveTime = disturbances ? reference('value', 'float', disturbances.time) : t
@@ -151,7 +194,7 @@ export function applyWebGPUCaustics(
   const baseWave = waveField(surf, waveTime)
   const wave = disturbances ? baseWave.add(surfaceDisturbances(surf, waveTime, disturbances)).toVar() : baseWave
 
-  const scaleMult = isSand ? WEBGPU_CAUSTIC_SAND_SCALE : WEBGPU_CAUSTIC_REEF_SCALE
+  const scaleMult = isSand ? WEBGPU_CAUSTIC_SAND_SCALE : inputs.fish ? WEBGPU_CAUSTIC_FISH_SCALE : WEBGPU_CAUSTIC_REEF_SCALE
   const warp = wave.yz.mul(CAUSTIC_SAMPLE_WARP)
   const pA = surf.add(warp).mul(u.uCausticScaleA.value * scaleMult).add(vec2(0.085, -0.055).mul(t))
   const q = surf.sub(warp.mul(0.82))
@@ -170,16 +213,9 @@ export function applyWebGPUCaustics(
     })()
     : evaluateCausticMono(green, accent) as Node<'vec4'>
 
-  const depthFade = dist.mul(-0.042).add(1).clamp(0.42, 1)
   const focusMod = wave.w.mul(u.uFocusGain.value).add(0.84).clamp(0.48, 1.30)
   const darkening = isSand ? Math.min(u.uCausticDarkening.value + 0.03, 0.25) : Math.min(u.uCausticDarkening.value, 0.14)
-  const surfaceGain = u.uCausticMaxAdd.value * (isSand ? 2.95 : inputs.fish ? 0.96 : 0.85)
-
-  // Vertically compressed reef fish catch overhead caustic ribbons across their sunlit upper flanks,
-  // strongest near the water surface and tapering cleanly into deeper reef overhangs.
-  const effectiveUp = inputs.fish
-    ? smoothstep(-0.18, 0.74, up).mul(smoothstep(-1.4, 2.2, positionWorld.y).mul(0.74).add(0.26))
-    : up
+  const surfaceGain = u.uCausticMaxAdd.value * (isSand ? 2.95 : 0.85)
 
   let skyOpen: Node<'float'> = float(1)
   if (visibilitySample) {
@@ -192,6 +228,24 @@ export function applyWebGPUCaustics(
     skyOpen = smoothstep(0.18, 0.68, vis.g.max(vis.b.mul(0.85)))
   }
 
+  if (inputs.fish) {
+    const incidence = smoothstep(FISH_CAUSTIC_BELLY, FISH_CAUSTIC_SHOULDER, up)
+    const waterTransmission = smoothstep(FISH_CAUSTIC_NEAR, FISH_CAUSTIC_FAR, dist).mul(-FISH_CAUSTIC_DEPTH_LOSS).add(1)
+    const footprint = (fishCausticFootprint(positionWorld) as Node<'float'>).mul(0.62).add(0.38)
+    const projectedMask = incidence.mul(waterTransmission).mul(footprint).mul(focusMod).mul(skyOpen)
+    const factor = fishCausticFactor(
+      output.rgb,
+      diffuseColor.rgb,
+      caustic,
+      projectedMask,
+      photoperiod?.fishCausticGainScale ?? float(1),
+    ) as Node<'float'>
+    // Relative irradiance preserves the color of dark margins and stripes.
+    // The fixture already supplies the time-of-day spectrum.
+    return vec4(output.rgb.mul(factor).mul(fixtureLight), output.a)
+  }
+
+  const depthFade = dist.mul(-0.042).add(1).clamp(0.42, 1)
   const surfaceGainNode = photoperiod
     ? float(surfaceGain).mul(photoperiod.causticGainScale)
     : float(surfaceGain)
@@ -201,7 +255,7 @@ export function applyWebGPUCaustics(
     diffuseColor.rgb,
     caustic,
     vec4(depthFade, focusMod, surfaceGainNode, float(darkening)),
-    effectiveUp,
+    up,
     skyOpen,
     photoperiod ? photoperiod.causticShoulderTint : vec3(...DAYLIGHT_CAUSTIC_SHOULDER),
     photoperiod ? photoperiod.causticPeakTint : vec3(...DAYLIGHT_CAUSTIC_PEAK),

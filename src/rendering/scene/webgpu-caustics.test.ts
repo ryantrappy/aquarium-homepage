@@ -1,18 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BoxGeometry,
   CubeTexture,
   DataTexture,
   MeshStandardMaterial,
   MeshStandardNodeMaterial,
+  SkinnedMesh,
   type WebGPURenderer,
 } from 'three/webgpu'
 import { applyCaustics, createCaustics } from './caustics'
 import { getSurfaceInputs } from './surface-inputs'
+import { bindFishFlexToModel } from './fish-flex-material'
+import { createWebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
 import {
   WEBGPU_CAUSTIC_DISPERSION,
   WEBGPU_CAUSTIC_REEF_SCALE,
   WEBGPU_CAUSTIC_SAND_SCALE,
   evaluateCausticShadowGate,
+  evaluateFishCausticFactor,
   evaluateOrganicCausticLayer,
 } from './webgpu-caustics'
 import { createSurfaceLibrary } from './webgpu-surfaces'
@@ -93,4 +98,68 @@ describe('webgpu-caustics (AQ-70.6.3)', () => {
     expect(caustics.uniforms.uCausticTime.value).toBe(0)
     caustics.dispose()
   })
+})
+
+it('confines the moving highlights to lit upper flanks and attenuates depth and actinic light', () => {
+  const lighting = createWebGPUPhotoperiodUniforms()
+  const daylight = lighting.fishCausticGainScale.value
+  lighting.apply({ daylight: 0, sunset: 1, actinic: 0 })
+  const sunset = lighting.fishCausticGainScale.value
+  lighting.apply({ daylight: 0, sunset: 0, actinic: 1 })
+  const actinic = lighting.fishCausticGainScale.value
+  const bright = evaluateFishCausticFactor(0.8, 1, 1, daylight, 1.2, 1)
+  expect(bright).toBeGreaterThan(1.15)
+  expect(bright).toBeLessThanOrEqual(1.24)
+  expect(evaluateFishCausticFactor(-0.25, 1, 1, daylight, 1.2, 1)).toBe(1)
+  expect(evaluateFishCausticFactor(0.8, 1, 0, daylight, 1.2, 1)).toBe(1)
+  expect(evaluateFishCausticFactor(0.8, 6, 1, daylight, 1.2, 1)).toBeLessThan(1.06)
+  expect(evaluateFishCausticFactor(0.8, 1, 1, daylight, 0, 0)).toBeGreaterThanOrEqual(0.975)
+  expect(evaluateFishCausticFactor(0.8, 1, 1, sunset, 1.2, 1)).toBeLessThan(bright)
+  expect(evaluateFishCausticFactor(0.8, 1, 1, actinic, 1.2, 1)).toBeLessThan(1.1)
+})
+
+it('samples the two shared wave layers with the live swimmer phase and skips separate eye and fin surfaces', () => {
+  const renderer = {
+    library: {
+      fromMaterial: (source: MeshStandardMaterial) => {
+        const node = new MeshStandardNodeMaterial()
+        Object.assign(node, { defines: source.defines })
+        return node
+      },
+    },
+  } as unknown as WebGPURenderer
+  const lighting = createWebGPUPhotoperiodUniforms()
+  const library = createSurfaceLibrary(renderer, new CubeTexture(), new DataTexture(), undefined, lighting)
+  const caustics = createCaustics(32)
+  const source = new MeshStandardMaterial()
+  const mesh = new SkinnedMesh(new BoxGeometry(0.4, 1.1, 2), source)
+  const binding = bindFishFlexToModel(mesh, 'ocellaris-clownfish', 42)!
+  const material = mesh.material
+  applyCaustics(material, caustics, { skinned: true })
+  library.bind(material, getSurfaceInputs(material)!)
+
+  function readSampling() {
+    const node = renderer.library.fromMaterial(material) as MeshStandardNodeMaterial
+    const samples = new Set()
+    const inputs = new Set()
+    node.outputNode!.traverse(child => {
+      if ('value' in child && child.value === caustics.texture) samples.add(child)
+      if ('object' in child) inputs.add(child.object)
+      if (child === lighting.fishCausticGainScale) inputs.add(child)
+    })
+    return { samples, inputs }
+  }
+
+  const flank = readSampling()
+  expect(flank.samples.size).toBe(2)
+  expect(flank.inputs.has(caustics.uniforms.uCausticTime)).toBe(true)
+  expect(flank.inputs.has(lighting.fishCausticGainScale)).toBe(true)
+  for (const part of ['FISH_EYE', 'FISH_FIN']) {
+    material.defines = { [part]: 1 }
+    expect(readSampling().samples.size).toBe(0)
+  }
+  binding.dispose()
+  source.dispose()
+  mesh.geometry.dispose()
+  caustics.dispose()
 })
