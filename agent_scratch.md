@@ -798,3 +798,7 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-26 — AQ-187 actioned. Root verified delayed and denied access, editing and fresh sign-in with isolated fixtures. PR 125 merged at 1675b6c. The coral preview has a separate turntable cleanup issue. No deployment.
 
 2026-12-27 — AQ-188 actioned. Root rechecked all retained entries through AQ-187. The earlier deliveries, brainstorming entry, AQ-171, AQ-173 and AQ-174 are actioned. Prior branch sequencing is superseded. Local review at the two project sizes, WebGPU priority, asset preservation, scoped commits and owner-managed deployment remain current policy. The owner authorized the original clownfish and sailfin on both renderers and requested darker clownfish markings. Model follow-up is pending on the new AQ-168 models in PR 138. Unrelated feature work and DRAFT-1 remain separate.
+
+2026-12-27 afternoon resume — Root reviewed all retained entries through AQ-189. Recorded deliveries are actioned. The prior root session stopped on a quota error with AQ-197, AQ-204 and AQ-205 uncommitted; this session takes them over (pending until reviewed). Local review at both project sizes, WebGPU priority, asset preservation, scoped commits and owner-managed deployment remain current policy. Earlier sequencing is superseded. DRAFT-1 promotion is actioned on main.
+
+2026-12-27 — AQ-205 actioned. CI runs typecheck, both asset checks, Vitest and build on pull requests and pushes to main; all commands passed locally (1,690 tests).
