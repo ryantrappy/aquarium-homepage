@@ -9,6 +9,8 @@ import {
 import type { AxisAlignedBox, SolidObstacleVolume, Vec3 } from '../../simulation/habitat-navigation'
 import { DEFAULT_CAMERA_DISTANCE_M, OVERVIEW_CAMERA_FOV_DEGREES } from './camera-zoom'
 import type { glassEnclosureLayout } from './glass-enclosure'
+import { resolvePhotoperiodWeights, type PhotoperiodWeights } from '../../lib/lighting-settings'
+import { hardwareLighting } from './hardware-lighting'
 import { segmentIntersectsInflatedBox } from './reef-mesh-navigation'
 
 export const WALL_HEATER_OBSTACLE_ID = 'wall-heater'
@@ -39,6 +41,7 @@ export type WallHeaterDisplay = {
   placement: 'front' | 'side'
   thermalState: WallHeaterThermalState
   status: 'fresh' | 'stale' | 'unavailable'
+  temperatureC?: number
   digits: string
   sensorLabel: string
   statusBadge?: string
@@ -52,10 +55,11 @@ export type WallHeaterDisplay = {
 
 export function wallHeaterDisplay(input: WallHeaterInput): WallHeaterDisplay | undefined {
   if (input.enabled === false || input.placement === 'hidden') return undefined
-  const lcd = formatThermometerLcd(input.reading, input.sensorId)
+  const reading = input.reading?.sensorId === input.sensorId ? input.reading : undefined
+  const lcd = formatThermometerLcd(reading, input.sensorId)
   const sensorLabel = lcd.sensorText.toUpperCase()
 
-  if (lcd.status === 'unavailable' || !input.reading || input.reading.status === 'unavailable') {
+  if (lcd.status === 'unavailable' || !reading || reading.status === 'unavailable') {
     return {
       placement: input.placement,
       thermalState: 'unavailable',
@@ -72,7 +76,7 @@ export function wallHeaterDisplay(input: WallHeaterInput): WallHeaterDisplay | u
     }
   }
 
-  if (lcd.status === 'stale' || input.reading.status === 'stale') {
+  if (lcd.status === 'stale' || reading.status === 'stale') {
     return {
       placement: input.placement,
       thermalState: 'stale',
@@ -89,12 +93,13 @@ export function wallHeaterDisplay(input: WallHeaterInput): WallHeaterDisplay | u
     }
   }
 
-  const value = input.reading.value
+  const value = reading.value
   if (value >= HOT_THRESHOLD_C) {
     return {
       placement: input.placement,
       thermalState: 'hot',
       status: 'fresh',
+      temperatureC: value,
       digits: lcd.displayValue,
       sensorLabel,
       digitColor: '#ff7262',
@@ -111,6 +116,7 @@ export function wallHeaterDisplay(input: WallHeaterInput): WallHeaterDisplay | u
       placement: input.placement,
       thermalState: 'warm',
       status: 'fresh',
+      temperatureC: value,
       digits: lcd.displayValue,
       sensorLabel,
       digitColor: '#ffc466',
@@ -126,6 +132,7 @@ export function wallHeaterDisplay(input: WallHeaterInput): WallHeaterDisplay | u
     placement: input.placement,
     thermalState: 'cool',
     status: 'fresh',
+    temperatureC: value,
     digits: lcd.displayValue,
     sensorLabel,
     digitColor: '#6cf4d8',
@@ -448,11 +455,15 @@ export function createWallHeater() {
   let placement: 'front' | 'side' = 'front'
   let inspecting = false
   let pulsePhase = 0
+  let light = resolvePhotoperiodWeights('daylight')
+  const nightAmber = new THREE.Color('#ff9a38')
   let lastLayout:
     | { layout: ReturnType<typeof glassEnclosureLayout>; aspect: number; height: number }
     | undefined
 
   function applyThermalAppearance() {
+    const lighting = hardwareLighting(light, display?.temperatureC)
+    screen.material.color.setScalar((inspecting ? 2 : 1) * lighting.oledGain)
     if (!display) {
       pilotGlow.visible = false
       pilotGlow.material.opacity = 0
@@ -469,9 +480,11 @@ export function createWallHeater() {
     const baseGlow = display.pilotGlowOpacity * (inspecting ? 1.35 : 1)
     pilotGlow.material.opacity = Math.min(0.65, baseGlow * pulse)
     pilotGlow.visible = pilotGlow.material.opacity > 0.005
+    const dayIntensity = display.elementEmissiveIntensity * (1 - lighting.amberMix)
+    const intensity = dayIntensity + lighting.amberIntensity
     element.material.emissive.set(display.elementEmissive)
-    element.material.emissiveIntensity =
-      display.elementEmissiveIntensity > 0 ? display.elementEmissiveIntensity * pulse : 0
+    if (intensity > 0) element.material.emissive.lerp(nightAmber, lighting.amberIntensity / intensity)
+    element.material.emissiveIntensity = intensity * pulse
   }
 
   function applyLayout() {
@@ -522,7 +535,6 @@ export function createWallHeater() {
     const next = Boolean(group.visible && show)
     if (inspecting === next) return false
     inspecting = next
-    screen.material.color.setScalar(inspecting ? 2 : 1)
     applyThermalAppearance()
     return true
   }
@@ -547,6 +559,10 @@ export function createWallHeater() {
       return group.visible && !bounds.isEmpty() && ray.intersectsBox(bounds)
     },
     inspect,
+    setPhotoperiod(weights: PhotoperiodWeights) {
+      light = weights
+      applyThermalAppearance()
+    },
     obstacle(): SolidObstacleVolume | undefined {
       const box = paddedObstacleBounds()
       return box ? { id: WALL_HEATER_OBSTACLE_ID, bounds: box } : undefined

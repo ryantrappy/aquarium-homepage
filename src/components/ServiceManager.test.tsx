@@ -93,6 +93,11 @@ describe('ServiceManager fish picker', () => {
     }
   })
 
+  it('focuses the configured source select when opened from equipment inspection', async () => {
+    const view = await renderManager(props({ equipmentSettingsId: 'thermometer-sensor-select' }))
+    expect(document.activeElement).toBe(view.querySelector('#thermometer-sensor-select'))
+  })
+
   it('updates the selected preview and radio assignment when another species is chosen', async () => {
     const view = await renderManager(props())
     const radio = view.querySelector<HTMLInputElement>('input[type="radio"][value="flame-angelfish"]')!

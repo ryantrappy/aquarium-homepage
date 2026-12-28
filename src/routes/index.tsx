@@ -1,3 +1,4 @@
+import { EQUIPMENT_SETTINGS, type EquipmentKind } from '../lib/equipment-inspection'
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { DiskReservoirSettings, useDiskReservoir } from '../components/DiskReservoir'
@@ -184,6 +185,7 @@ export function ReefHome() {
   const [reducedBySystem, setReducedBySystem] = useState(false)
   const servicesTrigger = useRef<HTMLButtonElement | null>(null)
   const servicesReturnFocusRef = useRef<HTMLElement | null>(null)
+  const [equipmentSettingsId, setEquipmentSettingsId] = useState<string>()
   const managerTrigger = useRef<HTMLElement | null>(null)
   const demoTrigger = useRef<HTMLButtonElement | null>(null)
   const demoPopover = useRef<HTMLElement | null>(null)
@@ -296,12 +298,22 @@ export function ReefHome() {
   }
 
   function openManager(event: MouseEvent<HTMLButtonElement>) {
+    setEquipmentSettingsId(undefined)
     managerTrigger.current = event.currentTarget
     setDemoPopoverOpen(false)
     setManagerOpen(true)
   }
 
+  function openEquipmentSettings(kind: EquipmentKind, trigger: HTMLButtonElement | null) {
+    if (!canAccessPrivate) return
+    managerTrigger.current = trigger
+    setEquipmentSettingsId(EQUIPMENT_SETTINGS[kind].controlId)
+    setDemoPopoverOpen(false)
+    setManagerOpen(true)
+  }
+
   function manageFromServices() {
+    setEquipmentSettingsId(undefined)
     managerTrigger.current = resolveFocusRestoreTarget(servicesReturnFocusRef.current, servicesTrigger.current)
     closeServices(false)
     window.requestAnimationFrame(() => setManagerOpen(true))
@@ -316,7 +328,8 @@ export function ReefHome() {
     setManagerOpen(false)
     window.requestAnimationFrame(() => {
       if (zenModeRef.current) zenRevealTrigger.current?.focus({ preventScroll: true })
-      else managerTrigger.current?.focus()
+      else if (managerTrigger.current?.isConnected) managerTrigger.current.focus()
+      else if (equipmentSettingsId) servicesTrigger.current?.focus()
     })
   }
 
@@ -613,6 +626,8 @@ export function ReefHome() {
           thermometerPlacement={canAccessPrivate ? thermometerPlacement : 'hidden'}
           thermometerSensorId={thermometerSensorId}
           thermometerReading={canAccessPrivate ? thermometerReading : undefined}
+          thermometerSensors={canAccessPrivate ? thermometerSensors : undefined}
+          onOpenEquipmentSettings={canAccessPrivate ? openEquipmentSettings : undefined}
           predationEnabled={predationEnabled}
           eatenServices={eatenServices}
           onEatenServicesChange={setEatenServices}
@@ -774,6 +789,7 @@ export function ReefHome() {
       )}
       {managerOpen && <ServiceManager
         key={canAccessPrivate ? 'private' : 'demo'}
+        equipmentSettingsId={canAccessPrivate ? equipmentSettingsId : undefined}
         equipmentSettings={canAccessPrivate ? <><DiskReservoirSettings reservoir={reservoir} /><NetworkPumpSettings pump={pump} /></> : undefined}
         services={activeServices}
         onClose={closeManager}

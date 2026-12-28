@@ -1,3 +1,5 @@
+import { heaterInspection, pumpInspection, reservoirInspection, type EquipmentReadouts } from '../lib/equipment-inspection'
+import { EquipmentInspection, type OpenEquipmentSettings } from './EquipmentInspection'
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { hasServiceUrl, type ServiceConfig } from '../lib/services'
 import { getFishById } from '../lib/fish'
@@ -28,6 +30,7 @@ import {
   DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
   DEFAULT_THERMOMETER_PLACEMENT,
   type CpuTemperatureReading,
+  type CpuTemperatureSensor,
   type ThermometerPlacement,
 } from '../lib/thermometer-settings'
 
@@ -46,6 +49,8 @@ type AquariumSceneProps = {
   thermometerPlacement?: ThermometerPlacement
   thermometerSensorId?: string
   thermometerReading?: CpuTemperatureReading
+  thermometerSensors?: readonly CpuTemperatureSensor[]
+  onOpenEquipmentSettings?: OpenEquipmentSettings
   networkPump?: NetworkPumpState
   diskReservoir?: DiskReservoirState
   predationEnabled?: boolean
@@ -117,6 +122,8 @@ export function AquariumScene({
   thermometerPlacement = DEFAULT_THERMOMETER_PLACEMENT,
   thermometerSensorId = DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
   thermometerReading,
+  thermometerSensors = [],
+  onOpenEquipmentSettings,
   networkPump,
   diskReservoir,
   predationEnabled = false,
@@ -314,6 +321,11 @@ export function AquariumScene({
     if (renderer === 'webgpu' && status === 'ready') controller.current?.setNetworkPump?.(networkPump && networkPumpDisplay(networkPump, paused))
   }, [renderer, status, networkPump, paused])
   const heaterReady = renderer === 'webgpu' && status === 'ready'
+  const equipmentReadouts: EquipmentReadouts | undefined = heaterReady && !zenMode && onOpenEquipmentSettings ? {
+    heater: heaterInspection({ placement: thermometerPlacement, sensorId: thermometerSensorId, sensors: thermometerSensors, reading: thermometerReading }),
+    reservoir: diskReservoir ? reservoirInspection(diskReservoir) : undefined,
+    pump: networkPump ? pumpInspection(networkPump, paused) : undefined,
+  } : undefined
   const preferWebGPU = !useFallback
     && typeof navigator !== 'undefined'
     && Boolean(navigator.gpu)
@@ -456,7 +468,7 @@ export function AquariumScene({
     return () => query.removeEventListener?.('change', sync)
   }, [])
   useEffect(() => {
-    const syncDialog = () => setDialogOpen(Boolean(document.querySelector('dialog[open], [role="dialog"]')))
+    const syncDialog = () => setDialogOpen(Boolean(document.querySelector('dialog[open], [role="dialog"]:not(.equipment-inspection)')))
     syncDialog()
     const observer = new MutationObserver(syncDialog)
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'role'] })
@@ -819,6 +831,15 @@ export function AquariumScene({
         })}
       </div>
       {mounted && fpsCounterEnabled && <div ref={fpsBadgeRef} className="fps-counter-badge" aria-hidden="true">—</div>}
+      {equipmentReadouts && onOpenEquipmentSettings && Object.values(equipmentReadouts).some(Boolean) && (
+        <EquipmentInspection
+          controller={controller.current}
+          readouts={equipmentReadouts}
+          disabled={dialogOpen}
+          onOpenSettings={onOpenEquipmentSettings}
+          onInspect={() => glassTapDetectorRef.current.reset()}
+        />
+      )}
       {networkPump && <NetworkPump pump={networkPump} paused={paused} inScene={renderer !== 'webgl'} zenHidden={zenMode} />}
       {diskReservoir && <DiskReservoir reservoir={diskReservoir} inScene={renderer === 'webgpu' && status === 'ready'} zenHidden={zenMode} />}
       {mounted && thermometerPlacement !== 'hidden' && (

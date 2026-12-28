@@ -1,3 +1,5 @@
+import type { PhotoperiodWeights } from '../../lib/lighting-settings'
+import { hardwareLighting } from './hardware-lighting'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -406,9 +408,14 @@ export function createWallReservoir() {
   let display: DiskReservoirDisplay | undefined
   let inspecting = false
   let shimmerPhase = 0
+  let oledGain = 1
+
+  function applyBacklight() {
+    screenMaterial.color.setScalar((inspecting ? inspectBacklight : restBacklight) * oledGain)
+  }
 
   function applyScreenStyle() {
-    screenMaterial.color.setScalar(inspecting ? inspectBacklight : restBacklight)
+    applyBacklight()
     if (display) {
       drawScreen(ctx, display, inspecting)
       texture.needsUpdate = true
@@ -467,6 +474,13 @@ export function createWallReservoir() {
       return group.visible && ray.intersectsBox(bounds)
     },
     inspect,
+    setPhotoperiod(weights: PhotoperiodWeights) {
+      const lighting = hardwareLighting(weights)
+      oledGain = lighting.oledGain
+      applyBacklight()
+      water.material.emissiveIntensity = 0.45 * lighting.fluidGain
+      meniscus.material.emissiveIntensity = 0.65 * lighting.fluidGain
+    },
     labelObstacle(camera: THREE.PerspectiveCamera, width: number, height: number) {
       if (!group.visible) return undefined
       clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -484,7 +498,7 @@ export function createWallReservoir() {
       display = next
       if (!next) {
         inspecting = false
-        screenMaterial.color.setScalar(restBacklight)
+        applyBacklight()
         water.visible = false
         meniscus.visible = false
         water.scale.y = 0
