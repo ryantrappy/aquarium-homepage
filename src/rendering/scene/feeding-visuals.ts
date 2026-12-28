@@ -5,6 +5,8 @@ export type FeedingVisuals = Readonly<{
   group: THREE.Group
   pelletMesh: THREE.InstancedMesh
   flakeMesh: THREE.InstancedMesh
+  waferMesh: THREE.InstancedMesh
+  planktonMesh: THREE.InstancedMesh
   rippleMesh: THREE.InstancedMesh
   bubbleMesh: THREE.InstancedMesh
   crumbMesh: THREE.InstancedMesh
@@ -170,6 +172,22 @@ export function createFeedingVisuals(): FeedingVisuals {
     white,
   )
 
+  const waferGeometry = new THREE.CylinderGeometry(0.058, 0.064, 0.027, 12, 1)
+  const waferMaterial = new THREE.MeshStandardMaterial({
+    roughness: 0.86, emissive: '#263013', emissiveIntensity: 0.6,
+  })
+  const waferMesh = configureNonInteractiveInstancedMesh(
+    new THREE.InstancedMesh(waferGeometry, waferMaterial, FEEDING_LIMITS.MAX_ACTIVE_MORSELS),
+    'AquariumFoodAlgaeWafers', FEEDING_LIMITS.MAX_ACTIVE_MORSELS, white,
+  )
+  const planktonGeometry = new THREE.IcosahedronGeometry(0.017, 0)
+  planktonGeometry.scale(0.82, 1.32, 0.77)
+  const planktonMaterial = new THREE.MeshBasicMaterial({ color: '#fff3dd', toneMapped: false })
+  const planktonMesh = configureNonInteractiveInstancedMesh(
+    new THREE.InstancedMesh(planktonGeometry, planktonMaterial, FEEDING_LIMITS.MAX_ACTIVE_MORSELS),
+    'AquariumFoodPlankton', FEEDING_LIMITS.MAX_ACTIVE_MORSELS, white,
+  )
+
   const rippleTexture = createSurfaceRippleTexture(64)
   const rippleGeometry = new THREE.PlaneGeometry(2, 2)
   rippleGeometry.rotateX(-Math.PI / 2)
@@ -224,7 +242,7 @@ export function createFeedingVisuals(): FeedingVisuals {
     white,
   )
 
-  group.add(pelletMesh, flakeMesh, rippleMesh, bubbleMesh, crumbMesh)
+  group.add(pelletMesh, flakeMesh, waferMesh, planktonMesh, rippleMesh, bubbleMesh, crumbMesh)
 
   const dummy = new THREE.Object3D()
   const color = new THREE.Color()
@@ -235,6 +253,8 @@ export function createFeedingVisuals(): FeedingVisuals {
     group,
     pelletMesh,
     flakeMesh,
+    waferMesh,
+    planktonMesh,
     rippleMesh,
     bubbleMesh,
     crumbMesh,
@@ -243,6 +263,8 @@ export function createFeedingVisuals(): FeedingVisuals {
       if (disposed) return
       let pelletCount = 0
       let flakeCount = 0
+      let waferCount = 0
+      let planktonCount = 0
 
       for (const m of snapshot.morsels) {
         const s = m.scale * m.visibilityScale
@@ -253,7 +275,7 @@ export function createFeedingVisuals(): FeedingVisuals {
         dummy.updateMatrix()
         color.setHex(m.colorHex)
 
-        if (m.kind === 'pellet' && pelletCount < FEEDING_LIMITS.MAX_ACTIVE_MORSELS) {
+        if ((m.kind === 'pellet' || m.kind === 'floating-pellet') && pelletCount < FEEDING_LIMITS.MAX_ACTIVE_MORSELS) {
           pelletMesh.setMatrixAt(pelletCount, dummy.matrix)
           pelletMesh.setColorAt(pelletCount, color)
           pelletCount++
@@ -261,6 +283,12 @@ export function createFeedingVisuals(): FeedingVisuals {
           flakeMesh.setMatrixAt(flakeCount, dummy.matrix)
           flakeMesh.setColorAt(flakeCount, color)
           flakeCount++
+        } else if (m.kind === 'wafer' && waferCount < FEEDING_LIMITS.MAX_ACTIVE_MORSELS) {
+          waferMesh.setMatrixAt(waferCount, dummy.matrix)
+          waferMesh.setColorAt(waferCount++, color)
+        } else if (m.kind === 'plankton' && planktonCount < FEEDING_LIMITS.MAX_ACTIVE_MORSELS) {
+          planktonMesh.setMatrixAt(planktonCount, dummy.matrix)
+          planktonMesh.setColorAt(planktonCount++, color)
         }
       }
       pelletMesh.count = pelletCount
@@ -275,6 +303,15 @@ export function createFeedingVisuals(): FeedingVisuals {
       if (flakeCount > 0) {
         flakeMesh.instanceMatrix.needsUpdate = true
         if (flakeMesh.instanceColor) flakeMesh.instanceColor.needsUpdate = true
+      }
+
+      for (const [mesh, count] of [[waferMesh, waferCount], [planktonMesh, planktonCount]] as const) {
+        mesh.count = count
+        mesh.visible = count > 0
+        if (count > 0) {
+          mesh.instanceMatrix.needsUpdate = true
+          if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+        }
       }
 
       let rippleCount = 0
@@ -333,7 +370,7 @@ export function createFeedingVisuals(): FeedingVisuals {
         if (crumbMesh.instanceColor) crumbMesh.instanceColor.needsUpdate = true
       }
 
-      group.visible = pelletCount > 0 || flakeCount > 0 || rippleCount > 0 || bubbleCount > 0 || crumbCount > 0
+      group.visible = pelletCount > 0 || flakeCount > 0 || waferCount > 0 || planktonCount > 0 || rippleCount > 0 || bubbleCount > 0 || crumbCount > 0
     },
 
     dispose(): void {
@@ -343,6 +380,12 @@ export function createFeedingVisuals(): FeedingVisuals {
       pelletMaterial.dispose()
       flakeGeometry.dispose()
       flakeMaterial.dispose()
+      waferMesh.dispose()
+      waferGeometry.dispose()
+      waferMaterial.dispose()
+      planktonMesh.dispose()
+      planktonGeometry.dispose()
+      planktonMaterial.dispose()
       rippleGeometry.dispose()
       rippleMaterial.dispose()
       rippleTexture.dispose()

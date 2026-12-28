@@ -2171,6 +2171,9 @@ describe('camera zoom (AQ-62)', () => {
     expect(getSurfaceInputs(surface.material)?.waterDisturbances).toBeUndefined()
     const ripples = feedingGroup.getObjectByName('AquariumFeedSurfaceRipples') as THREE.InstancedMesh
     expect(ripples.count).toBe(4)
+    expect(controller.feedFish?.({ mode: 'plankton' })).toBe(true)
+    const fallbackPlankton = feedingGroup.getObjectByName('AquariumFoodPlankton') as THREE.InstancedMesh
+    expect(fallbackPlankton.count).toBe(0)
 
     // Targeted water-surface drop succeeds as well.
     const beforeSecond = controller.getActiveFoodCount!()
@@ -2731,6 +2734,24 @@ describe('camera zoom (AQ-62)', () => {
       expect(staleLean).toBeCloseTo(0, 3)
       expect(water!.chop.value.z).toBeLessThan(0.005)
       expect(water!.entryCount.value).toBe(0)
+
+      const plankton = state.renderer!.scene!.getObjectByName('AquariumFoodPlankton') as THREE.InstancedMesh
+      expect(controller.feedFish?.({ mode: 'plankton' })).toBe(true)
+      expect(plankton.count).toBeGreaterThan(0)
+      const beforeDrift = new THREE.Matrix4()
+      const moving = new THREE.Matrix4()
+      const paused = new THREE.Matrix4()
+      plankton.getMatrixAt(0, beforeDrift)
+      for (let i = 0; i < 12; i++) activeTick(now += 1000 / 60)
+      plankton.getMatrixAt(0, moving)
+      expect(moving.equals(beforeDrift)).toBe(false)
+
+      controller.update([service('first')], true)
+      controller.setNetworkPump?.(mkDisplay(freshReading, true))
+      plankton.getMatrixAt(0, paused)
+      expect(paused.equals(moving)).toBe(true)
+      expect(controller.feedFish?.({ mode: 'algae-wafers' })).toBe(false)
+      controller.update([service('first')], false)
 
       // Hidden / demo (undefined) hides powerhead + plume immediately.
       controller.setNetworkPump?.(mkDisplay(freshReading, false))

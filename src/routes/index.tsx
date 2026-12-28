@@ -3,8 +3,10 @@ import { createFileRoute } from '@tanstack/react-router'
 import { DiskReservoirSettings, useDiskReservoir } from '../components/DiskReservoir'
 import { NetworkPumpSettings, useNetworkPump } from '../components/NetworkPump'
 import { AquariumScene, type FollowServiceRequest } from '../components/AquariumScene'
+import { FeedingControl } from '../components/FeedingControl'
+import type { ReefFoodMode } from '../lib/reef-foods'
 import { DemoStockingControls } from '../components/DemoStockingControls'
-import { CameraIcon, CloseIcon, EyeIcon, FeedIcon, FishIcon, PauseIcon, ServicesIcon, SettingsIcon, SoundIcon } from '../components/Icons'
+import { CameraIcon, CloseIcon, EyeIcon, FishIcon, PauseIcon, ServicesIcon, SettingsIcon, SoundIcon } from '../components/Icons'
 import { ServicesDialog } from '../components/ServicesDialog'
 import { ServiceManager } from '../components/ServiceManager'
 import type { SceneStatus } from '../rendering/scene/aquarium'
@@ -111,6 +113,8 @@ export function ReefHome() {
   const [eatenServices, setEatenServices] = useState<readonly EatenServiceRecord[]>([])
   const [restockSignal, setRestockSignal] = useState(0)
   const [feedSignal, setFeedSignal] = useState(0)
+  const [foodMode, setFoodMode] = useState<ReefFoodMode>('mix')
+  const [foodChooserAvailable, setFoodChooserAvailable] = useState(false)
   const [followRequest, setFollowRequest] = useState<FollowServiceRequest | undefined>(undefined)
   const [feedPulse, setFeedPulse] = useState(false)
   const [statusAnnouncement, setStatusAnnouncement] = useState('')
@@ -615,6 +619,8 @@ export function ReefHome() {
           restockSignal={restockSignal}
           onRestockEatenFish={restockEatenFish}
           feedSignal={feedSignal}
+          foodMode={foodMode}
+          onFoodChooserAvailable={setFoodChooserAvailable}
           onFeedDropped={handleFeedDropped}
           lightingMode={lightingMode}
           pointerReactionsEnabled={pointerReactionsEnabled}
@@ -645,7 +651,15 @@ export function ReefHome() {
               <span>{demoStocking.maxFish ? 'Max' : demoStocking.fishCount}</span>
             </button>
           )}
-          <button className={`scene-control feed-control${feedPulse ? ' is-feeding' : ''}`} type="button" onClick={triggerFeed} aria-disabled={motionStopped || undefined} aria-label={reducedBySystem ? 'Feed fish (unavailable while reduced motion is enabled)' : paused ? 'Feed fish (resume motion to feed)' : 'Feed fish'} title={reducedBySystem ? 'Reduced motion enabled' : paused ? 'Resume motion to feed fish' : 'Feed fish (F)'}><FeedIcon /><span>Feed</span></button>
+          <FeedingControl
+            mode={foodChooserAvailable ? foodMode : 'mix'}
+            canChoose={foodChooserAvailable}
+            isFeeding={feedPulse}
+            paused={paused}
+            reducedMotion={reducedBySystem}
+            onFeed={triggerFeed}
+            onModeChange={setFoodMode}
+          />
           <button
             className={`scene-control icon-control sound-control${soundOn ? (motionStopped ? ' is-suspended' : ' is-active') : ''}${audioArmed && !soundOn ? ' is-armed' : ''}`}
             type="button"
