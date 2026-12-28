@@ -3,7 +3,6 @@ name: CI
 on:
   push:
     branches:
-      - gemini_control
       - main
   pull_request:
   workflow_dispatch:
@@ -13,7 +12,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test-and-build:
@@ -30,6 +29,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
+
       - name: Install system dependencies
         run: sudo apt-get update && sudo apt-get install -y webp
 
@@ -39,8 +39,14 @@ jobs:
       - name: Run typecheck
         run: npm run typecheck
 
-      - name: Run tests
-        run: npm test
+      - name: Check reef asset manifests
+        run: node scripts/check-reef-asset-manifests.mjs
+
+      - name: Verify runtime fish clip player
+        run: node scripts/verify-fish-clip-player.mjs --runtime
+
+      - name: Run unit tests
+        run: npx vitest run --maxWorkers=2
 
       - name: Build production app
         run: npm run build

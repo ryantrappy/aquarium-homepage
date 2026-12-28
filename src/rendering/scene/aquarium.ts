@@ -1,5 +1,6 @@
 import { createWallPump } from './wall-pump'
 import { createReefFlowController, evaluateReefCurrentAtPosition } from './wall-pump-flow'
+import { createWaterDisturbances } from './water-disturbances'
 import type { NetworkPumpDisplay } from '../../lib/network-pump'
 import { createWallReservoir } from './wall-reservoir'
 import type { DiskReservoirDisplay } from '../../lib/disk-reservoir'
@@ -525,6 +526,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // coral, and fish shaders (see caustics.ts). Backdrop and water surface
   // are deliberately not patched.
   const caustics = createCaustics(elevatedReefQuality ? 512 : undefined)
+  const waterDisturbances = gpu ? createWaterDisturbances() : undefined
 
   // Photoreal aragonite sand bed (AQ-73 / AQ-70.12): the generated PBR
   // trio (grain-scale normal/roughness, non-repeating macro variation),
@@ -547,6 +549,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
     maxAdd: lighting?.sand.maxAdd ?? 2.35,
     darkening: lighting?.sand.darkening ?? 0.72,
   })
+  if (waterDisturbances) setSurfaceInputs(sand.material, { waterDisturbances: waterDisturbances.uniforms })
   scene.add(sandBed.group)
 
   // Layered Reef-Tank Backdrop (AQ-14.6 & AQ-39): eliminates the flat paint-bucket wall & sharp horizon line
@@ -653,8 +656,7 @@ diffuseColor.rgb = waterCol;
   // over the open arch reaches deepest), a value-noise breakup keeps the
   // beams from reading as solid columns, and a view-angle fade dims them
   // when the camera looks up the beam axis. Bands weaken with depth and
-  // freeze at the t=0 phase on pause / reduced-motion / hidden, exactly
-  // like the caustic and ripple channels. This plane is the
+  // freeze with the caustic and ripple channels. This plane is the
   // Balanced/Low tier fallback; on High the raymarched pass replaces it.
   const shaftUniforms = {
     uShaftTime: { value: 0 },
@@ -717,7 +719,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // facets, softened Snell-window/TIR shading, rear fade, and front meniscus.
   const waterSurfaceController = createWaterSurface(glassEnclosureLayout(false, optics.surfaceY))
   const waterSurface = waterSurfaceController.mesh
-  setSurfaceInputs(waterSurface.material, { layer: 'water' })
+  setSurfaceInputs(waterSurface.material, { layer: 'water', waterDisturbances: waterDisturbances?.uniforms })
   scene.add(waterSurface)
 
   // Depth-graded suspended particulate (AQ-43 as amended 2026-11-08):
@@ -1007,6 +1009,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     maxAbsXAtDepth(z) {
       return habitat.maxAbsXAtDepth ? habitat.maxAbsXAtDepth(z) : Math.max(Math.abs(habitat.bounds.min.x), Math.abs(habitat.bounds.max.x))
     },
+    onPelletEntry: waterDisturbances?.addPelletEntry,
     ...(gpu && reefFlow ? {
       waterCurrentAt(pos, kind) {
         const flow = reefFlow.getSnapshot()
@@ -2784,11 +2787,18 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (gpu && reefFlow) {
       if (reducedMotion) {
         reefFlow.step(0, { reducedMotion: true })
+        waterDisturbances?.reduceMotion()
         gpu.setReefFlow?.(0, 1, 0)
       } else if (!habitatStopped && steps > 0) {
         const stepDt = steps * SIMULATION_STEP_SECONDS
         const flowSnap = reefFlow.step(stepDt, { paused: false, reducedMotion: false, hidden: false })
         pump?.advance(stepDt, flowSnap)
+        if (waterDisturbances) {
+          const outlet = flowSnap.throughput01 > 0 && pump?.group.visible
+            ? pump.getOutletWorldPosition(pumpOutletWorld)
+            : undefined
+          waterDisturbances.advance(stepDt, flowSnap, outlet)
+        }
         gpu.setReefFlow?.(reefFlow.getCoralPhaseOffset(), flowSnap.coralAmplitudeScale, flowSnap.coralLeftwardLean)
       } else {
         reefFlow.step(0, { paused, reducedMotion: false, hidden: document.hidden })
@@ -2801,15 +2811,15 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       coralElapsedSec = (coralElapsedSec + steps * SIMULATION_STEP_SECONDS) % 3600
     }
     const sceneTime = lookDevConfig ? lookDevTimeSeconds : coralElapsedSec
+    if (lookDevConfig) waterDisturbances?.setStillTime(sceneTime)
     const environmentStopped = lookDevConfig ? false : habitatStopped
     const environmentReducedMotion = lookDevConfig ? false : reducedMotion
-    const effectiveEnvTime = lookDevConfig ? sceneTime : habitatStopped || reducedMotion ? 0 : sceneTime
-    // AQ-73: the aragonite bed owns its sand time; its caustic network
-    // freezes at its last phase on pause / reduced-motion / hidden.
+    // The stopped WebGPU scene keeps its last simulation phase across
+    // telemetry and other redraws. WebGL continues to render its fixed phase.
+    const resetWebGLPhase = !gpu && (environmentStopped || environmentReducedMotion)
+    const effectiveEnvTime = resetWebGLPhase ? 0 : sceneTime
     sandBed.update(sceneTime, environmentStopped, environmentReducedMotion)
-    // AQ-86: the shaft sway freezes at its t=0 phase with everything else.
     shaftUniforms.uShaftTime.value = effectiveEnvTime
-    // AQ-96: the water surface time freezes at 0 with everything else.
     waterSurfaceController.updateTime(effectiveEnvTime)
     // Shaft tier (AQ-98 / AQ-76): High runs the raymarched pass and
     // hides the plane; Balanced shows the upgraded plane; Low shows it
@@ -2821,7 +2831,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     shaftPlane.visible = shaftMode !== 'raymarch'
     shaftUniforms.uShaftAlpha.value =
       shaftMode === 'reduced' ? optics.lightShaftMaxAlpha * 0.5 : optics.lightShaftMaxAlpha
-    causticLightController.update(sceneTime, environmentStopped, environmentReducedMotion)
+    causticLightController.update(sceneTime, resetWebGLPhase)
     if (gpu) {
       if (lightingMode === 'auto' && !habitatStopped && !reducedMotion) {
         const nowMs = Date.now()
@@ -2861,9 +2871,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         }
       }
     }
-    // The caustic texture time freezes at 0 on pause / reduced-motion,
-    // exactly like the scalar shimmer above.
-    caustics.update(sceneTime, environmentStopped, environmentReducedMotion)
+    caustics.update(effectiveEnvTime)
 
     // Update depth-graded water-column motes (AQ-43 AC #2 as amended):
     // foreground motes stay in the fish volume, background motes behind it.
@@ -3667,6 +3675,11 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     syncLoop()
     if (!document.hidden) settleLookDevReadiness()
   }, { signal: abort.signal })
+  if (waterDisturbances) {
+    reducedMotionQuery?.addEventListener('change', () => {
+      if (paused && !document.hidden && !spawnUnavailable) render(0, true)
+    }, { signal: abort.signal })
+  }
   // Camera zoom input (AQ-62 AC #1/#2): wheel zooms toward the cursor,
   // drag pans while zoomed, pinch zooms on touch. The canvas itself has
   // pointer-events: none, so listeners live on the section (the canvas
@@ -4556,22 +4569,25 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (disposed || failed || paused || document.hidden || Boolean(reducedMotionQuery?.matches) || !loaded || spawnUnavailable || lookDevConfig) {
         return false
       }
-      let dropOptions: FeedingDropOptions = { surfaceY: optics.surfaceY }
+      // On WebGPU the drop starts within the visible waterline in the
+      // overview, so each ring is visible where its pellet enters.
+      const overviewDropZ = waterDisturbances ? -2.15 : -0.12
+      let dropOptions: FeedingDropOptions = waterDisturbances
+        ? { z: overviewDropZ, surfaceY: optics.surfaceY, legacySurfaceRipples: false }
+        : { surfaceY: optics.surfaceY }
       if (options?.clientX !== undefined && options?.clientY !== undefined && Number.isFinite(options.clientX) && Number.isFinite(options.clientY)) {
         const ndc = zoomNdc(options.clientX, options.clientY)
         ray.setFromCamera(ndcSample.set(ndc.x, ndc.y), camera)
         const minZ = habitat.bounds.min.z + 0.45
         const maxZ = Math.min(habitat.bounds.max.z - 0.45, 0.75)
-        // Project cursor onto the sunlit fore-reef drop column so food enters right in view
-        // beneath the shimmering waterline and falls across the open reef arch.
-        const targetZ = Math.min(maxZ, Math.max(minZ, isOverviewZoomState(cameraZoomCurrent) ? -0.12 : cameraZoomCurrent.targetZ + 0.25))
+        const targetZ = Math.min(maxZ, Math.max(minZ, isOverviewZoomState(cameraZoomCurrent) ? overviewDropZ : cameraZoomCurrent.targetZ + 0.25))
         feedDropPlane.setComponents(0, 0, 1, -targetZ)
         if (ray.ray.intersectPlane(feedDropPlane, feedDropHit)) {
-          dropOptions = { x: feedDropHit.x, z: targetZ, surfaceY: optics.surfaceY }
+          dropOptions = { ...dropOptions, x: feedDropHit.x, z: targetZ }
         }
       } else if (!isOverviewZoomState(cameraZoomCurrent)) {
         const zoomZ = Math.min(habitat.bounds.max.z - 0.35, Math.max(habitat.bounds.min.z + 0.45, cameraZoomCurrent.targetZ + 0.35))
-        dropOptions = { x: cameraZoomCurrent.targetX, z: zoomZ, surfaceY: optics.surfaceY }
+        dropOptions = { ...dropOptions, x: cameraZoomCurrent.targetX, z: zoomZ }
       }
       const spawned = feeding.dropFood(habitat.bounds, dropOptions, feedingCallbacks)
       if (spawned <= 0) return false
