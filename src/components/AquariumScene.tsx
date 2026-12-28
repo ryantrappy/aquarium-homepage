@@ -6,6 +6,7 @@ import { DEFAULT_POINTER_REACTIONS_ENABLED } from '../lib/pointer-reaction-setti
 import { FishFigure } from './FishFigure'
 import { CloseIcon } from './Icons'
 import type { ReefWebGPU } from '../rendering/scene/webgpu'
+import type { ReefFoodMode } from '../lib/reef-foods'
 import type { AquariumController, SceneStatus } from '../rendering/scene/aquarium'
 import { resolveFishBehaviorActivity, type FishBehaviorActivity } from '../rendering/scene/fish-inspection'
 import { formatFrameRate, type FrameRateSample } from '../rendering/scene/frame-rate'
@@ -53,6 +54,8 @@ type AquariumSceneProps = {
   restockSignal?: number
   onRestockEatenFish?: () => void
   feedSignal?: number
+  foodMode?: ReefFoodMode
+  onFoodChooserAvailable?: (available: boolean) => void
   onFeedDropped?: () => void
   lightingMode?: LightingMode
   pointerReactionsEnabled?: boolean
@@ -63,6 +66,10 @@ type AquariumSceneProps = {
   snapshotCaptureRef?: RefObject<(() => Promise<Blob | null>) | null>
   onSceneStatusChange?: (status: SceneStatus) => void
   onFishActivated?: (serviceId: string) => void
+}
+
+function foodDropOptions(mode: ReefFoodMode, point?: { clientX: number; clientY: number }) {
+  return mode === 'mix' ? point : { ...point, mode }
 }
 
 type GlassTapRipple = Readonly<{
@@ -118,6 +125,8 @@ export function AquariumScene({
   restockSignal = 0,
   onRestockEatenFish,
   feedSignal = 0,
+  foodMode = 'mix',
+  onFoodChooserAvailable,
   onFeedDropped,
   lightingMode = DEFAULT_LIGHTING_MODE,
   pointerReactionsEnabled = DEFAULT_POINTER_REACTIONS_ENABLED,
@@ -138,6 +147,12 @@ export function AquariumScene({
   const current = useRef({ services, paused, configurationReady, focusFallbackRef, status, lightingMode, zenMode }); current.current = { services, paused, configurationReady, focusFallbackRef, status, lightingMode, zenMode }
   const [useFallback, setUseFallback] = useState(false)
   const [renderer, setRenderer] = useState<'webgpu' | 'webgl'>()
+  const resolvedFoodMode = renderer === 'webgpu' ? foodMode : 'mix'
+  const foodModeRef = useRef<ReefFoodMode>(resolvedFoodMode)
+  foodModeRef.current = resolvedFoodMode
+  useEffect(() => {
+    onFoodChooserAvailable?.(renderer === 'webgpu' && status === 'ready')
+  }, [onFoodChooserAvailable, renderer, status])
   const [zoomed, setZoomed] = useState(false)
   const [focusedServiceId, setFocusedServiceId] = useState<string | undefined>(undefined)
   const [followingServiceId, setFollowingServiceId] = useState<string | undefined>(undefined)
@@ -213,7 +228,7 @@ export function AquariumScene({
         if (active instanceof HTMLElement && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) {
           return
         }
-        if (controller.current?.feedFish?.(lastPointerRef.current)) {
+        if (controller.current?.feedFish?.(foodDropOptions(foodModeRef.current, lastPointerRef.current))) {
           onFeedDroppedRef.current?.()
         }
       }
@@ -384,7 +399,7 @@ export function AquariumScene({
     if (feedSignal === lastFeedSignalRef.current) return
     lastFeedSignalRef.current = feedSignal
     if (status !== 'ready' || paused) return
-    if (controller.current?.feedFish?.()) {
+    if (controller.current?.feedFish?.(foodDropOptions(foodModeRef.current))) {
       onFeedDroppedRef.current?.()
     }
   }, [feedSignal, paused, status])
@@ -612,7 +627,7 @@ export function AquariumScene({
     // AQ-154: tapping the shimmering upper water-surface zone drops a pinch right at the tap.
     if (point.stageHeight > 0 && point.localY >= 0 && point.localY <= point.stageHeight * UPPER_FEEDING_ZONE_MAX_Y_FRACTION) {
       glassTapDetectorRef.current.reset()
-      if (controller.current?.feedFish?.({ clientX: event.clientX, clientY: event.clientY })) {
+      if (controller.current?.feedFish?.(foodDropOptions(foodModeRef.current, { clientX: event.clientX, clientY: event.clientY }))) {
         onFeedDroppedRef.current?.()
       }
       return

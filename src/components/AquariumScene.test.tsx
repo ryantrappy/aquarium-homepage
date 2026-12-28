@@ -44,6 +44,7 @@ const mock = vi.hoisted(() => ({
 }))
 const focusHandoff = vi.hoisted(() => ({ get: undefined as (() => HTMLElement | null) | undefined, status: undefined as ((value: string) => void) | undefined }))
 const frameRateHandoff = vi.hoisted(() => ({ onFrameRate: undefined as ((sample: { fps: number; frameTimeMs: number } | null) => void) | undefined }))
+vi.mock('../rendering/scene/webgpu', () => ({ createReefWebGPU: async () => ({ dispose: vi.fn() }) }))
 const followHandoff = vi.hoisted(() => ({ listener: undefined as ((event: { followingServiceId: string | undefined; focusedServiceId: string | undefined; zoomed: boolean; reason: string }) => void) | undefined }))
 vi.mock('../rendering/scene/aquarium', () => ({ createAquarium: (_canvas: unknown, _overlay: unknown, _services: unknown, _paused: unknown, status: (value: string) => void, fallback: () => HTMLElement | null, _extensions: unknown, onFrameRate?: (sample: { fps: number; frameTimeMs: number } | null) => void) => { focusHandoff.get = fallback; focusHandoff.status = status; frameRateHandoff.onFrameRate = onFrameRate; status('ready'); return mock } }))
 const services: ServiceConfig[] = [
@@ -693,6 +694,35 @@ describe('predation toast and grouper stomach contents (AQ-151)', () => {
 })
 
 describe('interactive fish feeding controls (AQ-154)', () => {
+  it('uses the selected food immediately for F and the Feed signal on WebGPU (AQ-202)', async () => {
+    Object.defineProperty(navigator, 'gpu', { configurable: true, value: {} })
+    const available = vi.fn()
+    try {
+      await act(async () => {
+        root.render(<AquariumScene key="aq202-webgpu" services={services} paused={false} foodMode="algae-wafers" onFoodChooserAvailable={available} />)
+      })
+      await vi.waitFor(() => expect(available).toHaveBeenLastCalledWith(true))
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }))
+      })
+      expect(mock.feedFish).toHaveBeenLastCalledWith({ mode: 'algae-wafers' })
+
+      await act(async () => {
+        root.render(<AquariumScene key="aq202-webgpu" services={services} paused={false} foodMode="plankton" feedSignal={1} onFoodChooserAvailable={available} />)
+      })
+      expect(mock.feedFish).toHaveBeenLastCalledWith({ mode: 'plankton' })
+      await act(async () => {
+        root.render(<AquariumScene key="aq202-webgpu" services={services} paused foodMode="plankton" feedSignal={2} onFoodChooserAvailable={available} />)
+      })
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }))
+      })
+      expect(mock.feedFish).toHaveBeenCalledTimes(2)
+    } finally {
+      Reflect.deleteProperty(navigator, 'gpu')
+    }
+  })
+
   it('triggers controller.feedFish and onFeedDropped when feedSignal increments while active, and ignores when paused', async () => {
     const onFeedDropped = vi.fn()
     await act(async () => {

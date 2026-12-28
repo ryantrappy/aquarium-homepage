@@ -1,4 +1,4 @@
-import { isInvertebrateSpecies, SNOWFLAKE_MORAY_EEL_ID } from '../../lib/fish'
+import { isInvertebrateSpecies, SNOWFLAKE_MORAY_EEL_ID, SPOTTED_GARDEN_EEL_ID } from '../../lib/fish'
 import { getSpeciesBehaviorProfile } from '../../lib/fish-behavior'
 import type { AxisAlignedBox, Vec3 } from '../../simulation/habitat-navigation'
 import { INVERTEBRATE_MAX_SAND_Z } from './aragonite-sand'
@@ -6,8 +6,10 @@ import { fishBodyRadiusM, fishRenderLength } from './fish-scale'
 import { computeMaxBiomechanicalYawRate, getRigArchetypeForSpecies } from './fish-turning'
 import { maxMetricPitchRadForSpecies, stepDampedAngularAxis } from './motion'
 import { WATER_SURFACE_Y } from './underwater-optics'
+import type { ReefFoodMode } from '../../lib/reef-foods'
+import { isSelectedFood, reefFoodPreference, SELECTED_FOODS, selectedFoodVelocity, type SelectedFoodKind } from './reef-food-physics'
 
-export type FoodKind = 'pellet' | 'flake'
+export type FoodKind = 'pellet' | 'flake' | SelectedFoodKind
 export type FoodPhase = 'falling' | 'settled' | 'consumed'
 
 export const FEEDING_LIMITS = Object.freeze({
@@ -249,6 +251,9 @@ export type FeedingBiteEvent = Readonly<{
 }>
 
 export type FeedingDropOptions = Readonly<{
+  mode?: ReefFoodMode
+  /** A few plankton particles drift into the nearby burrow feeding zone. */
+  planktonLanes?: readonly Vec3[]
   /** Optional target world X inside water bounds; auto-cycles across fore-reef when omitted. */
   x?: number
   /** Optional target world Z inside water bounds; defaults to bright sunlit fore-reef open water. */
@@ -267,6 +272,7 @@ export type FeedingCallbacks = Readonly<{
   canSwim?: (fishId: string, end: Vec3) => boolean
   /** Returns true when a falling food morsel position is clear of solid rock/coral geometry. */
   isFoodClear?: (position: Vec3) => boolean
+  canFoodMove?: (start: Vec3, end: Vec3, radius: number) => boolean
   /** Evaluates the aragonite sand floor world Y at `(x, z)`. */
   sandHeightAt?: (x: number, z: number) => number
   /** Optional lateral X clamp at a given world Z (perspective frustum half-width). */
@@ -290,8 +296,10 @@ export type FeedingStepResult = Readonly<{
   snapshot: FeedingVisualSnapshot
 }>
 
+type FeedingDropCallbacks = Pick<FeedingCallbacks, 'maxAbsXAtDepth' | 'onPelletEntry' | 'isFoodClear'>
+
 export type FeedingController = Readonly<{
-  dropFood(bounds: AxisAlignedBox, options?: FeedingDropOptions, callbacks?: Pick<FeedingCallbacks, 'maxAbsXAtDepth' | 'onPelletEntry'>): number
+  dropFood(bounds: AxisAlignedBox, options?: FeedingDropOptions, callbacks?: FeedingDropCallbacks): number
   step(
     dtSeconds: number,
     actors: readonly FeedingActor[],
@@ -302,6 +310,8 @@ export type FeedingController = Readonly<{
   getSnapshot(): FeedingVisualSnapshot
   hasActiveEffects(): boolean
   isFishFeeding(fishId: string): boolean
+  findPlankton(head: Vec3, reach: number, clear?: (start: Vec3, end: Vec3, radius: number) => boolean): { id: number; position: Vec3 } | undefined
+  eatPlankton(id: number, head: Vec3, reach: number, clear?: (start: Vec3, end: Vec3, radius: number) => boolean): boolean
   clear(): void
 }>
 
@@ -326,6 +336,8 @@ type InternalMorsel = {
   ageSeconds: number
   settledSeconds: number
   maxSettledSeconds: number
+  surfaceY?: number
+  maxAgeSeconds?: number
 }
 
 type InternalRipple = {
@@ -526,7 +538,11 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
   }
 
   function morselVisibilityScale(morsel: InternalMorsel): number {
-    if (morsel.phase !== 'settled') return 1
+    if (morsel.phase !== 'settled') {
+      return morsel.maxAgeSeconds === undefined
+        ? 1
+        : clamp((morsel.maxAgeSeconds - morsel.ageSeconds) / 2, 0, 1)
+    }
     const remaining = morsel.maxSettledSeconds - morsel.settledSeconds
     if (remaining >= FEEDING_LIMITS.DISSOLVE_TAIL_S) return 1
     return clamp(remaining / FEEDING_LIMITS.DISSOLVE_TAIL_S, 0, 1)
@@ -534,7 +550,7 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
 
   function buildSnapshot(): FeedingVisualSnapshot {
     return {
-      morsels: morsels.map(m => ({
+      morsels: morsels.filter(m => m.kind !== 'plankton' || m.phase !== 'consumed').map(m => ({
         id: m.id,
         kind: m.kind,
         phase: m.phase,
@@ -612,8 +628,9 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
   function dropFood(
     bounds: AxisAlignedBox,
     options: FeedingDropOptions = {},
-    callbacks?: Pick<FeedingCallbacks, 'maxAbsXAtDepth' | 'onPelletEntry'>,
+    callbacks?: FeedingDropCallbacks,
   ): number {
+    if (options.mode && options.mode !== 'mix') return dropSelectedFood(bounds, options.mode, options, callbacks)
     const surfaceY = Number.isFinite(options.surfaceY) ? options.surfaceY! : WATER_SURFACE_Y
     const defaultZ = clamp(-0.12 + (rand() - 0.5) * 0.56, bounds.min.z + 0.45, Math.min(bounds.max.z - 0.45, 0.65))
     const rawZ = Number.isFinite(options.z)
@@ -732,6 +749,101 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
     return totalSpawned
   }
 
+  function dropSelectedFood(
+    bounds: AxisAlignedBox, mode: Exclude<ReefFoodMode, 'mix'>, options: FeedingDropOptions, callbacks?: FeedingDropCallbacks,
+  ): number {
+    const recipe = SELECTED_FOODS[mode]
+    const surfaceY = Number.isFinite(options.surfaceY) ? options.surfaceY! : WATER_SURFACE_Y
+    const lanes = options.planktonLanes
+    const plankton = recipe.kind === 'plankton'
+    const wafer = recipe.kind === 'wafer'
+    const rawZ = options.z ?? (wafer ? 0.62 : plankton ? 0.15 : -2.15)
+    const centerZ = clamp(rawZ, bounds.min.z + 0.4, bounds.max.z - 0.35)
+    const halfWidth = safeLateralHalfWidth(bounds, centerZ, 0.45, callbacks?.maxAbsXAtDepth)
+    const centerX = clamp(options.x ?? AUTO_DROP_X_OFFSETS[dropSequence % AUTO_DROP_X_OFFSETS.length]! * halfWidth, -halfWidth, halfWidth)
+    const cloudY = bounds.min.y + (bounds.max.y - bounds.min.y) * 0.59
+    let count = 0
+    dropSequence++
+    for (let i = 0; i < recipe.count; i++) {
+      const lane = plankton && lanes?.length && i < 15 ? lanes[i % lanes.length] : undefined
+      const scale = 0.68 + rand() * 0.6
+      const angle = rand() * Math.PI * 2
+      const spread = Math.sqrt(rand()) * (lane ? 0.26 : plankton ? 1.45 : wafer ? 0.86 : 0.66)
+      const z = clamp((lane?.z ?? centerZ) + Math.sin(angle) * spread * 0.56, bounds.min.z + 0.24, bounds.max.z - 0.22)
+      const xLimit = safeLateralHalfWidth(bounds, z, 0.22, callbacks?.maxAbsXAtDepth)
+      const x = clamp((lane?.x ?? centerX) + Math.cos(angle) * spread, -xLimit, xLimit)
+      const y = plankton
+        ? (lane?.y ?? cloudY) + (rand() - 0.5) * (lane ? 0.26 : 1.12)
+        : surfaceY - 0.054 - rand() * (wafer ? 0.23 : 0.034)
+      const position = { x, y, z }
+      if (callbacks?.isFoodClear && !callbacks.isFoodClear(position)) continue
+      morsels.push({
+        id: nextEntityId++, kind: recipe.kind, phase: 'falling', position,
+        velocity: { x: 0, y: wafer ? -0.46 : 0, z: 0 },
+        rotation: { x: rand() * 2.6, y: angle, z: rand() * 1.6 },
+        angularVelocity: { x: wafer ? 1.3 : 0.38, y: 0.7, z: 0.56 },
+        scale, radius: recipe.radius * scale, terminalSinkSpeed: 0,
+        drag: recipe.drag, flutterAmp: 0, flutterFreq: 1.3 + rand() * 1.6, flutterPhase: angle,
+        colorHex: recipe.palette[i % recipe.palette.length]!,
+        ageSeconds: 0, settledSeconds: 0, maxSettledSeconds: 15 + rand() * 5,
+        surfaceY, maxAgeSeconds: recipe.lifetime,
+      })
+      if (recipe.kind === 'floating-pellet') callbacks?.onPelletEntry?.({ x, y: surfaceY, z }, scale * 0.67)
+      count++
+    }
+    if (count > 0) foodEpoch++
+    trimToCap(morsels, FEEDING_LIMITS.MAX_ACTIVE_MORSELS, item => item.phase === 'settled')
+    return count
+  }
+
+  function advanceSelectedMorsel(m: InternalMorsel, kind: SelectedFoodKind, dt: number, bounds: AxisAlignedBox, callbacks?: FeedingCallbacks) {
+    const external = callbacks?.waterCurrentAt?.(m.position, kind)
+    const current = {
+      x: 0.045 * Math.sin(simulationSeconds * 0.55 + m.position.z * 0.35) + clamp(external?.x ?? 0, -0.35, 0.35),
+      y: 0,
+      z: 0.03 * Math.cos(simulationSeconds * 0.42 + m.position.x * 0.5) + clamp(external?.z ?? 0, -0.18, 0.18),
+    }
+    const target = selectedFoodVelocity(kind, m.ageSeconds, m.position.y, m.surfaceY!, simulationSeconds * m.flutterFreq + m.flutterPhase, current)
+    const damp = 1 - Math.exp(-m.drag * dt)
+    m.velocity.x += (target.x - m.velocity.x) * damp
+    m.velocity.y += (target.y - m.velocity.y) * damp
+    m.velocity.z += (target.z - m.velocity.z) * damp
+    const z = clamp(m.position.z + m.velocity.z * dt, bounds.min.z + 0.18, bounds.max.z - 0.18)
+    const halfWidth = safeLateralHalfWidth(bounds, z, 0.18, callbacks?.maxAbsXAtDepth)
+    const x = clamp(m.position.x + m.velocity.x * dt, -halfWidth, halfWidth)
+    const floorOffset = kind === 'plankton' ? 0.12 : kind === 'wafer' ? 0.014 * m.scale : m.radius
+    const floor = (callbacks?.sandHeightAt?.(x, z) ?? bounds.min.y) + floorOffset
+    const y = clamp(m.position.y + m.velocity.y * dt, floor, m.surfaceY! - 0.042)
+    const next = { x, y, z }
+    const clear = (end: Vec3) => callbacks?.canFoodMove
+      ? callbacks.canFoodMove(m.position, end, m.radius)
+      : (callbacks?.isFoodClear?.(end) ?? true)
+
+    let hitSupport = false
+    if (clear(next)) {
+      m.position = next
+      hitSupport = y === floor
+    } else {
+      const slideFloor = (callbacks?.sandHeightAt?.(m.position.x, m.position.z) ?? bounds.min.y) + floorOffset
+      const slide = { x: m.position.x, y: Math.max(y, slideFloor), z: m.position.z }
+      if (clear(slide)) {
+        m.position = slide
+        hitSupport = slide.y === slideFloor
+      } else {
+        hitSupport = kind === 'wafer' && slide.y < m.position.y
+      }
+    }
+    if (kind !== 'plankton' && hitSupport) {
+      m.phase = 'settled'
+      m.velocity = { x: 0, y: 0, z: 0 }
+      if (kind === 'wafer') m.rotation = { x: 0, y: m.rotation.y, z: 0 }
+      return
+    }
+    m.rotation.x += m.angularVelocity.x * dt
+    m.rotation.y += m.angularVelocity.y * dt
+    m.rotation.z += m.angularVelocity.z * dt
+  }
+
   function stepParticles(dt: number, bounds: AxisAlignedBox, callbacks?: FeedingCallbacks): void {
     simulationSeconds += dt
 
@@ -743,6 +855,11 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
         continue
       }
       m.ageSeconds += dt
+      if (isSelectedFood(m.kind) && m.phase === 'falling') {
+        if (m.ageSeconds >= m.maxAgeSeconds!) morsels.splice(i, 1)
+        else advanceSelectedMorsel(m, m.kind, dt, bounds, callbacks)
+        continue
+      }
       const sandY = callbacks?.sandHeightAt?.(m.position.x, m.position.z) ?? bounds.min.y
 
       if (m.phase === 'falling') {
@@ -1003,6 +1120,9 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
         let bestScore = Infinity
         for (const candidate of edibleMorsels) {
           if (candidate.phase === 'consumed' || mem.blockedMorsels.has(candidate.id)) continue
+          const preference = isSelectedFood(candidate.kind) ? reefFoodPreference(actor.speciesId, candidate.kind) : undefined
+          // The garden eel colony catches plankton from fixed burrows.
+          if (preference === 0 || (candidate.kind === 'plankton' && actor.speciesId === SPOTTED_GARDEN_EEL_ID)) continue
           const sandAtCandidate = callbacks?.sandHeightAt?.(candidate.position.x, candidate.position.z) ?? bounds.min.y
           if (profile.mode === 'benthic-crawler') {
             if (candidate.position.z > INVERTEBRATE_MAX_SAND_Z) continue
@@ -1017,7 +1137,7 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
           const dz = candidate.position.z - actor.position.z
           const horiz = Math.hypot(dx, dz)
           const forwardAlign = horiz > 1e-4 ? (dx * fwdX + dz * fwdZ) / horiz : 1
-          const kindBonus = profile.preferKind === candidate.kind ? -0.22 : 0
+          const kindBonus = preference !== undefined ? -0.75 * preference : profile.preferKind === candidate.kind ? -0.22 : 0
           const fallingBonus = profile.mode === 'pelagic' && candidate.phase === 'falling' ? -0.35 : 0
           // Strongly encourage spreading across different morsels while allowing competition.
           const claimPenalty = claims * 1.90
@@ -1045,7 +1165,8 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
         const dz = Math.min(target.position.z, INVERTEBRATE_MAX_SAND_Z) - actor.position.z
         const horizDist = Math.hypot(dx, dz)
         const biteRadius = Math.max(0.11, length * 0.65)
-        if (horizDist <= biteRadius && Math.abs(target.position.y - actor.position.y) <= 0.34) {
+        const reachable = !isSelectedFood(target.kind) || (callbacks?.canFoodMove?.(actor.position, target.position, 0.015) ?? true)
+        if (reachable && horizDist <= biteRadius && Math.abs(target.position.y - actor.position.y) <= 0.34) {
           target.phase = 'consumed'
           morselById.delete(target.id)
           mem.targetMorselId = undefined
@@ -1077,11 +1198,12 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
         const nextYaw = wrapAngle(actor.yaw + yawStep.stepRad)
         const crawlSpeed = Math.max(0.06, actor.cruiseSpeed * profile.speedBoost)
         const stepDist = Math.min(horizDist, crawlSpeed * dt)
-        const proposed: Vec3 = {
-          x: actor.position.x + Math.sin(nextYaw) * stepDist,
-          y: actor.position.y,
-          z: clamp(actor.position.z + Math.cos(nextYaw) * stepDist, bounds.min.z + 0.2, INVERTEBRATE_MAX_SAND_Z),
-        }
+        const x = actor.position.x + Math.sin(nextYaw) * stepDist
+        const z = clamp(actor.position.z + Math.cos(nextYaw) * stepDist, bounds.min.z + 0.2, INVERTEBRATE_MAX_SAND_Z)
+        const y = target.kind === 'wafer' && callbacks?.sandHeightAt
+          ? actor.position.y + callbacks.sandHeightAt(x, z) - callbacks.sandHeightAt(actor.position.x, actor.position.z)
+          : actor.position.y
+        const proposed: Vec3 = { x, y, z }
         const safe = callbacks?.canSwim ? callbacks.canSwim(actor.id, proposed) : true
         if (!safe) {
           mem.blockedMorsels.set(target.id, 3.0)
@@ -1107,7 +1229,8 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
       const distMouth = distance3(mouthPos, target.position)
       const distCenter = distance3(actor.position, target.position)
       const biteRadius = clamp(0.085 + length * 0.16, 0.11, 0.25)
-      if (distMouth <= biteRadius || distCenter <= Math.max(biteRadius, length * 0.36)) {
+      const closeBite = distMouth <= biteRadius || distCenter <= Math.max(biteRadius, length * 0.36)
+      if (closeBite && (!isSelectedFood(target.kind) || (callbacks?.canFoodMove?.(mouthPos, target.position, 0.015) ?? true))) {
         target.phase = 'consumed'
         morselById.delete(target.id)
         mem.targetMorselId = undefined
@@ -1150,7 +1273,8 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
       }
 
       // Lead falling morsels naturally so fish intercept them cleanly instead of trailing underneath.
-      const pursueSpeed = Math.max(0.22, actor.cruiseSpeed * profile.speedBoost)
+      const dietSpeed = target.kind === 'plankton' && reefFoodPreference(actor.speciesId, 'plankton') >= 0.9 ? 1.24 : target.kind === 'wafer' ? 0.85 : 1
+      const pursueSpeed = Math.max(0.22, actor.cruiseSpeed * profile.speedBoost * dietSpeed)
       const leadSeconds = target.phase === 'falling' ? clamp(distCenter / Math.max(pursueSpeed, 0.35), 0, 0.32) : 0
       const rawAim: Vec3 = {
         x: target.position.x + target.velocity.x * leadSeconds,
@@ -1350,6 +1474,26 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
       const mem = fishMemories.get(fishId)
       if (!mem) return false
       return (mem.targetMorselId !== undefined && morsels.length > 0) || mem.biteCoastRemaining > 0
+    },
+
+    findPlankton(head, reach, clear) {
+      let nearest: InternalMorsel | undefined
+      let nearestDistance = reach
+      for (const morsel of morsels) {
+        if (morsel.kind !== 'plankton' || morsel.phase !== 'falling') continue
+        const distance = distance3(head, morsel.position)
+        if (distance > nearestDistance || (clear && !clear(head, morsel.position, 0.018))) continue
+        nearestDistance = distance
+        nearest = morsel
+      }
+      return nearest && { id: nearest.id, position: nearest.position }
+    },
+
+    eatPlankton(id, head, reach, clear) {
+      const morsel = morsels.find(item => item.id === id && item.kind === 'plankton' && item.phase === 'falling')
+      if (!morsel || distance3(head, morsel.position) > reach || (clear && !clear(head, morsel.position, 0.018))) return false
+      morsel.phase = 'consumed'
+      return true
     },
 
     clear(): void {

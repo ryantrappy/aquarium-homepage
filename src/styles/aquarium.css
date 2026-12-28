@@ -59,6 +59,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .scene-control svg { width: 17px; height: 17px; }
 .services-control { color: #fff; font-size: 12px; font-weight: 600; }
 .services-control svg { color: #bfead6; }
+.feeding-control-group { position: relative; display: flex; align-items: center; }
+.feed-type-control.scene-control { min-width: 30px; padding-inline: 3px; color: #f4c890; }
+.feed-type-control[aria-expanded="true"] { background: rgba(244, 200, 144, .15); }
+.feed-type-options {
+  position: absolute;
+  inset-block-start: calc(100% + 8px);
+  inset-inline-end: 0;
+  min-inline-size: 148px;
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid rgba(232,248,246,.35);
+  border-radius: 9px;
+  background: #092e3a;
+  box-shadow: 0 8px 24px #031722a6;
+}
+.feed-type-option.scene-control { display: flex; justify-content: flex-start; padding-inline: 10px; font-size: 12px; white-space: nowrap; }
+.feed-type-option[aria-pressed="true"] { background: #24414a; color: #ffe1b0; }
 .feed-control { color: #fff; font-size: 12px; font-weight: 600; }
 .feed-control svg { color: #f4c890; }
 .feed-control[aria-disabled="true"] { opacity: .52; cursor: default; }

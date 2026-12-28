@@ -1,6 +1,7 @@
 import { createWallPump } from './wall-pump'
 import { createReefFlowController, evaluateReefCurrentAtPosition } from './wall-pump-flow'
 import { createWaterDisturbances } from './water-disturbances'
+import type { ReefFoodMode } from '../../lib/reef-foods'
 import type { NetworkPumpDisplay } from '../../lib/network-pump'
 import { createWallReservoir } from './wall-reservoir'
 import type { DiskReservoirDisplay } from '../../lib/disk-reservoir'
@@ -228,7 +229,7 @@ export interface AquariumController {
   setCameraFollowListener?(listener: ((event: CameraFollowChangeEvent) => void) | undefined): void
   setPredation?(enabled: boolean, onEatenChange?: (records: readonly EatenServiceRecord[]) => void): void
   restockEatenFish?(): void
-  feedFish?(options?: { clientX?: number; clientY?: number }): boolean
+  feedFish?(options?: { clientX?: number; clientY?: number; mode?: ReefFoodMode }): boolean
   getActiveFoodCount?(): number
   getCleaningStationSnapshot?(): CleaningStationSnapshot
   triggerCleaningVisit?(clientServiceId?: string): boolean
@@ -1003,6 +1004,27 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         && pos.z >= obs.bounds.min.z - 0.03 && pos.z <= obs.bounds.max.z + 0.03
       )
     },
+    canFoodMove(start, end, radius) {
+      if (habitat.meshNavigation?.queryCapsule) {
+        return habitat.meshNavigation.queryCapsule(start, end, radius, { ...habitat.meshNavigation.movementBudget }).status === 'clear'
+      }
+      // The fallback route helper caps candidate volumes. Only volumes
+      // overlapping the swept particle bounds can affect this short move.
+      const obstacles = habitat.obstacles.filter(({ bounds }) =>
+        bounds.min.x <= Math.max(start.x, end.x) + radius && bounds.max.x >= Math.min(start.x, end.x) - radius
+        && bounds.min.y <= Math.max(start.y, end.y) + radius && bounds.max.y >= Math.min(start.y, end.y) - radius
+        && bounds.min.z <= Math.max(start.z, end.z) + radius && bounds.max.z >= Math.min(start.z, end.z) - radius,
+      )
+      try {
+        return isWaterSegmentSafe({
+          start, target: end,
+          waterBounds: { min: { ...habitat.bounds.min, y: -2.8 }, max: { ...habitat.bounds.max, y: optics.surfaceY } },
+          obstacles, fishClearanceRadius: radius,
+        })
+      } catch {
+        return false
+      }
+    },
     sandHeightAt(x, z) {
       return evaluateAragoniteSandWorldY(x, z, width < 600, contactFootprints)
     },
@@ -1014,7 +1036,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       waterCurrentAt(pos, kind) {
         const flow = reefFlow.getSnapshot()
         const outlet = pump?.group.visible ? pump.getOutletWorldPosition(pumpOutletWorld) : undefined
-        return evaluateReefCurrentAtPosition(pos, kind, flow, outlet)
+        return evaluateReefCurrentAtPosition(pos, kind === 'flake' || kind === 'plankton' ? 'flake' : 'pellet', flow, outlet)
       },
     } : {}),
   }
@@ -3003,6 +3025,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           pointerWorld: reactionsActive ? (pointerCuriosity?.position ?? lastPointerWorldPoint) : null,
           flowIntensity: flowSnap?.flowIntensity ?? 0.55,
           flowDirectionX: -1,
+          ...(feedingActive && gpu ? {
+            findPlankton: (id, head, reach) => {
+              const index = swimmers.findIndex(item => item.service.id === id)
+              if (index < 0 || focusStoppedFlags[index] || swimmers[index]!.motion.startleSeconds > 0) return undefined
+              return feeding.findPlankton(head, reach, feedingCallbacks.canFoodMove)
+            },
+            eatPlankton: (id, head, reach) => feeding.eatPlankton(id, head, reach, feedingCallbacks.canFoodMove),
+          } : {}),
         })
       }
       const tankWidthM = Math.max(1, habitat.bounds.max.x - habitat.bounds.min.x)
@@ -4571,21 +4601,31 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       }
       // On WebGPU the drop starts within the visible waterline in the
       // overview, so each ring is visible where its pellet enters.
-      const overviewDropZ = waterDisturbances ? -2.15 : -0.12
+      const mode = gpu ? options?.mode ?? 'mix' : 'mix'
+      const overviewDropZ = mode === 'algae-wafers' ? 0.62 : mode === 'plankton' ? 0.25 : waterDisturbances ? -2.15 : -0.12
+      const overview = isOverviewZoomState(cameraZoomCurrent)
+      const planktonLanes = mode === 'plankton' && overview
+        ? [...fish, ...schoolmates].flatMap(item => {
+            if (!item.gardenEel) return []
+            const { burrow } = item.gardenEel
+            const head = evaluateGardenEelPose(item.gardenEel).headPosition
+            return [{ x: head.x + 0.19, y: Math.max(head.y + 0.06, burrow.sandY + 0.28), z: head.z }]
+          })
+        : undefined
       let dropOptions: FeedingDropOptions = waterDisturbances
-        ? { z: overviewDropZ, surfaceY: optics.surfaceY, legacySurfaceRipples: false }
+        ? { mode, z: overviewDropZ, surfaceY: optics.surfaceY, legacySurfaceRipples: false, planktonLanes }
         : { surfaceY: optics.surfaceY }
       if (options?.clientX !== undefined && options?.clientY !== undefined && Number.isFinite(options.clientX) && Number.isFinite(options.clientY)) {
         const ndc = zoomNdc(options.clientX, options.clientY)
         ray.setFromCamera(ndcSample.set(ndc.x, ndc.y), camera)
         const minZ = habitat.bounds.min.z + 0.45
         const maxZ = Math.min(habitat.bounds.max.z - 0.45, 0.75)
-        const targetZ = Math.min(maxZ, Math.max(minZ, isOverviewZoomState(cameraZoomCurrent) ? overviewDropZ : cameraZoomCurrent.targetZ + 0.25))
+        const targetZ = Math.min(maxZ, Math.max(minZ, overview ? overviewDropZ : cameraZoomCurrent.targetZ + 0.25))
         feedDropPlane.setComponents(0, 0, 1, -targetZ)
         if (ray.ray.intersectPlane(feedDropPlane, feedDropHit)) {
           dropOptions = { ...dropOptions, x: feedDropHit.x, z: targetZ }
         }
-      } else if (!isOverviewZoomState(cameraZoomCurrent)) {
+      } else if (!overview) {
         const zoomZ = Math.min(habitat.bounds.max.z - 0.35, Math.max(habitat.bounds.min.z + 0.45, cameraZoomCurrent.targetZ + 0.35))
         dropOptions = { ...dropOptions, x: cameraZoomCurrent.targetX, z: zoomZ }
       }

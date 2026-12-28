@@ -41,6 +41,7 @@ export type GardenEelRuntimeState = {
   flowLean: number
   /** Active plankton-picking lunge intensity (0..1). */
   strikeIntensity: number
+  planktonReach?: number
 }
 
 export type GardenEelSwimmerThreat = Readonly<{
@@ -59,6 +60,8 @@ export type GardenEelStepInput = Readonly<{
   pointerWorld?: Vec3 | null
   flowIntensity?: number
   flowDirectionX?: number
+  findPlankton?: (id: string, head: Vec3, reach: number) => { id: number; position: Vec3 } | undefined
+  eatPlankton?: (id: number, head: Vec3, reach: number) => boolean
 }>
 
 /** Minimum total colony size when at least one service picks `spotted-garden-eel`. */
@@ -303,7 +306,7 @@ export function evaluateGardenEelPose(state: GardenEelRuntimeState): Readonly<{
   const maxVisibleM = totalLengthM * state.burrow.emergedHeightFraction
   const minVisibleM = Math.min(maxVisibleM * 0.2, RETRACTED_TIP_HEIGHT_M)
   const smoothEmerge = state.emergence * state.emergence * (3 - 2 * state.emergence)
-  const visibleHeightM = minVisibleM + (maxVisibleM - minVisibleM) * smoothEmerge
+  const visibleHeightM = minVisibleM + (maxVisibleM - minVisibleM) * smoothEmerge * (1 + 0.085 * (state.planktonReach ?? 0))
   const rootY = state.burrow.sandY + visibleHeightM - totalLengthM * 0.5
   const archForwardOffset = visibleHeightM * (0.24 + 0.10 * state.flowLean + 0.11 * state.strikeIntensity)
   const headX = state.burrow.x + Math.sin(state.facingYaw) * archForwardOffset
@@ -391,18 +394,32 @@ export function stepGardenEelColony(
     state.swayPhase = (state.swayPhase + dtSeconds * swayRate) % (Math.PI * 200)
     const desiredFlowLean = clamp(0.35 + 0.45 * flowIntensity, 0.2, 1.0)
     state.flowLean += (desiredFlowLean - state.flowLean) * Math.min(1, dtSeconds * 2.2)
-    const desiredYaw = state.burrow.facingYaw + targetFlowYawOffset + Math.sin(state.swayPhase * 0.42) * 0.14
-    state.facingYaw += (desiredYaw - state.facingYaw) * Math.min(1, dtSeconds * 1.8)
+    const food = state.emergence >= 0.78 && state.alarmSeconds <= 0
+      ? input.findPlankton?.(state.id, pose.headPosition, 0.39)
+      : undefined
+    if (food || state.planktonReach) {
+      state.planktonReach = (state.planktonReach ?? 0) + ((food ? 1 : 0) - (state.planktonReach ?? 0)) * Math.min(1, dtSeconds * 5)
+    }
+    let desiredYaw = state.burrow.facingYaw + targetFlowYawOffset + Math.sin(state.swayPhase * 0.42) * 0.14
+    if (food) {
+      const aim = Math.atan2(food.position.x - state.burrow.x, food.position.z - state.burrow.z)
+      const yawError = Math.atan2(Math.sin(aim - desiredYaw), Math.cos(aim - desiredYaw))
+      desiredYaw += clamp(yawError, -1.05, 1.05)
+    }
+    state.facingYaw += (desiredYaw - state.facingYaw) * Math.min(1, dtSeconds * (food ? 4 : 1.8))
 
     // 5. Brief plankton-picking strikes when calmly emerged
     if (state.emergence >= 0.78 && state.alarmSeconds <= 0) {
       if (state.strikeElapsedSeconds >= 0) {
         state.strikeElapsedSeconds += dtSeconds
+        if (food && state.strikeElapsedSeconds - dtSeconds < 0.15 && state.strikeElapsedSeconds >= 0.15) {
+          input.eatPlankton?.(food.id, evaluateGardenEelPose(state).headPosition, 0.28)
+        }
         if (state.strikeElapsedSeconds >= STRIKE_DURATION_SECONDS) {
           state.strikeElapsedSeconds = -1
           state.strikeIntensity = 0
           const jitter = 0.5 + 0.5 * Math.sin(state.swayPhase * 1.73 + seedForId(state.id))
-          state.nextStrikeSeconds = 4.2 + jitter * 4.4
+          state.nextStrikeSeconds = food ? 0.42 + jitter * 0.55 : 4.2 + jitter * 4.4
         } else {
           // Fast snap-forward attack, smooth recovery
           const t = state.strikeElapsedSeconds / STRIKE_DURATION_SECONDS
@@ -411,7 +428,7 @@ export function stepGardenEelColony(
             : Math.cos(((t - 0.35) / 0.65) * Math.PI * 0.5)
         }
       } else {
-        state.nextStrikeSeconds -= dtSeconds
+        state.nextStrikeSeconds = Math.min(state.nextStrikeSeconds, food ? 0.16 : Infinity) - dtSeconds
         if (state.nextStrikeSeconds <= 0) {
           state.strikeElapsedSeconds = 0
           state.strikeIntensity = 0.01
@@ -439,7 +456,7 @@ export function applyGardenEelProceduralOverlay(
   state: GardenEelRuntimeState,
 ): void {
   const straighten = 1 - Math.min(1, state.emergence / 0.55)
-  const strike = state.strikeIntensity
+  const strike = state.strikeIntensity + (state.planktonReach ?? 0) * 0.20
   const sway = Math.sin(state.swayPhase) * (0.045 + 0.04 * state.flowLean) * state.emergence
   const swayCross = Math.cos(state.swayPhase * 0.73) * 0.035 * state.emergence
 
