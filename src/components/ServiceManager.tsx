@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { ZodError } from 'zod'
 import { REEF_FISH, getFishById } from '../lib/fish'
 import { DEFAULT_DEMO_FISH_COUNT } from '../lib/demo-services'
-import { isPredatorSpecies, type EatenServiceRecord } from '../lib/predation-settings'
+import { isPredationPreySpecies, isPredatorSpecies, type EatenServiceRecord } from '../lib/predation-settings'
 import { DEFAULT_REEF_AUDIO_VOLUME, normalizeReefAudioVolume } from '../lib/reef-audio'
 import {
   SUGGESTED_SERVICE_CATEGORIES,
@@ -15,6 +15,7 @@ import {
 import { MAX_SERVICE_CATEGORY_LENGTH } from '../lib/validation'
 import { DEFAULT_AUTH_STATUS, type AuthStatus } from '../lib/auth'
 import { DemoStockingControls } from './DemoStockingControls'
+import { FishPickerPreview } from './FishPickerPreview'
 import { CameraIcon, CloseIcon } from './Icons'
 import { formatSnapshotResultMessage, type SnapshotExportResult } from '../lib/aquarium-snapshot'
 import assetCreditsUrl from '../rendering/proof/ASSET_NOTICES.md?url'
@@ -156,6 +157,7 @@ export function ServiceManager({
   onToggleAudio,
   onChangeAudioVolume,
 }: ServiceManagerProps) {
+  const predationNoticeId = useId()
   const audioToggleId = useId()
   const audioVolumeId = useId()
   const audioSummaryId = useId()
@@ -352,6 +354,7 @@ export function ServiceManager({
   }
   const eatenById = new Map(eatenServices.map((record) => [record.serviceId, record]))
   const hasGrouper = services.some((service) => isPredatorSpecies(service.fishId))
+  const showPredationNotice = predationEnabled && hasGrouper && isPredationPreySpecies(selectedFish.id)
   const selectedCount = speciesCounts.get(selectedFish.id) ?? 0
   const categorySuggestions = getServiceCategories([
     ...SUGGESTED_SERVICE_CATEGORIES.map((category) => ({ category })),
@@ -485,26 +488,23 @@ export function ServiceManager({
             </div>
             <fieldset className="fish-picker" disabled={formDisabled}>
               <legend>Choose a fish</legend>
-              <div className="fish-picker-selected" aria-live="polite">
-                <img
-                  src={selectedFish.thumbnail}
-                  alt=""
-                  aria-hidden="true"
-                  onError={(event) => {
-                    event.currentTarget.hidden = true
-                  }}
-                  onLoad={(event) => { event.currentTarget.hidden = false }}
-                />
-                <span><strong>{selectedFish.commonName}</strong><em>{selectedFish.scientificName}</em><small className="fish-picker-count">{selectedCount > 0 ? `${selectedCount} in tank` : 'None in tank'}</small></span>
+              <FishPickerPreview fish={selectedFish} count={selectedCount} />
+              <div aria-live="polite">
+                {showPredationNotice && (
+                  <p className="fish-picker-predation" id={predationNoticeId}>
+                    Flagtail grouper may eat {selectedFish.commonName.toLowerCase()} while predation is enabled.
+                  </p>
+                )}
               </div>
               <div className="fish-picker-options">
                 {REEF_FISH.map((fish) => {
                   const count = speciesCounts.get(fish.id) ?? 0
                   const assignedElsewhere = Boolean(fish.uniqueService && services.some(service => service.id !== editingId && service.fishId === fish.id))
                   return <label className={`fish-picker-option${draft.fishId === fish.id ? ' is-selected' : ''}${assignedElsewhere ? ' is-unavailable' : ''}`} key={fish.id}>
-                  <input type="radio" name="service-fish" value={fish.id} checked={draft.fishId === fish.id} required disabled={assignedElsewhere} onChange={() => { setDraft({ ...draft, fishId: fish.id }); setFormError('') }} />
+                  <input type="radio" name="service-fish" value={fish.id} checked={draft.fishId === fish.id} aria-describedby={showPredationNotice && draft.fishId === fish.id ? predationNoticeId : undefined} required disabled={assignedElsewhere} onChange={() => { setDraft({ ...draft, fishId: fish.id }); setFormError('') }} />
                   <img
                     src={fish.thumbnail}
+                    loading="lazy"
                     alt=""
                     aria-hidden="true"
                     onError={(event) => {
