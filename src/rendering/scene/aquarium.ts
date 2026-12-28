@@ -1,3 +1,4 @@
+import type { EquipmentKind } from '../../lib/equipment-inspection'
 import { createWallPump } from './wall-pump'
 import { createReefFlowController, evaluateReefCurrentAtPosition } from './wall-pump-flow'
 import { createWaterDisturbances } from './water-disturbances'
@@ -209,6 +210,9 @@ export interface AquariumController {
   setNetworkPump?(display?: NetworkPumpDisplay): void
   setDiskReservoir?(display?: DiskReservoirDisplay): void
   setWallHeater?(display?: WallHeaterDisplay): void
+  getEquipmentBounds?(kind: EquipmentKind): LabelRect | undefined
+  onEquipmentTap?(listener?: (kind: EquipmentKind) => void): void
+  setInspectedEquipment?(kind?: EquipmentKind): void
   update(services: ServiceConfig[], paused: boolean, configurationReady?: boolean): void
   activate(id: string): void
   serviceAt(x: number, y: number): string | undefined
@@ -478,6 +482,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // Programmable WebGPU LED photoperiod state (AQ-171). Strictly WebGPU-only so the
   // WebGL compatibility fallback remains visually and functionally untouched.
   let lightingMode: LightingMode = DEFAULT_LIGHTING_MODE
+  let equipmentPhotoperiod: PhotoperiodWeights | undefined
   let photoperiodCurrent: PhotoperiodWeights = resolvePhotoperiodWeights(DEFAULT_LIGHTING_MODE)
   let photoperiodTarget: PhotoperiodWeights = { ...photoperiodCurrent }
   let photoperiodApplied: EvaluatedWebGPUPhotoperiod | undefined
@@ -494,6 +499,12 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
       ? gpu.setPhotoperiodWeights(weights)
       : evaluateWebGPUPhotoperiod(weights)
     photoperiodApplied = applied
+    if (!equipmentPhotoperiod || photoperiodWeightsDistance(weights, equipmentPhotoperiod) > 0.0001) {
+      equipmentPhotoperiod = weights
+      heater?.setPhotoperiod(weights)
+      reservoir?.setPhotoperiod(weights)
+      pump?.setPhotoperiod(weights)
+    }
     renderer.toneMappingExposure = applied.exposure
     if (scene.background instanceof THREE.Color) {
       scene.background.setRGB(applied.backgroundLinear[0], applied.backgroundLinear[1], applied.backgroundLinear[2])
@@ -3729,30 +3740,42 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const { ndcX, ndcY } = clientPointToStage(box, clientX, clientY, isElementInRotatedStage(canvas), { width, height })
     return { x: ndcX, y: ndcY }
   }
+  let equipmentListener: ((kind: EquipmentKind) => void) | undefined
+  let inspectedEquipment: EquipmentKind | undefined
   function hardwareRay(event: MouseEvent) {
     if (!(event.target instanceof Element)
-      || event.target.closest('a, button, .fish-inspect-card, .aquarium-zoom-controls, .aquarium-controls, .demo-stocking-popover, .aquarium-toast-region')) return undefined
+      || event.target.closest('a, button, .equipment-inspection, .fish-inspect-card, .aquarium-zoom-controls, .aquarium-controls, .demo-stocking-popover, .aquarium-toast-region')) return undefined
     const ndc = zoomNdc(event.clientX, event.clientY)
     ray.setFromCamera(ndcSample.set(ndc.x, ndc.y), camera)
     return ray.ray
   }
-  function inspectHardware(showPump: boolean, showReservoir: boolean, showHeater = false) {
-    const changedPump = pump?.inspect(showPump) ?? false
-    const changedReservoir = reservoir?.inspect(showReservoir) ?? false
-    const changedHeater = heater?.inspect(showHeater) ?? false
+  function equipmentAt(event: MouseEvent): EquipmentKind | undefined {
+    const target = hardwareRay(event)
+    if (!target) return
+    if (pump?.hit(target)) return 'pump'
+    if (reservoir?.hit(target)) return 'reservoir'
+    if (heater?.hit(target)) return 'heater'
+  }
+  function inspectHardware(hovered?: EquipmentKind) {
+    const kind = inspectedEquipment ?? hovered
+    const changedPump = pump?.inspect(kind === 'pump') ?? false
+    const changedReservoir = reservoir?.inspect(kind === 'reservoir') ?? false
+    const changedHeater = heater?.inspect(kind === 'heater') ?? false
     if ((changedPump || changedReservoir || changedHeater) && paused && !document.hidden) render(0, true)
   }
   zoomHost.addEventListener('pointerleave', event => {
-    if (event.pointerType === 'mouse') inspectHardware(false, false, false)
+    if (event.pointerType === 'mouse') inspectHardware()
   }, { signal: abort.signal })
   zoomHost.addEventListener('click', event => {
-    if ((!pump?.group.visible && !reservoir?.group.visible && !heater?.group.visible) || event.defaultPrevented || zoomDragged) return
-    const targetRay = hardwareRay(event)
-    const hitPump = Boolean(targetRay && pump?.hit(targetRay))
-    const hitReservoir = Boolean(!hitPump && targetRay && reservoir?.hit(targetRay))
-    const hitHeater = Boolean(!hitPump && !hitReservoir && targetRay && heater?.hit(targetRay))
-    inspectHardware(hitPump, hitReservoir, hitHeater)
-    if (hitPump || hitReservoir || hitHeater) event.preventDefault() // A tap on tank hardware is not a feeding or zoom-reset gesture.
+    if (!loaded || disposed || failed || event.defaultPrevented || zoomDragged || event.button !== 0) return
+    if (!pump?.group.visible && !reservoir?.group.visible && !heater?.group.visible) return
+    const hit = equipmentAt(event)
+    if (hit && nearest(event.clientX, event.clientY)) return
+    inspectHardware(hit)
+    if (hit) {
+      event.preventDefault() // A tap on tank hardware is not a feeding or zoom-reset gesture.
+      equipmentListener?.(hit)
+    }
   }, { signal: abort.signal })
   function projectClientToFrontGlassWorld(clientX: number, clientY: number) {
     if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return null
@@ -3780,7 +3803,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     }
   }
   zoomHost.addEventListener('wheel', event => {
-    if (event.target instanceof Element && event.target.closest('dialog, .demo-stocking-popover')) return
+    if (event.target instanceof Element && event.target.closest('dialog, .equipment-inspection, .demo-stocking-popover')) return
     event.preventDefault()
     const ndc = zoomNdc(event.clientX, event.clientY)
     const nextDistance = cameraZoomDesired.distance * Math.exp(event.deltaY * 0.0012)
@@ -3806,7 +3829,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   }, { passive: false, signal: abort.signal })
   zoomHost.addEventListener('pointerdown', event => {
     pointerPresence.setTarget(null)
-    if (event.target instanceof Element && event.target.closest('a, button, dialog, .fish-inspect-card, .aquarium-zoom-controls, .aquarium-controls, .demo-stocking-popover, .aquarium-toast-region')) return
+    if (event.target instanceof Element && event.target.closest('a, button, dialog, .equipment-inspection, .fish-inspect-card, .aquarium-zoom-controls, .aquarium-controls, .demo-stocking-popover, .aquarium-toast-region')) return
     if (zoomPointers.size === 0) { zoomDragged = false; zoomDragDistancePx = 0 }
     zoomPointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
     if (zoomPointers.size === 2) {
@@ -3819,11 +3842,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const previous = zoomPointers.get(event.pointerId)
     if (!previous) {
       if ((pump?.group.visible || reservoir?.group.visible || heater?.group.visible) && event.pointerType === 'mouse') {
-        const targetRay = hardwareRay(event)
-        const hitPump = Boolean(targetRay && pump?.hit(targetRay))
-        const hitReservoir = Boolean(!hitPump && targetRay && reservoir?.hit(targetRay))
-        const hitHeater = Boolean(!hitPump && !hitReservoir && targetRay && heater?.hit(targetRay))
-        inspectHardware(hitPump, hitReservoir, hitHeater)
+        inspectHardware(equipmentAt(event))
       }
       return
     }
@@ -4491,6 +4510,19 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     getCameraZoom() { return { ...cameraZoomCurrent } },
     serviceAt: nearest,
     canActivate(id, x, y) { if (predation.isEaten(id)) return false; const item = fish.find(item => item.service.id === id); return Boolean(item && (x === undefined || y === undefined ? updateVisibility(item) : nearest(x, y) === id)) },
+    getEquipmentBounds(kind) {
+      if (!gpu || !loaded || disposed || failed) return
+      const target = kind === 'heater' ? heater : kind === 'reservoir' ? reservoir : pump
+      return target?.labelObstacle(camera, width, height)
+    },
+    onEquipmentTap(listener) {
+      equipmentListener = gpu ? listener : undefined
+    },
+    setInspectedEquipment(kind) {
+      if (!gpu || disposed || failed) return
+      inspectedEquipment = kind
+      inspectHardware()
+    },
     setNetworkPump(display) {
       if (!gpu || disposed || failed) return
       reefFlow?.setDisplay(display)
@@ -4500,6 +4532,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           createPlumeMesh: (source, style, kind) => gpu.plumeParticles?.(source, style, kind),
         })
         pump.setLayout(glassEnclosureLayout(narrow, optics.surfaceY, glassLayoutHalfWidth), camera.aspect, height)
+        pump.setPhotoperiod(photoperiodCurrent)
         scene.add(pump.group)
       }
       pump.setReducedMotion(Boolean(reducedMotionQuery?.matches))
@@ -4563,6 +4596,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (!reservoir) {
         reservoir = createWallReservoir()
         reservoir.setLayout(glassEnclosureLayout(narrow, optics.surfaceY, glassLayoutHalfWidth), camera.aspect, height)
+        reservoir.setPhotoperiod(photoperiodCurrent)
         scene.add(reservoir.group)
       }
       reservoir.setDisplay(display)
@@ -4574,6 +4608,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (!heater) {
         heater = createWallHeater()
         heater.setLayout(glassEnclosureLayout(narrow, optics.surfaceY, glassLayoutHalfWidth), camera.aspect, height)
+        heater.setPhotoperiod(photoperiodCurrent)
         scene.add(heater.group)
       }
       const placementChanged = heater.setDisplay(display)

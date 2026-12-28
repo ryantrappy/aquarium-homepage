@@ -4,6 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { formatTrafficRate, type NetworkPumpDisplay } from '../../lib/network-pump'
 import type { glassEnclosureLayout } from './glass-enclosure'
 import { DEFAULT_CAMERA_DISTANCE_M, OVERVIEW_CAMERA_FOV_DEGREES } from './camera-zoom'
+import type { PhotoperiodWeights } from '../../lib/lighting-settings'
+import { hardwareLighting } from './hardware-lighting'
 import { createParticleSprite } from './underwater-optics'
 import {
   REEF_FLOW_LIMITS,
@@ -376,11 +378,15 @@ export function createWallPump(options?: WallPumpOptions) {
   let display: NetworkPumpDisplay | undefined
   let inspecting = false
   let reducedMotion = false
+  let oledGain = 1
+  function applyBacklight() {
+    screen.material.color.setScalar((inspecting ? 2 : 1) * oledGain)
+  }
   function inspect(show: boolean) {
     // Inspection only raises the backlight. The display never leaves the casing.
     if (inspecting === show) return false
     inspecting = show
-    screen.material.color.setScalar(inspecting ? 2 : 1)
+    applyBacklight()
     return true
   }
   function advance(dt: number, flowOverride?: ReefFlowSnapshot) {
@@ -403,6 +409,10 @@ export function createWallPump(options?: WallPumpOptions) {
       return group.visible && ray.intersectsBox(bounds)
     },
     inspect,
+    setPhotoperiod(weights: PhotoperiodWeights) {
+      oledGain = hardwareLighting(weights).oledGain
+      applyBacklight()
+    },
     setReducedMotion(reduced: boolean) {
       const next = Boolean(reduced)
       if (reducedMotion === next) return

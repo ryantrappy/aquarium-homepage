@@ -4,10 +4,12 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AquariumScene } from './AquariumScene'
 import type { DiskReservoirState } from './DiskReservoir'
+import type { EquipmentKind } from '../lib/equipment-inspection'
 import type { SceneStatus } from '../rendering/scene/aquarium'
 
-const { init, start, stop, release, setDiskReservoir, setWallHeater } = vi.hoisted(() => ({
-  init: vi.fn(), start: vi.fn(), stop: vi.fn(), release: vi.fn(), setDiskReservoir: vi.fn(), setWallHeater: vi.fn(),
+const { init, start, stop, release, setDiskReservoir, setWallHeater, setInspectedEquipment, onEquipmentTap, getEquipmentBounds } = vi.hoisted(() => ({
+  init: vi.fn(), start: vi.fn(), stop: vi.fn(), release: vi.fn(), setDiskReservoir: vi.fn(), setWallHeater: vi.fn(), setInspectedEquipment: vi.fn(),
+  onEquipmentTap: vi.fn<(listener?: (kind: EquipmentKind) => void) => void>(), getEquipmentBounds: vi.fn(),
 }))
 vi.mock('../rendering/scene/webgpu', () => ({ createReefWebGPU: init }))
 vi.mock('../rendering/scene/aquarium', () => ({ createAquarium: start }))
@@ -25,7 +27,7 @@ beforeEach(() => {
   init.mockResolvedValue(device)
   start.mockImplementation((_canvas, _overlay, _services, _paused, status: (s: SceneStatus) => void) => {
     status('ready')
-    return { update: vi.fn(), dispose: stop, setDiskReservoir, setWallHeater }
+    return { update: vi.fn(), dispose: stop, setDiskReservoir, setWallHeater, onEquipmentTap, getEquipmentBounds, setInspectedEquipment }
   })
   host = document.createElement('div')
   document.body.append(host)
@@ -228,4 +230,67 @@ it('renders the 3D heater in WebGPU with sr-only status and restores the 2D ther
   expect(fallback2d?.dataset.placement).toBe('front')
   expect(fallback2d?.querySelector('.thermometer-lcd-svg')).not.toBeNull()
   expect(fallback2d?.querySelector('.thermometer-metal-block')).not.toBeNull()
+})
+
+it('inspects configured equipment during Pause and restores keyboard focus on Escape', async () => {
+  getEquipmentBounds.mockImplementation(kind => kind === 'heater' && ({ x: 25, y: 40, width: 30, height: 96 }))
+  const onOpenEquipmentSettings = vi.fn()
+  await act(async () => root.render(
+    <AquariumScene services={services} paused thermometerPlacement="front" onOpenEquipmentSettings={onOpenEquipmentSettings} />,
+  ))
+  const trigger = host.querySelector<HTMLButtonElement>('button[aria-label="Inspect heater thermometer"]')!
+  expect(trigger).not.toBeNull()
+  const tap = onEquipmentTap.mock.lastCall![0]!
+  await act(async () => tap('heater'))
+  const dialog = host.querySelector<HTMLElement>('.equipment-inspection')!
+  expect(dialog.textContent).toContain('coretemp.0:package-id-0')
+  expect(dialog.textContent).toContain('Unavailable')
+  expect(dialog.querySelectorAll('dd')).toHaveLength(2)
+  expect(dialog.querySelector('h3')).toBe(document.activeElement)
+  expect(setInspectedEquipment).toHaveBeenLastCalledWith('heater')
+
+  await act(async () => dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
+  expect(host.querySelector('.equipment-inspection')).toBeNull()
+  expect(document.activeElement).toBe(trigger)
+  await act(async () => trigger.click())
+  const settings = host.querySelector<HTMLButtonElement>('.equipment-inspection button.quiet-button')!
+  await act(async () => settings.click())
+  expect(onOpenEquipmentSettings).toHaveBeenCalledExactlyOnceWith('heater', trigger)
+  expect(host.querySelector('.equipment-inspection')).toBeNull()
+})
+
+it('anchors a lower reservoir popover above the projected gauge', async () => {
+  getEquipmentBounds.mockImplementation(kind => kind === 'reservoir' && ({ x: 20, y: 248, width: 78, height: 94 }))
+  const diskReservoir: DiskReservoirState = {
+    enabled: true, scope: 'media', sources: [{ id: 'media', label: 'Media disk' }], reading: undefined, select: vi.fn(),
+  }
+  await act(async () => root.render(
+    <AquariumScene services={services} paused diskReservoir={diskReservoir} onOpenEquipmentSettings={vi.fn()} />,
+  ))
+  await act(async () => onEquipmentTap.mock.lastCall![0]!('reservoir'))
+  const panel = host.querySelector<HTMLElement>('.equipment-inspection')!
+  expect(panel.getAttribute('data-above')).toBe('true')
+  expect(panel.style.getPropertyValue('--equipment-top')).toBe('248px')
+})
+
+it('removes the inspector under Zen, private access loss or the WebGL renderer', async () => {
+  getEquipmentBounds.mockReturnValue({ x: 30, y: 40, width: 30, height: 96 })
+  const privateProps = { services, paused: true, thermometerPlacement: 'front', onOpenEquipmentSettings: vi.fn() } as const
+  await act(async () => root.render(<AquariumScene {...privateProps} />))
+  await act(async () => onEquipmentTap.mock.lastCall![0]!('heater'))
+  expect(host.querySelector('.equipment-inspection')).not.toBeNull()
+  await act(async () => root.render(<AquariumScene {...privateProps} zenMode />))
+  expect(host.querySelector('.equipment-focus-controls')).toBeNull()
+
+  await act(async () => root.render(<AquariumScene {...privateProps} />))
+  await act(async () => onEquipmentTap.mock.lastCall![0]!('heater'))
+  await act(async () => root.render(<AquariumScene services={services} paused thermometerPlacement="hidden" />))
+  expect(host.querySelector('.equipment-inspection')).toBeNull()
+  expect(host.querySelector('.equipment-focus-controls')).toBeNull()
+
+  const lost = init.mock.calls[0][1]
+  await act(async () => lost())
+  await act(async () => root.render(<AquariumScene {...privateProps} />))
+  expect(canvas().dataset.renderer).toBe('webgl')
+  expect(host.querySelector('.equipment-focus-controls')).toBeNull()
 })

@@ -41,6 +41,7 @@ import {
 
 type ServiceManagerProps = {
   equipmentSettings?: ReactNode
+  equipmentSettingsId?: string
   services: ServiceConfig[]
   onClose: () => void
   onAdd: (draft: ServiceDraft) => Promise<void>
@@ -111,6 +112,7 @@ function readableError(error: unknown) {
 
 export function ServiceManager({
   equipmentSettings,
+  equipmentSettingsId,
   services,
   onClose,
   onAdd,
@@ -183,8 +185,14 @@ export function ServiceManager({
   useEffect(() => {
     const dialog = dialogRef.current
     if (dialog && !dialog.open) dialog.showModal()
-    // Focusing the form here scrolls past the service list and opens the phone keyboard.
-    closeButtonRef.current?.focus({ preventScroll: true })
+    const equipment = equipmentSettingsId ? dialog?.querySelector<HTMLSelectElement>(`#${CSS.escape(equipmentSettingsId)}`) : undefined
+    if (equipment) {
+      equipment.scrollIntoView({ block: 'center' })
+      equipment.focus({ preventScroll: true })
+    } else {
+      // Focusing the form here scrolls past the service list and opens the phone keyboard.
+      closeButtonRef.current?.focus({ preventScroll: true })
+    }
     return () => { if (dialog?.open) dialog.close() }
   }, [])
 

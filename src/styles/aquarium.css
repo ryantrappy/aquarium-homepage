@@ -2087,3 +2087,53 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .aquarium-thermometer--front { top: max(62px, calc(var(--stage-safe-top) + 52px)); left: max(12px, var(--stage-safe-left)); width: 150px; }
   .aquarium-three.is-fallback .aquarium-fish-link { width: 38% !important; height: 90px !important; }
 }
+
+.equipment-focus-controls {
+  position: absolute;
+  z-index: 12;
+  left: 50%;
+  top: max(12px, var(--stage-safe-top, 0px));
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  transform: translateX(-50%);
+  opacity: 0;
+  pointer-events: none;
+}
+.equipment-focus-controls:focus-within { opacity: 1; background: #0b282e; border-radius: 8px; }
+.equipment-focus-controls .quiet-button { color: #e9f7ed; white-space: nowrap; }
+.equipment-inspection {
+  --panel-width: min(280px, calc(100% - 24px));
+  position: absolute;
+  z-index: 13;
+  box-sizing: border-box;
+  width: var(--panel-width);
+  max-height: min(60%, 350px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  inset-inline-start: clamp(12px, calc(var(--equipment-x) - var(--panel-width) / 2), calc(100% - var(--panel-width) - 12px));
+  inset-block-start: clamp(12px, calc(var(--equipment-y) + 20px), 34%);
+  padding: 11px 13px;
+  border: 1px solid #467568;
+  border-radius: 10px;
+  color: #e7f5ee;
+  background: #0d2b31;
+  box-shadow: 0 8px 32px #061617b3;
+}
+.equipment-inspection[data-above] {
+  inset-block-start: auto;
+  inset-block-end: calc(100% - var(--equipment-top) + 10px);
+  max-height: min(60%, 350px, calc(var(--equipment-top) - 22px));
+}
+.equipment-inspection header { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
+.equipment-inspection h3 { margin: 0; font-size: 14px; }
+.equipment-inspection h3:focus { outline: 0; }
+.equipment-inspection small { color: var(--seafoam); font-size: 11px; }
+.equipment-inspection .icon-button { width: 36px; height: 36px; flex: 0 0 auto; }
+.equipment-inspection dl { margin: 7px 0; display: grid; gap: 4px; }
+.equipment-inspection dl div { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 7px; }
+.equipment-inspection dt, .equipment-inspection p { color: #acd0c6; font-size: 11px; }
+.equipment-inspection dd { margin: 0; color: #f1fbf6; font-size: 11px; overflow-wrap: anywhere; }
+.equipment-inspection p { margin: 4px 0; }
+.equipment-inspection .quiet-button { min-height: 36px; margin-top: 5px; font-size: 11px; }
