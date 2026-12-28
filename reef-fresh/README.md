@@ -22,7 +22,7 @@ Brand-new 3D reef structure (live rock + 19 coral/clam colonies; no fish, no tan
 - `renders/corals_catalog_sheet.png` (`1800×1200`) & `renders/corals_motion_weights.png` (`1600×960`) — Verification sheets rendered by re-importing all standalone `.glb` files into clean scenes (full PBR catalog + false-color `TEXCOORD_1.x` sway-weight audit).
 - `renders/reef_hero_match.png` (`1738×626`), `renders/reef_comparison.png` (`1738×1258`), `renders/reef_overlay.png` (`1738×626`), and `renders/reef_crop_compare.png` (`1126×1058`).
 - `renders/reef_angle_left34.png`, `renders/reef_angle_right34.png`, `renders/reef_closeup_left.png`, `renders/reef_closeup_right.png` (`1280×720`).
-- `renders/reef_comparison_1.png` through `renders/reef_comparison_10.png` — Chronological progression across the last 10 comparison renders.
+- [Archived comparison sequence](https://github.com/ryantrappy/aquarium-homepage/tree/0908f95d2a87a08156a59c98831a060cf74ce5d2/reef-fresh/renders) — Ten earlier numbered renders remain available in Git history. Use `renders/reef_comparison.png` for the current comparison.
 
 ## Reproduce
 ```bash
