@@ -39,6 +39,8 @@ export const FISH_RENDER_LENGTH_INCHES: Readonly<Record<string, number>> = Objec
   'emerald-mithrax-crab': 2,
   'scarlet-skunk-cleaner-shrimp': 3.25,
   'candy-stripe-pistol-shrimp': 2.5,
+  'blood-red-fire-shrimp': 2.75,
+  'blue-tuxedo-urchin': 2.25,
 })
 
 /** Project-selected total biological reference, separate from the partial rendered forebody. */
@@ -86,6 +88,8 @@ export const MODEL_SWIM_AXIS_LENGTH: Readonly<Record<string, number>> = Object.f
   'emerald-mithrax-crab': 0.04461663, // src/rendering/assets/invertebrates/invertebrate-emerald-mithrax-crab.glb
   'scarlet-skunk-cleaner-shrimp': 0.0852842, // src/rendering/assets/invertebrates/invertebrate-scarlet-skunk-cleaner-shrimp.glb
   'candy-stripe-pistol-shrimp': 0.08733066, // src/rendering/assets/invertebrates/invertebrate-candy-stripe-pistol-shrimp.glb
+  'blood-red-fire-shrimp': 0.08890205, // src/rendering/assets/invertebrates/invertebrate-blood-red-fire-shrimp.glb
+  'blue-tuxedo-urchin': 0.06013517, // src/rendering/assets/invertebrates/invertebrate-blue-tuxedo-urchin.glb
 })
 
 /** Fallback artwork plane width in world units before species scaling. */
@@ -120,6 +124,8 @@ export const SPRITE_ARTWORK_LENGTH_FRACTION: Readonly<Record<string, number>> = 
   'emerald-mithrax-crab': .536667,
   'scarlet-skunk-cleaner-shrimp': .458333,
   'candy-stripe-pistol-shrimp': .51,
+  'blood-red-fire-shrimp': .445,
+  'blue-tuxedo-urchin': .373333,
 })
 
 const FALLBACK_LENGTH_INCHES = 3

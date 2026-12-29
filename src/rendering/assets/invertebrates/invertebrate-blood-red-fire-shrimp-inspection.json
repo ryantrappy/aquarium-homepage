@@ -1,0 +1,91 @@
+{
+  "extras": {
+    "reefInvertebrate": {
+      "schema": "reef-invertebrate-v1",
+      "id": "invertebrate-blood-red-fire-shrimp",
+      "speciesId": "blood-red-fire-shrimp",
+      "kind": "invertebrate",
+      "units": "meter",
+      "upAxis": "+Y",
+      "forwardAxis": "+Z",
+      "origin": "substrate-grounded",
+      "dimensionsM": [
+        0.0616329163312912,
+        0.03727245703339577,
+        0.088902048766613
+      ],
+      "jointCount": 13,
+      "jointNames": [
+        "root",
+        "abdomen_1",
+        "abdomen_2",
+        "tail_fan",
+        "pleopods",
+        "antenna_L",
+        "antenna_L_tip",
+        "antenna_R",
+        "antenna_R_tip",
+        "claw_L",
+        "claw_R",
+        "legs_L",
+        "legs_R"
+      ],
+      "animationClips": [
+        "fire_shrimp_rock"
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "e3ad54fe27ed73782d64279f1123b358f901eef5e1e38675b3a7c6905cc23da5",
+        "recipe": "Blender --background --python src/rendering/modeling/build_invertebrate_blood_red_fire_shrimp.py; node scripts/sync-blender-override.mjs --invertebrate invertebrate-blood-red-fire-shrimp --learn-guide",
+        "attribution": "Original rigged and animated 3D reef invertebrate (blood-red-fire-shrimp) with procedural 512x512 BaseColor/Normal/ORM PBR textures; zero external donor assets."
+      }
+    }
+  },
+  "boundsM": {
+    "min": [
+      -0.0308164581656456,
+      0,
+      -0.034809064120054245
+    ],
+    "max": [
+      0.0308164581656456,
+      0.03727245703339577,
+      0.05409298464655876
+    ]
+  },
+  "triangles": 3904,
+  "bytes": 506056,
+  "primitives": [
+    {
+      "id": "invertebrate_blood_red_fire_shrimp_0",
+      "role": "invertebrate",
+      "vertexCount": 2269,
+      "triangles": 3904,
+      "aoSource": "texture"
+    }
+  ],
+  "textures": [
+    {
+      "name": "invertebrate-blood-red-fire-shrimp-normal",
+      "mimeType": "image/png",
+      "widthPx": 512,
+      "heightPx": 512,
+      "bytes": 155506
+    },
+    {
+      "name": "invertebrate-blood-red-fire-shrimp-orm",
+      "mimeType": "image/png",
+      "widthPx": 512,
+      "heightPx": 512,
+      "bytes": 69434
+    },
+    {
+      "name": "invertebrate-blood-red-fire-shrimp-albedo",
+      "mimeType": "image/png",
+      "widthPx": 512,
+      "heightPx": 512,
+      "bytes": 112736
+    }
+  ]
+}

@@ -32,6 +32,8 @@ export const SPECIES_BEHAVIOR_IDS = [
   'emerald-mithrax-crab',
   'scarlet-skunk-cleaner-shrimp',
   'candy-stripe-pistol-shrimp',
+  'blood-red-fire-shrimp',
+  'blue-tuxedo-urchin',
 ] as const
 
 export type SpeciesBehaviorId = typeof SPECIES_BEHAVIOR_IDS[number]
@@ -647,6 +649,41 @@ const profiles = {
     ]),
     individuality: { phaseOffsetRadians: [0, Math.PI * 2], homeOffsetTankWidths: [0.02, 0.07] },
     evidence: { kind: 'documented-behavior', summary: 'Symbiotic alpheid snapping shrimp maintaining rock-base sand burrows and keeping antennal contact with sentinel prawn-gobies; numeric ranges are scene tuning.', sourceRefs: ['https://www.sealifebase.se/summary/Alpheus-randalli'] },
+  },
+  'blood-red-fire-shrimp': {
+    speciesId: 'blood-red-fire-shrimp', habitatMode: 'substrate-foraging', preferredZone: 'lower-reef', depthRange: [0.82, 0.96],
+    anchors: ['rockCrevice', 'foragingPatch', 'cleaningStation'],
+    locomotion: { gait: 'near-rock-darts', speedTankWidthsPerSecond: [0.015, 0.030], turnDegreesPerSecond: [34, 62] },
+    states: {
+      idle: { cue: 'Hold station beneath a live-rock arch while swaying snow-white antennae and crimson-tipped legs.', durationSeconds: [2.8, 6.8], anchor: 'rockCrevice', speedMultiplier: 0.08 },
+      swim: { cue: 'Step gracefully across shaded sand skirts between lower reef ledges.', durationSeconds: [2.2, 5.2], speedMultiplier: 1 },
+      forage: { cue: 'Probe crevice edges and pick detritus delicately with white-socked chelipeds.', durationSeconds: [2.4, 5.6], anchor: 'foragingPatch', speedMultiplier: 0.36 },
+      display: { cue: 'Rock rhythmically from a shaded cleaner overhang while sweeping bright white antennae.', durationSeconds: [2.6, 6.2], speedMultiplier: 0.10 },
+    },
+    transitions: transitionsFor([
+      { from: 'swim', to: 'forage', trigger: 'foraging-opportunity', selectionWeight: 0.48 },
+      { from: 'forage', to: 'swim', trigger: 'foraging-window-complete', selectionWeight: 0.85 },
+      { from: 'swim', to: 'display', trigger: 'display-opportunity', selectionWeight: 0.38 },
+      { from: 'display', to: 'swim', trigger: 'display-window-complete', selectionWeight: 0.9 },
+    ]),
+    individuality: { phaseOffsetRadians: [0, Math.PI * 2], homeOffsetTankWidths: [0.03, 0.11] },
+    evidence: { kind: 'documented-behavior', summary: 'Shy Indo-Pacific cleaner shrimp sheltering beneath coral caves and arches while advertising with conspicuous white antennae; numeric ranges are scene tuning.', sourceRefs: ['https://www.sealifebase.se/summary/Lysmata-debelius'] },
+  },
+  'blue-tuxedo-urchin': {
+    speciesId: 'blue-tuxedo-urchin', habitatMode: 'substrate-foraging', preferredZone: 'substrate', depthRange: [0.86, 0.99],
+    anchors: ['grazingSurface', 'rockPerch', 'reefSlopeRubble'],
+    locomotion: { gait: 'substrate-stop-start', speedTankWidthsPerSecond: [0.005, 0.011], turnDegreesPerSecond: [12, 26] },
+    states: {
+      idle: { cue: 'Grip coralline rubble steadily with translucent tube feet while subtly rippling short burgundy spines.', durationSeconds: [3.2, 7.6], anchor: 'rockPerch', speedMultiplier: 0.05 },
+      swim: { cue: 'Creep smoothly across lower reef rubble and sand aprons carrying shell camouflage bits.', durationSeconds: [4.2, 9.5], speedMultiplier: 1 },
+      forage: { cue: 'Graze film and coralline algae methodically along live-rock skirts with Aristotle’s lantern.', durationSeconds: [4.0, 9.2], anchor: 'grazingSurface', speedMultiplier: 0.42 },
+    },
+    transitions: transitionsFor([
+      { from: 'swim', to: 'forage', trigger: 'foraging-opportunity', selectionWeight: 0.72 },
+      { from: 'forage', to: 'swim', trigger: 'foraging-window-complete', selectionWeight: 0.9 },
+    ]),
+    individuality: { phaseOffsetRadians: [0, Math.PI * 2], homeOffsetTankWidths: [0.02, 0.08] },
+    evidence: { kind: 'documented-behavior', summary: 'Reef-safe herbivorous sea urchin grazing coralline and turf algae while decorating its test with shell and rubble camouflage; numeric ranges are scene tuning.', sourceRefs: ['https://www.sealifebase.se/summary/Mespilia-globulus'] },
   },
   'longnose-hawkfish': {
     speciesId: 'longnose-hawkfish', habitatMode: 'sheltered-reef', preferredZone: 'reef-edge', depthRange: [0.22, 0.72],

@@ -716,8 +716,34 @@
       "alpha_visible_width_fraction": 0.51,
       "license": "original",
       "source": "Project-original Blender 5.2.3 LTS Cycles transparent render (build_invertebrate_candy_stripe_pistol_shrimp.py); encoded with cwebp -q 88."
+    },
+    {
+      "species_id": "blood-red-fire-shrimp",
+      "path": "public/fish/blood-red-fire-shrimp.webp",
+      "sha256": "c231f0d45c7548d39f6d6b2bf301656b3d91f817ea7deac651611b1994fa6a92",
+      "bytes": 8622,
+      "dimensions_px": [
+        600,
+        400
+      ],
+      "alpha_visible_width_fraction": 0.445,
+      "license": "original",
+      "source": "Project-original Blender 5.2.3 LTS Cycles transparent render (build_invertebrate_blood_red_fire_shrimp.py); encoded with cwebp -q 88."
+    },
+    {
+      "species_id": "blue-tuxedo-urchin",
+      "path": "public/fish/blue-tuxedo-urchin.webp",
+      "sha256": "2effe2dae3e6c49a92b7f7dcb479c74287b7f68e14b15f535073d0df168f76ec",
+      "bytes": 16840,
+      "dimensions_px": [
+        600,
+        400
+      ],
+      "alpha_visible_width_fraction": 0.373333,
+      "license": "original",
+      "source": "Project-original Blender 5.2.3 LTS Cycles transparent render (build_invertebrate_blue_tuxedo_urchin.py); encoded with cwebp -q 88."
     }
   ],
   "archived_original_png_total_bytes": 19571629,
-  "active_fish_thumbnail_total_bytes": 551138
+  "active_fish_thumbnail_total_bytes": 576600
 }

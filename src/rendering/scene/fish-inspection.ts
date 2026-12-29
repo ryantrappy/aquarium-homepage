@@ -68,6 +68,7 @@ const GRAZING_SPECIES = new Set([
   'flame-angelfish',
   'banded-trochus-snail',
   'emerald-mithrax-crab',
+  'blue-tuxedo-urchin',
 ])
 
 const PERCHING_IDLE_SPECIES = new Set([
@@ -77,6 +78,7 @@ const PERCHING_IDLE_SPECIES = new Set([
   'emerald-mithrax-crab',
   'scarlet-skunk-cleaner-shrimp',
   'candy-stripe-pistol-shrimp',
+  'blood-red-fire-shrimp',
 ])
 
 const SHELTERING_IDLE_SPECIES = new Set([

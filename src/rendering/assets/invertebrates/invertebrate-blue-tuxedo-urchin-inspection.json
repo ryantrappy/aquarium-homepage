@@ -1,0 +1,85 @@
+{
+  "extras": {
+    "reefInvertebrate": {
+      "schema": "reef-invertebrate-v1",
+      "id": "invertebrate-blue-tuxedo-urchin",
+      "speciesId": "blue-tuxedo-urchin",
+      "kind": "invertebrate",
+      "units": "meter",
+      "upAxis": "+Y",
+      "forwardAxis": "+Z",
+      "origin": "substrate-grounded",
+      "dimensionsM": [
+        0.05875278078019619,
+        0.0411447212100029,
+        0.060135168954730034
+      ],
+      "jointCount": 7,
+      "jointNames": [
+        "root",
+        "test_crown",
+        "sector_0",
+        "sector_1",
+        "sector_2",
+        "sector_3",
+        "sector_4"
+      ],
+      "animationClips": [
+        "tuxedo_urchin_graze"
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "4924225dd3987462aa27befba45bbb62bce1b4626cbc1fac60029a961419eaef",
+        "recipe": "Blender --background --python src/rendering/modeling/build_invertebrate_blue_tuxedo_urchin.py; node scripts/sync-blender-override.mjs --invertebrate invertebrate-blue-tuxedo-urchin --learn-guide",
+        "attribution": "Original rigged and animated 3D reef invertebrate (blue-tuxedo-urchin) with procedural 512x512 BaseColor/Normal/ORM PBR textures; zero external donor assets."
+      }
+    }
+  },
+  "boundsM": {
+    "min": [
+      -0.030195489525794983,
+      0,
+      -0.03023144043982029
+    ],
+    "max": [
+      0.028557291254401207,
+      0.0411447212100029,
+      0.029903728514909744
+    ]
+  },
+  "triangles": 13510,
+  "bytes": 1200720,
+  "primitives": [
+    {
+      "id": "invertebrate_blue_tuxedo_urchin_0",
+      "role": "invertebrate",
+      "vertexCount": 8908,
+      "triangles": 13510,
+      "aoSource": "texture"
+    }
+  ],
+  "textures": [
+    {
+      "name": "invertebrate-blue-tuxedo-urchin-normal",
+      "mimeType": "image/png",
+      "widthPx": 512,
+      "heightPx": 512,
+      "bytes": 336459
+    },
+    {
+      "name": "invertebrate-blue-tuxedo-urchin-orm",
+      "mimeType": "image/png",
+      "widthPx": 512,
+      "heightPx": 512,
+      "bytes": 152025
+    },
+    {
+      "name": "invertebrate-blue-tuxedo-urchin-albedo",
+      "mimeType": "image/png",
+      "widthPx": 512,
+      "heightPx": 512,
+      "bytes": 151621
+    }
+  ]
+}

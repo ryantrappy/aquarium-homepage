@@ -35,6 +35,8 @@ const runtimeModels: Record<string, string> = {
   'emerald-mithrax-crab': 'src/rendering/assets/invertebrates/invertebrate-emerald-mithrax-crab.glb',
   'scarlet-skunk-cleaner-shrimp': 'src/rendering/assets/invertebrates/invertebrate-scarlet-skunk-cleaner-shrimp.glb',
   'candy-stripe-pistol-shrimp': 'src/rendering/assets/invertebrates/invertebrate-candy-stripe-pistol-shrimp.glb',
+  'blood-red-fire-shrimp': 'src/rendering/assets/invertebrates/invertebrate-blood-red-fire-shrimp.glb',
+  'blue-tuxedo-urchin': 'src/rendering/assets/invertebrates/invertebrate-blue-tuxedo-urchin.glb',
 }
 
 type GltfJson = {
