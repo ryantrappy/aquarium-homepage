@@ -48,6 +48,7 @@ FishBase maxima rechecked 2026-11-05 (AQ-60). Summary-page content was directly 
 | `scarlet-reef-hermit-crab` | Unverified project staging target | [SeaLifeBase summary](https://www.sealifebase.se/summary/Paguristes-cadenati) | 2 | ~0.7× |
 | `emerald-mithrax-crab` | Unverified project staging target | [SeaLifeBase summary](https://www.sealifebase.se/summary/Mithraculus-sculptus) | 2 | ~0.7× |
 | `scarlet-skunk-cleaner-shrimp` | Unverified project staging target | [SeaLifeBase summary](https://www.sealifebase.se/summary/Lysmata-amboinensis) | 3.25 | ~1.1× |
+| `candy-stripe-pistol-shrimp` | Unverified project staging target | [SeaLifeBase summary](https://www.sealifebase.se/summary/Alpheus-randalli) | 2.5 | ~0.83× |
 
 TL = total length; SL = standard length (FishBase reports the yellow watchman goby maximum as SL, so its total length is somewhat longer). Lyretail rendering uses the project-selected 2.5 in target (6.35 cm), below the FishBase female maximum; this is a render choice, not a claim of typical adult size. The other numbers in the unverified typical-estimate column are retained as draft estimates pending row-specific husbandry sources. The sailfin row was added 2026-11-09 (Ryan's sailfin decision): its FishBase maximum (40.0 cm TL) and common length (32.0 cm TL) were verified that day, and its 12 in render target follows the established pattern of sitting below the maximum (yellow tang 6.5 vs 7.9, blue tang 9 vs 12.2) while staying inside the typical adult range — the largest fish in the tank, about 1.85× the yellow tang.
 

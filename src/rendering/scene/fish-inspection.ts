@@ -75,6 +75,7 @@ const PERCHING_IDLE_SPECIES = new Set([
   'tailspot-blenny',
   'emerald-mithrax-crab',
   'scarlet-skunk-cleaner-shrimp',
+  'candy-stripe-pistol-shrimp',
 ])
 
 const SHELTERING_IDLE_SPECIES = new Set([

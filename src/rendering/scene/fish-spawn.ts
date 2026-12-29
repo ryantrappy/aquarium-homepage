@@ -105,6 +105,7 @@ export const TIERED_VERTICAL_DEPTH_ZONES: Readonly<Record<VerticalDepthZoneTier,
       'scarlet-reef-hermit-crab',
       'emerald-mithrax-crab',
       'scarlet-skunk-cleaner-shrimp',
+      'candy-stripe-pistol-shrimp',
     ]),
   }),
 })
