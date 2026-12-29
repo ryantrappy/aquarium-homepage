@@ -94,7 +94,7 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[], compa
     }
   }
 
-  const faces: Crown[] = []
+  const faces: Array<Crown & { normal: THREE.Vector3 }> = []
   for (const { disc, head, normal, radius, bud, colors } of crowns) {
     const start = skin.vertexCount
     const sides = bud ? (compact ? 7 : 11) : (compact ? 10 : 16)
@@ -188,9 +188,36 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[], compa
       lash(.807, .104)
       lash(1, 0)
     }
-    faces.push({ start, end: skin.vertexCount, center: head, radius: r })
+    faces.push({ start, end: skin.vertexCount, center: head, radius: r, normal: normal.clone() })
   }
   const surface = skin.geometry()
   shadeCrowns(surface, faces, .10, .32)
+  // Precompute per-vertex nocturnal cupping offsets (`polypClose`) so WebGPU Actinic Night
+  // partially closes zoanthid skirts smoothly around each polyp's true oral center without
+  // detaching stalks or distorting adjacent polyps (AQ-198).
+  const posAttr = surface.getAttribute('position')
+  const uv1Attr = surface.getAttribute('uv1')
+  const closeOffsets = new Float32Array(posAttr.count * 3)
+  const rel = new THREE.Vector3()
+  const radVec = new THREE.Vector3()
+  for (const { start, end, center: polypCenter, radius: polypRadius, normal: polypNormal } of faces) {
+    const safeR = Math.max(polypRadius, 0.005)
+    for (let i = start; i < end; i++) {
+      const w = uv1Attr.getX(i)
+      if (w <= 0.28) continue
+      rel.fromBufferAttribute(posAttr, i).sub(polypCenter)
+      const axial = rel.dot(polypNormal)
+      radVec.copy(rel).addScaledVector(polypNormal, -axial)
+      const radLen = radVec.length()
+      const rimFactor = THREE.MathUtils.smoothstep(w, 0.28, 0.34) * THREE.MathUtils.smoothstep(radLen, safeR * 0.45, safeR * 1.05)
+      const lashFactor = THREE.MathUtils.smoothstep(w, 0.33, 0.98)
+      const inwardPull = Math.min(0.72, 0.36 * rimFactor + 0.36 * lashFactor)
+      const cupLift = safeR * (0.26 * rimFactor + 0.34 * lashFactor)
+      closeOffsets[3 * i] = -radVec.x * inwardPull + polypNormal.x * cupLift
+      closeOffsets[3 * i + 1] = -radVec.y * inwardPull + polypNormal.y * cupLift
+      closeOffsets[3 * i + 2] = -radVec.z * inwardPull + polypNormal.z * cupLift
+    }
+  }
+  surface.setAttribute('polypClose', new THREE.BufferAttribute(closeOffsets, 3))
   return surface
 }

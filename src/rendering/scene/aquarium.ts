@@ -36,6 +36,7 @@ import {
   CLOWNFISH_DEFLECTOR_RADIUS_M,
   createAnemoneDeflectionController,
 } from './anemone-deflection'
+import { createCoralPolypResponseController } from './coral-polyp-response'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { MissingModelTexture, validateAquariumModel } from './model-validation'
 import { disposeTree } from './dispose-tree'
@@ -1549,6 +1550,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const clamBoundsCenter = new THREE.Vector3()
   const clamBoundsSize = new THREE.Vector3()
   const anemoneDeflection = createAnemoneDeflectionController()
+  const coralPolypResponse = createCoralPolypResponseController()
   const anemoneCrownZones: AnemoneCrownZone[] = []
   const anemoneDeflectorScratch: Array<{
     id: string
@@ -3477,6 +3479,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         candidateCount: anemoneCandidateCount,
       })
       gpu.setAnemoneDeflection?.(anemoneSlots)
+      const coralPolypState = coralPolypResponse.step(steps * SIMULATION_STEP_SECONDS, {
+        paused: environmentStopped,
+        reducedMotion: environmentReducedMotion,
+        actinicWeight: photoperiodCurrent.actinic,
+        morsels: feeding.hasActiveEffects() ? feeding.getSnapshot().morsels : undefined,
+      })
+      gpu.setCoralPolypResponse?.(coralPolypState)
       gpu.render(scene, camera, effectiveEnvTime, shaftMode === 'raymarch', Boolean(devPerf))
     }
     else gl!.render(scene, camera)
@@ -4833,7 +4842,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     dispose() {
       if (disposed) return; disposed = true; pointerPresence.clear(); cameraFollowListener = undefined; abort.abort(); observer.disconnect(); hudObserver?.disconnect(); if (hudRepositionFrame && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(hudRepositionFrame); hudRepositionFrame = 0 }; renderer.setAnimationLoop(null); lazyQueue = []
       clamMeshes.length = 0; clamWorldTarget = undefined; clamReaction.reset()
-      anemoneCrownZones.length = 0; anemoneDeflection.reset()
+      anemoneCrownZones.length = 0; anemoneDeflection.reset(); coralPolypResponse.reset()
       rejectLookDevWaiters(new Error('Aquarium was disposed before look-dev capture readiness.'))
       rockDetailMap?.dispose()
       glassEnclosure.dispose()

@@ -1,15 +1,48 @@
 import type { Node } from 'three/webgpu'
-import { attribute, float, normalLocal, positionLocal, reference, uv, vec2, vec3, vec4, wgslFn } from 'three/tsl'
+import { attribute, float, normalLocal, positionLocal, reference, smoothstep, uv, vec2, vec3, vec4, wgslFn } from 'three/tsl'
 import { FLEX_MOUTH_RETRACTION_RATIO } from './fish-body-flex'
 import type { FishFlexUniforms } from './fish-flex-material'
 import { STRAND_SHOULDER } from './strand-flow'
 import type { SurfaceInputs } from './surface-inputs'
+import { CORAL_POLYP_LIMITS, type CoralPolypResponseState } from './coral-polyp-response'
 
 export type WebGPUReefFlowUniforms = Readonly<{
   phaseOffset: { value: number }
   ampScale: { value: number }
   leanX: { value: number }
 }>
+
+export type WebGPUCoralPolypUniforms = Readonly<{
+  nightMotion: { value: number }
+  nightFluoro: { value: number }
+  feedingPuff: { value: number }
+  feedingSway: { value: number }
+  feedingBiasX: { value: number }
+}>
+
+export function createWebGPUCoralPolypUniforms(): WebGPUCoralPolypUniforms {
+  return {
+    nightMotion: { value: 0 },
+    nightFluoro: { value: 0 },
+    feedingPuff: { value: 0 },
+    feedingSway: { value: 0 },
+    feedingBiasX: { value: 0 },
+  }
+}
+
+export function writeWebGPUCoralPolypUniforms(
+  uniforms: WebGPUCoralPolypUniforms,
+  state: CoralPolypResponseState,
+): void {
+  const clamp01 = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0)
+  uniforms.nightMotion.value = clamp01(state.nightMotion)
+  uniforms.nightFluoro.value = clamp01(state.nightFluoro)
+  uniforms.feedingPuff.value = clamp01(state.feedingPuff)
+  uniforms.feedingSway.value = clamp01(state.feedingSway)
+  uniforms.feedingBiasX.value = Number.isFinite(state.feedingBiasX)
+    ? Math.max(-1, Math.min(1, state.feedingBiasX))
+    : 0
+}
 
 // Read the simulation's accumulated phase, including pause, LOD and reduced
 // motion. NodeMaterial evaluates positionNode after skinning and morph targets.
@@ -120,29 +153,80 @@ fn reefSway(p: vec3f, n: vec3f, mask: vec2f, flow: vec4f, profile: vec3f) -> vec
   return p + d * (flow.y * weight);
 }`)
 
+// Sparse nocturnal LPS sweeper elongation and temporary feeding puff lift along each
+// strand axis (AQ-198). Returns exact vec3f(0.0) in resting Daylight.
+const lpsPolypOffset = wgslFn<[Node, Node, Node, Node]>(`
+fn reefLpsPolyp(mask: vec2f, strand: vec4f, response: vec4f, phaseTime: f32) -> vec3f {
+  let w = clamp(mask.x, 0.0, 1.0);
+  let nightMotion = clamp(response.x, 0.0, 1.0);
+  let feedPuff = clamp(response.y, 0.0, 1.0);
+  let allowSweepers = response.z;
+  if (w <= 0.02 || (nightMotion <= 0.0001 && feedPuff <= 0.0001)) {
+    return vec3f(0.0);
+  }
+  let reach = length(strand.yzw);
+  let axis = select(vec3f(0.0, 1.0, 0.0), strand.yzw / reach, reach > 0.0001);
+  let seed = mask.y;
+  let hashed = fract(sin(seed * 73.1 + 1.37) * 43758.5453);
+  let sweeperMask = smoothstep(0.74, 0.94, hashed) * allowSweepers;
+  let sweeperExt = sweeperMask * pow(w, 1.45) * ${CORAL_POLYP_LIMITS.MAX_SWEEPER_REACH_LOCAL.toFixed(4)} * nightMotion;
+  let puffExt = smoothstep(0.18, 0.95, w) * ${CORAL_POLYP_LIMITS.MAX_FEEDING_PUFF_LOCAL.toFixed(4)} * feedPuff;
+  // Subtle languid nocturnal sweeper wave perpendicular to stalk axis.
+  let sweepWave = sin(phaseTime * 0.68 + seed * 19.0 - w * 2.4) * sweeperExt * 0.42;
+  let sweepCross = cos(phaseTime * 0.51 + seed * 13.0 - w * 1.9) * sweeperExt * 0.28;
+  return axis * (sweeperExt + puffExt) + vec3f(sweepWave, 0.0, sweepCross);
+}`)
+
 export function coralPosition(
   u: NonNullable<SurfaceInputs['sway']>,
   hammer = false,
   tissue?: SurfaceInputs['tissue'],
   reefFlow?: WebGPUReefFlowUniforms,
+  polypResponse?: WebGPUCoralPolypUniforms,
 ) {
   const bubble = tissue === 'bubble'
   const liveTime = reefFlow ? live(u.uReefFreshTime).add(live(reefFlow.phaseOffset)) : live(u.uReefFreshTime)
-  const ampScale = reefFlow ? live(reefFlow.ampScale) : float(1)
-  const leanX = reefFlow ? live(reefFlow.leanX) : float(0)
+  const baseAmpScale = reefFlow ? live(reefFlow.ampScale) : float(1)
+  const baseLeanX = reefFlow ? live(reefFlow.leanX) : float(0)
+  const isLpsFlow = hammer || tissue === 'torch' || bubble
+  const ampScale = polypResponse && isLpsFlow
+    ? baseAmpScale.mul(live(polypResponse.feedingSway).mul(CORAL_POLYP_LIMITS.MAX_FEEDING_SWAY_BOOST).add(1))
+    : baseAmpScale
+  const leanX = polypResponse && isLpsFlow
+    ? baseLeanX.sub(live(polypResponse.feedingBiasX).mul(live(polypResponse.feedingPuff)).mul(CORAL_POLYP_LIMITS.MAX_FEEDING_BIAS_LEAN))
+    : baseLeanX
   if (hammer || bubble || u.uReefFreshMode.value === -1) {
     const amplitude = float(u.uReefFreshAmp.value * (bubble ? .72 : 1)).mul(ampScale)
     const lag = hammer ? .68 : bubble ? .81 : 1.28
     const shoulder = STRAND_SHOULDER[hammer ? 'hammer' : bubble ? 'bubble' : 'torch']
     const mask = vec2(uv(1).x.div(shoulder), uv(1).y)
     const strand = hammer || bubble || tissue === 'torch' ? attribute('strandFlow', 'vec4') : vec4(0)
-    return positionLocal.add(surge(mask, vec4(liveTime,
+    const basePos = positionLocal.add(surge(mask, vec4(liveTime,
       amplitude, lag, u.uReefFreshFlexPow.value), strand, leanX) as Node<'vec3'>)
+    if (!polypResponse || (!hammer && tissue !== 'torch' && !bubble)) return basePos
+    const allowSweepers = bubble ? float(0) : float(1)
+    const ext = lpsPolypOffset(
+      mask,
+      strand,
+      vec4(live(polypResponse.nightMotion), live(polypResponse.feedingPuff), allowSweepers, float(0)),
+      liveTime,
+    ) as Node<'vec3'>
+    return basePos.add(ext)
   }
   // Carry an Acan's small feeding tentacles with the inflated polyp.
   // Full normal extrusion would turn the tips inside out on contraction.
   const axis = tissue === 'acan' ? normalLocal.add(vec3(0, 3, 2)) : normalLocal
-  return sway(positionLocal, axis, uv(1),
+  const swayed = sway(positionLocal, axis, uv(1),
     vec4(liveTime.mul(u.uReefFreshSpeed.value), float(u.uReefFreshAmp.value).mul(ampScale), u.uReefFreshFreq.value, u.uReefFreshVertRatio.value),
-    vec3(u.uReefFreshMode.value, u.uReefFreshFlexPow.value, leanX))
+    vec3(u.uReefFreshMode.value, u.uReefFreshFlexPow.value, leanX)) as Node<'vec3'>
+  if (!polypResponse) return swayed
+  if (tissue === 'acan') {
+    const crownMask = smoothstep(0.18, 0.92, uv(1).x)
+    const acanLift = live(polypResponse.nightMotion).mul(0.022).add(live(polypResponse.feedingPuff).mul(0.024)).mul(crownMask)
+    return swayed.add(axis.normalize().mul(acanLift))
+  }
+  if (tissue === 'zoanthid') {
+    return swayed.add(attribute('polypClose', 'vec3').mul(live(polypResponse.nightMotion)))
+  }
+  return swayed
 }
