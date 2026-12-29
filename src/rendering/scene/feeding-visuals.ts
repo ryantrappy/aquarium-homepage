@@ -5,6 +5,7 @@ export type FeedingVisuals = Readonly<{
   group: THREE.Group
   pelletMesh: THREE.InstancedMesh
   flakeMesh: THREE.InstancedMesh
+  bloodwormMesh: THREE.InstancedMesh
   waferMesh: THREE.InstancedMesh
   planktonMesh: THREE.InstancedMesh
   rippleMesh: THREE.InstancedMesh
@@ -61,6 +62,34 @@ function createOrganicFlakeGeometry(): THREE.BufferGeometry {
   const geom = new THREE.BufferGeometry()
   geom.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
   geom.setIndex(indices)
+  geom.computeVertexNormals()
+  return geom
+}
+
+/**
+ * Builds a slender organic S-curved bloodworm (chironomid larva) geometry for
+ * Rio Negro blackwater freshwater feeding (AQ-220).
+ */
+function createOrganicBloodwormGeometry(): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.078, -0.015, -0.010),
+    new THREE.Vector3(-0.028, 0.019, 0.013),
+    new THREE.Vector3(0.028, -0.018, -0.009),
+    new THREE.Vector3(0.078, 0.015, 0.010),
+  ])
+  const geom = new THREE.TubeGeometry(curve, 12, 0.015, 6, false)
+  const pos = geom.getAttribute('position')
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i)
+    const y = pos.getY(i)
+    const z = pos.getZ(i)
+    // Taper head/tail tips slightly for organic larval silhouette
+    const endT = Math.min(1, Math.abs(x) / 0.078)
+    const taper = 1 - 0.56 * endT * endT
+    const cx = Math.sin(x * 42) * 0.003
+    pos.setXYZ(i, x, (y - cx) * taper + cx, z * taper)
+  }
+  pos.needsUpdate = true
   geom.computeVertexNormals()
   return geom
 }
@@ -172,6 +201,22 @@ export function createFeedingVisuals(): FeedingVisuals {
     white,
   )
 
+  const bloodwormGeometry = createOrganicBloodwormGeometry()
+  const bloodwormMaterial = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    roughness: 0.26,
+    metalness: 0.02,
+    emissive: new THREE.Color('#8f1418'),
+    emissiveIntensity: 0.88,
+    envMapIntensity: 0.95,
+  })
+  const bloodwormMesh = configureNonInteractiveInstancedMesh(
+    new THREE.InstancedMesh(bloodwormGeometry, bloodwormMaterial, FEEDING_LIMITS.MAX_ACTIVE_MORSELS),
+    'AquariumFoodBloodworms',
+    FEEDING_LIMITS.MAX_ACTIVE_MORSELS,
+    white,
+  )
+
   const waferGeometry = new THREE.CylinderGeometry(0.058, 0.064, 0.027, 12, 1)
   const waferMaterial = new THREE.MeshStandardMaterial({
     roughness: 0.86, emissive: '#263013', emissiveIntensity: 0.6,
@@ -242,7 +287,7 @@ export function createFeedingVisuals(): FeedingVisuals {
     white,
   )
 
-  group.add(pelletMesh, flakeMesh, waferMesh, planktonMesh, rippleMesh, bubbleMesh, crumbMesh)
+  group.add(pelletMesh, flakeMesh, bloodwormMesh, waferMesh, planktonMesh, rippleMesh, bubbleMesh, crumbMesh)
 
   const dummy = new THREE.Object3D()
   const color = new THREE.Color()
@@ -253,6 +298,7 @@ export function createFeedingVisuals(): FeedingVisuals {
     group,
     pelletMesh,
     flakeMesh,
+    bloodwormMesh,
     waferMesh,
     planktonMesh,
     rippleMesh,
@@ -263,6 +309,7 @@ export function createFeedingVisuals(): FeedingVisuals {
       if (disposed) return
       let pelletCount = 0
       let flakeCount = 0
+      let bloodwormCount = 0
       let waferCount = 0
       let planktonCount = 0
 
@@ -283,6 +330,10 @@ export function createFeedingVisuals(): FeedingVisuals {
           flakeMesh.setMatrixAt(flakeCount, dummy.matrix)
           flakeMesh.setColorAt(flakeCount, color)
           flakeCount++
+        } else if (m.kind === 'bloodworm' && bloodwormCount < FEEDING_LIMITS.MAX_ACTIVE_MORSELS) {
+          bloodwormMesh.setMatrixAt(bloodwormCount, dummy.matrix)
+          bloodwormMesh.setColorAt(bloodwormCount, color)
+          bloodwormCount++
         } else if (m.kind === 'wafer' && waferCount < FEEDING_LIMITS.MAX_ACTIVE_MORSELS) {
           waferMesh.setMatrixAt(waferCount, dummy.matrix)
           waferMesh.setColorAt(waferCount++, color)
@@ -303,6 +354,13 @@ export function createFeedingVisuals(): FeedingVisuals {
       if (flakeCount > 0) {
         flakeMesh.instanceMatrix.needsUpdate = true
         if (flakeMesh.instanceColor) flakeMesh.instanceColor.needsUpdate = true
+      }
+
+      bloodwormMesh.count = bloodwormCount
+      bloodwormMesh.visible = bloodwormCount > 0
+      if (bloodwormCount > 0) {
+        bloodwormMesh.instanceMatrix.needsUpdate = true
+        if (bloodwormMesh.instanceColor) bloodwormMesh.instanceColor.needsUpdate = true
       }
 
       for (const [mesh, count] of [[waferMesh, waferCount], [planktonMesh, planktonCount]] as const) {
@@ -370,7 +428,7 @@ export function createFeedingVisuals(): FeedingVisuals {
         if (crumbMesh.instanceColor) crumbMesh.instanceColor.needsUpdate = true
       }
 
-      group.visible = pelletCount > 0 || flakeCount > 0 || waferCount > 0 || planktonCount > 0 || rippleCount > 0 || bubbleCount > 0 || crumbCount > 0
+      group.visible = pelletCount > 0 || flakeCount > 0 || bloodwormCount > 0 || waferCount > 0 || planktonCount > 0 || rippleCount > 0 || bubbleCount > 0 || crumbCount > 0
     },
 
     dispose(): void {
@@ -380,6 +438,9 @@ export function createFeedingVisuals(): FeedingVisuals {
       pelletMaterial.dispose()
       flakeGeometry.dispose()
       flakeMaterial.dispose()
+      bloodwormMesh.dispose()
+      bloodwormGeometry.dispose()
+      bloodwormMaterial.dispose()
       waferMesh.dispose()
       waferGeometry.dispose()
       waferMaterial.dispose()

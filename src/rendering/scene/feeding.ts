@@ -6,10 +6,11 @@ import { fishBodyRadiusM, fishRenderLength } from './fish-scale'
 import { computeMaxBiomechanicalYawRate, getRigArchetypeForSpecies } from './fish-turning'
 import { maxMetricPitchRadForSpecies, stepDampedAngularAxis } from './motion'
 import { WATER_SURFACE_Y } from './underwater-optics'
+import type { HabitatPreset } from '../../lib/habitat-preset'
 import type { ReefFoodMode } from '../../lib/reef-foods'
 import { isSelectedFood, reefFoodPreference, SELECTED_FOODS, selectedFoodVelocity, type SelectedFoodKind } from './reef-food-physics'
 
-export type FoodKind = 'pellet' | 'flake' | SelectedFoodKind
+export type FoodKind = 'pellet' | 'flake' | 'bloodworm' | SelectedFoodKind
 export type FoodPhase = 'falling' | 'settled' | 'consumed'
 
 export const FEEDING_LIMITS = Object.freeze({
@@ -29,6 +30,13 @@ export const FEEDING_LIMITS = Object.freeze({
 
 const PELLET_COLORS = Object.freeze([0xd98a42, 0xbe6d30, 0xe8a052, 0xa87d3e])
 const FLAKE_COLORS = Object.freeze([0x7ec25f, 0xebb058, 0xe88b64, 0xa2cc6c, 0xf4c872])
+const BLOODWORM_COLORS = Object.freeze([0xe8282c, 0xd41c24, 0xf23d38, 0xc21822])
+const RIO_NEGRO_FLAKE_COLORS = Object.freeze([0xf8d377, 0xf2be52, 0xfae29a, 0xe8ab42, 0xf4cc6e])
+const RIO_NEGRO_SELECTED_PALETTES: Readonly<Record<SelectedFoodKind, readonly number[]>> = Object.freeze({
+  'floating-pellet': Object.freeze([0xebc26b, 0xdfa348, 0xf2d184, 0xcf9b4c]),
+  wafer: Object.freeze([0x6b4b28, 0x563c1e, 0x7a5730]),
+  plankton: Object.freeze([0xf0c98a, 0xe4b36d, 0xf6daa4]),
+})
 const AUTO_DROP_X_OFFSETS = Object.freeze([0.0, -0.34, 0.32, -0.16, 0.22])
 
 export type SpeciesFeedingMode = 'pelagic' | 'demersal' | 'benthic-crawler' | 'cave-resident'
@@ -153,6 +161,59 @@ export function getSpeciesFeedingProfile(speciesId: string): SpeciesFeedingProfi
         biteCooldownS: 0.55,
         maxFeedingPitchRad: 0.62,
       }
+    case 'marbled-hatchetfish':
+    case 'hockeystick-pencilfish':
+      return {
+        mode: 'pelagic',
+        reactionDelayS: [0.08, 0.30],
+        speedBoost: 1.62,
+        maxPursuitRangeM: 5.8,
+        preferKind: 'flake',
+        maxBitesPerBout: 4,
+        biteCooldownS: 0.36,
+        maxFeedingPitchRad: 0.68,
+      }
+    case 'cardinal-tetra':
+    case 'rummy-nose-tetra':
+      return {
+        mode: 'pelagic',
+        reactionDelayS: [0.10, 0.36],
+        speedBoost: 1.65,
+        maxPursuitRangeM: 6.2,
+        preferKind: 'bloodworm',
+        maxBitesPerBout: 4,
+        biteCooldownS: 0.38,
+        maxFeedingPitchRad: 0.72,
+      }
+    case 'heckel-discus':
+    case 'rio-negro-angelfish':
+    case 'flag-cichlid':
+      return {
+        mode: 'pelagic',
+        reactionDelayS: [0.16, 0.48],
+        speedBoost: 1.42,
+        maxPursuitRangeM: 5.8,
+        preferKind: 'bloodworm',
+        maxBitesPerBout: 5,
+        biteCooldownS: 0.48,
+        maxFeedingPitchRad: 0.52,
+      }
+    case 'cupid-eartheater':
+    case 'checkerboard-cichlid':
+    case 'rio-negro-dwarf-cichlid':
+    case 'adolfos-cory':
+    case 'starlight-bristlenose':
+    case 'natterers-twig-catfish':
+      return {
+        mode: 'demersal',
+        reactionDelayS: [0.24, 0.68],
+        speedBoost: 1.48,
+        maxPursuitRangeM: 4.2,
+        preferKind: 'bloodworm',
+        maxBitesPerBout: 4,
+        biteCooldownS: 0.52,
+        maxFeedingPitchRad: 0.54,
+      }
     case 'banggai-cardinalfish':
     case 'royal-gramma':
     case 'firefish':
@@ -252,6 +313,8 @@ export type FeedingBiteEvent = Readonly<{
 
 export type FeedingDropOptions = Readonly<{
   mode?: ReefFoodMode
+  /** Habitat preset (`'rio-negro'` drops sinking crimson bloodworms & golden surface flakes). */
+  habitatPreset?: HabitatPreset
   /** A few plankton particles drift into the nearby burrow feeding zone. */
   planktonLanes?: readonly Vec3[]
   /** Optional target world X inside water bounds; auto-cycles across fore-reef when omitted. */
@@ -663,18 +726,33 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
     const topVisibleY = -0.45 + Math.max(3.2, 8.0 - rawZ) * 0.354
     const entryY = Math.min(surfaceY - 0.05, Math.max(bounds.max.y - 0.04, topVisibleY - 0.05))
 
+    const isRioNegro = options.habitatPreset === 'rio-negro'
+    const spreadX = isRioNegro ? FEEDING_LIMITS.DEFAULT_DROP_SPREAD_X * 1.48 : FEEDING_LIMITS.DEFAULT_DROP_SPREAD_X
+    const spreadZ = isRioNegro ? FEEDING_LIMITS.DEFAULT_DROP_SPREAD_Z * 1.35 : FEEDING_LIMITS.DEFAULT_DROP_SPREAD_Z
     for (let i = 0; i < totalSpawned; i++) {
-      const kind: FoodKind = i < pelletCount ? 'pellet' : 'flake'
+      const kind: FoodKind = i < pelletCount ? (isRioNegro ? 'bloodworm' : 'pellet') : 'flake'
       const angle = rand() * Math.PI * 2
       const radial = Math.sqrt(rand())
-      const x = centerX + Math.cos(angle) * radial * FEEDING_LIMITS.DEFAULT_DROP_SPREAD_X
-      const z = rawZ + Math.sin(angle) * radial * FEEDING_LIMITS.DEFAULT_DROP_SPREAD_Z
+      const x = centerX + Math.cos(angle) * radial * spreadX
+      const z = rawZ + Math.sin(angle) * radial * spreadZ
       const clampedZ = clamp(z, bounds.min.z + 0.28, bounds.max.z - 0.22)
       const zHalfX = safeLateralHalfWidth(bounds, clampedZ, 0.24, callbacks?.maxAbsXAtDepth)
       const clampedX = clamp(x, -zHalfX, zHalfX)
-      const staggerY = entryY - rand() * 0.22
-      const scale = kind === 'pellet' ? 0.85 + rand() * 0.45 : 0.88 + rand() * 0.48
-      const palette = kind === 'pellet' ? PELLET_COLORS : FLAKE_COLORS
+      const staggerY = entryY - rand() * (isRioNegro ? 0.38 : 0.22)
+      const scale = kind === 'bloodworm'
+        ? 1.05 + rand() * 0.42
+        : kind === 'pellet'
+          ? 0.85 + rand() * 0.45
+          : isRioNegro
+            ? 1.15 + rand() * 0.48
+            : 0.88 + rand() * 0.48
+      const palette = kind === 'bloodworm'
+        ? BLOODWORM_COLORS
+        : kind === 'pellet'
+          ? PELLET_COLORS
+          : isRioNegro
+            ? RIO_NEGRO_FLAKE_COLORS
+            : FLAKE_COLORS
 
       morsels.push({
         id: nextEntityId++,
@@ -683,7 +761,11 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
         position: { x: clampedX, y: staggerY, z: clampedZ },
         velocity: {
           x: Math.cos(angle) * (0.10 + rand() * 0.18),
-          y: kind === 'pellet' ? -(0.58 + rand() * 0.42) : -(0.22 + rand() * 0.22),
+          y: kind === 'bloodworm'
+            ? -(0.28 + rand() * 0.20)
+            : kind === 'pellet'
+              ? -(0.58 + rand() * 0.42)
+              : -(isRioNegro ? 0.11 + rand() * 0.12 : 0.22 + rand() * 0.22),
           z: Math.sin(angle) * (0.07 + rand() * 0.12),
         },
         rotation: {
@@ -691,15 +773,23 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
           y: rand() * Math.PI * 2,
           z: rand() * Math.PI * 2,
         },
-        angularVelocity: kind === 'pellet'
-          ? { x: (rand() - 0.5) * 1.4, y: (rand() - 0.5) * 1.4, z: (rand() - 0.5) * 1.4 }
-          : { x: (rand() - 0.5) * 2.4, y: (rand() - 0.5) * 1.8, z: (rand() - 0.5) * 2.8 },
+        angularVelocity: kind === 'bloodworm'
+          ? { x: (rand() - 0.5) * 1.9, y: (rand() - 0.5) * 2.2, z: (rand() - 0.5) * 1.8 }
+          : kind === 'pellet'
+            ? { x: (rand() - 0.5) * 1.4, y: (rand() - 0.5) * 1.4, z: (rand() - 0.5) * 1.4 }
+            : { x: (rand() - 0.5) * 2.4, y: (rand() - 0.5) * 1.8, z: (rand() - 0.5) * 2.8 },
         scale,
-        radius: kind === 'pellet' ? 0.031 * scale : 0.042 * scale,
-        terminalSinkSpeed: kind === 'pellet' ? 0.30 + rand() * 0.13 : 0.10 + rand() * 0.075,
-        drag: kind === 'pellet' ? 4.2 : 6.4,
-        flutterAmp: kind === 'pellet' ? 0.05 : 0.24 + rand() * 0.14,
-        flutterFreq: kind === 'pellet' ? 1.4 + rand() * 0.7 : 2.2 + rand() * 1.3,
+        radius: kind === 'bloodworm' ? 0.044 * scale : kind === 'pellet' ? 0.031 * scale : 0.042 * scale,
+        terminalSinkSpeed: kind === 'bloodworm'
+          ? 0.16 + rand() * 0.09
+          : kind === 'pellet'
+            ? 0.30 + rand() * 0.13
+            : isRioNegro
+              ? 0.055 + rand() * 0.045
+              : 0.10 + rand() * 0.075,
+        drag: kind === 'bloodworm' ? 4.8 : kind === 'pellet' ? 4.2 : 6.4,
+        flutterAmp: kind === 'bloodworm' ? 0.12 + rand() * 0.08 : kind === 'pellet' ? 0.05 : 0.24 + rand() * 0.14,
+        flutterFreq: kind === 'bloodworm' ? 2.8 + rand() * 1.2 : kind === 'pellet' ? 1.4 + rand() * 0.7 : 2.2 + rand() * 1.3,
         flutterPhase: rand() * Math.PI * 2,
         colorHex: palette[Math.floor(rand() * palette.length)]!,
         ageSeconds: 0,
@@ -708,7 +798,7 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
           FEEDING_LIMITS.MIN_SETTLED_LIFETIME_S
           + rand() * (FEEDING_LIMITS.MAX_SETTLED_LIFETIME_S - FEEDING_LIMITS.MIN_SETTLED_LIFETIME_S),
       })
-      if (kind === 'pellet') {
+      if (kind === 'pellet' || kind === 'bloodworm') {
         callbacks?.onPelletEntry?.({ x: clampedX, y: surfaceY, z: clampedZ }, scale / 1.3)
       }
     }
@@ -777,6 +867,9 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
         : surfaceY - 0.054 - rand() * (wafer ? 0.23 : 0.034)
       const position = { x, y, z }
       if (callbacks?.isFoodClear && !callbacks.isFoodClear(position)) continue
+      const selectedPalette = options.habitatPreset === 'rio-negro'
+        ? RIO_NEGRO_SELECTED_PALETTES[recipe.kind]
+        : recipe.palette
       morsels.push({
         id: nextEntityId++, kind: recipe.kind, phase: 'falling', position,
         velocity: { x: 0, y: wafer ? -0.46 : 0, z: 0 },
@@ -784,7 +877,7 @@ export function createFeedingController(seed = 0x517cc1b7): FeedingController {
         angularVelocity: { x: wafer ? 1.3 : 0.38, y: 0.7, z: 0.56 },
         scale, radius: recipe.radius * scale, terminalSinkSpeed: 0,
         drag: recipe.drag, flutterAmp: 0, flutterFreq: 1.3 + rand() * 1.6, flutterPhase: angle,
-        colorHex: recipe.palette[i % recipe.palette.length]!,
+        colorHex: selectedPalette[i % selectedPalette.length]!,
         ageSeconds: 0, settledSeconds: 0, maxSettledSeconds: 15 + rand() * 5,
         surfaceY, maxAgeSeconds: recipe.lifetime,
       })

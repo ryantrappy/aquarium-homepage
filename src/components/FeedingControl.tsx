@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { REEF_FOOD_OPTIONS, type ReefFoodMode } from '../lib/reef-foods'
+import type { HabitatPreset } from '../lib/habitat-preset'
+import { getFoodOptionsForHabitat, type ReefFoodMode } from '../lib/reef-foods'
 import { FeedIcon } from './Icons'
 
 type FeedingControlProps = {
   mode: ReefFoodMode
+  habitatPreset?: HabitatPreset
   canChoose: boolean
   isFeeding: boolean
   paused: boolean
@@ -12,14 +14,15 @@ type FeedingControlProps = {
   onModeChange: (mode: ReefFoodMode) => void
 }
 
-export function FeedingControl({ mode, canChoose, isFeeding, paused, reducedMotion, onFeed, onModeChange }: FeedingControlProps) {
+export function FeedingControl({ mode, habitatPreset = 'reef', canChoose, isFeeding, paused, reducedMotion, onFeed, onModeChange }: FeedingControlProps) {
   const [open, setOpen] = useState(false)
   const group = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const menuId = useId()
   const shown = canChoose && open
   const stopped = paused || reducedMotion
-  const label = REEF_FOOD_OPTIONS.find(option => option.mode === mode)?.label ?? REEF_FOOD_OPTIONS[0].label
+  const options = getFoodOptionsForHabitat(habitatPreset)
+  const label = options.find(option => option.mode === mode)?.label ?? options[0].label
 
   useEffect(() => {
     if (!shown) return
@@ -66,7 +69,7 @@ export function FeedingControl({ mode, canChoose, isFeeding, paused, reducedMoti
       )}
       {shown && (
         <div className="feed-type-options" id={menuId} role="group" aria-label="Food type">
-          {REEF_FOOD_OPTIONS.map(option => (
+          {options.map(option => (
             <button
               className="scene-control feed-type-option"
               type="button"

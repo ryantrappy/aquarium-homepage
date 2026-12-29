@@ -775,6 +775,7 @@ export function ReefHome({
           )}
           <FeedingControl
             mode={foodChooserAvailable ? foodMode : 'mix'}
+            habitatPreset={habitatPreset}
             canChoose={foodChooserAvailable}
             isFeeding={feedPulse}
             paused={paused}

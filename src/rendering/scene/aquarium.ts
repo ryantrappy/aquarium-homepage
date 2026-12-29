@@ -3638,7 +3638,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
             const controlledByPredation = predation.isHunting(item.service.id) || predation.isPreyBeingCaptured(item.service.id)
             return {
               id: item.service.id,
-              speciesId: item.service.fishId,
+              speciesId: item.presentationSpeciesId ?? item.service.fishId,
               position: item.motion.position,
               yaw: item.motion.yaw,
               pitch: item.motion.pitch,
@@ -5558,8 +5558,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
             return [{ x: head.x + 0.19, y: Math.max(head.y + 0.06, burrow.sandY + 0.28), z: head.z }]
           })
         : undefined
+      const feedHabitatPreset = gpu && isRioNegroMode() ? 'rio-negro' : 'reef'
       let dropOptions: FeedingDropOptions = waterDisturbances
-        ? { mode, z: overviewDropZ, surfaceY: optics.surfaceY, legacySurfaceRipples: false, planktonLanes }
+        ? { mode, habitatPreset: feedHabitatPreset, z: overviewDropZ, surfaceY: optics.surfaceY, legacySurfaceRipples: false, planktonLanes }
         : { surfaceY: optics.surfaceY }
       if (options?.clientX !== undefined && options?.clientY !== undefined && Number.isFinite(options.clientX) && Number.isFinite(options.clientY)) {
         const ndc = zoomNdc(options.clientX, options.clientY)
