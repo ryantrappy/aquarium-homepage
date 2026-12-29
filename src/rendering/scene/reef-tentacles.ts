@@ -203,5 +203,15 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
   const surface = skin.geometry()
   shadeCrowns(surface, tips)
   attachStrandFlow(surface, tips)
+  if (!torch) {
+    // Store each bubble-tip tentacle's bulb center per vertex so WebGPU clownfish
+    // deflection evaluates one cohesive bend vector per strand without squashing
+    // cross-sections or tearing oral disc attachments (AQ-197).
+    const centers = new Float32Array(surface.getAttribute('position').count * 3)
+    for (const { center: tipCenter, start, end } of tips) {
+      for (let i = start; i < end; i++) tipCenter.toArray(centers, 3 * i)
+    }
+    surface.setAttribute('strandCenter', new THREE.BufferAttribute(centers, 3))
+  }
   return surface
 }
