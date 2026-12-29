@@ -109,16 +109,16 @@ fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: 
     let panel = shaftFootprint(p);
     if (panel <= 0.001) { continue; }
     let depth = top - p.y;
-    let fade = exp(-depth*0.26) * smoothstep(-2.45,1.30,p.y) * smoothstep(0.03,0.48,depth);
-    if (fade <= 0.001) { continue; }
     let surf = p.xz + raySlope * depth;
+    let cd = (surf.x - cloudBand.x) / max(cloudBand.y, 0.5);
+    let cloudAtten = mix(1.0, 0.22, clamp(exp(-cd * cd * 1.15) * cloudBand.z, 0.0, 1.0));
+    let fade = exp(-depth*0.26) * smoothstep(-2.45,1.30,p.y) * smoothstep(0.03,0.48,depth) * cloudAtten;
+    if (fade <= 0.001) { continue; }
     let wave = waveField(surf,t);
     let curtain = 0.24 + 0.76 * shaftNoise(vec2f(surf.x*6.2+t*0.06,p.y*0.26));
     let gate = smoothstep(-0.18,0.56,wave.w)*curtain;
     let beam = pow(beamPattern(surf,t),1.55) * (0.14 + 0.86*gate);
-    let cd = (surf.x - cloudBand.x) / max(cloudBand.y, 0.5);
-    let cloudAtten = mix(1.0, 0.22, clamp(exp(-cd * cd * 1.15) * cloudBand.z, 0.0, 1.0));
-    sum += (beam * (${WEBGPU_SHAFT_PANEL_BEAM_GAIN.toFixed(1)} * panel) + ${WEBGPU_SHAFT_PANEL_CORE_GLOW.toFixed(3)} * panel) * fade * stride * cloudAtten;
+    sum += (beam * (${WEBGPU_SHAFT_PANEL_BEAM_GAIN.toFixed(1)} * panel) + ${WEBGPU_SHAFT_PANEL_CORE_GLOW.toFixed(3)} * panel) * fade * stride;
   }
   let attenuation = mix(1.0,smoothstep(start,start+2.6,hit)*0.40,smoothstep(-1.35,1.35,end-limit));
   // Output linear HDR volumetric scatter scaled for pre-ACES compositing.

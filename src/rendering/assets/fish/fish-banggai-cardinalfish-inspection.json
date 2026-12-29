@@ -8,16 +8,16 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.025292,
-        0.076705,
-        0.082699
+        0.51305,
+        1.419616,
+        1.985844
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "ea8cbb55574a1d015b79fa3ec560efba0bb4fff155de5e272696c79ec4ce3e2d",
-        "recipe": "/Applications/Blender.app/Contents/MacOS/Blender --threads 4 -b --python src/rendering/modeling/build_banggai_cardinalfish.py -- /tmp/fish-models/fish-banggai-cardinalfish",
-        "attribution": "Original procedural Blender 5.0.1 rigged and animated fish asset (Pterapogon kauderni (Banggai Cardinalfish)) with embedded 1024x1024 PBR textures."
+        "sourceSha256": "0a79d617fa02a001e4fc16b95e0feda78c8053597c7dfa57abf554011ba0ec4d",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_banggai_cardinalfish.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Banggai cardinalfish (Pterapogon kauderni) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-70.10 studio profile."
       }
     }
   },
@@ -41,31 +41,31 @@
   },
   "boundsM": {
     "min": [
-      -0.012646,
-      -0.036584,
-      -0.040699
+      -0.256525,
+      -0.71183,
+      -0.987867
     ],
     "max": [
-      0.012646,
-      0.040121,
-      0.042
+      0.256525,
+      0.707786,
+      0.997978
     ]
   },
   "primitives": [
     {
       "id": "banggai_cardinalfish_body",
       "role": "fish",
-      "vertexCount": 8024,
+      "vertexCount": 3386,
       "boundsM": {
         "min": [
-          -0.012646,
-          -0.036584,
-          -0.040699
+          -0.256525,
+          -0.71183,
+          -0.987867
         ],
         "max": [
-          0.012646,
-          0.040121,
-          0.042
+          0.256525,
+          0.707786,
+          0.997978
         ]
       },
       "material": {
@@ -76,5 +76,12 @@
     }
   ],
   "sockets": [],
-  "collisionParts": []
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-70.10 original studio profile, including extended fins",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq70-10/originals/banggai-cardinalfish.png",
+    "referenceHeightToLength": 0.7158746208291203,
+    "measuredHeightToLength": 0.714868,
+    "relativeDeviationPct": 0.14
+  }
 }

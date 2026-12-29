@@ -8,16 +8,16 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.036794,
-        0.084766,
-        0.152686
+        0.54876,
+        1.126812,
+        2.0
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "aaf49407602a72fc1909900e252ebbb9f60e4447ed0e75da0378727ac6652b67",
-        "recipe": "/Applications/Blender.app/Contents/MacOS/Blender --threads 4 -b --python src/rendering/modeling/build_blue_tang.py -- /tmp/fish-models/fish-blue-tang",
-        "attribution": "Original procedural Blender 5.0.1 rigged and animated fish asset (Paracanthurus hepatus (Regal Blue Tang / Palette Surgeonfish)) with embedded 1024x1024 PBR textures."
+        "sourceSha256": "2064bdaab354337880aba2528a159641e266804b4c91447c9220af80fb67c40c",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_blue_tang.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Regal blue tang (Paracanthurus hepatus) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-70.9 studio profile."
       }
     }
   },
@@ -41,31 +41,31 @@
   },
   "boundsM": {
     "min": [
-      -0.018397,
-      -0.041827,
-      -0.070686
+      -0.27438,
+      -0.539855,
+      -1.0
     ],
     "max": [
-      0.018397,
-      0.042939,
-      0.082
+      0.27438,
+      0.586957,
+      1.0
     ]
   },
   "primitives": [
     {
       "id": "blue_tang_body",
       "role": "fish",
-      "vertexCount": 8620,
+      "vertexCount": 4162,
       "boundsM": {
         "min": [
-          -0.018397,
-          -0.041827,
-          -0.070686
+          -0.27438,
+          -0.539855,
+          -1.0
         ],
         "max": [
-          0.018397,
-          0.042939,
-          0.082
+          0.27438,
+          0.586957,
+          1.0
         ]
       },
       "material": {
@@ -76,5 +76,12 @@
     }
   ],
   "sockets": [],
-  "collisionParts": []
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-70.9 original studio profile, including extended fins",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq70-9/originals/blue-tang.png",
+    "referenceHeightToLength": 0.570647,
+    "measuredHeightToLength": 0.563406,
+    "relativeDeviationPct": 1.27
+  }
 }

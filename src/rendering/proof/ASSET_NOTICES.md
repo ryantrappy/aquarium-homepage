@@ -347,3 +347,8 @@ The default islands and their rubble use a local texture derived from Rob Tuytel
 ## Sand substrate photogrammetry — AQ-70.12
 
 The legacy development view uses color, OpenGL normal and roughness derivatives of Ground052 from ambientCG under CC0 1.0 Universal. The maps were reduced to 512 × 512 and graded for submerged sand. [Source files, license and hashes](../assets/substrate/README.md).
+
+## Legacy fish asset pruning & license audit — `AQ-204`
+
+- Pruned unreferenced `src/rendering/assets/fish/download_testing/` (`24.1 MiB`, including the superseded `CC-BY-NC-4.0`-flagged `zebrasoma_desjardinii.glb` reference) and `src/rendering/assets/fish/download_testing_copies/` (`4.7 MiB`), plus the six superseded legacy 7-bone `src/rendering/assets/fish/fish-*.glb` duplicates (`7.9 MiB`) replaced by the `$0` original 11-bone studio-profile models in `AQ-70.9`, `AQ-70.10`, `AQ-168`, and `AQ-169`.
+- Updated `src/rendering/assets/fish/manifest.json` and paired `fish-*-inspection.json` reports to verify the six active production GLBs while keeping all WebGPU (`modelUrls`) and WebGL (`webglFallbackModels`) runtime assets intact. Every remaining bundled asset in the repository is verified `CC0`, `CC-BY 4.0`, or `$0` project-original.

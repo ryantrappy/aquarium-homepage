@@ -1,35 +1,35 @@
 {
   "schema": "modular-fish-manifest-v1",
   "contractSchema": "reef-asset-v1",
-  "note": "Six supplied rigged fish candidates pass the offline contract; anatomy, clip composition and runtime integration require separate Root review. The AQ-106 runtime-supplied partial moray is listed separately and is not contract-validated or a complete fish model.",
+  "note": "Six active $0 project-original studio-profile fish GLBs verified against their paired inspection reports (AQ-204 pruned superseded legacy fish-*.glb duplicates and unreferenced download_testing*/ copies). The AQ-106 runtime-supplied partial moray is listed separately.",
   "assets": [
     {
       "id": "fish-ocellaris-clownfish",
       "fishSpeciesId": "ocellaris-clownfish",
-      "file": "fish-ocellaris-clownfish.glb",
-      "path": "src/rendering/assets/fish/fish-ocellaris-clownfish.glb",
+      "file": "ocellaris-clownfish.glb",
+      "path": "src/rendering/assets/fish/ocellaris-clownfish.glb",
       "inspectionReport": "src/rendering/assets/fish/fish-ocellaris-clownfish-inspection.json",
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Amphiprion ocellaris (Ocellaris Clownfish)",
-      "sha256": "af02b28c26be3ad268849fa089387055afcb62c034ac940a2501a4fa48fad29f",
-      "bytes": 1378876,
-      "triangles": 16534,
+      "sha256": "f50c6c44ce50472c62e7a51db3788a8ecc73cb46313b1fc55babc27c4b96d352",
+      "bytes": 678316,
+      "triangles": 8696,
       "dimensionsM": [
-        0.035934,
-        0.052625,
-        0.107098
+        0.733398,
+        1.0831,
+        2
       ],
       "boundsM": {
         "min": [
-          -0.017967,
-          -0.025511,
-          -0.053098
+          -0.366699,
+          -0.519141,
+          -1
         ],
         "max": [
-          0.017967,
-          0.027114,
-          0.054
+          0.366699,
+          0.563959,
+          1
         ]
       },
       "joints": [
@@ -38,8 +38,12 @@
         "spine_2",
         "spine_3",
         "spine_4",
+        "spine_5",
         "pectoral_L",
-        "pectoral_R"
+        "pectoral_R",
+        "jaw",
+        "operculum_L",
+        "operculum_R"
       ],
       "animations": [
         "clownfish_subcarangiform_swim"
@@ -48,42 +52,42 @@
         {
           "id": "ocellaris_clownfish_body",
           "role": "fish",
-          "vertexCount": 8444
+          "vertexCount": 4414
         }
       ],
-      "generator": "src/rendering/modeling/build_clownfish.py",
-      "generatorSha256": "0c5c1bbb1e5fe0d6f98fe6a2766a2a0d807986abe01a1065ba55577438fb34b3",
-      "recipe": "/Applications/Blender.app/Contents/MacOS/Blender --threads 4 -b --python src/rendering/modeling/build_clownfish.py -- /tmp/fish-models/fish-ocellaris-clownfish",
+      "generator": "src/rendering/modeling/build_fish_ocellaris_clownfish.py",
+      "generatorSha256": "795a6bb48f6fccb697c07786ab9a98e923de8188a2637c6d6c242f899fb8e6a1",
+      "recipe": "blender --background --python src/rendering/modeling/build_fish_ocellaris_clownfish.py",
       "contractValidated": true,
-      "status": "candidate-awaiting-root-review"
+      "status": "active-production-runtime"
     },
     {
       "id": "fish-yellow-tang",
       "fishSpeciesId": "yellow-tang",
-      "file": "fish-yellow-tang.glb",
-      "path": "src/rendering/assets/fish/fish-yellow-tang.glb",
+      "file": "yellow-tang.glb",
+      "path": "src/rendering/assets/fish/yellow-tang.glb",
       "inspectionReport": "src/rendering/assets/fish/fish-yellow-tang-inspection.json",
       "kind": "fish",
       "rigArchetype": "labriform_rigid_disc",
       "species": "Zebrasoma flavescens (Yellow Tang)",
-      "sha256": "a1a1ae0207ec0e2ee13da5de0443a8dc168b65866bf9d448e5ea870e26d815d2",
-      "bytes": 1320464,
-      "triangles": 17226,
+      "sha256": "fb481ea0161c16996e2ec0c2047bc0cebc660aef77fbcf2819d8bf807293db15",
+      "bytes": 638288,
+      "triangles": 7816,
       "dimensionsM": [
-        0.037058,
-        0.13075,
-        0.144611
+        0.52476,
+        1.337799,
+        1.986603
       ],
       "boundsM": {
         "min": [
-          -0.018529,
-          -0.060871,
-          -0.066611
+          -0.26238,
+          -0.641148,
+          -0.986603
         ],
         "max": [
-          0.018529,
-          0.069879,
-          0.078
+          0.26238,
+          0.696651,
+          1
         ]
       },
       "joints": [
@@ -92,8 +96,12 @@
         "spine_2",
         "spine_3",
         "spine_4",
+        "spine_5",
         "pectoral_L",
-        "pectoral_R"
+        "pectoral_R",
+        "jaw",
+        "operculum_L",
+        "operculum_R"
       ],
       "animations": [
         "yellow_tang_labriform_swim"
@@ -102,42 +110,42 @@
         {
           "id": "yellow_tang_body",
           "role": "fish",
-          "vertexCount": 8804
+          "vertexCount": 3960
         }
       ],
-      "generator": "src/rendering/modeling/build_yellow_tang.py",
-      "generatorSha256": "6d52de0d90ab6e79a2a4c96f655857bc2a7c932b66f2cef78caa621aa184d640",
-      "recipe": "/Applications/Blender.app/Contents/MacOS/Blender --threads 4 -b --python src/rendering/modeling/build_yellow_tang.py -- /tmp/fish-models/fish-yellow-tang",
+      "generator": "src/rendering/modeling/build_fish_yellow_tang.py",
+      "generatorSha256": "4935c0be8d5938375637fa78c4d41ee87efd5125d2bbe4a80a415bbb387c11fe",
+      "recipe": "blender --background --python src/rendering/modeling/build_fish_yellow_tang.py",
       "contractValidated": true,
-      "status": "candidate-awaiting-root-review"
+      "status": "active-production-runtime"
     },
     {
       "id": "fish-blue-tang",
       "fishSpeciesId": "blue-tang",
-      "file": "fish-blue-tang.glb",
-      "path": "src/rendering/assets/fish/fish-blue-tang.glb",
+      "file": "blue-tang.glb",
+      "path": "src/rendering/assets/fish/blue-tang.glb",
       "inspectionReport": "src/rendering/assets/fish/fish-blue-tang-inspection.json",
       "kind": "fish",
       "rigArchetype": "labriform_cruiser",
       "species": "Paracanthurus hepatus (Regal Blue Tang / Palette Surgeonfish)",
-      "sha256": "41eabfb7ec26b308ad0255566fb9962cc2930b1b295120fec2993bbe4fc60ba4",
-      "bytes": 1264264,
-      "triangles": 16866,
+      "sha256": "e3b903b27f0cfa170a57b72d2ca6b6ca04dce74610943f7b8642322d8ab282a1",
+      "bytes": 729196,
+      "triangles": 8228,
       "dimensionsM": [
-        0.036794,
-        0.084766,
-        0.152686
+        0.54876,
+        1.126812,
+        2
       ],
       "boundsM": {
         "min": [
-          -0.018397,
-          -0.041827,
-          -0.070686
+          -0.27438,
+          -0.539855,
+          -1
         ],
         "max": [
-          0.018397,
-          0.042939,
-          0.082
+          0.27438,
+          0.586957,
+          1
         ]
       },
       "joints": [
@@ -146,8 +154,12 @@
         "spine_2",
         "spine_3",
         "spine_4",
+        "spine_5",
         "pectoral_L",
-        "pectoral_R"
+        "pectoral_R",
+        "jaw",
+        "operculum_L",
+        "operculum_R"
       ],
       "animations": [
         "blue_tang_labriform_swim"
@@ -156,42 +168,42 @@
         {
           "id": "blue_tang_body",
           "role": "fish",
-          "vertexCount": 8620
+          "vertexCount": 4162
         }
       ],
-      "generator": "src/rendering/modeling/build_blue_tang.py",
-      "generatorSha256": "aaf49407602a72fc1909900e252ebbb9f60e4447ed0e75da0378727ac6652b67",
-      "recipe": "/Applications/Blender.app/Contents/MacOS/Blender --threads 4 -b --python src/rendering/modeling/build_blue_tang.py -- /tmp/fish-models/fish-blue-tang",
+      "generator": "src/rendering/modeling/build_fish_blue_tang.py",
+      "generatorSha256": "2064bdaab354337880aba2528a159641e266804b4c91447c9220af80fb67c40c",
+      "recipe": "blender --background --python src/rendering/modeling/build_fish_blue_tang.py",
       "contractValidated": true,
-      "status": "candidate-awaiting-root-review"
+      "status": "active-production-runtime"
     },
     {
       "id": "fish-royal-gramma",
       "fishSpeciesId": "royal-gramma",
-      "file": "fish-royal-gramma.glb",
-      "path": "src/rendering/assets/fish/fish-royal-gramma.glb",
+      "file": "royal-gramma.glb",
+      "path": "src/rendering/assets/fish/royal-gramma.glb",
       "inspectionReport": "src/rendering/assets/fish/fish-royal-gramma-inspection.json",
       "kind": "fish",
       "rigArchetype": "subcarangiform_schooler",
       "species": "Gramma loreto (Royal Gramma / Fairy Basslet)",
-      "sha256": "1d629137b3fde0e85519d8cdda51edd2e94ec7dcb98e5ec1c0558e4e57d2e87d",
-      "bytes": 1284704,
-      "triangles": 15118,
+      "sha256": "4d7c3e34e820f23f0a862731353110ddf240e2befc349d1c49630ba69a1c02f9",
+      "bytes": 549672,
+      "triangles": 6012,
       "dimensionsM": [
-        0.023242,
-        0.041018,
-        0.082187
+        0.52121,
+        1.0625,
+        1.955882
       ],
       "boundsM": {
         "min": [
-          -0.011621,
-          -0.023029,
-          -0.038187
+          -0.260605,
+          -0.534926,
+          -0.957721
         ],
         "max": [
-          0.011621,
-          0.017989,
-          0.044
+          0.260605,
+          0.527574,
+          0.998162
         ]
       },
       "joints": [
@@ -200,8 +212,12 @@
         "spine_2",
         "spine_3",
         "spine_4",
+        "spine_5",
         "pectoral_L",
-        "pectoral_R"
+        "pectoral_R",
+        "jaw",
+        "operculum_L",
+        "operculum_R"
       ],
       "animations": [
         "royal_gramma_subcarangiform_swim"
@@ -210,42 +226,42 @@
         {
           "id": "royal_gramma_body",
           "role": "fish",
-          "vertexCount": 7732
+          "vertexCount": 3074
         }
       ],
-      "generator": "src/rendering/modeling/build_royal_gramma.py",
-      "generatorSha256": "766d78efd961ccfbff03cd9cd46139423f9dd3e12507d28503bcad7ae3eabb7f",
-      "recipe": "/Applications/Blender.app/Contents/MacOS/Blender --threads 4 -b --python src/rendering/modeling/build_royal_gramma.py -- /tmp/fish-models/fish-royal-gramma",
+      "generator": "src/rendering/modeling/build_fish_royal_gramma.py",
+      "generatorSha256": "80999c90e775585985de294ccc0a0a2508bd8f57187c0f39b0f3a351445b5d41",
+      "recipe": "blender --background --python src/rendering/modeling/build_fish_royal_gramma.py",
       "contractValidated": true,
-      "status": "candidate-awaiting-root-review"
+      "status": "active-production-runtime"
     },
     {
       "id": "fish-banggai-cardinalfish",
       "fishSpeciesId": "banggai-cardinalfish",
-      "file": "fish-banggai-cardinalfish.glb",
-      "path": "src/rendering/assets/fish/fish-banggai-cardinalfish.glb",
+      "file": "banggai-cardinalfish.glb",
+      "path": "src/rendering/assets/fish/banggai-cardinalfish.glb",
       "inspectionReport": "src/rendering/assets/fish/fish-banggai-cardinalfish-inspection.json",
       "kind": "fish",
       "rigArchetype": "banner_hoverer",
       "species": "Pterapogon kauderni (Banggai Cardinalfish)",
-      "sha256": "f927e8f163f95a11e924e304ba3280718c4ba43074da211afd761e618dcab1fe",
-      "bytes": 1432684,
-      "triangles": 15692,
+      "sha256": "0fd3565047d8b5df4ee5aeb8fce9f48cbfd385fb8e2bbae52e2b1c79a3d703e6",
+      "bytes": 605620,
+      "triangles": 6632,
       "dimensionsM": [
-        0.025292,
-        0.076705,
-        0.082699
+        0.51305,
+        1.419616,
+        1.985844
       ],
       "boundsM": {
         "min": [
-          -0.012646,
-          -0.036584,
-          -0.040699
+          -0.256525,
+          -0.71183,
+          -0.987867
         ],
         "max": [
-          0.012646,
-          0.040121,
-          0.042
+          0.256525,
+          0.707786,
+          0.997978
         ]
       },
       "joints": [
@@ -254,8 +270,12 @@
         "spine_2",
         "spine_3",
         "spine_4",
+        "spine_5",
         "pectoral_L",
-        "pectoral_R"
+        "pectoral_R",
+        "jaw",
+        "operculum_L",
+        "operculum_R"
       ],
       "animations": [
         "banggai_banner_hover_swim"
@@ -264,42 +284,42 @@
         {
           "id": "banggai_cardinalfish_body",
           "role": "fish",
-          "vertexCount": 8024
+          "vertexCount": 3386
         }
       ],
-      "generator": "src/rendering/modeling/build_banggai_cardinalfish.py",
-      "generatorSha256": "ea8cbb55574a1d015b79fa3ec560efba0bb4fff155de5e272696c79ec4ce3e2d",
-      "recipe": "/Applications/Blender.app/Contents/MacOS/Blender --threads 4 -b --python src/rendering/modeling/build_banggai_cardinalfish.py -- /tmp/fish-models/fish-banggai-cardinalfish",
+      "generator": "src/rendering/modeling/build_fish_banggai_cardinalfish.py",
+      "generatorSha256": "0a79d617fa02a001e4fc16b95e0feda78c8053597c7dfa57abf554011ba0ec4d",
+      "recipe": "blender --background --python src/rendering/modeling/build_fish_banggai_cardinalfish.py",
       "contractValidated": true,
-      "status": "candidate-awaiting-root-review"
+      "status": "active-production-runtime"
     },
     {
       "id": "fish-mandarin-dragonet",
       "fishSpeciesId": "mandarin-dragonet",
-      "file": "fish-mandarin-dragonet.glb",
-      "path": "src/rendering/assets/fish/fish-mandarin-dragonet.glb",
+      "file": "mandarin-dragonet.glb",
+      "path": "src/rendering/assets/fish/mandarin-dragonet.glb",
       "inspectionReport": "src/rendering/assets/fish/fish-mandarin-dragonet-inspection.json",
       "kind": "fish",
       "rigArchetype": "benthic_percher_dragonet",
       "species": "Synchiropus splendidus (Mandarin Dragonet)",
-      "sha256": "3adb30c2a5c88d1a8ac3a336446d1341641762c01c19dace6f5b95310cffc52e",
-      "bytes": 1377868,
-      "triangles": 15460,
+      "sha256": "8b6fe6a7a7a0ca6f95fccf0b934f64f276a7958cd03a072d438b38a1b36fdd2d",
+      "bytes": 784264,
+      "triangles": 10028,
       "dimensionsM": [
-        0.035142,
-        0.04049,
-        0.075044
+        0.746473,
+        1.160377,
+        1.99434
       ],
       "boundsM": {
         "min": [
-          -0.017571,
-          -0.015187,
-          -0.037044
+          -0.373236,
+          -0.535849,
+          -0.99434
         ],
         "max": [
-          0.017571,
-          0.025303,
-          0.038
+          0.373236,
+          0.624528,
+          1
         ]
       },
       "joints": [
@@ -308,8 +328,12 @@
         "spine_2",
         "spine_3",
         "spine_4",
+        "spine_5",
         "pectoral_L",
-        "pectoral_R"
+        "pectoral_R",
+        "jaw",
+        "operculum_L",
+        "operculum_R"
       ],
       "animations": [
         "mandarin_dragonet_hover_swim"
@@ -318,14 +342,14 @@
         {
           "id": "mandarin_dragonet_body",
           "role": "fish",
-          "vertexCount": 7912
+          "vertexCount": 5060
         }
       ],
-      "generator": "src/rendering/modeling/build_mandarin_dragonet.py",
-      "generatorSha256": "7b446be469adf26399a45c6d034c49ffb1d3706024cc5c43505759f5f829604d",
-      "recipe": "/Applications/Blender.app/Contents/MacOS/Blender --threads 4 -b --python src/rendering/modeling/build_mandarin_dragonet.py -- /tmp/fish-models/fish-mandarin-dragonet",
+      "generator": "src/rendering/modeling/build_fish_mandarin_dragonet.py",
+      "generatorSha256": "a228dfe65db7865a2f36dcb766106916d2360eea9b9d1a9d96f57b1167faf610",
+      "recipe": "blender --background --python src/rendering/modeling/build_fish_mandarin_dragonet.py",
       "contractValidated": true,
-      "status": "candidate-awaiting-root-review"
+      "status": "active-production-runtime"
     }
   ],
   "runtimeSuppliedAssets": [
@@ -341,32 +365,80 @@
       "bytes": 949948,
       "triangles": 12780,
       "modelBounds": {
-        "min": [-0.07237204909324646, -0.08050145953893661, 6.726076549057325e-7],
-        "max": [0.07339812070131302, 0.1266402304172516, 2.0055999755859375]
+        "min": [
+          -0.07237204909324646,
+          -0.08050145953893661,
+          6.726076549057325e-7
+        ],
+        "max": [
+          0.07339812070131302,
+          0.1266402304172516,
+          2.0055999755859375
+        ]
       },
       "biologicalReferenceLengthInches": 24,
       "renderedForebodyLengthInches": 9,
-      "missingBodyRegions": ["rear body", "tail"],
-      "animationClips": ["crevice_idle"],
-      "animationTracks": ["probe", "body_mid", "neck", "head", "jaw"],
-      "headBoneBindPosition": [0, 0, 1.56],
+      "missingBodyRegions": [
+        "rear body",
+        "tail"
+      ],
+      "animationClips": [
+        "crevice_idle"
+      ],
+      "animationTracks": [
+        "probe",
+        "body_mid",
+        "neck",
+        "head",
+        "jaw"
+      ],
+      "headBoneBindPosition": [
+        0,
+        0,
+        1.56
+      ],
       "sceneResidence": {
-        "rightIslandLocalBodyCenterMeters": [0.02, 0.02, 0.18],
+        "rightIslandLocalBodyCenterMeters": [
+          0.02,
+          0.02,
+          0.18
+        ],
         "policy": "Fixed in the bottom-right cave; no left-cave or open-water fallback.",
         "visibleHeadProbeClearanceRadiusMeters": 0.1,
         "embeddedForebody": "The rear of the supplied partial model remains inside and occluded by the cave; only the exposed head-to-probe segment is clearance-checked. Root visual review is pending."
       },
       "textures": [
-        { "name": "snowflake-moray-normal", "mimeType": "image/png", "widthPx": 512, "heightPx": 512, "bytes": 74774 },
-        { "name": "snowflake-moray-orm", "mimeType": "image/png", "widthPx": 512, "heightPx": 512, "bytes": 56773 },
-        { "name": "snowflake-moray-basecolor", "mimeType": "image/png", "widthPx": 768, "heightPx": 768, "bytes": 329945 }
+        {
+          "name": "snowflake-moray-normal",
+          "mimeType": "image/png",
+          "widthPx": 512,
+          "heightPx": 512,
+          "bytes": 74774
+        },
+        {
+          "name": "snowflake-moray-orm",
+          "mimeType": "image/png",
+          "widthPx": 512,
+          "heightPx": 512,
+          "bytes": 56773
+        },
+        {
+          "name": "snowflake-moray-basecolor",
+          "mimeType": "image/png",
+          "widthPx": 768,
+          "heightPx": 768,
+          "bytes": 329945
+        }
       ],
       "textureDeliveryException": "Original Blender procedural moray GLB (build_snowflake_moray_eel.py) with 768x768 BaseColor and 512x512 Normal/ORM PNG maps; hash-scoped in budgets.ts and kept under 1.5 MiB.",
       "thumbnail": {
         "path": "public/fish/snowflake-moray-eel.webp",
         "sha256": "8d8e50830454eac45c89f0d3efb4eca948dfe6cf313707859797767c6567dec7",
         "bytes": 14618,
-        "dimensionsPx": [600, 400],
+        "dimensionsPx": [
+          600,
+          400
+        ],
         "use": "service-picker thumbnail only; never an in-tank sprite fallback"
       },
       "provenanceStatus": "Original project-authored procedural Echidna nebulosa model generated by src/rendering/modeling/build_snowflake_moray_eel.py (blend: src/rendering/assets/splat-fish/blend/snowflake-moray-eel.blend)."
