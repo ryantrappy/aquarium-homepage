@@ -1,7 +1,7 @@
 import { MeshStandardNodeMaterial, ShaderMaterial, type Material, type CubeTexture, type DataTexture, type Node, type Vector4, type WebGPURenderer } from 'three/webgpu'
 import {
   abs, color as rgb, dot, float, materialColor, materialEmissive, mix, normalViewGeometry, normalWorldGeometry,
-  positionViewDirection, positionWorld, smoothstep, step, texture, texture3D, uv, vec3, vertexColor, wgslFn,
+  positionLocal, positionViewDirection, positionWorld, smoothstep, step, texture, texture3D, uv, vec3, vertexColor, wgslFn,
 } from 'three/tsl'
 import { shadeWebGPUSand } from './webgpu-sand'
 import { fixtureExcitationShader, fixtureShader } from './webgpu-fixture'
@@ -20,7 +20,15 @@ import { getWebGPUTerraceColonyId, shadeWebGPUTerraceCoral } from './webgpu-terr
 import { WEBGPU_ROCK_UNDERSIDE_BOUNCE, rockSurface } from './webgpu-rock'
 import { shadeWebGPUAcropora } from './webgpu-acropora'
 import { applyWebGPUSpeciesPolish, getWebGPUFishSpecies } from './webgpu-species-polish'
-import { isWebGPUAnemoneMaterial, shadeWebGPUAnemone } from './webgpu-anemone'
+import {
+  applyWebGPUAnemoneDeflection,
+  createWebGPUAnemoneDeflectionUniforms,
+  isWebGPUAnemoneMaterial,
+  shadeWebGPUAnemone,
+  writeWebGPUAnemoneDeflectionUniforms,
+  type WebGPUAnemoneDeflectionUniforms,
+  type WebGPUAnemoneDeflectorSlot,
+} from './webgpu-anemone'
 import { createCoralliteMap, reliefNormal } from './webgpu-corallites'
 import { shadeCoralTissue } from './webgpu-coral-tissue'
 
@@ -37,6 +45,7 @@ function shade(
   sourceMaterial?: Material,
   fishShadowSlots?: readonly Vector4[],
   reefFlow?: WebGPUReefFlowUniforms,
+  anemoneDeflection?: WebGPUAnemoneDeflectionUniforms,
 ) {
   const { grade, caustics, fish, sway } = inputs
   if (inputs.layer === 'rear') {
@@ -54,7 +63,14 @@ function shade(
   const { clamUniforms } = inputs
   if (fish) node.positionNode = fishPosition(fish)
   else if (clamPart && clamUniforms) node.positionNode = clamPosition(clamPart, clamUniforms)
-  else if (sway) node.positionNode = coralPosition(sway, inputs.hammer, inputs.tissue, reefFlow)
+  else if (sway) {
+    const swayed = coralPosition(sway, inputs.hammer, inputs.tissue, reefFlow)
+    const isBubbleAnemone = inputs.tissue === 'bubble'
+    const isAnemoneCrown = isBubbleAnemone || Boolean(sourceMaterial && isWebGPUAnemoneMaterial(sourceMaterial))
+    node.positionNode = isAnemoneCrown && anemoneDeflection
+      ? applyWebGPUAnemoneDeflection(positionLocal, swayed as Node<'vec3'>, isBubbleAnemone, anemoneDeflection)
+      : swayed
+  }
   let color = materialColor.rgb
   let emission: Node<'vec3'> = materialEmissive
   let biofluorescence: Node<'vec3'> | undefined
@@ -205,6 +221,7 @@ export function createSurfaceLibrary(
 ) {
   const cups = createCoralliteMap()
   const clamUniforms = createWebGPUClamUniforms()
+  const anemoneDeflection = createWebGPUAnemoneDeflectionUniforms()
   const bindings = new WeakMap<Material, BoundInputs>()
   const standard = renderer.library.fromMaterial.bind(renderer.library)
   renderer.library.fromMaterial = material => {
@@ -213,7 +230,9 @@ export function createSurfaceLibrary(
     const node = material instanceof ShaderMaterial
       ? waterMaterial(material, inputs.layer, probe, led, photoperiod, inputs.waterDisturbances)
       : standard(material)
-    if (node instanceof MeshStandardNodeMaterial) shade(node, inputs, cups, photoperiod, material, fishShadowSlots, reefFlow)
+    if (node instanceof MeshStandardNodeMaterial) {
+      shade(node, inputs, cups, photoperiod, material, fishShadowSlots, reefFlow, anemoneDeflection)
+    }
     if (
       inputs.sway
       || inputs.fish
@@ -243,6 +262,9 @@ export function createSurfaceLibrary(
     setClamReaction(retract: number, breathTime: number) {
       clamUniforms.uClamRetract.value = Number.isFinite(retract) ? Math.max(0, Math.min(1, retract)) : 0
       clamUniforms.uClamBreathTime.value = Number.isFinite(breathTime) ? Math.max(0, breathTime) : 0
+    },
+    setAnemoneDeflection(slots: readonly WebGPUAnemoneDeflectorSlot[]) {
+      writeWebGPUAnemoneDeflectionUniforms(anemoneDeflection, slots)
     },
     dispose: () => cups.dispose(),
     bind(material: Material, inputs: SurfaceInputs) {

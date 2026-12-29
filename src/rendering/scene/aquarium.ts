@@ -30,7 +30,12 @@ import type { OverviewFaces } from './reef-overview'
 import { loadReefVisibility } from './reef-visibility'
 import * as THREE from 'three'
 import { applyLiveRockMaterial } from './coral-material'
-import { mountedAnemoneHosts } from './anemone-host'
+import { mountedAnemoneCrownZones, mountedAnemoneHosts, type AnemoneCrownZone } from './anemone-host'
+import {
+  CLOWNFISH_DEFLECTOR_HALF_SPAN_M,
+  CLOWNFISH_DEFLECTOR_RADIUS_M,
+  createAnemoneDeflectionController,
+} from './anemone-deflection'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { MissingModelTexture, validateAquariumModel } from './model-validation'
 import { disposeTree } from './dispose-tree'
@@ -1543,6 +1548,20 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const clamBoundsBox = new THREE.Box3()
   const clamBoundsCenter = new THREE.Vector3()
   const clamBoundsSize = new THREE.Vector3()
+  const anemoneDeflection = createAnemoneDeflectionController()
+  const anemoneCrownZones: AnemoneCrownZone[] = []
+  const anemoneDeflectorScratch: Array<{
+    id: string
+    x: number
+    y: number
+    z: number
+    radius: number
+    axisX: number
+    axisY: number
+    axisZ: number
+    halfSpan: number
+  }> = []
+  const anemoneAxisScratch = new THREE.Vector3()
   const visibilitySampleWorld = new THREE.Vector3()
   const visibilityRayEnd = new THREE.Vector3()
   // Meshes belonging to no-service ambient schoolmates (sailfin, chromis,
@@ -1796,7 +1815,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (rubbleTalusPlacement) { disposeRubbleTalusMaterials(rubbleTalusPlacement); rubbleTalusPlacement = undefined }
     if (reefFreshAssembly) { reefFreshAssembly.dispose(); reefFreshAssembly = undefined }
     reefs.forEach(reef => { scene.remove(reef) }); reefs.length = 0; hitMeshes.length = 0; reefMeshes.length = 0; fishMeshes.length = 0
-    clamWorldTarget = undefined; clamMeshes.length = 0
+    clamWorldTarget = undefined; clamMeshes.length = 0; anemoneCrownZones.length = 0
     reefControllers = []; habitat.obstacles = []; habitat.anchors = []
     cleaningStation.preemptAll('rebuild')
     for (const item of [...fish, ...schoolmates]) item.cleaningPitchOffset = 0
@@ -1877,6 +1896,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       }
       try {
         habitat.anchors.push(...mountedAnemoneHosts(assembled.mountedCorals, REEF_FRESH_ISLAND_ID))
+        anemoneCrownZones.push(...mountedAnemoneCrownZones(assembled.mountedCorals))
       } catch (error) {
         console.warn('Reef-fresh host anemone anchor unavailable', error)
       }
@@ -1969,6 +1989,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       let hostAnchors: ReturnType<typeof mountedAnemoneHosts>
       try {
         hostAnchors = mountedAnemoneHosts(assembled.mountedCorals, `reef-${i}`)
+        anemoneCrownZones.push(...mountedAnemoneCrownZones(assembled.mountedCorals))
         const mountedOrigins = snapshotMountedCoralOrigins(assembled.mountedCorals)
         result = instantiateModularReefHabitat(islandKind, uniformScale, position, `reef-${i}`, yaw, mounts, habitat.bounds, mountedOrigins)
       } catch (error) {
@@ -2013,6 +2034,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       let surfaceCoralObstacles: ReturnType<typeof createSurfaceCoralObstacles>
       try {
         habitat.anchors.push(...mountedAnemoneHosts(controller.mountedCorals, islandId))
+        anemoneCrownZones.push(...mountedAnemoneCrownZones(controller.mountedCorals))
         surfaceCoralObstacles = createSurfaceCoralObstacles(controller.instancedMeshes, islandId)
       } catch (error) {
         failReefSetup(`Reef module ${islandId} habitat geometry unavailable: ${String(error)}`)
@@ -3408,6 +3430,53 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         swimmers: shadowCastersScratch,
       })
       gpu.setClamReaction?.(clamState.retract, clamState.breathTime)
+      let anemoneCandidateCount = 0
+      if (anemoneCrownZones.length > 0) {
+        for (let groupIdx = 0; groupIdx < 2; groupIdx++) {
+          const list = groupIdx === 0 ? fish : schoolmates
+          for (let i = 0; i < list.length; i++) {
+            const item = list[i]!
+            if (item.fallback || !item.root.visible) continue
+            if (item.service.fishId !== 'ocellaris-clownfish') continue
+            anemoneAxisScratch.set(0, 0, 1).applyQuaternion(item.root.quaternion)
+            const id = item.schoolmate ? `schoolmate:${item.service.id}:${item.root.uuid}` : item.service.id
+            let candidate = anemoneDeflectorScratch[anemoneCandidateCount]
+            if (!candidate) {
+              candidate = {
+                id,
+                x: item.root.position.x,
+                y: item.root.position.y,
+                z: item.root.position.z,
+                radius: CLOWNFISH_DEFLECTOR_RADIUS_M,
+                axisX: anemoneAxisScratch.x,
+                axisY: anemoneAxisScratch.y,
+                axisZ: anemoneAxisScratch.z,
+                halfSpan: CLOWNFISH_DEFLECTOR_HALF_SPAN_M,
+              }
+              anemoneDeflectorScratch.push(candidate)
+            } else {
+              candidate.id = id
+              candidate.x = item.root.position.x
+              candidate.y = item.root.position.y
+              candidate.z = item.root.position.z
+              candidate.radius = CLOWNFISH_DEFLECTOR_RADIUS_M
+              candidate.axisX = anemoneAxisScratch.x
+              candidate.axisY = anemoneAxisScratch.y
+              candidate.axisZ = anemoneAxisScratch.z
+              candidate.halfSpan = CLOWNFISH_DEFLECTOR_HALF_SPAN_M
+            }
+            anemoneCandidateCount++
+          }
+        }
+      }
+      const anemoneSlots = anemoneDeflection.step(steps * SIMULATION_STEP_SECONDS, {
+        paused: environmentStopped,
+        reducedMotion: environmentReducedMotion,
+        zones: anemoneCrownZones,
+        candidates: anemoneDeflectorScratch,
+        candidateCount: anemoneCandidateCount,
+      })
+      gpu.setAnemoneDeflection?.(anemoneSlots)
       gpu.render(scene, camera, effectiveEnvTime, shaftMode === 'raymarch', Boolean(devPerf))
     }
     else gl!.render(scene, camera)
@@ -4764,6 +4833,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     dispose() {
       if (disposed) return; disposed = true; pointerPresence.clear(); cameraFollowListener = undefined; abort.abort(); observer.disconnect(); hudObserver?.disconnect(); if (hudRepositionFrame && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(hudRepositionFrame); hudRepositionFrame = 0 }; renderer.setAnimationLoop(null); lazyQueue = []
       clamMeshes.length = 0; clamWorldTarget = undefined; clamReaction.reset()
+      anemoneCrownZones.length = 0; anemoneDeflection.reset()
       rejectLookDevWaiters(new Error('Aquarium was disposed before look-dev capture readiness.'))
       rockDetailMap?.dispose()
       glassEnclosure.dispose()
