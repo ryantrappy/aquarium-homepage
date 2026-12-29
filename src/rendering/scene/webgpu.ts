@@ -22,6 +22,7 @@ import { BLUE_TANG_FIN, bindBlueTangGait, prepareBlueTang } from './webgpu-blue-
 import { bindGrouperGait } from './webgpu-grouper'
 import { WEBGPU_FIXTURE } from './webgpu-fixture'
 import { createWebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
+import type { WeatherCloudModulation } from './weather-clouds'
 import type { PhotoperiodWeights } from '../../lib/lighting-settings'
 import { createLedReflection } from './webgpu-led-reflection'
 import { createSurfaceLibrary } from './webgpu-surfaces'
@@ -104,8 +105,8 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
   surfaces = createSurfaceLibrary(renderer, target.texture, led, fishShadowSlots, photoperiod, reefFlow)
   return {
     renderer, dispose, fixture: WEBGPU_FIXTURE,
-    setPhotoperiodWeights(weights: PhotoperiodWeights) {
-      return photoperiod.apply(weights)
+    setPhotoperiodWeights(weights: PhotoperiodWeights, weather?: WeatherCloudModulation) {
+      return photoperiod.apply(weights, weather)
     },
     setReefFlow(phaseOffset: number, ampScale: number, leanX: number) {
       reefFlow.phaseOffset.value = Number.isFinite(phaseOffset) ? phaseOffset : 0

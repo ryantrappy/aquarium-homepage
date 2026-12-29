@@ -87,8 +87,8 @@ export function evaluateShaftBayerJitter(tx: number, ty: number): number {
 // from view Z, stopping at the first opaque hit or the water surface.
 // Uses exact 2×2 Bayer sub-step strata paired with a ±0.5-texel bilinear box
 // filter so linear-HDR volumetric shafts descend smoothly with zero striping.
-const scatter = wgslFn<[Node, Node, Node, Node, Node, Node]>(`
-fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: f32, shaftSize: vec2f) -> vec4f {
+const scatter = wgslFn<[Node, Node, Node, Node, Node, Node, Node]>(`
+fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: f32, shaftSize: vec2f, cloudBand: vec4f) -> vec4f {
   let ray = normalize((inverseProjection * vec4f(st*vec2f(2.0,-2.0)+vec2f(-1.0,1.0),1.0,1.0)).xyz);
   let start = max(0.0,(2.8-eye.z)/ray.z);
   let end = min(viewZ/ray.z,(-5.5-eye.z)/ray.z);
@@ -116,7 +116,9 @@ fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: 
     let curtain = 0.24 + 0.76 * shaftNoise(vec2f(surf.x*6.2+t*0.06,p.y*0.26));
     let gate = smoothstep(-0.18,0.56,wave.w)*curtain;
     let beam = pow(beamPattern(surf,t),1.55) * (0.14 + 0.86*gate);
-    sum += (beam * (${WEBGPU_SHAFT_PANEL_BEAM_GAIN.toFixed(1)} * panel) + ${WEBGPU_SHAFT_PANEL_CORE_GLOW.toFixed(3)} * panel) * fade * stride;
+    let cd = (surf.x - cloudBand.x) / max(cloudBand.y, 0.5);
+    let cloudAtten = mix(1.0, 0.22, clamp(exp(-cd * cd * 1.15) * cloudBand.z, 0.0, 1.0));
+    sum += (beam * (${WEBGPU_SHAFT_PANEL_BEAM_GAIN.toFixed(1)} * panel) + ${WEBGPU_SHAFT_PANEL_CORE_GLOW.toFixed(3)} * panel) * fade * stride * cloudAtten;
   }
   let attenuation = mix(1.0,smoothstep(start,start+2.6,hit)*0.40,smoothstep(-1.35,1.35,end-limit));
   // Output linear HDR volumetric scatter scaled for pre-ACES compositing.
@@ -141,8 +143,9 @@ export function createWebGPULighting(
   const viewZ = perspectiveDepthToViewZ(texture(depth).r, uniform(camera.near), uniform(camera.far))
   const time = uniform(0)
   const shaftTargetSize = uniform(new Vector2(720, 450))
+  const cloudBand = photoperiod ? photoperiod.weatherCloud : vec4(0, 2.75, 0, 0)
   const shafts = rtt(scatter(screenUV, viewZ, uniform(camera.position),
-    uniform(camera.projectionMatrixInverse), time, shaftTargetSize), null, null, { depthBuffer: false })
+    uniform(camera.projectionMatrixInverse), time, shaftTargetSize, cloudBand), null, null, { depthBuffer: false })
   // A paused scene can still receive more than one redraw per frame.
   shafts.updateBeforeType = NodeUpdateType.RENDER
   let color = source.rgb

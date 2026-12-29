@@ -127,6 +127,15 @@ fn applyCausticLight(
 
 const fishCausticFootprint = wgslFn<[Node]>(shaftFootprintShader)
 
+const cloudCausticFactor = wgslFn<[Node, Node]>(`
+fn weatherCloudCausticAtten(worldX: f32, cloudBand: vec4f) -> vec2f {
+  let cd = (worldX - cloudBand.x) / max(cloudBand.y, 0.5);
+  let mask = clamp(exp(-cd * cd * 1.15) * cloudBand.z, 0.0, 1.0);
+  // x: caustic attenuation (soft diffused light under cloud), y: soft overhead radiance shadow
+  return vec2f(mix(1.0, 0.24, mask), mix(1.0, 0.74, mask));
+}
+`)
+
 const FISH_CAUSTIC_MAX_BOOST = 0.24
 const FISH_CAUSTIC_MAX_TROUGH = 0.025
 const FISH_CAUSTIC_BELLY = -0.10
@@ -228,11 +237,20 @@ export function applyWebGPUCaustics(
     skyOpen = smoothstep(0.18, 0.68, vis.g.max(vis.b.mul(0.85)))
   }
 
+  const cloudSample = photoperiod
+    ? (cloudCausticFactor(surf.x, photoperiod.weatherCloud) as Node<'vec2'>)
+    : undefined
+  const cloudAtten: Node<'float'> = cloudSample ? cloudSample.x : float(1)
+  // Soft spatial cloud shadow on sky-facing surfaces (never affects overhangs or clear sky).
+  const cloudSkyShadow: Node<'float'> = cloudSample
+    ? float(1).add(cloudSample.y.sub(1).mul(smoothstep(-0.15, 0.72, up)))
+    : float(1)
+
   if (inputs.fish) {
     const incidence = smoothstep(FISH_CAUSTIC_BELLY, FISH_CAUSTIC_SHOULDER, up)
     const waterTransmission = smoothstep(FISH_CAUSTIC_NEAR, FISH_CAUSTIC_FAR, dist).mul(-FISH_CAUSTIC_DEPTH_LOSS).add(1)
     const footprint = (fishCausticFootprint(positionWorld) as Node<'float'>).mul(0.62).add(0.38)
-    const projectedMask = incidence.mul(waterTransmission).mul(footprint).mul(focusMod).mul(skyOpen)
+    const projectedMask = incidence.mul(waterTransmission).mul(footprint).mul(focusMod).mul(skyOpen).mul(cloudAtten)
     const factor = fishCausticFactor(
       output.rgb,
       diffuseColor.rgb,
@@ -242,12 +260,12 @@ export function applyWebGPUCaustics(
     ) as Node<'float'>
     // Relative irradiance preserves the color of dark margins and stripes.
     // The fixture already supplies the time-of-day spectrum.
-    return vec4(output.rgb.mul(factor).mul(fixtureLight), output.a)
+    return vec4(output.rgb.mul(factor).mul(fixtureLight).mul(cloudSkyShadow), output.a)
   }
 
   const depthFade = dist.mul(-0.042).add(1).clamp(0.42, 1)
   const surfaceGainNode = photoperiod
-    ? float(surfaceGain).mul(photoperiod.causticGainScale)
+    ? float(surfaceGain).mul(photoperiod.causticGainScale).mul(cloudAtten)
     : float(surfaceGain)
 
   const lit = modulateCaustics(
@@ -261,6 +279,6 @@ export function applyWebGPUCaustics(
     photoperiod ? photoperiod.causticPeakTint : vec3(...DAYLIGHT_CAUSTIC_PEAK),
   ) as Node<'vec3'>
 
-  const shaded = lit.mul(fixtureLight)
+  const shaded = lit.mul(fixtureLight).mul(cloudSkyShadow)
   return vec4(biofluorescence ? shaded.add(biofluorescence) : shaded, output.a)
 }

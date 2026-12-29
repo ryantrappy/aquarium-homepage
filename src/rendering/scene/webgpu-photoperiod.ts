@@ -1,9 +1,13 @@
-import { Color, Vector3 } from 'three/webgpu'
+import { Color, Vector3, Vector4 } from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import {
   normalizePhotoperiodWeights,
   type PhotoperiodWeights,
 } from '../../lib/lighting-settings'
+import {
+  CLEAR_WEATHER_CLOUD_MODULATION,
+  type WeatherCloudModulation,
+} from './weather-clouds'
 import { WEBGPU_FIXTURE } from './webgpu-fixture'
 
 export type Vec3Tuple = readonly [number, number, number]
@@ -278,11 +282,19 @@ export type EvaluatedWebGPUPhotoperiod = Readonly<{
   rimIntensity: number
 }>
 
+function scaleVec3(v: Vec3Tuple, factor: number): Vec3Tuple {
+  return factor === 1 ? v : [v[0] * factor, v[1] * factor, v[2] * factor]
+}
+
 /**
  * Pure TypeScript evaluator for all WebGPU photoperiod parameters from normalized
- * `{ daylight, sunset, actinic }` blend weights.
+ * `{ daylight, sunset, actinic }` blend weights and optional daytime Auto Weather Mode
+ * passing-cloud modulation (AQ-200).
  */
-export function evaluateWebGPUPhotoperiod(weights: PhotoperiodWeights): EvaluatedWebGPUPhotoperiod {
+export function evaluateWebGPUPhotoperiod(
+  weights: PhotoperiodWeights,
+  weather?: WeatherCloudModulation,
+): EvaluatedWebGPUPhotoperiod {
   const w = normalizePhotoperiodWeights(weights)
   const d = WEBGPU_PHOTOPERIOD_PRESETS.daylight
   const s = WEBGPU_PHOTOPERIOD_PRESETS.sunset
@@ -290,12 +302,15 @@ export function evaluateWebGPUPhotoperiod(weights: PhotoperiodWeights): Evaluate
   const dc = PRESET_LINEAR_COLORS.daylight
   const sc = PRESET_LINEAR_COLORS.sunset
   const ac = PRESET_LINEAR_COLORS.actinic
+  const cloud = weather && (weather.cloudCover > 0 || weather.spatialDepth > 0)
+    ? weather
+    : CLEAR_WEATHER_CLOUD_MODULATION
 
   return {
     fixtureShade: blendVec3(d.fixtureShade, s.fixtureShade, a.fixtureShade, w),
-    fixtureCrown: blendVec3(d.fixtureCrown, s.fixtureCrown, a.fixtureCrown, w),
+    fixtureCrown: scaleVec3(blendVec3(d.fixtureCrown, s.fixtureCrown, a.fixtureCrown, w), cloud.crownScale),
     fixtureFishShade: blendVec3(d.fixtureFishShade, s.fixtureFishShade, a.fixtureFishShade, w),
-    fixtureFishCrown: blendVec3(d.fixtureFishCrown, s.fixtureFishCrown, a.fixtureFishCrown, w),
+    fixtureFishCrown: scaleVec3(blendVec3(d.fixtureFishCrown, s.fixtureFishCrown, a.fixtureFishCrown, w), cloud.crownScale),
     rearBottom: blendVec3(d.rearBottom, s.rearBottom, a.rearBottom, w),
     rearMid: blendVec3(d.rearMid, s.rearMid, a.rearMid, w),
     rearUpper: blendVec3(d.rearUpper, s.rearUpper, a.rearUpper, w),
@@ -304,14 +319,14 @@ export function evaluateWebGPUPhotoperiod(weights: PhotoperiodWeights): Evaluate
     rearEmissiveGain: blendNumber(d.rearEmissiveGain, s.rearEmissiveGain, a.rearEmissiveGain, w),
     hazeBottom: blendVec3(d.hazeBottom, s.hazeBottom, a.hazeBottom, w),
     hazeTop: blendVec3(d.hazeTop, s.hazeTop, a.hazeTop, w),
-    shaftTintScale: blendVec3(d.shaftTintScale, s.shaftTintScale, a.shaftTintScale, w),
-    ledTint: blendVec3(d.ledTint, s.ledTint, a.ledTint, w),
+    shaftTintScale: scaleVec3(blendVec3(d.shaftTintScale, s.shaftTintScale, a.shaftTintScale, w), cloud.shaftScale),
+    ledTint: scaleVec3(blendVec3(d.ledTint, s.ledTint, a.ledTint, w), cloud.ledScale),
     surfaceBaseTint: blendVec3(d.surfaceBaseTint, s.surfaceBaseTint, a.surfaceBaseTint, w),
     surfaceSkyTint: blendVec3(d.surfaceSkyTint, s.surfaceSkyTint, a.surfaceSkyTint, w),
-    surfaceLampTint: blendVec3(d.surfaceLampTint, s.surfaceLampTint, a.surfaceLampTint, w),
+    surfaceLampTint: scaleVec3(blendVec3(d.surfaceLampTint, s.surfaceLampTint, a.surfaceLampTint, w), cloud.ledScale),
     causticShoulderTint: blendVec3(d.causticShoulderTint, s.causticShoulderTint, a.causticShoulderTint, w),
     causticPeakTint: blendVec3(d.causticPeakTint, s.causticPeakTint, a.causticPeakTint, w),
-    causticGainScale: blendNumber(d.causticGainScale, s.causticGainScale, a.causticGainScale, w),
+    causticGainScale: blendNumber(d.causticGainScale, s.causticGainScale, a.causticGainScale, w) * cloud.causticScale,
     rockBounceScale: blendVec3(d.rockBounceScale, s.rockBounceScale, a.rockBounceScale, w),
     sandEdgeTint: blendVec3(d.sandEdgeTint, s.sandEdgeTint, a.sandEdgeTint, w),
     particleTint: blendVec3(d.particleTint, s.particleTint, a.particleTint, w),
@@ -323,7 +338,7 @@ export function evaluateWebGPUPhotoperiod(weights: PhotoperiodWeights): Evaluate
     hemiGroundLinear: blendVec3(dc.hemiGround, sc.hemiGround, ac.hemiGround, w),
     hemiIntensity: blendNumber(d.hemiIntensity, s.hemiIntensity, a.hemiIntensity, w),
     keyColorLinear: blendVec3(dc.keyColor, sc.keyColor, ac.keyColor, w),
-    keyIntensityScale: blendNumber(d.keyIntensityScale, s.keyIntensityScale, a.keyIntensityScale, w),
+    keyIntensityScale: blendNumber(d.keyIntensityScale, s.keyIntensityScale, a.keyIntensityScale, w) * cloud.keyScale,
     keyPositionOffset: blendVec3(d.keyPositionOffset, s.keyPositionOffset, a.keyPositionOffset, w),
     fillColorLinear: blendVec3(dc.fillColor, sc.fillColor, ac.fillColor, w),
     fillIntensityScale: blendNumber(d.fillIntensityScale, s.fillIntensityScale, a.fillIntensityScale, w),
@@ -369,6 +384,15 @@ export function createWebGPUPhotoperiodUniforms(
   const sandEdgeTint = vec3Uniform(init.sandEdgeTint)
   const particleTint = vec3Uniform(init.particleTint)
   const fluorescenceGain = uniform(init.fluorescenceGain)
+  // Packed passing-cloud band: x=cloudCenterX, y=cloudHalfWidth, z=spatialDepth, w=cloudCover
+  const weatherCloud = uniform(
+    new Vector4(
+      CLEAR_WEATHER_CLOUD_MODULATION.cloudCenterX,
+      CLEAR_WEATHER_CLOUD_MODULATION.cloudHalfWidth,
+      CLEAR_WEATHER_CLOUD_MODULATION.spatialDepth,
+      CLEAR_WEATHER_CLOUD_MODULATION.cloudCover,
+    ),
+  )
 
   return {
     fixtureShade,
@@ -396,8 +420,12 @@ export function createWebGPUPhotoperiodUniforms(
     sandEdgeTint,
     particleTint,
     fluorescenceGain,
-    apply(weights: PhotoperiodWeights): EvaluatedWebGPUPhotoperiod {
-      const next = evaluateWebGPUPhotoperiod(weights)
+    weatherCloud,
+    apply(weights: PhotoperiodWeights, weather?: WeatherCloudModulation): EvaluatedWebGPUPhotoperiod {
+      const next = evaluateWebGPUPhotoperiod(weights, weather)
+      const cloud = weather && (weather.cloudCover > 0 || weather.spatialDepth > 0)
+        ? weather
+        : CLEAR_WEATHER_CLOUD_MODULATION
       fixtureShade.value.set(next.fixtureShade[0], next.fixtureShade[1], next.fixtureShade[2])
       fixtureCrown.value.set(next.fixtureCrown[0], next.fixtureCrown[1], next.fixtureCrown[2])
       fixtureFishShade.value.set(next.fixtureFishShade[0], next.fixtureFishShade[1], next.fixtureFishShade[2])
@@ -423,6 +451,7 @@ export function createWebGPUPhotoperiodUniforms(
       sandEdgeTint.value.set(next.sandEdgeTint[0], next.sandEdgeTint[1], next.sandEdgeTint[2])
       particleTint.value.set(next.particleTint[0], next.particleTint[1], next.particleTint[2])
       fluorescenceGain.value = next.fluorescenceGain
+      weatherCloud.value.set(cloud.cloudCenterX, cloud.cloudHalfWidth, cloud.spatialDepth, cloud.cloudCover)
       return next
     },
   }

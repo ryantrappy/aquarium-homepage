@@ -24,7 +24,11 @@ import { networkPumpDisplay } from '../lib/network-pump'
 import { DiskReservoir, type DiskReservoirState } from './DiskReservoir'
 import { diskReservoirDisplay } from '../lib/disk-reservoir'
 import { AquariumThermometer } from './AquariumThermometer'
-import { DEFAULT_LIGHTING_MODE, type LightingMode } from '../lib/lighting-settings'
+import {
+  DEFAULT_LIGHTING_MODE,
+  DEFAULT_WEATHER_MODE_ENABLED,
+  type LightingMode,
+} from '../lib/lighting-settings'
 import { wallHeaterDisplay } from '../rendering/scene/wall-heater'
 import {
   DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
@@ -63,6 +67,7 @@ type AquariumSceneProps = {
   onFoodChooserAvailable?: (available: boolean) => void
   onFeedDropped?: () => void
   lightingMode?: LightingMode
+  weatherModeEnabled?: boolean
   pointerReactionsEnabled?: boolean
   followRequest?: FollowServiceRequest
   highlightedServiceId?: string
@@ -136,6 +141,7 @@ export function AquariumScene({
   onFoodChooserAvailable,
   onFeedDropped,
   lightingMode = DEFAULT_LIGHTING_MODE,
+  weatherModeEnabled = DEFAULT_WEATHER_MODE_ENABLED,
   pointerReactionsEnabled = DEFAULT_POINTER_REACTIONS_ENABLED,
   followRequest,
   highlightedServiceId,
@@ -151,7 +157,7 @@ export function AquariumScene({
   const inspectFollowBtnRef = useRef<HTMLButtonElement>(null)
   const controller = useRef<AquariumController | undefined>(undefined)
   const [status, setStatus] = useState<SceneStatus>('loading')
-  const current = useRef({ services, paused, configurationReady, focusFallbackRef, status, lightingMode, zenMode }); current.current = { services, paused, configurationReady, focusFallbackRef, status, lightingMode, zenMode }
+  const current = useRef({ services, paused, configurationReady, focusFallbackRef, status, lightingMode, weatherModeEnabled, zenMode }); current.current = { services, paused, configurationReady, focusFallbackRef, status, lightingMode, weatherModeEnabled, zenMode }
   const [useFallback, setUseFallback] = useState(false)
   const [renderer, setRenderer] = useState<'webgpu' | 'webgl'>()
   const resolvedFoodMode = renderer === 'webgpu' ? foodMode : 'mix'
@@ -296,6 +302,7 @@ export function AquariumScene({
         }, () => current.current.focusFallbackRef?.current ?? null, undefined, onFrameRate, current.current.configurationReady, gpu)
         controller.current.setPredation?.(predationEnabled, records => onEatenChangeRef.current?.(records))
         controller.current.setLightingMode?.(current.current.lightingMode)
+        controller.current.setWeatherModeEnabled?.(current.current.weatherModeEnabled)
         controller.current.setPointerReactionsEnabled?.(reactionsAllowedRef.current)
         controller.current.setCameraFollowListener?.(event => {
           if (cancelled) return
@@ -401,6 +408,9 @@ export function AquariumScene({
   useEffect(() => {
     controller.current?.setLightingMode?.(lightingMode)
   }, [lightingMode, status])
+  useEffect(() => {
+    controller.current?.setWeatherModeEnabled?.(weatherModeEnabled)
+  }, [weatherModeEnabled, status])
   useEffect(() => {
     if (restockSignal === lastRestockSignalRef.current) return
     lastRestockSignalRef.current = restockSignal

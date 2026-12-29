@@ -36,9 +36,12 @@ import { readFpsCounterEnabled, writeFpsCounterEnabled } from '../lib/debug-sett
 import { readShowUnlinkedLabels, writeShowUnlinkedLabels } from '../lib/label-settings'
 import {
   DEFAULT_LIGHTING_MODE,
+  DEFAULT_WEATHER_MODE_ENABLED,
   normalizeLightingMode,
   resolveInitialLightingMode,
+  resolveInitialWeatherModeEnabled,
   writeLightingMode,
+  writeWeatherModeEnabled,
   type LightingMode,
 } from '../lib/lighting-settings'
 import {
@@ -100,6 +103,7 @@ export function ReefHome() {
   const [fpsCounterEnabled, setFpsCounterEnabled] = useState(false)
   const [showUnlinkedLabels, setShowUnlinkedLabels] = useState(false)
   const [lightingMode, setLightingMode] = useState<LightingMode>(DEFAULT_LIGHTING_MODE)
+  const [weatherModeEnabled, setWeatherModeEnabled] = useState<boolean>(DEFAULT_WEATHER_MODE_ENABLED)
   const [pointerReactionsEnabled, setPointerReactionsEnabled] = useState(DEFAULT_POINTER_REACTIONS_ENABLED)
   const [predationEnabled, setPredationEnabled] = useState(false)
   // Opt-in procedural ambient reef soundscape (AQ-181): strictly off on SSR and
@@ -146,6 +150,7 @@ export function ReefHome() {
     setFpsCounterEnabled(readFpsCounterEnabled())
     setShowUnlinkedLabels(readShowUnlinkedLabels())
     setLightingMode(resolveInitialLightingMode(window.location.search))
+    setWeatherModeEnabled(resolveInitialWeatherModeEnabled(window.location.search))
     setPointerReactionsEnabled(readPointerReactionsEnabled())
     setPredationEnabled(readPredationEnabled())
     setThermometerPlacement(readThermometerPlacement())
@@ -469,6 +474,11 @@ export function ReefHome() {
     writeLightingMode(normalized)
   }
 
+  function toggleWeatherMode(enabled: boolean) {
+    setWeatherModeEnabled(enabled)
+    writeWeatherModeEnabled(enabled)
+  }
+
   function togglePointerReactions(enabled: boolean) {
     setPointerReactionsEnabled(enabled)
     writePointerReactionsEnabled(enabled)
@@ -638,6 +648,7 @@ export function ReefHome() {
           onFoodChooserAvailable={setFoodChooserAvailable}
           onFeedDropped={handleFeedDropped}
           lightingMode={lightingMode}
+          weatherModeEnabled={weatherModeEnabled}
           pointerReactionsEnabled={pointerReactionsEnabled}
           followRequest={followRequest}
           highlightedServiceId={servicesOpen ? highlightedServiceId : undefined}
@@ -825,6 +836,8 @@ export function ReefHome() {
         onToggleDemoMaxFish={toggleDemoMaxFish}
         lightingMode={lightingMode}
         onChangeLightingMode={changeLightingMode}
+        weatherModeEnabled={weatherModeEnabled}
+        onToggleWeatherMode={toggleWeatherMode}
         zenMode={zenMode}
         onToggleZenMode={(enabled) => setZenDisplayMode(enabled, { manageFocus: false })}
         onCaptureSnapshot={capturePhoto}
