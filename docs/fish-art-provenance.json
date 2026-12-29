@@ -2,42 +2,7 @@
   "schema_version": 1,
   "purpose": "Provenance for current aquarium fish art. Original PNG sources are archived outside public distribution. The snowflake moray picker image is a project-original Blender render.",
   "asset_policy": "Project-original artwork and Blender renders, or exact documented CC0/CC BY 4.0. No third-party image was used as an input for the four AQ-66 generated candidates. The pre-existing AQ-106 thumbnail has no recorded creator or external-source/license evidence; this entry does not assert third-party license verification.",
-  "known_imagegen_webp_canonicals": [
-    {
-      "species_id": "tailspot-blenny",
-      "path": "public/fish/tailspot-blenny.webp",
-      "sha256": "1618139f0b2f9c21f3cbdfd511ed0999f0d3f7e3f8d6b025a931d6b91c12586b",
-      "bytes": 35322,
-      "dimensions_px": [
-        600,
-        200
-      ],
-      "generation_date": "2026-11-03",
-      "generation_method": "OpenAI built-in ImageGen, as recorded in linked project docs",
-      "history_record": "docs/fish-assets.md",
-      "source_png_path": "not recorded in the repository; do not infer a raw-source filename",
-      "exact_prompt": "not retained in the linked project docs; this manifest does not reconstruct it",
-      "status": "frozen tracked WebP canonical output",
-      "alpha_visible_width_fraction": 0.96
-    },
-    {
-      "species_id": "six-line-wrasse",
-      "path": "public/fish/six-line-wrasse.webp",
-      "sha256": "2efa2d58e31d0f1ceff1a1177237f47656eb5ce73f0cc496fc1665b22e2291ba",
-      "bytes": 39278,
-      "dimensions_px": [
-        600,
-        300
-      ],
-      "generation_date": "2026-11-03",
-      "generation_method": "OpenAI built-in ImageGen, as recorded in linked project docs",
-      "history_record": "docs/fish-assets.md",
-      "source_png_path": "not recorded in the repository; do not infer a raw-source filename",
-      "exact_prompt": "not retained in the linked project docs; this manifest does not reconstruct it",
-      "status": "frozen tracked WebP canonical output",
-      "alpha_visible_width_fraction": 0.906667
-    }
-  ],
+  "known_imagegen_webp_canonicals": [],
   "legacy_unverified_webp": [
     {
       "species_id": "blue-green-chromis",
@@ -97,45 +62,6 @@
     }
   ],
   "new_generated_png_candidates": [
-    {
-      "species_id": "yellow-watchman-goby",
-      "generation_date": "2026-11-04",
-      "tool_mode": "built-in image_gen tool; no CLI/API fallback",
-      "source_path": "/Users/ryantrapp/.codex/generated_images/01a1a16d-77f6-78f1-9a39-69c95fec7a08/exec-9fcb5b72-c00e-4017-8429-49997071456f.png",
-      "copied_byte_for_byte_from_source": true,
-      "prompt": "Use case: photorealistic-natural. Asset type: transparent species cutout for a reef-aquarium fish catalog and in-scene preview. Subject: one adult yellow watchman goby / yellow shrimpgoby (Cryptocentrus cinctus), compact yellow body, pale blue-white spots across the head and upper body, prominent alert eyes, and recognizable goby dorsal and pectoral fins. Composition: clean full-body lateral side profile, entire body and every fin visible with generous transparent padding, fish facing right. Lighting: neutral soft reef light, natural scales and fin detail, no exaggerated glow. Background: genuinely transparent. Constraints: one fish only; show the yellow form; no shrimp, burrow, coral, water, rocks, sand, ground plane, cast shadow, text, border, logo, or watermark.",
-      "sha256": "fd9ead29aa551ccf9d112229f3e83b8a1bc77553abb1577f5142e1ebce31654b",
-      "bytes": 1680633,
-      "dimensions_px": [
-        2172,
-        724
-      ],
-      "format": "PNG (archived original source)",
-      "mode": "RGBA",
-      "alpha_channel_present": true,
-      "alpha_extrema": [
-        0,
-        255
-      ],
-      "status": "root-approved project-original static preview source preserved byte-for-byte; optimized active WebP derivative recorded below; not a final photorealistic or animated fish asset",
-      "maximum_alpha_at_canvas_edge": 1,
-      "edge_pixels_alpha_over_128": 0,
-      "original_active_path_before_aq66": "public/fish/yellow-watchman-goby-v2.png",
-      "archived_original_path": "docs/asset-evidence/aq66/originals/yellow-watchman-goby-v2.png",
-      "path": "docs/asset-evidence/aq66/originals/yellow-watchman-goby-v2.png",
-      "alpha_visible_width_fraction": 0.903333,
-      "optimized_webp": {
-        "path": "public/fish/yellow-watchman-goby.webp",
-        "sha256": "0e7df7f47f1faa06c98987fd4645707126a8cba4845f8dd0dbbd245bb687a96d",
-        "bytes": 31900,
-        "dimensions_px": [
-          600,
-          200
-        ],
-        "encoder": "cwebp -resize 600 0 -q 90 -alpha_q 100 -m 6 -metadata none",
-        "alpha_preserved": true
-      }
-    },
     {
       "species_id": "flagtail-grouper",
       "generation_date": "2026-12-19",
@@ -541,6 +467,93 @@
         "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
         "alpha_preserved": true
       }
+    },
+    {
+      "species_id": "yellow-watchman-goby",
+      "generation_date": "2026-12-28",
+      "tool_mode": "Project-original studio lateral profile with extracted alpha (AQ-192)",
+      "license": "original",
+      "archived_original_path": "docs/asset-evidence/aq192/originals/yellow-watchman-goby.png",
+      "sha256": "f45caadebc1d9c8f1fef685be20330394e037c0c24deb48de65587f9bdfde3ee",
+      "bytes": 1162704,
+      "dimensions_px": [
+        1206,
+        804
+      ],
+      "format": "PNG",
+      "mode": "RGBA",
+      "alpha_channel_present": true,
+      "alpha_visible_width_fraction": 0.953333,
+      "optimized_webp": {
+        "path": "public/fish/yellow-watchman-goby.webp",
+        "sha256": "22c55b8e93bcc50bca8975940093c3ca162667fe7595cc22586e71708001f71d",
+        "bytes": 24660,
+        "dimensions_px": [
+          600,
+          400
+        ],
+        "source": "Blender orthographic bind-pose render from build_fish_yellow_watchman_goby.py, using the original profile for the material",
+        "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
+        "alpha_preserved": true
+      }
+    },
+    {
+      "species_id": "tailspot-blenny",
+      "generation_date": "2026-12-28",
+      "tool_mode": "Project-original studio lateral profile with extracted alpha (AQ-192)",
+      "license": "original",
+      "archived_original_path": "docs/asset-evidence/aq192/originals/tailspot-blenny.png",
+      "sha256": "84aa1c2d50eddd05165fd1cb2dd8c17eb276ebe0d9a22f672af194d1e559d101",
+      "bytes": 981916,
+      "dimensions_px": [
+        1206,
+        804
+      ],
+      "format": "PNG",
+      "mode": "RGBA",
+      "alpha_channel_present": true,
+      "alpha_visible_width_fraction": 0.931667,
+      "optimized_webp": {
+        "path": "public/fish/tailspot-blenny.webp",
+        "sha256": "65bf1666b192fe4a53eda4243047c4aa5e0df3599ba518b840420877d09339dd",
+        "bytes": 20210,
+        "dimensions_px": [
+          600,
+          400
+        ],
+        "source": "Blender orthographic bind-pose render from build_fish_tailspot_blenny.py, using the original profile for the material",
+        "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
+        "alpha_preserved": true
+      }
+    },
+    {
+      "species_id": "six-line-wrasse",
+      "generation_date": "2026-12-28",
+      "tool_mode": "Project-original studio lateral profile with extracted alpha (AQ-192)",
+      "license": "original",
+      "archived_original_path": "docs/asset-evidence/aq192/originals/six-line-wrasse.png",
+      "sha256": "fa6239d65499797d7e60eb0bef7c58826bdf920c5852a7289630817b9e3a2f58",
+      "bytes": 1288282,
+      "dimensions_px": [
+        1206,
+        804
+      ],
+      "format": "PNG",
+      "mode": "RGBA",
+      "alpha_channel_present": true,
+      "alpha_visible_width_fraction": 0.948333,
+      "optimized_webp": {
+        "path": "public/fish/six-line-wrasse.webp",
+        "sha256": "6f934eb97c8f3880f019556131de20831e47b713f1466acf2e5585741deb0720",
+        "bytes": 26432,
+        "dimensions_px": [
+          600,
+          400
+        ],
+        "source": "Blender orthographic bind-pose render from build_fish_six_line_wrasse.py, using the original profile for the material",
+        "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
+        "alpha_preserved": true
+      }
     }
   ],
   "existing_user_supplied_selection_thumbnails": [
@@ -663,6 +676,6 @@
       "source": "Project-original Blender 5.2.3 LTS Cycles transparent render (build_fish_spotted_garden_eel.py); encoded with cwebp -resize 600 400 -q 90."
     }
   ],
-  "archived_original_png_total_bytes": 16872037,
-  "active_fish_thumbnail_total_bytes": 549944
+  "archived_original_png_total_bytes": 18624306,
+  "active_fish_thumbnail_total_bytes": 514746
 }

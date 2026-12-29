@@ -67,9 +67,9 @@ export const MODEL_SWIM_AXIS_LENGTH: Readonly<Record<string, number>> = Object.f
   'mandarin-dragonet': 1.9943395853, // src/rendering/assets/fish/mandarin-dragonet.glb, z -0.9943395853 … 1
   'blue-green-chromis': 1.9761029482, // src/rendering/assets/fish/blue-green-chromis.glb, z -0.9761029482 … 1
   firefish: 1.9942418337, // src/rendering/assets/fish/firefish.glb, z -0.9942418337 … 1
-  'yellow-watchman-goby': 2, // src/rendering/assets/splat-fish/yellow-watchman-goby.glb, z -1 … 1
-  'tailspot-blenny': 2, // src/rendering/assets/splat-fish/tailspot-blenny.glb, z -1 … 1
-  'six-line-wrasse': 2, // src/rendering/assets/splat-fish/six-line-wrasse.glb, z -1 … 1
+  'yellow-watchman-goby': 1.9945701361, // src/rendering/assets/fish/yellow-watchman-goby.glb, z -0.9945701361 … 1
+  'tailspot-blenny': 1.9907664061, // src/rendering/assets/fish/tailspot-blenny.glb, z -0.9907664061 … 1
+  'six-line-wrasse': 1.9927338958, // src/rendering/assets/fish/six-line-wrasse.glb, z -0.9927338958 … 1
   'mccoskers-flasher-wrasse': 1.9926672578, // src/rendering/assets/fish/mccoskers-flasher-wrasse.glb, z -0.9926672578 … 1
   'lyretail-anthias': 1.9888163805, // src/rendering/assets/fish/lyretail-anthias.glb, z -0.9888163805 … 1
   'flame-angelfish': 1.994134903, // src/rendering/assets/fish/flame-angelfish.glb, z -0.994134903 … 1
@@ -99,10 +99,10 @@ export const SPRITE_ARTWORK_LENGTH_FRACTION: Readonly<Record<string, number>> = 
   'banggai-cardinalfish': .865,
   'blue-green-chromis': .928333,
   firefish: .898333,
-  'yellow-watchman-goby': .903333,
+  'yellow-watchman-goby': .953333,
   'mandarin-dragonet': .913333,
-  'tailspot-blenny': .96,
-  'six-line-wrasse': .906667,
+  'tailspot-blenny': .931667,
+  'six-line-wrasse': .948333,
   'mccoskers-flasher-wrasse': .94,
   'lyretail-anthias': .92,
   'flame-angelfish': .883333,

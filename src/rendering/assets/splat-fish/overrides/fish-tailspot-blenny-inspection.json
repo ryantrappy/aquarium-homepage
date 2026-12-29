@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-tailspot-blenny",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.539586,
+        0.78301,
+        1.990766
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "15e24f89b4410b11e9a3389919364907fc92d6b78d467a13a1fa53a1906d46cc",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_tailspot_blenny.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Tailspot blenny (Ecsenius stigmatura) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-192 studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.269793,
+      -0.411819,
+      -0.990766
+    ],
+    "max": [
+      0.269793,
+      0.371191,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "tailspot_blenny_body",
+      "role": "fish",
+      "vertexCount": 5016,
+      "boundsM": {
+        "min": [
+          -0.269793,
+          -0.411819,
+          -0.990766
+        ],
+        "max": [
+          0.269793,
+          0.371191,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Ecsenius stigmatura)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq192/originals/tailspot-blenny.png",
+    "referenceHeightToLength": 0.397045,
+    "measuredHeightToLength": 0.393321,
+    "relativeDeviationPct": 0.94
+  }
+}

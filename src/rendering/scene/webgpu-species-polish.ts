@@ -27,6 +27,7 @@ export const POLISHED_FISH_SPECIES = new Set<string>([
   'blue-green-chromis',
   'firefish',
   'mccoskers-flasher-wrasse',
+  'tailspot-blenny',
 ])
 
 export type PolishedFishSpeciesId =
@@ -48,6 +49,7 @@ export type PolishedFishSpeciesId =
   | 'blue-green-chromis'
   | 'firefish'
   | 'mccoskers-flasher-wrasse'
+  | 'tailspot-blenny'
 
 const speciesByMaterial = new WeakMap<Material, PolishedFishSpeciesId>()
 
@@ -226,28 +228,20 @@ export function applyWebGPUSpeciesPolish(
   }
 
   if (species === 'yellow-watchman-goby') {
-    if (isEye) return { color: baseColor, emission }
-    if (isFin) {
-      // Soft semi-translucent pale amber-cream pectoral/dorsal fins.
-      node.roughnessNode = float(0.20)
-      const finColor = baseColor.mul(vec3(1.0, 0.92, 0.70))
-      const finGlow = finColor.mul(rim.pow(1.9)).mul(0.24)
-      return { color: finColor, emission: emission.add(finGlow) }
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return { color: baseColor, emission: emission.add(vec3(0.96, 0.90, 0.36).mul(sun.mul(0.22).add(rim.pow(3.2).mul(0.26)))) }
     }
-    // Cryptocentrus cinctus: warm golden-mustard body with 4-5 muted olive-ochre vertical dorsal saddles
-    // and delicate iridescent ice-blue cheek/flank flecks.
-    const saddleWave = p.z.mul(12.5).add(p.y.mul(6.0).sin().mul(0.55)).sin().mul(0.5).add(0.5)
-    const dorsalMask = smoothstep(-0.05, 0.68, up)
-    const warmBody = baseColor.mul(vec3(0.98, 0.88, 0.56))
-    const oliveSaddle = baseColor.mul(vec3(0.58, 0.56, 0.34))
-    let color = mix(warmBody, oliveSaddle, dorsalMask.mul(saddleWave.mul(0.68).add(0.22)))
-
-    // Crisp pale-blue pearlescent micro-spots along the cheek & upper flank.
-    const dotSignal = p.z.mul(78.0).sin().mul(p.y.mul(84.0).cos()).mul(p.x.mul(62.0).sin())
-    const pearlescentDot = smoothstep(0.58, 0.85, dotSignal).mul(smoothstep(-0.30, 0.25, up))
-    color = mix(color, vec3(0.64, 0.92, 1.0), pearlescentDot.mul(0.48))
-    const sheen = vec3(0.46, 0.76, 0.88).mul(pearlescentDot.mul(0.24).add(rim.pow(2.6).mul(0.12)))
-    return { color, emission: emission.add(sheen) }
+    // Original AQ-192 Cryptocentrus cinctus: preserve authored golden-mustard scales and
+    // electric ice-blue cheek/dorsal dots verbatim while countering 16,000K blue shift.
+    const goldMask = smoothstep(0.08, 0.34, baseColor.r.min(baseColor.g).sub(baseColor.b))
+    const blueSpotMask = smoothstep(0.04, 0.22, baseColor.b.sub(baseColor.r))
+    let color = mix(baseColor, baseColor.pow(vec3(0.96, 1.01, 1.16)).mul(vec3(1.14, 1.04, 0.74)), goldMask)
+    color = mix(color, baseColor.mul(vec3(0.84, 1.08, 1.24)), blueSpotMask)
+    if (isFin) node.roughnessNode = materialRoughness.clamp(0.42, 0.60)
+    const warmBounce = vec3(0.94, 0.78, 0.16).mul(sun.oneMinus().mul(0.16).add(below.mul(0.18))).mul(goldMask)
+    const spotSparkle = vec3(0.46, 0.88, 1.0).mul(rim.pow(1.8).mul(0.24).add(0.16)).mul(blueSpotMask)
+    return { color, emission: emission.add(warmBounce).add(spotSparkle) }
   }
 
   if (species === 'desjardins-sailfin-tang') {
@@ -483,10 +477,41 @@ export function applyWebGPUSpeciesPolish(
     return { color, emission: emission.add(coralGlow).add(stripeFlash) }
   }
 
-  // Six-Line Wrasse: rich velvety bi-color iridescence & sleek wet sheen.
-  if (isEye) return { color: baseColor, emission }
-  const color = baseColor.pow(vec3(1.12)).mul(vec3(1.02, 0.98, 1.04))
-  if (isFin) node.roughnessNode = float(0.22)
-  const irid = color.mul(rim.pow(2.2)).mul(0.20)
-  return { color, emission: emission.add(irid) }
+  if (species === 'tailspot-blenny') {
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return { color: baseColor, emission: emission.add(vec3(0.96, 0.74, 0.42).mul(sun.mul(0.22).add(rim.pow(3.2).mul(0.26)))) }
+    }
+    // Original AQ-192 Ecsenius stigmatura: scaleless satin bronze-taupe body with vivid
+    // orange-cyan facial markings, crisp jet-black blue-rimmed tailspot, and pale translucent fins.
+    const orangeAccent = smoothstep(0.12, 0.34, baseColor.r.sub(baseColor.b))
+    const cyanLine = smoothstep(0.04, 0.20, baseColor.g.max(baseColor.b).sub(baseColor.r))
+    const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
+    const tailspotMask = smoothstep(0.14, 0.04, luma)
+    let color = mix(baseColor, baseColor.mul(vec3(1.14, 0.98, 0.80)), orangeAccent)
+    color = mix(color, baseColor.mul(vec3(0.86, 1.10, 1.16)), cyanLine)
+    color = mix(color, baseColor.pow(vec3(1.22)).mul(vec3(0.76, 0.78, 0.82)), tailspotMask)
+    if (isFin) node.roughnessNode = materialRoughness.clamp(0.44, 0.62)
+    const warmBounce = vec3(0.76, 0.62, 0.42).mul(below.mul(0.16).add(sun.oneMinus().mul(0.08))).mul(tailspotMask.oneMinus())
+    const facialSheen = vec3(0.32, 0.84, 0.96).mul(rim.pow(2.0).mul(0.22)).mul(cyanLine)
+    return { color, emission: emission.add(warmBounce).add(facialSheen) }
+  }
+
+  // Original AQ-192 Pseudocheilinus hexataenia (Six-Line Wrasse): fiery tangerine stripes,
+  // iridescent indigo-violet scales, emerald caudal fan, and glossy twin-striped ruby eye.
+  if (isEye) {
+    node.roughnessNode = float(0.05)
+    return { color: baseColor, emission: emission.add(vec3(0.98, 0.42, 0.34).mul(sun.mul(0.22).add(rim.pow(3.2).mul(0.26)))) }
+  }
+  const orangeStripe = smoothstep(0.12, 0.36, baseColor.r.sub(baseColor.b))
+  const emeraldTail = smoothstep(0.05, 0.22, baseColor.g.sub(baseColor.r))
+  const indigoScale = smoothstep(0.05, 0.22, baseColor.b.sub(baseColor.g)).mul(orangeStripe.oneMinus())
+  let color = mix(baseColor, baseColor.pow(vec3(0.96, 1.02, 1.18)).mul(vec3(1.18, 0.98, 0.72)), orangeStripe)
+  color = mix(color, baseColor.mul(vec3(0.88, 1.12, 1.04)), emeraldTail)
+  color = mix(color, baseColor.mul(vec3(0.96, 0.96, 1.16)), indigoScale)
+  if (isFin) node.roughnessNode = materialRoughness.clamp(0.42, 0.60)
+  const stripeGlow = vec3(0.98, 0.46, 0.12).mul(sun.oneMinus().mul(0.14).add(below.mul(0.12))).mul(orangeStripe)
+  const indigoSheen = vec3(0.48, 0.56, 1.0).mul(rim.pow(2.0).mul(0.22)).mul(indigoScale)
+  const tailSheen = vec3(0.30, 0.92, 0.72).mul(rim.pow(2.0).mul(0.18)).mul(emeraldTail)
+  return { color, emission: emission.add(stripeGlow).add(indigoSheen).add(tailSheen) }
 }

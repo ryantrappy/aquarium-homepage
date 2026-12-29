@@ -12,9 +12,9 @@ export const modelUrls: Readonly<Record<string, string>> = {
   'mandarin-dragonet': new URL('../assets/fish/mandarin-dragonet.glb', import.meta.url).href,
   'blue-green-chromis': new URL('../assets/fish/blue-green-chromis.glb', import.meta.url).href,
   firefish: new URL('../assets/fish/firefish.glb', import.meta.url).href,
-  'yellow-watchman-goby': new URL('../assets/splat-fish/yellow-watchman-goby.glb', import.meta.url).href,
-  'tailspot-blenny': new URL('../assets/splat-fish/tailspot-blenny.glb', import.meta.url).href,
-  'six-line-wrasse': new URL('../assets/splat-fish/six-line-wrasse.glb', import.meta.url).href,
+  'yellow-watchman-goby': new URL('../assets/fish/yellow-watchman-goby.glb', import.meta.url).href,
+  'tailspot-blenny': new URL('../assets/fish/tailspot-blenny.glb', import.meta.url).href,
+  'six-line-wrasse': new URL('../assets/fish/six-line-wrasse.glb', import.meta.url).href,
   'mccoskers-flasher-wrasse': new URL('../assets/fish/mccoskers-flasher-wrasse.glb', import.meta.url).href,
   'lyretail-anthias': new URL('../assets/fish/lyretail-anthias.glb', import.meta.url).href,
   'flame-angelfish': new URL('../assets/fish/flame-angelfish.glb', import.meta.url).href,
@@ -76,6 +76,18 @@ export const webglFallbackModels: Readonly<Record<string, { url: string; swimAxi
   },
   'mccoskers-flasher-wrasse': {
     url: new URL('../assets/splat-fish/mccoskers-flasher-wrasse.glb', import.meta.url).href,
+    swimAxisLength: 2,
+  },
+  'yellow-watchman-goby': {
+    url: new URL('../assets/splat-fish/yellow-watchman-goby.glb', import.meta.url).href,
+    swimAxisLength: 2,
+  },
+  'tailspot-blenny': {
+    url: new URL('../assets/splat-fish/tailspot-blenny.glb', import.meta.url).href,
+    swimAxisLength: 2,
+  },
+  'six-line-wrasse': {
+    url: new URL('../assets/splat-fish/six-line-wrasse.glb', import.meta.url).href,
     swimAxisLength: 2,
   },
 }

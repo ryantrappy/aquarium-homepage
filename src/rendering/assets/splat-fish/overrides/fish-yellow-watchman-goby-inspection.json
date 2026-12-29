@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-yellow-watchman-goby",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.68371,
+        0.948416,
+        1.99457
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "c7a799b68a4d26b16f549ba24eec24f1df88b7e3305b427ab3fd068deda472da",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_yellow_watchman_goby.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Yellow watchman goby (Cryptocentrus cinctus) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-192 studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.341855,
+      -0.461538,
+      -0.99457
+    ],
+    "max": [
+      0.341855,
+      0.486878,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "yellow_watchman_goby_body",
+      "role": "fish",
+      "vertexCount": 5238,
+      "boundsM": {
+        "min": [
+          -0.341855,
+          -0.461538,
+          -0.99457
+        ],
+        "max": [
+          0.341855,
+          0.486878,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Cryptocentrus cinctus)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq192/originals/yellow-watchman-goby.png",
+    "referenceHeightToLength": 0.482353,
+    "measuredHeightToLength": 0.475499,
+    "relativeDeviationPct": 1.42
+  }
+}
