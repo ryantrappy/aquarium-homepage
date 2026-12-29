@@ -154,6 +154,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
           || id === 'yellow-watchman-goby'
           || id === 'tailspot-blenny'
           || id === 'six-line-wrasse'
+          || id === 'longnose-hawkfish'
         )
         && rig.pectoralLeft
         && rig.pectoralRight
@@ -163,12 +164,12 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
           y: rig.pectoralLeft.position.y,
           z: rig.pectoralLeft.position.z,
           clearance: 0,
-          minimum: id === 'mandarin-dragonet' || id === 'yellow-watchman-goby' || id === 'tailspot-blenny' ? .02 : -.06,
+          minimum: id === 'mandarin-dragonet' || id === 'yellow-watchman-goby' || id === 'tailspot-blenny' || id === 'longnose-hawkfish' ? .02 : -.06,
           amplitude:
             id === 'mandarin-dragonet' ? .36
             : id === 'banggai-cardinalfish' || id === 'mccoskers-flasher-wrasse' || id === 'six-line-wrasse' ? .34
             : id === 'copperband-butterflyfish' || id === 'firefish' || id === 'yellow-watchman-goby' ? .32
-            : id === 'blue-green-chromis' || id === 'tailspot-blenny' ? .30
+            : id === 'blue-green-chromis' || id === 'tailspot-blenny' || id === 'longnose-hawkfish' ? .30
             : .28,
           lift: id === 'royal-gramma' || id === 'lyretail-anthias' || id === 'blue-green-chromis' ? .14 : .18,
           hz:
@@ -176,7 +177,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
             : id === 'mccoskers-flasher-wrasse' || id === 'six-line-wrasse' ? 1.75
             : id === 'firefish' ? 1.65
             : id === 'blue-green-chromis' ? 1.55
-            : id === 'yellow-watchman-goby' || id === 'tailspot-blenny' ? 1.42
+            : id === 'yellow-watchman-goby' || id === 'tailspot-blenny' || id === 'longnose-hawkfish' ? 1.42
             : id === 'copperband-butterflyfish' ? 1.22
             : id === 'banggai-cardinalfish' ? 1.35
             : 1.48,

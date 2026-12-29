@@ -610,6 +610,30 @@ export const SPECIES_LOCOMOTION_SIGNATURES: Readonly<
     opportunityTrigger: 'foraging-opportunity',
     opportunityIntervalSeconds: 5.5,
   },
+  'longnose-hawkfish': {
+    speciesId: 'longnose-hawkfish',
+    basePlaybackByState: { idle: 0.56, swim: 1.24, forage: 1.32, display: 1.15, burst: 1.56, retreat: 1.48 },
+    pulseAmplitude: 0.14,
+    pulseFrequencyHz: 1.35,
+    speedPlaybackGain: 0.36,
+    gait: {
+      gaitMode: 'benthic_percher',
+      fCruiseHz: 1.65,
+      fMinHz: 0.55,
+      fMaxHz: 3.1,
+      fSpeedGainHz: 1.4,
+      tailAmplitudeCruiseBL: 0.052,
+      tailAmplitudeMaxBL: 0.092,
+      envelopeA: 0.16,
+      envelopeP: 1.85,
+      wavelengthBL: 0.92,
+      gaitTransitionSpeedNorm: 0.52,
+      gaitTransitionWidthNorm: 0.24,
+      finRippleAmpBL: 0.016,
+    },
+    opportunityTrigger: 'foraging-opportunity',
+    opportunityIntervalSeconds: 6.2,
+  },
 })
 
 function clampPlaybackRate(rate: number): number {

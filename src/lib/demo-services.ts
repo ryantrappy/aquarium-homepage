@@ -116,6 +116,13 @@ export const DEMO_FISH_SERVICES: readonly ServiceConfig[] = [
     isExample: true,
   },
   {
+    id: 'demo-longnose-hawkfish',
+    name: 'Rust Lang',
+    url: 'https://www.rust-lang.org',
+    fishId: 'longnose-hawkfish',
+    isExample: true,
+  },
+  {
     id: 'demo-desjardins-sailfin-tang',
     name: 'arXiv',
     url: 'https://arxiv.org',

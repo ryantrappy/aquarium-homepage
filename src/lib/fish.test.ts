@@ -5,7 +5,7 @@ import { FLAGTAIL_GROUPER_ID, getFishById, INVERTEBRATE_SPECIES_IDS, isInvertebr
 
 describe('reef fish catalog', () => {
   it('contains the complete roster with stable unique IDs and matching thumbnail files', () => {
-    expect(REEF_FISH).toHaveLength(24)
+    expect(REEF_FISH).toHaveLength(25)
     expect(getFishById(FLAGTAIL_GROUPER_ID)?.commonName).toBe('Flagtail grouper')
     expect(new Set(REEF_FISH.map((fish) => fish.id)).size).toBe(REEF_FISH.length)
     expect(REEF_FISH.filter((fish) => fish.uniqueService).map((fish) => fish.id)).toEqual([SNOWFLAKE_MORAY_EEL_ID])

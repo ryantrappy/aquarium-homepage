@@ -28,6 +28,7 @@ export const POLISHED_FISH_SPECIES = new Set<string>([
   'firefish',
   'mccoskers-flasher-wrasse',
   'tailspot-blenny',
+  'longnose-hawkfish',
 ])
 
 export type PolishedFishSpeciesId =
@@ -50,6 +51,7 @@ export type PolishedFishSpeciesId =
   | 'firefish'
   | 'mccoskers-flasher-wrasse'
   | 'tailspot-blenny'
+  | 'longnose-hawkfish'
 
 const speciesByMaterial = new WeakMap<Material, PolishedFishSpeciesId>()
 
@@ -495,6 +497,22 @@ export function applyWebGPUSpeciesPolish(
     const warmBounce = vec3(0.76, 0.62, 0.42).mul(below.mul(0.16).add(sun.oneMinus().mul(0.08))).mul(tailspotMask.oneMinus())
     const facialSheen = vec3(0.32, 0.84, 0.96).mul(rim.pow(2.0).mul(0.22)).mul(cyanLine)
     return { color, emission: emission.add(warmBounce).add(facialSheen) }
+  }
+
+  if (species === 'longnose-hawkfish') {
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return { color: baseColor, emission: emission.add(vec3(0.98, 0.34, 0.20).mul(sun.mul(0.24).add(rim.pow(3.2).mul(0.28)))) }
+    }
+    // Original AQ-196 Oxycirrhites typus: crisp crimson-scarlet plaid lattice over satin pearl-white scales.
+    const redPlaid = smoothstep(0.10, 0.36, baseColor.r.sub(baseColor.g))
+    const pearlBase = smoothstep(0.55, 0.82, baseColor.g.min(baseColor.b)).mul(redPlaid.oneMinus())
+    let color = mix(baseColor, baseColor.pow(vec3(0.95, 1.05, 1.12)).mul(vec3(1.16, 0.94, 0.86)), redPlaid)
+    color = mix(color, baseColor.mul(vec3(1.02, 1.03, 1.06)), pearlBase)
+    if (isFin) node.roughnessNode = materialRoughness.clamp(0.42, 0.62)
+    const plaidGlow = vec3(0.96, 0.28, 0.16).mul(sun.oneMinus().mul(0.14).add(below.mul(0.12))).mul(redPlaid)
+    const pearlSheen = vec3(0.90, 0.94, 1.0).mul(rim.pow(2.0).mul(0.20)).mul(pearlBase)
+    return { color, emission: emission.add(plaidGlow).add(pearlSheen) }
   }
 
   // Original AQ-192 Pseudocheilinus hexataenia (Six-Line Wrasse): fiery tangerine stripes,

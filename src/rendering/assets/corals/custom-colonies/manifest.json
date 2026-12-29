@@ -368,6 +368,26 @@
       ]
     },
     {
+      "id": "reef-feather-duster-colony",
+      "kind": "coral",
+      "path": "src/rendering/assets/corals/custom-colonies/reef-feather-duster-colony.glb",
+      "inspection": "src/rendering/assets/corals/custom-colonies/reef-feather-duster-colony-inspection.json",
+      "nativePath": "src/rendering/assets/splat-fish/blend/reef-feather-duster-colony.blend",
+      "nativeSha256": "10ac8f8cf68e5f3826c0ca2e99b4095c36f2b3ac7ad7a4ee5285eb9070ac1646",
+      "overridePath": "src/rendering/assets/splat-fish/overrides/reef-feather-duster-colony.glb",
+      "overrideSha256": "3986ac71e944b90b66b5223a7a6d7966dfedfc2112ae07f95ec0674018cb312c",
+      "generatorPath": "src/rendering/modeling/build_reef_feather_duster_colony.py",
+      "generatorSha256": "f503912f1dbebad7589bd581725770054c22d86c2e71c8cfa0161d910b879546",
+      "sha256": "4a39712889f4bd60e2298aa011f798feb5f4cd82e022a310685d982567898458",
+      "bytes": 1551252,
+      "triangles": 14910,
+      "dimensionsM": [
+        0.25510238111019135,
+        0.16049228608608246,
+        0.21429064124822617
+      ]
+    },
+    {
       "id": "reef-goniopora-flowerpot-lps",
       "kind": "coral",
       "path": "src/rendering/assets/corals/custom-colonies/reef-goniopora-flowerpot-lps.glb",

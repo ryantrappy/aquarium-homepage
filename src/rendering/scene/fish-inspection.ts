@@ -73,6 +73,7 @@ const GRAZING_SPECIES = new Set([
 const PERCHING_IDLE_SPECIES = new Set([
   'yellow-watchman-goby',
   'tailspot-blenny',
+  'longnose-hawkfish',
   'emerald-mithrax-crab',
   'scarlet-skunk-cleaner-shrimp',
   'candy-stripe-pistol-shrimp',
