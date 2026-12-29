@@ -4,7 +4,14 @@ import {
   positionView, positionWorld, reference, smoothstep, texture, vec2, vec3,
 } from 'three/tsl'
 import type { SurfaceInputs } from './surface-inputs'
+import {
+  RIO_NEGRO_SAND_CREST_TINT,
+  RIO_NEGRO_SAND_REAR_TINT,
+  RIO_NEGRO_SAND_SHADOW_TINT,
+  RIO_NEGRO_SAND_TROUGH_TINT,
+} from './rio-negro-optics'
 import { SUN_DIRECTION } from './underwater-optics'
+import type { WebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
 
 /** Maximum number of analytical swimming-fish cast shadows projected onto the WebGPU sand bed. */
 export const WEBGPU_FISH_SHADOW_SLOTS = 12
@@ -148,8 +155,10 @@ export function shadeWebGPUSand(
   sandInputs: NonNullable<SurfaceInputs['sand']>,
   baseColor: Node<'vec3'>,
   fishShadowSlots?: readonly Vector4[],
+  photoperiod?: WebGPUPhotoperiodUniforms,
 ): Node<'vec3'> {
   let color = baseColor
+  const bw = photoperiod ? photoperiod.blackwaterMix : float(0)
   const p = positionWorld.xz
   const z = positionWorld.z
   const rotate = (v: Node<'vec2'>) =>
@@ -180,17 +189,17 @@ export function shadeWebGPUSand(
   const rippleCrest = smoothstep(0.22, 0.84, ripple)
   const troughMask = smoothstep(0.20, 0.55, ripple).oneMinus().mul(0.14)
 
-  // Warm natural aragonite cream crests with cool underwater reef-blue troughs.
-  const sandGrade = mix(
-    vec3(...WEBGPU_SAND_TROUGH_TINT),
-    vec3(...WEBGPU_SAND_CREST_TINT),
-    rippleCrest,
-  )
+  // Warm natural aragonite cream crests with cool underwater reef-blue troughs (`bw=0`),
+  // or fine leached pale quartz silica crests & warm amber troughs in Rio Negro mode (`bw=1`).
+  const troughTint = mix(vec3(...WEBGPU_SAND_TROUGH_TINT), vec3(...RIO_NEGRO_SAND_TROUGH_TINT), bw)
+  const crestTint = mix(vec3(...WEBGPU_SAND_CREST_TINT), vec3(...RIO_NEGRO_SAND_CREST_TINT), bw)
+  const sandGrade = mix(troughTint, crestTint, rippleCrest)
   color = color.mul(sandGrade)
 
   // Subtle rear depth transition + clean shadow tuck against the dark back glass.
   const rearFade = smoothstep(-5.2, -0.35, z)
-  color = color.mul(mix(vec3(0.24, 0.34, 0.50), vec3(1.0, 0.98, 0.93), rearFade))
+  const rearDepthTint = mix(vec3(0.24, 0.34, 0.50), vec3(...RIO_NEGRO_SAND_REAR_TINT), bw)
+  color = color.mul(mix(rearDepthTint, vec3(1.0, 0.98, 0.93), rearFade))
   const rearWallContact = smoothstep(0.0, 0.95, z.add(5.5).max(0)).mul(0.96).add(0.04)
   color = color.mul(rearWallContact)
 
@@ -226,7 +235,8 @@ export function shadeWebGPUSand(
       fishShadowFactor = fishShadowFactor.mul(atten.oneMinus())
     }
     const clampedShadow = fishShadowFactor.clamp(0.45, 1)
-    const coolShadowTint = mix(vec3(0.84, 0.92, 1.04), vec3(1.0, 1.0, 1.0), clampedShadow)
+    const shadowLowTint = mix(vec3(0.84, 0.92, 1.04), vec3(...RIO_NEGRO_SAND_SHADOW_TINT), bw)
+    const coolShadowTint = mix(shadowLowTint, vec3(1.0, 1.0, 1.0), clampedShadow)
     color = color.mul(clampedShadow).mul(coolShadowTint)
   }
 

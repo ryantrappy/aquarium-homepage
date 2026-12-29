@@ -1,0 +1,61 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-starlight-bristlenose",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        1.19317,
+        0.7393,
+        2.039782
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "a32f63594db62331527188930bfe7cb064341f2809a8ad944a4bef994958b86a",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_starlight_bristlenose.py",
+        "attribution": "Original $0 procedural sculpted, rigged, and animated Starlight bristlenose catfish (Ancistrus dolichopterus L183) authored in Blender 5.2.3 LTS for AQ-211."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.596585,
+      -0.249027,
+      -0.984436
+    ],
+    "max": [
+      0.596585,
+      0.490272,
+      1.055346
+    ]
+  },
+  "primitives": [
+    {
+      "id": "starlight_bristlenose_body",
+      "role": "fish",
+      "vertexCount": 2758
+    }
+  ]
+}

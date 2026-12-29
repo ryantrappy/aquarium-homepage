@@ -1,5 +1,11 @@
 import type { DepthTexture, Node } from 'three/webgpu'
 import { Fn, If, float, ivec2, mix, perspectiveDepthToViewZ, screenSize, screenUV, smoothstep, textureLoad, uniform, vec2, vec3 } from 'three/tsl'
+import {
+  RIO_NEGRO_BEER_LAMBERT_BLEND,
+  RIO_NEGRO_BEER_LAMBERT_COEFFS,
+  RIO_NEGRO_CONTACT_AO_TINT,
+} from './rio-negro-optics'
+import type { WebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
 
 /** Tight meter bounds for short-range contact AO (grounds crabs/snails/pebbles without halos behind fish). */
 export const WEBGPU_CONTACT_AO_MIN_DZ_M = 0.012
@@ -106,9 +112,11 @@ export function applyWebGPUDepthOptics(
   depth: DepthTexture,
   cameraNear: number,
   cameraFar: number,
+  photoperiod?: WebGPUPhotoperiodUniforms,
 ): Node<'vec3'> {
   const nearU = uniform(cameraNear)
   const farU = uniform(cameraFar)
+  const bw = photoperiod ? photoperiod.blackwaterMix : float(0)
   // Early-out via `textureLoad` (legal inside non-uniform WGSL control flow) so
   // open water & rear glass (~42% of pixels on 2880x1800 Max) skip all 8 neighbor
   // depth fetches, bilateral contact AO, and Beer-Lambert exponentials (`AQ-182`).
@@ -143,17 +151,25 @@ export function applyWebGPUDepthOptics(
 
       const aoRatio = occlusion.div(weightSum).mul(1.95).clamp(0, 1)
       const contactShade = float(1).sub(aoRatio.mul(WEBGPU_CONTACT_AO_STRENGTH).mul(validGeometry))
-      // Slightly cool-tinted contact shadow matching ambient marine fill.
-      const aoTint = mix(vec3(0.86, 0.92, 1.02), vec3(1.0, 1.0, 1.0), contactShade)
+      // Cool marine contact fill in Reef mode (`bw=0`); warm peat-sepia shadow in Rio Negro mode (`bw=1`).
+      const aoLowTint = mix(vec3(0.86, 0.92, 1.02), vec3(...RIO_NEGRO_CONTACT_AO_TINT), bw)
+      const aoTint = mix(aoLowTint, vec3(1.0, 1.0, 1.0), contactShade)
 
-      // Physically restrained Beer-Lambert wavelength separation beyond foreground fish plane.
+      // Physically restrained Beer-Lambert wavelength separation beyond foreground fish plane
+      // (Pope & Fry red-absorbing marine water at `bw=0`, CDOM blue-absorbing blackwater at `bw=1`).
       const waterSpan = centerDist.sub(WEBGPU_BEER_LAMBERT_START_M).clamp(0, 6.0)
-      const absorption = vec3(
-        waterSpan.mul(-WEBGPU_BEER_LAMBERT_COEFFS[0]).exp(),
-        waterSpan.mul(-WEBGPU_BEER_LAMBERT_COEFFS[1]).exp(),
-        waterSpan.mul(-WEBGPU_BEER_LAMBERT_COEFFS[2]).exp(),
+      const coeffs = mix(
+        vec3(WEBGPU_BEER_LAMBERT_COEFFS[0], WEBGPU_BEER_LAMBERT_COEFFS[1], WEBGPU_BEER_LAMBERT_COEFFS[2]),
+        vec3(RIO_NEGRO_BEER_LAMBERT_COEFFS[0], RIO_NEGRO_BEER_LAMBERT_COEFFS[1], RIO_NEGRO_BEER_LAMBERT_COEFFS[2]),
+        bw,
       )
-      const depthTint = mix(vec3(1.0, 1.0, 1.0), absorption, validGeometry.mul(0.56))
+      const absorption = vec3(
+        waterSpan.mul(coeffs.x.negate()).exp(),
+        waterSpan.mul(coeffs.y.negate()).exp(),
+        waterSpan.mul(coeffs.z.negate()).exp(),
+      )
+      const depthBlend = mix(float(0.56), float(RIO_NEGRO_BEER_LAMBERT_BLEND), bw)
+      const depthTint = mix(vec3(1.0, 1.0, 1.0), absorption, validGeometry.mul(depthBlend))
 
       result.assign(linearColor.mul(contactShade).mul(aoTint).mul(depthTint))
     })

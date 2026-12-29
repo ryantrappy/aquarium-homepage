@@ -342,9 +342,47 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
  * keyboard focus at 1440x900 or rotated 402x874. */
 .fps-counter-badge { position: absolute; right: max(12px, var(--stage-safe-right)); bottom: max(12px, var(--stage-safe-bottom)); z-index: 4; padding: 5px 9px; border: 1px solid rgba(220, 247, 231, .25); border-radius: 99px; color: #dcebe1; background: rgba(7, 29, 35, .72); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.2; white-space: nowrap; pointer-events: none; }
 
-/* Reef lighting, Display, Ambient audio, Fish label, Tank interaction & Debug settings in the Settings modal (AQ-171, AQ-180, AQ-181, AQ-89.1, AQ-175, AQ-83 AC #1). */
-.lighting-settings, .display-settings, .audio-settings, .label-settings, .interaction-settings, .debug-settings { padding: 16px 0 4px; border-top: 1px solid var(--line); }
-.lighting-settings h3, .display-settings h3, .audio-settings h3, .label-settings h3, .interaction-settings h3, .debug-settings h3 { margin: 0 0 9px; color: #dfefe4; font-family: var(--font-ui); font-size: 16px; letter-spacing: -.02em; }
+/* Habitat preset switcher (AQ-211), Reef lighting, Display, Ambient audio, Fish label, Tank interaction & Debug settings in the Settings modal (AQ-171, AQ-180, AQ-181, AQ-89.1, AQ-175, AQ-83 AC #1). */
+.habitat-settings, .lighting-settings, .display-settings, .audio-settings, .label-settings, .interaction-settings, .debug-settings { padding: 16px 0 4px; border-top: 1px solid var(--line); }
+.habitat-settings h3, .lighting-settings h3, .display-settings h3, .audio-settings h3, .label-settings h3, .interaction-settings h3, .debug-settings h3 { margin: 0 0 9px; color: #dfefe4; font-family: var(--font-ui); font-size: 16px; letter-spacing: -.02em; }
+.habitat-settings { display: grid; gap: 10px; padding-bottom: 12px; }
+.habitat-settings-fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 8px; }
+.habitat-settings-fieldset legend { margin: 0 0 2px; padding: 0; color: #e8f4ec; font-size: 12px; font-weight: 600; }
+.habitat-preset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.habitat-preset-option { min-height: 54px; display: flex; align-items: flex-start; gap: 9px; padding: 10px 11px; border: 1px solid rgba(199, 231, 208, .19); border-radius: 8px; background: rgba(9, 41, 46, .58); cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+.habitat-preset-option:hover { border-color: rgba(168, 220, 198, .44); background: rgba(16, 54, 60, .68); }
+.habitat-preset-option.is-selected { border-color: #87bfa4; background: rgba(63, 112, 88, .3); }
+.habitat-preset-option--rio-negro.is-selected { border-color: #d89b52; background: rgba(96, 54, 18, .38); }
+.habitat-preset-option:focus-within { outline: 2px solid var(--seafoam); outline-offset: 2px; }
+.habitat-preset-option--rio-negro:focus-within { outline-color: #f0bc74; }
+.habitat-preset-option input[type="radio"] { flex: 0 0 auto; inline-size: 1.1rem; block-size: 1.1rem; margin: 2px 0 0; accent-color: var(--seafoam); cursor: pointer; }
+.habitat-preset-option--rio-negro input[type="radio"] { accent-color: #e6a95c; }
+.habitat-preset-option input[type="radio"]:focus-visible { outline: 0; }
+@supports not (accent-color: #c7e7d0) {
+  .habitat-preset-option input[type="radio"] {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    border: 2px solid var(--seafoam);
+    border-radius: 50%;
+    background: #102f35;
+  }
+  .habitat-preset-option input[type="radio"]:checked::before {
+    content: "";
+    inline-size: 0.55rem;
+    block-size: 0.55rem;
+    border-radius: 50%;
+    background: var(--seafoam);
+  }
+  .habitat-preset-option--rio-negro input[type="radio"] { border-color: #e6a95c; }
+  .habitat-preset-option--rio-negro input[type="radio"]:checked::before { background: #e6a95c; }
+}
+.habitat-preset-option label { flex: 1 1 auto; display: grid; gap: 2px; cursor: pointer; color: #eff8ee; }
+.habitat-preset-title { font-size: 12px; font-weight: 650; line-height: 1.25; }
+.habitat-preset-subtitle { color: var(--seafoam); font-size: 10px; font-weight: 600; letter-spacing: .01em; }
+.habitat-preset-option--rio-negro .habitat-preset-subtitle { color: #f0bc74; }
+.habitat-preset-option label small { margin-top: 2px; color: #a7c7c0; font-size: 10px; font-weight: 400; line-height: 1.35; }
+.habitat-settings-summary { margin: 0; color: #a7c7c0; font-size: 11px; line-height: 1.45; }
 .lighting-mode-field { display: grid; gap: 6px; }
 .lighting-mode-field label { color: #e8f4ec; font-size: 12px; font-weight: 600; }
 .lighting-mode-field select { width: 100%; min-width: 0; height: 44px; padding: 0 10px; border: 1px solid rgba(199, 231, 208, .17); border-radius: 6px; color: #eaf4ed; background: #102f35; font-size: 12px; }
@@ -1888,7 +1926,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .fish-picker-option img { width: 40px; height: 32px; }
   .quiet-button, .save-button, .text-action { min-height: 38px; }
   .manager-footer { gap: 14px; padding-top: 10px; }
-  .thermometer-settings, .lighting-settings, .display-settings, .audio-settings, .label-settings, .interaction-settings, .debug-settings { padding: 12px 0 4px; }
+  .thermometer-settings, .habitat-settings, .lighting-settings, .display-settings, .audio-settings, .label-settings, .interaction-settings, .debug-settings { padding: 12px 0 4px; }
+  .habitat-settings { padding-bottom: 10px; gap: 7px; }
+  .habitat-preset-option { min-height: 44px; padding: 7px 9px; }
   .audio-settings { padding-bottom: 10px; gap: 6px; }
   .audio-volume-slider { block-size: 2.1rem; }
   .thermometer-placement-option { min-height: 38px; padding: 6px 8px; }

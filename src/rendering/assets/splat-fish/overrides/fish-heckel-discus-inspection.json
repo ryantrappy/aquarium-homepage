@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-heckel-discus",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.369565,
+        1.697954,
+        1.991576
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "b5c19546350bb315faa26e77d1f5ec7e5b9eff013acf05b99a2be92fadd18005",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_heckel_discus.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Heckel discus (Symphysodon discus) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-211 Rio Negro studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.184782,
+      -0.844765,
+      -0.991576
+    ],
+    "max": [
+      0.184782,
+      0.853189,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "heckel_discus_body",
+      "role": "fish",
+      "vertexCount": 4338,
+      "boundsM": {
+        "min": [
+          -0.184782,
+          -0.844765,
+          -0.991576
+        ],
+        "max": [
+          0.184782,
+          0.853189,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Symphysodon discus)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq211/originals/heckel-discus.png",
+    "referenceHeightToLength": 0.862816,
+    "measuredHeightToLength": 0.852568,
+    "relativeDeviationPct": 1.19
+  }
+}

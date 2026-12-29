@@ -11,6 +11,33 @@ import type { CapsuleClearanceQuery } from '../../simulation/mesh-navigation'
 import type { ReefWebGPU } from './webgpu'
 import { evaluateWebGPUPhotoperiod, type EvaluatedWebGPUPhotoperiod } from './webgpu-photoperiod'
 import {
+  DEFAULT_HABITAT_PRESET,
+  normalizeHabitatPreset,
+  type HabitatPreset,
+} from '../../lib/habitat-preset'
+import {
+  RIO_NEGRO_SPECIES,
+  getRioNegroSpeciesById,
+  isRioNegroSpeciesId,
+  mapServicesToRioNegroSpecies,
+  resolveRioNegroAmbientCompanions,
+  type RioNegroSpeciesId,
+} from '../../lib/rio-negro-species'
+import {
+  RIO_NEGRO_FISH_MODEL_URLS,
+  RIO_NEGRO_HARDSCAPE_URLS,
+  assembleRioNegroHabitat,
+  rioNegroContactFootprints,
+  rioNegroFishModelScale,
+  rioNegroFishRenderLength,
+  type RioNegroHabitatAssembly,
+  type RioNegroHardscapeTemplates,
+} from './rio-negro-habitat'
+import {
+  RIO_NEGRO_DEPTH_HAZE_ALPHA,
+  evaluateRioNegroPhotoperiod,
+} from './rio-negro-optics'
+import {
   AUTO_PHOTOPERIOD_SAMPLE_INTERVAL_MS,
   DEFAULT_LIGHTING_MODE,
   DEFAULT_WEATHER_MODE_ENABLED,
@@ -240,6 +267,8 @@ export interface AquariumController {
   setWeatherModeEnabled?(enabled: boolean): void
   getWeatherCloudSnapshot?(): WeatherCloudModulation
   setTerritoryZoningEnabled?(enabled: boolean): void
+  setHabitatPreset?(preset: HabitatPreset): void
+  getHabitatPreset?(): HabitatPreset
 }
 
 export type SceneStatus = 'loading' | 'ready' | 'failed'
@@ -313,6 +342,19 @@ declare global {
       triggerFlinch(clusterId?: string): boolean
       focusCluster(index?: number): boolean
     }
+    __AQUARIUM_HABITAT__?: {
+      getPreset(): HabitatPreset
+      setPreset(preset: HabitatPreset): void
+      getSnapshot(): {
+        preset: HabitatPreset
+        rioNegroActive: boolean
+        leafInstances: number
+        fishCount: number
+        companionCount: number
+        species: string[]
+        memory?: { geometries?: number; textures?: number }
+      }
+    }
     __AQUARIUM_PERF__?: {
       backend: 'webgpu' | 'webgl'
       reefQuality: string
@@ -352,7 +394,7 @@ export interface AquariumController {
 
 type ReefLayout = 'reef-fresh' | 'nsa' | 'legacy-wide' | 'legacy-narrow'
 
-type Inhabitant = { service: ServiceConfig; root: THREE.Group; motion: SwimmingFish; clipPlayer?: FishClipPlayer; turningRig?: FishTurningRig; flex?: FishFlexBinding; anchor?: HTMLAnchorElement; captionEl?: HTMLElement | null; captionWidth?: number; captionHeight?: number; visible: boolean; fallback: boolean; releasedFocus: boolean; artwork?: THREE.Mesh; artworkUnavailable?: boolean; schoolmate: boolean; lod: FishLod; lodModel?: THREE.Object3D; headBone?: THREE.Bone; cleaningPitchOffset?: number; gardenEel?: GardenEelRuntimeState; burrowCollar?: THREE.Mesh }
+type Inhabitant = { service: ServiceConfig; presentationSpeciesId?: RioNegroSpeciesId; root: THREE.Group; motion: SwimmingFish; clipPlayer?: FishClipPlayer; turningRig?: FishTurningRig; flex?: FishFlexBinding; anchor?: HTMLAnchorElement; captionEl?: HTMLElement | null; captionWidth?: number; captionHeight?: number; visible: boolean; fallback: boolean; releasedFocus: boolean; artwork?: THREE.Mesh; artworkUnavailable?: boolean; schoolmate: boolean; lod: FishLod; lodModel?: THREE.Object3D; headBone?: THREE.Bone; cleaningPitchOffset?: number; gardenEel?: GardenEelRuntimeState; burrowCollar?: THREE.Mesh }
 
 /**
  * Composes local and world matrices for a static scene subtree once and disables
@@ -533,6 +575,18 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // Programmable WebGPU LED photoperiod state (AQ-171) & optional passing-cloud Weather Mode (AQ-200).
   // Strictly WebGPU-only so the WebGL compatibility fallback remains visually and functionally untouched.
   let lightingMode: LightingMode = DEFAULT_LIGHTING_MODE
+  let habitatPreset: HabitatPreset = DEFAULT_HABITAT_PRESET
+  let habitatSwitchGeneration = 0
+  let rioNegroHardscapeTemplates: RioNegroHardscapeTemplates | undefined
+  let rioNegroHardscapeLoad: Promise<RioNegroHardscapeTemplates> | undefined
+  let rioNegroAssembly: RioNegroHabitatAssembly | undefined
+  const isRioNegroMode = () => Boolean(gpu) && habitatPreset === 'rio-negro'
+  const effectiveVisualSpeciesId = (item: Pick<Inhabitant, 'service' | 'presentationSpeciesId'>): string =>
+    item.presentationSpeciesId ?? item.service.fishId
+  const effectiveBehaviorSpeciesId = (item: Pick<Inhabitant, 'service' | 'presentationSpeciesId'>): string =>
+    (item.presentationSpeciesId ? getRioNegroSpeciesById(item.presentationSpeciesId)?.behaviorProxySpeciesId : undefined) ?? item.service.fishId
+  const effectiveRenderLength = (item: Pick<Inhabitant, 'service' | 'presentationSpeciesId'>): number =>
+    item.presentationSpeciesId ? rioNegroFishRenderLength(item.presentationSpeciesId) : fishRenderLength(item.service.fishId)
   let weatherModeEnabled: boolean = DEFAULT_WEATHER_MODE_ENABLED
   let territoryZoningEnabled: boolean = DEFAULT_TERRITORY_ZONING_ENABLED
   const weatherClouds = createWeatherCloudController()
@@ -553,9 +607,14 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   ): EvaluatedWebGPUPhotoperiod | undefined {
     if (!gpu) return undefined
     const hasCloud = weather.cloudCover > 0 || weather.spatialDepth > 0
+    const activeHabitat: HabitatPreset = isRioNegroMode() ? 'rio-negro' : 'reef'
     const applied = typeof gpu.setPhotoperiodWeights === 'function'
-      ? (hasCloud ? gpu.setPhotoperiodWeights(weights, weather) : gpu.setPhotoperiodWeights(weights))
-      : (hasCloud ? evaluateWebGPUPhotoperiod(weights, weather) : evaluateWebGPUPhotoperiod(weights))
+      ? (hasCloud
+          ? gpu.setPhotoperiodWeights(weights, weather, activeHabitat)
+          : gpu.setPhotoperiodWeights(weights, undefined, activeHabitat))
+      : (activeHabitat === 'rio-negro'
+          ? (hasCloud ? evaluateRioNegroPhotoperiod(weights, weather) : evaluateRioNegroPhotoperiod(weights))
+          : (hasCloud ? evaluateWebGPUPhotoperiod(weights, weather) : evaluateWebGPUPhotoperiod(weights)))
     photoperiodApplied = applied
     if (!equipmentPhotoperiod || photoperiodWeightsDistance(weights, equipmentPhotoperiod) > 0.0001) {
       equipmentPhotoperiod = weights
@@ -1676,7 +1735,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     return id
   }
   function fishLinkPoint(item: Inhabitant): THREE.Vector3 {
-    if (isInvertebrateSpecies(item.service.fishId)) {
+    if (!item.presentationSpeciesId && isInvertebrateSpecies(item.service.fishId)) {
       return item.root.position.clone()
     }
     return item.headBone ? item.headBone.getWorldPosition(new THREE.Vector3()) : item.root.position
@@ -1688,7 +1747,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     }
     const artworkUnavailable = Boolean(item.artworkUnavailable)
     const linkPoint = fishLinkPoint(item)
-    let visible = artworkUnavailable && Boolean(projectFishLinkBounds(linkPoint, camera, width, height, fishRenderLength(item.service.fishId), projected))
+    let visible = artworkUnavailable && Boolean(projectFishLinkBounds(linkPoint, camera, width, height, effectiveRenderLength(item), projected))
     const visibilitySamples = item.headBone ? [[0, 0]] : [[0, 0], [0, .31], [0, -.31], [.13, 0], [-.13, 0]]
     if (!visible && !artworkUnavailable) {
       const bvhQuery = occlusionBvhQuery(item.service.fishId)
@@ -1749,7 +1808,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (item.gardenEel) {
       return isBurrowClearOfFootprints(item.gardenEel.burrow.x, item.gardenEel.burrow.z, contactFootprints)
     }
-    if (item.service.fishId === SNOWFLAKE_MORAY_EEL_ID) {
+    if (!item.presentationSpeciesId && item.service.fishId === SNOWFLAKE_MORAY_EEL_ID) {
       const residence = currentMorayResidence()
       if (!residence) return false
       const p = item.motion.position
@@ -1759,7 +1818,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const r = MESH_NAVIGATION_COLLISION_RADIUS_M
       const { min, max } = habitat.bounds
       const p = item.motion.position
-      if (isInvertebrateSpecies(item.service.fishId) && p.z > INVERTEBRATE_MAX_SAND_Z) return false
+      if (!item.presentationSpeciesId && isInvertebrateSpecies(item.service.fishId) && p.z > INVERTEBRATE_MAX_SAND_Z) return false
       if (!isSafeFishPosition(p, r, habitat.bounds, [], habitat.maxAbsXAtDepth)) return false
       if (
         p.x < min.x + r || p.x > max.x - r ||
@@ -1769,12 +1828,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         return false
       }
       return (
-        meshQueryForSpecies(habitat.meshNavigation, item.service.fishId)!(p, p, r, {
+        meshQueryForSpecies(habitat.meshNavigation, effectiveBehaviorSpeciesId(item))!(p, p, r, {
           ...habitat.meshNavigation.movementBudget,
         }).status === 'clear'
       )
     }
-    if (isInvertebrateSpecies(item.service.fishId) && item.motion.position.z > INVERTEBRATE_MAX_SAND_Z) {
+    if (!item.presentationSpeciesId && isInvertebrateSpecies(item.service.fishId) && item.motion.position.z > INVERTEBRATE_MAX_SAND_Z) {
       return false
     }
     return isSafeFishPosition(
@@ -1879,11 +1938,55 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     authoredReefPlacements.splice(0).forEach(disposeCenterArchMaterials)
     if (rubbleTalusPlacement) { disposeRubbleTalusMaterials(rubbleTalusPlacement); rubbleTalusPlacement = undefined }
     if (reefFreshAssembly) { reefFreshAssembly.dispose(); reefFreshAssembly = undefined }
+    if (rioNegroAssembly) { scene.remove(rioNegroAssembly.group); rioNegroAssembly.dispose(); rioNegroAssembly = undefined }
     reefs.forEach(reef => { scene.remove(reef) }); reefs.length = 0; hitMeshes.length = 0; reefMeshes.length = 0; fishMeshes.length = 0
     clamWorldTarget = undefined; clamMeshes.length = 0; anemoneCrownZones.length = 0
     reefControllers = []; habitat.obstacles = []; habitat.anchors = []
     cleaningStation.preemptAll('rebuild')
     for (const item of [...fish, ...schoolmates]) item.cleaningPitchOffset = 0
+    const isNarrow = width < 600
+    if (isRioNegroMode()) {
+      habitat.archOpening = undefined
+      bubbleEmitters = []
+      bubbles.visible = false
+      bubbleGeometry.setDrawRange(0, 0)
+      sandBed.rubbleInstances.visible = false
+      sandBed.shellInstances.visible = false
+      sandBed.corallineInstances.visible = false
+      if (featherDusters) featherDusters.group.visible = false
+      hazeMaterial.uniforms.uHazeAlpha.value = RIO_NEGRO_DEPTH_HAZE_ALPHA
+      if (!rioNegroHardscapeTemplates) {
+        meshNavigationSettledGeneration = generation
+        settleLookDevReadiness()
+        return
+      }
+      const rnAssembled = assembleRioNegroHabitat(rioNegroHardscapeTemplates, isNarrow)
+      rioNegroAssembly = rnAssembled
+      reefControllers.push(rnAssembled)
+      rnAssembled.group.traverse(object => {
+        if (!(object instanceof THREE.Mesh)) return
+        for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {
+          if (mat instanceof THREE.MeshStandardMaterial) {
+            applyCaustics(mat, caustics)
+          }
+        }
+      })
+      applyEnvironmentMapIntensity(rnAssembled.group, envIntensity.reef, environmentMap?.texture)
+      gpu?.prepare(rnAssembled.group)
+      scene.add(rnAssembled.group)
+      reefs.push(rnAssembled.group)
+      habitat.obstacles.push(...rnAssembled.obstacles)
+      hitMeshes.push(sand)
+      syncWallHeaterObstacle()
+      meshNavigationSettledGeneration = generation
+      settleLookDevReadiness()
+      return
+    }
+    sandBed.rubbleInstances.visible = true
+    sandBed.shellInstances.visible = true
+    sandBed.corallineInstances.visible = true
+    if (featherDusters) featherDusters.group.visible = true
+    hazeMaterial.uniforms.uHazeAlpha.value = optics.depthHazeMaxAlpha
     const isReefFresh = activeReefLayout === 'reef-fresh'
     // The portrait layout has a different scale, with no navigable lower opening.
     habitat.archOpening = isReefFresh && width >= 600
@@ -2289,9 +2392,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // sprite-to-GLB swap below, so the two paths can never drift apart.
   function bindGlbToInhabitant(item: Inhabitant, base: GLTF) {
     const model = clone(base.scene)
-    const { fishId } = item.service
-    const fallbackModel = gpu ? undefined : webglFallbackModels[fishId]
-    model.scale.setScalar(fallbackModel ? fishRenderLength(fishId) / fallbackModel.swimAxisLength : fishModelScale(fishId))
+    const visualId = effectiveVisualSpeciesId(item)
+    const behaviorId = effectiveBehaviorSpeciesId(item)
+    const isFreshwater = Boolean(item.presentationSpeciesId)
+    const fallbackModel = gpu || isFreshwater ? undefined : webglFallbackModels[visualId]
+    const targetScale = item.presentationSpeciesId
+      ? rioNegroFishModelScale(item.presentationSpeciesId)
+      : (fallbackModel ? fishRenderLength(visualId) / fallbackModel.swimAxisLength : fishModelScale(visualId))
+    model.scale.setScalar(targetScale)
     applyEnvironmentMapIntensity(model, envIntensity.fish, environmentMap?.texture)
     // Only service fish get a serviceId on their meshes (AQ-41 AC #4 / AQ-13):
     // schoolmates must never be pickable, so their meshes stay anonymous.
@@ -2305,8 +2413,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       object.castShadow = !gpu
     })
     item.root.add(model); item.lodModel = model; item.lod = 0
-    const caveResident = item.service.fishId === SNOWFLAKE_MORAY_EEL_ID
-    const gardenEel = isGardenEelSpecies(item.service.fishId)
+    const caveResident = !isFreshwater && item.service.fishId === SNOWFLAKE_MORAY_EEL_ID
+    const gardenEel = !isFreshwater && isGardenEelSpecies(item.service.fishId)
     if (caveResident || gardenEel) {
       const head = model.getObjectByName('head')
       if (caveResident && !(head instanceof THREE.Bone)) {
@@ -2321,10 +2429,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const initialClipTime = lookDevConfig
           ? (clip.duration > 0 ? lookDevTimeSeconds % clip.duration : 0)
           : (seedForId(item.service.id) % 1500) / 1000
-        const rig = !caveResident && !gardenEel && !isInvertebrateSpecies(item.service.fishId)
-          ? bindFishTurningRig(model, item.service.fishId) : undefined
-        if (rig) rig.pectoralStroke = gpu?.bindPectorals(item.service.fishId, model, rig)
-          ?? bindSharedFishGait(fishId, rig)
+        const rig = !caveResident && !gardenEel && (isFreshwater || !isInvertebrateSpecies(item.service.fishId))
+          ? bindFishTurningRig(model, behaviorId) : undefined
+        if (rig) rig.pectoralStroke = gpu?.bindPectorals(visualId, model, rig)
+          ?? bindSharedFishGait(behaviorId, rig)
         item.clipPlayer = createFishClipPlayer(model, clip, initialClipTime)
         if (rig) {
           item.turningRig = rig
@@ -2332,17 +2440,17 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           rig.pectoralStroke?.seek(lookDevConfig ? lookDevTimeSeconds : initialClipTime)
           try {
             const flexSeed = lookDevConfig ? `${lookDevConfig.seed}:${item.service.id}` : item.service.id
-            item.flex = bindFishFlexToModel(model, item.service.fishId, seedForId(flexSeed), gpu ? clip : undefined)
+            item.flex = bindFishFlexToModel(model, behaviorId, seedForId(flexSeed), gpu ? clip : undefined)
             if (lookDevConfig) item.flex?.seek(lookDevTimeSeconds)
           } catch (error) {
-            console.warn('Fish body flex unavailable; retaining bone-only animation', item.service.fishId, error)
+            console.warn('Fish body flex unavailable; retaining bone-only animation', visualId, error)
           }
         }
       } catch (error) {
         item.clipPlayer?.dispose(); item.clipPlayer = undefined
-        console.warn('Fish animation unsupported; retaining static service fish', item.service.fishId, error)
+        console.warn('Fish animation unsupported; retaining static service fish', visualId, error)
       }
-    } else console.warn('Fish animation requires one clip; retaining static service fish', item.service.fishId)
+    } else console.warn('Fish animation requires one clip; retaining static service fish', visualId)
     // AQ-70.6 AC #1 / AQ-70.8 AC #3: the shared cellular caustic chunk is
     // applied after flex binding (flex replaces onBeforeCompile, so the
     // caustics patch must chain on top of it), with the skinned hook so the
@@ -2375,8 +2483,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // sprite tier any more: the LOD2 far-fish sprite swap was removed
   // 2026-11-09 at Ryan's direction, so this is the only sprite path left.
   function buildSprite(item: Inhabitant) {
-    const species = getFishById(item.service.fishId)!
-    const spriteScale = fishSpriteScale(item.service.fishId)
+    const species = (item.presentationSpeciesId ? getRioNegroSpeciesById(item.presentationSpeciesId) : undefined) ?? getFishById(item.service.fishId)!
+    const spriteScale = item.presentationSpeciesId
+      ? rioNegroFishRenderLength(item.presentationSpeciesId) / (SPRITE_PLANE_WIDTH * 0.85)
+      : fishSpriteScale(item.service.fishId)
     const textureKey = `thumbnail:${item.service.id}:${++lookDevTextureRequestId}`
     beginLookDevAsset(textureKey)
     // No-fit fallback retains old resources, but callbacks for a removed or
@@ -2425,7 +2535,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // background lazy load lands: same position, yaw, motion, anchor, and
   // service link — only the artwork changes. A failed swap keeps the sprite.
   function swapFallbackToGlb(item: Inhabitant) {
-    const base = modelBases.get(item.service.fishId)
+    const base = modelBases.get(effectiveVisualSpeciesId(item))
     if (!base || !item.fallback || disposed || failed) return
     const sprite = item.artwork
     try {
@@ -2471,6 +2581,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     pistolMounds.clear()
   }
   function syncPistolBurrows() {
+    if (isRioNegroMode()) {
+      disposePistolMounds()
+      pistolSymbiosis.dispose()
+      pistolSandPuffs.sync(pistolSymbiosis.getSandPuffParticles())
+      return
+    }
     const shrimpIds = fish
       .filter(item => item.service.fishId === PISTOL_SHRIMP_SPECIES_ID && !predation.isEaten(item.service.id))
       .map(item => item.service.id)
@@ -2550,6 +2666,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     pistolSandPuffs.sync(pistolSymbiosis.getSandPuffParticles())
   }
   function syncHawkfishPerches() {
+    if (isRioNegroMode()) {
+      hawkfishPerch.dispose()
+      return
+    }
     const hawkIds = fish
       .filter(item => item.service.fishId === LONGNOSE_HAWKFISH_SPECIES_ID && !predation.isEaten(item.service.id))
       .map(item => item.service.id)
@@ -2605,18 +2725,20 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     schoolmates.forEach(item => item.root.traverse(object => { if (object instanceof THREE.Mesh) { fishMeshes.push(object); ambientMeshes.add(object) } }))
     hitMeshes.push(...fishMeshes, ...reefMeshes)
   }
-  type FishSpawn = { species: NonNullable<ReturnType<typeof getFishById>>; clearance: number; position: SwimmingFish['position']; yaw: number; residence?: MorayResidence; burrowSite?: GardenEelBurrowSite }
+  type FishSpawn = { species: NonNullable<ReturnType<typeof getFishById>>; presentationSpeciesId?: RioNegroSpeciesId; clearance: number; position: SwimmingFish['position']; yaw: number; residence?: MorayResidence; burrowSite?: GardenEelBurrowSite }
   function createInhabitant(service: ServiceConfig, spawn: FishSpawn, anchor?: HTMLAnchorElement, schoolmate = false): Inhabitant {
-    const { clearance, position, yaw } = spawn
-    const root = new THREE.Group(), base = modelBases.get(service.fishId), fallback = !base
-    const caveResident = service.fishId === SNOWFLAKE_MORAY_EEL_ID
+    const { clearance, position, yaw, presentationSpeciesId } = spawn
+    const visualId = presentationSpeciesId ?? service.fishId
+    const behaviorId = (presentationSpeciesId ? getRioNegroSpeciesById(presentationSpeciesId)?.behaviorProxySpeciesId : undefined) ?? service.fishId
+    const root = new THREE.Group(), base = modelBases.get(visualId), fallback = !base
+    const caveResident = !presentationSpeciesId && service.fishId === SNOWFLAKE_MORAY_EEL_ID
     if (caveResident && (!base || !spawn.residence || !hasAuthoredSnowflakeMorayModel(base))) {
       throw new Error('The snowflake moray requires its authored GLB and measured right-cave residence.')
     }
-    const motion = createSwimmingFish(service.id, service.fishId, position, clearance, fishExtensions, { initialYaw: yaw, collisionRadiusM: MESH_NAVIGATION_COLLISION_RADIUS_M })
-    const gardenEel = spawn.burrowSite ? createGardenEelState(service.id, spawn.burrowSite) : undefined
-    const burrowCollar = spawn.burrowSite ? createGardenEelBurrowCollar(spawn.burrowSite) : undefined
-    const item: Inhabitant = { service, root, motion, anchor, visible: false, fallback, releasedFocus: false, schoolmate, lod: 0, gardenEel, burrowCollar }
+    const motion = createSwimmingFish(service.id, behaviorId, position, clearance, fishExtensions, { initialYaw: yaw, collisionRadiusM: MESH_NAVIGATION_COLLISION_RADIUS_M })
+    const gardenEel = !presentationSpeciesId && spawn.burrowSite ? createGardenEelState(service.id, spawn.burrowSite) : undefined
+    const burrowCollar = !presentationSpeciesId && spawn.burrowSite ? createGardenEelBurrowCollar(spawn.burrowSite) : undefined
+    const item: Inhabitant = { service, presentationSpeciesId, root, motion, anchor, visible: false, fallback, releasedFocus: false, schoolmate, lod: 0, gardenEel, burrowCollar }
     try {
       if (base) bindGlbToInhabitant(item, base)
       else if (!caveResident) item.artwork = buildSprite(item)
@@ -2645,21 +2767,92 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
    * no schoolCenter anchor is invented — the runtime habitat emits only
    * grazingSurface anchors.
    */
+  function rioNegroWorldYRange(speciesId: RioNegroSpeciesId, clearance: number): readonly [number, number] | undefined {
+    const sp = getRioNegroSpeciesById(speciesId)
+    if (!sp) return undefined
+    const spanY = Math.max(0.5, habitat.bounds.max.y - habitat.bounds.min.y)
+    const minY = Math.max(habitat.bounds.min.y + clearance, habitat.bounds.max.y - sp.depthRange[1] * spanY)
+    const maxY = Math.min(habitat.bounds.max.y - clearance, habitat.bounds.max.y - sp.depthRange[0] * spanY)
+    return minY < maxY ? [minY, maxY] as const : undefined
+  }
   function reconcileSchoolmates(
     nextServices: readonly ServiceConfig[],
     occupied: Array<{ position: SwimmingFish['position']; clearance: number; bodyRadiusM?: number }>,
     meshSpawnCheck: ((candidate: SwimmingFish['position']) => boolean) | undefined,
     spawns: Map<string, FishSpawn>,
   ) {
+    const currentMates = new Map(schoolmates.map(item => [item.service.id, item]))
+    const tankWidth = habitat.bounds.max.x - habitat.bounds.min.x
+    const nextMates: Inhabitant[] = []
+    if (isRioNegroMode()) {
+      const rnMap = mapServicesToRioNegroSpecies(nextServices)
+      const companions = resolveRioNegroAmbientCompanions(rnMap)
+      const centerX = (habitat.bounds.min.x + habitat.bounds.max.x) * 0.5
+      for (const comp of companions) {
+        const existing = currentMates.get(comp.id)
+        if (existing && existing.presentationSpeciesId === comp.speciesId && isSafeCurrentInhabitantPosition(existing)) {
+          nextMates.push(existing)
+          occupied.push({
+            position: existing.motion.position,
+            clearance: existing.motion.clearance,
+            bodyRadiusM: fishBodyRadiusM(effectiveBehaviorSpeciesId(existing)),
+          })
+          continue
+        }
+        const rnSpecies = getRioNegroSpeciesById(comp.speciesId)
+        if (!rnSpecies) continue
+        const behaviorId = rnSpecies.behaviorProxySpeciesId
+        const proxySpecies = getFishById(behaviorId)
+        if (!proxySpecies) continue
+        const clearance = fishClearanceRadius(behaviorId)
+        const worldYRange = rioNegroWorldYRange(comp.speciesId, clearance)
+        const h = seedForId(comp.id)
+        const randA = ((h & 0xffff) / 0xffff) - 0.5
+        const randB = (((h >>> 8) & 0xffff) / 0xffff) - 0.5
+        const randC = (((h >>> 16) & 0xffff) / 0xffff) - 0.5
+        const preferredX = centerX + comp.sectorBias * tankWidth * 0.25 + randA * tankWidth * 0.24
+        const preferredY = worldYRange
+          ? (worldYRange[0] + worldYRange[1]) * 0.5 + randB * (worldYRange[1] - worldYRange[0]) * 0.72
+          : randB * 1.4
+        const preferredZ = rnSpecies.stratum === 'benthic-sand'
+          ? -0.4 + randC * 1.65
+          : rnSpecies.stratum === 'wood-grazer'
+            ? -1.25 + randC * 1.1
+            : -0.65 + randC * 2.5
+        const position = findSafeFishSpawn(
+          { x: preferredX, y: preferredY, z: preferredZ },
+          habitat.bounds,
+          habitat.obstacles,
+          clearance,
+          occupied,
+          undefined,
+          fishBodyRadiusM(behaviorId),
+          worldYRange,
+          habitat.maxAbsXAtDepth,
+          true,
+        )
+        if (!position) continue
+        const preferredYaw = initialSwimYaw(position.x, randA * Math.PI)
+        const yaw = findSafeFishHeading(position, preferredYaw, habitat.bounds, habitat.obstacles, clearance, habitat.maxAbsXAtDepth)
+        if (yaw === undefined) continue
+        nextMates.push(createInhabitant(
+          { id: comp.id, name: '', url: '', fishId: behaviorId, isExample: false },
+          { species: proxySpecies, presentationSpeciesId: comp.speciesId, clearance, position, yaw },
+          undefined,
+          true,
+        ))
+        occupied.push({ position, clearance, bodyRadiusM: fishBodyRadiusM(behaviorId) })
+      }
+      for (const old of schoolmates) if (!nextMates.includes(old)) disposeInhabitant(old)
+      schoolmates = [...nextMates]
+      return
+    }
     const leadPosition = new Map<string, SwimmingFish['position']>()
     for (const service of nextServices) {
       const retained = fish.find(item => item.service.id === service.id)
       if (retained?.service.fishId === service.fishId) leadPosition.set(service.id, { ...retained.motion.position })
       else if (spawns.get(service.id)) leadPosition.set(service.id, { ...spawns.get(service.id)!.position })
     }
-    const currentMates = new Map(schoolmates.map(item => [item.service.id, item]))
-    const tankWidth = habitat.bounds.max.x - habitat.bounds.min.x
-    const nextMates: Inhabitant[] = []
     for (const mate of resolveSchoolPopulation(nextServices)) {
       const lead = leadPosition.get(mate.serviceId)
       if (!lead) continue
@@ -2723,24 +2916,39 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   function reconcileFish(): boolean | undefined {
     if (!loaded || disposed || failed) return undefined
     const anchors = new Map(Array.from(overlay.querySelectorAll<HTMLAnchorElement>('a[data-service-id]')).map(anchor => [anchor.dataset.serviceId!, anchor]))
-    const current = new Map(fish.map(item => [item.service.id, item]))
+    const rioNegroActive = isRioNegroMode()
     const configuredServices = services.filter(service => getFishById(service.fishId))
-    const morayServiceCount = configuredServices.filter(service => service.fishId === SNOWFLAKE_MORAY_EEL_ID).length
-    const meshNavigation = habitat.meshNavigation
-    const morayResidence = morayServiceCount === 1 ? currentMorayResidence() : undefined
-    const nextServices = configuredServices.filter(service => service.fishId !== SNOWFLAKE_MORAY_EEL_ID || Boolean(morayResidence))
+    const rnServiceMap = rioNegroActive ? mapServicesToRioNegroSpecies(configuredServices) : undefined
+    // Dispose any retained fish whose presentation species changed across habitat or roster edits
+    if (fish.some(item => item.presentationSpeciesId !== rnServiceMap?.get(item.service.id))) {
+      const keep: Inhabitant[] = []
+      for (const item of fish) {
+        if (item.presentationSpeciesId !== rnServiceMap?.get(item.service.id)) disposeInhabitant(item)
+        else keep.push(item)
+      }
+      fish = keep
+    }
+    const current = new Map(fish.map(item => [item.service.id, item]))
+    const morayServiceCount = rioNegroActive ? 0 : configuredServices.filter(service => service.fishId === SNOWFLAKE_MORAY_EEL_ID).length
+    const morayResidence = !rioNegroActive && morayServiceCount === 1 ? currentMorayResidence() : undefined
+    const nextServices = rioNegroActive
+      ? configuredServices
+      : configuredServices.filter(service => service.fishId !== SNOWFLAKE_MORAY_EEL_ID || Boolean(morayResidence))
     const spawnOrderKey = (id: string) => lookDevConfig ? `${lookDevConfig.seed}:${id}` : id
     const horizontalSlots = fishSpawnSlotsForServices(nextServices)
     const spawns = new Map<string, FishSpawn>()
     const occupied: Array<{ position: SwimmingFish['position']; clearance: number; bodyRadiusM?: number }> = nextServices.flatMap(next => {
       const retained = current.get(next.id)
-      return retained?.service.fishId === next.fishId
-        ? [{ position: retained.motion.position, clearance: retained.motion.clearance, bodyRadiusM: fishBodyRadiusM(retained.service.fishId) }]
+      const targetPresentation = rnServiceMap?.get(next.id)
+      return retained?.service.fishId === next.fishId && retained.presentationSpeciesId === targetPresentation
+        ? [{ position: retained.motion.position, clearance: retained.motion.clearance, bodyRadiusM: fishBodyRadiusM(effectiveBehaviorSpeciesId(retained)) }]
         : []
     })
     const refreshRetainedLinks = () => nextServices.forEach(next => {
       const retained = current.get(next.id)
-      if (retained?.service.fishId === next.fishId) refreshFishLink(retained, next, anchors.get(next.id))
+      if (retained?.service.fishId === next.fishId && retained.presentationSpeciesId === rnServiceMap?.get(next.id)) {
+        refreshFishLink(retained, next, anchors.get(next.id))
+      }
     })
     // Once mesh routing is active, a spawn must also be clear of the rock
     // mesh and the coral envelopes. Before the async build lands there is no
@@ -2752,7 +2960,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
             && mesh.queryCapsule!(candidate, candidate, MESH_NAVIGATION_COLLISION_RADIUS_M, { ...mesh.movementBudget }).status === 'clear'
         }
       : undefined
-    const gardenEelServiceIds = nextServices.filter(service => service.fishId === SPOTTED_GARDEN_EEL_ID).map(service => service.id)
+    const gardenEelServiceIds = rioNegroActive ? [] : nextServices.filter(service => service.fishId === SPOTTED_GARDEN_EEL_ID).map(service => service.id)
     const gardenEelBurrows = gardenEelServiceIds.length > 0
       ? resolveGardenEelBurrowSites(
           Math.max(gardenEelServiceIds.length, 3),
@@ -2764,6 +2972,50 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     let nextGardenEelBurrowIndex = 0
     for (const service of nextServices) {
       const previous = current.get(service.id)
+      const presentationSpeciesId = rnServiceMap?.get(service.id)
+      if (presentationSpeciesId) {
+        if (previous?.service.fishId === service.fishId && previous.presentationSpeciesId === presentationSpeciesId) continue
+        const rnSpecies = getRioNegroSpeciesById(presentationSpeciesId)!
+        const behaviorId = rnSpecies.behaviorProxySpeciesId
+        const species = getFishById(service.fishId)!
+        const clearance = fishClearanceRadius(behaviorId)
+        const preference = fishSpawnPreference(spawnOrderKey(service.id), behaviorId, habitat.bounds, clearance, horizontalSlots.get(service.id), habitat.maxAbsXAtDepth)
+        const worldYRange = rioNegroWorldYRange(presentationSpeciesId, clearance)
+        let preferredPosition = preference?.position
+        if (preferredPosition && worldYRange) {
+          preferredPosition = {
+            ...preferredPosition,
+            y: Math.min(worldYRange[1], Math.max(worldYRange[0], preferredPosition.y)),
+            z: Math.min(1.55, Math.max(-2.2, preferredPosition.z)),
+          }
+        }
+        const position = preference && preferredPosition && findSafeFishSpawn(
+          preferredPosition,
+          habitat.bounds,
+          habitat.obstacles,
+          clearance,
+          occupied,
+          undefined,
+          fishBodyRadiusM(behaviorId),
+          worldYRange,
+          habitat.maxAbsXAtDepth,
+          true,
+        )
+        if (!position || !preference) {
+          refreshRetainedLinks()
+          spawnUnavailable = true; syncLoop(); return false
+        }
+        const showProfile = Boolean(reducedMotionQuery?.matches)
+        const preferredYaw = showProfile ? (position.x > 0 ? -Math.PI / 2 : Math.PI / 2) : initialSwimYaw(position.x, preference.yaw)
+        const yaw = findSafeFishHeading(position, preferredYaw, habitat.bounds, habitat.obstacles, clearance, habitat.maxAbsXAtDepth)
+        if (yaw === undefined) {
+          refreshRetainedLinks()
+          spawnUnavailable = true; syncLoop(); return false
+        }
+        spawns.set(service.id, { species, presentationSpeciesId, clearance, position, yaw })
+        occupied.push({ position, clearance, bodyRadiusM: fishBodyRadiusM(behaviorId) })
+        continue
+      }
       if (service.fishId === SPOTTED_GARDEN_EEL_ID) {
         const burrowSite = gardenEelBurrows[nextGardenEelBurrowIndex++]
         if (previous?.service.fishId === service.fishId && previous.gardenEel && isSafeCurrentInhabitantPosition(previous)) continue
@@ -2932,14 +3184,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const list = groupIdx === 0 ? fish : schoolmates
       for (let i = 0; i < list.length; i++) {
         const item = list[i]!
-        if ((isInvertebrateSpecies(item.service.fishId) || item.gardenEel) && !item.fallback) {
+        if (((!item.presentationSpeciesId && isInvertebrateSpecies(item.service.fishId)) || item.gardenEel) && !item.fallback) {
           const linkPt = fishLinkPoint(item)
           const invBounds = projectFishLinkBounds(
             linkPt,
             camera,
             width,
             height,
-            item.gardenEel ? 0.24 : fishRenderLength(item.service.fishId),
+            item.gardenEel ? 0.24 : effectiveRenderLength(item),
             projected,
           )
           if (invBounds) {
@@ -2988,7 +3240,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         continue
       }
       const linkPoint = fishLinkPoint(item)
-      const bounds = projectFishLinkBounds(linkPoint, camera, width, height, fishRenderLength(item.service.fishId), projected)
+      const bounds = projectFishLinkBounds(linkPoint, camera, width, height, effectiveRenderLength(item), projected)
       if (!bounds) {
         item.visible = false
         // Preserve AQ-50's focus handoff before hiding an invalid projection.
@@ -3246,7 +3498,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const swimmers = swimmersScratch
       const feedingActive = !paused && !document.hidden && !reducedMotion && !lookDevConfig && feeding.hasActiveEffects()
       const hasActiveFood = feeding.getActiveFoodCount() > 0
-      const cleaningEligible = !paused && !document.hidden && !reducedMotion && !lookDevConfig && !hasActiveFood
+      const cleaningEligible = !paused && !document.hidden && !reducedMotion && !lookDevConfig && !hasActiveFood && !isRioNegroMode()
       if (paused || reducedMotion) {
         const releasedOnPause = cleaningStation.preemptAll('pause')
         clearReleasedCleaningActors(releasedOnPause, false)
@@ -3268,8 +3520,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const controlledByPredation = predation.isHunting(item.service.id) || predation.isPreyBeingCaptured(item.service.id)
         const controlledByFeeding = feedingActive && !controlledByPredation && !focusStopped && item.motion.startleSeconds <= 0 && feeding.isFishFeeding(item.service.id)
         const controlledByCleaning = cleaningEligible && !controlledByPredation && !controlledByFeeding && !focusStopped && item.motion.startleSeconds <= 0 && cleaningStation.isParticipating(item.service.id)
-        const controlledByPistol = !paused && !document.hidden && !focusStopped && !controlledByPredation && !controlledByFeeding && !controlledByCleaning && (item.service.fishId === PISTOL_SHRIMP_SPECIES_ID || pistolSymbiosis.isControlled(item.service.id))
-        const controlledByHawkfish = !paused && !document.hidden && !focusStopped && !controlledByPredation && !controlledByFeeding && !controlledByCleaning && (item.service.fishId === LONGNOSE_HAWKFISH_SPECIES_ID || hawkfishPerch.isControlled(item.service.id))
+        const controlledByPistol = !isRioNegroMode() && !paused && !document.hidden && !focusStopped && !controlledByPredation && !controlledByFeeding && !controlledByCleaning && (item.service.fishId === PISTOL_SHRIMP_SPECIES_ID || pistolSymbiosis.isControlled(item.service.id))
+        const controlledByHawkfish = !isRioNegroMode() && !paused && !document.hidden && !focusStopped && !controlledByPredation && !controlledByFeeding && !controlledByCleaning && (item.service.fishId === LONGNOSE_HAWKFISH_SPECIES_ID || hawkfishPerch.isControlled(item.service.id))
         stoppedScratch[index] = paused || document.hidden || (!lookDevConfig && reducedMotion) || focusStopped || controlledByPredation || controlledByFeeding || controlledByCleaning || controlledByPistol || controlledByHawkfish || Boolean(item.gardenEel)
         motionsScratch[index] = item.motion
         if (item.gardenEel) gardenEelStatesScratch.push(item.gardenEel)
@@ -3363,7 +3615,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           motion.speed = Math.max(0, override.speed)
         }
       }
-      const predationActive = !paused && !document.hidden && !reducedMotion && !lookDevConfig && predation.isEnabled()
+      const predationActive = !isRioNegroMode() && !paused && !document.hidden && !reducedMotion && !lookDevConfig && predation.isEnabled()
       const predationStep = predationActive
         ? predation.step(
           SIMULATION_STEP_SECONDS,
@@ -3575,7 +3827,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           try {
             // The regular behaviour timer can still be in its idle window
             // when a hunt starts. Drive the pursuit at its actual speed.
-            const length = fishRenderLength(item.service.fishId)
+            const length = effectiveRenderLength(item)
             const effort = controlled
               ? 1 + .4 * Math.min(1, item.motion.speed / length)
               : feedOverride
@@ -3613,7 +3865,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           if (item.flex) {
             const cruiseSpeedWorld = item.motion.behavior.variation.cruiseSpeedTankWidthsPerSecond
               * (habitat.bounds.max.x - habitat.bounds.min.x)
-            updateFishFlex(item.flex, item.service.fishId, {
+            updateFishFlex(item.flex, effectiveBehaviorSpeciesId(item), {
               speedNorm: cruiseSpeedWorld > 0 ? item.motion.speed / cruiseSpeedWorld : 0,
               state: cleanOverride?.flexState ?? (feedOverride ? 'forage' : item.motion.behavior.state),
               maneuverStage: item.motion.turnKinematics.maneuverStage,
@@ -3762,85 +4014,87 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         for (let i = 0; i < list.length; i++) {
           const item = list[i]!
           if (item.fallback || !item.root.visible) continue
-          if (isInvertebrateSpecies(item.service.fishId) || item.service.fishId === SNOWFLAKE_MORAY_EEL_ID) continue
+          if (!item.presentationSpeciesId && (isInvertebrateSpecies(item.service.fishId) || item.service.fishId === SNOWFLAKE_MORAY_EEL_ID)) continue
           shadowCastersScratch.push({
             id: item.schoolmate ? `schoolmate:${item.service.id}:${item.root.uuid}` : item.service.id,
             x: item.root.position.x,
             y: item.root.position.y,
             z: item.root.position.z,
-            radius: fishBodyRadiusM(item.service.fishId),
+            radius: fishBodyRadiusM(effectiveBehaviorSpeciesId(item)),
           })
         }
       }
       gpu.setFishShadows(shadowCastersScratch)
-      const clamState = clamReaction.step(steps * SIMULATION_STEP_SECONDS, {
-        paused: environmentStopped,
-        reducedMotion: environmentReducedMotion,
-        clamTarget: clamWorldTarget,
-        swimmers: shadowCastersScratch,
-      })
-      gpu.setClamReaction?.(clamState.retract, clamState.breathTime)
-      featherDusters?.step(steps * SIMULATION_STEP_SECONDS, {
-        paused: environmentStopped,
-        reducedMotion: environmentReducedMotion,
-        elapsedSeconds: sceneTime,
-        flowIntensity: reefFlow?.getSnapshot().flowIntensity ?? 0.5,
-        swimmers: shadowCastersScratch,
-      })
-      let anemoneCandidateCount = 0
-      if (anemoneCrownZones.length > 0) {
-        for (let groupIdx = 0; groupIdx < 2; groupIdx++) {
-          const list = groupIdx === 0 ? fish : schoolmates
-          for (let i = 0; i < list.length; i++) {
-            const item = list[i]!
-            if (item.fallback || !item.root.visible) continue
-            if (item.service.fishId !== 'ocellaris-clownfish') continue
-            anemoneAxisScratch.set(0, 0, 1).applyQuaternion(item.root.quaternion)
-            const id = item.schoolmate ? `schoolmate:${item.service.id}:${item.root.uuid}` : item.service.id
-            let candidate = anemoneDeflectorScratch[anemoneCandidateCount]
-            if (!candidate) {
-              candidate = {
-                id,
-                x: item.root.position.x,
-                y: item.root.position.y,
-                z: item.root.position.z,
-                radius: CLOWNFISH_DEFLECTOR_RADIUS_M,
-                axisX: anemoneAxisScratch.x,
-                axisY: anemoneAxisScratch.y,
-                axisZ: anemoneAxisScratch.z,
-                halfSpan: CLOWNFISH_DEFLECTOR_HALF_SPAN_M,
+      if (!isRioNegroMode()) {
+        const clamState = clamReaction.step(steps * SIMULATION_STEP_SECONDS, {
+          paused: environmentStopped,
+          reducedMotion: environmentReducedMotion,
+          clamTarget: clamWorldTarget,
+          swimmers: shadowCastersScratch,
+        })
+        gpu.setClamReaction?.(clamState.retract, clamState.breathTime)
+        featherDusters?.step(steps * SIMULATION_STEP_SECONDS, {
+          paused: environmentStopped,
+          reducedMotion: environmentReducedMotion,
+          elapsedSeconds: sceneTime,
+          flowIntensity: reefFlow?.getSnapshot().flowIntensity ?? 0.5,
+          swimmers: shadowCastersScratch,
+        })
+        let anemoneCandidateCount = 0
+        if (anemoneCrownZones.length > 0) {
+          for (let groupIdx = 0; groupIdx < 2; groupIdx++) {
+            const list = groupIdx === 0 ? fish : schoolmates
+            for (let i = 0; i < list.length; i++) {
+              const item = list[i]!
+              if (item.fallback || !item.root.visible) continue
+              if (item.service.fishId !== 'ocellaris-clownfish') continue
+              anemoneAxisScratch.set(0, 0, 1).applyQuaternion(item.root.quaternion)
+              const id = item.schoolmate ? `schoolmate:${item.service.id}:${item.root.uuid}` : item.service.id
+              let candidate = anemoneDeflectorScratch[anemoneCandidateCount]
+              if (!candidate) {
+                candidate = {
+                  id,
+                  x: item.root.position.x,
+                  y: item.root.position.y,
+                  z: item.root.position.z,
+                  radius: CLOWNFISH_DEFLECTOR_RADIUS_M,
+                  axisX: anemoneAxisScratch.x,
+                  axisY: anemoneAxisScratch.y,
+                  axisZ: anemoneAxisScratch.z,
+                  halfSpan: CLOWNFISH_DEFLECTOR_HALF_SPAN_M,
+                }
+                anemoneDeflectorScratch.push(candidate)
+              } else {
+                candidate.id = id
+                candidate.x = item.root.position.x
+                candidate.y = item.root.position.y
+                candidate.z = item.root.position.z
+                candidate.radius = CLOWNFISH_DEFLECTOR_RADIUS_M
+                candidate.axisX = anemoneAxisScratch.x
+                candidate.axisY = anemoneAxisScratch.y
+                candidate.axisZ = anemoneAxisScratch.z
+                candidate.halfSpan = CLOWNFISH_DEFLECTOR_HALF_SPAN_M
               }
-              anemoneDeflectorScratch.push(candidate)
-            } else {
-              candidate.id = id
-              candidate.x = item.root.position.x
-              candidate.y = item.root.position.y
-              candidate.z = item.root.position.z
-              candidate.radius = CLOWNFISH_DEFLECTOR_RADIUS_M
-              candidate.axisX = anemoneAxisScratch.x
-              candidate.axisY = anemoneAxisScratch.y
-              candidate.axisZ = anemoneAxisScratch.z
-              candidate.halfSpan = CLOWNFISH_DEFLECTOR_HALF_SPAN_M
+              anemoneCandidateCount++
             }
-            anemoneCandidateCount++
           }
         }
+        const anemoneSlots = anemoneDeflection.step(steps * SIMULATION_STEP_SECONDS, {
+          paused: environmentStopped,
+          reducedMotion: environmentReducedMotion,
+          zones: anemoneCrownZones,
+          candidates: anemoneDeflectorScratch,
+          candidateCount: anemoneCandidateCount,
+        })
+        gpu.setAnemoneDeflection?.(anemoneSlots)
+        const coralPolypState = coralPolypResponse.step(steps * SIMULATION_STEP_SECONDS, {
+          paused: environmentStopped,
+          reducedMotion: environmentReducedMotion,
+          actinicWeight: photoperiodCurrent.actinic,
+          morsels: feeding.hasActiveEffects() ? feeding.getSnapshot().morsels : undefined,
+        })
+        gpu.setCoralPolypResponse?.(coralPolypState)
       }
-      const anemoneSlots = anemoneDeflection.step(steps * SIMULATION_STEP_SECONDS, {
-        paused: environmentStopped,
-        reducedMotion: environmentReducedMotion,
-        zones: anemoneCrownZones,
-        candidates: anemoneDeflectorScratch,
-        candidateCount: anemoneCandidateCount,
-      })
-      gpu.setAnemoneDeflection?.(anemoneSlots)
-      const coralPolypState = coralPolypResponse.step(steps * SIMULATION_STEP_SECONDS, {
-        paused: environmentStopped,
-        reducedMotion: environmentReducedMotion,
-        actinicWeight: photoperiodCurrent.actinic,
-        morsels: feeding.hasActiveEffects() ? feeding.getSnapshot().morsels : undefined,
-      })
-      gpu.setCoralPolypResponse?.(coralPolypState)
       gpu.render(scene, camera, effectiveEnvTime, shaftMode === 'raymarch', Boolean(devPerf))
     }
     else gl!.render(scene, camera)
@@ -3948,7 +4202,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     for (const item of fish) {
       if (item.fallback || !item.lodModel) continue
       const depth = camera.position.z - item.root.position.z
-      const projected = projectedFishLengthPx(fishRenderLength(item.service.fishId), height, camera.fov, depth)
+      const projected = projectedFishLengthPx(effectiveRenderLength(item), height, camera.fov, depth)
       const next = selectFishLod(depth, projected, item.lod, lodBias)
       if (next !== item.lod) item.lod = next
     }
@@ -4442,7 +4696,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const lookDevKey = `fish:${id}`
     beginLookDevAsset(lookDevKey)
     try {
-      const url = fishModelUrl(id, !!gpu)
+      const url = isRioNegroSpeciesId(id) ? RIO_NEGRO_FISH_MODEL_URLS[id] : fishModelUrl(id, !!gpu)
       const model = await loadModel(url)
       if (disposed || failed) { disposeTree(model.scene, environmentMap?.texture); finishLookDevAsset(lookDevKey); return undefined }
       gpu?.prepareFish(id, model.scene, model.animations[0])
@@ -4484,19 +4738,19 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       // Keep off-screen species queued, while allowing later visible
       // species to load. Any member of a species can make it visible.
       const queueIndex = lazyQueue.findIndex(id => {
-        const matches = inhabitants.filter(item => item.service.fishId === id)
+        const matches = inhabitants.filter(item => effectiveVisualSpeciesId(item) === id)
         return modelBases.has(id) || matches.length === 0 || Boolean(lookDevConfig)
           || matches.some(item => {
-            const bounds = projectFishLinkBounds(fishLinkPoint(item), camera, width, height, fishRenderLength(id), projected)
+            const bounds = projectFishLinkBounds(fishLinkPoint(item), camera, width, height, isRioNegroSpeciesId(id) ? rioNegroFishRenderLength(id) : fishRenderLength(id), projected)
             return bounds && bounds.x < width && bounds.y < height
               && bounds.x + bounds.width > 0 && bounds.y + bounds.height > 0
           })
       })
       if (queueIndex < 0) break
       const [id] = lazyQueue.splice(queueIndex, 1)
-      const targets = inhabitants.filter(item => item.service.fishId === id && item.fallback)
+      const targets = inhabitants.filter(item => effectiveVisualSpeciesId(item) === id && item.fallback)
       if (modelBases.has(id)) { targets.forEach(swapFallbackToGlb); continue }
-      const authoredResidentWithoutSprite = id === SNOWFLAKE_MORAY_EEL_ID && services.some(service => service.fishId === id)
+      const authoredResidentWithoutSprite = !isRioNegroMode() && id === SNOWFLAKE_MORAY_EEL_ID && services.some(service => service.fishId === id)
       if (targets.length === 0 && !authoredResidentWithoutSprite) continue
       lazyActiveLoads.add(id)
       void loadFishModel(id).then(model => {
@@ -4505,9 +4759,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         if (model) {
           modelBases.set(id, model)
           for (const target of [...fish, ...schoolmates]) {
-            if (target.service.fishId === id && target.fallback) swapFallbackToGlb(target)
+            if (effectiveVisualSpeciesId(target) === id && target.fallback) swapFallbackToGlb(target)
           }
-          if (id === SNOWFLAKE_MORAY_EEL_ID) {
+          if (!isRioNegroMode() && id === SNOWFLAKE_MORAY_EEL_ID) {
             const reconciled = reconcileFish()
             if (reconciled !== undefined) status(fishSceneStatus(!reconciled))
           }
@@ -4645,12 +4899,46 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     reefLayoutLoads.set(layout, request)
     return request
   }
+  let rioNegroAssetsLoad: Promise<void> | undefined
+  function ensureRioNegroAssets(): Promise<void> {
+    if (rioNegroHardscapeTemplates && RIO_NEGRO_SPECIES.every(sp => modelBases.has(sp.id))) {
+      return Promise.resolve()
+    }
+    if (rioNegroAssetsLoad) return rioNegroAssetsLoad
+    const request = (async () => {
+      const [buttressLeft, galhadaRight, surfaceCurtain, leafLitterKit, ...fishModels] = await Promise.all([
+        loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.buttressLeft),
+        loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.galhadaRight),
+        loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.surfaceCurtain),
+        loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.leafLitterKit),
+        ...RIO_NEGRO_SPECIES.map(sp => (modelBases.has(sp.id) ? Promise.resolve(modelBases.get(sp.id)) : loadFishModel(sp.id))),
+      ])
+      if (disposed || failed) return
+      rioNegroHardscapeTemplates = {
+        buttressLeft: buttressLeft.scene,
+        galhadaRight: galhadaRight.scene,
+        surfaceCurtain: surfaceCurtain.scene,
+        leafLitterKit: leafLitterKit.scene,
+      }
+      RIO_NEGRO_SPECIES.forEach((sp, i) => {
+        const model = fishModels[i]
+        if (model) modelBases.set(sp.id, model)
+      })
+    })().catch(error => {
+      rioNegroAssetsLoad = undefined
+      throw error
+    })
+    rioNegroAssetsLoad = request
+    return request
+  }
   function syncSandLayout(narrow: boolean, minHalfWidth?: number) {
-    contactFootprints = activeReefLayout === 'reef-fresh'
-      ? reefFreshContactFootprints(narrow)
-      : activeReefLayout === 'nsa'
-        ? NSA_SUBSTRATE_CONTACTS
-        : undefined
+    contactFootprints = isRioNegroMode()
+      ? rioNegroContactFootprints(narrow)
+      : activeReefLayout === 'reef-fresh'
+        ? reefFreshContactFootprints(narrow)
+        : activeReefLayout === 'nsa'
+          ? NSA_SUBSTRATE_CONTACTS
+          : undefined
     sandBed.setLayout(narrow, { contactFootprints, halfWidth: minHalfWidth })
     freezeStaticMatrixSubtree(sandBed.group)
   }
@@ -4665,6 +4953,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const [, models] = await Promise.all([
           readyReefLayouts.has(desired) ? undefined : ensureReefLayout(desired),
           phase0Request,
+          isRioNegroMode() ? ensureRioNegroAssets() : undefined,
         ])
         if (reefLayoutForWidth(width, height) !== desired) continue
         activeReefLayout = desired
@@ -4675,6 +4964,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       }
     }
     if (disposed || failed) return
+    if (isRioNegroMode()) {
+      await ensureRioNegroAssets()
+      if (disposed || failed) return
+    }
     loaded = true
     narrow = isNarrowPortraitStage(width, height)
     syncSandLayout(narrow, glassLayoutHalfWidth)
@@ -4698,7 +4991,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     captureWaterRadianceForHabitatLayout()
     status(fishSceneStatus(!initialSpawnSucceeded))
     syncLoop()
-    enqueueLazyFishLoads(services.map(service => service.fishId))
+    if (!isRioNegroMode()) enqueueLazyFishLoads(services.map(service => service.fishId))
     settleLookDevReadiness()
   }
   void initialize().catch(error => {
@@ -4821,6 +5114,74 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         })
       : undefined
   if (featherDustersDebugHandle && typeof window !== 'undefined') window.__AQUARIUM_FEATHER_DUSTERS__ = featherDustersDebugHandle
+  function applyHabitatPresetChange(next: HabitatPreset) {
+    const normalized = normalizeHabitatPreset(next)
+    if (normalized === habitatPreset) return
+    habitatPreset = normalized
+    if (!gpu || disposed || failed) return
+    const gen = ++habitatSwitchGeneration
+    const applied = applyWebGPUPhotoperiodToScene(photoperiodCurrent)
+    if (applied) {
+      keyLight.intensity = fixture.keyLightIntensity * applied.keyIntensityScale
+      keyLight.position.set(
+        KEY_LIGHT_POSITION.x + applied.keyPositionOffset[0],
+        KEY_LIGHT_POSITION.y + applied.keyPositionOffset[1],
+        KEY_LIGHT_POSITION.z + applied.keyPositionOffset[2],
+      )
+      fillLight.intensity = fixture.fillLightIntensity * applied.fillIntensityScale
+    }
+    if (!loaded) return
+    const finalizeSwitch = () => {
+      if (disposed || failed || gen !== habitatSwitchGeneration || habitatPreset !== normalized) return
+      narrow = isNarrowPortraitStage(width, height)
+      syncSandLayout(narrow, glassLayoutHalfWidth)
+      rebuildHabitat()
+      if (failed) return
+      const ok = rebuildFish() === true
+      captureWaterRadianceForHabitatLayout()
+      lastProbeCapturedWeights = { ...photoperiodCurrent }
+      lastProbeCaptureMs = performance.now()
+      status(fishSceneStatus(!ok))
+      if (!isRioNegroMode()) enqueueLazyFishLoads(services.map(service => service.fishId))
+      if (!document.hidden) render(0, true)
+    }
+    if (normalized === 'rio-negro') {
+      void ensureRioNegroAssets()
+        .then(finalizeSwitch)
+        .catch(error => {
+          console.warn('Rio Negro blackwater habitat assets failed to load; staying on Reef Tank', error)
+          if (gen === habitatSwitchGeneration && habitatPreset === 'rio-negro') {
+            habitatPreset = 'reef'
+            applyWebGPUPhotoperiodToScene(photoperiodCurrent)
+            if (!document.hidden) render(0, true)
+          }
+        })
+    } else {
+      finalizeSwitch()
+    }
+  }
+  const habitatDebugHandle: NonNullable<Window['__AQUARIUM_HABITAT__']> | undefined =
+    typeof window !== 'undefined'
+      ? Object.freeze({
+          getPreset: () => habitatPreset,
+          setPreset: (preset: HabitatPreset) => applyHabitatPresetChange(preset),
+          getSnapshot: () => ({
+            preset: habitatPreset,
+            rioNegroActive: isRioNegroMode(),
+            leafInstances: rioNegroAssembly?.leafInstanceCount ?? 0,
+            fishCount: fish.length,
+            companionCount: schoolmates.length,
+            species: [...new Set([...fish, ...schoolmates].map(item => effectiveVisualSpeciesId(item)))],
+            memory: renderer.info?.memory
+              ? {
+                  geometries: renderer.info.memory.geometries,
+                  textures: renderer.info.memory.textures,
+                }
+              : undefined,
+          }),
+        })
+      : undefined
+  if (habitatDebugHandle && typeof window !== 'undefined') window.__AQUARIUM_HABITAT__ = habitatDebugHandle
   syncLoop()
   return {
     update(next, stopped, configurationReady = true) {
@@ -4939,13 +5300,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const service = services.find(candidate => candidate.id === id)
       const item = fish.find(candidate => candidate.service.id === id)
       if (!service && !item) return undefined
-      const speciesId = item?.service.fishId ?? service!.fishId
+      const speciesId = item?.presentationSpeciesId ?? item?.service.fishId ?? service!.fishId
+      const behaviorSpeciesId = item ? effectiveBehaviorSpeciesId(item) : speciesId
       const eaten = predation.isEaten(id)
       if (!item || eaten) {
         return {
           serviceId: id,
           speciesId,
-          activity: resolveFishBehaviorActivity({ speciesId, behaviorState: 'idle' }),
+          activity: resolveFishBehaviorActivity({ speciesId: behaviorSpeciesId, behaviorState: 'idle' }),
           behaviorState: 'idle',
           following: false,
           presentInTank: Boolean(item) && !eaten,
@@ -4960,7 +5322,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         serviceId: id,
         speciesId,
         activity: resolveFishBehaviorActivity({
-          speciesId,
+          speciesId: behaviorSpeciesId,
           behaviorState,
           targetAnchor: item.motion.behavior.targetAnchor,
           navigationAnchor: item.motion.navigationAnchor,
@@ -5156,6 +5518,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     getActiveFoodCount() {
       return feeding.getActiveFoodCount()
     },
+    setHabitatPreset(preset) {
+      applyHabitatPresetChange(preset)
+    },
+    getHabitatPreset() {
+      return habitatPreset
+    },
     setLightingMode(mode) {
       const nextMode = normalizeLightingMode(mode)
       lightingMode = nextMode
@@ -5307,6 +5675,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       authoredReefPlacements.splice(0).forEach(disposeCenterArchMaterials)
       if (rubbleTalusPlacement) { disposeRubbleTalusMaterials(rubbleTalusPlacement); rubbleTalusPlacement = undefined }
       if (reefFreshAssembly) { reefFreshAssembly.dispose(); reefFreshAssembly = undefined }
+      if (rioNegroAssembly) { scene.remove(rioNegroAssembly.group); rioNegroAssembly.dispose(); rioNegroAssembly = undefined }
       reefVisibility?.dispose()
       dracoLoader?.dispose()
       if (import.meta.env.DEV && lookDevBridge && window.__AQUARIUM_LOOKDEV__ === lookDevBridge) delete window.__AQUARIUM_LOOKDEV__
@@ -5316,6 +5685,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (pistolShrimpDebugHandle && typeof window !== 'undefined' && window.__AQUARIUM_PISTOL_SHRIMP__ === pistolShrimpDebugHandle) delete window.__AQUARIUM_PISTOL_SHRIMP__
       if (hawkfishDebugHandle && typeof window !== 'undefined' && window.__AQUARIUM_HAWKFISH__ === hawkfishDebugHandle) delete window.__AQUARIUM_HAWKFISH__
       if (featherDustersDebugHandle && typeof window !== 'undefined' && window.__AQUARIUM_FEATHER_DUSTERS__ === featherDustersDebugHandle) delete window.__AQUARIUM_FEATHER_DUSTERS__
+      if (habitatDebugHandle && typeof window !== 'undefined' && window.__AQUARIUM_HABITAT__ === habitatDebugHandle) delete window.__AQUARIUM_HABITAT__
       retinaAA?.dispose()
       cleaningStation.reset()
       feeding.clear(); scene.remove(feedingVisuals.group); feedingVisuals.dispose()

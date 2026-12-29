@@ -160,7 +160,7 @@ export function createWebGPULighting(
     const corner = smoothstep(.003,.048,dot(dx,luma).mul(dot(dy,luma)))
     color = color.add(dx.add(dy).mul(corner.mul(.12)))
   }
-  color = applyWebGPUDepthOptics(color, depth, camera.near, camera.far)
+  color = applyWebGPUDepthOptics(color, depth, camera.near, camera.far, photoperiod)
   const shaftTexel = vec2(WEBGPU_SHAFT_FILTER_OFFSET_TEXELS).div(shaftTargetSize)
   const smoothShafts = shafts.sample(screenUV.add(vec2(shaftTexel.x, shaftTexel.y))).rgb
     .add(shafts.sample(screenUV.add(vec2(shaftTexel.x.negate(), shaftTexel.y))).rgb)

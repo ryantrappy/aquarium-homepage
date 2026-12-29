@@ -59,7 +59,7 @@ describe('webgpu-depth-optics (AQ-70.5.1)', () => {
     const lightingSource = readFileSync(resolve(__dirname, 'webgpu-lighting.ts'), 'utf8')
     const cornerIndex = lightingSource.indexOf('if (renderer.samples === 0)')
     const cornerEndIndex = lightingSource.indexOf('color = color.add(dx.add(dy).mul(corner.mul(.12)))')
-    const depthOpticsIndex = lightingSource.indexOf('color = applyWebGPUDepthOptics(color, depth, camera.near, camera.far)')
+    const depthOpticsIndex = lightingSource.indexOf('color = applyWebGPUDepthOptics(color, depth, camera.near, camera.far')
     expect(cornerIndex).toBeGreaterThan(-1)
     expect(cornerEndIndex).toBeGreaterThan(cornerIndex)
     expect(depthOpticsIndex).toBeGreaterThan(cornerEndIndex)

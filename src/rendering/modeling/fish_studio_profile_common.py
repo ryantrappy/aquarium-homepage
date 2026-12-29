@@ -187,6 +187,8 @@ class StudioFishSpec:
     thumb_exposure: float = 0.65
     head_cam_loc: tuple[float, float, float] = (-1.75, -1.55, 0.20)
     head_cam_target: tuple[float, float, float] = (0.0, -0.35, 0.0)
+    output_assets_dir: Path | None = None
+    output_public_dir: Path | None = None
 
 
 def clear_scene() -> None:
@@ -791,10 +793,11 @@ def build_studio_fish(spec: StudioFishSpec) -> dict:
             export_image_format="AUTO",
         )
         recipe_str = f"blender --background --python {spec.builder_file.relative_to(REPO_ROOT)}"
+        assets_dir = spec.output_assets_dir or FISH_ASSETS_DIR
         glb_meta = _repack_canonical_glb(
             spec,
             swim_glb,
-            [FISH_ASSETS_DIR / f"{spec.species_id}.glb", OVERRIDES_DIR / f"{spec.species_id}.glb"],
+            [assets_dir / f"{spec.species_id}.glb", OVERRIDES_DIR / f"{spec.species_id}.glb"],
             base_path,
             norm_path,
             orm_path,
@@ -1112,7 +1115,8 @@ def _repack_canonical_glb(
 
 def _render_inspections_and_thumbnail(spec: StudioFishSpec, arm_obj: bpy.types.Object, swim_action: bpy.types.Action, half_len: float) -> dict:
     spec.scratch_dir.mkdir(parents=True, exist_ok=True)
-    PUBLIC_FISH_DIR.mkdir(parents=True, exist_ok=True)
+    public_dir = spec.output_public_dir or PUBLIC_FISH_DIR
+    public_dir.mkdir(parents=True, exist_ok=True)
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
@@ -1178,7 +1182,7 @@ def _render_inspections_and_thumbnail(spec: StudioFishSpec, arm_obj: bpy.types.O
     cam.data.type = "PERSP"
     arm_obj.data.pose_position = "POSE"
 
-    webp_path = PUBLIC_FISH_DIR / f"{spec.species_id}.webp"
+    webp_path = public_dir / f"{spec.species_id}.webp"
     cwebp = shutil.which("cwebp") or "/opt/homebrew/bin/cwebp"
     subprocess.run(
         [cwebp, "-resize", "600", "400", "-q", "90", "-alpha_q", "100", "-m", "6", "-metadata", "none", str(thumb_png), "-o", str(webp_path)],

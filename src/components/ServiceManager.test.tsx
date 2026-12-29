@@ -855,3 +855,36 @@ describe('ServiceManager ambient reef sound settings (AQ-181)', () => {
     expect(unsupportedView.querySelector('.audio-settings p')?.textContent).toContain('Web Audio is unavailable')
   })
 })
+
+describe('ServiceManager habitat preset selector (AQ-211)', () => {
+  it('renders native radio buttons in a fieldset/legend defaulting to Reef Tank and switches to Rio Negro Blackwater', async () => {
+    const onChangeHabitatPreset = vi.fn<(preset: 'reef' | 'rio-negro') => void>()
+    const view = await renderManager(props({
+      habitatPreset: 'reef',
+      onChangeHabitatPreset,
+    }))
+
+    const fieldset = view.querySelector<HTMLFieldSetElement>('.habitat-settings-fieldset')!
+    expect(fieldset).not.toBeNull()
+    expect(fieldset.querySelector('legend')?.textContent).toBe('Aquarium biotope')
+
+    const reefRadio = view.querySelector<HTMLInputElement>('#habitat-preset-reef')!
+    const rioRadio = view.querySelector<HTMLInputElement>('#habitat-preset-rio-negro')!
+    expect(reefRadio.type).toBe('radio')
+    expect(reefRadio.name).toBe('habitat-preset')
+    expect(reefRadio.checked).toBe(true)
+    expect(rioRadio.checked).toBe(false)
+    expect(view.querySelector('label[for="habitat-preset-rio-negro"]')?.textContent).toContain('Rio Negro Blackwater')
+
+    await act(async () => { rioRadio.click() })
+    expect(onChangeHabitatPreset).toHaveBeenCalledExactlyOnceWith('rio-negro')
+
+    await unmountManager()
+    const rioView = await renderManager(props({
+      habitatPreset: 'rio-negro',
+      onChangeHabitatPreset,
+    }))
+    expect(rioView.querySelector<HTMLInputElement>('#habitat-preset-rio-negro')?.checked).toBe(true)
+    expect(rioView.querySelector('.habitat-settings-summary')?.textContent).toContain('saved service links')
+  })
+})

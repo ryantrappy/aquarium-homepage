@@ -164,7 +164,7 @@ function shade(
     addBiofluorescence(terrace.fluorescence)
   }
   if (inputs.sand) {
-    color = shadeWebGPUSand(node, inputs.sand, color, fishShadowSlots)
+    color = shadeWebGPUSand(node, inputs.sand, color, fishShadowSlots, photoperiod)
   }
   let visibilitySky: Node<'float'> | undefined
   let visibilitySample: Node<'vec4'> | undefined

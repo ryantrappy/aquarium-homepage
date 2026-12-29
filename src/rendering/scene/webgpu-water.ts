@@ -1,5 +1,5 @@
 import { NodeMaterial, type CubeTexture, type DataTexture, type Node, type ShaderMaterial } from 'three/webgpu'
-import { float, texture, cubeTexture, mix, smoothstep, normalize, reflect, normalWorldGeometry, cameraPosition, modelWorldMatrix, positionLocal, positionWorld, reference, uv, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
+import { dot, float, texture, cubeTexture, mix, smoothstep, normalize, reflect, normalWorldGeometry, cameraPosition, modelWorldMatrix, positionLocal, positionWorld, reference, uv, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
 import { ledProjectionShader, LED_RADIANCE } from './webgpu-led-reflection'
 import { WEBGPU_FIXTURE, rearWaterShader } from './webgpu-fixture'
 import { WEBGPU_PHOTOPERIOD_PRESETS, type WebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
@@ -128,8 +128,10 @@ export function waterMaterial(
     const t = disturbances ? reference('value', 'float', disturbances.time) : read('uTime')
     const front = read('uFrontZ')
     const world = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz
+    const bw = photoperiod ? photoperiod.blackwaterMix : float(0)
+    const waveScale = mix(float(1.0), float(0.54), bw)
     const at = (p: Node<'vec2'>) => {
-      const wave = waveField(p, t)
+      const wave = waveField(p, t).mul(waveScale)
       return disturbances ? wave.add(surfaceDisturbances(p, t, disturbances)).toVar() : wave
     }
     const height = at(world.xz).x.mul(1.15).mul(smoothstep(front.sub(.64),front,world.z).oneMinus())
@@ -146,7 +148,10 @@ export function waterMaterial(
     const captured = mix(direct, direct.max(cubeTexture(probe, canopy).level(reefLevel).rgb.mul(1.28)), .72)
     const st = ledProjection(positionWorld, n, normalize(cameraPosition.sub(positionWorld))) as Node<'vec2'>
     const ledBase = texture(panel, st).rgb.mul(LED_RADIANCE)
-    const led = photoperiod ? ledBase.mul(photoperiod.ledTint) : ledBase
+    // In blackwater mode, neutralize the marine blue LED-puck chroma to scalar canopy luminance before tinting warm amber
+    const ledLuma = dot(ledBase, vec3(0.2126, 0.7152, 0.0722))
+    const ledSource = mix(ledBase, vec3(ledLuma, ledLuma, ledLuma), bw)
+    const led = photoperiod ? ledSource.mul(photoperiod.ledTint) : ledSource
     material.fragmentNode = surface(
       positionWorld,
       cameraPosition,

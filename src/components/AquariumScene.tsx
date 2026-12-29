@@ -3,6 +3,8 @@ import { EquipmentInspection, type OpenEquipmentSettings } from './EquipmentInsp
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { hasServiceUrl, type ServiceConfig } from '../lib/services'
 import { getFishById } from '../lib/fish'
+import { DEFAULT_HABITAT_PRESET, type HabitatPreset } from '../lib/habitat-preset'
+import { getRioNegroSpeciesById } from '../lib/rio-negro-species'
 import { isPredatorSpecies, type EatenServiceRecord } from '../lib/predation-settings'
 import { DEFAULT_POINTER_REACTIONS_ENABLED } from '../lib/pointer-reaction-settings'
 import { FishFigure } from './FishFigure'
@@ -67,6 +69,7 @@ type AquariumSceneProps = {
   foodMode?: ReefFoodMode
   onFoodChooserAvailable?: (available: boolean) => void
   onFeedDropped?: () => void
+  habitatPreset?: HabitatPreset
   lightingMode?: LightingMode
   weatherModeEnabled?: boolean
   territoryZoningEnabled?: boolean
@@ -142,6 +145,7 @@ export function AquariumScene({
   foodMode = 'mix',
   onFoodChooserAvailable,
   onFeedDropped,
+  habitatPreset = DEFAULT_HABITAT_PRESET,
   lightingMode = DEFAULT_LIGHTING_MODE,
   weatherModeEnabled = DEFAULT_WEATHER_MODE_ENABLED,
   territoryZoningEnabled = DEFAULT_TERRITORY_ZONING_ENABLED,
@@ -160,7 +164,7 @@ export function AquariumScene({
   const inspectFollowBtnRef = useRef<HTMLButtonElement>(null)
   const controller = useRef<AquariumController | undefined>(undefined)
   const [status, setStatus] = useState<SceneStatus>('loading')
-  const current = useRef({ services, paused, configurationReady, focusFallbackRef, status, lightingMode, weatherModeEnabled, territoryZoningEnabled, zenMode }); current.current = { services, paused, configurationReady, focusFallbackRef, status, lightingMode, weatherModeEnabled, territoryZoningEnabled, zenMode }
+  const current = useRef({ services, paused, configurationReady, focusFallbackRef, status, habitatPreset, lightingMode, weatherModeEnabled, territoryZoningEnabled, zenMode }); current.current = { services, paused, configurationReady, focusFallbackRef, status, habitatPreset, lightingMode, weatherModeEnabled, territoryZoningEnabled, zenMode }
   const [useFallback, setUseFallback] = useState(false)
   const [renderer, setRenderer] = useState<'webgpu' | 'webgl'>()
   const resolvedFoodMode = renderer === 'webgpu' ? foodMode : 'mix'
@@ -304,6 +308,7 @@ export function AquariumScene({
           }
         }, () => current.current.focusFallbackRef?.current ?? null, undefined, onFrameRate, current.current.configurationReady, gpu)
         controller.current.setPredation?.(predationEnabled, records => onEatenChangeRef.current?.(records))
+        controller.current.setHabitatPreset?.(current.current.habitatPreset)
         controller.current.setLightingMode?.(current.current.lightingMode)
         controller.current.setWeatherModeEnabled?.(current.current.weatherModeEnabled)
         controller.current.setTerritoryZoningEnabled?.(current.current.territoryZoningEnabled)
@@ -409,6 +414,9 @@ export function AquariumScene({
     if (status !== 'ready') return
     controller.current?.setPredation?.(predationEnabled, records => onEatenChangeRef.current?.(records))
   }, [predationEnabled, status])
+  useEffect(() => {
+    controller.current?.setHabitatPreset?.(habitatPreset)
+  }, [habitatPreset, status])
   useEffect(() => {
     controller.current?.setLightingMode?.(lightingMode)
   }, [lightingMode, status])
@@ -755,11 +763,13 @@ export function AquariumScene({
     return () => { node.removeEventListener('pointerleave', handleNativePointerLeave) }
   }, [])
   const focusedService = focusedServiceId ? services.find(candidate => candidate.id === focusedServiceId) : undefined
-  const focusedSpecies = focusedService ? getFishById(focusedService.fishId) : undefined
   const focusedEatenRecord = focusedService ? eatenById.get(focusedService.id) : undefined
   const isFollowingFocused = Boolean(focusedService && followingServiceId === focusedService.id && !focusedEatenRecord)
   const focusedInspection = status === 'ready' && focusedService
     ? controller.current?.getFishInspectionInfo?.(focusedService.id)
+    : undefined
+  const focusedSpecies = focusedService
+    ? ((focusedInspection?.speciesId ? getRioNegroSpeciesById(focusedInspection.speciesId) : undefined) ?? getFishById(focusedService.fishId))
     : undefined
   const canFollowFocused = Boolean(focusedService && !focusedEatenRecord && (focusedInspection ? focusedInspection.presentInTank : true))
   const cycleableServices = services.filter(service => {

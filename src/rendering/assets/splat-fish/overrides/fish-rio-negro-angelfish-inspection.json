@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-rio-negro-angelfish",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.334247,
+        1.822394,
+        1.930502
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "38643836144488d4b60a73517ef759073ab2263bbb7819745db86dc3c8f5f6ab",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_rio_negro_angelfish.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Rio Negro wild angelfish (Pterophyllum scalare) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-211 Rio Negro studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.167123,
+      -0.900901,
+      -0.930502
+    ],
+    "max": [
+      0.167123,
+      0.921493,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "rio_negro_angelfish_body",
+      "role": "fish",
+      "vertexCount": 4084,
+      "boundsM": {
+        "min": [
+          -0.167123,
+          -0.900901,
+          -0.930502
+        ],
+        "max": [
+          0.167123,
+          0.921493,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Pterophyllum scalare)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq211/originals/rio-negro-angelfish.png",
+    "referenceHeightToLength": 0.94852,
+    "measuredHeightToLength": 0.944,
+    "relativeDeviationPct": 0.48
+  }
+}
