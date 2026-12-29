@@ -1,0 +1,91 @@
+{
+  "extras": {
+    "reefInvertebrate": {
+      "schema": "reef-invertebrate-v1",
+      "id": "invertebrate-candy-stripe-pistol-shrimp",
+      "speciesId": "candy-stripe-pistol-shrimp",
+      "kind": "invertebrate",
+      "units": "meter",
+      "upAxis": "+Y",
+      "forwardAxis": "+Z",
+      "origin": "substrate-grounded",
+      "dimensionsM": [
+        0.05449189990758896,
+        0.028699783608317375,
+        0.087330661714077
+      ],
+      "jointCount": 13,
+      "jointNames": [
+        "root",
+        "abdomen_1",
+        "abdomen_2",
+        "tail_fan",
+        "pleopods",
+        "antenna_L",
+        "antenna_L_tip",
+        "antenna_R",
+        "antenna_R_tip",
+        "claw_L",
+        "claw_R",
+        "legs_L",
+        "legs_R"
+      ],
+      "animationClips": [
+        "pistol_shrimp_bulldoze"
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "4623c960c875ff73535a8d5923e78b949364c1169fe86db2482bede549fee537",
+        "recipe": "Blender --background --python src/rendering/modeling/build_invertebrate_candy_stripe_pistol_shrimp.py; node scripts/sync-blender-override.mjs --invertebrate invertebrate-candy-stripe-pistol-shrimp --learn-guide",
+        "attribution": "Original rigged and animated 3D reef invertebrate (candy-stripe-pistol-shrimp) with procedural 512x512 BaseColor/Normal/ORM PBR textures; zero external donor assets."
+      }
+    }
+  },
+  "boundsM": {
+    "min": [
+      -0.02724594995379448,
+      0,
+      -0.034235041588544846
+    ],
+    "max": [
+      0.02724594995379448,
+      0.028699783608317375,
+      0.05309562012553215
+    ]
+  },
+  "triangles": 3932,
+  "bytes": 547076,
+  "primitives": [
+    {
+      "id": "invertebrate_candy_stripe_pistol_shrimp_0",
+      "role": "invertebrate",
+      "vertexCount": 2271,
+      "triangles": 3932,
+      "aoSource": "texture"
+    }
+  ],
+  "textures": [
+    {
+      "name": "invertebrate-candy-stripe-pistol-shrimp-normal",
+      "mimeType": "image/png",
+      "widthPx": 512,
+      "heightPx": 512,
+      "bytes": 180746
+    },
+    {
+      "name": "invertebrate-candy-stripe-pistol-shrimp-orm",
+      "mimeType": "image/png",
+      "widthPx": 512,
+      "heightPx": 512,
+      "bytes": 67833
+    },
+    {
+      "name": "invertebrate-candy-stripe-pistol-shrimp-albedo",
+      "mimeType": "image/png",
+      "widthPx": 512,
+      "heightPx": 512,
+      "bytes": 129853
+    }
+  ]
+}

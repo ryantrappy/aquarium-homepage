@@ -30,6 +30,7 @@ export const SPECIES_BEHAVIOR_IDS = [
   'scarlet-reef-hermit-crab',
   'emerald-mithrax-crab',
   'scarlet-skunk-cleaner-shrimp',
+  'candy-stripe-pistol-shrimp',
 ] as const
 
 export type SpeciesBehaviorId = typeof SPECIES_BEHAVIOR_IDS[number]
@@ -627,6 +628,24 @@ const profiles = {
     ]),
     individuality: { phaseOffsetRadians: [0, Math.PI * 2], homeOffsetTankWidths: [0.03, 0.12] },
     evidence: { kind: 'documented-behavior', summary: 'Cleaner-station shrimp displaying rhythmic lateral rock and conspicuous snow-white antennae near reef overhangs; numeric ranges are scene tuning.', sourceRefs: ['https://www.sealifebase.se/summary/Lysmata-amboinensis'] },
+  },
+  'candy-stripe-pistol-shrimp': {
+    speciesId: 'candy-stripe-pistol-shrimp', habitatMode: 'burrow-associated', preferredZone: 'substrate', depthRange: [0.86, 0.99],
+    anchors: ['sandBurrowEntrance', 'rockCrevice', 'foragingPatch'],
+    locomotion: { gait: 'substrate-stop-start', speedTankWidthsPerSecond: [0.012, 0.026], turnDegreesPerSecond: [32, 58] },
+    states: {
+      idle: { cue: 'Hold at the rock-base burrow mouth while sweeping red-and-white antennae toward a sentinel goby.', durationSeconds: [2.2, 5.2], anchor: 'sandBurrowEntrance', speedMultiplier: 0.08 },
+      swim: { cue: 'Step carefully out of the sand burrow entrance to inspect the apron.', durationSeconds: [1.8, 4.2], speedMultiplier: 0.9 },
+      forage: { cue: 'Bulldoze fine aragonite sand forward from the burrow entrance with oversized snapping and scooping claws.', durationSeconds: [2.4, 5.5], anchor: 'foragingPatch', speedMultiplier: 0.35 },
+      retreat: { cue: 'Back briskly into the rock-edge burrow mouth when startled by overhead movement.', durationSeconds: [1.5, 3.2], anchor: 'sandBurrowEntrance', destination: 'sandBurrowEntrance', speedMultiplier: 1.2 },
+    },
+    transitions: transitionsFor([
+      { from: 'swim', to: 'forage', trigger: 'foraging-opportunity', selectionWeight: 0.68 },
+      { from: 'forage', to: 'swim', trigger: 'foraging-window-complete', selectionWeight: 0.85 },
+      { from: 'retreat', to: 'idle', trigger: 'refuge-reached', selectionWeight: 0.9 },
+    ]),
+    individuality: { phaseOffsetRadians: [0, Math.PI * 2], homeOffsetTankWidths: [0.02, 0.07] },
+    evidence: { kind: 'documented-behavior', summary: 'Symbiotic alpheid snapping shrimp maintaining rock-base sand burrows and keeping antennal contact with sentinel prawn-gobies; numeric ranges are scene tuning.', sourceRefs: ['https://www.sealifebase.se/summary/Alpheus-randalli'] },
   },
 } as const satisfies Record<SpeciesBehaviorId, SpeciesBehaviorProfile>
 

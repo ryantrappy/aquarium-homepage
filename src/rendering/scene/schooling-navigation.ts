@@ -94,6 +94,7 @@ export const SPECIES_SOCIAL_GROUPING_MODE: Readonly<
   'scarlet-reef-hermit-crab': 'pair-or-solitary',
   'emerald-mithrax-crab': 'pair-or-solitary',
   'scarlet-skunk-cleaner-shrimp': 'pair-or-solitary',
+  'candy-stripe-pistol-shrimp': 'pair-or-solitary',
 })
 
 const MAX_STEERING_OFFSET_PER_SEC = 0.45

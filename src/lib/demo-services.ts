@@ -178,6 +178,13 @@ export const DEMO_INVERT_SERVICES: readonly ServiceConfig[] = [
     fishId: 'emerald-mithrax-crab',
     isExample: true,
   },
+  {
+    id: 'demo-candy-stripe-pistol-shrimp',
+    name: 'Reef Builders',
+    url: 'https://reefbuilders.com',
+    fishId: 'candy-stripe-pistol-shrimp',
+    isExample: true,
+  },
 ]
 
 export const DEMO_MAX_SERVICES: readonly ServiceConfig[] = [

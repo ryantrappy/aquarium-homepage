@@ -17,6 +17,7 @@ export const INVERTEBRATE_SPECIES_IDS = [
   'scarlet-reef-hermit-crab',
   'emerald-mithrax-crab',
   'scarlet-skunk-cleaner-shrimp',
+  'candy-stripe-pistol-shrimp',
 ] as const
 
 export type InvertebrateSpeciesId = typeof INVERTEBRATE_SPECIES_IDS[number]
@@ -190,6 +191,13 @@ export const REEF_FISH: ReefFish[] = [
     scientificName: 'Lysmata amboinensis',
     habitat: 'Cleaner shrimp perched near reef crevices and sandy overhangs.',
     thumbnail: '/fish/scarlet-skunk-cleaner-shrimp.webp',
+  },
+  {
+    id: 'candy-stripe-pistol-shrimp',
+    commonName: 'Candy-stripe pistol shrimp',
+    scientificName: 'Alpheus randalli',
+    habitat: 'Rock-edge aragonite sand burrows, bulldozing sand alongside a sentinel watchman goby.',
+    thumbnail: '/fish/candy-stripe-pistol-shrimp.webp',
   },
 ]
 

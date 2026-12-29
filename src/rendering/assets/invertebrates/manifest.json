@@ -50,6 +50,54 @@
       ]
     },
     {
+      "id": "invertebrate-candy-stripe-pistol-shrimp",
+      "speciesId": "candy-stripe-pistol-shrimp",
+      "kind": "invertebrate",
+      "path": "src/rendering/assets/invertebrates/invertebrate-candy-stripe-pistol-shrimp.glb",
+      "inspection": "src/rendering/assets/invertebrates/invertebrate-candy-stripe-pistol-shrimp-inspection.json",
+      "nativePath": "src/rendering/assets/splat-fish/blend/invertebrate-candy-stripe-pistol-shrimp.blend",
+      "nativeSha256": "2d7d9c626a5e0ce6b829ba15070ff4a994e4e0276b4a830349f5dc087d240591",
+      "overridePath": "src/rendering/assets/splat-fish/overrides/invertebrate-candy-stripe-pistol-shrimp.glb",
+      "overrideSha256": "4623c960c875ff73535a8d5923e78b949364c1169fe86db2482bede549fee537",
+      "generatorPath": "src/rendering/modeling/build_invertebrate_candy_stripe_pistol_shrimp.py",
+      "generatorSha256": "4d0eb9228a75f26af7a7b0a688c995d2c51e69cccb373b2b88ef2f0eaba12572",
+      "sha256": "6a626e6593e7c40da331228bd98d38086fa3fd6e397d2e40627bc8d07c667ed9",
+      "bytes": 547076,
+      "triangles": 3932,
+      "dimensionsM": [
+        0.05449189990758896,
+        0.028699783608317375,
+        0.087330661714077
+      ],
+      "jointCount": 13,
+      "animationClips": [
+        "pistol_shrimp_bulldoze"
+      ],
+      "textures": [
+        {
+          "name": "invertebrate-candy-stripe-pistol-shrimp-normal",
+          "mimeType": "image/png",
+          "widthPx": 512,
+          "heightPx": 512,
+          "bytes": 180746
+        },
+        {
+          "name": "invertebrate-candy-stripe-pistol-shrimp-orm",
+          "mimeType": "image/png",
+          "widthPx": 512,
+          "heightPx": 512,
+          "bytes": 67833
+        },
+        {
+          "name": "invertebrate-candy-stripe-pistol-shrimp-albedo",
+          "mimeType": "image/png",
+          "widthPx": 512,
+          "heightPx": 512,
+          "bytes": 129853
+        }
+      ]
+    },
+    {
       "id": "invertebrate-emerald-mithrax-crab",
       "speciesId": "emerald-mithrax-crab",
       "kind": "invertebrate",

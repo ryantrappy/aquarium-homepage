@@ -674,8 +674,21 @@
       "alpha_visible_width_fraction": 0.251667,
       "license": "original",
       "source": "Project-original Blender 5.2.3 LTS Cycles transparent render (build_fish_spotted_garden_eel.py); encoded with cwebp -resize 600 400 -q 90."
+    },
+    {
+      "species_id": "candy-stripe-pistol-shrimp",
+      "path": "public/fish/candy-stripe-pistol-shrimp.webp",
+      "sha256": "c9c2501dffb3bf9b0f750d478a379fa41120b259d3ffea83f5dd133b92b2c44c",
+      "bytes": 9916,
+      "dimensions_px": [
+        600,
+        400
+      ],
+      "alpha_visible_width_fraction": 0.51,
+      "license": "original",
+      "source": "Project-original Blender 5.2.3 LTS Cycles transparent render (build_invertebrate_candy_stripe_pistol_shrimp.py); encoded with cwebp -q 88."
     }
   ],
   "archived_original_png_total_bytes": 18624306,
-  "active_fish_thumbnail_total_bytes": 514746
+  "active_fish_thumbnail_total_bytes": 524662
 }

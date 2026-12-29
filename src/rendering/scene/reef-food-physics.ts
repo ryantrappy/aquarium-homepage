@@ -56,7 +56,7 @@ const planktivores = new Set(['blue-green-chromis', 'lyretail-anthias', 'banggai
 export function reefFoodPreference(speciesId: string, kind: SelectedFoodKind): number {
   if (speciesId === 'snowflake-moray-eel') return 0
   if (speciesId === 'spotted-garden-eel') return kind === 'plankton' ? 1 : 0
-  if (kind === 'wafer') return waferGrazers.has(speciesId) ? 1 : speciesId === 'scarlet-skunk-cleaner-shrimp' ? 0.5 : 0
+  if (kind === 'wafer') return waferGrazers.has(speciesId) ? 1 : (speciesId === 'scarlet-skunk-cleaner-shrimp' || speciesId === 'candy-stripe-pistol-shrimp') ? 0.5 : 0
   if (kind === 'plankton') return planktivores.has(speciesId) ? 1 : speciesId === 'mandarin-dragonet' ? 0.55 : 0
   if (speciesId === 'banded-trochus-snail' || speciesId === 'scarlet-reef-hermit-crab') return 0.45
   return planktivores.has(speciesId) ? 0.52 : 0.86

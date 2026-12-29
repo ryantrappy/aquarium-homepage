@@ -31,6 +31,7 @@ const EXPLICIT_TERRITORY_EXEMPT_SPECIES: ReadonlySet<string> = new Set([
   'snowflake-moray-eel',
   CLEANING_STATION_CLEANER_SPECIES_ID,
   'spotted-garden-eel',
+  'candy-stripe-pistol-shrimp',
 ])
 
 const EXEMPT_HABITAT_MODES: ReadonlySet<string> = new Set([
