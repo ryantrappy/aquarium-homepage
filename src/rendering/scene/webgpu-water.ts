@@ -1,7 +1,7 @@
 import { NodeMaterial, type CubeTexture, type DataTexture, type Node, type ShaderMaterial } from 'three/webgpu'
-import { dot, float, texture, cubeTexture, mix, smoothstep, normalize, reflect, normalWorldGeometry, cameraPosition, modelWorldMatrix, positionLocal, positionWorld, reference, uv, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
+import { dot, float, texture, cubeTexture, mix, smoothstep, normalize, reflect, normalWorldGeometry, cameraPosition, modelWorldMatrix, positionLocal, positionWorld, reference, uv, vec2, vec3, vec4, wgsl, wgslFn } from 'three/tsl'
 import { ledProjectionShader, LED_RADIANCE } from './webgpu-led-reflection'
-import { WEBGPU_FIXTURE, rearWaterShader } from './webgpu-fixture'
+import { WEBGPU_FIXTURE, rearWaterShader, reefReturnShader } from './webgpu-fixture'
 import { WEBGPU_PHOTOPERIOD_PRESETS, type WebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
 import { DERIVED_WAVES, SURFACE_FOCUS_NORMALISER } from './surface-waves'
 import type { SurfaceInputs } from './surface-inputs'
@@ -67,6 +67,32 @@ const field = wgslFn<[Node, Node]>(waveSource)
 export function waveField(p: Node, t: Node) {
   return field(p,t) as Node<'vec4'>
 }
+const returnNoise = wgsl(`
+fn returnNoise(p: vec2f) -> f32 {
+  let grid = vec2i(floor(p));
+  let f = smoothstep(vec2f(0.0), vec2f(1.0), fract(p));
+  // Hash the four surrounding cells together, without a short tiled repeat.
+  let rowStride = 65537i;
+  let coords = grid.x + grid.y * rowStride + vec4i(0, 1, rowStride, rowStride + 1);
+  var hash = bitcast<vec4u>(coords);
+  hash = (hash ^ (hash >> vec4u(16))) * 0x7feb352du;
+  hash = (hash ^ (hash >> vec4u(15))) * 0x846ca68bu;
+  let corners = vec4f(hash) / 4294967296.0;
+  let row = mix(corners.xz, corners.yw, f.x);
+  return mix(row.x, row.y, f.y);
+}`)
+const reefReturn = wgslFn<[Node, Node]>(reefReturnShader, [returnNoise])
+
+// Indirect illumination belongs on the back pane. Keep the moving foreground
+// clear and use the same stopped clock as the water surface.
+export function reefReturnLight(photoperiod: WebGPUPhotoperiodUniforms, disturbances?: WaterDisturbanceUniforms) {
+  const t = disturbances ? reference('value', 'float', disturbances.time) : float(0)
+  const depth = float(WEBGPU_FIXTURE.optics.surfaceY).sub(positionWorld.y)
+  const projected = positionWorld.xz.add(depth.mul(vec2(0.09, 0.43)))
+  const light = reefReturn(positionWorld, waveField(projected, t)) as Node<'vec3'>
+  return light.mul(photoperiod.fixtureCrown).mul(photoperiod.blackwaterMix.oneMinus())
+}
+
 const ripples = wgslFn<[Node,Node,Node,Node]>(`
 fn rippleNormal(p: vec3f, eye: vec3f, t: f32, wave: vec4f) -> vec3f {
   let detail = 1.0-smoothstep(5.5,15.5,length(eye-p));

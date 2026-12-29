@@ -73,6 +73,34 @@ fn rearWater(p: vec3f, bottomCol: vec3f, midCol: vec3f, upperCol: vec3f, crownCo
 }
 `
 
+// The rear pane receives diffuse light from the fixture and pale substrate
+// even where the key misses the vertical surface. In world space the return
+// stays behind the arch when the camera moves. Surface convergence breaks
+// up the light near the three panels and the return just above the sand.
+export const reefReturnShader = `
+fn reefReturn(p: vec3f, wave: vec4f) -> vec3f {
+  let h = clamp((p.y + 2.8) / ${waterDepth}, 0.0, 1.0);
+  let dx = (vec3f(p.x) - vec3f(${centers})) / mix(2.35, 1.25, h);
+  let panel = dot(exp(-dx * dx), vec3f(0.83, 1.0, 0.79));
+  let fill = 0.42 + 0.58 * min(panel, 1.0);
+  // Sand rises 0.25 m at the back of the display.
+  let height = max(0.0, p.y + 2.55);
+  let st = vec2f(p.x - 0.07 * height, p.y);
+  let drift = returnNoise(st * vec2f(2.4, 1.7) + wave.yz * 0.7);
+  let grain = returnNoise(st * 83.0);
+  let ripple = returnNoise(vec2f(st.x * 11.3 + drift * 0.87, st.y * 1.27 + wave.x * 4.0));
+  let scatter = vec3f(0.029, 0.025, 0.038) * fill * (0.81 + 0.22 * drift + 0.16 * grain);
+  let focus = 0.50 + 0.54 * ripple + 0.18 * wave.w;
+  let glint = smoothstep(0.63, 1.1, ripple + 0.23 * wave.w + 0.10 * grain);
+  let hot = 0.42 * glint * smoothstep(0.65, 1.0, h) * panel;
+  let crown = vec3f(0.020, 0.076, 0.131) * (focus + hot) * panel * pow(h, 4.2);
+  let bed = returnNoise(p.xy * vec2f(27.0, 55.0) + wave.yz);
+  let bounce = exp(-height * 2.25) * (0.65 + 0.40 * bed + 0.17 * wave.w);
+  let contact = 0.36 + 0.64 * smoothstep(0.0, 0.17, height + (bed - 0.5) * 0.07);
+  return (scatter + crown + vec3f(0.020, 0.083, 0.143) * bounce * fill) * contact;
+}
+`
+
 // The depth-limited shaft pass samples this at each step. Use a soft
 // elliptical footprint under each panel, widening as the light descends.
 export const shaftFootprintShader = `
