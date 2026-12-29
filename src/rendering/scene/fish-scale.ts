@@ -65,12 +65,12 @@ export const MODEL_SWIM_AXIS_LENGTH: Readonly<Record<string, number>> = Object.f
   'royal-gramma': 1.9558823705, // src/rendering/assets/fish/royal-gramma.glb, z -0.9577205777 … 0.9981617928
   'banggai-cardinalfish': 1.9858442545, // src/rendering/assets/fish/banggai-cardinalfish.glb, z -0.9878665209 … 0.9979777336
   'mandarin-dragonet': 1.9943395853, // src/rendering/assets/fish/mandarin-dragonet.glb, z -0.9943395853 … 1
-  'blue-green-chromis': 2, // src/rendering/assets/splat-fish/blue-green-chromis.glb, z -1 … 1
-  firefish: 2, // src/rendering/assets/splat-fish/firefish.glb, z -1 … 1
+  'blue-green-chromis': 1.9761029482, // src/rendering/assets/fish/blue-green-chromis.glb, z -0.9761029482 … 1
+  firefish: 1.9942418337, // src/rendering/assets/fish/firefish.glb, z -0.9942418337 … 1
   'yellow-watchman-goby': 2, // src/rendering/assets/splat-fish/yellow-watchman-goby.glb, z -1 … 1
   'tailspot-blenny': 2, // src/rendering/assets/splat-fish/tailspot-blenny.glb, z -1 … 1
   'six-line-wrasse': 2, // src/rendering/assets/splat-fish/six-line-wrasse.glb, z -1 … 1
-  'mccoskers-flasher-wrasse': 2, // src/rendering/assets/splat-fish/mccoskers-flasher-wrasse.glb, z -1 … 1
+  'mccoskers-flasher-wrasse': 1.9926672578, // src/rendering/assets/fish/mccoskers-flasher-wrasse.glb, z -0.9926672578 … 1
   'lyretail-anthias': 1.9888163805, // src/rendering/assets/fish/lyretail-anthias.glb, z -0.9888163805 … 1
   'flame-angelfish': 1.994134903, // src/rendering/assets/fish/flame-angelfish.glb, z -0.994134903 … 1
   'copperband-butterflyfish': 1.9940886497, // src/rendering/assets/fish/copperband-butterflyfish.glb, z -0.9940886497 … 1
@@ -97,13 +97,13 @@ export const SPRITE_ARTWORK_LENGTH_FRACTION: Readonly<Record<string, number>> = 
   'blue-tang': .953333,
   'royal-gramma': .87,
   'banggai-cardinalfish': .865,
-  'blue-green-chromis': .96,
-  firefish: .806667,
+  'blue-green-chromis': .928333,
+  firefish: .898333,
   'yellow-watchman-goby': .903333,
   'mandarin-dragonet': .913333,
   'tailspot-blenny': .96,
   'six-line-wrasse': .906667,
-  'mccoskers-flasher-wrasse': .918333,
+  'mccoskers-flasher-wrasse': .94,
   'lyretail-anthias': .92,
   'flame-angelfish': .883333,
   'copperband-butterflyfish': .875,

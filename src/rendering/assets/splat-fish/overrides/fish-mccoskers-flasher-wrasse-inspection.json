@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-mccoskers-flasher-wrasse",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.507445,
+        1.277727,
+        1.992667
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "a65eedfb3599b391aefbe9d4c2ebda85aa708207c260066bd9729a8e5bb1fede",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_mccoskers_flasher_wrasse.py",
+        "attribution": "Original $0 sculpted, rigged, and animated McCosker's flasher wrasse (Paracheilinus mccoskeri) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-191 studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.253722,
+      -0.586618,
+      -0.992667
+    ],
+    "max": [
+      0.253722,
+      0.691109,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "mccoskers_flasher_wrasse_body",
+      "role": "fish",
+      "vertexCount": 5258,
+      "boundsM": {
+        "min": [
+          -0.253722,
+          -0.586618,
+          -0.992667
+        ],
+        "max": [
+          0.253722,
+          0.691109,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Paracheilinus mccoskeri)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq191/originals/mccoskers-flasher-wrasse.png",
+    "referenceHeightToLength": 0.640697,
+    "measuredHeightToLength": 0.641215,
+    "relativeDeviationPct": 0.08
+  }
+}

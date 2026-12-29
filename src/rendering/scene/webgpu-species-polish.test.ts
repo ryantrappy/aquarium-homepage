@@ -39,7 +39,7 @@ describe('webgpu-species-polish (AQ-70.10.1)', () => {
     const untouchedMat = new MeshStandardMaterial()
     const untouchedMesh = new Mesh(new BoxGeometry(0.1, 0.1, 0.1), untouchedMat)
     untouchedRoot.add(untouchedMesh)
-    tagWebGPUFishSpecies('blue-green-chromis', untouchedRoot)
+    tagWebGPUFishSpecies('unpolished-reef-visitor', untouchedRoot)
     registerWebGPUFishSpecies(untouchedMesh)
     expect(getWebGPUFishSpecies(untouchedMat)).toBeUndefined()
   })
