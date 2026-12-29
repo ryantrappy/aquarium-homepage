@@ -187,6 +187,7 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
     },
     setClamReaction: surfaces.setClamReaction,
     setAnemoneDeflection: surfaces.setAnemoneDeflection,
+    setCoralPolypResponse: surfaces.setCoralPolypResponse,
     // WebGPU point primitives are one pixel wide. Instance textured
     // camera-facing quads using the simulation's existing position array.
     particles(source: BufferGeometry, style: PointsMaterial) {

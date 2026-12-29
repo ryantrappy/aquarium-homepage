@@ -1,7 +1,16 @@
 import type { SurfaceInputs } from './surface-inputs'
 import { corallites, reliefNormal } from './webgpu-corallites'
+import type { WebGPUCoralPolypUniforms } from './webgpu-motion'
 import type { DataTexture, MeshStandardNodeMaterial, Node } from 'three/webgpu'
-import { attribute, float, mix, positionGeometry, smoothstep, uv, vec3, vertexColor, wgslFn } from 'three/tsl'
+import { attribute, float, mix, positionGeometry, reference, smoothstep, uv, vec3, vertexColor, wgslFn } from 'three/tsl'
+
+function liveScalar(source: { value: number }): Node<'float'> {
+  return reference('value', 'float', source) as Node<'float'>
+}
+
+function sweeperStrandMask(seed: Node<'float'>): Node<'float'> {
+  return smoothstep(0.74, 0.94, seed.mul(73.1).add(1.37).sin().mul(43758.5453).fract()) as Node<'float'>
+}
 
 // A narrow pale streak follows the long axis of the inflated tissue. Filter
 // against the actual width of a pixel on the stalk, including at silhouette.
@@ -25,6 +34,7 @@ function tentacleDetail(map: DataTexture) {
 
 function shadeTentacles(
   node: MeshStandardNodeMaterial, map: DataTexture, torch: boolean, up: Node<'float'>, rim: Node<'float'>,
+  polypResponse?: WebGPUCoralPolypUniforms,
 ) {
   const mask = uv(1), t = mask.x, seed = mask.y
   const light = smoothstep(-.7, .72, up)
@@ -59,7 +69,7 @@ function shadeTentacles(
   const glow = torch ? vec3(.12, .45, .32) : vec3(.41, .52, .32)
   const transmission = wrap.add(torch ? smoothstep(.014, .37, t).mul(.48) : smoothstep(.05, .52, t).mul(.39))
   const freckles = smoothstep(.52, .96, grain).mul(smoothstep(.46, .8, t))
-  const emission = color.mul(transmission.add(edge)).add(glow.mul(tipResponse)).add(freckles.mul(torch ? .08 : .37))
+  let emission = color.mul(transmission.add(edge)).add(glow.mul(tipResponse)).add(freckles.mul(torch ? .08 : .37))
   node.roughnessNode = mix(float(.62), float(.42), exposed).add(grain.mul(.073))
   const sky = attribute('exposure', 'float')
   const stemFluoro = torch
@@ -68,7 +78,19 @@ function shadeTentacles(
   const tipFluoro = torch
     ? mix(vec3(.10, 1.18, .72), vec3(.48, 1.24, .28), warm).mul(cap.mul(.96).add(freckles.mul(.24)))
     : mix(vec3(1.24, .32, .42), vec3(1.28, .56, .18), warm).mul(cap.mul(.84).add(stripe.mul(.18)))
-  const fluorescence = stemFluoro.add(tipFluoro).mul(sky.mul(.75).add(.25))
+  let fluorescence = stemFluoro.add(tipFluoro).mul(sky.mul(.75).add(.25))
+  if (polypResponse) {
+    const nightFluoro = liveScalar(polypResponse.nightFluoro)
+    const feedPuff = liveScalar(polypResponse.feedingPuff)
+    const nightBoost = nightFluoro.mul(torch ? .24 : .16).add(1)
+    fluorescence = fluorescence.mul(nightBoost)
+    if (torch) {
+      const sweeper = sweeperStrandMask(seed).mul(cap.mul(.78).add(rim.pow(2).mul(exposed).mul(.36)))
+      fluorescence = fluorescence.add(vec3(.28, 1.22, .96).mul(sweeper).mul(nightFluoro).mul(.62))
+      emission = emission.add(vec3(.20, .86, .68).mul(sweeper).mul(nightFluoro).mul(.24))
+    }
+    emission = emission.add(glow.mul(cap.mul(.70).add(exposed.mul(.20))).mul(feedPuff).mul(torch ? .22 : .16))
+  }
   return { color: color.mul(exposed.mul(.34).add(.57)).mul(sky), emission: emission.mul(sky.mul(.68).add(.32)), fluorescence }
 }
 
@@ -148,7 +170,10 @@ export function evaluateZoanthidSunGate(upY: number): number {
   return 0.22 + 0.78 * s
 }
 
-function shadeZoanthids(node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>) {
+function shadeZoanthids(
+  node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>,
+  polypResponse?: WebGPUCoralPolypUniforms,
+) {
   node.vertexColors = false
   const tissue = vertexColor().rgb, weight = uv(1).x, seed = uv(1).y
   const disc = oralDisc(uv(), seed) as Node<'vec3'>
@@ -192,13 +217,23 @@ function shadeZoanthids(node: MeshStandardNodeMaterial, map: DataTexture, up: No
     morph,
   )
   const lashFluoro = mix(vec3(1.18, .36, .08), vec3(1.06, .78, .12), morph)
-  const fluorescence = oralFluoro.mul(mouth.mul(.95).add(eye.mul(.24)))
+  let fluorescence = oralFluoro.mul(mouth.mul(.95).add(eye.mul(.24)))
     .add(lashFluoro.mul(lip.mul(.58).add(lash.mul(.36))))
     .mul(column)
     .mul(sunGate)
     .mul(sky.mul(.62).add(.38))
+  let outColor = color.mul(sun.mul(.18).add(.82)).mul(sky.mul(.62).add(.38))
+  if (polypResponse) {
+    const nightMotion = liveScalar(polypResponse.nightMotion)
+    const nightFluoro = liveScalar(polypResponse.nightFluoro)
+    // Partially closed zoanthids tuck bright skirts inward while their neon oral mouth rings glow.
+    const skirtDim = nightMotion.mul(lash).mul(-.26).add(1)
+    outColor = outColor.mul(skirtDim)
+    fluorescence = fluorescence.mul(skirtDim)
+      .add(oralFluoro.mul(mouth.mul(.42).add(eye.mul(.14))).mul(column).mul(sunGate).mul(nightFluoro))
+  }
   return {
-    color: color.mul(sun.mul(.18).add(.82)).mul(sky.mul(.62).add(.38)),
+    color: outColor,
     emission: color.mul(glow).mul(sky.mul(.48).add(.52)),
     fluorescence,
   }
@@ -222,7 +257,10 @@ fn septa(disc: vec2f, seed: f32) -> vec4f {
   return vec4f(visible * (crest - 0.5), visible * stripe * (0.64 + 0.36 * cos(3.0 * angle + phase + r * 23.0)), bead * crest * visible, slit);
 }`)
 
-function shadeAcan(node: MeshStandardNodeMaterial, map: DataTexture, base: Node<'vec3'>, up: Node<'float'>, rim: Node<'float'>) {
+function shadeAcan(
+  node: MeshStandardNodeMaterial, map: DataTexture, base: Node<'vec3'>, up: Node<'float'>, rim: Node<'float'>,
+  polypResponse?: WebGPUCoralPolypUniforms,
+) {
   node.vertexColors = false
   const disc = uv().sub(.5), r = disc.length(), seed = uv(1).y
   const tips = vertexColor().a.oneMinus()
@@ -250,22 +288,34 @@ function shadeAcan(node: MeshStandardNodeMaterial, map: DataTexture, base: Node<
   color = mix(base.mul(contact), color, flesh)
   const light = smoothstep(-.66, .78, up)
   const fill = light.mul(-.23).add(.46).add(rim.pow(2).mul(.35))
-  const emission = color.mul(fill.add(mouth.mul(.36)).add(bands.y.mul(.32)).add(tips.pow(4).mul(.67))).mul(flesh)
+  let emission = color.mul(fill.add(mouth.mul(.36)).add(bands.y.mul(.32)).add(tips.pow(4).mul(.67))).mul(flesh)
   node.roughnessNode = mix(float(.61), float(.48), bands.z)
   node.normalNode = reliefNormal(bands.x.mul(.0048).add(bands.z.mul(.0032)).add(grain.a.mul(.0021)))
   const rfpBody = mix(vec3(1.16, .16, .10), vec3(1.26, .36, .08), hue)
   const gfpMouth = vec3(.12, 1.16, .44)
   const feederGlow = mix(vec3(.14, .96, .92), vec3(1.12, .86, .24), hue)
-  const fluorescence = rfpBody.mul(bands.y.mul(.76).add(rim.pow(2).mul(.30)).add(.14))
+  let fluorescence = rfpBody.mul(bands.y.mul(.76).add(rim.pow(2).mul(.30)).add(.14))
     .add(gfpMouth.mul(mouth.mul(.96)))
     .add(feederGlow.mul(tips.pow(3).mul(.72)))
     .mul(flesh)
+  if (polypResponse) {
+    const nightFluoro = liveScalar(polypResponse.nightFluoro)
+    const feedPuff = liveScalar(polypResponse.feedingPuff)
+    const nightFeeder = tips.pow(2.2).mul(flesh).mul(nightFluoro)
+    fluorescence = fluorescence.mul(nightFluoro.mul(.14).add(1)).add(feederGlow.mul(nightFeeder).mul(.68))
+    emission = emission
+      .add(feederGlow.mul(nightFeeder).mul(.20))
+      .add(color.mul(mouth.mul(.55).add(tips.mul(.45))).mul(flesh).mul(feedPuff).mul(.22))
+  }
   return { color, emission, fluorescence }
 }
 
 // A wide hammer face has a glowing translucent emerald-jade / mint-gold crescent tip over
 // deep fleshy olive-umber stalks — never opaque flat creamy-yellow tubes.
-function shadeHammer(node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>) {
+function shadeHammer(
+  node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>,
+  polypResponse?: WebGPUCoralPolypUniforms,
+) {
   node.vertexColors = false
   const tissue = vertexColor(), t = uv(1).x, seed = uv(1).y
   const thin = tissue.a.oneMinus()
@@ -288,12 +338,22 @@ function shadeHammer(node: MeshStandardNodeMaterial, map: DataTexture, up: Node<
   node.opacityNode = thin.mul(rim.mul(-.36).add(.84)).mul(lip.mul(-.92).add(1)).oneMinus()
   node.roughnessNode = mix(float(.52), float(.28), lip)
   const tipGlowTint = mix(vec3(.12, .76, .54), vec3(.48, .82, .26), seed.mul(.65))
-  const emission = color.mul(fill).add(tipGlowTint.mul(glow).mul(sun.mul(.42).add(.58)))
+  let emission = color.mul(fill).add(tipGlowTint.mul(glow).mul(sun.mul(.42).add(.58)))
   const sky = attribute('exposure', 'float')
   const hammerFluoro = mix(vec3(.06, 1.16, .62), vec3(.52, 1.24, .18), seed.mul(.72).add(center.mul(.28)))
-  const fluorescence = hammerFluoro.mul(lip.mul(.94).add(edge.mul(.46)))
+  let fluorescence = hammerFluoro.mul(lip.mul(.94).add(edge.mul(.46)))
     .mul(sun.mul(.48).add(.52))
     .mul(sky.mul(.72).add(.28))
+  if (polypResponse) {
+    const nightFluoro = liveScalar(polypResponse.nightFluoro)
+    const feedPuff = liveScalar(polypResponse.feedingPuff)
+    const sweeper = sweeperStrandMask(seed).mul(lip.mul(.82).add(edge.mul(.38)))
+    fluorescence = fluorescence.mul(nightFluoro.mul(.11).add(1))
+      .add(vec3(.08, .92, .48).mul(sweeper).mul(nightFluoro).mul(.34))
+    emission = emission
+      .add(vec3(.06, .66, .38).mul(sweeper).mul(nightFluoro).mul(.10))
+      .add(tipGlowTint.mul(lip.mul(.65).add(edge.mul(.25))).mul(feedPuff).mul(.18))
+  }
   return { color: color.mul(sky.mul(.84).add(.16)), emission: emission.mul(sky.mul(.66).add(.34)), fluorescence }
 }
 
@@ -301,14 +361,15 @@ export function shadeCoralTissue(
   node: MeshStandardNodeMaterial,
   tissue: NonNullable<SurfaceInputs['tissue']> | 'hammer',
   map: DataTexture, base: Node<'vec3'>, up: Node<'float'>, rim: Node<'float'>,
+  polypResponse?: WebGPUCoralPolypUniforms,
 ) {
   switch (tissue) {
-    case 'hammer': return shadeHammer(node, map, up, rim)
-    case 'acan': return shadeAcan(node, map, base, up, rim)
-    case 'zoanthid': return shadeZoanthids(node, map, up, rim)
+    case 'hammer': return shadeHammer(node, map, up, rim, polypResponse)
+    case 'acan': return shadeAcan(node, map, base, up, rim, polypResponse)
+    case 'zoanthid': return shadeZoanthids(node, map, up, rim, polypResponse)
     case 'cushion': return shadeCushion(node, map, up, rim)
     case 'plate': return shadePlate(node, map, base, up, rim)
     case 'torch':
-    case 'bubble': return shadeTentacles(node, map, tissue === 'torch', up, rim)
+    case 'bubble': return shadeTentacles(node, map, tissue === 'torch', up, rim, polypResponse)
   }
 }

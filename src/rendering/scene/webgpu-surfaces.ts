@@ -10,7 +10,15 @@ import {
   type WebGPUPhotoperiodUniforms,
 } from './webgpu-photoperiod'
 import type { SurfaceInputs } from './surface-inputs'
-import { fishPosition, coralPosition, type WebGPUReefFlowUniforms } from './webgpu-motion'
+import {
+  coralPosition,
+  createWebGPUCoralPolypUniforms,
+  fishPosition,
+  writeWebGPUCoralPolypUniforms,
+  type WebGPUCoralPolypUniforms,
+  type WebGPUReefFlowUniforms,
+} from './webgpu-motion'
+import type { CoralPolypResponseState } from './coral-polyp-response'
 import { clamPosition, createWebGPUClamUniforms, getWebGPUClamPart, isWebGPUClamMaterial, shadeReactiveWebGPUClam, type WebGPUClamUniforms } from './webgpu-clam'
 import { shadeWebGPUFish } from './webgpu-fish-shading'
 import { getWebGPUFishFinSpecies } from './webgpu-fish-fins'
@@ -46,6 +54,7 @@ function shade(
   fishShadowSlots?: readonly Vector4[],
   reefFlow?: WebGPUReefFlowUniforms,
   anemoneDeflection?: WebGPUAnemoneDeflectionUniforms,
+  polypResponse?: WebGPUCoralPolypUniforms,
 ) {
   const { grade, caustics, fish, sway } = inputs
   if (inputs.layer === 'rear') {
@@ -64,7 +73,7 @@ function shade(
   if (fish) node.positionNode = fishPosition(fish)
   else if (clamPart && clamUniforms) node.positionNode = clamPosition(clamPart, clamUniforms)
   else if (sway) {
-    const swayed = coralPosition(sway, inputs.hammer, inputs.tissue, reefFlow)
+    const swayed = coralPosition(sway, inputs.hammer, inputs.tissue, reefFlow, polypResponse)
     const isBubbleAnemone = inputs.tissue === 'bubble'
     const isAnemoneCrown = isBubbleAnemone || Boolean(sourceMaterial && isWebGPUAnemoneMaterial(sourceMaterial))
     node.positionNode = isAnemoneCrown && anemoneDeflection
@@ -105,7 +114,7 @@ function shade(
   }
   const tissue = inputs.hammer ? 'hammer' : inputs.tissue
   if (tissue) {
-    const shaded = shadeCoralTissue(node, tissue, cups, color, up, rim)
+    const shaded = shadeCoralTissue(node, tissue, cups, color, up, rim, polypResponse)
     color = shaded.color
     emission = shaded.emission
     addBiofluorescence(shaded.fluorescence)
@@ -222,6 +231,7 @@ export function createSurfaceLibrary(
   const cups = createCoralliteMap()
   const clamUniforms = createWebGPUClamUniforms()
   const anemoneDeflection = createWebGPUAnemoneDeflectionUniforms()
+  const polypResponse = createWebGPUCoralPolypUniforms()
   const bindings = new WeakMap<Material, BoundInputs>()
   const standard = renderer.library.fromMaterial.bind(renderer.library)
   renderer.library.fromMaterial = material => {
@@ -231,7 +241,7 @@ export function createSurfaceLibrary(
       ? waterMaterial(material, inputs.layer, probe, led, photoperiod, inputs.waterDisturbances)
       : standard(material)
     if (node instanceof MeshStandardNodeMaterial) {
-      shade(node, inputs, cups, photoperiod, material, fishShadowSlots, reefFlow, anemoneDeflection)
+      shade(node, inputs, cups, photoperiod, material, fishShadowSlots, reefFlow, anemoneDeflection, polypResponse)
     }
     if (
       inputs.sway
@@ -265,6 +275,9 @@ export function createSurfaceLibrary(
     },
     setAnemoneDeflection(slots: readonly WebGPUAnemoneDeflectorSlot[]) {
       writeWebGPUAnemoneDeflectionUniforms(anemoneDeflection, slots)
+    },
+    setCoralPolypResponse(state: CoralPolypResponseState) {
+      writeWebGPUCoralPolypUniforms(polypResponse, state)
     },
     dispose: () => cups.dispose(),
     bind(material: Material, inputs: SurfaceInputs) {
