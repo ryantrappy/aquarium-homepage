@@ -1,19 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_LIGHTING_MODE,
+  DEFAULT_WEATHER_MODE_ENABLED,
   LIGHTING_MODE_OPTIONS,
   LIGHTING_MODE_STORAGE_KEY,
+  WEATHER_MODE_STORAGE_KEY,
   dampPhotoperiodWeights,
   describeLightingMode,
   describePhotoperiodPhase,
   normalizeLightingMode,
   parseLightingModeOverride,
+  parseWeatherModeOverride,
   photoperiodWeightsDistance,
   readLightingMode,
+  readWeatherModeEnabled,
   resolveInitialLightingMode,
+  resolveInitialWeatherModeEnabled,
   resolveLocalHour,
   resolvePhotoperiodWeights,
   writeLightingMode,
+  writeWeatherModeEnabled,
 } from './lighting-settings'
 
 function createMemoryStorage(initial: Record<string, string> = {}) {
@@ -183,5 +189,30 @@ describe('lighting-settings (AQ-171)', () => {
     expect(describePhotoperiodPhase({ daylight: 0, sunset: 0, actinic: 1 })).toBe('Actinic Night')
     expect(describePhotoperiodPhase({ daylight: 0.5, sunset: 0.5, actinic: 0 })).toContain('Sunset')
     expect(describePhotoperiodPhase({ daylight: 0, sunset: 0.5, actinic: 0.5 })).toContain('Actinic')
+  })
+
+  it('persists opt-in Weather Mode locally and supports ?weather= URL overrides (AQ-200)', () => {
+    const store = createMemoryStorage()
+    expect(DEFAULT_WEATHER_MODE_ENABLED).toBe(false)
+    expect(readWeatherModeEnabled(store)).toBe(false)
+
+    writeWeatherModeEnabled(true, store)
+    expect(store.getItem(WEATHER_MODE_STORAGE_KEY)).toBe('true')
+    expect(readWeatherModeEnabled(store)).toBe(true)
+
+    writeWeatherModeEnabled(false, store)
+    expect(store.getItem(WEATHER_MODE_STORAGE_KEY)).toBe('false')
+    expect(readWeatherModeEnabled(store)).toBe(false)
+
+    expect(parseWeatherModeOverride('?weather=on')).toBe(true)
+    expect(parseWeatherModeOverride('?weather=clouds')).toBe(true)
+    expect(parseWeatherModeOverride('?weather=1')).toBe(true)
+    expect(parseWeatherModeOverride('?weather=off')).toBe(false)
+    expect(parseWeatherModeOverride('?weather=invalid')).toBeUndefined()
+    expect(resolveInitialWeatherModeEnabled('?weather=on', store)).toBe(true)
+
+    writeWeatherModeEnabled(true, store)
+    expect(resolveInitialWeatherModeEnabled('', store)).toBe(true)
+    expect(resolveInitialWeatherModeEnabled('?weather=off', store)).toBe(false)
   })
 })

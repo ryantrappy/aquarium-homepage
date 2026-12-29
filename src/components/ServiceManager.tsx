@@ -21,6 +21,7 @@ import { formatSnapshotResultMessage, type SnapshotExportResult } from '../lib/a
 import assetCreditsUrl from '../rendering/proof/ASSET_NOTICES.md?url'
 import {
   DEFAULT_LIGHTING_MODE,
+  DEFAULT_WEATHER_MODE_ENABLED,
   LIGHTING_MODE_OPTIONS,
   describeLightingMode,
   describePhotoperiodPhase,
@@ -76,6 +77,8 @@ type ServiceManagerProps = {
   onToggleDemoMaxFish?: (maxFish: boolean) => void
   lightingMode?: LightingMode
   onChangeLightingMode?: (mode: LightingMode) => void
+  weatherModeEnabled?: boolean
+  onToggleWeatherMode?: (enabled: boolean) => void
   zenMode?: boolean
   onToggleZenMode?: (enabled: boolean) => void
   onCaptureSnapshot?: () => Promise<SnapshotExportResult>
@@ -147,6 +150,8 @@ export function ServiceManager({
   onToggleDemoMaxFish,
   lightingMode = DEFAULT_LIGHTING_MODE,
   onChangeLightingMode,
+  weatherModeEnabled = DEFAULT_WEATHER_MODE_ENABLED,
+  onToggleWeatherMode,
   zenMode = false,
   onToggleZenMode,
   onCaptureSnapshot,
@@ -160,6 +165,8 @@ export function ServiceManager({
   onChangeAudioVolume,
 }: ServiceManagerProps) {
   const predationNoticeId = useId()
+  const weatherToggleId = useId()
+  const weatherSummaryId = useId()
   const audioToggleId = useId()
   const audioVolumeId = useId()
   const audioSummaryId = useId()
@@ -602,6 +609,23 @@ export function ServiceManager({
               ? ` Current phase: ${describePhotoperiodPhase(resolvePhotoperiodWeights('auto'))}.`
               : ''}
             {' '}Applies on WebGPU; saved on this device.
+          </p>
+          <label className="lighting-weather-toggle" htmlFor={weatherToggleId}>
+            <input
+              id={weatherToggleId}
+              type="checkbox"
+              {...({ switch: '' } as Record<string, string>)}
+              aria-describedby={weatherSummaryId}
+              checked={weatherModeEnabled}
+              onChange={(event) => onToggleWeatherMode?.(event.target.checked)}
+            />
+            <span>Weather mode (passing clouds)</span>
+          </label>
+          <p id={weatherSummaryId}>
+            Gently sweeps soft cloud shadows across daytime Auto photoperiod on WebGPU; pauses cleanly when motion is paused.
+            {weatherModeEnabled && lightingMode !== 'auto'
+              ? ' Switch Photoperiod mode to Auto (local time) for passing clouds to run.'
+              : ''}
           </p>
         </section>
         <section className="display-settings" aria-labelledby="display-settings-title">

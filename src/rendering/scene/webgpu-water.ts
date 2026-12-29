@@ -37,13 +37,15 @@ fn waterHaze(st: vec2f, strength: f32, bottomCol: vec3f, topCol: vec3f) -> vec4f
   return vec4f(col, strength * (1.0 - 0.55*st.y) * fade);
 }`)
 
-const bands = wgslFn<[Node,Node,Node,Node,Node]>(`
-fn shafts(p: vec3f, centers: vec3f, t: f32, strength: f32, tintScale: vec3f) -> vec4f {
+const bands = wgslFn<[Node,Node,Node,Node,Node,Node]>(`
+fn shafts(p: vec3f, centers: vec3f, t: f32, strength: f32, tintScale: vec3f, cloudBand: vec4f) -> vec4f {
   let depth = clamp((2.85-p.y)/5.6, 0.0, 1.0);
   let x = p.x + (2.85-p.y)*0.10;
   let d = (vec3f(x) - centers - 0.1*sin(centers + vec3f(t*0.6)))/0.62;
   let beams = dot(exp(-d*d), vec3f(1.0)) * (0.65 + 0.14*sin(x*11.0 + t*0.52) + 0.12*sin(x*6.3-t*0.73));
-  let light = strength * beams * pow(1.0-0.78*depth,1.35);
+  let cd = (x - cloudBand.x) / max(cloudBand.y, 0.5);
+  let cloudAtten = mix(1.0, 0.22, clamp(exp(-cd * cd * 1.15) * cloudBand.z, 0.0, 1.0));
+  let light = strength * beams * pow(1.0-0.78*depth,1.35) * cloudAtten;
   return vec4f(vec3f(0.22,0.79,1.08)*tintScale*light,light);
 }`)
 
@@ -179,6 +181,7 @@ export function waterMaterial(
       read('uShaftTime'),
       read('uShaftAlpha'),
       photoperiod ? photoperiod.shaftTintScale : vec3(...DAYLIGHT_PRESET.shaftTintScale),
+      photoperiod ? photoperiod.weatherCloud : vec4(0, 2.75, 0, 0),
     )
   }
   return material
