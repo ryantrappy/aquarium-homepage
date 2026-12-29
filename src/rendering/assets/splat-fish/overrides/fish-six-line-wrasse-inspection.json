@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-six-line-wrasse",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.520583,
+        0.971844,
+        1.992734
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "792e3448e313d8a7c32a206f2501bf9322d1f3ee59774dd3a50478b41ed77eb6",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_six_line_wrasse.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Six-line wrasse (Pseudocheilinus hexataenia) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-192 studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.260291,
+      -0.501362,
+      -0.992734
+    ],
+    "max": [
+      0.260291,
+      0.470481,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "six_line_wrasse_body",
+      "role": "fish",
+      "vertexCount": 5164,
+      "boundsM": {
+        "min": [
+          -0.260291,
+          -0.501362,
+          -0.992734
+        ],
+        "max": [
+          0.260291,
+          0.470481,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Pseudocheilinus hexataenia)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq192/originals/six-line-wrasse.png",
+    "referenceHeightToLength": 0.493188,
+    "measuredHeightToLength": 0.487694,
+    "relativeDeviationPct": 1.11
+  }
+}

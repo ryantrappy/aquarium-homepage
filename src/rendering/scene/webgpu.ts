@@ -151,6 +151,9 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
           || id === 'blue-green-chromis'
           || id === 'firefish'
           || id === 'mccoskers-flasher-wrasse'
+          || id === 'yellow-watchman-goby'
+          || id === 'tailspot-blenny'
+          || id === 'six-line-wrasse'
         )
         && rig.pectoralLeft
         && rig.pectoralRight
@@ -160,24 +163,25 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
           y: rig.pectoralLeft.position.y,
           z: rig.pectoralLeft.position.z,
           clearance: 0,
-          minimum: id === 'mandarin-dragonet' ? .02 : -.06,
+          minimum: id === 'mandarin-dragonet' || id === 'yellow-watchman-goby' || id === 'tailspot-blenny' ? .02 : -.06,
           amplitude:
             id === 'mandarin-dragonet' ? .36
-            : id === 'banggai-cardinalfish' || id === 'mccoskers-flasher-wrasse' ? .34
-            : id === 'copperband-butterflyfish' || id === 'firefish' ? .32
-            : id === 'blue-green-chromis' ? .30
+            : id === 'banggai-cardinalfish' || id === 'mccoskers-flasher-wrasse' || id === 'six-line-wrasse' ? .34
+            : id === 'copperband-butterflyfish' || id === 'firefish' || id === 'yellow-watchman-goby' ? .32
+            : id === 'blue-green-chromis' || id === 'tailspot-blenny' ? .30
             : .28,
           lift: id === 'royal-gramma' || id === 'lyretail-anthias' || id === 'blue-green-chromis' ? .14 : .18,
           hz:
             id === 'mandarin-dragonet' ? 1.85
-            : id === 'mccoskers-flasher-wrasse' ? 1.75
+            : id === 'mccoskers-flasher-wrasse' || id === 'six-line-wrasse' ? 1.75
             : id === 'firefish' ? 1.65
             : id === 'blue-green-chromis' ? 1.55
+            : id === 'yellow-watchman-goby' || id === 'tailspot-blenny' ? 1.42
             : id === 'copperband-butterflyfish' ? 1.22
             : id === 'banggai-cardinalfish' ? 1.35
             : 1.48,
-          feather: id === 'mandarin-dragonet' || id === 'mccoskers-flasher-wrasse' ? .22 : .18,
-          hoverAsymmetry: id === 'mandarin-dragonet' ? .55 : id === 'firefish' ? .48 : .40,
+          feather: id === 'mandarin-dragonet' || id === 'mccoskers-flasher-wrasse' || id === 'six-line-wrasse' ? .22 : .18,
+          hoverAsymmetry: id === 'mandarin-dragonet' ? .55 : id === 'firefish' || id === 'yellow-watchman-goby' ? .48 : .40,
           maxSweep: .78,
         })
       }

@@ -35,10 +35,9 @@ const studioFish = [
   'ocellaris-clownfish', 'desjardins-sailfin-tang',
   'mandarin-dragonet', 'lyretail-anthias', 'flame-angelfish', 'copperband-butterflyfish',
   'blue-green-chromis', 'firefish', 'mccoskers-flasher-wrasse',
-]
-const clipFish = [
   'yellow-watchman-goby', 'tailspot-blenny', 'six-line-wrasse',
 ]
+const clipFish: readonly string[] = []
 
 async function loadSwimmer(species: string) {
   const folder = studioFish.includes(species) ? 'fish' : 'splat-fish'
@@ -80,46 +79,48 @@ it.each([...studioFish, ...clipFish])('matches both %s shoulders and the indexed
   }
 })
 
-it.each(clipFish)('keeps both animated %s fin edges clear of the flank while steering', async species => {
-  const { scene, clip, fin, body, indices } = await loadSwimmer(species)
-  preparePectoralSweep(species, scene, clip)
-  const rig = bindFishTurningRig(scene, species)
-  const shoulder = rig.pectoralLeft!.parent!
-  const root = rig.pectoralLeft!.getWorldPosition(new Vector3())
-  const p = fin.geometry.attributes.position
-  const length = root.z - Math.min(...indices.map(i => p.getZ(i)))
-  const edges = indices.filter(i => root.z - p.getZ(i) > length * .75)
-  const sides = [1, -1].map(sign => ({ sign, edge: edges.filter(i => p.getX(i) * sign > 0) }))
-  // A conservative upper bound on the trunk in the shoulder region, measured from its own primitive.
-  const trunk = body.geometry.attributes.position
-  const width = Math.max(...[...new Set(body.geometry.index!.array)]
-    .filter(i => Math.abs(trunk.getZ(i) - root.z) < length).map(i => Math.abs(trunk.getX(i))))
-  expect(width).toBeGreaterThan(0)
-  for (const { edge } of sides) expect(edge.length).toBeGreaterThan(2)
-  const player = createFishClipPlayer(scene, clip)
-  const inverse = new Matrix4()
-  const point = new Vector3()
-  for (const turn of [0, -1, 1]) {
-    const reach: number[][] = [[], []]
-    for (let frame = 0; frame < 48; frame++) {
-      player.seek(clip.duration * frame / 48)
-      applyFishTurningRigOverlay(rig, {
-        turnCurvature: turn, turnCurvatureDelayed: turn, yawRateRadPerSec: turn,
-        smoothedYawRate: turn, turnPhase: frame / 10, speed: 1,
-        maneuverStage: 'none', exitStrokeSeconds: 0, startleSeconds: 0,
-      })
-      scene.updateMatrixWorld(true)
-      inverse.copy(shoulder.matrixWorld).invert().multiply(fin.matrixWorld)
-      sides.forEach(({ sign, edge }, side) => {
-        const lateral = edge.map(i => fin.getVertexPosition(i, point).applyMatrix4(inverse).x * sign)
-        expect(Math.min(...lateral)).toBeGreaterThan(width)
-        reach[side].push(Math.max(...lateral))
-      })
+if (clipFish.length > 0) {
+  it.each(clipFish)('keeps both animated %s fin edges clear of the flank while steering', async species => {
+    const { scene, clip, fin, body, indices } = await loadSwimmer(species)
+    preparePectoralSweep(species, scene, clip)
+    const rig = bindFishTurningRig(scene, species)
+    const shoulder = rig.pectoralLeft!.parent!
+    const root = rig.pectoralLeft!.getWorldPosition(new Vector3())
+    const p = fin.geometry.attributes.position
+    const length = root.z - Math.min(...indices.map(i => p.getZ(i)))
+    const edges = indices.filter(i => root.z - p.getZ(i) > length * .75)
+    const sides = [1, -1].map(sign => ({ sign, edge: edges.filter(i => p.getX(i) * sign > 0) }))
+    // A conservative upper bound on the trunk in the shoulder region, measured from its own primitive.
+    const trunk = body.geometry.attributes.position
+    const width = Math.max(...[...new Set(body.geometry.index!.array)]
+      .filter(i => Math.abs(trunk.getZ(i) - root.z) < length).map(i => Math.abs(trunk.getX(i))))
+    expect(width).toBeGreaterThan(0)
+    for (const { edge } of sides) expect(edge.length).toBeGreaterThan(2)
+    const player = createFishClipPlayer(scene, clip)
+    const inverse = new Matrix4()
+    const point = new Vector3()
+    for (const turn of [0, -1, 1]) {
+      const reach: number[][] = [[], []]
+      for (let frame = 0; frame < 48; frame++) {
+        player.seek(clip.duration * frame / 48)
+        applyFishTurningRigOverlay(rig, {
+          turnCurvature: turn, turnCurvatureDelayed: turn, yawRateRadPerSec: turn,
+          smoothedYawRate: turn, turnPhase: frame / 10, speed: 1,
+          maneuverStage: 'none', exitStrokeSeconds: 0, startleSeconds: 0,
+        })
+        scene.updateMatrixWorld(true)
+        inverse.copy(shoulder.matrixWorld).invert().multiply(fin.matrixWorld)
+        sides.forEach(({ sign, edge }, side) => {
+          const lateral = edge.map(i => fin.getVertexPosition(i, point).applyMatrix4(inverse).x * sign)
+          expect(Math.min(...lateral)).toBeGreaterThan(width)
+          reach[side].push(Math.max(...lateral))
+        })
+      }
+      for (const path of reach) expect(Math.max(...path) - Math.min(...path)).toBeGreaterThan(.02)
     }
-    for (const path of reach) expect(Math.max(...path) - Math.min(...path)).toBeGreaterThan(.02)
-  }
-  player.dispose()
-})
+    player.dispose()
+  })
+}
 
 const ALL_SWIMMING_SPECIES = [...studioFish, ...clipFish]
 

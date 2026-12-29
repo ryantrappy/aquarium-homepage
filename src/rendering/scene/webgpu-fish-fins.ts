@@ -309,10 +309,9 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Cryptocentrus cinctus: gossamer pale honey-amber translucent pectorals and tall scalloped
   // rounded dorsal/caudal fins with crisp fine rays and subtle pale-blue sheen.
   'yellow-watchman-goby': {
-    pectoralRootZ: 0.4025,
-    pectoralRootY: -0.0684,
-    pectoralRadius: 0.182207,
-    pectoralSweepCenter: 0.56,
+    pectoralRootZ: 0.437104,
+    pectoralRootY: -0.074208,
+    pectoralRadius: 0.395217,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.76,
     pectoralWebAlpha: 0.44,
@@ -366,10 +365,9 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Ecsenius stigmatura: sheer smoky-amber hyaline pectorals and continuous delicate warm-honey
   // dorsal/anal & rounded caudal fin keeping the diagnostic dark tail-base spot crisp.
   'tailspot-blenny': {
-    pectoralRootZ: 0.427,
-    pectoralRootY: -0.0586,
-    pectoralRadius: 0.165823,
-    pectoralSweepCenter: 0.64,
+    pectoralRootZ: 0.527239,
+    pectoralRootY: -0.088643,
+    pectoralRadius: 0.354648,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.74,
     pectoralWebAlpha: 0.42,
@@ -395,10 +393,9 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Pseudocheilinus hexataenia: nearly glass-clear rowing labrid pectorals, diagnostic
   // translucent emerald-mint rayed tail, and pale electric-blue dorsal/anal rim.
   'six-line-wrasse': {
-    pectoralRootZ: 0.4056,
-    pectoralRootY: -0.0668,
-    pectoralRadius: 0.175089,
-    pectoralSweepCenter: 0.66,
+    pectoralRootZ: 0.444142,
+    pectoralRootY: -0.065395,
+    pectoralRadius: 0.336603,
     pectoralRayFreq: 24,
     pectoralBaseAlpha: 0.68,
     pectoralWebAlpha: 0.34,
