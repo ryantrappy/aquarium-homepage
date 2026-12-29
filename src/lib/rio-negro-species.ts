@@ -11,6 +11,9 @@ export type RioNegroSpeciesId =
   | 'hockeystick-pencilfish'
   | 'flag-cichlid'
   | 'cupid-eartheater'
+  | 'natterers-twig-catfish'
+  | 'checkerboard-cichlid'
+  | 'rio-negro-dwarf-cichlid'
 
 export type RioNegroSpecies = Readonly<{
   id: RioNegroSpeciesId
@@ -139,6 +142,39 @@ export const RIO_NEGRO_SPECIES: readonly RioNegroSpecies[] = Object.freeze([
     depthRange: [0.64, 0.90] as const,
     stratum: 'benthic-sand',
   }),
+  Object.freeze({
+    id: 'natterers-twig-catfish',
+    commonName: 'Natterer’s twig catfish',
+    scientificName: 'Farlowella nattereri',
+    habitat: 'Diagonal submerged Rio Negro driftwood limbs and slender twigs, camouflaged along wet bark while grazing aufwuchs.',
+    thumbnail: '/fish-freshwater/natterers-twig-catfish.webp',
+    renderLengthInches: 6.5,
+    behaviorProxySpeciesId: 'tailspot-blenny',
+    depthRange: [0.25, 0.85] as const,
+    stratum: 'wood-grazer',
+  }),
+  Object.freeze({
+    id: 'checkerboard-cichlid',
+    commonName: 'Checkerboard cichlid',
+    scientificName: 'Dicrossus filamentosus',
+    habitat: 'Shallow Rio Negro blackwater margins over quartz sand and curled broadleaf litter pockets.',
+    thumbnail: '/fish-freshwater/checkerboard-cichlid.webp',
+    renderLengthInches: 2.75,
+    behaviorProxySpeciesId: 'firefish',
+    depthRange: [0.72, 0.95] as const,
+    stratum: 'benthic-sand',
+  }),
+  Object.freeze({
+    id: 'rio-negro-dwarf-cichlid',
+    commonName: 'Barcelos dwarf cichlid',
+    scientificName: 'Apistogramma paucisquamis',
+    habitat: 'Endemic middle Rio Negro igapó leaf litter and submerged buttress root caves.',
+    thumbnail: '/fish-freshwater/rio-negro-dwarf-cichlid.webp',
+    renderLengthInches: 2.5,
+    behaviorProxySpeciesId: 'royal-gramma',
+    depthRange: [0.78, 0.98] as const,
+    stratum: 'benthic-sand',
+  }),
 ])
 
 const RIO_NEGRO_SPECIES_BY_ID = new Map<string, RioNegroSpecies>(
@@ -162,7 +198,10 @@ const SERVICE_ASSIGNMENT_ORDER: readonly RioNegroSpeciesId[] = Object.freeze([
   'rio-negro-angelfish',
   'flag-cichlid',
   'cupid-eartheater',
+  'natterers-twig-catfish',
   'starlight-bristlenose',
+  'checkerboard-cichlid',
+  'rio-negro-dwarf-cichlid',
   'adolfos-cory',
   'heckel-discus',
   'rio-negro-angelfish',
@@ -225,7 +264,7 @@ export function resolveRioNegroAmbientCompanions(
     }
   }
 
-  // Flagship shoals & balanced biotope stocking targets (Phase 1 + Phase 2A — 10 species):
+  // Flagship shoals & complete 13-species Rio Negro biotope stocking targets (Phase 1 + 2A + 2B):
   // - 4 Marbled hatchetfish (surface-canopy waterline shoal)
   // - 4 Hockeystick pencilfish (upper-root ~42-deg head-up oblique hover group)
   // - 1 Flag cichlid (upper-mid hanging-root patrol hero)
@@ -234,8 +273,11 @@ export function resolveRioNegroAmbientCompanions(
   // - 9 Cardinal tetras (signature shimmering midwater shoal)
   // - 7 Rummy-nose tetras (tight cohesive open-channel school)
   // - 2 Cupid eartheaters (lower-mid quartz sand-sifting pair)
+  // - 2 Checkerboard cichlids (lower-right leaf-litter margin patrols)
+  // - 1 Barcelos dwarf cichlid (left buttress root cave & leaf-litter sentinel)
   // - 4 Adolfo's corydoras (lively benthic foraging group on pale quartz sand)
-  // - 1 Starlight bristlenose (wood-clinging lower root grazer)
+  // - 1 Starlight bristlenose (wood-clinging left root grazer)
+  // - 1 Natterer's twig catfish (camouflaged along right diagonal galhada branches)
   pushCompanions('marbled-hatchetfish', 4, [0, 1, -1, 0])
   pushCompanions('hockeystick-pencilfish', 4, [1, 0, 1, -1])
   pushCompanions('flag-cichlid', 1, [-1])
@@ -244,8 +286,11 @@ export function resolveRioNegroAmbientCompanions(
   pushCompanions('cardinal-tetra', 9, [0, -1, 0, 1, 0])
   pushCompanions('rummy-nose-tetra', 7, [0, 1, 0, -1])
   pushCompanions('cupid-eartheater', 2, [0, 1])
+  pushCompanions('checkerboard-cichlid', 2, [1, 0])
+  pushCompanions('rio-negro-dwarf-cichlid', 1, [-1])
   pushCompanions('adolfos-cory', 4, [0, -1, 1, 0])
   pushCompanions('starlight-bristlenose', 1, [-1])
+  pushCompanions('natterers-twig-catfish', 1, [1])
 
   return companions
 }

@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-rio-negro-dwarf-cichlid",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.39311,
+        1.15211,
+        1.990186
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "20c2e4819e2abef824186fdf3679846d94fce66bba8d19133fe8f646179f5093",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_rio_negro_dwarf_cichlid.py",
+        "attribution": "Original $0 sculpted, rigged, and animated male Barcelos / Rio Negro dwarf cichlid (Apistogramma paucisquamis) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-218 Rio Negro studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.196555,
+      -0.577036,
+      -0.990186
+    ],
+    "max": [
+      0.196555,
+      0.575074,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "rio_negro_dwarf_cichlid_body",
+      "role": "fish",
+      "vertexCount": 4242,
+      "boundsM": {
+        "min": [
+          -0.196555,
+          -0.577036,
+          -0.990186
+        ],
+        "max": [
+          0.196555,
+          0.575074,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Apistogramma paucisquamis)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq218/originals/rio-negro-dwarf-cichlid.png",
+    "referenceHeightToLength": 0.585868,
+    "measuredHeightToLength": 0.578896,
+    "relativeDeviationPct": 1.19
+  }
+}

@@ -9,6 +9,12 @@ export const HOCKEYSTICK_FAST_SWIM_PITCH_RAD = -(26 * Math.PI) / 180
 export const FLAG_CICHLID_CANOPY_POISE_PITCH_RAD = -(11 * Math.PI) / 180
 /** Cupid eartheater (Biotodoma wavrini) snout-down quartz sand-sifting scoop pitch (+27°). */
 export const CUPID_EARTHEATER_SIFT_DIP_PITCH_RAD = (27 * Math.PI) / 180
+/** Natterer's twig catfish (Farlowella nattereri) diagonal branch-clinging camouflage pitch (~30° head-up). */
+export const TWIG_CATFISH_BRANCH_CLING_PITCH_RAD = -(30 * Math.PI) / 180
+/** Twig catfish relaxes pitch toward ~8° during smooth wood-to-wood glides. */
+export const TWIG_CATFISH_GLIDE_PITCH_RAD = -(8 * Math.PI) / 180
+/** Dwarf cichlids (Dicrossus / Apistogramma) gentle nose-down leaf-litter inspection tilt (+7°). */
+export const DWARF_CICHLID_LEAF_INSPECT_PITCH_RAD = (7 * Math.PI) / 180
 
 export const RIO_NEGRO_MAX_SAND_SIFT_PARTICLES = 72
 
@@ -78,6 +84,15 @@ export function evaluateRioNegroPosturePitchRad(
   }
   if (speciesId === 'cupid-eartheater') {
     return siftPitchRad
+  }
+  if (speciesId === 'natterers-twig-catfish') {
+    const blend = clamp((normSpeed - 0.14) / 0.55, 0, 1)
+    return TWIG_CATFISH_BRANCH_CLING_PITCH_RAD + (TWIG_CATFISH_GLIDE_PITCH_RAD - TWIG_CATFISH_BRANCH_CLING_PITCH_RAD) * blend
+  }
+  if (speciesId === 'checkerboard-cichlid' || speciesId === 'rio-negro-dwarf-cichlid') {
+    const hoverWeight = 1 - clamp((normSpeed - 0.18) / 0.65, 0, 1)
+    const scanWave = 0.65 + 0.35 * Math.sin(elapsedSeconds * 1.15)
+    return DWARF_CICHLID_LEAF_INSPECT_PITCH_RAD * hoverWeight * scanWave
   }
   return 0
 }

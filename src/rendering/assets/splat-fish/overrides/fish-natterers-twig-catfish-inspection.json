@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-natterers-twig-catfish",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.208477,
+        0.30265,
+        1.990186
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "8bb6a2d39d4aedd001988e21d332d2152df4701ab240fae54be7459899fd06c7",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_natterers_twig_catfish.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Natterer's twig catfish (Farlowella nattereri) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-218 Rio Negro studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.104238,
+      -0.149166,
+      -0.990186
+    ],
+    "max": [
+      0.104238,
+      0.153484,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "natterers_twig_catfish_body",
+      "role": "fish",
+      "vertexCount": 4576,
+      "boundsM": {
+        "min": [
+          -0.104238,
+          -0.149166,
+          -0.990186
+        ],
+        "max": [
+          0.104238,
+          0.153484,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Farlowella nattereri)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq218/originals/natterers-twig-catfish.png",
+    "referenceHeightToLength": 0.156035,
+    "measuredHeightToLength": 0.152071,
+    "relativeDeviationPct": 2.54
+  }
+}

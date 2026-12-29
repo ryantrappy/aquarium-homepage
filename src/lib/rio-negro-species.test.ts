@@ -9,8 +9,8 @@ import {
 } from './rio-negro-species'
 
 describe('rio-negro-species', () => {
-  it('defines all ten Phase 1 + Phase 2A Amazonian species with valid behavior proxies and depth strata', () => {
-    expect(RIO_NEGRO_SPECIES).toHaveLength(10)
+  it('defines all thirteen complete Rio Negro Amazonian species with valid behavior proxies and depth strata', () => {
+    expect(RIO_NEGRO_SPECIES).toHaveLength(13)
     for (const species of RIO_NEGRO_SPECIES) {
       expect(isRioNegroSpeciesId(species.id)).toBe(true)
       expect(getRioNegroSpeciesById(species.id)).toBe(species)
@@ -61,5 +61,8 @@ describe('rio-negro-species', () => {
     expect(countBySpecies.get('heckel-discus')).toBeGreaterThanOrEqual(2)
     expect(countBySpecies.get('rio-negro-angelfish')).toBeGreaterThanOrEqual(2)
     expect(countBySpecies.get('starlight-bristlenose')).toBeGreaterThanOrEqual(1)
+    expect(countBySpecies.get('natterers-twig-catfish')).toBeGreaterThanOrEqual(1)
+    expect(countBySpecies.get('checkerboard-cichlid')).toBeGreaterThanOrEqual(2)
+    expect(countBySpecies.get('rio-negro-dwarf-cichlid')).toBeGreaterThanOrEqual(1)
   })
 })

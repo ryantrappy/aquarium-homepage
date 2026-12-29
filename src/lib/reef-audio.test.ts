@@ -2,8 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   AUDIO_FADE_DURATION_SECONDS,
+  AUDIO_HABITAT_TRANSITION_SECONDS,
   DEFAULT_REEF_AUDIO_PREFS,
   DEFAULT_REEF_AUDIO_VOLUME,
+  HABITAT_AUDIO_PROFILES,
   REEF_AUDIO_PREFS_STORAGE_KEY,
   createReefAudioEngine,
   isWebAudioSupported,
@@ -545,5 +547,55 @@ describe('createReefAudioEngine (AQ-181)', () => {
     expect(failingEngine.isSupported()).toBe(false)
     expect(failingEngine.isInitialized()).toBe(false)
     failingEngine.dispose()
+  })
+
+  it('morphs smoothly between reef filtration/bubbles and calm Rio Negro blackwater stream & canopy drips (AQ-218)', () => {
+    const mockCtx = createMockAudioContext('running')
+    const createAudioContext = vi.fn(() => mockCtx as unknown as AudioContext)
+    const doc = createMockDocument(false)
+    const engine = createReefAudioEngine({
+      createAudioContext,
+      documentRef: doc,
+      random: () => 0.4,
+    })
+
+    // Switching habitat before user opt-in never instantiates AudioContext.
+    expect(engine.getHabitatPreset()).toBe('reef')
+    engine.setHabitatPreset('rio-negro')
+    expect(engine.getHabitatPreset()).toBe('rio-negro')
+    expect(createAudioContext).not.toHaveBeenCalled()
+
+    // Opting in while in Rio Negro initializes directly to the laminar blackwater profile.
+    expect(engine.setEnabled(true)).toBe(true)
+    const rnProfile = HABITAT_AUDIO_PROFILES['rio-negro']
+    const streamFilter = mockCtx.filters.find((f) => f.type === 'lowpass' && f.frequency.value === rnProfile.filtrationCutoffHz)
+    const shimmerFilter = mockCtx.filters.find((f) => f.type === 'bandpass' && f.frequency.value === rnProfile.shimmerBandpassHz)
+    expect(streamFilter).toBeDefined()
+    expect(shimmerFilter).toBeDefined()
+
+    // Advancing timers in Rio Negro emits higher-pitched delicate canopy water drips (690+ Hz).
+    const oscBeforeDrip = mockCtx.oscillators.length
+    vi.advanceTimersByTime(8000)
+    expect(mockCtx.oscillators.length).toBeGreaterThan(oscBeforeDrip)
+    const dripOsc = mockCtx.oscillators[oscBeforeDrip]
+    const [dripStartFreq] = dripOsc.frequency.setValueAtTime.mock.calls[0]
+    const [dripEndFreq] = dripOsc.frequency.exponentialRampToValueAtTime.mock.calls[0]
+    expect(dripStartFreq).toBeGreaterThanOrEqual(690)
+    expect(dripEndFreq).toBeGreaterThan(dripStartFreq)
+
+    // Switching back to Marine Reef smoothly ramps filter targets over AUDIO_HABITAT_TRANSITION_SECONDS.
+    mockCtx.currentTime = 24
+    engine.setHabitatPreset('reef')
+    expect(engine.getHabitatPreset()).toBe('reef')
+    expect(streamFilter!.frequency.linearRampToValueAtTime).toHaveBeenLastCalledWith(
+      HABITAT_AUDIO_PROFILES.reef.filtrationCutoffHz,
+      expect.closeTo(24 + AUDIO_HABITAT_TRANSITION_SECONDS, 5),
+    )
+    expect(shimmerFilter!.frequency.linearRampToValueAtTime).toHaveBeenLastCalledWith(
+      HABITAT_AUDIO_PROFILES.reef.shimmerBandpassHz,
+      expect.closeTo(24 + AUDIO_HABITAT_TRANSITION_SECONDS, 5),
+    )
+
+    engine.dispose()
   })
 })
