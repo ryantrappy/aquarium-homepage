@@ -1282,6 +1282,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const loadedAssets = new Set<GLTF>()
   const glassEnclosure = createGlassEnclosure({
     surfaceY: optics.surfaceY,
+    waterDisturbances: waterDisturbances?.uniforms,
     excludeFromReflections: () => [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, feedingVisuals.group, pistolSandPuffs.mesh, ...pistolMounds.values(), ...(featherDusters ? [featherDusters.group] : []), ...(reservoir ? [reservoir.group] : []), ...(pump ? [pump.plumeGroup] : []), ...fish.map(item => item.root), ...schoolmates.map(item => item.root), ...[...fish, ...schoolmates].flatMap(item => item.burrowCollar ? [item.burrowCollar] : [])],
   })
   let pump: ReturnType<typeof createWallPump> | undefined
