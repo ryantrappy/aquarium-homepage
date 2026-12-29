@@ -26,6 +26,15 @@ import {
   type HabitatPreset,
 } from '../lib/habitat-preset'
 import {
+  DEFAULT_REEF_QUALITY,
+  DEFAULT_REEF_QUALITY_PREFERENCE,
+  buildReefQualityOptions,
+  describeReefQualitySummary,
+  resolveEffectiveReefQuality,
+  type ReefQuality,
+  type ReefQualityPreference,
+} from '../lib/quality-settings'
+import {
   DEFAULT_LIGHTING_MODE,
   DEFAULT_WEATHER_MODE_ENABLED,
   LIGHTING_MODE_OPTIONS,
@@ -89,6 +98,10 @@ type ServiceManagerProps = {
   onToggleDemoMaxFish?: (maxFish: boolean) => void
   habitatPreset?: HabitatPreset
   onChangeHabitatPreset?: (preset: HabitatPreset) => void
+  qualityPreference?: ReefQualityPreference
+  serverDefaultQuality?: ReefQuality
+  qualityQueryOverride?: ReefQuality
+  onChangeQualityPreference?: (preference: ReefQualityPreference) => void
   lightingMode?: LightingMode
   onChangeLightingMode?: (mode: LightingMode) => void
   weatherModeEnabled?: boolean
@@ -166,6 +179,10 @@ export function ServiceManager({
   onToggleDemoMaxFish,
   habitatPreset = DEFAULT_HABITAT_PRESET,
   onChangeHabitatPreset,
+  qualityPreference = DEFAULT_REEF_QUALITY_PREFERENCE,
+  serverDefaultQuality = DEFAULT_REEF_QUALITY,
+  qualityQueryOverride,
+  onChangeQualityPreference,
   lightingMode = DEFAULT_LIGHTING_MODE,
   onChangeLightingMode,
   weatherModeEnabled = DEFAULT_WEATHER_MODE_ENABLED,
@@ -184,6 +201,7 @@ export function ServiceManager({
 }: ServiceManagerProps) {
   const predationNoticeId = useId()
   const habitatSummaryId = useId()
+  const qualitySummaryId = useId()
   const weatherToggleId = useId()
   const weatherSummaryId = useId()
   const territoryToggleId = useId()
@@ -396,6 +414,13 @@ export function ServiceManager({
     ...SUGGESTED_SERVICE_CATEGORIES.map((category) => ({ category })),
     ...services,
   ])
+  const qualityOptions = buildReefQualityOptions(serverDefaultQuality)
+  const resolvedQuality = resolveEffectiveReefQuality({
+    search: qualityQueryOverride ? `?reefQuality=${qualityQueryOverride}` : '',
+    preference: qualityPreference,
+    serverDefaultQuality,
+    buildDefaultQuality: undefined,
+  })
   const normalizedAudioVolume = normalizeReefAudioVolume(audioVolume, DEFAULT_REEF_AUDIO_VOLUME)
   const audioVolumePercent = Math.round(normalizedAudioVolume * 100)
   const audioSliderStyle = {
@@ -683,6 +708,42 @@ export function ServiceManager({
             {weatherModeEnabled && lightingMode !== 'auto'
               ? ' Switch Photoperiod mode to Auto (local time) for passing clouds to run.'
               : ''}
+          </p>
+        </section>
+        <section className="quality-settings" aria-labelledby="quality-settings-title">
+          <h3 id="quality-settings-title">Graphics quality</h3>
+          <fieldset className="quality-settings-fieldset" aria-describedby={qualitySummaryId}>
+            <legend>Asset &amp; resolution tier</legend>
+            <div className="quality-option-grid">
+              {qualityOptions.map((option) => {
+                const radioId = `reef-quality-${option.value}`
+                const selected = qualityPreference === option.value
+                return (
+                  <div
+                    key={option.value}
+                    className={`quality-option quality-option--${option.value}${selected ? ' is-selected' : ''}`}
+                  >
+                    <input
+                      id={radioId}
+                      type="radio"
+                      name="reef-quality"
+                      value={option.value}
+                      checked={selected}
+                      aria-describedby={qualitySummaryId}
+                      onChange={() => onChangeQualityPreference?.(option.value)}
+                    />
+                    <label htmlFor={radioId}>
+                      <span className="quality-option-title">{option.label}</span>
+                      <span className="quality-option-subtitle">{option.subtitle}</span>
+                      <small>{option.description}</small>
+                    </label>
+                  </div>
+                )
+              })}
+            </div>
+          </fieldset>
+          <p id={qualitySummaryId} className="quality-settings-summary">
+            {describeReefQualitySummary(resolvedQuality)}
           </p>
         </section>
         <section className="display-settings" aria-labelledby="display-settings-title">

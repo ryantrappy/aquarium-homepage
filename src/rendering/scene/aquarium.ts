@@ -186,6 +186,7 @@ import {
   reefFreshLocalToWorld,
   resolveReefFreshQuality,
   type ReefFreshAssemblyResult,
+  type ReefFreshQuality,
 } from './reef-fresh'
 import { createGlassEnclosure, glassEnclosureLayout } from './glass-enclosure'
 import { createWaterSurface } from './water-surface'
@@ -416,10 +417,10 @@ function hasAuthoredSnowflakeMorayModel(model?: GLTF): boolean {
     && model.scene.getObjectByName('head') instanceof THREE.Bone)
 }
 
-export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, initialServices: ServiceConfig[], initialPaused: boolean, status: (status: SceneStatus) => void, focusFallback: () => HTMLElement | null = () => null, fishExtensions: FishExtensionConfig = EMPTY_FISH_EXTENSIONS, onFrameRate?: (sample: FrameRateSample | null) => void, initialConfigurationReady = true, gpu?: ReefWebGPU): AquariumController {
+export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, initialServices: ServiceConfig[], initialPaused: boolean, status: (status: SceneStatus) => void, focusFallback: () => HTMLElement | null = () => null, fishExtensions: FishExtensionConfig = EMPTY_FISH_EXTENSIONS, onFrameRate?: (sample: FrameRateSample | null) => void, initialConfigurationReady = true, gpu?: ReefWebGPU, initialReefQuality?: ReefFreshQuality): AquariumController {
   const lookDevConfig = import.meta.env.DEV ? resolveLookDevConfig(window.location.search, true) : undefined
   const reefOverride = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('reef') : null
-  const reefQuality = resolveReefFreshQuality(typeof window !== 'undefined' ? window.location.search : undefined)
+  const reefQuality = initialReefQuality ?? resolveReefFreshQuality(typeof window !== 'undefined' ? window.location.search : undefined)
   const cleanerDemoEnabled = isCleanerDemoEnabled(typeof window !== 'undefined' ? window.location.search : undefined)
   const elevatedReefQuality = reefQuality !== 'standard'
   // ?reefQuality=max keeps full 2x Retina DPR; ?reefQuality=medium/high uses 1.5x (44% fewer main-pass

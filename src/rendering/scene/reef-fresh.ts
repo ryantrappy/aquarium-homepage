@@ -13,6 +13,7 @@ import reefFreshManifest from '../assets/reef-fresh/manifest.json'
 import { getSpeciesBehaviorProfile, SPECIES_BEHAVIOR_IDS, type HabitatAnchor } from '../../lib/fish-behavior'
 import type { AxisAlignedBox, HabitatAnchorLocation, MaxAbsXAtDepth, Vec3 } from '../../simulation/habitat-navigation'
 import type { CapsuleClearanceQuery } from '../../simulation/mesh-navigation'
+import { parseReefQuality, type ReefQuality } from '../../lib/quality-settings'
 import { evaluateAragoniteSandWorldY, type RockFootprint } from './aragonite-sand'
 import { applyCoralRawMaskMaterial } from './coral-material'
 import { applyCaustics, type Caustics } from './caustics'
@@ -23,7 +24,7 @@ import { MESH_NAVIGATION_COLLISION_RADIUS_M, MESH_NAVIGATION_MOVEMENT_BUDGET, ty
 export const REEF_FRESH_ISLAND_ID = 'reef-fresh-arch'
 export const REEF_FRESH_HOST_ANEMONE_ID = 'coral_14_anemone_goniopora_rightfront'
 
-export type ReefFreshQuality = 'standard' | 'medium' | 'max'
+export type ReefFreshQuality = ReefQuality
 
 /**
  * Resolves the `?reefQuality=` opt-in query parameter (works in both dev and production):
@@ -31,12 +32,13 @@ export type ReefFreshQuality = 'standard' | 'medium' | 'max'
  * - `medium` (alias `high`): 72k-tri 4K WebP rock + 100% zero-decimation Draco+WebP corals
  * - `max`: 72k-tri 4K lossless PNG rock + 100% uncompressed float32/PNG master corals
  */
-export function resolveReefFreshQuality(search: string | undefined): ReefFreshQuality {
-  if (!search) return 'standard'
-  const raw = new URLSearchParams(search).get('reefQuality')?.trim().toLowerCase()
-  if (raw === 'max') return 'max'
-  if (raw === 'medium' || raw === 'high') return 'medium'
-  return 'standard'
+export function resolveReefFreshQuality(
+  search: string | undefined,
+  defaultQuality: ReefFreshQuality = 'standard',
+): ReefFreshQuality {
+  if (!search) return defaultQuality
+  const raw = new URLSearchParams(search).get('reefQuality')
+  return parseReefQuality(raw) ?? defaultQuality
 }
 
 export type ReefFreshMotionType =

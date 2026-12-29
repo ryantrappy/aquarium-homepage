@@ -888,3 +888,40 @@ describe('ServiceManager habitat preset selector (AQ-211)', () => {
     expect(rioView.querySelector('.habitat-settings-summary')?.textContent).toContain('saved service links')
   })
 })
+
+describe('ServiceManager graphics quality selector (AQ-215)', () => {
+  it('renders native radio buttons reflecting server default, updates preference, and notes URL query overrides', async () => {
+    const onChangeQualityPreference = vi.fn<(preference: 'default' | 'standard' | 'medium' | 'max') => void>()
+    const view = await renderManager(props({
+      qualityPreference: 'default',
+      serverDefaultQuality: 'max',
+      onChangeQualityPreference,
+    }))
+
+    const fieldset = view.querySelector<HTMLFieldSetElement>('.quality-settings-fieldset')!
+    expect(fieldset).not.toBeNull()
+    expect(fieldset.querySelector('legend')?.textContent).toBe('Asset & resolution tier')
+
+    const defaultRadio = view.querySelector<HTMLInputElement>('#reef-quality-default')!
+    const maxRadio = view.querySelector<HTMLInputElement>('#reef-quality-max')!
+    const mediumRadio = view.querySelector<HTMLInputElement>('#reef-quality-medium')!
+    expect(defaultRadio.type).toBe('radio')
+    expect(defaultRadio.name).toBe('reef-quality')
+    expect(defaultRadio.checked).toBe(true)
+    expect(maxRadio.checked).toBe(false)
+    expect(view.querySelector('label[for="reef-quality-default"]')?.textContent).toContain('Currently Max')
+    expect(view.querySelector('.quality-settings-summary')?.textContent).toContain('Active: Max (following server default)')
+
+    await act(async () => { mediumRadio.click() })
+    expect(onChangeQualityPreference).toHaveBeenCalledExactlyOnceWith('medium')
+
+    await unmountManager()
+    const queryOverrideView = await renderManager(props({
+      qualityPreference: 'default',
+      serverDefaultQuality: 'max',
+      qualityQueryOverride: 'standard',
+      onChangeQualityPreference,
+    }))
+    expect(queryOverrideView.querySelector('.quality-settings-summary')?.textContent).toContain('?reefQuality=standard')
+  })
+})

@@ -13,7 +13,7 @@ import type { WebGPUReefFlowUniforms } from './webgpu-motion'
 import { REEF_FLOW_LIMITS } from './wall-pump-flow'
 import { buildAquariumEnvironmentScene, disposeEnvironmentScene } from './environment-map'
 import { getSurfaceInputs } from './surface-inputs'
-import { resolveReefFreshQuality } from './reef-fresh'
+import { resolveReefFreshQuality, type ReefFreshQuality } from './reef-fresh'
 import { createWebGPULighting } from './webgpu-lighting'
 import type { FishTurningRig } from './fish-turning'
 import { bindPectoralStroke } from './fish-pectoral'
@@ -54,8 +54,12 @@ export function shouldUseWebGPUMSAA(devicePixelRatioValue: number): boolean {
 
 // Imported only if the browser exposes WebGPU. No renderer, adapter, GPU
 // resource or mutable node graph is shared between aquarium instances.
-export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () => void) {
-  const max = resolveReefFreshQuality(location.search) === 'max'
+export async function createReefWebGPU(
+  canvas: HTMLCanvasElement,
+  fallback: () => void,
+  reefQuality?: ReefFreshQuality,
+) {
+  const max = (reefQuality ?? resolveReefFreshQuality(location.search)) === 'max'
   const renderer = new WebGPURenderer({
     canvas, alpha: false, powerPreference: 'high-performance',
     antialias: !max && shouldUseWebGPUMSAA(devicePixelRatio),
