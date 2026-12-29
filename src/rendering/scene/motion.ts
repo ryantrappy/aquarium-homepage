@@ -154,6 +154,8 @@ export type SwimmingFish = {
   lookaheadBlend?: number
   /** World origin of an active localized glass-tap startle; cleared once startleSeconds reaches 0. */
   startleOrigin?: Vec3
+  /** Optional gentle category-based reef territory preference (-1 left, 0 center, +1 right; AQ-208). */
+  preferredTerritorySector?: LateralSector
 }
 export type SwimmingFishCollisionOptions = { collisionRadiusM?: number; initialYaw?: number }
 export const distance = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
@@ -562,18 +564,36 @@ function solitaryHomeSector(fish: SwimmingFish): LateralSector {
 }
 
 function chooseLateralSector(fish: SwimmingFish, habitat: WaterHabitat): LateralSector {
+  const territory = fish.preferredTerritorySector
   if (isGroupSchoolingSpecies(fish.speciesId)) {
+    if (territory !== undefined && random(fish) < 0.82) {
+      return territory
+    }
     return schoolStationState(fish).side
   }
-  const homeSector = solitaryHomeSector(fish)
-  const leftCutoff = homeSector === -1 ? 0.46 : homeSector === 1 ? 0.34 : 0.38
-  const centerCutoff = homeSector === -1 ? 0.66 : homeSector === 1 ? 0.54 : 0.62
   const draw = random(fish)
-  let sector: LateralSector = draw < leftCutoff ? -1 : draw < centerCutoff ? 0 : 1
+  let sector: LateralSector
+  if (territory !== undefined) {
+    // Gentle territory preference (~74% home sector, ~16% adjacent arch/flank, ~10% wider cruise)
+    // so categorized services group intuitively without invisible hard walls (AQ-208).
+    if (draw < 0.74) {
+      sector = territory
+    } else if (draw < 0.90) {
+      sector = territory === 0 ? (random(fish) < 0.5 ? -1 : 1) : 0
+    } else {
+      sector = territory === -1 ? 1 : territory === 1 ? -1 : (random(fish) < 0.5 ? -1 : 1)
+    }
+  } else {
+    const homeSector = solitaryHomeSector(fish)
+    const leftCutoff = homeSector === -1 ? 0.46 : homeSector === 1 ? 0.34 : 0.38
+    const centerCutoff = homeSector === -1 ? 0.66 : homeSector === 1 ? 0.54 : 0.62
+    sector = draw < leftCutoff ? -1 : draw < centerCutoff ? 0 : 1
+  }
   const centerX = (habitat.bounds.min.x + habitat.bounds.max.x) * .5
   const sideThreshold = (habitat.bounds.max.x - habitat.bounds.min.x) * .08
   const currentSide: LateralSector = fish.position.x < centerX - sideThreshold ? -1 : fish.position.x > centerX + sideThreshold ? 1 : 0
-  if (currentSide !== 0 && sector === -currentSide && random(fish) < .6) sector = currentSide
+  const stayChance = territory !== undefined && sector === territory ? 0.18 : 0.6
+  if (currentSide !== 0 && sector === -currentSide && random(fish) < stayChance) sector = currentSide
   return sector
 }
 
@@ -736,10 +756,12 @@ function sampleFreeWaterTarget(
     xMax = Math.min(xMax, fish.position.x + IDLE_LOCAL_RADIUS_M)
   } else {
     const width = xMax - xMin
-    const lower = sector === -1 ? 0 : sector === 0 ? 1 / 3 : 2 / 3
-    const upper = sector === -1 ? 1 / 3 : sector === 0 ? 2 / 3 : 1
-    xMin = xMin + width * lower
-    xMax = xMin + width * (upper - lower)
+    const pad = fish.preferredTerritorySector !== undefined && sector === fish.preferredTerritorySector ? 0.05 : 0
+    const lower = Math.max(0, (sector === -1 ? 0 : sector === 0 ? 1 / 3 : 2 / 3) - pad)
+    const upper = Math.min(1, (sector === -1 ? 1 / 3 : sector === 0 ? 2 / 3 : 1) + pad)
+    const baseMin = xMin
+    xMin = baseMin + width * lower
+    xMax = baseMin + width * upper
   }
   if (xMin > xMax) return undefined
   return { x: xMin + random(fish) * (xMax - xMin), y, z }

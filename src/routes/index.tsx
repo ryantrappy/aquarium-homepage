@@ -49,6 +49,11 @@ import {
   readPointerReactionsEnabled,
   writePointerReactionsEnabled,
 } from '../lib/pointer-reaction-settings'
+import {
+  DEFAULT_TERRITORY_ZONING_ENABLED,
+  resolveInitialTerritoryZoningEnabled,
+  writeTerritoryZoningEnabled,
+} from '../lib/territory-zoning'
 import { FLAGTAIL_GROUPER_ID } from '../lib/fish'
 import {
   readPredationEnabled,
@@ -105,6 +110,7 @@ export function ReefHome() {
   const [lightingMode, setLightingMode] = useState<LightingMode>(DEFAULT_LIGHTING_MODE)
   const [weatherModeEnabled, setWeatherModeEnabled] = useState<boolean>(DEFAULT_WEATHER_MODE_ENABLED)
   const [pointerReactionsEnabled, setPointerReactionsEnabled] = useState(DEFAULT_POINTER_REACTIONS_ENABLED)
+  const [territoryZoningEnabled, setTerritoryZoningEnabled] = useState(DEFAULT_TERRITORY_ZONING_ENABLED)
   const [predationEnabled, setPredationEnabled] = useState(false)
   // Opt-in procedural ambient reef soundscape (AQ-181): strictly off on SSR and
   // initial mount so no AudioContext is instantiated or resumed before user opt-in.
@@ -152,6 +158,7 @@ export function ReefHome() {
     setLightingMode(resolveInitialLightingMode(window.location.search))
     setWeatherModeEnabled(resolveInitialWeatherModeEnabled(window.location.search))
     setPointerReactionsEnabled(readPointerReactionsEnabled())
+    setTerritoryZoningEnabled(resolveInitialTerritoryZoningEnabled(window.location.search))
     setPredationEnabled(readPredationEnabled())
     setThermometerPlacement(readThermometerPlacement())
     setThermometerSensorId(readThermometerSensorId())
@@ -484,6 +491,11 @@ export function ReefHome() {
     writePointerReactionsEnabled(enabled)
   }
 
+  function toggleTerritoryZoning(enabled: boolean) {
+    setTerritoryZoningEnabled(enabled)
+    writeTerritoryZoningEnabled(enabled)
+  }
+
   useEffect(() => () => {
     if (feedPulseTimer.current) clearTimeout(feedPulseTimer.current)
   }, [])
@@ -649,6 +661,7 @@ export function ReefHome() {
           onFeedDropped={handleFeedDropped}
           lightingMode={lightingMode}
           weatherModeEnabled={weatherModeEnabled}
+          territoryZoningEnabled={territoryZoningEnabled}
           pointerReactionsEnabled={pointerReactionsEnabled}
           followRequest={followRequest}
           highlightedServiceId={servicesOpen ? highlightedServiceId : undefined}
@@ -818,6 +831,8 @@ export function ReefHome() {
         onToggleShowUnlinkedLabels={toggleShowUnlinkedLabels}
         pointerReactionsEnabled={pointerReactionsEnabled}
         onTogglePointerReactions={togglePointerReactions}
+        territoryZoningEnabled={territoryZoningEnabled}
+        onToggleTerritoryZoning={toggleTerritoryZoning}
         predationEnabled={predationEnabled}
         onTogglePredation={togglePredation}
         eatenServices={eatenServices}

@@ -29,6 +29,7 @@ import {
   DEFAULT_WEATHER_MODE_ENABLED,
   type LightingMode,
 } from '../lib/lighting-settings'
+import { DEFAULT_TERRITORY_ZONING_ENABLED } from '../lib/territory-zoning'
 import { wallHeaterDisplay } from '../rendering/scene/wall-heater'
 import {
   DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
@@ -68,6 +69,7 @@ type AquariumSceneProps = {
   onFeedDropped?: () => void
   lightingMode?: LightingMode
   weatherModeEnabled?: boolean
+  territoryZoningEnabled?: boolean
   pointerReactionsEnabled?: boolean
   followRequest?: FollowServiceRequest
   highlightedServiceId?: string
@@ -142,6 +144,7 @@ export function AquariumScene({
   onFeedDropped,
   lightingMode = DEFAULT_LIGHTING_MODE,
   weatherModeEnabled = DEFAULT_WEATHER_MODE_ENABLED,
+  territoryZoningEnabled = DEFAULT_TERRITORY_ZONING_ENABLED,
   pointerReactionsEnabled = DEFAULT_POINTER_REACTIONS_ENABLED,
   followRequest,
   highlightedServiceId,
@@ -157,7 +160,7 @@ export function AquariumScene({
   const inspectFollowBtnRef = useRef<HTMLButtonElement>(null)
   const controller = useRef<AquariumController | undefined>(undefined)
   const [status, setStatus] = useState<SceneStatus>('loading')
-  const current = useRef({ services, paused, configurationReady, focusFallbackRef, status, lightingMode, weatherModeEnabled, zenMode }); current.current = { services, paused, configurationReady, focusFallbackRef, status, lightingMode, weatherModeEnabled, zenMode }
+  const current = useRef({ services, paused, configurationReady, focusFallbackRef, status, lightingMode, weatherModeEnabled, territoryZoningEnabled, zenMode }); current.current = { services, paused, configurationReady, focusFallbackRef, status, lightingMode, weatherModeEnabled, territoryZoningEnabled, zenMode }
   const [useFallback, setUseFallback] = useState(false)
   const [renderer, setRenderer] = useState<'webgpu' | 'webgl'>()
   const resolvedFoodMode = renderer === 'webgpu' ? foodMode : 'mix'
@@ -303,6 +306,7 @@ export function AquariumScene({
         controller.current.setPredation?.(predationEnabled, records => onEatenChangeRef.current?.(records))
         controller.current.setLightingMode?.(current.current.lightingMode)
         controller.current.setWeatherModeEnabled?.(current.current.weatherModeEnabled)
+        controller.current.setTerritoryZoningEnabled?.(current.current.territoryZoningEnabled)
         controller.current.setPointerReactionsEnabled?.(reactionsAllowedRef.current)
         controller.current.setCameraFollowListener?.(event => {
           if (cancelled) return
@@ -411,6 +415,9 @@ export function AquariumScene({
   useEffect(() => {
     controller.current?.setWeatherModeEnabled?.(weatherModeEnabled)
   }, [weatherModeEnabled, status])
+  useEffect(() => {
+    controller.current?.setTerritoryZoningEnabled?.(territoryZoningEnabled)
+  }, [territoryZoningEnabled, status])
   useEffect(() => {
     if (restockSignal === lastRestockSignalRef.current) return
     lastRestockSignalRef.current = restockSignal
