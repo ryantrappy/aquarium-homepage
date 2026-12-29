@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-cupid-eartheater",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.421836,
+        1.025515,
+        1.990186
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "7b063a22b61d15ebe7aaf8d6e330148e6b5a97549d963fb6f36d123619a34bbf",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_cupid_eartheater.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Cupid eartheater (Biotodoma wavrini) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-216 Rio Negro studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.210918,
+      -0.510304,
+      -0.990186
+    ],
+    "max": [
+      0.210918,
+      0.515211,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "cupid_eartheater_body",
+      "role": "fish",
+      "vertexCount": 4588,
+      "boundsM": {
+        "min": [
+          -0.210918,
+          -0.510304,
+          -0.990186
+        ],
+        "max": [
+          0.210918,
+          0.515211,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Biotodoma wavrini)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq216/originals/cupid-eartheater.png",
+    "referenceHeightToLength": 0.519136,
+    "measuredHeightToLength": 0.515286,
+    "relativeDeviationPct": 0.74
+  }
+}

@@ -1,7 +1,7 @@
 {
   "schema": "freshwater-asset-manifest-v1",
   "habitat": "rio-negro",
-  "assetCount": 10,
+  "assetCount": 14,
   "assets": [
     {
       "id": "adolfos-cory",
@@ -24,12 +24,52 @@
       "creator": "Aquarium project (Blender 5.2.3 LTS)"
     },
     {
+      "id": "cupid-eartheater",
+      "kind": "fish",
+      "file": "cupid-eartheater.glb",
+      "path": "src/rendering/assets/freshwater/cupid-eartheater.glb",
+      "bytes": 742672,
+      "sha256": "a5aaa64d9fddd2a676b2de0e54e82f1c653e170e3daf067a20e064dae2dee696",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "flag-cichlid",
+      "kind": "fish",
+      "file": "flag-cichlid.glb",
+      "path": "src/rendering/assets/freshwater/flag-cichlid.glb",
+      "bytes": 792408,
+      "sha256": "c86c5e6a64d95df2c60221259c50103762895e15f5ed814cbf3cfffe8f65c3d1",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
       "id": "heckel-discus",
       "kind": "fish",
       "file": "heckel-discus.glb",
       "path": "src/rendering/assets/freshwater/heckel-discus.glb",
       "bytes": 809244,
       "sha256": "4f2202753bdcbcd600ced1b6f4cc48cf7c92e2c1c508e8e353a986b0ff27854b",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "hockeystick-pencilfish",
+      "kind": "fish",
+      "file": "hockeystick-pencilfish.glb",
+      "path": "src/rendering/assets/freshwater/hockeystick-pencilfish.glb",
+      "bytes": 527956,
+      "sha256": "42bb87088e230bee7bc676549dcacbde4148e59f675418204f290bda38fb2a6e",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "marbled-hatchetfish",
+      "kind": "fish",
+      "file": "marbled-hatchetfish.glb",
+      "path": "src/rendering/assets/freshwater/marbled-hatchetfish.glb",
+      "bytes": 706212,
+      "sha256": "f3a8c58b19b0a4e1a56a212615bc809b956ad8c5f1bde2b5dbd5baf4d62943f6",
       "license": "original",
       "creator": "Aquarium project (Blender 5.2.3 LTS)"
     },

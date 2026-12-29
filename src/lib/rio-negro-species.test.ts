@@ -9,8 +9,8 @@ import {
 } from './rio-negro-species'
 
 describe('rio-negro-species', () => {
-  it('defines all six MVP Amazonian species with valid behavior proxies and depth strata', () => {
-    expect(RIO_NEGRO_SPECIES).toHaveLength(6)
+  it('defines all ten Phase 1 + Phase 2A Amazonian species with valid behavior proxies and depth strata', () => {
+    expect(RIO_NEGRO_SPECIES).toHaveLength(10)
     for (const species of RIO_NEGRO_SPECIES) {
       expect(isRioNegroSpeciesId(species.id)).toBe(true)
       expect(getRioNegroSpeciesById(species.id)).toBe(species)
@@ -37,11 +37,11 @@ describe('rio-negro-species', () => {
     expect(mapped.size).toBe(4)
     expect(mapped.get('svc-1')).toBe('heckel-discus')
     expect(mapped.get('svc-2')).toBe('rio-negro-angelfish')
-    expect(mapped.get('svc-3')).toBe('starlight-bristlenose')
-    expect(mapped.get('svc-4')).toBe('adolfos-cory')
+    expect(mapped.get('svc-3')).toBe('flag-cichlid')
+    expect(mapped.get('svc-4')).toBe('cupid-eartheater')
   })
 
-  it('spawns balanced Cardinal/Rummy-nose tetra shoals and flagship pairs alongside configured services', () => {
+  it('spawns balanced Cardinal/Rummy-nose tetra shoals, surface/upper-root specialists, and flagship heroes alongside configured services', () => {
     const mapped = mapServicesToRioNegroSpecies([
       { id: 'svc-1', fishId: 'yellow-tang' },
       { id: 'svc-2', fishId: 'blue-tang' },
@@ -51,6 +51,10 @@ describe('rio-negro-species', () => {
     for (const sp of mapped.values()) countBySpecies.set(sp, (countBySpecies.get(sp) ?? 0) + 1)
     for (const comp of companions) countBySpecies.set(comp.speciesId, (countBySpecies.get(comp.speciesId) ?? 0) + 1)
 
+    expect(countBySpecies.get('marbled-hatchetfish')).toBeGreaterThanOrEqual(4)
+    expect(countBySpecies.get('hockeystick-pencilfish')).toBeGreaterThanOrEqual(4)
+    expect(countBySpecies.get('flag-cichlid')).toBeGreaterThanOrEqual(1)
+    expect(countBySpecies.get('cupid-eartheater')).toBeGreaterThanOrEqual(2)
     expect(countBySpecies.get('cardinal-tetra')).toBeGreaterThanOrEqual(9)
     expect(countBySpecies.get('rummy-nose-tetra')).toBeGreaterThanOrEqual(7)
     expect(countBySpecies.get('adolfos-cory')).toBeGreaterThanOrEqual(4)

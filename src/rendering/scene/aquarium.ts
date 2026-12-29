@@ -188,6 +188,11 @@ import {
   type ReefFreshAssemblyResult,
   type ReefFreshQuality,
 } from './reef-fresh'
+import {
+  createRioNegroSandSiftController,
+  type RioNegroSandSiftActor,
+  type RioNegroSpeciesPostureOverride,
+} from './rio-negro-behaviors'
 import { createGlassEnclosure, glassEnclosureLayout } from './glass-enclosure'
 import { createWaterSurface } from './water-surface'
 import { WaterRadianceProbeManager } from './water-radiance-probe'
@@ -968,6 +973,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const pistolSymbiosis = createPistolShrimpSymbiosisController()
   const pistolSandPuffs = createPistolSandPuffVisual()
   const pistolMounds = new Map<string, THREE.Group>()
+  const rioNegroBehaviors = createRioNegroSandSiftController()
+  let rioNegroPostures: ReadonlyMap<string, RioNegroSpeciesPostureOverride> = new Map()
+  const rioNegroActorsScratch: RioNegroSandSiftActor[] = []
+  let rioNegroElapsedSeconds = 0
   const hawkfishPerch = createHawkfishPerchController()
   const featherDusters = gpu ? createFeatherDusterColonyController() : undefined
   let featherDusterTemplate: THREE.Object3D | undefined
@@ -1447,7 +1456,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       }
       return
     }
-    if (isInvertebrateSpecies(item.service.fishId)) {
+    if (!item.presentationSpeciesId && isInvertebrateSpecies(item.service.fishId)) {
       const narrow = isNarrowPortraitStage(width, height)
       const clampedSandZ = Math.min(pose.position.z, INVERTEBRATE_MAX_SAND_Z)
       const sandY = evaluateAragoniteSandWorldY(pose.position.x, clampedSandZ, narrow, contactFootprints)
@@ -1462,15 +1471,16 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       }
       return
     }
-    item.root.position.set(pose.position.x, pose.position.y, pose.position.z)
+    const rnPosture = item.presentationSpeciesId ? rioNegroPostures.get(item.service.id) : undefined
+    item.root.position.set(pose.position.x, pose.position.y + (rnPosture?.yOffsetM ?? 0), pose.position.z)
     if (item.fallback) {
       item.root.rotation.set(0, 0, 0)
       item.root.scale.set(presentationYaw !== undefined ? 1 : evaluateSpriteTurnScaleX(yaw), 1, 1)
-    } else if (item.service.fishId === SNOWFLAKE_MORAY_EEL_ID || presentationYaw !== undefined) {
+    } else if ((!item.presentationSpeciesId && item.service.fishId === SNOWFLAKE_MORAY_EEL_ID) || presentationYaw !== undefined) {
       item.root.rotation.set(0, yaw, 0, 'YXZ')
       item.root.scale.setScalar(1)
     } else {
-      item.root.rotation.set(pose.pitch, yaw, pose.bank, 'YXZ')
+      item.root.rotation.set(pose.pitch + (rnPosture?.pitchOffsetRad ?? 0), yaw, pose.bank, 'YXZ')
       item.root.scale.setScalar(1)
     }
   }
@@ -2707,7 +2717,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     }
   }
 
-  function removeFish() { fish.forEach(disposeInhabitant); fish = []; schoolmates.forEach(disposeInhabitant); schoolmates = []; disposePistolMounds(); pistolSymbiosis.dispose(); pistolSandPuffs.sync(pistolSymbiosis.getSandPuffParticles()); hawkfishPerch.dispose() }
+  function removeFish() { fish.forEach(disposeInhabitant); fish = []; schoolmates.forEach(disposeInhabitant); schoolmates = []; disposePistolMounds(); pistolSymbiosis.dispose(); rioNegroBehaviors.reset(); rioNegroPostures = new Map(); pistolSandPuffs.sync(pistolSymbiosis.getSandPuffParticles()); hawkfishPerch.dispose() }
   function rebuildHitMeshes() {
     hitMeshes.length = 0
     reefMeshes.length = 0
@@ -3532,6 +3542,61 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const reactionsActive = pointerReactionsEnabled && !paused && !document.hidden && !reducedMotion && !lookDevConfig && loaded && !spawnUnavailable && zoomPointers.size === 0 && !zoomDragged
       const pointerCuriosity = pointerPresence.step(SIMULATION_STEP_SECONDS, reactionsActive)
       stepSwimmingSchool(motionsScratch, habitat, SIMULATION_STEP_SECONDS, stoppedFlags, { paused, reducedMotion, pointerCuriosity })
+      if (isRioNegroMode()) {
+        const isNarrowRn = isNarrowPortraitStage(width, height)
+        if (!paused && !document.hidden && !reducedMotion) {
+          rioNegroElapsedSeconds += SIMULATION_STEP_SECONDS
+        }
+        rioNegroActorsScratch.length = 0
+        for (let i = 0; i < swimmers.length; i++) {
+          const item = swimmers[i]!
+          const spId = item.presentationSpeciesId
+          if (!spId) continue
+          const yRange = rioNegroWorldYRange(spId, item.motion.clearance)
+          if (yRange && !stoppedFlags[i]) {
+            const pos = item.motion.position
+            const clampedY = pos.y < yRange[0] ? yRange[0] : pos.y > yRange[1] ? yRange[1] : pos.y
+            if (clampedY !== pos.y) {
+              item.motion.position = {
+                x: pos.x,
+                y: pos.y + (clampedY - pos.y) * Math.min(1, SIMULATION_STEP_SECONDS * 2.2),
+                z: pos.z,
+              }
+            }
+            const route = item.motion.route
+            let adjustedRoute: Array<{ x: number; y: number; z: number }> | undefined
+            for (let wpIdx = item.motion.waypoint; wpIdx < route.length; wpIdx++) {
+              const wp = route[wpIdx]!
+              const clampedWpY = wp.y < yRange[0] ? yRange[0] : wp.y > yRange[1] ? yRange[1] : wp.y
+              if (clampedWpY !== wp.y) {
+                adjustedRoute ??= route.map(pt => ({ x: pt.x, y: pt.y, z: pt.z }))
+                adjustedRoute[wpIdx] = { x: wp.x, y: clampedWpY, z: wp.z }
+              }
+            }
+            if (adjustedRoute) item.motion.route = adjustedRoute
+          }
+          const sandY = evaluateAragoniteSandWorldY(item.motion.position.x, item.motion.position.z, isNarrowRn, contactFootprints)
+          rioNegroActorsScratch.push({
+            id: item.service.id,
+            speciesId: spId,
+            x: item.motion.position.x,
+            y: item.motion.position.y,
+            z: item.motion.position.z,
+            yaw: item.motion.yaw,
+            speed: item.motion.speed,
+            renderLength: effectiveRenderLength(item),
+            sandY,
+          })
+        }
+        rioNegroPostures = rioNegroBehaviors.step(SIMULATION_STEP_SECONDS, rioNegroActorsScratch, {
+          paused: paused || document.hidden,
+          reducedMotion: !lookDevConfig && reducedMotion,
+          elapsedSeconds: rioNegroElapsedSeconds,
+        })
+      } else if (rioNegroPostures.size > 0) {
+        rioNegroBehaviors.reset()
+        rioNegroPostures = new Map()
+      }
       if (gardenEelStatesScratch.length > 0) {
         const flowSnap = reefFlow?.getSnapshot()
         gardenEelSwimmersScratch.length = 0
@@ -3877,7 +3942,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       })
     }
     feedingVisuals.update(feeding.getSnapshot())
-    if (pistolMounds.size > 0) pistolSandPuffs.sync(pistolSymbiosis.getSandPuffParticles())
+    if (isRioNegroMode()) pistolSandPuffs.sync(rioNegroBehaviors.getSandPuffParticles())
+    else if (pistolMounds.size > 0) pistolSandPuffs.sync(pistolSymbiosis.getSandPuffParticles())
     for (let i = 0; i < fish.length; i++) {
       const item = fish[i]!
       applyInhabitantRootTransform(item)
@@ -5513,7 +5579,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const releasedOnFeed = cleaningStation.preemptAll('feeding')
       clearReleasedCleaningActors(releasedOnFeed, true)
       feedingVisuals.update(feeding.getSnapshot())
-    if (pistolMounds.size > 0) pistolSandPuffs.sync(pistolSymbiosis.getSandPuffParticles())
+    if (isRioNegroMode()) pistolSandPuffs.sync(rioNegroBehaviors.getSandPuffParticles())
+    else if (pistolMounds.size > 0) pistolSandPuffs.sync(pistolSymbiosis.getSandPuffParticles())
       return true
     },
     getActiveFoodCount() {

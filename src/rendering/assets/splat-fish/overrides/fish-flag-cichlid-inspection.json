@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-flag-cichlid",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.414471,
+        1.150147,
+        1.989205
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "1406cc3677f4583751e196415f660282c2056b398efbd42688a2aa5ce3f6700d",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_flag_cichlid.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Flag cichlid / Festivum (Mesonauta insignis) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-216 Rio Negro studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.207236,
+      -0.573111,
+      -0.989205
+    ],
+    "max": [
+      0.207236,
+      0.577036,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "flag_cichlid_body",
+      "role": "fish",
+      "vertexCount": 4770,
+      "boundsM": {
+        "min": [
+          -0.207236,
+          -0.573111,
+          -0.989205
+        ],
+        "max": [
+          0.207236,
+          0.577036,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Mesonauta insignis)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq216/originals/flag-cichlid.png",
+    "referenceHeightToLength": 0.592738,
+    "measuredHeightToLength": 0.578194,
+    "relativeDeviationPct": 2.45
+  }
+}
