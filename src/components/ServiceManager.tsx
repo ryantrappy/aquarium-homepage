@@ -20,6 +20,12 @@ import { CameraIcon, CloseIcon } from './Icons'
 import { formatSnapshotResultMessage, type SnapshotExportResult } from '../lib/aquarium-snapshot'
 import assetCreditsUrl from '../rendering/proof/ASSET_NOTICES.md?url'
 import {
+  DEFAULT_HABITAT_PRESET,
+  HABITAT_PRESET_OPTIONS,
+  describeHabitatPreset,
+  type HabitatPreset,
+} from '../lib/habitat-preset'
+import {
   DEFAULT_LIGHTING_MODE,
   DEFAULT_WEATHER_MODE_ENABLED,
   LIGHTING_MODE_OPTIONS,
@@ -81,6 +87,8 @@ type ServiceManagerProps = {
   demoMaxFish?: boolean
   onChangeDemoFishCount?: (count: number) => void
   onToggleDemoMaxFish?: (maxFish: boolean) => void
+  habitatPreset?: HabitatPreset
+  onChangeHabitatPreset?: (preset: HabitatPreset) => void
   lightingMode?: LightingMode
   onChangeLightingMode?: (mode: LightingMode) => void
   weatherModeEnabled?: boolean
@@ -156,6 +164,8 @@ export function ServiceManager({
   demoMaxFish = false,
   onChangeDemoFishCount,
   onToggleDemoMaxFish,
+  habitatPreset = DEFAULT_HABITAT_PRESET,
+  onChangeHabitatPreset,
   lightingMode = DEFAULT_LIGHTING_MODE,
   onChangeLightingMode,
   weatherModeEnabled = DEFAULT_WEATHER_MODE_ENABLED,
@@ -173,6 +183,7 @@ export function ServiceManager({
   onChangeAudioVolume,
 }: ServiceManagerProps) {
   const predationNoticeId = useId()
+  const habitatSummaryId = useId()
   const weatherToggleId = useId()
   const weatherSummaryId = useId()
   const territoryToggleId = useId()
@@ -595,6 +606,42 @@ export function ServiceManager({
             </p>
           </section>
         )}
+        <section className="habitat-settings" aria-labelledby="habitat-settings-title">
+          <h3 id="habitat-settings-title">Habitat</h3>
+          <fieldset className="habitat-settings-fieldset" aria-describedby={habitatSummaryId}>
+            <legend>Aquarium biotope</legend>
+            <div className="habitat-preset-grid">
+              {HABITAT_PRESET_OPTIONS.map((option) => {
+                const radioId = `habitat-preset-${option.value}`
+                const selected = habitatPreset === option.value
+                return (
+                  <div
+                    key={option.value}
+                    className={`habitat-preset-option habitat-preset-option--${option.value}${selected ? ' is-selected' : ''}`}
+                  >
+                    <input
+                      id={radioId}
+                      type="radio"
+                      name="habitat-preset"
+                      value={option.value}
+                      checked={selected}
+                      aria-describedby={habitatSummaryId}
+                      onChange={() => onChangeHabitatPreset?.(option.value)}
+                    />
+                    <label htmlFor={radioId}>
+                      <span className="habitat-preset-title">{option.label}</span>
+                      <span className="habitat-preset-subtitle">{option.subtitle}</span>
+                      <small>{option.description}</small>
+                    </label>
+                  </div>
+                )
+              })}
+            </div>
+          </fieldset>
+          <p id={habitatSummaryId} className="habitat-settings-summary">
+            {describeHabitatPreset(habitatPreset)} Applies on WebGPU; saved on this device.
+          </p>
+        </section>
         <section className="lighting-settings" aria-labelledby="lighting-settings-title">
           <h3 id="lighting-settings-title">Reef lighting</h3>
           <div className="lighting-mode-field">

@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-rummy-nose-tetra",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.359156,
+        0.89798,
+        1.993939
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "54d03f082e9b23b75fe45e031552c5dea2c2adabd868c73a1f4d2b8b34791a66",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_rummy_nose_tetra.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Rummy-nose tetra (Petitella bleheri) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-211 Rio Negro studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.179578,
+      -0.436364,
+      -0.993939
+    ],
+    "max": [
+      0.179578,
+      0.461616,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "rummy_nose_tetra_body",
+      "role": "fish",
+      "vertexCount": 4208,
+      "boundsM": {
+        "min": [
+          -0.179578,
+          -0.436364,
+          -0.993939
+        ],
+        "max": [
+          0.179578,
+          0.461616,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Petitella bleheri)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq211/originals/rummy-nose-tetra.png",
+    "referenceHeightToLength": 0.453535,
+    "measuredHeightToLength": 0.450355,
+    "relativeDeviationPct": 0.7
+  }
+}

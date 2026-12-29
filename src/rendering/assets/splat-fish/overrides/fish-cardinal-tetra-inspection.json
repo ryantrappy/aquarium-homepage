@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-cardinal-tetra",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.383778,
+        0.936963,
+        1.988539
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "ab6572d3cb460db5d77f78a75b91f7e5ed0f91010225dc83a3b772efa69a03c5",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_cardinal_tetra.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Cardinal tetra (Paracheirodon axelrodi) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-211 Rio Negro studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.191889,
+      -0.443171,
+      -0.988539
+    ],
+    "max": [
+      0.191889,
+      0.493792,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "cardinal_tetra_body",
+      "role": "fish",
+      "vertexCount": 4524,
+      "boundsM": {
+        "min": [
+          -0.191889,
+          -0.443171,
+          -0.988539
+        ],
+        "max": [
+          0.191889,
+          0.493792,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Paracheirodon axelrodi)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq211/originals/cardinal-tetra.png",
+    "referenceHeightToLength": 0.473734,
+    "measuredHeightToLength": 0.471182,
+    "relativeDeviationPct": 0.54
+  }
+}

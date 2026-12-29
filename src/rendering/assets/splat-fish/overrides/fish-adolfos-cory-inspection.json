@@ -1,0 +1,61 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-adolfos-cory",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.738196,
+        0.962227,
+        2.013031
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "75b58b51b8b0c0978949bfb1e90d988625dffa71370d1499aefafa599210c0d7",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_adolfos_cory.py",
+        "attribution": "Original $0 procedural sculpted, rigged, and animated Adolfo's catfish (Hoplisoma adolfoi) authored in Blender 5.2.3 LTS for AQ-211."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.369098,
+      -0.353877,
+      -0.980119
+    ],
+    "max": [
+      0.369098,
+      0.60835,
+      1.032911
+    ]
+  },
+  "primitives": [
+    {
+      "id": "adolfos_cory_body",
+      "role": "fish",
+      "vertexCount": 3088
+    }
+  ]
+}

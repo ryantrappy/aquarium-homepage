@@ -1,9 +1,11 @@
 import { Color, Vector3, Vector4 } from 'three/webgpu'
 import { uniform } from 'three/tsl'
+import type { HabitatPreset } from '../../lib/habitat-preset'
 import {
   normalizePhotoperiodWeights,
   type PhotoperiodWeights,
 } from '../../lib/lighting-settings'
+import { evaluateRioNegroPhotoperiod } from './rio-negro-optics'
 import {
   CLEAR_WEATHER_CLOUD_MODULATION,
   type WeatherCloudModulation,
@@ -384,6 +386,8 @@ export function createWebGPUPhotoperiodUniforms(
   const sandEdgeTint = vec3Uniform(init.sandEdgeTint)
   const particleTint = vec3Uniform(init.particleTint)
   const fluorescenceGain = uniform(init.fluorescenceGain)
+  // 0 = Reef Tank (exact origin/main optics), 1 = Rio Negro Blackwater CDOM optics (`AQ-211`).
+  const blackwaterMix = uniform(0)
   // Packed passing-cloud band: x=cloudCenterX, y=cloudHalfWidth, z=spatialDepth, w=cloudCover
   const weatherCloud = uniform(
     new Vector4(
@@ -420,12 +424,20 @@ export function createWebGPUPhotoperiodUniforms(
     sandEdgeTint,
     particleTint,
     fluorescenceGain,
+    blackwaterMix,
     weatherCloud,
-    apply(weights: PhotoperiodWeights, weather?: WeatherCloudModulation): EvaluatedWebGPUPhotoperiod {
-      const next = evaluateWebGPUPhotoperiod(weights, weather)
+    apply(
+      weights: PhotoperiodWeights,
+      weather?: WeatherCloudModulation,
+      habitatPreset: HabitatPreset = 'reef',
+    ): EvaluatedWebGPUPhotoperiod {
+      const next = habitatPreset === 'rio-negro'
+        ? evaluateRioNegroPhotoperiod(weights, weather)
+        : evaluateWebGPUPhotoperiod(weights, weather)
       const cloud = weather && (weather.cloudCover > 0 || weather.spatialDepth > 0)
         ? weather
         : CLEAR_WEATHER_CLOUD_MODULATION
+      blackwaterMix.value = habitatPreset === 'rio-negro' ? 1 : 0
       fixtureShade.value.set(next.fixtureShade[0], next.fixtureShade[1], next.fixtureShade[2])
       fixtureCrown.value.set(next.fixtureCrown[0], next.fixtureCrown[1], next.fixtureCrown[2])
       fixtureFishShade.value.set(next.fixtureFishShade[0], next.fixtureFishShade[1], next.fixtureFishShade[2])

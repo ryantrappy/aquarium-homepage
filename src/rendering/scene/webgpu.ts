@@ -23,6 +23,7 @@ import { bindGrouperGait } from './webgpu-grouper'
 import { WEBGPU_FIXTURE } from './webgpu-fixture'
 import { createWebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
 import type { WeatherCloudModulation } from './weather-clouds'
+import type { HabitatPreset } from '../../lib/habitat-preset'
 import type { PhotoperiodWeights } from '../../lib/lighting-settings'
 import { createLedReflection } from './webgpu-led-reflection'
 import { createSurfaceLibrary } from './webgpu-surfaces'
@@ -105,8 +106,8 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
   surfaces = createSurfaceLibrary(renderer, target.texture, led, fishShadowSlots, photoperiod, reefFlow)
   return {
     renderer, dispose, fixture: WEBGPU_FIXTURE,
-    setPhotoperiodWeights(weights: PhotoperiodWeights, weather?: WeatherCloudModulation) {
-      return photoperiod.apply(weights, weather)
+    setPhotoperiodWeights(weights: PhotoperiodWeights, weather?: WeatherCloudModulation, habitatPreset: HabitatPreset = 'reef') {
+      return photoperiod.apply(weights, weather, habitatPreset)
     },
     setReefFlow(phaseOffset: number, ampScale: number, leanX: number) {
       reefFlow.phaseOffset.value = Number.isFinite(phaseOffset) ? phaseOffset : 0
@@ -155,6 +156,12 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
           || id === 'tailspot-blenny'
           || id === 'six-line-wrasse'
           || id === 'longnose-hawkfish'
+          || id === 'heckel-discus'
+          || id === 'rio-negro-angelfish'
+          || id === 'cardinal-tetra'
+          || id === 'rummy-nose-tetra'
+          || id === 'adolfos-cory'
+          || id === 'starlight-bristlenose'
         )
         && rig.pectoralLeft
         && rig.pectoralRight
@@ -164,21 +171,22 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
           y: rig.pectoralLeft.position.y,
           z: rig.pectoralLeft.position.z,
           clearance: 0,
-          minimum: id === 'mandarin-dragonet' || id === 'yellow-watchman-goby' || id === 'tailspot-blenny' || id === 'longnose-hawkfish' ? .02 : -.06,
+          minimum: id === 'mandarin-dragonet' || id === 'yellow-watchman-goby' || id === 'tailspot-blenny' || id === 'longnose-hawkfish' || id === 'adolfos-cory' || id === 'starlight-bristlenose' ? .02 : -.06,
           amplitude:
             id === 'mandarin-dragonet' ? .36
             : id === 'banggai-cardinalfish' || id === 'mccoskers-flasher-wrasse' || id === 'six-line-wrasse' ? .34
-            : id === 'copperband-butterflyfish' || id === 'firefish' || id === 'yellow-watchman-goby' ? .32
-            : id === 'blue-green-chromis' || id === 'tailspot-blenny' || id === 'longnose-hawkfish' ? .30
-            : .28,
-          lift: id === 'royal-gramma' || id === 'lyretail-anthias' || id === 'blue-green-chromis' ? .14 : .18,
+            : id === 'copperband-butterflyfish' || id === 'firefish' || id === 'yellow-watchman-goby' || id === 'heckel-discus' || id === 'rio-negro-angelfish' ? .32
+            : id === 'blue-green-chromis' || id === 'tailspot-blenny' || id === 'longnose-hawkfish' || id === 'cardinal-tetra' || id === 'rummy-nose-tetra' ? .30
+            : .26,
+          lift: id === 'royal-gramma' || id === 'lyretail-anthias' || id === 'blue-green-chromis' || id === 'cardinal-tetra' || id === 'rummy-nose-tetra' ? .14 : .18,
           hz:
             id === 'mandarin-dragonet' ? 1.85
             : id === 'mccoskers-flasher-wrasse' || id === 'six-line-wrasse' ? 1.75
-            : id === 'firefish' ? 1.65
+            : id === 'firefish' || id === 'cardinal-tetra' || id === 'rummy-nose-tetra' ? 1.65
             : id === 'blue-green-chromis' ? 1.55
-            : id === 'yellow-watchman-goby' || id === 'tailspot-blenny' || id === 'longnose-hawkfish' ? 1.42
-            : id === 'copperband-butterflyfish' ? 1.22
+            : id === 'yellow-watchman-goby' || id === 'tailspot-blenny' || id === 'longnose-hawkfish' || id === 'adolfos-cory' ? 1.42
+            : id === 'copperband-butterflyfish' || id === 'heckel-discus' || id === 'rio-negro-angelfish' ? 1.18
+            : id === 'starlight-bristlenose' ? 1.10
             : id === 'banggai-cardinalfish' ? 1.35
             : 1.48,
           feather: id === 'mandarin-dragonet' || id === 'mccoskers-flasher-wrasse' || id === 'six-line-wrasse' ? .22 : .18,

@@ -35,6 +35,13 @@ import { resolveFocusRestoreTarget, useQuickLauncherShortcut } from '../lib/quic
 import { readFpsCounterEnabled, writeFpsCounterEnabled } from '../lib/debug-settings'
 import { readShowUnlinkedLabels, writeShowUnlinkedLabels } from '../lib/label-settings'
 import {
+  DEFAULT_HABITAT_PRESET,
+  normalizeHabitatPreset,
+  resolveInitialHabitatPreset,
+  writeHabitatPreset,
+  type HabitatPreset,
+} from '../lib/habitat-preset'
+import {
   DEFAULT_LIGHTING_MODE,
   DEFAULT_WEATHER_MODE_ENABLED,
   normalizeLightingMode,
@@ -107,6 +114,7 @@ export function ReefHome() {
   // read is gone. The badge itself is also mount-gated in AquariumScene.
   const [fpsCounterEnabled, setFpsCounterEnabled] = useState(false)
   const [showUnlinkedLabels, setShowUnlinkedLabels] = useState(false)
+  const [habitatPreset, setHabitatPreset] = useState<HabitatPreset>(DEFAULT_HABITAT_PRESET)
   const [lightingMode, setLightingMode] = useState<LightingMode>(DEFAULT_LIGHTING_MODE)
   const [weatherModeEnabled, setWeatherModeEnabled] = useState<boolean>(DEFAULT_WEATHER_MODE_ENABLED)
   const [pointerReactionsEnabled, setPointerReactionsEnabled] = useState(DEFAULT_POINTER_REACTIONS_ENABLED)
@@ -155,6 +163,7 @@ export function ReefHome() {
   useEffect(() => {
     setFpsCounterEnabled(readFpsCounterEnabled())
     setShowUnlinkedLabels(readShowUnlinkedLabels())
+    setHabitatPreset(resolveInitialHabitatPreset(window.location.search))
     setLightingMode(resolveInitialLightingMode(window.location.search))
     setWeatherModeEnabled(resolveInitialWeatherModeEnabled(window.location.search))
     setPointerReactionsEnabled(readPointerReactionsEnabled())
@@ -475,6 +484,12 @@ export function ReefHome() {
     writeShowUnlinkedLabels(enabled)
   }
 
+  function changeHabitatPreset(preset: HabitatPreset) {
+    const normalized = normalizeHabitatPreset(preset)
+    setHabitatPreset(normalized)
+    writeHabitatPreset(normalized)
+  }
+
   function changeLightingMode(mode: LightingMode) {
     const normalized = normalizeLightingMode(mode)
     setLightingMode(normalized)
@@ -659,6 +674,7 @@ export function ReefHome() {
           foodMode={foodMode}
           onFoodChooserAvailable={setFoodChooserAvailable}
           onFeedDropped={handleFeedDropped}
+          habitatPreset={habitatPreset}
           lightingMode={lightingMode}
           weatherModeEnabled={weatherModeEnabled}
           territoryZoningEnabled={territoryZoningEnabled}
@@ -849,6 +865,8 @@ export function ReefHome() {
         demoMaxFish={demoStocking.maxFish}
         onChangeDemoFishCount={changeDemoFishCount}
         onToggleDemoMaxFish={toggleDemoMaxFish}
+        habitatPreset={habitatPreset}
+        onChangeHabitatPreset={changeHabitatPreset}
         lightingMode={lightingMode}
         onChangeLightingMode={changeLightingMode}
         weatherModeEnabled={weatherModeEnabled}

@@ -1,0 +1,107 @@
+{
+  "schema": "freshwater-asset-manifest-v1",
+  "habitat": "rio-negro",
+  "assetCount": 10,
+  "assets": [
+    {
+      "id": "adolfos-cory",
+      "kind": "fish",
+      "file": "adolfos-cory.glb",
+      "path": "src/rendering/assets/freshwater/adolfos-cory.glb",
+      "bytes": 415604,
+      "sha256": "1f449725f666be753441670095a260783dff4caca408758ed25730837e707414",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "cardinal-tetra",
+      "kind": "fish",
+      "file": "cardinal-tetra.glb",
+      "path": "src/rendering/assets/freshwater/cardinal-tetra.glb",
+      "bytes": 670752,
+      "sha256": "9ec2f7a644ca6a56ec87717652d537f1562c91f94d96ca17afe051e8faafbc76",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "heckel-discus",
+      "kind": "fish",
+      "file": "heckel-discus.glb",
+      "path": "src/rendering/assets/freshwater/heckel-discus.glb",
+      "bytes": 809244,
+      "sha256": "4f2202753bdcbcd600ced1b6f4cc48cf7c92e2c1c508e8e353a986b0ff27854b",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "rio-negro-angelfish",
+      "kind": "fish",
+      "file": "rio-negro-angelfish.glb",
+      "path": "src/rendering/assets/freshwater/rio-negro-angelfish.glb",
+      "bytes": 624256,
+      "sha256": "dba1767d6694df51f1f4fc6627219f4e841732f525c0880544204a59f0414a38",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "rn-buttress-root-left",
+      "kind": "hardscape",
+      "file": "rn-buttress-root-left.glb",
+      "path": "src/rendering/assets/freshwater/rn-buttress-root-left.glb",
+      "bytes": 295276,
+      "sha256": "21327fb41eca63bd649882e0bc2d1d644c56462b5d2fa2c2fb975d435290a53c",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "rn-galhada-branch-right",
+      "kind": "hardscape",
+      "file": "rn-galhada-branch-right.glb",
+      "path": "src/rendering/assets/freshwater/rn-galhada-branch-right.glb",
+      "bytes": 251988,
+      "sha256": "579ff782671fd41656ac5365d8caf67b3725a285d436abf21cb13daa8666e8b8",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "rn-leaf-litter-kit",
+      "kind": "hardscape",
+      "file": "rn-leaf-litter-kit.glb",
+      "path": "src/rendering/assets/freshwater/rn-leaf-litter-kit.glb",
+      "bytes": 358200,
+      "sha256": "0f93322f6faa86b77340629b561f87e9c0204c2f76001724935dce8fad19bfcd",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "rn-surface-root-curtain",
+      "kind": "hardscape",
+      "file": "rn-surface-root-curtain.glb",
+      "path": "src/rendering/assets/freshwater/rn-surface-root-curtain.glb",
+      "bytes": 281496,
+      "sha256": "70febd364b799295688d7c5d99477e15a52855db8d39aedb980f67325a2e50ba",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "rummy-nose-tetra",
+      "kind": "fish",
+      "file": "rummy-nose-tetra.glb",
+      "path": "src/rendering/assets/freshwater/rummy-nose-tetra.glb",
+      "bytes": 564832,
+      "sha256": "c6c034af46d356befb07418ca556d8232e5f4bd696ccce06d20e9ea16eb19db4",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "starlight-bristlenose",
+      "kind": "fish",
+      "file": "starlight-bristlenose.glb",
+      "path": "src/rendering/assets/freshwater/starlight-bristlenose.glb",
+      "bytes": 471536,
+      "sha256": "934666f29afe1d5b21a3f5fb25051e655ee817951b504bfd27181f6e4080b1ad",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    }
+  ]
+}
