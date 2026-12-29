@@ -10,12 +10,12 @@ export const modelUrls: Readonly<Record<string, string>> = {
   'royal-gramma': new URL('../assets/fish/royal-gramma.glb', import.meta.url).href,
   'banggai-cardinalfish': new URL('../assets/fish/banggai-cardinalfish.glb', import.meta.url).href,
   'mandarin-dragonet': new URL('../assets/fish/mandarin-dragonet.glb', import.meta.url).href,
-  'blue-green-chromis': new URL('../assets/splat-fish/blue-green-chromis.glb', import.meta.url).href,
-  firefish: new URL('../assets/splat-fish/firefish.glb', import.meta.url).href,
+  'blue-green-chromis': new URL('../assets/fish/blue-green-chromis.glb', import.meta.url).href,
+  firefish: new URL('../assets/fish/firefish.glb', import.meta.url).href,
   'yellow-watchman-goby': new URL('../assets/splat-fish/yellow-watchman-goby.glb', import.meta.url).href,
   'tailspot-blenny': new URL('../assets/splat-fish/tailspot-blenny.glb', import.meta.url).href,
   'six-line-wrasse': new URL('../assets/splat-fish/six-line-wrasse.glb', import.meta.url).href,
-  'mccoskers-flasher-wrasse': new URL('../assets/splat-fish/mccoskers-flasher-wrasse.glb', import.meta.url).href,
+  'mccoskers-flasher-wrasse': new URL('../assets/fish/mccoskers-flasher-wrasse.glb', import.meta.url).href,
   'lyretail-anthias': new URL('../assets/fish/lyretail-anthias.glb', import.meta.url).href,
   'flame-angelfish': new URL('../assets/fish/flame-angelfish.glb', import.meta.url).href,
   'copperband-butterflyfish': new URL('../assets/fish/copperband-butterflyfish.glb', import.meta.url).href,
@@ -65,6 +65,18 @@ export const webglFallbackModels: Readonly<Record<string, { url: string; swimAxi
   'lyretail-anthias': {
     url: new URL('../assets/splat-fish/lyretail-anthias.glb', import.meta.url).href,
     swimAxisLength: 1.99474,
+  },
+  'blue-green-chromis': {
+    url: new URL('../assets/splat-fish/blue-green-chromis.glb', import.meta.url).href,
+    swimAxisLength: 2,
+  },
+  firefish: {
+    url: new URL('../assets/splat-fish/firefish.glb', import.meta.url).href,
+    swimAxisLength: 2,
+  },
+  'mccoskers-flasher-wrasse': {
+    url: new URL('../assets/splat-fish/mccoskers-flasher-wrasse.glb', import.meta.url).href,
+    swimAxisLength: 2,
   },
 }
 

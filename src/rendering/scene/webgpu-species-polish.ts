@@ -24,6 +24,9 @@ export const POLISHED_FISH_SPECIES = new Set<string>([
   'six-line-wrasse',
   'flagtail-grouper',
   'spotted-garden-eel',
+  'blue-green-chromis',
+  'firefish',
+  'mccoskers-flasher-wrasse',
 ])
 
 export type PolishedFishSpeciesId =
@@ -42,6 +45,9 @@ export type PolishedFishSpeciesId =
   | 'six-line-wrasse'
   | 'flagtail-grouper'
   | 'spotted-garden-eel'
+  | 'blue-green-chromis'
+  | 'firefish'
+  | 'mccoskers-flasher-wrasse'
 
 const speciesByMaterial = new WeakMap<Material, PolishedFishSpeciesId>()
 
@@ -420,6 +426,61 @@ export function applyWebGPUSpeciesPolish(
     const wetSheen = vec3(0.78, 0.88, 0.94).mul(rim.pow(2.4)).mul(sun.mul(0.55).add(0.45)).mul(0.18)
     const irisCatch = vec3(0.98, 0.92, 0.16).mul(yellowIris).mul(0.42)
     return { color, emission: emission.add(sandBounce).add(wetSheen).add(irisCatch) }
+  }
+
+  if (species === 'blue-green-chromis') {
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return { color: baseColor, emission: emission.add(vec3(0.76, 0.96, 1.0).mul(sun.mul(0.22).add(rim.pow(3.2).mul(0.26)))) }
+    }
+    // Original AQ-191 Chromis viridis: shimmering aqua-mint iridescent dorsal scales transitioning
+    // to silvery-pearl belly, keeping the authored ORM cornea gloss and subtle dark axil intact.
+    const aquaMask = smoothstep(0.02, 0.20, baseColor.g.max(baseColor.b).sub(baseColor.r))
+    const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
+    const silverMask = smoothstep(0.42, 0.72, luma).mul(aquaMask.oneMinus())
+    let color = mix(baseColor, baseColor.mul(vec3(0.88, 1.08, 1.08)), aquaMask)
+    color = mix(color, baseColor.mul(vec3(0.96, 1.0, 1.04)), silverMask)
+    if (isFin) node.roughnessNode = materialRoughness.clamp(0.42, 0.60)
+    const guanineSheen = vec3(0.32, 0.90, 0.92).mul(rim.pow(2.0).mul(0.24).add(sun.mul(0.08))).mul(aquaMask)
+    const pearlBounce = vec3(0.74, 0.88, 0.92).mul(below.mul(0.18)).mul(silverMask.max(aquaMask.mul(0.4)))
+    return { color, emission: emission.add(guanineSheen).add(pearlBounce) }
+  }
+
+  if (species === 'firefish') {
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return { color: baseColor, emission: emission.add(vec3(0.98, 0.94, 0.42).mul(sun.mul(0.22).add(rim.pow(3.2).mul(0.26)))) }
+    }
+    // Original AQ-191 Nemateleotris magnifica: counter 16,000K blue shift on lemon-yellow snout
+    // and fiery scarlet-orange rear while keeping the pearl-white forebody & black fin borders crisp.
+    const yellowHead = smoothstep(0.10, 0.34, baseColor.r.min(baseColor.g).sub(baseColor.b))
+    const fieryTail = smoothstep(0.12, 0.36, baseColor.r.sub(baseColor.g)).mul(yellowHead.oneMinus())
+    const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
+    const pearlFront = smoothstep(0.44, 0.72, luma).mul(yellowHead.oneMinus()).mul(fieryTail.oneMinus())
+    let color = mix(baseColor, baseColor.pow(vec3(0.96, 1.0, 1.18)).mul(vec3(1.14, 1.06, 0.72)), yellowHead)
+    color = mix(color, baseColor.pow(vec3(0.96, 1.04, 1.16)).mul(vec3(1.18, 0.94, 0.76)), fieryTail)
+    color = mix(color, baseColor.mul(vec3(0.98, 0.99, 1.03)), pearlFront)
+    if (isFin) node.roughnessNode = materialRoughness.clamp(0.44, 0.62)
+    const scarletSss = vec3(0.98, 0.34, 0.12).mul(sun.oneMinus().mul(0.16).add(below.mul(0.14))).mul(fieryTail)
+    const pearlSheen = vec3(0.84, 0.88, 0.98).mul(rim.pow(2.2).mul(0.18).add(below.mul(0.10))).mul(pearlFront)
+    return { color, emission: emission.add(scarletSss).add(pearlSheen) }
+  }
+
+  if (species === 'mccoskers-flasher-wrasse') {
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return { color: baseColor, emission: emission.add(vec3(1.0, 0.52, 0.32).mul(sun.mul(0.22).add(rim.pow(3.2).mul(0.26)))) }
+    }
+    // Original AQ-191 Paracheilinus mccoskeri: luminous coral-vermilion scales & flashing display
+    // dorsal sail balanced against electric-blue/violet iridescent stripes and caudal submarginal band.
+    const coralMask = smoothstep(0.10, 0.34, baseColor.r.sub(baseColor.b))
+    const blueStripe = smoothstep(0.05, 0.22, baseColor.b.sub(baseColor.g))
+    let color = mix(baseColor, baseColor.pow(vec3(0.96, 1.02, 1.14)).mul(vec3(1.16, 0.98, 0.78)), coralMask)
+    color = mix(color, baseColor.mul(vec3(0.96, 1.04, 1.24)), blueStripe)
+    if (isFin) node.roughnessNode = materialRoughness.clamp(0.44, 0.62)
+    const coralGlow = vec3(0.98, 0.40, 0.16).mul(sun.oneMinus().mul(0.16).add(below.mul(0.14))).mul(coralMask)
+    const stripeFlash = vec3(0.46, 0.66, 1.0).mul(rim.pow(2.0).mul(0.26).add(sun.mul(0.08))).mul(blueStripe)
+    return { color, emission: emission.add(coralGlow).add(stripeFlash) }
   }
 
   // Six-Line Wrasse: rich velvety bi-color iridescence & sleek wet sheen.

@@ -36,23 +36,6 @@
       "exact_prompt": "not retained in the linked project docs; this manifest does not reconstruct it",
       "status": "frozen tracked WebP canonical output",
       "alpha_visible_width_fraction": 0.906667
-    },
-    {
-      "species_id": "mccoskers-flasher-wrasse",
-      "path": "public/fish/mccoskers-flasher-wrasse.webp",
-      "sha256": "0ee5ed5cc892a9b40f5574466ee5c14e2f3339da0baae92d27b32778aff19fee",
-      "bytes": 51398,
-      "dimensions_px": [
-        600,
-        300
-      ],
-      "generation_date": "2026-11-03",
-      "generation_method": "OpenAI built-in ImageGen, as recorded in linked project docs",
-      "history_record": "docs/fish-assets.md",
-      "source_png_path": "not recorded in the repository; do not infer a raw-source filename",
-      "exact_prompt": "not retained in the linked project docs; this manifest does not reconstruct it",
-      "status": "frozen tracked WebP canonical output",
-      "alpha_visible_width_fraction": 0.918333
     }
   ],
   "legacy_unverified_webp": [
@@ -114,84 +97,6 @@
     }
   ],
   "new_generated_png_candidates": [
-    {
-      "species_id": "blue-green-chromis",
-      "generation_date": "2026-11-04",
-      "tool_mode": "built-in image_gen tool; no CLI/API fallback",
-      "source_path": "/Users/ryantrapp/.codex/generated_images/01a1a16d-77f6-78f1-9a39-69c95fec7a08/exec-ed90d047-ac41-4fa3-b84e-13a1999535cc.png",
-      "copied_byte_for_byte_from_source": true,
-      "prompt": "Use case: photorealistic-natural. Asset type: transparent species cutout for a reef-aquarium fish catalog and in-scene preview. Subject: one adult blue-green chromis (Chromis viridis), with a slender compressed blue-green body, subtle realistic scale texture, translucent fins, and a clearly forked tail. Composition: clean full-body lateral side profile, entire body and every fin visible with generous transparent padding, fish facing right. Lighting: neutral soft reef light with natural blue-green iridescence and no dramatic color cast. Background: genuinely transparent. Constraints: one fish only; correct chromis anatomy; no coral, water, rocks, sand, ground plane, cast shadow, text, border, logo, or watermark.",
-      "sha256": "31939430c0dfe6ae121424af0092e96097874a3699fe688d40afd727560aaac6",
-      "bytes": 1812655,
-      "dimensions_px": [
-        1774,
-        887
-      ],
-      "format": "PNG (archived original source)",
-      "mode": "RGBA",
-      "alpha_channel_present": true,
-      "alpha_extrema": [
-        0,
-        255
-      ],
-      "status": "root-approved project-original static preview source preserved byte-for-byte; optimized active WebP derivative recorded below; not a final photorealistic or animated fish asset",
-      "maximum_alpha_at_canvas_edge": 1,
-      "edge_pixels_alpha_over_128": 0,
-      "original_active_path_before_aq66": "public/fish/blue-green-chromis-v2.png",
-      "archived_original_path": "docs/asset-evidence/aq66/originals/blue-green-chromis-v2.png",
-      "path": "docs/asset-evidence/aq66/originals/blue-green-chromis-v2.png",
-      "alpha_visible_width_fraction": 0.96,
-      "optimized_webp": {
-        "path": "public/fish/blue-green-chromis.webp",
-        "sha256": "1990dc99a1424e4cda5cccbd7508dbe4959718b5d5dcc0939b4e8b5401cb3049",
-        "bytes": 54148,
-        "dimensions_px": [
-          600,
-          300
-        ],
-        "encoder": "cwebp -resize 600 0 -q 90 -alpha_q 100 -m 6 -metadata none",
-        "alpha_preserved": true
-      }
-    },
-    {
-      "species_id": "firefish",
-      "generation_date": "2026-11-04",
-      "tool_mode": "built-in image_gen tool; no CLI/API fallback",
-      "source_path": "/Users/ryantrapp/.codex/generated_images/01a1a16d-77f6-78f1-9a39-69c95fec7a08/exec-78287e05-4382-4d46-9c83-0dbfc76cc4f3.png",
-      "copied_byte_for_byte_from_source": true,
-      "prompt": "Use case: photorealistic-natural. Asset type: transparent species cutout for a reef-aquarium fish catalog and in-scene preview. Subject: one adult firefish / fire dartfish (Nemateleotris magnifica), slender with a pale white-to-cream front fading into a vivid red-orange rear, long first dorsal ray, remaining dorsal fin clearly visible, and a rounded tail. Composition: clean full-body lateral side profile, entire body and every fin visible with generous transparent padding, fish facing right. Lighting: neutral soft reef light, natural coloration, true anatomical proportions. Background: genuinely transparent. Constraints: one fish only; accurate species traits; no burrow, coral, water, rocks, sand, ground plane, cast shadow, text, border, logo, or watermark.",
-      "sha256": "93f6a96800535b28a58424bab7e7dbc4b4da2d41e12b76c1d3ed17e3258f21f9",
-      "bytes": 1177946,
-      "dimensions_px": [
-        2172,
-        724
-      ],
-      "format": "PNG (archived original source)",
-      "mode": "RGBA",
-      "alpha_channel_present": true,
-      "alpha_extrema": [
-        0,
-        255
-      ],
-      "status": "root-approved project-original static preview source preserved byte-for-byte; optimized active WebP derivative recorded below; not a final photorealistic or animated fish asset",
-      "maximum_alpha_at_canvas_edge": 1,
-      "edge_pixels_alpha_over_128": 0,
-      "original_active_path_before_aq66": "public/fish/firefish-v2.png",
-      "archived_original_path": "docs/asset-evidence/aq66/originals/firefish-v2.png",
-      "path": "docs/asset-evidence/aq66/originals/firefish-v2.png",
-      "alpha_visible_width_fraction": 0.806667,
-      "optimized_webp": {
-        "path": "public/fish/firefish.webp",
-        "sha256": "140493a6432d43544380a4036cc9b2f0429e551193339ede6dc9e73b9115b19f",
-        "bytes": 24990,
-        "dimensions_px": [
-          600,
-          200
-        ],
-        "encoder": "cwebp -resize 600 0 -q 90 -alpha_q 100 -m 6 -metadata none",
-        "alpha_preserved": true
-      }
-    },
     {
       "species_id": "yellow-watchman-goby",
       "generation_date": "2026-11-04",
@@ -549,6 +454,93 @@
         "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
         "alpha_preserved": true
       }
+    },
+    {
+      "species_id": "blue-green-chromis",
+      "generation_date": "2026-12-28",
+      "tool_mode": "Project-original studio lateral profile with extracted alpha (AQ-191)",
+      "license": "original",
+      "archived_original_path": "docs/asset-evidence/aq191/originals/blue-green-chromis.png",
+      "sha256": "4c520483df425753718278aa3340c0ba5544df4618512c9b91781621dd50181e",
+      "bytes": 1129129,
+      "dimensions_px": [
+        1206,
+        804
+      ],
+      "format": "PNG",
+      "mode": "RGBA",
+      "alpha_channel_present": true,
+      "alpha_visible_width_fraction": 0.928333,
+      "optimized_webp": {
+        "path": "public/fish/blue-green-chromis.webp",
+        "sha256": "0f1db71f47cb4c06d51b917278a116d728df122a216b7947f14c3bfab82c7d69",
+        "bytes": 27158,
+        "dimensions_px": [
+          600,
+          400
+        ],
+        "source": "Blender orthographic bind-pose render from build_fish_blue_green_chromis.py, using the original profile for the material",
+        "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
+        "alpha_preserved": true
+      }
+    },
+    {
+      "species_id": "firefish",
+      "generation_date": "2026-12-28",
+      "tool_mode": "Project-original studio lateral profile with extracted alpha (AQ-191)",
+      "license": "original",
+      "archived_original_path": "docs/asset-evidence/aq191/originals/firefish.png",
+      "sha256": "4f9a40568935f489ad44dab4c2048d31cc6d7e2f801f7a646e70031cfe5803b3",
+      "bytes": 909044,
+      "dimensions_px": [
+        1206,
+        804
+      ],
+      "format": "PNG",
+      "mode": "RGBA",
+      "alpha_channel_present": true,
+      "alpha_visible_width_fraction": 0.898333,
+      "optimized_webp": {
+        "path": "public/fish/firefish.webp",
+        "sha256": "8c0fddafc69b7bb3440227f6995154ef9d1ce56270396b4472ced0e8fa8dd856",
+        "bytes": 19352,
+        "dimensions_px": [
+          600,
+          400
+        ],
+        "source": "Blender orthographic bind-pose render from build_fish_firefish.py, using the original profile for the material",
+        "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
+        "alpha_preserved": true
+      }
+    },
+    {
+      "species_id": "mccoskers-flasher-wrasse",
+      "generation_date": "2026-12-28",
+      "tool_mode": "Project-original studio lateral profile with extracted alpha (AQ-191)",
+      "license": "original",
+      "archived_original_path": "docs/asset-evidence/aq191/originals/mccoskers-flasher-wrasse.png",
+      "sha256": "c1fbf2e6c18a88349a646555255cdd491b306483ea2e0de625443910641f29e0",
+      "bytes": 1342008,
+      "dimensions_px": [
+        1206,
+        804
+      ],
+      "format": "PNG",
+      "mode": "RGBA",
+      "alpha_channel_present": true,
+      "alpha_visible_width_fraction": 0.94,
+      "optimized_webp": {
+        "path": "public/fish/mccoskers-flasher-wrasse.webp",
+        "sha256": "ac8561103a5c5d94e8dbcb0e10a0458be4fd18a2a46f6614d2164c86a2880099",
+        "bytes": 30854,
+        "dimensions_px": [
+          600,
+          400
+        ],
+        "source": "Blender orthographic bind-pose render from build_fish_mccoskers_flasher_wrasse.py, using the original profile for the material",
+        "encoder": "cwebp -resize 600 400 -q 90 -alpha_q 100 -m 6 -metadata none",
+        "alpha_preserved": true
+      }
     }
   ],
   "existing_user_supplied_selection_thumbnails": [
@@ -671,6 +663,6 @@
       "source": "Project-original Blender 5.2.3 LTS Cycles transparent render (build_fish_spotted_garden_eel.py); encoded with cwebp -resize 600 400 -q 90."
     }
   ],
-  "archived_original_png_total_bytes": 16482457,
-  "active_fish_thumbnail_total_bytes": 603116
+  "archived_original_png_total_bytes": 16872037,
+  "active_fish_thumbnail_total_bytes": 549944
 }

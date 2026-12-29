@@ -34,10 +34,10 @@ const studioFish = [
   'blue-tang', 'yellow-tang', 'royal-gramma', 'banggai-cardinalfish', 'flagtail-grouper',
   'ocellaris-clownfish', 'desjardins-sailfin-tang',
   'mandarin-dragonet', 'lyretail-anthias', 'flame-angelfish', 'copperband-butterflyfish',
+  'blue-green-chromis', 'firefish', 'mccoskers-flasher-wrasse',
 ]
 const clipFish = [
-  'blue-green-chromis', 'firefish', 'yellow-watchman-goby', 'tailspot-blenny',
-  'six-line-wrasse', 'mccoskers-flasher-wrasse',
+  'yellow-watchman-goby', 'tailspot-blenny', 'six-line-wrasse',
 ]
 
 async function loadSwimmer(species: string) {

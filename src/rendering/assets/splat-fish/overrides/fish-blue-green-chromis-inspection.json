@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-blue-green-chromis",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.559423,
+        1.068015,
+        1.976103
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "81a73ef7e6179e1e7b2f59e2b4bad3e05d142acd08128113c97a3aec347bb9c8",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_blue_green_chromis.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Blue-green chromis (Chromis viridis) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-191 studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.279711,
+      -0.573529,
+      -0.976103
+    ],
+    "max": [
+      0.279711,
+      0.494485,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "blue_green_chromis_body",
+      "role": "fish",
+      "vertexCount": 4824,
+      "boundsM": {
+        "min": [
+          -0.279711,
+          -0.573529,
+          -0.976103
+        ],
+        "max": [
+          0.279711,
+          0.494485,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Chromis viridis)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq191/originals/blue-green-chromis.png",
+    "referenceHeightToLength": 0.543199,
+    "measuredHeightToLength": 0.540465,
+    "relativeDeviationPct": 0.5
+  }
+}

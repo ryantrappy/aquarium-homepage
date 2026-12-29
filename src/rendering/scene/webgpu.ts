@@ -148,6 +148,9 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
           || id === 'copperband-butterflyfish'
           || id === 'mandarin-dragonet'
           || id === 'lyretail-anthias'
+          || id === 'blue-green-chromis'
+          || id === 'firefish'
+          || id === 'mccoskers-flasher-wrasse'
         )
         && rig.pectoralLeft
         && rig.pectoralRight
@@ -160,17 +163,21 @@ export async function createReefWebGPU(canvas: HTMLCanvasElement, fallback: () =
           minimum: id === 'mandarin-dragonet' ? .02 : -.06,
           amplitude:
             id === 'mandarin-dragonet' ? .36
-            : id === 'banggai-cardinalfish' ? .34
-            : id === 'copperband-butterflyfish' ? .32
+            : id === 'banggai-cardinalfish' || id === 'mccoskers-flasher-wrasse' ? .34
+            : id === 'copperband-butterflyfish' || id === 'firefish' ? .32
+            : id === 'blue-green-chromis' ? .30
             : .28,
-          lift: id === 'royal-gramma' || id === 'lyretail-anthias' ? .14 : .18,
+          lift: id === 'royal-gramma' || id === 'lyretail-anthias' || id === 'blue-green-chromis' ? .14 : .18,
           hz:
             id === 'mandarin-dragonet' ? 1.85
+            : id === 'mccoskers-flasher-wrasse' ? 1.75
+            : id === 'firefish' ? 1.65
+            : id === 'blue-green-chromis' ? 1.55
             : id === 'copperband-butterflyfish' ? 1.22
             : id === 'banggai-cardinalfish' ? 1.35
             : 1.48,
-          feather: id === 'mandarin-dragonet' ? .22 : .18,
-          hoverAsymmetry: id === 'mandarin-dragonet' ? .55 : .40,
+          feather: id === 'mandarin-dragonet' || id === 'mccoskers-flasher-wrasse' ? .22 : .18,
+          hoverAsymmetry: id === 'mandarin-dragonet' ? .55 : id === 'firefish' ? .48 : .40,
           maxSweep: .78,
         })
       }

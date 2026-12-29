@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-firefish",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.408797,
+        1.170825,
+        1.994242
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "ab306c70ccad55e591caef61872ff30fce13f439a9a0234e29f53e6729004294",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_firefish.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Firefish (Nemateleotris magnifica) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-191 studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.204398,
+      -0.454894,
+      -0.994242
+    ],
+    "max": [
+      0.204398,
+      0.715931,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "firefish_body",
+      "role": "fish",
+      "vertexCount": 5130,
+      "boundsM": {
+        "min": [
+          -0.204398,
+          -0.454894,
+          -0.994242
+        ],
+        "max": [
+          0.204398,
+          0.715931,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Nemateleotris magnifica)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq191/originals/firefish.png",
+    "referenceHeightToLength": 0.588292,
+    "measuredHeightToLength": 0.587103,
+    "relativeDeviationPct": 0.2
+  }
+}

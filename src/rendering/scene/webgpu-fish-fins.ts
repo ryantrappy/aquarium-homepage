@@ -253,10 +253,9 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Chromis viridis: glassy-clear hyaline cyan-mint pectorals and deeply forked aquamarine tail
   // with strong natural blue-green guanine iridescence across the flanks.
   'blue-green-chromis': {
-    pectoralRootZ: 0.435,
-    pectoralRootY: -0.0661,
-    pectoralRadius: 0.221347,
-    pectoralSweepCenter: 0.44,
+    pectoralRootZ: 0.516544,
+    pectoralRootY: -0.095588,
+    pectoralRadius: 0.403156,
     pectoralRayFreq: 26,
     pectoralBaseAlpha: 0.72,
     pectoralWebAlpha: 0.38,
@@ -282,10 +281,9 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Nemateleotris magnifica: gossamer clear pectorals, whip-like translucent peach-ivory first
   // dorsal pennant, and scarlet-to-dark-rimmed translucent rear fins.
   firefish: {
-    pectoralRootZ: 0.4266,
-    pectoralRootY: -0.0487,
-    pectoralRadius: 0.165935,
-    pectoralSweepCenter: 0.44,
+    pectoralRootZ: 0.522073,
+    pectoralRootY: -0.047985,
+    pectoralRadius: 0.331226,
     pectoralRayFreq: 24,
     pectoralBaseAlpha: 0.70,
     pectoralWebAlpha: 0.36,
@@ -426,10 +424,9 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
   // Paracheilinus mccoskeri: crystal-clear rowing pectorals and diaphanous crimson-orange &
   // electric-blue-rimmed display dorsal sail & translucent ruby caudal fin.
   'mccoskers-flasher-wrasse': {
-    pectoralRootZ: 0.4067,
-    pectoralRootY: -0.0668,
-    pectoralRadius: 0.175611,
-    pectoralSweepCenter: 0.46,
+    pectoralRootZ: 0.488543,
+    pectoralRootY: -0.047663,
+    pectoralRadius: 0.366361,
     pectoralRayFreq: 24,
     pectoralBaseAlpha: 0.70,
     pectoralWebAlpha: 0.36,
