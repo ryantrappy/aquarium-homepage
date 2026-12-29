@@ -44,9 +44,10 @@ const mock = vi.hoisted(() => ({
 }))
 const focusHandoff = vi.hoisted(() => ({ get: undefined as (() => HTMLElement | null) | undefined, status: undefined as ((value: string) => void) | undefined }))
 const frameRateHandoff = vi.hoisted(() => ({ onFrameRate: undefined as ((sample: { fps: number; frameTimeMs: number } | null) => void) | undefined }))
+const qualityHandoff = vi.hoisted(() => ({ quality: undefined as string | undefined, calls: 0 }))
 vi.mock('../rendering/scene/webgpu', () => ({ createReefWebGPU: async () => ({ dispose: vi.fn() }) }))
 const followHandoff = vi.hoisted(() => ({ listener: undefined as ((event: { followingServiceId: string | undefined; focusedServiceId: string | undefined; zoomed: boolean; reason: string }) => void) | undefined }))
-vi.mock('../rendering/scene/aquarium', () => ({ createAquarium: (_canvas: unknown, _overlay: unknown, _services: unknown, _paused: unknown, status: (value: string) => void, fallback: () => HTMLElement | null, _extensions: unknown, onFrameRate?: (sample: { fps: number; frameTimeMs: number } | null) => void) => { focusHandoff.get = fallback; focusHandoff.status = status; frameRateHandoff.onFrameRate = onFrameRate; status('ready'); return mock } }))
+vi.mock('../rendering/scene/aquarium', () => ({ createAquarium: (_canvas: unknown, _overlay: unknown, _services: unknown, _paused: unknown, status: (value: string) => void, fallback: () => HTMLElement | null, _extensions: unknown, onFrameRate?: (sample: { fps: number; frameTimeMs: number } | null) => void, _configReady?: unknown, _gpu?: unknown, reefQuality?: string) => { focusHandoff.get = fallback; focusHandoff.status = status; frameRateHandoff.onFrameRate = onFrameRate; qualityHandoff.quality = reefQuality; qualityHandoff.calls += 1; status('ready'); return mock } }))
 const services: ServiceConfig[] = [
   { id: 'clown', fishId: 'ocellaris-clownfish', name: 'Home', url: 'https://home.example.test', isExample: false },
   { id: 'tang', fishId: 'yellow-tang', name: 'Photos', url: 'https://photos.example.test', isExample: false },
@@ -55,6 +56,8 @@ let container: HTMLDivElement, root: Root, previousChildNavigation: boolean
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.clearAllMocks()
+  qualityHandoff.quality = undefined
+  qualityHandoff.calls = 0
   followHandoff.listener = undefined
   mock.canActivate.mockReturnValue(true)
   mock.serviceAt.mockReturnValue(undefined)
@@ -1570,5 +1573,23 @@ describe('Zen display mode & live snapshot wiring in AquariumScene (AQ-180)', ()
     await act(async () => { focusHandoff.status!('failed') })
     expect(onSceneStatusChange).toHaveBeenLastCalledWith('failed')
     expect(snapshotCaptureRef.current).toBeNull()
+  })
+
+  it('passes resolved reefQuality to createAquarium, tags canvas dataset, and cleanly disposes/remounts when quality changes (AQ-215)', async () => {
+    const initialCanvas = container.querySelector<HTMLCanvasElement>('canvas.aquarium-canvas')!
+    expect(initialCanvas.dataset.reefQuality).toBe('standard')
+    expect(qualityHandoff.quality).toBe('standard')
+    const initialCalls = qualityHandoff.calls
+
+    await act(async () => {
+      root.render(<AquariumScene services={services} paused={false} reefQuality="max" qualityReady />)
+    })
+    await vi.waitFor(() => expect(qualityHandoff.calls).toBeGreaterThan(initialCalls))
+
+    expect(mock.dispose).toHaveBeenCalled()
+    expect(qualityHandoff.quality).toBe('max')
+    const maxCanvas = container.querySelector<HTMLCanvasElement>('canvas.aquarium-canvas')!
+    expect(maxCanvas).not.toBe(initialCanvas)
+    expect(maxCanvas.dataset.reefQuality).toBe('max')
   })
 })

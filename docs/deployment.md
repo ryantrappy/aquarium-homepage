@@ -4,9 +4,9 @@
 Category: Operations / Runbook
 Status: Canonical / Active
 Authority: Operational Runbook
-Backlog: AQ-10, AQ-9, AQ-68
+Backlog: AQ-10, AQ-9, AQ-68, AQ-215
 Owner: @root
-Updated: 2026-11-05
+Updated: 2026-12-29
 Upstream: AGENTS.md, AGENT_TASKS.md
 Downstream: Docker Compose configuration, Nitro build output (.output/)
 -->
@@ -148,6 +148,7 @@ See [.env.example](../.env.example) for every variable. Note that relative paths
 | `REEF_CONFIG_PATH`, `REEF_CPU_HWMON_ROOT` | No | Set by the image and Compose; override only outside Docker. |
 | `REEF_DISK_SOURCES` | No | JSON array of trusted Linux disk sources with `id`, `label`, and absolute `directory`. Each directory must be on a selected ext or XFS filesystem and visible to the process. Use a narrow read-only directory bind for each disk when running in a container. |
 | `REEF_NETWORK_SOURCE_ID`, `_LABEL`, `REEF_NETWORK_STATS_ROOT` | No | All three enable the network traffic API; also add a read-only mount of the interface statistics directory. Not wired in Compose yet. |
+| `REEF_DEFAULT_QUALITY` | No | Default 3D graphics quality tier (`standard`, `medium` / `high`, or `max`) injected at SSR/runtime without rebuilding the image. Precedence: `?reefQuality=` query > per-device Settings → Graphics quality > `REEF_DEFAULT_QUALITY` > build-time `VITE_REEF_DEFAULT_QUALITY` > `standard`. |
 
 Tell Compose about `HOST`/`PORT` only if you change the container port; the image defaults are `0.0.0.0:3000`.
 

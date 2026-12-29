@@ -77,6 +77,7 @@ docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.public.y
 | `REEF_PUBLIC_ORIGIN` | `http://localhost:3004` | Exact external origin for write CSRF checks. |
 | `REEF_PUBLIC_BIND` | `127.0.0.1` | Host bind address for `deploy/compose.public.yaml`. |
 | `REEF_PUBLIC_HOST_PORT` | `3005` | Host port for `deploy/compose.public.yaml`. |
+| `REEF_DEFAULT_QUALITY` | `standard` | Default 3D graphics quality tier (`standard`, `medium` / `high`, or `max`) injected at SSR/runtime without rebuilding the container. Overridden by `?reefQuality=` or a device's Settings → Graphics quality choice; falls back to build-time `VITE_REEF_DEFAULT_QUALITY`, then `standard`. |
 
 ## Design
 

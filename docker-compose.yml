@@ -32,6 +32,8 @@ services:
       - REEF_AUTH_LOGOUT_URL=${REEF_AUTH_LOGOUT_URL:-}
       # Optional: set to true to run as a strictly read-only public view (disables all writes and hides private fish)
       - REEF_READ_ONLY=${REEF_READ_ONLY:-false}
+      # Optional: default 3D graphics quality tier for all clients ("standard", "medium" / "high", or "max")
+      - REEF_DEFAULT_QUALITY=${REEF_DEFAULT_QUALITY:-}
     volumes:
       # Persistent storage for aquarium configuration (services, fish assignments)
       - aquarium-data:/var/lib/reef-control

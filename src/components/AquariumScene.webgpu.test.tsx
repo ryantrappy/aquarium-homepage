@@ -52,7 +52,8 @@ it('mounts the native backend and replaces the canvas once after device loss', a
   await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1))
   const first = canvas()
   expect(first.dataset.renderer).toBe('webgpu')
-  expect(start.mock.calls[0].at(-1)).toBe(device)
+  expect(start.mock.calls[0][9]).toBe(device)
+  expect(start.mock.calls[0][10]).toBe('standard')
   const lost = init.mock.calls[0][1]
   await act(async () => lost())
   await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2))
@@ -72,7 +73,8 @@ it('falls back to the existing WebGL aquarium if adapter initialization rejects'
   await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1))
   expect(canvas()).not.toBe(init.mock.calls[0][0])
   expect(canvas().dataset.renderer).toBe('webgl')
-  expect(start.mock.calls[0].at(-1)).toBeUndefined()
+  expect(start.mock.calls[0][9]).toBeUndefined()
+  expect(start.mock.calls[0][10]).toBe('standard')
 })
 
 it.each(['unavailable', 'forced'])('skips WebGPU initialization for %s WebGL', async mode => {

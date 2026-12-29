@@ -2463,7 +2463,7 @@ describe('camera zoom (AQ-62)', () => {
     capture.mockClear()
     setPhotoperiodWeights.mockClear()
     controller.setLightingMode?.('actinic')
-    expect(setPhotoperiodWeights).toHaveBeenCalledWith({ daylight: 0, sunset: 0, actinic: 1 })
+    expect(setPhotoperiodWeights).toHaveBeenCalledWith({ daylight: 0, sunset: 0, actinic: 1 }, undefined, 'reef')
     expect(capture).toHaveBeenCalled()
     expect(renderer.toneMappingExposure).toBeCloseTo(0.96, 4)
 

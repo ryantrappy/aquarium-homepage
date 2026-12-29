@@ -27,6 +27,7 @@ services:
       REEF_AUTH_LOGIN_URL: ${REEF_AUTH_LOGIN_URL:-/login}
       REEF_AUTH_LOGOUT_URL: ${REEF_AUTH_LOGOUT_URL:-}
       REEF_READ_ONLY: ${REEF_READ_ONLY:-false}
+      REEF_DEFAULT_QUALITY: ${REEF_DEFAULT_QUALITY:-}
     ports:
       - "${REEF_BIND:-127.0.0.1}:${REEF_HOST_PORT:-3004}:3000"
     volumes:

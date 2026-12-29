@@ -1,6 +1,7 @@
 import { EQUIPMENT_SETTINGS, type EquipmentKind } from '../lib/equipment-inspection'
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { createServerFn } from '@tanstack/react-start'
 import { DiskReservoirSettings, useDiskReservoir } from '../components/DiskReservoir'
 import { NetworkPumpSettings, useNetworkPump } from '../components/NetworkPump'
 import { AquariumScene, type FollowServiceRequest } from '../components/AquariumScene'
@@ -41,6 +42,20 @@ import {
   writeHabitatPreset,
   type HabitatPreset,
 } from '../lib/habitat-preset'
+import {
+  DEFAULT_REEF_QUALITY_PREFERENCE,
+  normalizeReefQualityPreference,
+  readReefQualityPreference,
+  readReefQualityQueryOverride,
+  resolveEffectiveReefQuality,
+  writeReefQualityPreference,
+  type ReefQuality,
+  type ReefQualityPreference,
+} from '../lib/quality-settings'
+import {
+  readServerRuntimeConfig,
+  type ServerDefaultQualitySource,
+} from '../server/runtime-config'
 import {
   DEFAULT_LIGHTING_MODE,
   DEFAULT_WEATHER_MODE_ENABLED,
@@ -93,9 +108,34 @@ import {
 import { useAuth } from '../lib/useAuth'
 import { useServices } from '../lib/useServices'
 
-export const Route = createFileRoute('/')({ component: ReefHome })
+const getServerRuntimeConfig = createServerFn({ method: 'GET' }).handler(() => {
+  return readServerRuntimeConfig()
+})
 
-export function ReefHome() {
+export const Route = createFileRoute('/')({
+  loader: () => getServerRuntimeConfig(),
+  component: ReefHomeRoute,
+})
+
+function ReefHomeRoute() {
+  const runtimeConfig = Route.useLoaderData()
+  return (
+    <ReefHome
+      serverDefaultQuality={runtimeConfig.defaultReefQuality}
+      serverDefaultQualitySource={runtimeConfig.defaultReefQualitySource}
+    />
+  )
+}
+
+export type ReefHomeProps = {
+  serverDefaultQuality?: ReefQuality
+  serverDefaultQualitySource?: ServerDefaultQualitySource
+}
+
+export function ReefHome({
+  serverDefaultQuality,
+  serverDefaultQualitySource,
+}: ReefHomeProps = {}) {
   const { authStatus, authLoaded } = useAuth()
   const canAccessPrivate = authLoaded && canAccessPrivateAquarium(authStatus)
   const { services, isLoaded, loadError, retryLoad, addService, updateService, deleteService, importServices, resetServices } = useServices(canAccessPrivate)
@@ -115,6 +155,9 @@ export function ReefHome() {
   const [fpsCounterEnabled, setFpsCounterEnabled] = useState(false)
   const [showUnlinkedLabels, setShowUnlinkedLabels] = useState(false)
   const [habitatPreset, setHabitatPreset] = useState<HabitatPreset>(DEFAULT_HABITAT_PRESET)
+  const [qualityPreference, setQualityPreference] = useState<ReefQualityPreference>(DEFAULT_REEF_QUALITY_PREFERENCE)
+  const [qualityQueryOverride, setQualityQueryOverride] = useState<ReefQuality | undefined>(undefined)
+  const [qualityHydrated, setQualityHydrated] = useState(false)
   const [lightingMode, setLightingMode] = useState<LightingMode>(DEFAULT_LIGHTING_MODE)
   const [weatherModeEnabled, setWeatherModeEnabled] = useState<boolean>(DEFAULT_WEATHER_MODE_ENABLED)
   const [pointerReactionsEnabled, setPointerReactionsEnabled] = useState(DEFAULT_POINTER_REACTIONS_ENABLED)
@@ -164,6 +207,9 @@ export function ReefHome() {
     setFpsCounterEnabled(readFpsCounterEnabled())
     setShowUnlinkedLabels(readShowUnlinkedLabels())
     setHabitatPreset(resolveInitialHabitatPreset(window.location.search))
+    setQualityPreference(readReefQualityPreference())
+    setQualityQueryOverride(readReefQualityQueryOverride(window.location.search))
+    setQualityHydrated(true)
     setLightingMode(resolveInitialLightingMode(window.location.search))
     setWeatherModeEnabled(resolveInitialWeatherModeEnabled(window.location.search))
     setPointerReactionsEnabled(readPointerReactionsEnabled())
@@ -484,10 +530,23 @@ export function ReefHome() {
     writeShowUnlinkedLabels(enabled)
   }
 
+  const resolvedQuality = useMemo(() => resolveEffectiveReefQuality({
+    search: qualityQueryOverride ? `?reefQuality=${qualityQueryOverride}` : '',
+    preference: qualityPreference,
+    serverDefaultQuality,
+    serverDefaultSource: serverDefaultQualitySource,
+  }), [qualityQueryOverride, qualityPreference, serverDefaultQuality, serverDefaultQualitySource])
+
   function changeHabitatPreset(preset: HabitatPreset) {
     const normalized = normalizeHabitatPreset(preset)
     setHabitatPreset(normalized)
     writeHabitatPreset(normalized)
+  }
+
+  function changeQualityPreference(preference: ReefQualityPreference) {
+    const normalized = normalizeReefQualityPreference(preference)
+    setQualityPreference(normalized)
+    writeReefQualityPreference(normalized)
   }
 
   function changeLightingMode(mode: LightingMode) {
@@ -675,6 +734,8 @@ export function ReefHome() {
           onFoodChooserAvailable={setFoodChooserAvailable}
           onFeedDropped={handleFeedDropped}
           habitatPreset={habitatPreset}
+          reefQuality={resolvedQuality.quality}
+          qualityReady={qualityHydrated}
           lightingMode={lightingMode}
           weatherModeEnabled={weatherModeEnabled}
           territoryZoningEnabled={territoryZoningEnabled}
@@ -867,6 +928,10 @@ export function ReefHome() {
         onToggleDemoMaxFish={toggleDemoMaxFish}
         habitatPreset={habitatPreset}
         onChangeHabitatPreset={changeHabitatPreset}
+        qualityPreference={qualityPreference}
+        serverDefaultQuality={resolvedQuality.serverDefault}
+        qualityQueryOverride={resolvedQuality.queryOverride}
+        onChangeQualityPreference={changeQualityPreference}
         lightingMode={lightingMode}
         onChangeLightingMode={changeLightingMode}
         weatherModeEnabled={weatherModeEnabled}

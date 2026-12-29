@@ -4,6 +4,11 @@ import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as Reac
 import { hasServiceUrl, type ServiceConfig } from '../lib/services'
 import { getFishById } from '../lib/fish'
 import { DEFAULT_HABITAT_PRESET, type HabitatPreset } from '../lib/habitat-preset'
+import {
+  DEFAULT_REEF_QUALITY,
+  readReefQualityQueryOverride,
+  type ReefQuality,
+} from '../lib/quality-settings'
 import { getRioNegroSpeciesById } from '../lib/rio-negro-species'
 import { isPredatorSpecies, type EatenServiceRecord } from '../lib/predation-settings'
 import { DEFAULT_POINTER_REACTIONS_ENABLED } from '../lib/pointer-reaction-settings'
@@ -70,6 +75,8 @@ type AquariumSceneProps = {
   onFoodChooserAvailable?: (available: boolean) => void
   onFeedDropped?: () => void
   habitatPreset?: HabitatPreset
+  reefQuality?: ReefQuality
+  qualityReady?: boolean
   lightingMode?: LightingMode
   weatherModeEnabled?: boolean
   territoryZoningEnabled?: boolean
@@ -146,6 +153,8 @@ export function AquariumScene({
   onFoodChooserAvailable,
   onFeedDropped,
   habitatPreset = DEFAULT_HABITAT_PRESET,
+  reefQuality,
+  qualityReady = true,
   lightingMode = DEFAULT_LIGHTING_MODE,
   weatherModeEnabled = DEFAULT_WEATHER_MODE_ENABLED,
   territoryZoningEnabled = DEFAULT_TERRITORY_ZONING_ENABLED,
@@ -257,7 +266,14 @@ export function AquariumScene({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
   useEffect(() => {
+    if (!qualityReady) return
     let cancelled = false
+    setStatus('loading')
+    setFocusedServiceId(undefined)
+    setFollowingServiceId(undefined)
+    setLiveActivity(undefined)
+    setZoomed(false)
+    setRenderer(undefined)
     // A canvas can only have one context type. Remount once if WebGPU
     // initialization fails or the device is lost, preserving the live props.
     function fallback() {
@@ -274,6 +290,7 @@ export function AquariumScene({
       if (cancelled || !canvasRef.current || !overlayRef.current) return
       const canvas = canvasRef.current
       const params = new URLSearchParams(window.location.search)
+      const effectiveQuality: ReefQuality = reefQuality ?? readReefQualityQueryOverride(window.location.search) ?? DEFAULT_REEF_QUALITY
       const study = import.meta.env.DEV && (params.has('lookdev') || params.has('reef'))
       const preferGPU = !study && !useFallback && params.get('renderer') !== 'webgl' && navigator.gpu
       let gpu: ReefWebGPU | undefined
@@ -281,7 +298,7 @@ export function AquariumScene({
         try {
           const { createReefWebGPU } = await import('../rendering/scene/webgpu')
           if (cancelled) return
-          gpu = await createReefWebGPU(canvas, fallback)
+          gpu = await createReefWebGPU(canvas, fallback, effectiveQuality)
           if (cancelled) { gpu.dispose(); return }
         } catch (error) {
           console.warn('WebGPU unavailable, using WebGL', error)
@@ -290,6 +307,7 @@ export function AquariumScene({
         }
       }
       canvas.dataset.renderer = gpu ? 'webgpu' : 'webgl'
+      canvas.dataset.reefQuality = effectiveQuality
       // Debug FPS counter (AQ-83 AC #2): the renderer pushes smoothed samples
       // at ~3 Hz; the badge text is written imperatively by ref, so sampling
       // never triggers a React re-render.
@@ -306,7 +324,7 @@ export function AquariumScene({
             setRenderer(gpu ? 'webgpu' : 'webgl')
             setStatus(value)
           }
-        }, () => current.current.focusFallbackRef?.current ?? null, undefined, onFrameRate, current.current.configurationReady, gpu)
+        }, () => current.current.focusFallbackRef?.current ?? null, undefined, onFrameRate, current.current.configurationReady, gpu, effectiveQuality)
         controller.current.setPredation?.(predationEnabled, records => onEatenChangeRef.current?.(records))
         controller.current.setHabitatPreset?.(current.current.habitatPreset)
         controller.current.setLightingMode?.(current.current.lightingMode)
@@ -332,7 +350,7 @@ export function AquariumScene({
       }
     }).catch(error => { console.error('Aquarium renderer unavailable', error); if (!cancelled) setStatus('failed') })
     return () => { cancelled = true; controller.current?.dispose(); controller.current = undefined; acknowledgments.current.forEach(clearTimeout); acknowledgments.current.clear() }
-  }, [useFallback])
+  }, [useFallback, qualityReady, reefQuality])
   useEffect(() => {
     if (renderer === 'webgpu' && status === 'ready') controller.current?.setNetworkPump?.(networkPump && networkPumpDisplay(networkPump, paused))
   }, [renderer, status, networkPump, paused])
@@ -814,7 +832,7 @@ export function AquariumScene({
   }
   return (
     <section ref={sceneRef} className={`aquarium-scene aquarium-three ${status === 'ready' ? 'is-rendered' : 'is-fallback'}${paused ? ' is-paused' : ''}${mounted && showUnlinkedLabels ? ' show-unlinked-labels' : ''}${zenMode ? ' is-zen-mode' : ''}`} aria-label="Aquarium with clickable service fish" onClick={onSceneClick} onPointerDown={onScenePointerDown} onPointerMove={onScenePointerMove} onPointerUp={onScenePointerUp} onPointerCancel={onScenePointerCancel} onPointerLeave={onScenePointerLeave}>
-      <canvas key={useFallback ? 'fallback' : 'primary'} ref={canvasRef} className="aquarium-canvas" aria-hidden="true" />
+      <canvas key={`${useFallback ? 'fallback' : 'primary'}-${reefQuality ?? 'auto'}`} ref={canvasRef} className="aquarium-canvas" aria-hidden="true" />
       {glassRipples.length > 0 && (
         <div className="glass-tap-layer" aria-hidden="true">
           {glassRipples.map(ripple => (
