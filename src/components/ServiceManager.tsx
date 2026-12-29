@@ -30,6 +30,10 @@ import {
   type LightingMode,
 } from '../lib/lighting-settings'
 import {
+  DEFAULT_TERRITORY_ZONING_ENABLED,
+  resolveCategoryTerritoryAssignments,
+} from '../lib/territory-zoning'
+import {
   DEFAULT_CPU_TEMPERATURE_SENSOR_ID,
   DEFAULT_THERMOMETER_PLACEMENT,
   THERMOMETER_PLACEMENT_OPTIONS,
@@ -59,6 +63,8 @@ type ServiceManagerProps = {
   onToggleShowUnlinkedLabels?: (enabled: boolean) => void
   pointerReactionsEnabled?: boolean
   onTogglePointerReactions?: (enabled: boolean) => void
+  territoryZoningEnabled?: boolean
+  onToggleTerritoryZoning?: (enabled: boolean) => void
   predationEnabled?: boolean
   onTogglePredation?: (enabled: boolean) => void
   eatenServices?: readonly EatenServiceRecord[]
@@ -132,6 +138,8 @@ export function ServiceManager({
   onToggleShowUnlinkedLabels,
   pointerReactionsEnabled = true,
   onTogglePointerReactions,
+  territoryZoningEnabled = DEFAULT_TERRITORY_ZONING_ENABLED,
+  onToggleTerritoryZoning,
   predationEnabled = false,
   onTogglePredation,
   eatenServices = [],
@@ -167,6 +175,8 @@ export function ServiceManager({
   const predationNoticeId = useId()
   const weatherToggleId = useId()
   const weatherSummaryId = useId()
+  const territoryToggleId = useId()
+  const territorySummaryId = useId()
   const audioToggleId = useId()
   const audioVolumeId = useId()
   const audioSummaryId = useId()
@@ -728,6 +738,32 @@ export function ServiceManager({
             <span>Pointer &amp; glass reactions</span>
           </label>
           <p id="pointer-reactions-hint">Inquisitive mid-water fish gently notice a calm resting pointer, and double-tapping open mid or lower glass sends nearby shy reef fish darting toward cover. Suspended during Pause, reduced motion, and open dialogs; saved on this device.</p>
+          <label className="interaction-setting territory-zoning-toggle" htmlFor={territoryToggleId}>
+            <input
+              id={territoryToggleId}
+              type="checkbox"
+              {...({ switch: '' } as Record<string, string>)}
+              checked={territoryZoningEnabled}
+              aria-describedby={territorySummaryId}
+              onChange={(event) => onToggleTerritoryZoning?.(event.target.checked)}
+            />
+            <span>Category reef territories</span>
+          </label>
+          <p id={territorySummaryId}>
+            Services sharing a category gently prefer cruising near the same reef region (left island, central arch, or right island). Habitat-bound residents stay in their homes; off by default and saved on this device.
+          </p>
+          {territoryZoningEnabled && (() => {
+            const assignments = resolveCategoryTerritoryAssignments(services)
+            return assignments.length > 0 ? (
+              <p className="territory-zoning-legend" role="status">
+                {assignments.map(entry => `${entry.category} → ${entry.regionLabel}`).join(' · ')}
+              </p>
+            ) : (
+              <p className="territory-zoning-legend">
+                Add categories to your services above to group them by reef region.
+              </p>
+            )
+          })()}
         </section>
         <section className="predation-settings" aria-labelledby="predation-settings-title">
           <h3 id="predation-settings-title">Predation</h3>

@@ -351,8 +351,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .lighting-weather-toggle, .display-setting, .audio-setting-toggle, .label-setting, .interaction-setting, .debug-setting { display: flex; align-items: center; gap: 9px; min-height: 44px; color: #e8f4ec; font-size: 12px; cursor: pointer; }
 .lighting-weather-toggle { margin-top: 8px; }
 .lighting-weather-toggle input[type="checkbox"], .display-setting input[type="checkbox"], .audio-setting-toggle input[type="checkbox"], .label-setting input[type="checkbox"], .interaction-setting input[type="checkbox"], .debug-setting input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--seafoam); cursor: pointer; }
-.lighting-weather-toggle input[type="checkbox"][switch] { width: auto; height: auto; min-width: 18px; min-height: 18px; }
-.lighting-weather-toggle input[type="checkbox"]:focus-visible { outline: 3px solid var(--seafoam); outline-offset: 3px; }
+.lighting-weather-toggle input[type="checkbox"][switch], .territory-zoning-toggle input[type="checkbox"][switch] { width: auto; height: auto; min-width: 18px; min-height: 18px; }
+.lighting-weather-toggle input[type="checkbox"]:focus-visible, .territory-zoning-toggle input[type="checkbox"]:focus-visible { outline: 3px solid var(--seafoam); outline-offset: 3px; }
+.territory-zoning-toggle { margin-top: 8px; }
+.territory-zoning-legend { color: #d5ece1 !important; font-weight: 500; }
 .lighting-settings p, .display-settings p, .audio-settings p, .label-settings p, .interaction-settings p, .debug-settings p { margin: 6px 0 0; color: #a7c7c0; font-size: 11px; line-height: 1.45; }
 
 /* Restrained concentric refractive glass-tap ripple cue (AQ-175 AC #2/#3).

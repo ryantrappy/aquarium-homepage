@@ -28,6 +28,11 @@ import {
 } from './weather-clouds'
 import { setSurfaceInputs } from './surface-inputs'
 import { captureCanvasBlob } from '../../lib/aquarium-snapshot'
+import {
+  DEFAULT_TERRITORY_ZONING_ENABLED,
+  resolveCategoryTerritoryMap,
+  resolveServiceTerritorySector,
+} from '../../lib/territory-zoning'
 import { CLEANING_STATION_CLEANER_SPECIES_ID, getSpeciesBehaviorProfile, isCleaningStationClientSpecies } from '../../lib/fish-behavior'
 import { findWaterRoute, isWaterSegmentSafe } from '../../simulation/habitat-navigation'
 import { findMeshRoute } from '../../simulation/mesh-navigation'
@@ -217,6 +222,7 @@ export interface AquariumController {
   setLightingMode?(mode: LightingMode): void
   setWeatherModeEnabled?(enabled: boolean): void
   getWeatherCloudSnapshot?(): WeatherCloudModulation
+  setTerritoryZoningEnabled?(enabled: boolean): void
 }
 
 export type SceneStatus = 'loading' | 'ready' | 'failed'
@@ -497,6 +503,7 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // Strictly WebGPU-only so the WebGL compatibility fallback remains visually and functionally untouched.
   let lightingMode: LightingMode = DEFAULT_LIGHTING_MODE
   let weatherModeEnabled: boolean = DEFAULT_WEATHER_MODE_ENABLED
+  let territoryZoningEnabled: boolean = DEFAULT_TERRITORY_ZONING_ENABLED
   const weatherClouds = createWeatherCloudController()
   let equipmentPhotoperiod: PhotoperiodWeights | undefined
   let photoperiodCurrent: PhotoperiodWeights = resolvePhotoperiodWeights(DEFAULT_LIGHTING_MODE)
@@ -2385,6 +2392,23 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       console.warn('Fish GLB swap failed; keeping thumbnail fallback', item.service.fishId, error)
     }
   }
+  function syncTerritoryZones() {
+    const zoneMap = territoryZoningEnabled ? resolveCategoryTerritoryMap(services) : undefined
+    const leadSectors = new Map<string, -1 | 0 | 1>()
+    for (const item of fish) {
+      const sector = zoneMap
+        ? resolveServiceTerritorySector(item.service, zoneMap, territoryZoningEnabled)
+        : undefined
+      item.motion.preferredTerritorySector = sector
+      if (sector !== undefined) leadSectors.set(item.service.id, sector)
+    }
+    for (const mate of schoolmates) {
+      const sep = mate.service.id.indexOf('::schoolmate-')
+      const leadId = sep >= 0 ? mate.service.id.slice(0, sep) : mate.service.id
+      mate.motion.preferredTerritorySector = territoryZoningEnabled ? leadSectors.get(leadId) : undefined
+    }
+  }
+
   function removeFish() { fish.forEach(disposeInhabitant); fish = []; schoolmates.forEach(disposeInhabitant); schoolmates = [] }
   function rebuildHitMeshes() {
     hitMeshes.length = 0
@@ -2609,6 +2633,19 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         // Let the plate and branching colonies read below broad-bodied fish.
         preferredPosition = { ...preferredPosition, y: Math.max(0.24, preferredPosition.y) }
       }
+      const spawnTerritoryZoneMap = territoryZoningEnabled ? resolveCategoryTerritoryMap(nextServices) : undefined
+      const spawnTerritorySector = spawnTerritoryZoneMap
+        ? resolveServiceTerritorySector(service, spawnTerritoryZoneMap, territoryZoningEnabled)
+        : undefined
+      if (preferredPosition && spawnTerritorySector !== undefined) {
+        const halfW = (habitat.bounds.max.x - habitat.bounds.min.x) * 0.5
+        const centerX = (habitat.bounds.min.x + habitat.bounds.max.x) * 0.5
+        const zoneTargetX = centerX + spawnTerritorySector * halfW * 0.62
+        preferredPosition = {
+          ...preferredPosition,
+          x: zoneTargetX + (preferredPosition.x - centerX) * 0.24,
+        }
+      }
       const spawnWaterBounds = isInvertebrateSpecies(service.fishId)
         ? {
             min: habitat.bounds.min,
@@ -2651,6 +2688,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       spawnUnavailable = true; rebuildHitMeshes(); syncLoop(); return false
     }
     reconcileSchoolmates(nextServices, occupied, meshSpawnCheck, spawns)
+    syncTerritoryZones()
     cleaningStation.reconcileServices(new Set(nextServices.map(service => service.id)))
     refreshCleaningStationAnchors()
     const missingFocused = focusedServiceId !== undefined && !fish.some(item => item.service.id === focusedServiceId)
@@ -4836,6 +4874,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     },
     getWeatherCloudSnapshot() {
       return weatherClouds.getSnapshot()
+    },
+    setTerritoryZoningEnabled(enabled) {
+      const next = Boolean(enabled)
+      if (next === territoryZoningEnabled) return
+      territoryZoningEnabled = next
+      syncTerritoryZones()
     },
     getCleaningStationSnapshot() {
       return cleaningStation.getSnapshot()
