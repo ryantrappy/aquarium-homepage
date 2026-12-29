@@ -90,6 +90,7 @@ export const SPECIES_SOCIAL_GROUPING_MODE: Readonly<
   'snowflake-moray-eel': 'pair-or-solitary',
   'flagtail-grouper': 'pair-or-solitary',
   'spotted-garden-eel': 'pair-or-solitary',
+  'longnose-hawkfish': 'pair-or-solitary',
   'banded-trochus-snail': 'pair-or-solitary',
   'scarlet-reef-hermit-crab': 'pair-or-solitary',
   'emerald-mithrax-crab': 'pair-or-solitary',

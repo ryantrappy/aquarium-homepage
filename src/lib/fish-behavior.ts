@@ -26,6 +26,7 @@ export const SPECIES_BEHAVIOR_IDS = [
   'snowflake-moray-eel',
   'flagtail-grouper',
   'spotted-garden-eel',
+  'longnose-hawkfish',
   'banded-trochus-snail',
   'scarlet-reef-hermit-crab',
   'emerald-mithrax-crab',
@@ -646,6 +647,23 @@ const profiles = {
     ]),
     individuality: { phaseOffsetRadians: [0, Math.PI * 2], homeOffsetTankWidths: [0.02, 0.07] },
     evidence: { kind: 'documented-behavior', summary: 'Symbiotic alpheid snapping shrimp maintaining rock-base sand burrows and keeping antennal contact with sentinel prawn-gobies; numeric ranges are scene tuning.', sourceRefs: ['https://www.sealifebase.se/summary/Alpheus-randalli'] },
+  },
+  'longnose-hawkfish': {
+    speciesId: 'longnose-hawkfish', habitatMode: 'sheltered-reef', preferredZone: 'reef-edge', depthRange: [0.22, 0.72],
+    anchors: ['rockPerch', 'foragingPatch', 'rockCrevice'],
+    locomotion: { gait: 'substrate-stop-start', speedTankWidthsPerSecond: [0.045, 0.11], turnDegreesPerSecond: [70, 118] },
+    states: {
+      idle: { cue: 'Sit perched high on branching coral crests with head angled upward scanning passing swimmers.', durationSeconds: [4.2, 8.8], anchor: 'rockPerch', speedMultiplier: 0.04 },
+      swim: { cue: 'Execute crisp parabolic hops between elevated coral crests and reef outcrops.', durationSeconds: [1.4, 3.4], speedMultiplier: 1.15 },
+      forage: { cue: 'Dart briskly off a coral perch to snap small crustaceans with its elongated forceps snout.', durationSeconds: [1.8, 3.6], anchor: 'foragingPatch', speedMultiplier: 0.85 },
+      burst: { cue: 'Flush quickly off an exposed coral perch to an adjacent elevated branch when startled.', durationSeconds: [0.7, 1.4], speedMultiplier: 1.9 },
+    },
+    transitions: transitionsFor([
+      { from: 'swim', to: 'forage', trigger: 'foraging-opportunity', selectionWeight: 0.42 },
+      { from: 'forage', to: 'swim', trigger: 'foraging-window-complete', selectionWeight: 0.88 },
+    ]),
+    individuality: { phaseOffsetRadians: [0, Math.PI * 2], homeOffsetTankWidths: [0.04, 0.14] },
+    evidence: { kind: 'documented-behavior', summary: 'Ambush perching cirrhitid resting on elevated gorgonians and branching stony corals, hopping crisply between vantage perches; numeric ranges are scene tuning.', sourceRefs: ['https://www.fishbase.se/summary/Oxycirrhites-typus'] },
   },
 } as const satisfies Record<SpeciesBehaviorId, SpeciesBehaviorProfile>
 

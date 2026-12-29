@@ -35,7 +35,7 @@ const studioFish = [
   'ocellaris-clownfish', 'desjardins-sailfin-tang',
   'mandarin-dragonet', 'lyretail-anthias', 'flame-angelfish', 'copperband-butterflyfish',
   'blue-green-chromis', 'firefish', 'mccoskers-flasher-wrasse',
-  'yellow-watchman-goby', 'tailspot-blenny', 'six-line-wrasse',
+  'yellow-watchman-goby', 'tailspot-blenny', 'six-line-wrasse', 'longnose-hawkfish',
 ]
 const clipFish: readonly string[] = []
 

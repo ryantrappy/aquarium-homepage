@@ -165,6 +165,13 @@ export const REEF_FISH: ReefFish[] = [
     thumbnail: '/fish/spotted-garden-eel.webp',
   },
   {
+    id: 'longnose-hawkfish',
+    commonName: 'Longnose hawkfish',
+    scientificName: 'Oxycirrhites typus',
+    habitat: 'Elevated branching corals and gorgonian crests where it perches alertly between quick darting hops.',
+    thumbnail: '/fish/longnose-hawkfish.webp',
+  },
+  {
     id: 'banded-trochus-snail',
     commonName: 'Banded trochus snail',
     scientificName: 'Trochus histrio',

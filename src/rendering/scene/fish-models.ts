@@ -21,6 +21,7 @@ export const modelUrls: Readonly<Record<string, string>> = {
   'copperband-butterflyfish': new URL('../assets/fish/copperband-butterflyfish.glb', import.meta.url).href,
   'flagtail-grouper': new URL('../assets/fish/flagtail-grouper.glb', import.meta.url).href,
   'spotted-garden-eel': new URL('../assets/fish/spotted-garden-eel.glb', import.meta.url).href,
+  'longnose-hawkfish': new URL('../assets/fish/longnose-hawkfish.glb', import.meta.url).href,
   [SNOWFLAKE_MORAY_EEL_ID]: new URL('../assets/fish/snowflake-moray-eel.glb', import.meta.url).href,
   'banded-trochus-snail': new URL('../assets/invertebrates/invertebrate-banded-trochus-snail.glb', import.meta.url).href,
   'scarlet-reef-hermit-crab': new URL('../assets/invertebrates/invertebrate-scarlet-reef-hermit-crab.glb', import.meta.url).href,

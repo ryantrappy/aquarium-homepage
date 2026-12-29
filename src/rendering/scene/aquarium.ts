@@ -80,6 +80,16 @@ import {
   createPistolShrimpSymbiosisController,
   type PistolSymbiosisSnapshot,
 } from './pistol-shrimp-symbiosis'
+import {
+  LONGNOSE_HAWKFISH_SPECIES_ID,
+  createHawkfishPerchController,
+  type HawkfishPerchSnapshot,
+} from './hawkfish-perch'
+import {
+  FEATHER_DUSTER_COLONY_URL,
+  createFeatherDusterColonyController,
+  type FeatherDusterColonySnapshot,
+} from './feather-duster-colony'
 import { getGrouperStrikeClip } from './grouper-strike-clip'
 import { getFishById, isInvertebrateSpecies, SNOWFLAKE_MORAY_EEL_ID, SPOTTED_GARDEN_EEL_ID } from '../../lib/fish'
 import {
@@ -292,6 +302,16 @@ declare global {
     __AQUARIUM_PISTOL_SHRIMP__?: {
       getSnapshot(): PistolSymbiosisSnapshot
       focusBurrow(): boolean
+    }
+    __AQUARIUM_HAWKFISH__?: {
+      getSnapshot(): HawkfishPerchSnapshot
+      triggerHop(hawkId?: string): boolean
+      focusHawkfish(): boolean
+    }
+    __AQUARIUM_FEATHER_DUSTERS__?: {
+      getSnapshot(): FeatherDusterColonySnapshot
+      triggerFlinch(clusterId?: string): boolean
+      focusCluster(index?: number): boolean
     }
     __AQUARIUM_PERF__?: {
       backend: 'webgpu' | 'webgl'
@@ -888,6 +908,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const pistolSymbiosis = createPistolShrimpSymbiosisController()
   const pistolSandPuffs = createPistolSandPuffVisual()
   const pistolMounds = new Map<string, THREE.Group>()
+  const hawkfishPerch = createHawkfishPerchController()
+  const featherDusters = gpu ? createFeatherDusterColonyController() : undefined
+  let featherDusterTemplate: THREE.Object3D | undefined
   const feedingVisuals = createFeedingVisuals()
   const feedDropPlane = new THREE.Plane()
   const feedDropHit = new THREE.Vector3()
@@ -898,6 +921,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let pointerReactionsEnabled = true
   scene.add(feedingVisuals.group)
   scene.add(pistolSandPuffs.mesh)
+  if (featherDusters) scene.add(featherDusters.group)
   const cleaningCallbacks: CleaningStationCallbacks = {
     canSwim(actorId, end) {
       const actor = [...fish, ...schoolmates].find(item => item.service.id === actorId)
@@ -1189,7 +1213,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const loadedAssets = new Set<GLTF>()
   const glassEnclosure = createGlassEnclosure({
     surfaceY: optics.surfaceY,
-    excludeFromReflections: () => [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, feedingVisuals.group, pistolSandPuffs.mesh, ...pistolMounds.values(), ...(reservoir ? [reservoir.group] : []), ...(pump ? [pump.plumeGroup] : []), ...fish.map(item => item.root), ...schoolmates.map(item => item.root), ...[...fish, ...schoolmates].flatMap(item => item.burrowCollar ? [item.burrowCollar] : [])],
+    excludeFromReflections: () => [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, feedingVisuals.group, pistolSandPuffs.mesh, ...pistolMounds.values(), ...(featherDusters ? [featherDusters.group] : []), ...(reservoir ? [reservoir.group] : []), ...(pump ? [pump.plumeGroup] : []), ...fish.map(item => item.root), ...schoolmates.map(item => item.root), ...[...fish, ...schoolmates].flatMap(item => item.burrowCollar ? [item.burrowCollar] : [])],
   })
   let pump: ReturnType<typeof createWallPump> | undefined
   let reservoir: ReturnType<typeof createWallReservoir> | undefined
@@ -1212,6 +1236,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     feedingVisuals.group,
     pistolSandPuffs.mesh,
     ...pistolMounds.values(),
+    ...(featherDusters ? [featherDusters.group] : []),
   ]
   const waterRadianceProbe = gl && new WaterRadianceProbeManager(gl, scene, probeExclusions)
   function captureWaterRadianceForHabitatLayout() {
@@ -1927,6 +1952,19 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       }
       applyEnvironmentMapIntensity(assembled.reefGroup, envIntensity.reef, environmentMap?.texture)
       freezeStaticMatrixSubtree(assembled.reefGroup)
+      if (gpu && featherDusters && featherDusterTemplate) {
+        featherDusters.mountTemplate(featherDusterTemplate, isNarrow)
+        featherDusters.group.traverse(object => {
+          if (!(object instanceof THREE.Mesh)) return
+          for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {
+            if (mat instanceof THREE.MeshStandardMaterial) {
+              applyCaustics(mat, caustics)
+            }
+          }
+        })
+        applyEnvironmentMapIntensity(featherDusters.group, envIntensity.reef, environmentMap?.texture)
+        gpu.prepare(featherDusters.group)
+      }
       if (assembled.rubbleGroup) {
         gpu?.prepare(assembled.rubbleGroup)
         scene.add(assembled.rubbleGroup)
@@ -2511,8 +2549,44 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     }
     pistolSandPuffs.sync(pistolSymbiosis.getSandPuffParticles())
   }
+  function syncHawkfishPerches() {
+    const hawkIds = fish
+      .filter(item => item.service.fishId === LONGNOSE_HAWKFISH_SPECIES_ID && !predation.isEaten(item.service.id))
+      .map(item => item.service.id)
+    const isNarrow = isNarrowPortraitStage(width, height)
+    hawkfishPerch.syncHawks(hawkIds, isNarrow, habitat.bounds)
+    if (hawkIds.length > 0) {
+      const swimmers = [...fish, ...schoolmates].filter(item => !predation.isEaten(item.service.id))
+      const initOverrides = hawkfishPerch.step(
+        0,
+        swimmers.map(item => ({
+          id: item.service.id,
+          speciesId: item.service.fishId,
+          position: item.motion.position,
+          yaw: item.motion.yaw,
+          speed: item.motion.speed,
+          stopped: false,
+          startled: item.motion.startleSeconds > 0,
+        })),
+        { paused: true, reducedMotion: Boolean(reducedMotionQuery?.matches) },
+      )
+      for (const [actorId, override] of initOverrides) {
+        const target = swimmers.find(item => item.service.id === actorId)
+        if (!target) continue
+        target.motion.position = { ...override.position }
+        target.motion.yaw = override.yaw
+        target.motion.pitch = override.pitch
+        target.motion.bank = override.bank
+        target.motion.speed = override.speed
+        target.motion.behavior = { ...target.motion.behavior, state: override.behaviorState }
+        applyInhabitantRootTransform(target)
+        target.root.updateMatrix()
+        target.root.updateMatrixWorld()
+      }
+    }
+  }
 
-  function removeFish() { fish.forEach(disposeInhabitant); fish = []; schoolmates.forEach(disposeInhabitant); schoolmates = []; disposePistolMounds(); pistolSymbiosis.dispose(); pistolSandPuffs.sync(pistolSymbiosis.getSandPuffParticles()) }
+  function removeFish() { fish.forEach(disposeInhabitant); fish = []; schoolmates.forEach(disposeInhabitant); schoolmates = []; disposePistolMounds(); pistolSymbiosis.dispose(); pistolSandPuffs.sync(pistolSymbiosis.getSandPuffParticles()); hawkfishPerch.dispose() }
   function rebuildHitMeshes() {
     hitMeshes.length = 0
     reefMeshes.length = 0
@@ -2793,6 +2867,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     reconcileSchoolmates(nextServices, occupied, meshSpawnCheck, spawns)
     syncTerritoryZones()
     syncPistolBurrows()
+    syncHawkfishPerches()
     cleaningStation.reconcileServices(new Set(nextServices.map(service => service.id)))
     refreshCleaningStationAnchors()
     const missingFocused = focusedServiceId !== undefined && !fish.some(item => item.service.id === focusedServiceId)
@@ -3194,7 +3269,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const controlledByFeeding = feedingActive && !controlledByPredation && !focusStopped && item.motion.startleSeconds <= 0 && feeding.isFishFeeding(item.service.id)
         const controlledByCleaning = cleaningEligible && !controlledByPredation && !controlledByFeeding && !focusStopped && item.motion.startleSeconds <= 0 && cleaningStation.isParticipating(item.service.id)
         const controlledByPistol = !paused && !document.hidden && !focusStopped && !controlledByPredation && !controlledByFeeding && !controlledByCleaning && (item.service.fishId === PISTOL_SHRIMP_SPECIES_ID || pistolSymbiosis.isControlled(item.service.id))
-        stoppedScratch[index] = paused || document.hidden || (!lookDevConfig && reducedMotion) || focusStopped || controlledByPredation || controlledByFeeding || controlledByCleaning || controlledByPistol || Boolean(item.gardenEel)
+        const controlledByHawkfish = !paused && !document.hidden && !focusStopped && !controlledByPredation && !controlledByFeeding && !controlledByCleaning && (item.service.fishId === LONGNOSE_HAWKFISH_SPECIES_ID || hawkfishPerch.isControlled(item.service.id))
+        stoppedScratch[index] = paused || document.hidden || (!lookDevConfig && reducedMotion) || focusStopped || controlledByPredation || controlledByFeeding || controlledByCleaning || controlledByPistol || controlledByHawkfish || Boolean(item.gardenEel)
         motionsScratch[index] = item.motion
         if (item.gardenEel) gardenEelStatesScratch.push(item.gardenEel)
       }
@@ -3428,15 +3504,64 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           motion.behavior = { ...motion.behavior, state: override.behaviorState }
         }
       }
+      const hawkfishOverrides = hawkfishPerch.getSnapshot().hawks.length > 0
+        ? hawkfishPerch.step(
+            SIMULATION_STEP_SECONDS,
+            swimmers.map((item, index) => {
+              const controlledByPredation = predation.isHunting(item.service.id) || predation.isPreyBeingCaptured(item.service.id)
+              const controlledByFeed = Boolean(feedingStep?.overrides.has(item.service.id))
+              const controlledByClean = Boolean(cleaningStep?.overrides.has(item.service.id))
+              return {
+                id: item.service.id,
+                speciesId: item.service.fishId,
+                position: item.motion.position,
+                yaw: item.motion.yaw,
+                speed: item.motion.speed,
+                stopped: Boolean(focusStoppedFlags[index]) || controlledByPredation || controlledByFeed || controlledByClean,
+                startled: item.motion.startleSeconds > 0,
+              }
+            }),
+            {
+              paused: paused || document.hidden,
+              reducedMotion: !lookDevConfig && reducedMotion,
+            },
+          )
+        : undefined
+      if (hawkfishOverrides) {
+        for (const [actorId, override] of hawkfishOverrides) {
+          const target = swimmers.find(item => item.service.id === actorId)
+          if (!target) continue
+          const motion = target.motion
+          const yawDelta = override.yaw - motion.yaw
+          const turn = Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta))
+          motion.turnKinematics = stepFishTurnKinematics(motion.turnKinematics, turn, SIMULATION_STEP_SECONDS, override.speed)
+          motion.yawVelocityRadPerSec = turn / SIMULATION_STEP_SECONDS
+          motion.pitchVelocityRadPerSec = (override.pitch - motion.pitch) / SIMULATION_STEP_SECONDS
+          if (motion.route.length) {
+            motion.route = []
+            motion.waypoint = 0
+            motion.navigationAnchor = undefined
+            motion.targetWait = 0.08
+          }
+          motion.position = { ...override.position }
+          motion.yaw = override.yaw
+          motion.pitch = override.pitch
+          motion.bank = override.bank
+          motion.speed = Math.max(0, override.speed)
+          motion.behavior = { ...motion.behavior, state: override.behaviorState }
+        }
+      }
       swimmers.forEach((item, index) => {
         const controlled = predationStep?.overrides.get(item.service.id)
         const feedOverride = controlled ? undefined : feedingStep?.overrides.get(item.service.id)
         const cleanOverride = (controlled || feedOverride) ? undefined : cleaningStep?.overrides.get(item.service.id)
         const pistolOverride = (controlled || feedOverride || cleanOverride) ? undefined : pistolOverrides?.get(item.service.id)
+        const hawkfishOverride = (controlled || feedOverride || cleanOverride || pistolOverride) ? undefined : hawkfishOverrides?.get(item.service.id)
         const isStriking = predation.isPredatorStriking(item.service.id) || item.clipPlayer?.isPlayingOneShot() === true
         const gardenEelStopped = Boolean(item.gardenEel) && (paused || document.hidden || (!lookDevConfig && reducedMotion))
         const pistolStopped = Boolean(pistolOverride) && (paused || document.hidden || (!lookDevConfig && reducedMotion))
-        const stopped = item.gardenEel ? gardenEelStopped : pistolOverride ? pistolStopped : (stoppedFlags[index] && !controlled && !feedOverride && !cleanOverride)
+        const hawkStopped = Boolean(hawkfishOverride) && (paused || document.hidden || (!lookDevConfig && reducedMotion))
+        const stopped = item.gardenEel ? gardenEelStopped : pistolOverride ? pistolStopped : hawkfishOverride ? hawkStopped : (stoppedFlags[index] && !controlled && !feedOverride && !cleanOverride)
         let animationState = animationDeltas.get(item.motion)
         if (!animationState) {
           animationState = createLodAnimationDeltaState(item.lod)
@@ -3445,7 +3570,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         // On the last stalk step the clip has just started at time zero.
         // From the next step both actors run on the same 60 Hz physics clock.
         const starting = isStriking && predationStep?.phase === 'stalk'
-        const animationDt = consumeLodAnimationDelta(animationState, SIMULATION_STEP_SECONDS, (controlled || feedOverride || cleanOverride || pistolOverride || item.gardenEel) ? 0 : item.lod, stopped || starting)
+        const animationDt = consumeLodAnimationDelta(animationState, SIMULATION_STEP_SECONDS, (controlled || feedOverride || cleanOverride || pistolOverride || hawkfishOverride || item.gardenEel) ? 0 : item.lod, stopped || starting)
         if (animationDt > 0) {
           try {
             // The regular behaviour timer can still be in its idle window
@@ -3459,7 +3584,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
                   ? cleanOverride.effortMultiplier
                   : pistolOverride
                     ? pistolOverride.effortMultiplier
-                    : item.motion.animationPlaybackRate
+                    : hawkfishOverride
+                      ? hawkfishOverride.effortMultiplier
+                      : item.motion.animationPlaybackRate
             const playbackRate = item.gardenEel
               ? (0.68 + 0.36 * item.gardenEel.flowLean)
               : isStriking ? 1 : computeFishClipPlaybackRate(length, item.motion.speed, effort)
@@ -3653,6 +3780,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         swimmers: shadowCastersScratch,
       })
       gpu.setClamReaction?.(clamState.retract, clamState.breathTime)
+      featherDusters?.step(steps * SIMULATION_STEP_SECONDS, {
+        paused: environmentStopped,
+        reducedMotion: environmentReducedMotion,
+        elapsedSeconds: sceneTime,
+        flowIntensity: reefFlow?.getSnapshot().flowIntensity ?? 0.5,
+        swimmers: shadowCastersScratch,
+      })
       let anemoneCandidateCount = 0
       if (anemoneCrownZones.length > 0) {
         for (let groupIdx = 0; groupIdx < 2; groupIdx++) {
@@ -4455,6 +4589,11 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           }),
           loadWithFallback(urls.liverock, REEF_FRESH_LIVEROCK_URL).then(model => { reefFreshLiverockBase = model }),
           loadWithFallback(urls.rubble, REEF_FRESH_RUBBLE_URL).then(model => { reefFreshRubbleBase = model }),
+          ...(gpu ? [
+            loadSceneAsset(FEATHER_DUSTER_COLONY_URL)
+              .then(model => { featherDusterTemplate = model.scene })
+              .catch(() => { /* Optional WebGPU feather duster colony enhancement */ }),
+          ] : []),
           ...coralLoads,
         ])
         readyReefLayouts.add('reef-fresh')
@@ -4652,6 +4791,36 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         })
       : undefined
   if (pistolShrimpDebugHandle && typeof window !== 'undefined') window.__AQUARIUM_PISTOL_SHRIMP__ = pistolShrimpDebugHandle
+  const hawkfishDebugHandle: NonNullable<Window['__AQUARIUM_HAWKFISH__']> | undefined =
+    typeof window !== 'undefined'
+      ? Object.freeze({
+          getSnapshot: () => hawkfishPerch.getSnapshot(),
+          triggerHop: (hawkId?: string) => hawkfishPerch.triggerHop(hawkId),
+          focusHawkfish: () => {
+            const first = hawkfishPerch.getSnapshot().hawks[0]
+            if (!first) return false
+            focusedServiceId = undefined
+            return setCameraZoomDesired(zoomStateForFishPosition(new THREE.Vector3(first.position.x, first.position.y, first.position.z), 2.1))
+          },
+        })
+      : undefined
+  if (hawkfishDebugHandle && typeof window !== 'undefined') window.__AQUARIUM_HAWKFISH__ = hawkfishDebugHandle
+  const featherDustersDebugHandle: NonNullable<Window['__AQUARIUM_FEATHER_DUSTERS__']> | undefined =
+    typeof window !== 'undefined' && featherDusters
+      ? Object.freeze({
+          getSnapshot: () => featherDusters.getSnapshot(),
+          triggerFlinch: (clusterId?: string) => featherDusters.triggerFlinch(clusterId),
+          focusCluster: (index = 0) => {
+            const target = featherDusters.group.children[index]
+            if (!target) return false
+            focusedServiceId = undefined
+            const p = new THREE.Vector3()
+            target.getWorldPosition(p)
+            return setCameraZoomDesired(zoomStateForFishPosition(new THREE.Vector3(p.x, p.y + 0.14, p.z + 0.08), 2.05))
+          },
+        })
+      : undefined
+  if (featherDustersDebugHandle && typeof window !== 'undefined') window.__AQUARIUM_FEATHER_DUSTERS__ = featherDustersDebugHandle
   syncLoop()
   return {
     update(next, stopped, configurationReady = true) {
@@ -5099,6 +5268,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         worldPoint,
       )
       pistolSymbiosis.notifyGlassTap(worldPoint)
+      hawkfishPerch.notifyGlassTap(worldPoint)
+      featherDusters?.notifyGlassTap(worldPoint)
       return true
     },
     captureSnapshot() {
@@ -5143,10 +5314,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (cleaningDebugHandle && typeof window !== 'undefined' && window.__AQUARIUM_CLEANING__ === cleaningDebugHandle) delete window.__AQUARIUM_CLEANING__
       if (gardenEelsDebugHandle && typeof window !== 'undefined' && window.__AQUARIUM_GARDEN_EELS__ === gardenEelsDebugHandle) delete window.__AQUARIUM_GARDEN_EELS__
       if (pistolShrimpDebugHandle && typeof window !== 'undefined' && window.__AQUARIUM_PISTOL_SHRIMP__ === pistolShrimpDebugHandle) delete window.__AQUARIUM_PISTOL_SHRIMP__
+      if (hawkfishDebugHandle && typeof window !== 'undefined' && window.__AQUARIUM_HAWKFISH__ === hawkfishDebugHandle) delete window.__AQUARIUM_HAWKFISH__
+      if (featherDustersDebugHandle && typeof window !== 'undefined' && window.__AQUARIUM_FEATHER_DUSTERS__ === featherDustersDebugHandle) delete window.__AQUARIUM_FEATHER_DUSTERS__
       retinaAA?.dispose()
       cleaningStation.reset()
       feeding.clear(); scene.remove(feedingVisuals.group); feedingVisuals.dispose()
       scene.remove(pistolSandPuffs.mesh); pistolSandPuffs.dispose()
+      if (featherDusters) { scene.remove(featherDusters.group); featherDusters.dispose() }
       removeFish(); waterRadianceProbe?.dispose(); loadedAssets.forEach(model => disposeTree(model.scene, environmentMap?.texture)); loadedAssets.clear(); sandBed.dispose(); rear.geometry.dispose(); rear.material.dispose(); hazePlane.geometry.dispose(); hazeMaterial.dispose(); shaftPlane.geometry.dispose(); shaftMaterial.dispose(); waterSurfaceController.dispose(); shaftPass?.dispose(); shaftPass = null; foregroundParticleGeometry.dispose(); foregroundParticleMaterial.dispose(); backgroundParticleGeometry.dispose(); backgroundParticleMaterial.dispose(); bubbleGeometry.dispose(); bubbleMaterial.dispose(); caustics.dispose(); environmentMap?.dispose()
       if (gpu) gpu.dispose()
       else { gl?.dispose(); gl?.forceContextLoss() }

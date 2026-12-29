@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-longnose-hawkfish",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.534225,
+        0.887477,
+        1.994555
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "2b58a59dac93b40f30a88e89078785850444b108ac6ba125e9eb37a08bc308ce",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_longnose_hawkfish.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Longnose hawkfish (Oxycirrhites typus) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-196 studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.267112,
+      -0.442831,
+      -0.994555
+    ],
+    "max": [
+      0.267112,
+      0.444646,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "longnose_hawkfish_body",
+      "role": "fish",
+      "vertexCount": 5236,
+      "boundsM": {
+        "min": [
+          -0.267112,
+          -0.442831,
+          -0.994555
+        ],
+        "max": [
+          0.267112,
+          0.444646,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Oxycirrhites typus)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq196/originals/longnose-hawkfish.png",
+    "referenceHeightToLength": 0.447368,
+    "measuredHeightToLength": 0.44495,
+    "relativeDeviationPct": 0.54
+  }
+}

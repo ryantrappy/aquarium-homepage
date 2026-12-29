@@ -58,6 +58,7 @@ Per-file hashes and provenance status are recorded in [`fish-art-provenance.json
 | `emerald-mithrax-crab` | Emerald mithrax crab: glossy emerald carapace, spoon-tipped pincers, olive setose legs ($0 original Blender studio render) | `public/fish/emerald-mithrax-crab.webp` | [SeaLifeBase](https://www.sealifebase.se/summary/Mithraculus-sculptus) |
 | `scarlet-skunk-cleaner-shrimp` | Scarlet skunk cleaner shrimp: white dorsal skunk stripe on crimson saddle, white antennae ($0 original Blender studio render) | `public/fish/scarlet-skunk-cleaner-shrimp.webp` | [SeaLifeBase](https://www.sealifebase.se/summary/Lysmata-amboinensis) |
 | `candy-stripe-pistol-shrimp` | Candy-stripe pistol shrimp: crimson-and-white banded carapace, oversized snapping claw, ringed antennae ($0 original Blender studio render) | `public/fish/candy-stripe-pistol-shrimp.webp` | [SeaLifeBase](https://www.sealifebase.se/summary/Alpheus-randalli) |
+| `longnose-hawkfish` | Longnose hawkfish: needle snout, scarlet-and-pearl plaid crosshatch, tufted dorsal spines, broad perching pectorals ($0 original Blender studio profile) | `public/fish/longnose-hawkfish.webp` | [FishBase](https://www.fishbase.se/summary/Oxycirrhites-typus) |
 
 ## 3D Fish Material & Part Contract (`AQ-70.8` / `AQ-72`)
 
