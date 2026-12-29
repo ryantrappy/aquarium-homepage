@@ -8,16 +8,16 @@
       "upAxis": "+Y",
       "origin": "local",
       "dimensionsM": [
-        0.037058,
-        0.13075,
-        0.144611
+        0.52476,
+        1.337799,
+        1.986603
       ],
       "provenance": {
         "license": "original",
         "creator": "Aquarium project",
-        "sourceSha256": "6d52de0d90ab6e79a2a4c96f655857bc2a7c932b66f2cef78caa621aa184d640",
-        "recipe": "/Applications/Blender.app/Contents/MacOS/Blender --threads 4 -b --python src/rendering/modeling/build_yellow_tang.py -- /tmp/fish-models/fish-yellow-tang",
-        "attribution": "Original procedural Blender 5.0.1 rigged and animated fish asset (Zebrasoma flavescens (Yellow Tang)) with embedded 1024x1024 PBR textures."
+        "sourceSha256": "4935c0be8d5938375637fa78c4d41ee87efd5125d2bbe4a80a415bbb387c11fe",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_yellow_tang.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Hawaiian Yellow tang (Zebrasoma flavescens) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-70.9 studio profile."
       }
     }
   },
@@ -41,31 +41,31 @@
   },
   "boundsM": {
     "min": [
-      -0.018529,
-      -0.060871,
-      -0.066611
+      -0.26238,
+      -0.641148,
+      -0.986603
     ],
     "max": [
-      0.018529,
-      0.069879,
-      0.078
+      0.26238,
+      0.696651,
+      1.0
     ]
   },
   "primitives": [
     {
       "id": "yellow_tang_body",
       "role": "fish",
-      "vertexCount": 8804,
+      "vertexCount": 3960,
       "boundsM": {
         "min": [
-          -0.018529,
-          -0.060871,
-          -0.066611
+          -0.26238,
+          -0.641148,
+          -0.986603
         ],
         "max": [
-          0.018529,
-          0.069879,
-          0.078
+          0.26238,
+          0.696651,
+          1.0
         ]
       },
       "material": {
@@ -76,5 +76,12 @@
     }
   ],
   "sockets": [],
-  "collisionParts": []
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-70.9 original studio profile, including extended fins",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq70-9/originals/yellow-tang.png",
+    "referenceHeightToLength": 0.6689,
+    "measuredHeightToLength": 0.67341,
+    "relativeDeviationPct": 0.67
+  }
 }

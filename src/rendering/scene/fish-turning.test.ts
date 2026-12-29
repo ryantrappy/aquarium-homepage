@@ -99,17 +99,17 @@ const RIG_ASSET_SNAPSHOTS: readonly RigAssetSnapshot[] = [
   },
   {
     speciesId: 'royal-gramma',
-    relativePath: '../assets/fish/fish-royal-gramma.glb',
-    sha256: '1d629137b3fde0e85519d8cdda51edd2e94ec7dcb98e5ec1c0558e4e57d2e87d',
-    spineNames: ['spine_0', 'spine_1', 'spine_2', 'spine_3', 'spine_4'],
+    relativePath: '../assets/fish/royal-gramma.glb',
+    sha256: '4d7c3e34e820f23f0a862731353110ddf240e2befc349d1c49630ba69a1c02f9',
+    spineNames: ['spine_0', 'spine_1', 'spine_2', 'spine_3', 'spine_4', 'spine_5'],
     pectoralLeftName: 'pectoral_L',
     pectoralRightName: 'pectoral_R',
-    skinJointNames: ['spine_0', 'spine_1', 'spine_2', 'spine_3', 'spine_4', 'pectoral_L', 'pectoral_R'],
-    rotationTargets: ['spine_0', 'spine_1', 'spine_2', 'spine_3', 'spine_4', 'pectoral_L', 'pectoral_R'],
+    skinJointNames: ['spine_0', 'spine_1', 'spine_2', 'spine_3', 'spine_4', 'spine_5', 'pectoral_L', 'pectoral_R', 'jaw', 'operculum_L', 'operculum_R'],
+    rotationTargets: ['spine_0', 'spine_1', 'spine_2', 'spine_3', 'spine_4', 'spine_5', 'pectoral_L', 'pectoral_R', 'jaw', 'operculum_L', 'operculum_R'],
     clipName: 'royal_gramma_subcarangiform_swim',
     spineLocalZ: [0, 1, 0],
-    pectoralLeftLocalZ: [-0.0439, 0.9875, 0.1516],
-    pectoralRightLocalZ: [0.0439, 0.9875, 0.1516],
+    pectoralLeftLocalZ: [-0.0494, 0.9877, 0.1482],
+    pectoralRightLocalZ: [0.0494, 0.9877, 0.1482],
   },
 ]
 
@@ -252,8 +252,8 @@ describe('biomechanical fish turning and curvilinear spine bending (AQ-49)', () 
   it('binds actual exported GLB fish hierarchies and enforces archetype-specific spine bending (0 anterior sail shear on yellow-tang vs progressive ramp on clownfish)', () => {
     const candidateClown = buildHierarchyFromGlb('../proof/candidate-real-clown.glb')
     const candidateTang = buildHierarchyFromGlb('../proof/candidate-real-tang.glb')
-    const suppliedClown = buildHierarchyFromGlb('../assets/fish/fish-ocellaris-clownfish.glb')
-    const suppliedTang = buildHierarchyFromGlb('../assets/fish/fish-yellow-tang.glb')
+    const suppliedClown = buildHierarchyFromGlb('../assets/fish/ocellaris-clownfish.glb')
+    const suppliedTang = buildHierarchyFromGlb('../assets/fish/yellow-tang.glb')
 
     const clownRig = bindFishTurningRig(candidateClown, 'ocellaris-clownfish')
     const tangRig = bindFishTurningRig(candidateTang, 'yellow-tang')
@@ -264,8 +264,8 @@ describe('biomechanical fish turning and curvilinear spine bending (AQ-49)', () 
     expect(clownRig.spineJoints.map(j => j.name)).toEqual(['spine_0', 'spine_1', 'spine_2', 'spine_3', 'spine_4', 'spine_5'])
     expect(tangRig.archetype).toBe('labriform_rigid_disc')
     expect(tangRig.spineJoints.map(j => j.name)).toEqual(['spine_0', 'spine_1', 'spine_2', 'spine_3', 'spine_4', 'spine_5'])
-    expect(suppliedClownRig.spineJoints.map(j => j.name)).toEqual(['spine_0', 'spine_1', 'spine_2', 'spine_3', 'spine_4'])
-    expect(suppliedTangRig.spineJoints.map(j => j.name)).toEqual(['spine_0', 'spine_1', 'spine_2', 'spine_3', 'spine_4'])
+    expect(suppliedClownRig.spineJoints.map(j => j.name)).toEqual(['spine_0', 'spine_1', 'spine_2', 'spine_3', 'spine_4', 'spine_5'])
+    expect(suppliedTangRig.spineJoints.map(j => j.name)).toEqual(['spine_0', 'spine_1', 'spine_2', 'spine_3', 'spine_4', 'spine_5'])
 
     let kinematics: FishTurnKinematics = {
       yawRateRadPerSec: 0,
