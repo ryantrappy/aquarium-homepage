@@ -142,8 +142,8 @@
       "kind": "hardscape",
       "file": "rn-leaf-litter-kit.glb",
       "path": "src/rendering/assets/freshwater/rn-leaf-litter-kit.glb",
-      "bytes": 358200,
-      "sha256": "0f93322f6faa86b77340629b561f87e9c0204c2f76001724935dce8fad19bfcd",
+      "bytes": 568404,
+      "sha256": "69504ea53949e1e252663e7aa4f403878fd6dc5a7028dda963a5b452db1ff0e3",
       "license": "original",
       "creator": "Aquarium project (Blender 5.2.3 LTS)"
     },

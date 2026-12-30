@@ -38,6 +38,12 @@ import {
   evaluateRioNegroPhotoperiod,
 } from './rio-negro-optics'
 import {
+  clampRioNegroServicePreferredPosition,
+  evaluateRioNegroCompanionPreferredPosition,
+  evaluateRioNegroWorldYRange,
+  stepRioNegroSwimmerStrata,
+} from './rio-negro-runtime'
+import {
   AUTO_PHOTOPERIOD_SAMPLE_INTERVAL_MS,
   DEFAULT_LIGHTING_MODE,
   DEFAULT_WEATHER_MODE_ENABLED,
@@ -2779,14 +2785,6 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
    * no schoolCenter anchor is invented — the runtime habitat emits only
    * grazingSurface anchors.
    */
-  function rioNegroWorldYRange(speciesId: RioNegroSpeciesId, clearance: number): readonly [number, number] | undefined {
-    const sp = getRioNegroSpeciesById(speciesId)
-    if (!sp) return undefined
-    const spanY = Math.max(0.5, habitat.bounds.max.y - habitat.bounds.min.y)
-    const minY = Math.max(habitat.bounds.min.y + clearance, habitat.bounds.max.y - sp.depthRange[1] * spanY)
-    const maxY = Math.min(habitat.bounds.max.y - clearance, habitat.bounds.max.y - sp.depthRange[0] * spanY)
-    return minY < maxY ? [minY, maxY] as const : undefined
-  }
   function reconcileSchoolmates(
     nextServices: readonly ServiceConfig[],
     occupied: Array<{ position: SwimmingFish['position']; clearance: number; bodyRadiusM?: number }>,
@@ -2794,12 +2792,10 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     spawns: Map<string, FishSpawn>,
   ) {
     const currentMates = new Map(schoolmates.map(item => [item.service.id, item]))
-    const tankWidth = habitat.bounds.max.x - habitat.bounds.min.x
     const nextMates: Inhabitant[] = []
     if (isRioNegroMode()) {
       const rnMap = mapServicesToRioNegroSpecies(nextServices)
       const companions = resolveRioNegroAmbientCompanions(rnMap)
-      const centerX = (habitat.bounds.min.x + habitat.bounds.max.x) * 0.5
       for (const comp of companions) {
         const existing = currentMates.get(comp.id)
         if (existing && existing.presentationSpeciesId === comp.speciesId && isSafeCurrentInhabitantPosition(existing)) {
@@ -2817,22 +2813,16 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const proxySpecies = getFishById(behaviorId)
         if (!proxySpecies) continue
         const clearance = fishClearanceRadius(behaviorId)
-        const worldYRange = rioNegroWorldYRange(comp.speciesId, clearance)
-        const h = seedForId(comp.id)
-        const randA = ((h & 0xffff) / 0xffff) - 0.5
-        const randB = (((h >>> 8) & 0xffff) / 0xffff) - 0.5
-        const randC = (((h >>> 16) & 0xffff) / 0xffff) - 0.5
-        const preferredX = centerX + comp.sectorBias * tankWidth * 0.25 + randA * tankWidth * 0.24
-        const preferredY = worldYRange
-          ? (worldYRange[0] + worldYRange[1]) * 0.5 + randB * (worldYRange[1] - worldYRange[0]) * 0.72
-          : randB * 1.4
-        const preferredZ = rnSpecies.stratum === 'benthic-sand'
-          ? -0.4 + randC * 1.65
-          : rnSpecies.stratum === 'wood-grazer'
-            ? -1.25 + randC * 1.1
-            : -0.65 + randC * 2.5
+        const worldYRange = evaluateRioNegroWorldYRange(comp.speciesId, habitat.bounds, clearance)
+        const { position: preferred, yawJitter } = evaluateRioNegroCompanionPreferredPosition({
+          speciesId: comp.speciesId,
+          seedHash: seedForId(comp.id),
+          sectorBias: comp.sectorBias,
+          bounds: habitat.bounds,
+          worldYRange,
+        })
         const position = findSafeFishSpawn(
-          { x: preferredX, y: preferredY, z: preferredZ },
+          preferred,
           habitat.bounds,
           habitat.obstacles,
           clearance,
@@ -2844,7 +2834,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           true,
         )
         if (!position) continue
-        const preferredYaw = initialSwimYaw(position.x, randA * Math.PI)
+        const preferredYaw = initialSwimYaw(position.x, yawJitter)
         const yaw = findSafeFishHeading(position, preferredYaw, habitat.bounds, habitat.obstacles, clearance, habitat.maxAbsXAtDepth)
         if (yaw === undefined) continue
         nextMates.push(createInhabitant(
@@ -2859,6 +2849,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       schoolmates = [...nextMates]
       return
     }
+    const tankWidth = habitat.bounds.max.x - habitat.bounds.min.x
     const leadPosition = new Map<string, SwimmingFish['position']>()
     for (const service of nextServices) {
       const retained = fish.find(item => item.service.id === service.id)
@@ -2992,15 +2983,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const species = getFishById(service.fishId)!
         const clearance = fishClearanceRadius(behaviorId)
         const preference = fishSpawnPreference(spawnOrderKey(service.id), behaviorId, habitat.bounds, clearance, horizontalSlots.get(service.id), habitat.maxAbsXAtDepth)
-        const worldYRange = rioNegroWorldYRange(presentationSpeciesId, clearance)
-        let preferredPosition = preference?.position
-        if (preferredPosition && worldYRange) {
-          preferredPosition = {
-            ...preferredPosition,
-            y: Math.min(worldYRange[1], Math.max(worldYRange[0], preferredPosition.y)),
-            z: Math.min(1.55, Math.max(-2.2, preferredPosition.z)),
-          }
-        }
+        const worldYRange = evaluateRioNegroWorldYRange(presentationSpeciesId, habitat.bounds, clearance)
+        const preferredPosition = clampRioNegroServicePreferredPosition(preference?.position, worldYRange)
         const position = preference && preferredPosition && findSafeFishSpawn(
           preferredPosition,
           habitat.bounds,
@@ -3548,47 +3532,18 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         if (!paused && !document.hidden && !reducedMotion) {
           rioNegroElapsedSeconds += SIMULATION_STEP_SECONDS
         }
-        rioNegroActorsScratch.length = 0
-        for (let i = 0; i < swimmers.length; i++) {
-          const item = swimmers[i]!
-          const spId = item.presentationSpeciesId
-          if (!spId) continue
-          const yRange = rioNegroWorldYRange(spId, item.motion.clearance)
-          if (yRange && !stoppedFlags[i]) {
-            const pos = item.motion.position
-            const clampedY = pos.y < yRange[0] ? yRange[0] : pos.y > yRange[1] ? yRange[1] : pos.y
-            if (clampedY !== pos.y) {
-              item.motion.position = {
-                x: pos.x,
-                y: pos.y + (clampedY - pos.y) * Math.min(1, SIMULATION_STEP_SECONDS * 2.2),
-                z: pos.z,
-              }
-            }
-            const route = item.motion.route
-            let adjustedRoute: Array<{ x: number; y: number; z: number }> | undefined
-            for (let wpIdx = item.motion.waypoint; wpIdx < route.length; wpIdx++) {
-              const wp = route[wpIdx]!
-              const clampedWpY = wp.y < yRange[0] ? yRange[0] : wp.y > yRange[1] ? yRange[1] : wp.y
-              if (clampedWpY !== wp.y) {
-                adjustedRoute ??= route.map(pt => ({ x: pt.x, y: pt.y, z: pt.z }))
-                adjustedRoute[wpIdx] = { x: wp.x, y: clampedWpY, z: wp.z }
-              }
-            }
-            if (adjustedRoute) item.motion.route = adjustedRoute
-          }
-          const sandY = evaluateAragoniteSandWorldY(item.motion.position.x, item.motion.position.z, isNarrowRn, contactFootprints)
-          rioNegroActorsScratch.push({
-            id: item.service.id,
-            speciesId: spId,
-            x: item.motion.position.x,
-            y: item.motion.position.y,
-            z: item.motion.position.z,
-            yaw: item.motion.yaw,
-            speed: item.motion.speed,
-            renderLength: effectiveRenderLength(item),
-            sandY,
-          })
-        }
+        stepRioNegroSwimmerStrata(
+          swimmers,
+          stoppedFlags,
+          {
+            bounds: habitat.bounds,
+            dtSeconds: SIMULATION_STEP_SECONDS,
+            narrow: isNarrowRn,
+            contactFootprints,
+            getRenderLength: effectiveRenderLength,
+          },
+          rioNegroActorsScratch,
+        )
         rioNegroPostures = rioNegroBehaviors.step(SIMULATION_STEP_SECONDS, rioNegroActorsScratch, {
           paused: paused || document.hidden,
           reducedMotion: !lookDevConfig && reducedMotion,
