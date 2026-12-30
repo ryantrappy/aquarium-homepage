@@ -170,6 +170,24 @@ export function shapeBranchCrown(source: THREE.BufferGeometry, side: number, hei
   return geometry
 }
 
+// The two inclined support caps on the lagoon chalice intersect the faces
+// of the small whorls. Their phase channels are unique in this asset.
+// Seat them inside the 9 mm walls, leaving every plate vertex intact.
+export function seatChaliceSupports(source: THREE.BufferGeometry) {
+  const { position, color } = source.attributes
+  if (!position || !color || color.itemSize !== 4) return
+  let mounted: THREE.BufferGeometry | undefined
+  for (let i = 0; i < position.count; i++) {
+    const phase = Math.round(color.getZ(i) * 10)
+    if ((phase !== 1 && phase !== 7) || color.getY(i) > .006) continue
+    const top = Math.fround((phase === 1 ? .037 : .063) - .005)
+    if (position.getY(i) <= top) continue
+    mounted ??= source.clone()
+    mounted.attributes.position.setY(i, top)
+  }
+  return mounted
+}
+
 // The upper and lower UV islands meet at the outer lip. Their split
 // vertices coincide on the lower edge of the bevel. Ignore the mounting
 // stem, which has its own seam below the fan.
