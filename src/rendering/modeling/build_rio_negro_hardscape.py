@@ -25,7 +25,7 @@ from pathlib import Path
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Euler, Matrix, Vector
 
 MODELING_DIR = str(Path(__file__).resolve().parent)
 if MODELING_DIR not in sys.path:
@@ -121,7 +121,7 @@ def generate_wood_textures(dim: int = 1024) -> tuple[Path, Path, Path]:
 
 
 def generate_leaf_textures(dim: int = 1024) -> tuple[Path, Path, Path]:
-    """Generate 2x2 botanical atlas of Rio Negro submerged broadleaf litter stages (amber, mahogany, tan, dark aged)."""
+    """Generate 2x2 botanical atlas of Rio Negro submerged leaf stages (honey-amber catappa, mahogany, golden lanceolate, dark peat)."""
     TEX_DIR.mkdir(parents=True, exist_ok=True)
     v, u = np.mgrid[:dim, :dim].astype(np.float32) / float(dim)
 
@@ -130,18 +130,25 @@ def generate_leaf_textures(dim: int = 1024) -> tuple[Path, Path, Path]:
     lu = (u * 2.0) % 1.0
     lv = (v * 2.0) % 1.0
 
-    dx_mid = np.abs(lu - 0.5)
-    midrib = np.exp(-((dx_mid) / 0.018) ** 2) * np.clip((lv - 0.04) * 8.0, 0.0, 1.0) * np.clip((0.96 - lv) * 8.0, 0.0, 1.0)
-    vein_phase = (lv * 14.0 - dx_mid * 9.5) * math.pi
-    lat_veins = np.exp(-((np.abs(np.sin(vein_phase))) / 0.14) ** 2) * np.clip(1.0 - dx_mid * 1.9, 0.0, 1.0) * 0.55
-    fine_mottle = fbm_2d(lu * 2.0, lv * 2.0, 73, 4)
-    vein_h = np.clip(midrib * 0.85 + lat_veins * 0.52 + 0.18 * fine_mottle, 0.0, 1.0)
+    # Organic slightly curved midrib + pinnate secondary veins + reticulated tertiary veins
+    mid_sway = 0.014 * np.sin(lv * math.pi * 2.0)
+    dx_mid = np.abs(lu - 0.5 + mid_sway)
+    midrib = np.exp(-((dx_mid) / 0.016) ** 2) * np.clip((lv - 0.02) * 10.0, 0.0, 1.0) * np.clip((0.97 - lv) * 9.0, 0.0, 1.0)
+    vein_phase = (lv * 16.0 - np.power(dx_mid, 0.92) * 11.5) * math.pi
+    lat_veins = np.exp(-((np.abs(np.sin(vein_phase))) / 0.13) ** 2) * np.clip(1.0 - dx_mid * 1.85, 0.0, 1.0) * 0.62
+    tert_veins = np.exp(-((np.abs(np.sin((lu * 38.0 + lv * 24.0) * math.pi))) / 0.22) ** 2) * 0.14
+    fine_mottle = fbm_2d(lu * 2.4, lv * 2.4, 73, 4)
+    decay_spots = np.clip((fbm_2d(lu * 5.2, lv * 5.2, 89, 4) - 0.56) * 2.8, 0.0, 1.0)
+    vein_h = np.clip(midrib * 0.92 + lat_veins * 0.56 + tert_veins + 0.16 * fine_mottle, 0.0, 1.0)
 
+    # Rich sunlit-to-aged Amazonian hojarasca leaf tones:
+    # (0,0) Honey-amber Terminalia catappa, (1,0) Copper-mahogany curled leaf,
+    # (0,1) Golden-ochre lanceolate riverbank leaf, (1,1) Deep sepia-peat decaying leaf
     palettes = [
-        (np.array([0.48, 0.24, 0.075], np.float32), np.array([0.30, 0.14, 0.045], np.float32)),
-        (np.array([0.34, 0.11, 0.042], np.float32), np.array([0.19, 0.06, 0.025], np.float32)),
-        (np.array([0.52, 0.36, 0.165], np.float32), np.array([0.34, 0.22, 0.095], np.float32)),
-        (np.array([0.18, 0.10, 0.048], np.float32), np.array([0.09, 0.05, 0.024], np.float32)),
+        (np.array([0.58, 0.34, 0.115], np.float32), np.array([0.34, 0.17, 0.055], np.float32)),
+        (np.array([0.42, 0.15, 0.052], np.float32), np.array([0.22, 0.075, 0.028], np.float32)),
+        (np.array([0.62, 0.44, 0.205], np.float32), np.array([0.38, 0.25, 0.105], np.float32)),
+        (np.array([0.24, 0.145, 0.068], np.float32), np.array([0.11, 0.062, 0.028], np.float32)),
     ]
 
     albedo = np.zeros((dim, dim, 3), dtype=np.float32)
@@ -149,22 +156,59 @@ def generate_leaf_textures(dim: int = 1024) -> tuple[Path, Path, Path]:
         mx = qi % 2
         my = qi // 2
         m = (qx == mx) & (qy == my)
-        edge_dark = np.clip(dx_mid * 2.1, 0.0, 1.0) ** 2 * 0.28
-        blend = np.clip(fine_mottle * 0.72 + 0.18 - edge_dark, 0.0, 1.0)
+        edge_dark = np.clip(dx_mid * 2.05, 0.0, 1.0) ** 2 * 0.26
+        blend = np.clip(fine_mottle * 0.68 + 0.22 - edge_dark - decay_spots * (0.24 if qi == 3 else 0.12), 0.0, 1.0)
         col = c_lo * (1.0 - blend[:, :, None]) + c_hi * blend[:, :, None]
-        col = col * (1.0 - 0.28 * midrib[:, :, None]) + (c_hi * 0.65) * (0.28 * midrib[:, :, None])
+        # Slightly lighter warm woody midrib & primary lateral veins
+        vein_tint = np.clip(midrib * 0.45 + lat_veins * 0.22, 0.0, 0.52)
+        col = col * (1.0 - vein_tint[:, :, None]) + (c_hi * 0.82) * vein_tint[:, :, None]
         albedo[m] = col[m]
 
     dy, dx = np.gradient(vein_h)
-    nrm = np.stack((-dx * 3.8, dy * 3.8, np.ones_like(dx)), axis=-1)
+    nrm = np.stack((-dx * 5.2, dy * 5.2, np.ones_like(dx)), axis=-1)
     nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
-    rough = np.clip(0.58 + 0.26 * (1.0 - fine_mottle) - 0.10 * midrib, 0.44, 0.88)
-    ao = np.clip(0.76 + 0.24 * vein_h, 0.65, 1.0)
+    # Matte wet submerged leaf patina (0.70 veins -> 0.92 decayed margins)
+    rough = np.clip(0.74 + 0.18 * (1.0 - fine_mottle) + 0.08 * decay_spots - 0.06 * midrib, 0.66, 0.94)
+    ao = np.clip(0.68 + 0.32 * vein_h - 0.14 * decay_spots, 0.48, 1.0)
     orm = np.stack((ao, rough, np.zeros_like(rough)), axis=-1)
 
     p_col = TEX_DIR / "rn-leaves-albedo.png"
     p_nrm = TEX_DIR / "rn-leaves-normal.png"
     p_orm = TEX_DIR / "rn-leaves-orm.png"
+    write_png(p_col, np.clip(albedo, 0.0, 1.0))
+    write_png(p_nrm, 0.5 * nrm + 0.5)
+    write_png(p_orm, orm)
+    return p_col, p_nrm, p_orm
+
+
+def generate_pebble_textures(dim: int = 512) -> tuple[Path, Path, Path]:
+    """Generate matte waterworn dark gneiss/ironstone Rio Negro river pebble PBR maps (`AQ-229`)."""
+    TEX_DIR.mkdir(parents=True, exist_ok=True)
+    v, u = np.mgrid[:dim, :dim].astype(np.float32) / float(dim)
+
+    grain = fbm_2d(u * 4.5, v * 4.5, 131, 4)
+    vein = np.exp(-((np.abs(np.sin((u * 3.0 + v * 2.2 + 0.6 * grain) * math.pi))) / 0.12) ** 2)
+    speckle = fbm_2d(u * 14.0, v * 14.0, 149, 3)
+
+    stone_dark = np.array([0.085, 0.072, 0.058], dtype=np.float32)
+    stone_warm = np.array([0.195, 0.155, 0.112], dtype=np.float32)
+    iron_vein = np.array([0.275, 0.195, 0.125], dtype=np.float32)
+
+    albedo = stone_dark * (1.0 - grain[:, :, None]) + stone_warm * grain[:, :, None]
+    albedo = albedo * (1.0 - 0.32 * vein[:, :, None]) + iron_vein * (0.32 * vein[:, :, None])
+    albedo *= (0.86 + 0.24 * speckle[:, :, None])
+
+    height = np.clip(0.55 * grain + 0.30 * speckle + 0.15 * vein, 0.0, 1.0)
+    dy, dx = np.gradient(height)
+    nrm = np.stack((-dx * 2.6, dy * 2.6, np.ones_like(dx)), axis=-1)
+    nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
+    rough = np.clip(0.76 + 0.16 * (1.0 - grain), 0.72, 0.94)
+    ao = np.clip(0.72 + 0.28 * height, 0.65, 1.0)
+    orm = np.stack((ao, rough, np.zeros_like(rough)), axis=-1)
+
+    p_col = TEX_DIR / "rn-pebble-albedo.png"
+    p_nrm = TEX_DIR / "rn-pebble-normal.png"
+    p_orm = TEX_DIR / "rn-pebble-orm.png"
     write_png(p_col, np.clip(albedo, 0.0, 1.0))
     write_png(p_nrm, 0.5 * nrm + 0.5)
     write_png(p_orm, orm)
@@ -829,11 +873,14 @@ def build_single_curled_leaf(
     arch_height: float,
     twist_rad: float,
     tip_curl: float,
+    shape: str = "catappa",
+    wave_amp: float = 0.008,
+    seed: float = 1.0,
 ) -> bpy.types.Object:
-    """Create a realistic 3D curled/cupped broadleaf resting naturally on sand (origin at resting base)."""
+    """Create a realistic 3D curled rainforest leaf with organic wavy margin & petiole resting flush on sand."""
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
-    n_len, n_wid = 12, 6
+    n_len, n_wid = 14, 8
 
     u_base = 0.5 * quad_x + 0.02
     v_base = 0.5 * quad_y + 0.02
@@ -842,21 +889,38 @@ def build_single_curled_leaf(
     grid: list[list[bmesh.types.BMVert]] = []
     for i in range(n_len + 1):
         t = i / float(n_len)
-        if t < 0.08:
-            half_w = width * 0.05
+        if t < 0.09:
+            # Distinct tapered petiole stem
+            half_w = width * (0.028 + 0.03 * (t / 0.09))
         else:
-            s = (t - 0.08) / 0.92
-            half_w = width * 0.5 * (math.sin(math.pi * (s ** 0.78)) ** 0.85) * (1.0 + 0.18 * math.sin(s * math.pi))
-        z_arch = arch_height * math.sin(math.pi * t) + tip_curl * (t ** 3.2)
+            s = (t - 0.09) / 0.91
+            if shape == "catappa":
+                # Broad obovate Terminalia catappa silhouette (widest around 62% toward tip)
+                profile = (math.sin(math.pi * (s ** 0.68)) ** 0.78) * (1.0 + 0.22 * math.sin(s * math.pi))
+            elif shape == "lanceolate":
+                # Slender willow-like igapo riverbank leaf tapering gracefully to a sharp drip tip
+                profile = math.sin(math.pi * (s ** 0.88)) ** 1.08
+            else:
+                # Classic asymmetric oval rainforest leaf with natural gentle margin scallops
+                profile = (math.sin(math.pi * (s ** 0.78)) ** 0.85) * (1.0 + 0.14 * math.sin(s * math.pi))
+            scallop = 1.0 + 0.055 * math.sin(s * 16.0 + seed * 2.1) * math.sin(s * math.pi)
+            half_w = width * 0.5 * profile * scallop
+
+        z_arch = arch_height * math.sin(math.pi * t) + tip_curl * (t ** 3.0)
         twist = twist_rad * (t - 0.5)
         ct, st = math.cos(twist), math.sin(twist)
+        # Gentle organic S-bend along the leaf midrib so leaves look wind-curled, not stamp-symmetrical
+        mid_bend = width * 0.065 * math.sin(t * math.pi * 1.6 + seed)
         y_along = (t - 0.5) * length
 
         row: list[bmesh.types.BMVert] = []
         for j in range(n_wid + 1):
             w_f = (j / float(n_wid)) * 2.0 - 1.0
-            lx = w_f * half_w
-            lz = z_arch + cup_curl * (w_f * w_f) + 0.004 * abs(w_f) * math.sin(math.pi * t)
+            lx = w_f * half_w + mid_bend
+            # Crisp subtle central V-fold along midrib + rolled margin undulation
+            mid_crease = 0.005 * abs(w_f) * math.sin(math.pi * t)
+            margin_wave = wave_amp * (w_f * w_f) * math.sin(t * 11.0 + w_f * 2.4 + seed)
+            lz = z_arch + cup_curl * (w_f * w_f) + mid_crease + margin_wave
             rx = lx * ct - lz * st
             rz = lx * st + lz * ct
             row.append(bm.verts.new((rx, y_along, rz)))
@@ -865,7 +929,7 @@ def build_single_curled_leaf(
     min_z = min(v.co.z for row in grid for v in row)
     for row in grid:
         for v in row:
-            v.co.z = v.co.z - min_z + 0.002
+            v.co.z = v.co.z - min_z + 0.0005
 
     for i in range(n_len):
         for j in range(n_wid):
@@ -888,20 +952,141 @@ def build_single_curled_leaf(
     return finalize_object(name, bm, mat)
 
 
-def build_leaf_litter_kit(leaf_mat: bpy.types.Material, wood_mat: bpy.types.Material) -> list[bpy.types.Object]:
-    """5 distinct curled broadleaf litter + sunken twig/pod botanical meshes."""
-    objs = [
-        build_single_curled_leaf("leaf_fresh_amber", leaf_mat, 0, 0, length=0.34, width=0.20, cup_curl=0.036, arch_height=0.022, twist_rad=0.22, tip_curl=0.028),
-        build_single_curled_leaf("leaf_mahogany_curl", leaf_mat, 1, 0, length=0.38, width=0.23, cup_curl=0.052, arch_height=0.032, twist_rad=-0.34, tip_curl=0.045),
-        build_single_curled_leaf("leaf_tan_cupped", leaf_mat, 0, 1, length=0.29, width=0.17, cup_curl=0.042, arch_height=0.018, twist_rad=0.18, tip_curl=-0.014),
-        build_single_curled_leaf("leaf_dark_aged", leaf_mat, 1, 1, length=0.32, width=0.18, cup_curl=0.028, arch_height=0.014, twist_rad=-0.26, tip_curl=0.022),
+def add_sculpted_seed_pod_cup(
+    bm: bmesh.types.BMesh,
+    uv_layer,
+    center: tuple[float, float, float],
+    scale: float = 1.0,
+    tilt_euler: tuple[float, float, float] = (0.42, 0.25, 0.6),
+):
+    """Add a sculpted hollow fluted Amazonian woody seed-pod bell cup (Cariniana / monkey-pot style)."""
+    # Profile rings from closed rounded woody base to flared thick open rim, then dipping inside hollow bowl
+    profile = [
+        (0.002, 0.000),
+        (0.022, 0.006),
+        (0.040, 0.024),
+        (0.048, 0.048),
+        (0.044, 0.068),
+        (0.052, 0.084),  # Flared outer lip
+        (0.042, 0.086),  # Rim top
+        (0.033, 0.058),  # Inner cup wall
+        (0.016, 0.028),  # Inner cup floor
+        (0.002, 0.020),
     ]
+    n_seg = 12
+    xform = Matrix.Translation(center) @ Euler(tilt_euler, "XYZ").to_matrix().to_4x4()
+
+    rings: list[list[bmesh.types.BMVert]] = []
+    for r_idx, (rad, h) in enumerate(profile):
+        ring: list[bmesh.types.BMVert] = []
+        for k in range(n_seg):
+            ang = (k / float(n_seg)) * math.tau
+            # 6 subtle woody longitudinal ribs along outer pod shell
+            flute = 1.0 + (0.11 * math.sin(ang * 6.0) if 1 <= r_idx <= 5 else 0.0)
+            p = Vector((math.cos(ang) * rad * flute * scale, math.sin(ang) * rad * flute * scale, h * scale))
+            ring.append(bm.verts.new(xform @ p))
+        rings.append(ring)
+
+    for ri in range(len(rings) - 1):
+        r0, r1 = rings[ri], rings[ri + 1]
+        v0, v1 = ri / float(len(rings) - 1), (ri + 1) / float(len(rings) - 1)
+        for k in range(n_seg):
+            kn = (k + 1) % n_seg
+            try:
+                f = bm.faces.new((r0[k], r0[kn], r1[kn], r1[k]))
+                f.smooth = True
+                u0, u1 = k / float(n_seg), (k + 1) / float(n_seg)
+                for loop, uv_co in zip(f.loops, ((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
+                    loop[uv_layer].uv = uv_co
+            except ValueError:
+                pass
+
+
+def build_river_pebble_cluster(pebble_mat: bpy.types.Material) -> bpy.types.Object:
+    """Cluster of 3 smooth waterworn dark Rio Negro gneiss/quartz pebbles seated flush in silica sand."""
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
-    add_gnarled_branch_to_bm(bm, uv, [(-0.24, -0.05, 0.012), (-0.06, 0.02, 0.020), (0.10, -0.02, 0.015), (0.26, 0.06, 0.010)], 0.013, 0.005, radial_segs=7, subdiv=4, flute_amp=0.08, seed=91.0, gnarl_amp=0.010)
-    add_gnarled_branch_to_bm(bm, uv, [(-0.04, 0.02, 0.019), (0.04, 0.12, 0.022), (0.14, 0.19, 0.012)], 0.008, 0.004, radial_segs=6, subdiv=3, flute_amp=0.06, seed=92.0, gnarl_amp=0.008)
-    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.032, matrix=Matrix.Translation((0.06, -0.07, 0.020)) @ Matrix.Diagonal((1.25, 0.95, 0.65, 1.0)))
-    objs.append(finalize_object("twig_pod_cluster", bm, wood_mat))
+
+    pebbles = [
+        ((-0.045, -0.020, 0.014), (0.068, 0.052, 0.024), 0.25),
+        ((0.058, 0.032, 0.010), (0.048, 0.038, 0.018), -0.75),
+        ((-0.010, 0.066, 0.008), (0.034, 0.028, 0.015), 1.15),
+    ]
+    for pos, radii, yaw in pebbles:
+        res = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+        rot = Matrix.Rotation(yaw, 4, "Z")
+        for v in res["verts"]:
+            p = v.co.copy()
+            # Natural smooth waterworn asymmetry (slightly flatter bottom, gentle irregular oval contour)
+            bump = 1.0 + 0.09 * math.sin(p.x * 3.1 + pos[0] * 12.0) * math.cos(p.y * 2.8 - pos[1] * 9.0)
+            p.x *= radii[0] * bump
+            p.y *= radii[1] * bump
+            p.z *= radii[2] * (0.68 if p.z < 0 else 1.08)
+            p = rot @ p
+            v.co = Vector((p.x + pos[0], p.y + pos[1], p.z + pos[2]))
+
+    for f in bm.faces:
+        f.smooth = True
+        for loop in f.loops:
+            co = loop.vert.co
+            loop[uv].uv = (co.x * 4.5 + 0.5, co.y * 4.5 + 0.5)
+
+    return finalize_object("river_pebble_cluster", bm, pebble_mat)
+
+
+def build_leaf_litter_kit(
+    leaf_mat: bpy.types.Material,
+    wood_mat: bpy.types.Material,
+    pebble_mat: bpy.types.Material,
+) -> list[bpy.types.Object]:
+    """6 authentic Rio Negro hojarasca botanical floor assets (4 leaf types, seed-pod/twig cluster, river pebbles)."""
+    objs = [
+        build_single_curled_leaf(
+            "leaf_catappa_amber", leaf_mat, 0, 0,
+            length=0.33, width=0.22, cup_curl=0.028, arch_height=0.016, twist_rad=0.18, tip_curl=0.022,
+            shape="catappa", wave_amp=0.009, seed=1.4,
+        ),
+        build_single_curled_leaf(
+            "leaf_mahogany_curl", leaf_mat, 1, 0,
+            length=0.35, width=0.20, cup_curl=0.044, arch_height=0.024, twist_rad=-0.30, tip_curl=0.036,
+            shape="oval", wave_amp=0.012, seed=3.7,
+        ),
+        build_single_curled_leaf(
+            "leaf_lanceolate_tan", leaf_mat, 0, 1,
+            length=0.35, width=0.092, cup_curl=0.016, arch_height=0.014, twist_rad=0.42, tip_curl=0.018,
+            shape="lanceolate", wave_amp=0.005, seed=6.2,
+        ),
+        build_single_curled_leaf(
+            "leaf_peat_aged", leaf_mat, 1, 1,
+            length=0.26, width=0.15, cup_curl=0.020, arch_height=0.010, twist_rad=-0.22, tip_curl=0.016,
+            shape="oval", wave_amp=0.010, seed=8.9,
+        ),
+    ]
+
+    # 5. Sculpted sunken rainforest forked twig + hollow fluted Cariniana seed-pod cup + ribbed seed cone
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    add_gnarled_branch_to_bm(
+        bm, uv,
+        [(-0.26, -0.05, 0.010), (-0.08, 0.02, 0.018), (0.10, -0.02, 0.014), (0.27, 0.06, 0.008)],
+        0.013, 0.004, radial_segs=7, subdiv=4, flute_amp=0.12, seed=91.0, gnarl_amp=0.012,
+    )
+    add_gnarled_branch_to_bm(
+        bm, uv,
+        [(-0.05, 0.02, 0.017), (0.04, 0.12, 0.021), (0.16, 0.20, 0.010)],
+        0.008, 0.003, radial_segs=6, subdiv=3, flute_amp=0.08, seed=92.0, gnarl_amp=0.009,
+    )
+    add_gnarled_branch_to_bm(
+        bm, uv,
+        [(0.06, -0.01, 0.014), (0.11, -0.10, 0.014), (0.17, -0.15, 0.008)],
+        0.007, 0.0025, radial_segs=5, subdiv=3, flute_amp=0.06, seed=93.0, gnarl_amp=0.008,
+    )
+    add_sculpted_seed_pod_cup(bm, uv, center=(0.05, -0.07, 0.016), scale=1.05, tilt_euler=(1.12, 0.25, 0.55))
+    add_sculpted_seed_pod_cup(bm, uv, center=(-0.12, 0.07, 0.012), scale=0.68, tilt_euler=(1.28, -0.35, -0.95))
+    objs.append(finalize_object("botanical_pod_cluster", bm, wood_mat))
+
+    # 6. Smooth waterworn dark Rio Negro gneiss/quartz pebbles
+    objs.append(build_river_pebble_cluster(pebble_mat))
     return objs
 
 
@@ -968,6 +1153,7 @@ def render_hardscape_qa(
     curtain: bpy.types.Object,
     bg_forest: bpy.types.Object,
     leaves: list[bpy.types.Object],
+    leaves_only: bool = False,
 ):
     """Compose a Cycles blackwater studio preview of the complete igapo hardscape kit."""
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
@@ -1024,11 +1210,24 @@ def render_hardscape_qa(
     cam.location = Vector((0.0, -8.0, 0.30))
     cam.rotation_euler = (Vector((0.0, 1.0, -0.25)) - cam.location).to_track_quat("-Z", "Y").to_euler()
 
-    sc.render.resolution_x, sc.render.resolution_y = 1280, 800
     sc.render.image_settings.file_format = "JPEG"
     sc.render.image_settings.quality = 90
-    qa_jpg = EVIDENCE_DIR / "cycles-rio-negro-hardscape.jpg"
-    sc.render.filepath = str(qa_jpg)
+    if leaves_only:
+        aq229_dir = REPO_ROOT / "docs/asset-evidence/aq229"
+        aq229_dir.mkdir(parents=True, exist_ok=True)
+        for idx, lf in enumerate(leaves):
+            col = idx % 3
+            row = idx // 3
+            lf.location = (-0.58 + col * 0.58, -0.24 + row * 0.48, -2.55)
+        cam.location = Vector((0.0, -1.65, -1.55))
+        cam.rotation_euler = (Vector((0.0, 0.02, -2.54)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+        cd.lens = 45.0
+        sc.render.resolution_x, sc.render.resolution_y = 1280, 720
+        sc.render.filepath = str(aq229_dir / "cycles-rio-negro-hojarasca.jpg")
+    else:
+        sc.render.resolution_x, sc.render.resolution_y = 1280, 800
+        qa_jpg = EVIDENCE_DIR / "cycles-rio-negro-hardscape.jpg"
+        sc.render.filepath = str(qa_jpg)
     bpy.ops.render.render(write_still=True)
 
     bpy.data.objects.remove(sand_obj, do_unlink=True)
@@ -1041,29 +1240,34 @@ def render_hardscape_qa(
 
 def main():
     wood_only = "--wood-only" in sys.argv
+    leaves_only = "--leaves-only" in sys.argv
     clear_scene()
     wood_paths = generate_wood_textures(1024)
     leaf_paths = generate_leaf_textures(1024)
+    pebble_paths = generate_pebble_textures(512)
     wood_mat = make_pbr_material("RN_Driftwood_Mat", *wood_paths, normal_strength=1.18, double_sided=False)
-    leaf_mat = make_pbr_material("RN_LeafLitter_Mat", *leaf_paths, normal_strength=0.80, double_sided=True)
+    leaf_mat = make_pbr_material("RN_LeafLitter_Mat", *leaf_paths, normal_strength=0.95, double_sided=True)
+    pebble_mat = make_pbr_material("RN_RiverPebble_Mat", *pebble_paths, normal_strength=0.85, double_sided=False)
 
     buttress = build_buttress_root_left(wood_mat)
     galhada = build_galhada_branch_right(wood_mat)
     curtain = build_surface_root_curtain(wood_mat)
     bg_forest = build_background_forest(wood_mat)
-    leaves = build_leaf_litter_kit(leaf_mat, wood_mat)
+    leaves = build_leaf_litter_kit(leaf_mat, wood_mat, pebble_mat)
 
-    exported = [
-        export_selected_glb([buttress], "rn-buttress-root-left"),
-        export_selected_glb([galhada], "rn-galhada-branch-right"),
-        export_selected_glb([curtain], "rn-surface-root-curtain"),
-        export_selected_glb([bg_forest], "rn-background-forest"),
-    ]
+    exported = []
+    if not leaves_only:
+        exported.extend([
+            export_selected_glb([buttress], "rn-buttress-root-left"),
+            export_selected_glb([galhada], "rn-galhada-branch-right"),
+            export_selected_glb([curtain], "rn-surface-root-curtain"),
+            export_selected_glb([bg_forest], "rn-background-forest"),
+        ])
     if not wood_only:
         exported.append(export_selected_glb(leaves, "rn-leaf-litter-kit"))
 
     update_freshwater_manifest(exported)
-    render_hardscape_qa(buttress, galhada, curtain, bg_forest, leaves)
+    render_hardscape_qa(buttress, galhada, curtain, bg_forest, leaves, leaves_only=leaves_only)
 
     for img in bpy.data.images:
         if img.packed_file:

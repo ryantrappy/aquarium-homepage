@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest'
 import {
   RIO_NEGRO_FISH_MODEL_URLS,
   RIO_NEGRO_HARDSCAPE_URLS,
+  RIO_NEGRO_HUMIC_MOTE_COUNTS,
   assembleRioNegroHabitat,
   createRioNegroCollisionObstacles,
+  evaluateHumicMoteTransform,
   rioNegroContactFootprints,
   rioNegroFishModelScale,
   rioNegroFishRenderLength,
@@ -60,17 +62,22 @@ describe('rio-negro-habitat', () => {
     expect(manifestIds.has('rn-background-forest')).toBe(true)
   })
 
-  it('assembles roots, galhada, curtain, distant forest silhouettes, and instanced leaf litter with matte bark and clean disposal', () => {
+  it('assembles roots, galhada, curtain, distant forest silhouettes, 6-mesh hojarasca floor, and humic motes with clean disposal', () => {
     const templates: RioNegroHardscapeTemplates = {
       buttressLeft: mockTemplate(1),
       galhadaRight: mockTemplate(1),
       surfaceCurtain: mockTemplate(1),
-      leafLitterKit: mockTemplate(5),
+      leafLitterKit: mockTemplate(6),
       backgroundForest: mockTemplate(1),
     }
 
     const desktop = assembleRioNegroHabitat(templates, false)
     expect(desktop.leafInstanceCount).toBeGreaterThan(100)
+    expect(desktop.humicMoteCount).toBe(RIO_NEGRO_HUMIC_MOTE_COUNTS.desktop)
+    expect(desktop.humicMoteBatch).toBeDefined()
+    expect(desktop.group.getObjectByName('RioNegroBotanicalPods')).toBeDefined()
+    expect(desktop.group.getObjectByName('RioNegroRiverPebbles')).toBeDefined()
+    expect(desktop.group.getObjectByName('RioNegroHumicMotes')).toBeDefined()
     expect(desktop.obstacles).toEqual(createRioNegroCollisionObstacles(false))
     expect(desktop.footprints).toEqual(rioNegroContactFootprints(false))
     expect(desktop.backgroundForest).not.toBeNull()
@@ -86,7 +93,7 @@ describe('rio-negro-habitat', () => {
       }
     })
 
-    // Background flooded-forest trunks and surface hanging roots must not block fish picking
+    // Background flooded-forest trunks, hanging roots, and humic motes must not block fish picking
     const raycaster = new THREE.Raycaster()
     const hits: THREE.Intersection[] = []
     desktop.backgroundForest?.traverse((node) => {
@@ -99,15 +106,39 @@ describe('rio-negro-habitat', () => {
       if (!(node instanceof THREE.Mesh)) return
       node.raycast(raycaster, hits)
     })
+    expect(desktop.humicMoteBatch!.castShadow).toBe(false)
+    expect(desktop.humicMoteBatch!.receiveShadow).toBe(false)
+    expect(desktop.humicMoteBatch!.userData.shaftNonOccluder).toBe(true)
+    desktop.humicMoteBatch!.raycast(raycaster, hits)
     expect(hits).toHaveLength(0)
 
-    // Subtle riverine drift sway freezes cleanly when paused or reduced-motion
+    // Subtle riverine drift sway and humic motes freeze cleanly when paused or reduced-motion
+    const moteMatBefore = new THREE.Matrix4()
+    const moteMatAfterPause = new THREE.Matrix4()
+    const moteMatAfterRun = new THREE.Matrix4()
+    desktop.humicMoteBatch!.getMatrixAt(0, moteMatBefore)
+
     desktop.update(2.5, true, false)
     expect(Math.abs(desktop.surfaceCurtain.rotation.z)).toBe(0)
+    desktop.humicMoteBatch!.getMatrixAt(0, moteMatAfterPause)
+    expect(moteMatAfterPause.equals(moteMatBefore)).toBe(true)
+
     desktop.update(2.5, false, true)
     expect(Math.abs(desktop.surfaceCurtain.rotation.z)).toBe(0)
+
     desktop.update(2.5, false, false)
     expect(Math.abs(desktop.surfaceCurtain.rotation.z)).toBeGreaterThan(0)
+    desktop.humicMoteBatch!.getMatrixAt(0, moteMatAfterRun)
+    expect(moteMatAfterRun.equals(moteMatBefore)).toBe(false)
+
+    // Humic mote helper wraps cleanly and tapers smoothly at tank boundaries
+    const moteEdge = evaluateHumicMoteTransform(
+      { baseX: 4.8, baseY: 0, baseZ: -1, radius: 0.01, driftSpeed: 0.05, bobPhase: 0, bobAmp: 0.05, spinSpeed: 0.2 },
+      0.5,
+      4.85,
+    )
+    expect(Math.abs(moteEdge.x)).toBeLessThanOrEqual(4.85)
+    expect(moteEdge.scaleX).toBeGreaterThanOrEqual(0)
 
     expect(() => desktop.dispose()).not.toThrow()
     // Repeated dispose must be idempotent
@@ -116,7 +147,41 @@ describe('rio-negro-habitat', () => {
     const mobile = assembleRioNegroHabitat(templates, true)
     expect(mobile.leafInstanceCount).toBeGreaterThan(50)
     expect(mobile.leafInstanceCount).toBeLessThan(desktop.leafInstanceCount)
+    expect(mobile.humicMoteCount).toBe(RIO_NEGRO_HUMIC_MOTE_COUNTS.narrow)
     expect(mobile.backgroundForest).not.toBeNull()
     mobile.dispose()
+  })
+
+  it('classifies named botanical meshes regardless of alphabetical GLB export order', () => {
+    const kit = new THREE.Group()
+    const names = [
+      'botanical_pod_cluster',
+      'leaf_catappa_amber',
+      'leaf_lanceolate_tan',
+      'leaf_mahogany_curl',
+      'leaf_peat_aged',
+      'river_pebble_cluster',
+    ]
+    names.forEach((name, idx) => {
+      const geo = new THREE.BoxGeometry(0.1 + idx * 0.05, 0.1, 0.1)
+      geo.userData.templateName = name
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#4c321c' }))
+      mesh.name = name
+      kit.add(mesh)
+    })
+    const assembly = assembleRioNegroHabitat(
+      {
+        buttressLeft: mockTemplate(1),
+        galhadaRight: mockTemplate(1),
+        surfaceCurtain: mockTemplate(1),
+        leafLitterKit: kit,
+      },
+      false,
+    )
+    // Surface canopy leaves must select leaf_catappa_amber rather than alphabetical index 0 (botanical_pod_cluster)
+    expect(assembly.surfaceLeafBatch?.geometry.userData.templateName).toBe('leaf_catappa_amber')
+    expect(assembly.group.getObjectByName('RioNegroBotanicalPods')).toBeDefined()
+    expect(assembly.group.getObjectByName('RioNegroRiverPebbles')).toBeDefined()
+    assembly.dispose()
   })
 })

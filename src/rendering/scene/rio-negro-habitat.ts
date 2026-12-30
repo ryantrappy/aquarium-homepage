@@ -117,6 +117,68 @@ export const RIO_NEGRO_SURFACE_LEAF_COUNTS = Object.freeze({
 
 export const RIO_NEGRO_SURFACE_LEAF_Y = 2.775
 
+export const RIO_NEGRO_HUMIC_MOTE_COUNTS = Object.freeze({
+  desktop: 68,
+  narrow: 34,
+})
+
+export type HumicMoteSeed = Readonly<{
+  baseX: number
+  baseY: number
+  baseZ: number
+  radius: number
+  driftSpeed: number
+  bobPhase: number
+  bobAmp: number
+  spinSpeed: number
+}>
+
+export type HumicMoteTransform = Readonly<{
+  x: number
+  y: number
+  z: number
+  rotX: number
+  rotY: number
+  rotZ: number
+  scaleX: number
+  scaleY: number
+  scaleZ: number
+}>
+
+/**
+ * Evaluates a drifting suspended Rio Negro humic tannin micro-fleck's transform (`AQ-229`).
+ * Wraps smoothly across `[-spanHalfX, +spanHalfX]` with soft edge tapering and gentle vertical convection.
+ */
+export function evaluateHumicMoteTransform(
+  seed: HumicMoteSeed,
+  elapsedSeconds: number,
+  spanHalfX: number,
+): HumicMoteTransform {
+  const safeSpan = Math.max(0.5, spanHalfX)
+  const fullSpan = safeSpan * 2
+  const t = Number.isFinite(elapsedSeconds) ? elapsedSeconds : 0
+  const rawX = seed.baseX + t * seed.driftSpeed
+  const wrapped = ((((rawX + safeSpan) % fullSpan) + fullSpan) % fullSpan) - safeSpan
+  const edgeDist = safeSpan - Math.abs(wrapped)
+  const edgeFade = Math.min(1, Math.max(0, edgeDist / 0.65))
+  const smoothFade = edgeFade * edgeFade * (3 - 2 * edgeFade)
+
+  const bob = Math.sin(t * 0.68 + seed.bobPhase) * seed.bobAmp
+  const crossZ = Math.cos(t * 0.34 + seed.bobPhase * 1.4) * 0.09
+  const s = seed.radius * smoothFade
+  return {
+    x: wrapped,
+    y: seed.baseY + bob,
+    z: seed.baseZ + crossZ,
+    rotX: seed.bobPhase + t * seed.spinSpeed * 0.7,
+    rotY: seed.bobPhase * 1.3 + t * seed.spinSpeed,
+    rotZ: seed.bobPhase * 0.6 - t * seed.spinSpeed * 0.5,
+    scaleX: s * 1.25,
+    scaleY: s * 0.58,
+    scaleZ: s * 1.05,
+  }
+}
+
 export type SurfaceCanopyLeafSeed = Readonly<{
   baseX: number
   baseZ: number
@@ -177,10 +239,12 @@ export type RioNegroHabitatAssembly = Readonly<{
   surfaceCurtain: THREE.Object3D
   backgroundForest?: THREE.Object3D
   surfaceLeafBatch?: THREE.InstancedMesh
+  humicMoteBatch?: THREE.InstancedMesh
   obstacles: SolidObstacleVolume[]
   footprints: readonly RockFootprint[]
   leafInstanceCount: number
   surfaceLeafCount: number
+  humicMoteCount: number
   update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean): void
   dispose(): void
 }>
@@ -332,13 +396,33 @@ export function assembleRioNegroHabitat(
   let leafInstanceCount = 0
 
   if (leafTemplates.length > 0) {
-    const totalLeaves = narrow ? 78 : 148
-    const perVariantCounts = leafTemplates.map((_, idx) => {
-      // Twigs/pods (last variant) get fewer instances (~14%); curled leaves get the majority
-      if (idx === leafTemplates.length - 1 && leafTemplates.length > 1) {
-        return Math.max(8, Math.round(totalLeaves * 0.14))
+    const totalLeaves = narrow ? 84 : 158
+    const hasNamedBotanicals = leafTemplates.some(m => /pebble|twig|pod|leaf/i.test(m.name))
+    const hasPebbles = hasNamedBotanicals
+      ? leafTemplates.some(m => /pebble/i.test(m.name))
+      : leafTemplates.length >= 6
+    const classifyTemplate = (tmpl: THREE.Mesh, idx: number): 'pebble' | 'twig-pod' | 'leaf' => {
+      if (hasNamedBotanicals) {
+        if (/pebble/i.test(tmpl.name)) return 'pebble'
+        if (/twig|pod/i.test(tmpl.name)) return 'twig-pod'
+        return 'leaf'
       }
-      return Math.max(12, Math.round((totalLeaves * 0.86) / Math.max(1, leafTemplates.length - 1)))
+      if (hasPebbles && idx === leafTemplates.length - 1) return 'pebble'
+      if (
+        (hasPebbles && idx === leafTemplates.length - 2) ||
+        (!hasPebbles && idx === leafTemplates.length - 1 && leafTemplates.length > 1)
+      ) {
+        return 'twig-pod'
+      }
+      return 'leaf'
+    }
+    const kinds = leafTemplates.map((tmpl, idx) => classifyTemplate(tmpl, idx))
+    const leafKindCount = Math.max(1, kinds.filter(k => k === 'leaf').length)
+    const perVariantCounts = kinds.map(kind => {
+      if (kind === 'pebble') return Math.max(6, Math.round(totalLeaves * 0.10))
+      if (kind === 'twig-pod') return Math.max(8, Math.round(totalLeaves * 0.14))
+      const leafShare = hasPebbles ? 0.76 : 0.86
+      return Math.max(12, Math.round((totalLeaves * leafShare) / leafKindCount))
     })
 
     const dummy = new THREE.Object3D()
@@ -363,27 +447,45 @@ export function assembleRioNegroHabitat(
 
     leafTemplates.forEach((tmpl, variantIdx) => {
       const count = perVariantCounts[variantIdx]!
+      const kind = kinds[variantIdx]!
+      const isPebble = kind === 'pebble'
+      const isTwigPod = kind === 'twig-pod'
       const srcMat = Array.isArray(tmpl.material) ? tmpl.material[0] : tmpl.material
       const mat = srcMat instanceof THREE.MeshStandardMaterial ? srcMat.clone() : new THREE.MeshStandardMaterial({ color: '#7a4420', roughness: 0.76 })
       mat.vertexColors = false
-      mat.color.setRGB(1.48, 1.32, 1.12)
-      mat.side = THREE.DoubleSide
+      if (isPebble) {
+        mat.color.setRGB(1.24, 1.14, 1.02)
+        mat.side = THREE.FrontSide
+        mat.roughness = Math.max(0.74, Math.min(0.95, mat.roughness))
+      } else if (isTwigPod) {
+        mat.color.setRGB(1.48, 1.28, 1.04)
+        mat.side = THREE.DoubleSide
+        mat.roughness = Math.max(0.76, Math.min(0.95, mat.roughness))
+      } else {
+        mat.color.setRGB(1.52, 1.36, 1.14)
+        mat.side = THREE.DoubleSide
+        mat.roughness = Math.max(0.74, Math.min(0.95, mat.roughness))
+      }
       mat.metalness = 0
-      mat.roughness = Math.max(0.76, Math.min(0.95, mat.roughness))
       mat.envMapIntensity = 0.22
 
       const batch = new THREE.InstancedMesh(tmpl.geometry.clone(), mat, count)
-      batch.name = `RioNegroLeafBatch_${variantIdx}`
+      batch.name = isPebble
+        ? 'RioNegroRiverPebbles'
+        : isTwigPod
+          ? 'RioNegroBotanicalPods'
+          : `RioNegroLeafBatch_${variantIdx}`
       batch.castShadow = false
       batch.receiveShadow = true
       batch.raycast = () => {}
 
       for (let i = 0; i < count; i++) {
-        const usePocket = deterministicRand(seedRef) < 0.82
+        const usePocket = isPebble || deterministicRand(seedRef) < 0.84
         let wx: number
         let wz: number
         if (usePocket) {
-          const pocket = pockets[Math.floor(deterministicRand(seedRef) * pockets.length)]!
+          const pocketPool = isPebble ? pockets.slice(0, Math.min(4, pockets.length)) : pockets
+          const pocket = pocketPool[Math.floor(deterministicRand(seedRef) * pocketPool.length)]!
           const ang = deterministicRand(seedRef) * Math.PI * 2
           const rad = Math.sqrt(deterministicRand(seedRef))
           wx = pocket.x + Math.cos(ang) * pocket.rx * rad
@@ -402,21 +504,36 @@ export function assembleRioNegroHabitat(
         const wy = sandYAt(wx, wz)
         const yaw = deterministicRand(seedRef) * Math.PI * 2
         const tilt = evaluateAragoniteSandTilt(wx, wz, yaw, narrow, footprints)
-        const scale = (narrow ? 0.78 : 0.92) * (0.72 + deterministicRand(seedRef) * 0.62)
+        const scale = isPebble
+          ? (narrow ? 0.92 : 1.12) * (0.76 + deterministicRand(seedRef) * 0.56)
+          : isTwigPod
+            ? (narrow ? 0.86 : 1.04) * (0.78 + deterministicRand(seedRef) * 0.48)
+            : (narrow ? 0.76 : 0.90) * (0.70 + deterministicRand(seedRef) * 0.62)
 
-        dummy.position.set(wx, wy + 0.004 + deterministicRand(seedRef) * 0.008, wz)
+        // Seat pebbles and leaves flush into the quartz sand slope so nothing hovers with an air gap
+        const yOffset = isPebble
+          ? -0.008 + deterministicRand(seedRef) * 0.003
+          : isTwigPod
+            ? -0.002 + deterministicRand(seedRef) * 0.004
+            : -0.001 + deterministicRand(seedRef) * 0.005
+
+        dummy.position.set(wx, wy + yOffset, wz)
         dummy.rotation.set(
-          tilt.pitch + (deterministicRand(seedRef) - 0.5) * 0.14,
+          tilt.pitch + (deterministicRand(seedRef) - 0.5) * (isPebble ? 0.08 : 0.14),
           yaw,
-          tilt.roll + (deterministicRand(seedRef) - 0.5) * 0.14,
+          tilt.roll + (deterministicRand(seedRef) - 0.5) * (isPebble ? 0.08 : 0.14),
         )
         dummy.scale.set(scale, scale, scale)
         dummy.updateMatrix()
         batch.setMatrixAt(i, dummy.matrix)
 
-        // Subtle organic shade variation per leaf instance (warm copper/amber/sepia)
-        const shade = 0.88 + deterministicRand(seedRef) * 0.42
-        color.setRGB(shade * 1.08, shade * 0.96, shade * 0.84)
+        // Subtle organic shade variation per botanical instance
+        const shade = 0.86 + deterministicRand(seedRef) * 0.40
+        if (isPebble) {
+          color.setRGB(shade * 0.96, shade * 0.92, shade * 0.88)
+        } else {
+          color.setRGB(shade * 1.10, shade * 0.98, shade * 0.84)
+        }
         batch.setColorAt(i, color)
       }
 
@@ -436,7 +553,10 @@ export function assembleRioNegroHabitat(
 
   if (leafTemplates.length > 0) {
     const surfaceCount = narrow ? RIO_NEGRO_SURFACE_LEAF_COUNTS.narrow : RIO_NEGRO_SURFACE_LEAF_COUNTS.desktop
-    const leafTmpl = leafTemplates[0]!
+    const leafTmpl =
+      leafTemplates.find(m => /catappa|amber|fresh/i.test(m.name))
+      ?? leafTemplates.find(m => !/pebble|twig|pod/i.test(m.name))
+      ?? leafTemplates[0]!
     const srcMat = Array.isArray(leafTmpl.material) ? leafTmpl.material[0] : leafTmpl.material
     const surfMat = srcMat instanceof THREE.MeshStandardMaterial
       ? srcMat.clone()
@@ -499,16 +619,80 @@ export function assembleRioNegroHabitat(
     surfaceLeafBatch = surfBatch
   }
 
+  // 6. Sunlit suspended humic tannin micro-motes drifting slowly through golden blackwater sunbeams (AQ-229)
+  const humicMoteCount = narrow ? RIO_NEGRO_HUMIC_MOTE_COUNTS.narrow : RIO_NEGRO_HUMIC_MOTE_COUNTS.desktop
+  const humicMoteSeeds: HumicMoteSeed[] = []
+  const humicMoteSpanHalfX = narrow ? 2.15 : 4.85
+  const humicMoteDummy = new THREE.Object3D()
+  const humicMoteGeo = new THREE.IcosahedronGeometry(1, 0)
+  const humicMoteMat = new THREE.MeshStandardMaterial({
+    color: '#efc278',
+    emissive: new THREE.Color('#df9b3c'),
+    emissiveIntensity: 0.56,
+    roughness: 0.88,
+    metalness: 0,
+    envMapIntensity: 0.15,
+    transparent: true,
+    opacity: 0.46,
+    depthWrite: false,
+  })
+  const humicMoteBatch = new THREE.InstancedMesh(humicMoteGeo, humicMoteMat, humicMoteCount)
+  humicMoteBatch.name = 'RioNegroHumicMotes'
+  humicMoteBatch.castShadow = false
+  humicMoteBatch.receiveShadow = false
+  humicMoteBatch.frustumCulled = false
+  humicMoteBatch.raycast = () => {}
+  humicMoteBatch.userData.shaftNonOccluder = true
+
+  const moteColor = new THREE.Color()
+  for (let i = 0; i < humicMoteCount; i++) {
+    // Concentrate ~60% of motes softly inside the sunlit central clearing so sunbeams feel tangible
+    const inBeam = deterministicRand(seedRef) < 0.60
+    const baseX = inBeam
+      ? (deterministicRand(seedRef) - 0.5) * humicMoteSpanHalfX * 1.05
+      : (deterministicRand(seedRef) - 0.5) * humicMoteSpanHalfX * 1.92
+    const baseY = -1.95 + deterministicRand(seedRef) * 4.35
+    const baseZ = -3.15 + deterministicRand(seedRef) * 4.15
+    const seed: HumicMoteSeed = {
+      baseX,
+      baseY,
+      baseZ,
+      radius: 0.0065 + deterministicRand(seedRef) * 0.0095,
+      driftSpeed: 0.032 + deterministicRand(seedRef) * 0.042,
+      bobPhase: deterministicRand(seedRef) * Math.PI * 2,
+      bobAmp: 0.045 + deterministicRand(seedRef) * 0.055,
+      spinSpeed: (deterministicRand(seedRef) - 0.5) * 0.65,
+    }
+    humicMoteSeeds.push(seed)
+
+    const initPose = evaluateHumicMoteTransform(seed, 0, humicMoteSpanHalfX)
+    humicMoteDummy.position.set(initPose.x, initPose.y, initPose.z)
+    humicMoteDummy.rotation.set(initPose.rotX, initPose.rotY, initPose.rotZ)
+    humicMoteDummy.scale.set(initPose.scaleX, initPose.scaleY, initPose.scaleZ)
+    humicMoteDummy.updateMatrix()
+    humicMoteBatch.setMatrixAt(i, humicMoteDummy.matrix)
+
+    const warmth = inBeam ? 0.92 + deterministicRand(seedRef) * 0.30 : 0.62 + deterministicRand(seedRef) * 0.28
+    moteColor.setRGB(warmth * 1.08, warmth * 0.84, warmth * 0.48)
+    humicMoteBatch.setColorAt(i, moteColor)
+  }
+  humicMoteBatch.instanceMatrix.needsUpdate = true
+  if (humicMoteBatch.instanceColor) humicMoteBatch.instanceColor.needsUpdate = true
+  group.add(humicMoteBatch)
+  instancedBatches.push(humicMoteBatch)
+
   let disposed = false
   return {
     group,
     surfaceCurtain,
     backgroundForest,
     surfaceLeafBatch,
+    humicMoteBatch,
     obstacles,
     footprints,
     leafInstanceCount,
     surfaceLeafCount: surfaceLeafSeeds.length,
+    humicMoteCount: humicMoteSeeds.length,
     update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean) {
       if (disposed || paused || reducedMotion) return
       // Gentle laminar Amazon riverine drift on the hanging upper surface rootlets
@@ -524,6 +708,17 @@ export function assembleRioNegroHabitat(
           surfaceLeafBatch.setMatrixAt(i, surfaceLeafDummy.matrix)
         }
         surfaceLeafBatch.instanceMatrix.needsUpdate = true
+      }
+      if (humicMoteSeeds.length > 0) {
+        for (let i = 0; i < humicMoteSeeds.length; i++) {
+          const pose = evaluateHumicMoteTransform(humicMoteSeeds[i]!, elapsedSeconds, humicMoteSpanHalfX)
+          humicMoteDummy.position.set(pose.x, pose.y, pose.z)
+          humicMoteDummy.rotation.set(pose.rotX, pose.rotY, pose.rotZ)
+          humicMoteDummy.scale.set(pose.scaleX, pose.scaleY, pose.scaleZ)
+          humicMoteDummy.updateMatrix()
+          humicMoteBatch.setMatrixAt(i, humicMoteDummy.matrix)
+        }
+        humicMoteBatch.instanceMatrix.needsUpdate = true
       }
     },
     dispose() {
