@@ -746,7 +746,7 @@ diffuseColor.rgb = waterCol;
 `,
     )
   }
-  setSurfaceInputs(rearMaterial, { layer: 'rear' })
+  setSurfaceInputs(rearMaterial, { layer: 'rear', waterDisturbances: waterDisturbances?.uniforms })
   const rear = new THREE.Mesh(new THREE.PlaneGeometry(16, WATER_SURFACE_Y + 2.8), rearMaterial)
   rear.position.set(0, (WATER_SURFACE_Y - 2.8) / 2, -5.5)
   scene.add(rear)

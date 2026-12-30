@@ -201,7 +201,10 @@ export function shadeWebGPUSand(
   const rearDepthTint = mix(vec3(0.24, 0.34, 0.50), vec3(...RIO_NEGRO_SAND_REAR_TINT), bw)
   color = color.mul(mix(rearDepthTint, vec3(1.0, 0.98, 0.93), rearFade))
   const rearWallContact = smoothstep(0.0, 0.95, z.add(5.5).max(0)).mul(0.96).add(0.04)
-  color = color.mul(rearWallContact)
+  // The pale reef substrate returns some of the fixture light to the back pane.
+  // Match the indirect light there instead of cutting the floor to near black.
+  const rearBounce = rearWallContact.oneMinus().mul(bw.oneMinus()).mul(0.42)
+  color = color.mul(rearWallContact.add(rearBounce))
 
   // Rock-base contact occlusion modulated by organic apron noise so live-rock grounding
   // follows natural rubble contours instead of casting a smooth artificial oval puddle.

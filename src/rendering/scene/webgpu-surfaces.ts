@@ -22,7 +22,7 @@ import type { CoralPolypResponseState } from './coral-polyp-response'
 import { clamPosition, createWebGPUClamUniforms, getWebGPUClamPart, isWebGPUClamMaterial, shadeReactiveWebGPUClam, type WebGPUClamUniforms } from './webgpu-clam'
 import { shadeWebGPUFish } from './webgpu-fish-shading'
 import { getWebGPUFishFinSpecies } from './webgpu-fish-fins'
-import { rearWater, waterMaterial } from './webgpu-water'
+import { rearWater, reefReturnLight, waterMaterial } from './webgpu-water'
 import { applyWebGPUCaustics } from './webgpu-caustics'
 import { getWebGPUTerraceColonyId, shadeWebGPUTerraceCoral } from './webgpu-terrace'
 import { WEBGPU_ROCK_UNDERSIDE_BOUNCE, rockSurface } from './webgpu-rock'
@@ -61,6 +61,7 @@ function shade(
     const rearCol = rearWater(photoperiod)
     node.colorNode = rearCol
     node.emissiveNode = rearCol.mul(photoperiod.rearEmissiveGain)
+      .add(reefReturnLight(photoperiod, inputs.waterDisturbances))
   }
   if (inputs.layer === 'sandEdge') {
     // Natural compacted aragonite cross-section along the bottom front glass (no harsh dark bezel bar).
