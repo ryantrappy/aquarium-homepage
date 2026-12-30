@@ -9,28 +9,32 @@ type Disc = {
   vertices: number[]
 }
 
-// Preserve pigment differences among colonies and among individual polyps.
-// The exported collar (w=.34) carries the skirt colour, while the .32 rings
-// contain the disc, its dark border and mouth. Sample the greenest ring.
-function pigments(source: THREE.BufferGeometry, disc: Disc) {
-  const motion = source.getAttribute('uv1'), color = source.getAttribute('color')
-  const skirt = new THREE.Color(0, 0, 0), face = new THREE.Color(0, 0, 0)
-  let samples = 0
+// The collar has its own motion weight (.34), but the mouth, disc and dark
+// border all share .32. Sample the inner and middle rings by radius so that
+// reordered Draco vertices and bright flecks can't overwrite a whole face.
+function pigments(source: THREE.BufferGeometry, disc: Disc, widthSq: number) {
+  const { position, uv1, color } = source.attributes
+  const skirt = new THREE.Color(0, 0, 0), face = skirt.clone(), mouth = skirt.clone()
+  const point = new THREE.Vector3(), sample = new THREE.Color(), average = skirt.clone()
   for (const i of disc.vertices) {
-    if (motion.getX(i) > .33) {
-      skirt.r += color.getX(i)
-      skirt.g += color.getY(i)
-      skirt.b += color.getZ(i)
-      samples++
-    } else if (color.getY(i) > face.g) face.fromBufferAttribute(color, i)
+    sample.fromBufferAttribute(color, i)
+    average.add(sample)
+    const d2 = point.fromBufferAttribute(position, i).distanceToSquared(disc.mouth)
+    if (uv1.getX(i) > .33) skirt.add(sample)
+    else if (d2 < .25 ** 2 * widthSq) mouth.add(sample)
+    else if (d2 > .48 ** 2 * widthSq && d2 < .77 ** 2 * widthSq) face.add(sample)
   }
-  if (samples > 0) skirt.multiplyScalar(1 / samples)
-  else skirt.copy(face)
-  // The Blender bake includes contact shadow. Restore pigment in the
-  // exposed fringe before applying the tank's own visibility and lights.
-  skirt.multiplyScalar(.81 / Math.max(.045, skirt.r, skirt.g, skirt.b))
-  face.multiplyScalar(.58 / Math.max(.09, face.r, face.g, face.b))
-  return { skirt, face }
+  // Preserve hue while removing the contact shadow already in the bake.
+  // Single-ring previews may have no collar or mouth samples.
+  function restore(c: THREE.Color, value: number, fallback: THREE.Color) {
+    const peak = Math.max(c.r, c.g, c.b)
+    if (peak > 0) c.multiplyScalar(value / peak)
+    else c.copy(fallback)
+  }
+  restore(face, .50, average.multiplyScalar(1 / disc.vertices.length))
+  restore(skirt, .83, face)
+  restore(mouth, 1, face)
+  return { skirt, face, mouth }
 }
 
 // Column, flared shoulder, rolled rim, oral depression and raised mouth.
@@ -52,10 +56,10 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[], compa
     const normal = axis.clone().lerp(new THREE.Vector3(.17 * Math.cos(phase * 46), .36, .93), .37).normalize()
     const reach = mouth.distanceTo(foot)
     const head = foot.clone().addScaledVector(axis, .71 * reach).addScaledVector(normal, .32 * reach)
-    let width = 0
-    for (const i of disc.vertices) width = Math.max(width, point.fromBufferAttribute(p, i).distanceToSquared(mouth))
-    const radius = THREE.MathUtils.clamp(Math.sqrt(width), .013, .024)
-    return { disc, head, normal, radius, bud: false, colors: pigments(source, disc) }
+    let widthSq = 0
+    for (const i of disc.vertices) widthSq = Math.max(widthSq, point.fromBufferAttribute(p, i).distanceToSquared(mouth))
+    const radius = THREE.MathUtils.clamp(Math.sqrt(widthSq), .013, .024)
+    return { disc, head, normal, radius, bud: false, colors: pigments(source, disc, widthSq) }
   })
 
   // Ease close neighbours apart in their common tangent plane. Preserve the
@@ -100,7 +104,7 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[], compa
     const sides = bud ? (compact ? 7 : 11) : (compact ? 10 : 16)
     const phase = bud ? (disc.phase + .47 + .22 * Math.sin(head.x * 39)) % 1 : disc.phase
     const foot = disc.foot
-    const { skirt, face } = colors
+    const { skirt, face, mouth } = colors
     const turn = phase * Math.PI * 2
     const closed = .5 + .5 * Math.cos(turn * 4)
     // Let neighboring skirts meet around the colony. Keep the emerging
@@ -135,7 +139,8 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[], compa
         if (row) center.addScaledVector(u, .31 * r * Math.sin(2 * turn)).addScaledVector(v, .22 * r)
       }
       else center.copy(head).addScaledVector(normal, (h + .24 * closed * width ** 3) * r)
-      pigment.copy(skirt).lerp(face, THREE.MathUtils.smoothstep(1 - width, .02, .28))
+      pigment.copy(skirt).lerp(face, THREE.MathUtils.smoothstep(1 - width, .12, .30))
+        .lerp(mouth, 1 - THREE.MathUtils.smoothstep(width, .14, .30))
       for (let k = 0; k < sides; k++) {
         const angle = k * Math.PI * 2 / sides
         direction(angle)
@@ -147,7 +152,7 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[], compa
       skin.join(sides)
     }
     point.copy(head).addScaledVector(normal, .071 * r)
-    skin.point(point, 0, 0, .32, phase, face)
+    skin.point(point, 0, 0, .32, phase, mouth)
     skin.close(sides)
 
     // Short water-filled lashes grow out of the collar in two staggered
