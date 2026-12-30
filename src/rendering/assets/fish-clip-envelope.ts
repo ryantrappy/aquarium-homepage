@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { Matrix4, Quaternion, Vector3 } from 'three'
+import { isPlainRecord, parseGlbBuffer, type GltfNode } from './gltf-document.ts'
 
 export type FishClipEnvelopeOptions = {
   expectedSha256: string
@@ -88,9 +89,9 @@ const identityQ = [0, 0, 0, 1], identityS = [1, 1, 1], zero = [0, 0, 0]
 const fail = (message: string): never => { throw new Error(message) }
 const check = (condition: unknown, message: string) => { if (!condition) fail(message) }
 const finite = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
-const array = (x: any, n: number, label: string, limit = 16): number[] => {
+const array = (x: unknown, n: number, label: string, limit = 16): number[] => {
   check(Array.isArray(x) && x.length === n && x.every((v: unknown) => finite(v) && Math.abs(v) <= limit), `Invalid ${label}`)
-  return [...x]
+  return [...(x as number[])]
 }
 const norm = (v: readonly number[]) => Math.hypot(...v)
 const norm1 = (v: readonly number[]) => v.reduce((sum, x) => sum + Math.abs(x), 0)
@@ -141,54 +142,60 @@ export function analyzeFishClipEnvelope(bytes: Uint8Array, options: FishClipEnve
     check(!overlayInput || requestedComposition === 'procedural-overlay', 'Bounded overlay supplied for non-overlay composition')
     const sourceReference = { ...reference }, uniformScale = adultLengthM / reference.lengthM
     check(uniformScale <= 100, 'Adult uniform scale exceeds supported limit')
-    check(buffer.readUInt32LE(0) === 0x46546c67 && buffer.readUInt32LE(4) === 2 && buffer.readUInt32LE(8) === buffer.length, 'Invalid GLB header')
-    const jsonLength = buffer.readUInt32LE(12), binaryHeader = 20 + jsonLength
-    check(jsonLength % 4 === 0 && binaryHeader + 8 <= buffer.length && buffer.readUInt32LE(16) === 0x4e4f534a, 'Require first JSON chunk')
-    const binaryLength = buffer.readUInt32LE(binaryHeader)
-    check(buffer.readUInt32LE(binaryHeader + 4) === 0x004e4942 && binaryLength % 4 === 0 && binaryHeader + 8 + binaryLength === buffer.length, 'Require exactly one embedded BIN chunk')
-    const doc = JSON.parse(buffer.toString('utf8', 20, binaryHeader))
+    const { doc, binary: rawBinary, binaryChunkLength: binaryLength } = parseGlbBuffer(buffer, {
+      requireJsonFirst: true,
+      requireFourByteChunkAlignment: true,
+      requireExactlyTwoChunks: true,
+      requireBinaryChunk: true,
+    })
     let work = 0
     const spend = (n = 1) => { work += n; check(work <= MAX_WORK, 'Analyzer work limit exceeded') }
     // Khronos KHR_materials_specular changes BRDF reflection factors/textures,
     // not positions/skins. Only its material attachment is allowed. Definition:
     // https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_materials_specular
-    const materials = new Set(Array.isArray(doc.materials) ? doc.materials : [])
-    const scan = [doc]
+    const materials = new Set<unknown>(Array.isArray(doc.materials) ? doc.materials : [])
+    const scan: unknown[] = [doc]
     while (scan.length) {
       const value = scan.pop(); spend()
       if (!value || typeof value !== 'object') continue
       if (Array.isArray(value)) { check(value.length <= 300_000, 'JSON array exceeds supported limit'); for (const item of value) scan.push(item) }
-      else {
-        check(!value.extensions || Object.keys(value.extensions).length === 0
-          || (materials.has(value) && Object.keys(value.extensions).every(key => key === 'KHR_materials_specular')), 'Geometry/node/accessor/unknown extensions are unsupported')
-        check(!value.extensionsRequired?.length, 'Required extensions are unsupported')
-        check(!value.extensionsUsed?.length || (value === doc && Array.isArray(value.extensionsUsed)
-          && value.extensionsUsed.every((x: unknown) => x === 'KHR_materials_specular')), 'Unknown extension declaration')
+      else if (isPlainRecord(value)) {
+        const extensions = value.extensions
+        check(!extensions || (isPlainRecord(extensions) && (Object.keys(extensions).length === 0
+          || (materials.has(value) && Object.keys(extensions).every(key => key === 'KHR_materials_specular')))), 'Geometry/node/accessor/unknown extensions are unsupported')
+        const extensionsRequired = value.extensionsRequired
+        check(!(Array.isArray(extensionsRequired) && extensionsRequired.length > 0), 'Required extensions are unsupported')
+        const extensionsUsed = value.extensionsUsed
+        check(!(Array.isArray(extensionsUsed) && extensionsUsed.length > 0) || (value === doc
+          && extensionsUsed.every((x: unknown) => x === 'KHR_materials_specular')), 'Unknown extension declaration')
         scan.push(...Object.values(value))
       }
     }
-    check(doc.asset?.version === '2.0' && Array.isArray(doc.buffers) && doc.buffers.length === 1 && !doc.buffers[0].uri, 'Require one embedded glTF2 buffer')
-    const declaredBinary = doc.buffers[0].byteLength
+    check(doc.asset?.version === '2.0' && Array.isArray(doc.buffers) && doc.buffers.length === 1 && !doc.buffers[0]!.uri, 'Require one embedded glTF2 buffer')
+    const declaredBinary = doc.buffers![0]!.byteLength
     check(Number.isSafeInteger(declaredBinary) && declaredBinary > 0 && declaredBinary <= binaryLength && binaryLength - declaredBinary <= 3, 'Invalid declared binary length')
-    const binary = buffer.subarray(binaryHeader + 8, binaryHeader + 8 + declaredBinary)
+    const binary = rawBinary.subarray(0, declaredBinary)
     check(Array.isArray(doc.accessors) && doc.accessors.length <= 256 && Array.isArray(doc.bufferViews) && doc.bufferViews.length <= 256, 'Accessor limits exceeded')
-    const access = (index: number, type: string, components: number, allowed: number[], maxCount: number): number[][] => {
-      check(Number.isSafeInteger(index) && index >= 0 && index < doc.accessors.length, 'Invalid accessor index')
-      const a = doc.accessors[index]
+    const accessors = doc.accessors!
+    const bufferViews = doc.bufferViews!
+    const access = (index: number | undefined, type: string, components: number, allowed: number[], maxCount: number): number[][] => {
+      check(typeof index === 'number' && Number.isSafeInteger(index) && index >= 0 && index < accessors.length, 'Invalid accessor index')
+      const a = accessors[index as number]
       check(a && a.type === type && allowed.includes(a.componentType) && !a.normalized && !a.sparse && Number.isSafeInteger(a.count) && a.count > 0 && a.count <= maxCount, 'Unsupported accessor type/count/normalization/sparse data')
-      check(Number.isSafeInteger(a.bufferView) && a.bufferView >= 0 && a.bufferView < doc.bufferViews.length, 'Invalid buffer view')
-      const v = doc.bufferViews[a.bufferView], size = a.componentType === 5126 || a.componentType === 5125 ? 4 : a.componentType === 5123 ? 2 : 1
-      const start = v.byteOffset ?? 0, offset = a.byteOffset ?? 0, stride = v.byteStride ?? components * size
+      const bvIndex = a!.bufferView
+      check(typeof bvIndex === 'number' && Number.isSafeInteger(bvIndex) && bvIndex >= 0 && bvIndex < bufferViews.length, 'Invalid buffer view')
+      const v = bufferViews[bvIndex as number]!, size = a!.componentType === 5126 || a!.componentType === 5125 ? 4 : a!.componentType === 5123 ? 2 : 1
+      const start = v.byteOffset ?? 0, offset = a!.byteOffset ?? 0, stride = v.byteStride ?? components * size
       check(v.buffer === 0 && [start, offset, v.byteLength, stride].every(x => Number.isSafeInteger(x) && x >= 0)
         && start % size === 0 && offset % size === 0 && stride % size === 0 && stride >= components * size && stride <= 252
-        && start + v.byteLength <= binary.length && offset + (a.count - 1) * stride + components * size <= v.byteLength, 'Accessor data exceeds aligned buffer-view bounds')
+        && start + v.byteLength <= binary.length && offset + (a!.count - 1) * stride + components * size <= v.byteLength, 'Accessor data exceeds aligned buffer-view bounds')
       const rows: number[][] = []
-      for (let i = 0; i < a.count; i++) {
+      for (let i = 0; i < a!.count; i++) {
         spend(components)
-        const row = []
+        const row: number[] = []
         for (let c = 0; c < components; c++) {
           const at = start + offset + i * stride + c * size
-          const x = a.componentType === 5126 ? binary.readFloatLE(at) : size === 4 ? binary.readUInt32LE(at) : size === 2 ? binary.readUInt16LE(at) : binary.readUInt8(at)
+          const x = a!.componentType === 5126 ? binary.readFloatLE(at) : size === 4 ? binary.readUInt32LE(at) : size === 2 ? binary.readUInt16LE(at) : binary.readUInt8(at)
           check(Number.isFinite(x), 'Nonfinite accessor value'); row.push(x)
         }
         rows.push(row)
@@ -196,43 +203,44 @@ export function analyzeFishClipEnvelope(bytes: Uint8Array, options: FishClipEnve
       return rows
     }
     check(Array.isArray(doc.nodes) && doc.nodes.length >= 3 && doc.nodes.length <= 34 && Array.isArray(doc.scenes) && doc.scenes.length === 1 && (doc.scene ?? 0) === 0, 'Require bounded single scene')
-    const nodes: any[] = doc.nodes, rootIds = doc.scenes[0].nodes
-    check(Array.isArray(rootIds) && rootIds.length === 1 && Number.isSafeInteger(rootIds[0]) && nodes[rootIds[0]], 'Require one asset root')
-    const rootId = rootIds[0], parents = new Map<number, number>(), visited = new Set<number>()
+    const nodes: GltfNode[] = doc.nodes!, rootIds = doc.scenes![0]!.nodes
+    check(Array.isArray(rootIds) && rootIds.length === 1 && Number.isSafeInteger(rootIds[0]) && nodes[rootIds[0]!], 'Require one asset root')
+    const rootId = rootIds![0]!, parents = new Map<number, number>(), visited = new Set<number>()
     const visit = (id: number, depth: number) => {
       spend(); check(Number.isSafeInteger(id) && id >= 0 && id < nodes.length && !visited.has(id) && depth <= 16, 'Cycle/instance/invalid node or hierarchy depth limit')
       visited.add(id)
-      const n = nodes[id]; check(n && !n.matrix && !n.weights && !n.camera, 'Unsupported node transform/morph/camera')
+      const n = nodes[id]!; check(n && !n.matrix && !n.weights && !n.camera, 'Unsupported node transform/morph/camera')
       check(n.children === undefined || Array.isArray(n.children), 'Invalid child nodes')
       for (const child of n.children ?? []) { check(!parents.has(child), 'Multiple parents unsupported'); parents.set(child, id); visit(child, depth + 1) }
     }
     visit(rootId, 0); check(visited.size === nodes.length, 'Inactive nodes unsupported')
-    const root = nodes[rootId], metadata = root.extras?.reefAsset
+    const root = nodes[rootId]!, metadata = root.extras?.reefAsset
     check(nodes.every((n, i) => i === rootId || !n.extras?.reefAsset), 'Nested asset scope unsupported')
     check(metadata?.schema === 'reef-asset-v1' && metadata.kind === 'fish' && metadata.units === 'meter' && metadata.upAxis === '+Y' && metadata.origin === 'local'
       && typeof metadata.id === 'string' && metadata.id.length > 0, 'Require canonical meter/+Y local fish metadata')
+    const assetId = metadata!.id as string
     const T = nodes.map(n => array(n.translation ?? zero, 3, 'node translation', 2)), S = nodes.map(n => array(n.scale ?? identityS, 3, 'node scale', 4))
     check(S.every(s => s.every(x => x > 0)), 'Nonpositive scale unsupported')
     let maxQuaternionNormError = 0
-    const unitQ = (value: any) => {
+    const unitQ = (value: unknown) => {
       const q = array(value, 4, 'unit quaternion', 1.000001), length = norm(q)
       check(Math.abs(length - 1) <= 1e-6, 'Quaternion is not approximately unit')
       maxQuaternionNormError = Math.max(maxQuaternionNormError, Math.abs(length - 1))
       return q.map(v => v / length)
     }
     const Q = nodes.map(n => unitQ(n.rotation ?? identityQ))
-    check(same(T[rootId], zero) && same(S[rootId], identityS) && distanceQ(Q[rootId], identityQ) === 0, 'Root transform must be identity')
-    check(Array.isArray(doc.meshes) && doc.meshes.length === 1 && !doc.meshes[0].weights && Array.isArray(doc.meshes[0].primitives)
-      && [1, 2].includes(doc.meshes[0].primitives.length)
+    check(same(T[rootId]!, zero) && same(S[rootId]!, identityS) && distanceQ(Q[rootId]!, identityQ) === 0, 'Root transform must be identity')
+    check(Array.isArray(doc.meshes) && doc.meshes.length === 1 && !doc.meshes[0]!.weights && Array.isArray(doc.meshes[0]!.primitives)
+      && [1, 2].includes(doc.meshes[0]!.primitives.length)
       && Array.isArray(doc.skins) && doc.skins.length === 1 && Array.isArray(doc.animations) && doc.animations.length === 1, 'Require one mesh/skin/clip and one or two primitives')
     const meshIds = nodes.flatMap((n, i) => n.mesh === undefined ? [] : [i])
     check(meshIds.length === 1, 'Require one active mesh instance')
-    const meshId = meshIds[0], meshNode = nodes[meshId], primitive = doc.meshes[0].primitives[0], skin = doc.skins[0]
+    const meshId = meshIds[0]!, meshNode = nodes[meshId]!, mesh0 = doc.meshes![0]!, primitive = mesh0.primitives[0]!, skin = doc.skins![0]!
     check(meshNode.mesh === 0 && meshNode.skin === 0 && parents.get(meshId) === rootId && !meshNode.children?.length
-      && same(T[meshId], zero) && same(S[meshId], identityS) && distanceQ(Q[meshId], identityQ) === 0, 'Mesh must be identity directly under root')
+      && same(T[meshId]!, zero) && same(S[meshId]!, identityS) && distanceQ(Q[meshId]!, identityQ) === 0, 'Mesh must be identity directly under root')
     // The fin material has its own index stream. The bound below covers every
     // vertex once, so both draws must use the exact same position and skin data.
-    for (const part of doc.meshes[0].primitives) {
+    for (const part of mesh0.primitives) {
       check((part.mode ?? 4) === 4 && !part.targets?.length && part.attributes &&
         Object.keys(part.attributes).every(k => ['POSITION', 'NORMAL', 'TEXCOORD_0', 'JOINTS_0', 'WEIGHTS_0'].includes(k)),
         'Unsupported topology/attributes/morph targets')
@@ -256,11 +264,11 @@ export function analyzeFishClipEnvelope(bytes: Uint8Array, options: FishClipEnve
       return new Matrix4().fromArray(m)
     })
     check(ibms.length === jointIds.length, 'Inverse bind count mismatch')
-    const bindLocals = nodes.map((_, i) => compose(T[i], Q[i], S[i]))
+    const bindLocals = nodes.map((_, i) => compose(T[i]!, Q[i]!, S[i]!))
     for (let j = 0; j < paths.length; j++) {
       const bind = new Matrix4()
-      for (const id of paths[j]) bind.multiply(bindLocals[id])
-      const product = bind.multiply(ibms[j]).elements
+      for (const id of paths[j]!) bind.multiply(bindLocals[id]!)
+      const product = bind.multiply(ibms[j]!).elements
       check(product.every((x, i) => Math.abs(x - (i % 5 === 0 ? 1 : 0)) <= 1e-5), 'Inverse bind does not match declared global bind transform')
     }
     const positions = access(primitive.attributes.POSITION, 'VEC3', 3, [5126], 50_000)
@@ -269,39 +277,40 @@ export function analyzeFishClipEnvelope(bytes: Uint8Array, options: FishClipEnve
     check(weights.length === positions.length && joints.length === positions.length && positions.every(p => p.every(x => Math.abs(x) <= 2)),
       'Geometry count/index/coordinate mismatch')
     let indexCount = 0
-    for (const part of doc.meshes[0].primitives) {
+    for (const part of mesh0.primitives) {
       const indices = access(part.indices, 'SCALAR', 1, [5123, 5125], 300_000 - indexCount)
-      check(indices.length % 3 === 0 && indices.every(([i]) => i < positions.length), 'Geometry count/index/coordinate mismatch')
+      check(indices.length % 3 === 0 && indices.every(([i]) => i! < positions.length), 'Geometry count/index/coordinate mismatch')
       indexCount += indices.length
     }
     const lows = [Infinity, Infinity, Infinity], highs = [-Infinity, -Infinity, -Infinity]
-    for (const p of positions) for (let c = 0; c < 3; c++) { lows[c] = Math.min(lows[c], p[c]); highs[c] = Math.max(highs[c], p[c]) }
-    const sourceLength = highs[2] - lows[2]
+    for (const p of positions) for (let c = 0; c < 3; c++) { lows[c] = Math.min(lows[c]!, p[c]!); highs[c] = Math.max(highs[c]!, p[c]!) }
+    const sourceLength = highs[2]! - lows[2]!
     check(Math.abs(sourceLength - sourceReference.lengthM) <= 1e-9, 'Explicit +Z source reference differs from exact geometry')
-    check(Array.isArray(metadata.dimensionsM) && metadata.dimensionsM.length === 3 && metadata.dimensionsM.every((x: number, i: number) => finite(x) && Math.abs(x - (highs[i] - lows[i])) <= 1e-5), 'Declared meter dimensions mismatch')
-    const clip = doc.animations[0]
+    check(Array.isArray(metadata!.dimensionsM) && metadata!.dimensionsM.length === 3 && metadata!.dimensionsM.every((x: unknown, i: number) => finite(x) && Math.abs(x - (highs[i]! - lows[i]!)) <= 1e-5), 'Declared meter dimensions mismatch')
+    const clip = doc.animations![0]!
     check(clip.name === clipName && Array.isArray(clip.channels) && clip.channels.length > 0 && clip.channels.length <= 96 && Array.isArray(clip.samplers) && clip.samplers.length <= 96, 'Selected single clip missing or channel limits exceeded')
     const deltas = nodes.map(() => 0), targets = new Set<string>(), rotationTargets = new Set<number>()
     for (const channel of clip.channels) {
       const id = channel.target?.node, path = channel.target?.path, key = `${id}/${path}`
-      check(jointIds.includes(id) && ['rotation', 'translation', 'scale'].includes(path) && !targets.has(key), 'Unsupported/duplicate animation target')
+      check(typeof id === 'number' && jointIds.includes(id) && ['rotation', 'translation', 'scale'].includes(path) && !targets.has(key), 'Unsupported/duplicate animation target')
+      const targetId = id as number
       targets.add(key)
       check(Number.isSafeInteger(channel.sampler) && channel.sampler >= 0 && channel.sampler < clip.samplers.length, 'Invalid animation sampler')
-      const sampler = clip.samplers[channel.sampler], interpolation = sampler.interpolation ?? 'LINEAR'
-      const times = access(sampler.input, 'SCALAR', 1, [5126], 4096).map(([t]) => t)
-      check(times.length >= 2 && times.every((t, i) => t >= 0 && t <= 60 && (i === 0 || t > times[i - 1])), 'Invalid bounded animation timestamps')
+      const sampler = clip.samplers[channel.sampler]!, interpolation = sampler.interpolation ?? 'LINEAR'
+      const times = access(sampler.input, 'SCALAR', 1, [5126], 4096).map(([t]) => t!)
+      check(times.length >= 2 && times.every((t, i) => t >= 0 && t <= 60 && (i === 0 || t > times[i - 1]!)), 'Invalid bounded animation timestamps')
       const values = access(sampler.output, path === 'rotation' ? 'VEC4' : 'VEC3', path === 'rotation' ? 4 : 3, [5126], 4096)
       check(values.length === times.length, 'Animation key count mismatch')
       if (path !== 'rotation') {
-        check(interpolation === 'STEP' && values.every(v => same(v, values[0])), 'Only constant STEP translation/scale is supported')
+        check(interpolation === 'STEP' && values.every(v => same(v, values[0]!)), 'Only constant STEP translation/scale is supported')
         const value = array(values[0], 3, `clip ${path}`, path === 'scale' ? 4 : 2)
-        if (path === 'scale') { check(value.every(x => x > 0), 'Nonpositive animated scale'); S[id] = value } else T[id] = value
+        if (path === 'scale') { check(value.every(x => x > 0), 'Nonpositive animated scale'); S[targetId] = value } else T[targetId] = value
       } else {
-        rotationTargets.add(id)
-        check(interpolation === 'LINEAR' || (interpolation === 'STEP' && values.every(v => same(v, values[0]))), 'Only shortest LINEAR or constant STEP rotation is supported')
+        rotationTargets.add(targetId)
+        check(interpolation === 'LINEAR' || (interpolation === 'STEP' && values.every(v => same(v, values[0]!))), 'Only shortest LINEAR or constant STEP rotation is supported')
         const quats = values.map(unitQ)
         for (let k = 0; k + 1 < quats.length; k++) {
-          deltas[id] = Math.max(deltas[id], shortestArcRotationDifference(quats[k], quats[k + 1], Q[id]))
+          deltas[targetId] = Math.max(deltas[targetId]!, shortestArcRotationDifference(quats[k]!, quats[k + 1]!, Q[targetId]!))
         }
       }
     }
@@ -364,7 +373,7 @@ export function analyzeFishClipEnvelope(bytes: Uint8Array, options: FishClipEnve
       const radiusM = sourceRadius * uniformScale + paddingM
       check(Number.isFinite(radiusM) && radiusM > 0 && radiusM <= 10 && Number.isFinite(absoluteBound), 'Unbounded envelope arithmetic')
       const certificate: ClipSphereCertificate = {
-        scope: 'single-clip-only', sourceSha256, assetId: metadata.id, clipName,
+        scope: 'single-clip-only', sourceSha256, assetId, clipName,
         centerM: [0, 0, 0], radiusM, uniformScale, sourceReference, adultLengthM,
         ...(capsuleHalfAxisM === undefined ? {} : {
           capsule: { halfAxisM: capsuleHalfAxisM, radiusM: Math.min(radiusM, capsuleReferenceRadius * uniformScale + paddingM) },

@@ -1,11 +1,17 @@
 import { createHash } from 'node:crypto'
+import {
+  GLB_CHUNK_JSON,
+  parseGlbBuffer,
+  type GltfNode,
+  type ReefAssetMetadata,
+  type ReefSocketIntent,
+} from './gltf-document.ts'
 
 type Vec3 = [number, number, number]
 type Quat = [number, number, number, number]
 type Mat4 = number[]
 type Triangle = { meshId: string; role: string | null; nodeIndex: number; index: number; a: Vec3; b: Vec3; c: Vec3; normal: Vec3; min: Vec3; max: Vec3; center: Vec3 }
 type AabbNode = { min: Vec3; max: Vec3; left?: AabbNode; right?: AabbNode; triangles?: Triangle[] }
-type ReefSocketIntent = { role?: unknown; parentMesh?: unknown; archetype?: unknown; footprintRadiusM?: unknown; clearanceRadiusM?: unknown; [key: string]: unknown }
 type RawTransform = { matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[] }
 type SocketNode = { nodeIndex: number; name: string; intent?: ReefSocketIntent; rawTransform: RawTransform; transformError?: string; position?: Vec3; up?: Vec3; rotation?: Quat }
 
@@ -65,7 +71,7 @@ function multiplyMat(a: readonly number[], b: readonly number[]): Mat4 {
   for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) out[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]
   return out
 }
-function localMatrix(node: any): Mat4 {
+function localMatrix(node: GltfNode): Mat4 {
   if (node.matrix !== undefined) {
     if (node.translation !== undefined || node.rotation !== undefined || node.scale !== undefined) fail(`node ${node.name ?? '?'} declares matrix and TRS`)
     if (!finiteVec(node.matrix, 16)) fail(`node ${node.name ?? '?'} has an invalid matrix`)
@@ -110,28 +116,30 @@ function orientationQuaternion(m: readonly number[]): Quat {
 }
 
 function parseGlb(bytes: Uint8Array) {
-  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  if (b.length < 20 || b.toString('ascii', 0, 4) !== 'glTF') fail('not a GLB file')
-  if (b.readUInt32LE(4) !== 2) fail('only glTF 2 is supported')
-  if (b.readUInt32LE(8) !== b.length) fail('declared GLB length does not match file length')
-  let offset = 12, doc: any, bin: Buffer | undefined, seenJson = false, seenBin = false
-  while (offset < b.length) {
-    if (offset + 8 > b.length) fail('truncated GLB chunk header')
-    const length = b.readUInt32LE(offset), type = b.readUInt32LE(offset + 4); offset += 8
-    if (length % 4 !== 0 || offset + length > b.length) fail('invalid GLB chunk length')
-    const chunk = b.subarray(offset, offset + length); offset += length
-    if (type === 0x4e4f534a) { if (seenJson) fail('multiple JSON chunks'); doc = JSON.parse(chunk.toString('utf8').trim()); seenJson = true }
-    else if (type === 0x004e4942) { if (seenBin) fail('multiple BIN chunks'); bin = chunk; seenBin = true }
+  let doc, bin: Buffer, firstChunkType: number
+  try {
+    const parsed = parseGlbBuffer(bytes, {
+      requireFourByteChunkAlignment: true,
+      requireBinaryChunk: true,
+    })
+    doc = parsed.doc
+    bin = parsed.binary
+    firstChunkType = parsed.firstChunkType
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error))
   }
-  if (!seenJson || !doc) fail('missing JSON chunk')
-  if (!Array.isArray(doc.buffers) || doc.buffers.length !== 1 || doc.buffers[0].uri !== undefined || !bin) fail('expected one embedded GLB buffer')
-  const declaredBufferLength = doc.buffers[0].byteLength
+  if (!Array.isArray(doc.buffers) || doc.buffers.length !== 1 || doc.buffers[0]!.uri !== undefined) fail('expected one embedded GLB buffer')
+  const declaredBufferLength = doc.buffers[0]!.byteLength
   if (!Number.isInteger(declaredBufferLength) || declaredBufferLength < 0 || declaredBufferLength > bin.length || bin.length - declaredBufferLength > 3) fail('embedded buffer length mismatch')
   if (!Array.isArray(doc.bufferViews) || !Array.isArray(doc.accessors) || !Array.isArray(doc.nodes) || !Array.isArray(doc.meshes) || !Array.isArray(doc.scenes) || !doc.scenes.length) fail('missing required glTF arrays/default scene')
+  const bufferViews = doc.bufferViews
+  const accessors = doc.accessors
+  const meshes = doc.meshes
+  const scenes = doc.scenes
   const sceneIndex = doc.scene ?? 0
-  if (!Number.isInteger(sceneIndex) || sceneIndex < 0 || sceneIndex >= doc.scenes.length) fail('invalid default scene index')
-  const checkView = (index: number, accessorName: string) => {
-    const view = doc.bufferViews[index]
+  if (!Number.isInteger(sceneIndex) || sceneIndex < 0 || sceneIndex >= scenes.length) fail('invalid default scene index')
+  const checkView = (index: number | undefined, accessorName: string) => {
+    const view = index !== undefined ? bufferViews[index] : undefined
     if (!view || view.buffer !== 0 || !Number.isInteger(view.byteLength) || view.byteLength < 0) fail(`${accessorName} has invalid bufferView`)
     const start = view.byteOffset ?? 0, end = start + view.byteLength
     if (!Number.isInteger(start) || start < 0 || end > declaredBufferLength) fail(`${accessorName} bufferView lies outside embedded buffer`)
@@ -139,34 +147,35 @@ function parseGlb(bytes: Uint8Array) {
     return view
   }
   const readAccessor = (index: number, expectedType: string, allowedTypes: number[]) => {
-    const a = doc.accessors[index]
+    const a = accessors[index]
     if (!a || a.type !== expectedType || !allowedTypes.includes(a.componentType) || !Number.isInteger(a.count) || a.count < 0) fail(`unsupported accessor ${index}`)
     if (a.sparse) fail(`sparse accessor ${index} is unsupported`)
     if (a.normalized && a.componentType === 5126) fail(`accessor ${index} illegally marks float values normalized`)
     const view = checkView(a.bufferView, `accessor ${index}`)
-    const size = ({ 5121: 1, 5123: 2, 5125: 4, 5126: 4 } as Record<number, number>)[a.componentType]
-    const components = ({ SCALAR: 1, VEC3: 3 } as Record<string, number>)[a.type]
+    const size = ({ 5121: 1, 5123: 2, 5125: 4, 5126: 4 } as Record<number, number>)[a.componentType]!
+    const components = ({ SCALAR: 1, VEC3: 3 } as Record<string, number>)[a.type]!
     const stride = view.byteStride ?? size * components, start = (view.byteOffset ?? 0) + (a.byteOffset ?? 0)
     if (!Number.isInteger(start) || start < (view.byteOffset ?? 0) || start + Math.max(0, a.count - 1) * stride + size * components > (view.byteOffset ?? 0) + view.byteLength) fail(`accessor ${index} exceeds bufferView`)
     if (stride < size * components || stride % size !== 0 || start % size !== 0) fail(`accessor ${index} has invalid stride/alignment`)
     const values = new Array<number>(a.count * components)
     for (let i = 0; i < a.count; i++) for (let j = 0; j < components; j++) {
       const p = start + i * stride + j * size
-      const value = a.componentType === 5126 ? bin!.readFloatLE(p) : a.componentType === 5123 ? bin!.readUInt16LE(p) : a.componentType === 5121 ? bin!.readUInt8(p) : bin!.readUInt32LE(p)
+      const value = a.componentType === 5126 ? bin.readFloatLE(p) : a.componentType === 5123 ? bin.readUInt16LE(p) : a.componentType === 5121 ? bin.readUInt8(p) : bin.readUInt32LE(p)
       if (!Number.isFinite(value)) fail(`accessor ${index} has non-finite values`)
       values[i * components + j] = value
     }
     return { accessor: a, values }
   }
-  const nodes = doc.nodes as any[]
+  const nodes: GltfNode[] = doc.nodes
   const parents = new Array<number | undefined>(nodes.length)
   for (const [parent, node] of nodes.entries()) for (const child of node.children ?? []) {
     if (!Number.isInteger(child) || child < 0 || child >= nodes.length || parents[child] !== undefined) fail('node hierarchy has invalid child or multiple parents')
     parents[child] = parent
   }
   const allSockets: SocketNode[] = [], triangles: Triangle[] = [], visited = new Set<number>(), active = new Set<number>()
-  let triangleIndex = 0, rootAsset: any = null
-  const sceneNodes = doc.scenes[sceneIndex].nodes
+  let triangleIndex = 0
+  const state: { rootAsset: ReefAssetMetadata | null } = { rootAsset: null }
+  const sceneNodes = scenes[sceneIndex]!.nodes
   if (!Array.isArray(sceneNodes)) fail('default scene has no root node list')
   const visit = (nodeIndex: number, parentWorld: Mat4) => {
     if (active.has(nodeIndex) || visited.has(nodeIndex)) fail('default scene contains a cycle or multiply-instanced node')
@@ -181,7 +190,7 @@ function parseGlb(bytes: Uint8Array) {
       active.delete(nodeIndex); return
     }
     const world = multiplyMat(parentWorld, local)
-    if (node.extras?.reefAsset) rootAsset = node.extras.reefAsset
+    if (node.extras?.reefAsset) state.rootAsset = node.extras.reefAsset
     const isSocket = node.name?.startsWith('socket_') || node.extras?.reefSocket
     if (isSocket) {
       try {
@@ -193,7 +202,7 @@ function parseGlb(bytes: Uint8Array) {
     }
     if (node.mesh !== undefined) {
       if (node.skin !== undefined || node.weights !== undefined) fail(`node ${node.name ?? nodeIndex} is skinned or morphed`)
-      const mesh = doc.meshes[node.mesh]
+      const mesh = meshes[node.mesh]
       if (!mesh || !Array.isArray(mesh.primitives)) fail(`node ${node.name ?? nodeIndex} references invalid mesh`)
       if (mesh.weights !== undefined) fail(`mesh ${node.mesh} has morph weights`)
       for (const [primitiveIndex, primitive] of mesh.primitives.entries()) {
@@ -201,9 +210,9 @@ function parseGlb(bytes: Uint8Array) {
         if ((primitive.mode ?? 4) !== 4) fail(`mesh ${node.mesh} primitive ${primitiveIndex} is not TRIANGLES`)
         if (primitive.targets !== undefined) fail(`mesh ${node.mesh} primitive ${primitiveIndex} has morph targets`)
         if (!primitive.attributes || !Number.isInteger(primitive.attributes.POSITION)) fail(`mesh ${node.mesh} primitive ${primitiveIndex} has no POSITION`)
-        const pos = readAccessor(primitive.attributes.POSITION, 'VEC3', [5126])
+        const pos = readAccessor(primitive.attributes.POSITION!, 'VEC3', [5126])
         const xyz: Vec3[] = []
-        for (let i = 0; i < pos.values.length; i += 3) xyz.push(transformPoint(world, [pos.values[i], pos.values[i + 1], pos.values[i + 2]]))
+        for (let i = 0; i < pos.values.length; i += 3) xyz.push(transformPoint(world, [pos.values[i]!, pos.values[i + 1]!, pos.values[i + 2]!]))
         let indexValues: number[]
         if (primitive.indices === undefined) indexValues = xyz.map((_, i) => i)
         else {
@@ -216,9 +225,9 @@ function parseGlb(bytes: Uint8Array) {
         const primitiveRole = primitive.extras?.reefPrimitive ?? nodeRole
         const meshId = typeof primitiveRole?.id === 'string' ? primitiveRole.id : typeof mesh.name === 'string' ? mesh.name : `mesh-${node.mesh}`
         for (let i = 0; i < indexValues.length; i += 3) {
-          const ia = indexValues[i], ib = indexValues[i + 1], ic = indexValues[i + 2]
+          const ia = indexValues[i]!, ib = indexValues[i + 1]!, ic = indexValues[i + 2]!
           if (![ia, ib, ic].every(x => Number.isInteger(x) && x >= 0 && x < xyz.length)) fail(`mesh ${node.mesh} has out-of-range index`)
-          const a = xyz[ia], b = xyz[ib], c = xyz[ic], rawNormal = cross(vec(b, a), vec(c, a))
+          const a = xyz[ia]!, b = xyz[ib]!, c = xyz[ic]!, rawNormal = cross(vec(b, a), vec(c, a))
           const magnitude = norm(rawNormal)
           if (!(magnitude > EPS)) continue
           const normal = mul(rawNormal, 1 / magnitude)
@@ -233,26 +242,30 @@ function parseGlb(bytes: Uint8Array) {
     active.delete(nodeIndex)
   }
   for (const nodeIndex of sceneNodes) visit(nodeIndex, identity())
-  if (!rootAsset || rootAsset.kind !== 'rock') fail('default scene has no rock reefAsset metadata')
-  return { allSockets, triangles, rootAsset }
+  const resolvedRootAsset = state.rootAsset
+  if (!resolvedRootAsset || resolvedRootAsset.kind !== 'rock') fail('default scene has no rock reefAsset metadata')
+  return { doc, firstChunkType, allSockets, triangles, rootAsset: resolvedRootAsset }
 }
 
-function rawTransform(node: any): RawTransform { return node.matrix ? { matrix: [...node.matrix] } : { translation: [...(node.translation ?? [0, 0, 0])], rotation: [...(node.rotation ?? [0, 0, 0, 1])], scale: [...(node.scale ?? [1, 1, 1]) ] } }
+function rawTransform(node: GltfNode): RawTransform { return node.matrix ? { matrix: [...node.matrix] } : { translation: [...(node.translation ?? [0, 0, 0])], rotation: [...(node.rotation ?? [0, 0, 0, 1])], scale: [...(node.scale ?? [1, 1, 1])] } }
 
 /** Narrow read-only collision scope. Parsing, transforms and socket behavior stay unchanged. */
 export function readRockCollisionGeometry(bytes: Uint8Array): RockCollisionGeometry {
   const parsed = parseGlb(bytes)
-  const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  if (buffer.readUInt32LE(16) !== 0x4e4f534a) fail('collision inspection requires the JSON chunk first')
-  const doc = JSON.parse(buffer.toString('utf8', 20, 20 + buffer.readUInt32LE(12)).trim())
-  const roots = doc.scenes[doc.scene ?? 0].nodes
+  if (parsed.firstChunkType !== GLB_CHUNK_JSON) fail('collision inspection requires the JSON chunk first')
+  const { doc } = parsed
+  const scenes = doc.scenes!
+  const nodes = doc.nodes!
+  const meshes = doc.meshes!
+  const accessors = doc.accessors!
+  const roots = scenes[doc.scene ?? 0]!.nodes!
   if (roots.length !== 1) fail('collision inspection requires one canonical rock root')
-  const root = doc.nodes[roots[0]], metadata = root.extras?.reefAsset
+  const root = nodes[roots[0]!]!, metadata = root.extras?.reefAsset
   if (metadata?.schema !== 'reef-asset-v1' || metadata.kind !== 'rock' || typeof metadata.id !== 'string' || !/^[a-z][a-z0-9_-]*$/.test(metadata.id)
     || metadata.units !== 'meter' || metadata.upAxis !== '+Y' || metadata.origin !== 'local') fail('collision root must declare reef-asset-v1 rock, meter, +Y and local origin')
   let meshCount = 0, assetCount = 0, expectedTriangles = 0
   const visit = (index: number, socketAncestor = false) => {
-    const node = doc.nodes[index]
+    const node = nodes[index]!
     if (node.extensions?.EXT_mesh_gpu_instancing) fail('collision inspection does not support GPU-instanced geometry')
     if (node.extras?.reefAsset) assetCount++
     const socket = node.name?.startsWith('socket_') || node.extras?.reefSocket
@@ -260,20 +273,21 @@ export function readRockCollisionGeometry(bytes: Uint8Array): RockCollisionGeome
     if (node.mesh !== undefined) {
       if (socket || socketAncestor) fail('collision inspection does not support geometry inside socket hierarchies')
       meshCount++
-      for (const primitive of doc.meshes[node.mesh].primitives) {
+      for (const primitive of meshes[node.mesh]!.primitives) {
         if (primitive.extensions && Object.keys(primitive.extensions).length) fail('collision inspection does not support primitive extensions')
-        expectedTriangles += doc.accessors[primitive.indices ?? primitive.attributes.POSITION].count / 3
+        const accessorIdx = primitive.indices ?? primitive.attributes.POSITION!
+        expectedTriangles += accessors[accessorIdx]!.count / 3
       }
     }
     for (const child of node.children ?? []) visit(child, socketAncestor || Boolean(socket))
   }
-  visit(roots[0])
+  visit(roots[0]!)
   if (assetCount !== 1 || meshCount !== 1) fail('collision inspection requires one asset and one active mesh; instances are unsupported')
   if (expectedTriangles !== parsed.triangles.length) fail('collision inspection rejects skipped degenerate triangles')
   if (!parsed.triangles.length || parsed.triangles.some(triangle => triangle.role !== 'rock')) fail('collision inspection requires nonempty rock-only triangles')
   if (new Set(parsed.triangles.map(triangle => triangle.meshId)).size !== 1) fail('collision inspection requires one rock primitive identity')
   const boundsM = boundsFor(parsed.triangles)
-  if (!finiteVec(metadata.dimensionsM, 3) || metadata.dimensionsM.some((value: number, i: number) => value <= 0 || Math.abs(value - (boundsM.max[i] - boundsM.min[i])) > 1e-5)) fail('collision root dimensions differ from actual meter geometry')
+  if (!finiteVec(metadata.dimensionsM, 3) || metadata.dimensionsM.some((value: number, i: number) => value <= 0 || Math.abs(value - (boundsM.max[i]! - boundsM.min[i]!)) > 1e-5)) fail('collision root dimensions differ from actual meter geometry')
   return {
     assetId: metadata.id, sourceSha256: createHash('sha256').update(bytes).digest('hex'), boundsM,
     triangles: parsed.triangles.map(({ meshId, index, a, b, c }) => ({ meshId, index, a: [...a], b: [...b], c: [...c] })),
