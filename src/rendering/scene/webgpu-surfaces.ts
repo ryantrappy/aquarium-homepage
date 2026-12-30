@@ -144,24 +144,21 @@ function shade(
       color = acro.color
       emission = acro.emission
       addBiofluorescence(acro.fluorescence)
-    }
-    const hi = color.r.max(color.g).max(color.b)
-    const lo = color.r.min(color.g).min(color.b)
-    const chroma = smoothstep(.22,.78,hi.sub(lo).div(hi.max(.05)))
-    const fluorescence = chroma.mul(sun.mul(.72).add(.28)).mul(grade.fluorescence ?? 0)
-    const scatter = rim.pow(2.6).mul(grade.subsurfaceRim ?? 0).mul(sun.mul(.90).add(.10))
-    if (clamPart && clamUniforms) {
+    } else if (clamPart && clamUniforms) {
       const clam = shadeReactiveWebGPUClam(node, color, up, rim, emission, clamUniforms, clamPart)
       color = clam.color
       emission = clam.emission
       addBiofluorescence(clam.fluorescence)
     } else {
+      const hi = color.r.max(color.g).max(color.b)
+      const lo = color.r.min(color.g).min(color.b)
+      const chroma = smoothstep(.22,.78,hi.sub(lo).div(hi.max(.05)))
+      const fluorescence = chroma.mul(sun.mul(.72).add(.28)).mul(grade.fluorescence ?? 0)
+      const scatter = rim.pow(2.6).mul(grade.subsurfaceRim ?? 0).mul(sun.mul(.90).add(.10))
       emission = emission.add(color.mul(fluorescence.add(scatter)))
-      if (!grade.branchHeight) {
-        const luma = color.r.mul(0.2126).add(color.g.mul(0.7152)).add(color.b.mul(0.0722))
-        const chromaHue = color.sub(vec3(luma)).mul(2.15).add(color).clamp(0, 1.35)
-        addBiofluorescence(chromaHue.mul(chroma.mul(.62).add(.18)).mul(sun.mul(.68).add(.32)).mul(.88))
-      }
+      const luma = color.r.mul(0.2126).add(color.g.mul(0.7152)).add(color.b.mul(0.0722))
+      const chromaHue = color.sub(vec3(luma)).mul(2.15).add(color).clamp(0, 1.35)
+      addBiofluorescence(chromaHue.mul(chroma.mul(.62).add(.18)).mul(sun.mul(.68).add(.32)).mul(.88))
     }
   }
   if (inputs.coralMask) {

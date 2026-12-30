@@ -1,5 +1,6 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as THREE from 'three'
+import { markBranchGrowth } from './branch-growth'
 import { joinBranchSeams, shapeRadialCups } from './branch-tissue'
 
 // The exporter encodes normalized distance and one random seed per strand.
@@ -163,6 +164,7 @@ export function shapeBranchCrown(source: THREE.BufferGeometry, side: number, hei
     }
   }
   if (joined) return shapeRadialCups(geometry)
+  if (webgpu) markBranchGrowth(geometry)
   geometry.computeBoundingBox()
   geometry.computeBoundingSphere()
   return geometry

@@ -283,6 +283,26 @@ it('rolls the lips on real staghorn cups, preserving the six basal corners and f
   expect(p.count).toBeLessThan(source.attributes.position.count / 2)
   expect(lips.index!.count).toBeGreaterThan(joined.index!.count)
   const bent = shapeBranchCrown(source, -1, REEF_FRESH_CORAL_ENTRIES[0].dimensions_three[1], true)
+  const tissue = bent.getAttribute('branchTissue')
+  const branch = bent.getAttribute('position')
+  expect(source.hasAttribute('branchTissue')).toBe(false)
+  expect(tissue.count).toBe(branch.count)
+  expect(tissue.normalized).toBe(true)
+  let rims = 0, recesses = 0, tips = 0, lowerTips = 0, basalGrowth = 0
+  for (let i = 0; i < tissue.count; i++) {
+    rims += tissue.getY(i)
+    recesses += tissue.getZ(i)
+    if (tissue.getX(i) > .60) {
+      tips++
+      if (branch.getY(i) < .4 && Math.abs(branch.getX(i)) > .31) lowerTips++
+    }
+    if (branch.getY(i) < .035) basalGrowth += tissue.getX(i)
+  }
+  expect(rims).toBe(2100 * 6)
+  expect(recesses).toBe(2100 * 6)
+  expect(tips).toBeLessThan(tissue.count * .18)
+  expect(lowerTips).toBeGreaterThan(0)
+  expect(basalGrowth).toBe(0)
   const index = bent.index!.array
   const cross = (points: typeof p, i: number, out: THREE.Vector3) => {
     a.fromBufferAttribute(points, index[i])

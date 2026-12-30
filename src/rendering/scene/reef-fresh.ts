@@ -4,6 +4,7 @@ import { hammerMaterial, hammerTissue } from './hammer-coral'
 import { inflateAcan } from './acan-tissue'
 import { extendScrollPolyps } from './scroll-polyps'
 import { growTentacles } from './reef-tentacles'
+import { markBranchGrowth } from './branch-growth'
 import { joinBranchSeams, shapeRadialCups } from './branch-tissue'
 import { layerMontipora, polypPlacements, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { installOverviewIndex, type OverviewFaces } from './reef-overview'
@@ -825,7 +826,7 @@ export function assembleReefFreshScene(options: {
         grown = shapeBranchCrown(sourceGeometry, Math.sign(px), entry.dimensions_three[1], options.webgpu)
       } else if (options.webgpu && entry.id.includes('_smallbranching_')) {
         grown = joinBranchSeams(sourceGeometry)
-        if (grown) grown = shapeRadialCups(grown)
+        grown = grown ? shapeRadialCups(grown) : markBranchGrowth(sourceGeometry.clone())
       } else if (motion.type === 'tentacle_sway' && sourceGeometry.hasAttribute('uv1')) {
         if (options.webgpu && (torch || isHostAnemone)) grown = growTentacles(sourceGeometry, torch, compact)
         if (grown) tissue = torch ? 'torch' : 'bubble'

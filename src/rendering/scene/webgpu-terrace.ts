@@ -152,7 +152,14 @@ export function shadeWebGPUTerraceCoral(
     const marginGlow = vec3(0.10, 1.08, 1.14).mul(rimMask.mul(0.74).add(rim.pow(2.0).mul(0.22)))
     fluorescence = eyeGlow.add(marginGlow).mul(sunGate).mul(contact)
   } else {
-    // Default terrace (e.g. reef-acropora-citrine): sun-gate cleanly so shaded branches integrate naturally.
+    // Citrine has a supplied growth channel. Separate its cream axial
+    // growth from olive tissue further down each crowded branch.
+    if (colonyId === 'reef-acropora-citrine') {
+      const growth = smoothstep(.52, .94, tip)
+      const stem = mix(vec3(.24, .125, .035), color, tip.mul(.46).add(.39))
+      color = mix(stem, color.mul(.53).add(vec3(.53, .43, .19)), growth)
+      scattering = growth.mul(.17).add(.13)
+    }
     color = color.mul(sun.mul(.24).add(.76)).mul(detail.g.mul(-.54).add(1))
       .add(vec3(.35, .38, .087).mul(detail.r))
     node.roughnessNode = mix(float(.65), float(.48), detail.r)
