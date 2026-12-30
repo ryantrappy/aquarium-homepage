@@ -86,6 +86,10 @@ describe('rio-negro-habitat', () => {
     expect(desktop.floatingFrogbitCount).toBe(5)
     expect(desktop.floatingFrogbitGroup).toBeDefined()
     expect(desktop.group.getObjectByName('RioNegroFloatingFrogbit')).toBeDefined()
+    expect(desktop.snaggedLeafCount).toBe(12)
+    expect(desktop.snaggedLeafBatches).toHaveLength(2)
+    expect(desktop.humicDetritusPatchCount).toBeGreaterThanOrEqual(4)
+    expect(desktop.group.getObjectByName('RioNegroHumicDetritus')).toBeDefined()
     expect(desktop.humicMoteBatch).toBeDefined()
     expect(desktop.group.getObjectByName('RioNegroBotanicalPods')).toBeDefined()
     expect(desktop.group.getObjectByName('RioNegroRiverPebbles')).toBeDefined()
@@ -125,6 +129,16 @@ describe('rio-negro-habitat', () => {
       expect(node.userData.shaftNonOccluder).toBe(true)
       node.raycast(raycaster, hits)
     })
+    desktop.humicDetritusGroup?.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return
+      expect(node.castShadow).toBe(false)
+      expect(node.receiveShadow).toBe(true)
+      node.raycast(raycaster, hits)
+    })
+    for (const snagBatch of desktop.snaggedLeafBatches ?? []) {
+      expect(snagBatch.castShadow).toBe(false)
+      snagBatch.raycast(raycaster, hits)
+    }
     expect(desktop.humicMoteBatch!.castShadow).toBe(false)
     expect(desktop.humicMoteBatch!.receiveShadow).toBe(false)
     expect(desktop.humicMoteBatch!.userData.shaftNonOccluder).toBe(true)
