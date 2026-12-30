@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-marbled-hatchetfish",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.431053,
+        0.859863,
+        1.996075
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "20dfc71e4972d8eacf4895ab4de2baec124ceeae5142a8304d1453a86543e711",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_marbled_hatchetfish.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Marbled hatchetfish (Carnegiella strigata) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-216 Rio Negro studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.215526,
+      -0.431011,
+      -0.996075
+    ],
+    "max": [
+      0.215526,
+      0.428852,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "marbled_hatchetfish_body",
+      "role": "fish",
+      "vertexCount": 4040,
+      "boundsM": {
+        "min": [
+          -0.215526,
+          -0.431011,
+          -0.996075
+        ],
+        "max": [
+          0.215526,
+          0.428852,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Carnegiella strigata)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq216/originals/marbled-hatchetfish.png",
+    "referenceHeightToLength": 0.436703,
+    "measuredHeightToLength": 0.430777,
+    "relativeDeviationPct": 1.36
+  }
+}

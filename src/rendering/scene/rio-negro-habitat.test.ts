@@ -28,7 +28,7 @@ function mockTemplate(meshCount = 1): THREE.Group {
 }
 
 describe('rio-negro-habitat', () => {
-  it('registers all 10 freshwater assets in freshwater/manifest.json and bundles every GLB & thumbnail on disk', () => {
+  it('registers all 14 freshwater assets in freshwater/manifest.json and bundles every GLB & thumbnail on disk', () => {
     const manifestPath = path.resolve(process.cwd(), 'src/rendering/assets/freshwater/manifest.json')
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
       schema: string
@@ -38,8 +38,8 @@ describe('rio-negro-habitat', () => {
     }
     expect(manifest.schema).toBe('freshwater-asset-manifest-v1')
     expect(manifest.habitat).toBe('rio-negro')
-    expect(manifest.assetCount).toBe(10)
-    expect(manifest.assets).toHaveLength(10)
+    expect(manifest.assetCount).toBe(14)
+    expect(manifest.assets).toHaveLength(14)
     for (const asset of manifest.assets) {
       expect(asset.license).toBe('original')
       const fullPath = path.resolve(process.cwd(), asset.path)

@@ -20,6 +20,10 @@ export const RIO_NEGRO_FISH_MODEL_URLS: Readonly<Record<RioNegroSpeciesId, strin
   'rummy-nose-tetra': new URL('../assets/freshwater/rummy-nose-tetra.glb', import.meta.url).href,
   'adolfos-cory': new URL('../assets/freshwater/adolfos-cory.glb', import.meta.url).href,
   'starlight-bristlenose': new URL('../assets/freshwater/starlight-bristlenose.glb', import.meta.url).href,
+  'marbled-hatchetfish': new URL('../assets/freshwater/marbled-hatchetfish.glb', import.meta.url).href,
+  'hockeystick-pencilfish': new URL('../assets/freshwater/hockeystick-pencilfish.glb', import.meta.url).href,
+  'flag-cichlid': new URL('../assets/freshwater/flag-cichlid.glb', import.meta.url).href,
+  'cupid-eartheater': new URL('../assets/freshwater/cupid-eartheater.glb', import.meta.url).href,
 })
 
 /** Measured nose-to-tail swim-axis length of each Rio Negro GLB (~1.93-2.04 canonical units). */
@@ -30,6 +34,10 @@ export const RIO_NEGRO_SWIM_AXIS_LENGTH: Readonly<Record<RioNegroSpeciesId, numb
   'rummy-nose-tetra': 2.0,
   'adolfos-cory': 2.0,
   'starlight-bristlenose': 2.0398,
+  'marbled-hatchetfish': 1.9961,
+  'hockeystick-pencilfish': 1.9961,
+  'flag-cichlid': 1.9892,
+  'cupid-eartheater': 1.9902,
 })
 
 export function rioNegroFishRenderLength(speciesId: RioNegroSpeciesId): number {

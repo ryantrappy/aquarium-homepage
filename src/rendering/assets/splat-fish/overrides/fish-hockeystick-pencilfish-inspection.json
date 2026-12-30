@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-hockeystick-pencilfish",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.294539,
+        0.625123,
+        1.996075
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "6f9255f504e02a20452e615c64dc42f195244db4cef66582e14a6435a6f817eb",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_hockeystick_pencilfish.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Hockeystick pencilfish (Nannostomus eques) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-216 Rio Negro studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.14727,
+      -0.306183,
+      -0.996075
+    ],
+    "max": [
+      0.14727,
+      0.31894,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "hockeystick_pencilfish_body",
+      "role": "fish",
+      "vertexCount": 4334,
+      "boundsM": {
+        "min": [
+          -0.14727,
+          -0.306183,
+          -0.996075
+        ],
+        "max": [
+          0.14727,
+          0.31894,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Nannostomus eques)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq216/originals/hockeystick-pencilfish.png",
+    "referenceHeightToLength": 0.319921,
+    "measuredHeightToLength": 0.313176,
+    "relativeDeviationPct": 2.11
+  }
+}

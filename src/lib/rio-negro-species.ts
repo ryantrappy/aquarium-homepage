@@ -7,6 +7,10 @@ export type RioNegroSpeciesId =
   | 'rummy-nose-tetra'
   | 'adolfos-cory'
   | 'starlight-bristlenose'
+  | 'marbled-hatchetfish'
+  | 'hockeystick-pencilfish'
+  | 'flag-cichlid'
+  | 'cupid-eartheater'
 
 export type RioNegroSpecies = Readonly<{
   id: RioNegroSpeciesId
@@ -21,7 +25,7 @@ export type RioNegroSpecies = Readonly<{
   /** Preferred normalized vertical stratum (0 = surface waterline, 1 = quartz sand floor). */
   depthRange: readonly [number, number]
   /** Stratum role for spawn composition & companion shoals. */
-  stratum: 'upper-root' | 'midwater-school' | 'mid-lower-hero' | 'benthic-sand' | 'wood-grazer'
+  stratum: 'surface-canopy' | 'upper-root' | 'midwater-school' | 'mid-lower-hero' | 'benthic-sand' | 'wood-grazer'
 }>
 
 export const RIO_NEGRO_SPECIES: readonly RioNegroSpecies[] = Object.freeze([
@@ -91,6 +95,50 @@ export const RIO_NEGRO_SPECIES: readonly RioNegroSpecies[] = Object.freeze([
     depthRange: [0.64, 0.94] as const,
     stratum: 'wood-grazer',
   }),
+  Object.freeze({
+    id: 'marbled-hatchetfish',
+    commonName: 'Marbled hatchetfish',
+    scientificName: 'Carnegiella strigata',
+    habitat: 'Calm Rio Negro waterline beneath overhanging flooded-forest roots and sunlit canopy gaps.',
+    thumbnail: '/fish-freshwater/marbled-hatchetfish.webp',
+    renderLengthInches: 2.0,
+    behaviorProxySpeciesId: 'blue-green-chromis',
+    depthRange: [0.04, 0.16] as const,
+    stratum: 'surface-canopy',
+  }),
+  Object.freeze({
+    id: 'hockeystick-pencilfish',
+    commonName: 'Hockeystick pencilfish',
+    scientificName: 'Nannostomus eques',
+    habitat: 'Upper hanging igapó root tangles where small groups hover at a ~42° head-up oblique angle.',
+    thumbnail: '/fish-freshwater/hockeystick-pencilfish.webp',
+    renderLengthInches: 2.25,
+    behaviorProxySpeciesId: 'firefish',
+    depthRange: [0.08, 0.28] as const,
+    stratum: 'upper-root',
+  }),
+  Object.freeze({
+    id: 'flag-cichlid',
+    commonName: 'Flag cichlid',
+    scientificName: 'Mesonauta insignis',
+    habitat: 'Shaded upper-mid Rio Negro branch crowns and hanging root arches in calm blackwater.',
+    thumbnail: '/fish-freshwater/flag-cichlid.webp',
+    renderLengthInches: 5.5,
+    behaviorProxySpeciesId: 'flame-angelfish',
+    depthRange: [0.16, 0.48] as const,
+    stratum: 'upper-root',
+  }),
+  Object.freeze({
+    id: 'cupid-eartheater',
+    commonName: 'Cupid eartheater',
+    scientificName: 'Biotodoma wavrini',
+    habitat: 'Lower-mid tea-amber clearings above pale quartz sand flats, periodically sifting fine silica grains.',
+    thumbnail: '/fish-freshwater/cupid-eartheater.webp',
+    renderLengthInches: 4.75,
+    behaviorProxySpeciesId: 'flame-angelfish',
+    depthRange: [0.64, 0.90] as const,
+    stratum: 'benthic-sand',
+  }),
 ])
 
 const RIO_NEGRO_SPECIES_BY_ID = new Map<string, RioNegroSpecies>(
@@ -112,17 +160,18 @@ export function getRioNegroSpeciesById(id: string): RioNegroSpecies | undefined 
 const SERVICE_ASSIGNMENT_ORDER: readonly RioNegroSpeciesId[] = Object.freeze([
   'heckel-discus',
   'rio-negro-angelfish',
+  'flag-cichlid',
+  'cupid-eartheater',
   'starlight-bristlenose',
   'adolfos-cory',
   'heckel-discus',
   'rio-negro-angelfish',
+  'hockeystick-pencilfish',
   'cardinal-tetra',
   'rummy-nose-tetra',
-  'adolfos-cory',
-  'heckel-discus',
-  'rio-negro-angelfish',
-  'cardinal-tetra',
-  'rummy-nose-tetra',
+  'marbled-hatchetfish',
+  'cupid-eartheater',
+  'flag-cichlid',
   'adolfos-cory',
   'starlight-bristlenose',
 ])
@@ -176,17 +225,25 @@ export function resolveRioNegroAmbientCompanions(
     }
   }
 
-  // Flagship shoals & balanced biotope stocking targets:
+  // Flagship shoals & balanced biotope stocking targets (Phase 1 + Phase 2A — 10 species):
+  // - 4 Marbled hatchetfish (surface-canopy waterline shoal)
+  // - 4 Hockeystick pencilfish (upper-root ~42-deg head-up oblique hover group)
+  // - 1 Flag cichlid (upper-mid hanging-root patrol hero)
   // - 2 Heckel discus (graceful pair cruising mid-lower root arches)
   // - 2 Rio Negro wild angelfish (upper-mid vertical root patrol)
-  // - 9 Cardinal tetras (signature shimmering midwater shoal!)
-  // - 7 Rummy-nose tetras (tight cohesive open-channel school!)
+  // - 9 Cardinal tetras (signature shimmering midwater shoal)
+  // - 7 Rummy-nose tetras (tight cohesive open-channel school)
+  // - 2 Cupid eartheaters (lower-mid quartz sand-sifting pair)
   // - 4 Adolfo's corydoras (lively benthic foraging group on pale quartz sand)
   // - 1 Starlight bristlenose (wood-clinging lower root grazer)
+  pushCompanions('marbled-hatchetfish', 4, [0, 1, -1, 0])
+  pushCompanions('hockeystick-pencilfish', 4, [1, 0, 1, -1])
+  pushCompanions('flag-cichlid', 1, [-1])
   pushCompanions('heckel-discus', 2, [-1, 0])
   pushCompanions('rio-negro-angelfish', 2, [-1, 1])
   pushCompanions('cardinal-tetra', 9, [0, -1, 0, 1, 0])
   pushCompanions('rummy-nose-tetra', 7, [0, 1, 0, -1])
+  pushCompanions('cupid-eartheater', 2, [0, 1])
   pushCompanions('adolfos-cory', 4, [0, -1, 1, 0])
   pushCompanions('starlight-bristlenose', 1, [-1])
 
