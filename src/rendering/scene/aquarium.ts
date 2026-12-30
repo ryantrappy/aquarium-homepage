@@ -584,7 +584,6 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   let habitatPreset: HabitatPreset = DEFAULT_HABITAT_PRESET
   let habitatSwitchGeneration = 0
   let rioNegroHardscapeTemplates: RioNegroHardscapeTemplates | undefined
-  let rioNegroHardscapeLoad: Promise<RioNegroHardscapeTemplates> | undefined
   let rioNegroAssembly: RioNegroHabitatAssembly | undefined
   const isRioNegroMode = () => Boolean(gpu) && habitatPreset === 'rio-negro'
   const effectiveVisualSpeciesId = (item: Pick<Inhabitant, 'service' | 'presentationSpeciesId'>): string =>
@@ -1983,7 +1982,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           }
         }
       })
-      applyEnvironmentMapIntensity(rnAssembled.group, envIntensity.reef, environmentMap?.texture)
+      // Keep Rio Negro submerged wood & leaf litter matte warm-amber instead of picking up marine cyan reef envMap glare
+      applyEnvironmentMapIntensity(rnAssembled.group, Math.min(0.22, envIntensity.reef * 0.25), environmentMap?.texture)
       gpu?.prepare(rnAssembled.group)
       scene.add(rnAssembled.group)
       reefs.push(rnAssembled.group)
@@ -4974,10 +4974,11 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     }
     if (rioNegroAssetsLoad) return rioNegroAssetsLoad
     const request = (async () => {
-      const [buttressLeft, galhadaRight, surfaceCurtain, leafLitterKit, ...fishModels] = await Promise.all([
+      const [buttressLeft, galhadaRight, surfaceCurtain, backgroundForest, leafLitterKit, ...fishModels] = await Promise.all([
         loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.buttressLeft),
         loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.galhadaRight),
         loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.surfaceCurtain),
+        loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.backgroundForest),
         loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.leafLitterKit),
         ...RIO_NEGRO_SPECIES.map(sp => (modelBases.has(sp.id) ? Promise.resolve(modelBases.get(sp.id)) : loadFishModel(sp.id))),
       ])
@@ -4986,6 +4987,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         buttressLeft: buttressLeft.scene,
         galhadaRight: galhadaRight.scene,
         surfaceCurtain: surfaceCurtain.scene,
+        backgroundForest: backgroundForest.scene,
         leafLitterKit: leafLitterKit.scene,
       }
       RIO_NEGRO_SPECIES.forEach((sp, i) => {
