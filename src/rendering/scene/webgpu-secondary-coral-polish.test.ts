@@ -5,6 +5,7 @@ import { DataTexture, MeshStandardNodeMaterial } from 'three/webgpu'
 import { float, vec3, vec4 } from 'three/tsl'
 import { shadeCoralTissue } from './webgpu-coral-tissue'
 import { shadeChalice } from './webgpu-chalice'
+import { createWebGPUCoralPolypUniforms } from './webgpu-motion'
 
 describe('webgpu secondary coral polish (AQ-70.11.8)', () => {
   const clamSource = readFileSync(resolve(__dirname, 'webgpu-clam.ts'), 'utf8')
@@ -35,9 +36,30 @@ describe('webgpu secondary coral polish (AQ-70.11.8)', () => {
     normalMap.dispose()
   })
 
-  it('grades Hammer as emerald crescents, Montipora with an ivory rim and Cushion with deep valleys', () => {
-    expect(tissueSource).toContain('const hammerRim = mix(vec3(.06, .58, .44), vec3(.18, .72, .38), seed)')
-    expect(tissueSource).toContain('const tipGlowTint = mix(vec3(.12, .76, .54), vec3(.48, .82, .26)')
+  it.each(['hammer', 'torch'] as const)('keeps %s relief, transmission and live responses on the existing strand material', tissue => {
+    const node = new MeshStandardNodeMaterial({ vertexColors: tissue === 'hammer' })
+    const map = new DataTexture()
+    const response = createWebGPUCoralPolypUniforms()
+    const shaded = shadeCoralTissue(node, tissue, map, vec3(1), float(.3), float(.6), response)
+    const references = (graph: typeof shaded.emission) => {
+      const objects = new Set<unknown>()
+      graph.traverse(child => {
+        if ('object' in child) objects.add(child.object)
+      })
+      return objects
+    }
+    expect(references(shaded.emission).has(response.feedingPuff)).toBe(true)
+    expect(references(shaded.fluorescence).has(response.nightFluoro)).toBe(true)
+    expect(node.vertexColors).toBe(false)
+    expect(node.opacityNode !== null).toBe(tissue === 'hammer')
+    expect(node.normalNode).not.toBeNull()
+    expect(node.roughnessNode).not.toBeNull()
+    expect(node.map).toBeNull()
+    node.dispose()
+    map.dispose()
+  })
+
+  it('grades Montipora with an ivory rim and Cushion with deep valleys', () => {
     expect(tissueSource).toContain('const velvetBase = base.mul(vec3(0.88, 0.34, 0.30))')
     expect(tissueSource).toContain('const deepValley = mix(vec3(.028, .115, .036)')
     expect(tissueSource).toContain('vec3(.44, .215, .195)')
