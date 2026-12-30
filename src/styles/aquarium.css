@@ -52,7 +52,63 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
  * scene is ready, so they never overlap the bottom-left load notice that
  * shows when the scene failed. 44px targets, safe-area aware. */
 .aquarium-zoom-controls { position: absolute; z-index: 5; left: max(14px, var(--stage-safe-left)); bottom: max(12px, var(--stage-safe-bottom)); display: flex; align-items: center; gap: 6px; padding: 5px; border: 1px solid rgba(232,248,246,.28); border-radius: 11px; background: rgba(3, 31, 42, .78); box-shadow: 0 8px 28px rgba(0, 23, 36, .24); }
-.aquarium-zoom-controls .scene-control span { font-size: 20px; line-height: 1; }
+.aquarium-zoom-controls .icon-control span { font-size: 20px; line-height: 1; }
+.zoom-views-group { position: relative; display: flex; align-items: center; }
+.zoom-views-control { font-size: 12px; font-weight: 600; color: #f4fcfa; }
+.zoom-views-control svg { color: #bfead6; }
+.zoom-views-control[aria-expanded="true"],
+.zoom-views-control.is-active { border-color: rgba(140, 232, 200, .44); background: rgba(88, 208, 172, .18); }
+.zoom-views-panel {
+  position: absolute;
+  inset-block-end: calc(100% + 10px);
+  inset-inline-start: 0;
+  min-inline-size: 248px;
+  display: grid;
+  gap: 3px;
+  padding: 5px;
+  border: 1px solid rgba(232, 248, 246, .34);
+  border-radius: 11px;
+  background: rgba(5, 34, 46, .92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(0, 18, 28, .44);
+}
+.zoom-view-option.scene-control {
+  height: auto;
+  min-height: 44px;
+  width: 100%;
+  justify-content: flex-start;
+  padding: 6px 10px;
+  gap: 10px;
+  text-align: start;
+}
+.zoom-view-option.is-selected {
+  border-color: rgba(140, 232, 200, .46);
+  background: rgba(88, 208, 172, .20);
+}
+.zoom-view-key {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid rgba(214, 242, 236, .34);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, .07);
+  color: #cbeee1;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+.zoom-view-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.zoom-view-copy strong { font-size: 12px; font-weight: 600; color: #f4fffb; line-height: 1.25; }
+.zoom-view-copy small { font-size: 10.5px; color: rgba(198, 232, 224, .78); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scene-control { height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 11px; border: 1px solid transparent; border-radius: 7px; color: #f4fcfa; background: transparent; cursor: pointer; transition: background .16s ease, border-color .16s ease; }
 .scene-control:hover:not(:disabled) { border-color: rgba(225,249,238,.3); background: rgba(216,244,236,.12); }
 .scene-control:disabled { opacity: .82; cursor: default; }
@@ -2048,7 +2104,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     padding: 3px;
     border-radius: 9px;
   }
-  .aquarium-zoom-controls .scene-control span { font-size: 17px; }
+  .aquarium-zoom-controls .icon-control span { font-size: 17px; }
+  .zoom-views-panel { min-inline-size: 220px; inset-block-end: calc(100% + 8px); }
+  .zoom-view-option.scene-control { min-height: 36px; padding: 5px 8px; gap: 8px; }
+  .zoom-view-copy strong { font-size: 11px; }
+  .zoom-view-copy small { font-size: 9.5px; }
   .scene-control {
     height: 36px;
     min-width: 36px;

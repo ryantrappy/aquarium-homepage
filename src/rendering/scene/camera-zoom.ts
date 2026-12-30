@@ -97,6 +97,14 @@ export type FocalArea = {
   state: CameraZoomState
 }
 
+export type HabitatFocalAreaPreset = Readonly<{
+  id: FocalAreaId
+  shortcut: '1' | '2' | '3' | '4'
+  label: string
+  subtitle: string
+  state: CameraZoomState
+}>
+
 /**
  * Named focal areas (AQ-62 AC #1). The reef targets sit on the live-rock
  * island placements from rebuildHabitat() — left island centred at
@@ -117,6 +125,52 @@ export const FOCAL_AREAS: ReadonlyArray<FocalArea> = [
 export function zoomStateForFocalArea(id: FocalAreaId): CameraZoomState | undefined {
   const area = FOCAL_AREAS.find(candidate => candidate.id === id)
   return area ? { ...area.state } : undefined
+}
+
+const REEF_FOCAL_PRESETS: readonly HabitatFocalAreaPreset[] = Object.freeze([
+  { id: 'overview', shortcut: '1', label: 'Full tank', subtitle: 'Complete front-on reef panorama', state: FOCAL_AREAS[0]!.state },
+  { id: 'left-reef', shortcut: '2', label: 'Left reef crest', subtitle: 'Acropora, torch & rose anemone', state: FOCAL_AREAS[1]!.state },
+  { id: 'right-reef', shortcut: '3', label: 'Right reef & cave', subtitle: 'Scroll plates, crests & moray ledge', state: FOCAL_AREAS[2]!.state },
+  { id: 'sand-bed', shortcut: '4', label: 'Sand bed & clam', subtitle: 'Aragonite channel & Tridacna clam', state: FOCAL_AREAS[3]!.state },
+])
+
+const RIO_NEGRO_FOCAL_PRESETS: readonly HabitatFocalAreaPreset[] = Object.freeze([
+  { id: 'overview', shortcut: '1', label: 'Full canopy', subtitle: 'Flooded-forest blackwater margin', state: FOCAL_AREAS[0]!.state },
+  { id: 'left-reef', shortcut: '2', label: 'Buttress roots', subtitle: 'Submerged igapó roots & leaf cover', state: FOCAL_AREAS[1]!.state },
+  { id: 'right-reef', shortcut: '3', label: 'Root arch', subtitle: 'Tangled Amazonian driftwood & shafts', state: FOCAL_AREAS[2]!.state },
+  { id: 'sand-bed', shortcut: '4', label: 'Hojarasca floor', subtitle: 'Catappa leaf litter & silica sand', state: FOCAL_AREAS[3]!.state },
+])
+
+export function getFocalAreasForHabitat(habitatPreset: 'reef' | 'rio-negro' = 'reef'): readonly HabitatFocalAreaPreset[] {
+  return habitatPreset === 'rio-negro' ? RIO_NEGRO_FOCAL_PRESETS : REEF_FOCAL_PRESETS
+}
+
+export function resolveFocalAreaShortcut(
+  event: Readonly<{
+    key: string
+    ctrlKey?: boolean
+    metaKey?: boolean
+    altKey?: boolean
+    repeat?: boolean
+    defaultPrevented?: boolean
+  }>,
+): FocalAreaId | null {
+  if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
+    return null
+  }
+  switch (event.key) {
+    case '0':
+    case '1':
+      return 'overview'
+    case '2':
+      return 'left-reef'
+    case '3':
+      return 'right-reef'
+    case '4':
+      return 'sand-bed'
+    default:
+      return null
+  }
 }
 
 /** One button step in or out (AQ-62 AC #1). */
