@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { REEF_FISH } from '../../lib/fish'
+import { RIO_NEGRO_SPECIES } from '../../lib/rio-negro-species'
 import { resolveFishBehaviorActivity } from './fish-inspection'
 
 describe('live fish behavior activity classification (AQ-178 AC #2)', () => {
@@ -35,6 +36,30 @@ describe('live fish behavior activity classification (AQ-178 AC #2)', () => {
 
   it('returns a valid activity label for every species in REEF_FISH', () => {
     for (const species of REEF_FISH) {
+      expect(resolveFishBehaviorActivity({ speciesId: species.id, behaviorState: 'idle' })).toBeTruthy()
+      expect(resolveFishBehaviorActivity({ speciesId: species.id, behaviorState: 'swim' })).toBeTruthy()
+    }
+  })
+
+  it('classifies ecologically authentic live activities across all 13 Rio Negro species (AQ-226)', () => {
+    expect(resolveFishBehaviorActivity({ speciesId: 'cardinal-tetra', behaviorState: 'swim' })).toBe('Schooling')
+    expect(resolveFishBehaviorActivity({ speciesId: 'rummy-nose-tetra', behaviorState: 'idle' })).toBe('Schooling')
+    expect(resolveFishBehaviorActivity({ speciesId: 'marbled-hatchetfish', behaviorState: 'swim' })).toBe('Schooling')
+    expect(resolveFishBehaviorActivity({ speciesId: 'hockeystick-pencilfish', behaviorState: 'swim' })).toBe('Schooling')
+    expect(resolveFishBehaviorActivity({ speciesId: 'starlight-bristlenose', behaviorState: 'swim' })).toBe('Grazing')
+    expect(resolveFishBehaviorActivity({ speciesId: 'natterers-twig-catfish', behaviorState: 'idle' })).toBe('Perching')
+    expect(resolveFishBehaviorActivity({ speciesId: 'natterers-twig-catfish', behaviorState: 'swim' })).toBe('Grazing')
+    expect(resolveFishBehaviorActivity({ speciesId: 'adolfos-cory', behaviorState: 'swim' })).toBe('Foraging')
+    expect(resolveFishBehaviorActivity({ speciesId: 'cupid-eartheater', behaviorState: 'swim', siftingSand: true })).toBe('Foraging')
+    expect(resolveFishBehaviorActivity({ speciesId: 'cupid-eartheater', behaviorState: 'swim' })).toBe('Cruising')
+    expect(resolveFishBehaviorActivity({ speciesId: 'rio-negro-dwarf-cichlid', behaviorState: 'idle' })).toBe('Sheltering')
+    expect(resolveFishBehaviorActivity({ speciesId: 'checkerboard-cichlid', behaviorState: 'swim' })).toBe('Patrolling')
+    expect(resolveFishBehaviorActivity({ speciesId: 'flag-cichlid', behaviorState: 'swim' })).toBe('Patrolling')
+    expect(resolveFishBehaviorActivity({ speciesId: 'rio-negro-angelfish', behaviorState: 'swim' })).toBe('Patrolling')
+    expect(resolveFishBehaviorActivity({ speciesId: 'heckel-discus', behaviorState: 'swim' })).toBe('Cruising')
+    expect(resolveFishBehaviorActivity({ speciesId: 'heckel-discus', behaviorState: 'swim', feeding: true })).toBe('Feeding')
+
+    for (const species of RIO_NEGRO_SPECIES) {
       expect(resolveFishBehaviorActivity({ speciesId: species.id, behaviorState: 'idle' })).toBeTruthy()
       expect(resolveFishBehaviorActivity({ speciesId: species.id, behaviorState: 'swim' })).toBeTruthy()
     }

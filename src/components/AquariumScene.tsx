@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as Reac
 import { hasServiceUrl, type ServiceConfig } from '../lib/services'
 import { getFishById } from '../lib/fish'
 import { DEFAULT_HABITAT_PRESET, type HabitatPreset } from '../lib/habitat-preset'
+import { buildHabitatDisplaySpeciesMap } from '../lib/habitat-species'
 import {
   DEFAULT_REEF_QUALITY,
   readReefQualityQueryOverride,
@@ -780,6 +781,8 @@ export function AquariumScene({
     node.addEventListener('pointerleave', handleNativePointerLeave)
     return () => { node.removeEventListener('pointerleave', handleNativePointerLeave) }
   }, [])
+  const effectiveHabitatPreset: HabitatPreset = renderer === 'webgl' ? 'reef' : habitatPreset
+  const displaySpeciesByServiceId = buildHabitatDisplaySpeciesMap(services, effectiveHabitatPreset)
   const focusedService = focusedServiceId ? services.find(candidate => candidate.id === focusedServiceId) : undefined
   const focusedEatenRecord = focusedService ? eatenById.get(focusedService.id) : undefined
   const isFollowingFocused = Boolean(focusedService && followingServiceId === focusedService.id && !focusedEatenRecord)
@@ -787,7 +790,9 @@ export function AquariumScene({
     ? controller.current?.getFishInspectionInfo?.(focusedService.id)
     : undefined
   const focusedSpecies = focusedService
-    ? ((focusedInspection?.speciesId ? getRioNegroSpeciesById(focusedInspection.speciesId) : undefined) ?? getFishById(focusedService.fishId))
+    ? ((focusedInspection?.speciesId ? getRioNegroSpeciesById(focusedInspection.speciesId) : undefined)
+      ?? displaySpeciesByServiceId.get(focusedService.id)
+      ?? getFishById(focusedService.fishId))
     : undefined
   const canFollowFocused = Boolean(focusedService && !focusedEatenRecord && (focusedInspection ? focusedInspection.presentInTank : true))
   const cycleableServices = services.filter(service => {
@@ -850,7 +855,7 @@ export function AquariumScene({
       )}
       <div ref={overlayRef} className="aquarium-link-layer" inert={zenMode || undefined}>
         {services.map(service => {
-          const species = getFishById(service.fishId)
+          const species = displaySpeciesByServiceId.get(service.id)
           if (!species) return null
           const linked = hasServiceUrl(service)
           const spotlight = Boolean(highlightedServiceId && highlightedServiceId === service.id && !eatenById.has(service.id))

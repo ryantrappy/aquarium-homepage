@@ -42,6 +42,7 @@ import {
   writeHabitatPreset,
   type HabitatPreset,
 } from '../lib/habitat-preset'
+import { resolveHabitatUiCopy } from '../lib/habitat-species'
 import {
   DEFAULT_REEF_QUALITY_PREFERENCE,
   normalizeReefQualityPreference,
@@ -671,6 +672,8 @@ export function ReefHome({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [demoPopoverOpen])
 
+  const habitatCopy = resolveHabitatUiCopy(habitatPreset)
+
   function handleFeedDropped() {
     feedDropCount.current += 1
     setFeedPulse(false)
@@ -680,8 +683,8 @@ export function ReefHome({
     // Vary announcement slightly on consecutive drops so screen readers re-announce cleanly.
     announceStatus(
       feedDropCount.current % 2 === 1
-        ? 'Dropped a pinch of reef food into the aquarium.'
-        : 'Sprinkled another pinch of reef food into the aquarium.',
+        ? habitatCopy.feedDropPrimary
+        : habitatCopy.feedDropRepeat,
     )
     audioEngineRef.current?.playFeedCue()
   }
@@ -792,21 +795,21 @@ export function ReefHome({
             disabled={!audioSupported}
             aria-label={
               !audioSupported
-                ? 'Ambient reef sound unavailable'
+                ? habitatCopy.soundUnavailableLabel
                 : audioArmed && !soundOn
-                  ? 'Resume ambient reef sound'
-                  : 'Ambient reef sound'
+                  ? habitatCopy.soundResumeLabel
+                  : habitatCopy.soundLabel
             }
             title={
               !audioSupported
                 ? 'Ambient sound unavailable in this browser'
                 : soundOn && motionStopped
-                  ? 'Ambient reef sound (faded while paused)'
+                  ? habitatCopy.soundPausedTitle
                   : soundOn
-                    ? 'Mute ambient reef sound'
+                    ? habitatCopy.soundMuteTitle
                     : audioArmed
-                      ? 'Resume ambient reef sound'
-                      : 'Enable ambient reef sound'
+                      ? habitatCopy.soundResumeLabel
+                      : habitatCopy.soundEnableTitle
             }
           >
             <SoundIcon enabled={soundOn && !motionStopped} />
@@ -850,7 +853,7 @@ export function ReefHome({
           >
             <header className="demo-popover-header">
               <div>
-                <p className="demo-popover-kicker">Demo reef</p>
+                <p className="demo-popover-kicker">{habitatCopy.demoPopoverKicker}</p>
                 <h2 id="demo-popover-title">Stock the tank</h2>
               </div>
               <button
@@ -886,6 +889,7 @@ export function ReefHome({
         <ServicesDialog
           services={activeServices}
           eatenServices={eatenServices}
+          habitatPreset={habitatPreset}
           onRestockEatenFish={restockEatenFish}
           onFollowService={followFromServices}
           onHighlightService={setHighlightedServiceId}
