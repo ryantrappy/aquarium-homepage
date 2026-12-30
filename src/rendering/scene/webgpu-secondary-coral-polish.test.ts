@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DataTexture, MeshStandardNodeMaterial } from 'three/webgpu'
-import { float, vec3 } from 'three/tsl'
+import { float, vec3, vec4 } from 'three/tsl'
 import { shadeCoralTissue } from './webgpu-coral-tissue'
+import { shadeChalice } from './webgpu-chalice'
 
 describe('webgpu secondary coral polish (AQ-70.11.8)', () => {
   const clamSource = readFileSync(resolve(__dirname, 'webgpu-clam.ts'), 'utf8')
-  const terraceSource = readFileSync(resolve(__dirname, 'webgpu-terrace.ts'), 'utf8')
   const tissueSource = readFileSync(resolve(__dirname, 'webgpu-coral-tissue.ts'), 'utf8')
 
   it('lifts Tridacna outer shell flutes to sunlit ivory scutes and enriches electric-turquoise mantle filigree', () => {
@@ -17,10 +17,22 @@ describe('webgpu secondary coral polish (AQ-70.11.8)', () => {
     expect(clamSource).toContain('const bandBlend = mix(float(0.66), float(0.46), spotHighlight)')
   })
 
-  it('grades Lagoon Chalice with deep indigo valleys, glossy teal flesh, and glowing mint/gold corallite eyes', () => {
-    expect(terraceSource).toContain('const fleshyFold = vec3(0.045, 0.11, 0.24)')
-    expect(terraceSource).toContain('const oralEye = mix(vec3(0.38, 0.92, 0.56), vec3(0.96, 0.72, 0.20), mask.b)')
-    expect(terraceSource).toContain('sssStrength *= 1.35')
+  it('adds relief and oral fluorescence on each chalice whorl without rescaling the source normal map', () => {
+    const normalMap = new DataTexture()
+    const node = new MeshStandardNodeMaterial({ normalMap })
+    const originalScale = node.normalScale.set(.72, -.72)
+    for (const phase of [.4, .5, .9]) {
+      const shaded = shadeChalice(node, vec3(.1, .42, .6), vec4(.25, .5, .2, .3), float(.28 ** 3), float(phase))
+      expect(shaded.color.isNode).toBe(true)
+      expect(shaded.scattering.isNode).toBe(true)
+      expect(shaded.fluorescence.isNode).toBe(true)
+      expect(node.normalNode).not.toBeNull()
+      expect(node.roughnessNode).not.toBeNull()
+      expect(node.normalMap).toBe(normalMap)
+      expect(originalScale.toArray()).toEqual([.72, -.72])
+    }
+    node.dispose()
+    normalMap.dispose()
   })
 
   it('grades Hammer coral as emerald-jade translucent crescents, Montipora as burgundy-terracotta with ivory rim, Cushion with deep polyp valleys, and Zoanthids with colony morphs', () => {

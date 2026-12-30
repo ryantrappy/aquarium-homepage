@@ -80,11 +80,11 @@ export function corallites(map: DataTexture, pitch: number) {
 
 // Surface gradient in view space, including the original baked normal map.
 // Limit the slope near silhouettes and where depth changes rapidly.
-export function reliefNormal(height: Node<'float'>) {
+export function reliefNormal(height: Node<'float'>, normal: Node<'vec3'> = materialNormal) {
   const dx = dFdx(positionView), dy = dFdy(positionView)
-  const u = cross(dy, materialNormal), v = cross(materialNormal, dx)
+  const u = cross(dy, normal), v = cross(normal, dx)
   const det = dot(dx, u)
   const slope = u.mul(dFdx(height)).add(v.mul(dFdy(height)))
   const gradient = slope.mul(det.sign()).div(abs(det).max(1e-10))
-  return normalize(materialNormal.sub(gradient.div(gradient.length().mul(1.25).max(1))))
+  return normalize(normal.sub(gradient.div(gradient.length().mul(1.25).max(1))))
 }

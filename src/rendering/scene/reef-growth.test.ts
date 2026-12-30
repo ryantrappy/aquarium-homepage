@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest'
 import { createCaustics } from './caustics'
 import { getSurfaceInputs } from './surface-inputs'
 import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
-import { layerMontipora, shapeBranchCrown, shapeTentacles } from './reef-growth'
+import { layerMontipora, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { joinBranchSeams, shapeRadialCups } from './branch-tissue'
 import { growTentacles } from './reef-tentacles'
 import { inflateAcan } from './acan-tissue'
@@ -533,6 +533,27 @@ it('keeps new Montipora growth on both faces of the bevel of each WebGPU fan', (
   expect(source.hasAttribute('plateMargin')).toBe(false)
   expect(layers.getAttribute('position').array).toEqual(compatibility.getAttribute('position').array)
   expect(layers.index!.count).toBe(source.index!.count * 4)
+})
+
+it('seats both inclined chalice supports without moving the plates or changing the source geometry', () => {
+  const source = readGeometry('src/rendering/assets/corals/custom-colonies/reef-echinophyllia-lagoon.glb')
+  const { position, color } = source.attributes
+  const original = position.array.slice()
+  const mounted = seatChaliceSupports(source)!
+  verifySkin(mounted)
+  const after = mounted.attributes.position
+  const phases = new Set<number>()
+  for (let i = 0; i < position.count; i++) {
+    if (position.getY(i) === after.getY(i)) continue
+    phases.add(Math.round(color.getZ(i) * 10))
+    expect(color.getY(i)).toBeLessThan(.006)
+    expect(after.getY(i)).toBeCloseTo(position.getX(i) > 0 ? .032 : .058, 5)
+    expect(after.getY(i)).toBeLessThan(position.getY(i))
+  }
+  expect(phases).toEqual(new Set([1, 7]))
+  expect(position.array).toEqual(original)
+  expect(mounted.index!.array).toEqual(source.index!.array)
+  expect(seatChaliceSupports(mounted)).toBeUndefined()
 })
 
 it('keeps dimpled scroll cups on the upper faces and off the growing edge', () => {
