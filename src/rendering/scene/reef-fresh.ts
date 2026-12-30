@@ -6,7 +6,7 @@ import { extendScrollPolyps } from './scroll-polyps'
 import { growTentacles } from './reef-tentacles'
 import { markBranchGrowth } from './branch-growth'
 import { joinBranchSeams, shapeRadialCups } from './branch-tissue'
-import { inflateCandyCane, layerMontipora, polypPlacements, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
+import { inflateCandyCane, layerMontipora, polypPlacements, sculptGreenCushion, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { installOverviewIndex, type OverviewFaces } from './reef-overview'
 import { applyReefVisibility } from './reef-visibility'
 import * as THREE from 'three'
@@ -836,6 +836,7 @@ export function assembleReefFreshScene(options: {
         if (grown) tissue = torch ? 'torch' : 'bubble'
         else grown = shapeTentacles(sourceGeometry, torch)
       } else if (options.webgpu && motion.type === 'polyp_shimmer') {
+        grown = sculptGreenCushion(sourceGeometry)
         tissue = 'cushion'
       }
       if (grown) {

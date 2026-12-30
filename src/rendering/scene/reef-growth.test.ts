@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest'
 import { createCaustics } from './caustics'
 import { getSurfaceInputs } from './surface-inputs'
 import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
-import { inflateCandyCane, layerMontipora, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
+import { inflateCandyCane, layerMontipora, sculptGreenCushion, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { joinBranchSeams, shapeRadialCups } from './branch-tissue'
 import { growTentacles } from './reef-tentacles'
 import { inflateAcan } from './acan-tissue'
@@ -587,6 +587,33 @@ it('keeps new Montipora growth on both faces of the bevel of each WebGPU fan', (
   expect(source.hasAttribute('plateMargin')).toBe(false)
   expect(layers.getAttribute('position').array).toEqual(compatibility.getAttribute('position').array)
   expect(layers.index!.count).toBe(source.index!.count * 4)
+})
+
+it('sculpts billowing hills and extended polyp tufts on the Green Cushion while pinning its base', () => {
+  const source = maxColony(12)
+  const original = source.attributes.position.array.slice()
+  const mounted = sculptGreenCushion(source)!
+  verifySkin(mounted)
+  const { position, uv1 } = source.attributes
+  const after = mounted.attributes.position
+  let movedBase = 0, extendedTips = 0
+  const a = new THREE.Vector3(), b = new THREE.Vector3()
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i), ext = uv1.getX(i)
+    const dist = a.fromBufferAttribute(position, i).distanceTo(b.fromBufferAttribute(after, i))
+    if (y <= .024 && ext <= .15) {
+      if (dist > 1e-6) movedBase++
+    } else if (ext > .85 && dist > .003) {
+      extendedTips++
+    }
+  }
+  expect(movedBase).toBe(0)
+  expect(extendedTips).toBeGreaterThan(5000)
+  expect(position.array).toEqual(original)
+  expect(mounted.index!.array).toEqual(source.index!.array)
+  expect(sculptGreenCushion(new THREE.BoxGeometry())).toBeUndefined()
+  mounted.dispose()
+  source.dispose()
 })
 
 it('plumps Mint Candy Cane fleshy shoulders while keeping calcified stalks pinned and source intact', () => {

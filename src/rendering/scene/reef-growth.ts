@@ -224,6 +224,53 @@ export function inflateCandyCane(source: THREE.BufferGeometry) {
   return mounted
 }
 
+// Sculpt undulating pillowy hills, deep inter-mound valleys, and extended
+// feathery star-polyp tufts on the right-mid green cushion colony on WebGPU.
+// Basal contact vertices (y <= 0.024) remain pinned and triangle count stays fixed.
+export function sculptGreenCushion(source: THREE.BufferGeometry) {
+  const { position, normal, uv1 } = source.attributes
+  if (!position || !normal || !uv1) return
+  const mounted = source.clone()
+  const p = mounted.attributes.position
+  const n = new THREE.Vector3()
+  const smooth = THREE.MathUtils.smoothstep
+  let changed = false
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    const ext = uv1.getX(i), phase = uv1.getY(i) * Math.PI * 2
+    const liftMask = smooth(y, .024, .085)
+    if (liftMask <= 0 && ext <= .15) continue
+    // Multi-lobe organic mounds and diagonal crevices break up the uniform dome.
+    const mound = .56 * Math.sin(14.5 * x + 6.2 * z + .6) * Math.cos(11 * z - 4.8 * x - .3)
+      + .44 * Math.cos(21 * x - 13 * z + 1.1)
+    const radLen = Math.hypot(x, z) + 1e-5
+    const billowY = .023 * mound * liftMask
+    const billowOut = .010 * mound * liftMask
+    // Extend and gently splay moving polyp filaments into a plush velvety canopy.
+    let dx = billowOut * (x / radLen)
+    let dy = billowY
+    let dz = billowOut * (z / radLen)
+    if (ext > .15) {
+      n.fromBufferAttribute(normal, i).normalize()
+      const reach = .0088 * Math.pow(ext, 1.3) * (.72 + .28 * Math.sin(phase * 5))
+      const splay = .0030 * ext * ext
+      dx += n.x * reach + splay * Math.cos(phase * 7)
+      dy += n.y * reach
+      dz += n.z * reach + splay * Math.sin(phase * 9)
+    }
+    p.setXYZ(i, x + dx, Math.max(0, y + dy), z + dz)
+    changed = true
+  }
+  if (!changed) {
+    mounted.dispose()
+    return
+  }
+  mounted.computeVertexNormals()
+  mounted.computeBoundingBox()
+  mounted.computeBoundingSphere()
+  return mounted
+}
+
 // The upper and lower UV islands meet at the outer lip. Their split
 // vertices coincide on the lower edge of the bevel. Ignore the mounting
 // stem, which has its own seam below the fan.

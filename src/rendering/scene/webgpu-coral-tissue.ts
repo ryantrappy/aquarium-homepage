@@ -102,28 +102,38 @@ function shadePlate(
 }
 
 // The short filaments already have a pinned base and two moving rows.
-// Carve deep shaded emerald polyp valleys so sunlit emerald-chartreuse tips read individually.
+// Carve deep shaded emerald polyp valleys and billowing sunlit lime-chartreuse mounds.
 function shadeCushion(node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>) {
-  const detail = corallites(map, .0092)
+  const detail = corallites(map, .0088)
   const extension = uv(1).x, seed = uv(1).y
-  const tip = smoothstep(.34, 1, extension)
-  const light = smoothstep(-.60, .64, up)
+  const tip = smoothstep(.28, 1, extension)
+  const light = smoothstep(-.55, .68, up)
   const p = positionGeometry.mul(31)
   const patch = p.x.add(p.z.sin()).sin().mul(p.z.sub(p.y).cos()).mul(.44).add(.48)
+  // Match the sculpted macro mounds in sculptGreenCushion() so inter-mound
+  // crevices stay deep shadowed emerald while sunlit hill crests glow lime-gold.
+  const moundWave = positionGeometry.x.mul(14.5).add(positionGeometry.z.mul(6.2)).add(.6).sin()
+    .mul(positionGeometry.z.mul(11).sub(positionGeometry.x.mul(4.8)).sub(.3).cos()).mul(.56)
+    .add(positionGeometry.x.mul(21).sub(positionGeometry.z.mul(13)).add(1.1).cos().mul(.44))
+  const moundLight = smoothstep(-.55, .68, moundWave)
   const deepValley = mix(vec3(.028, .115, .036), vec3(.018, .145, .072), patch)
-  const base = vertexColor().rgb.mul(vec3(.42, .62, .40)).add(deepValley.mul(.78))
-  const pigment = mix(vec3(.14, .62, .20), vec3(.58, .82, .14), seed)
-  const rimColor = mix(vec3(.20, .54, .16), vec3(.16, .62, .34), patch)
-  const valleyShade = detail.b.mul(.68).add(.58).sub(detail.g.mul(.84)).clamp(0.18, 1.35)
-  const color = base.mul(valleyShade).add(rimColor.mul(detail.r).mul(.62)).add(pigment.mul(tip).mul(.76))
-    .mul(light.mul(.34).add(.66))
+  const base = vertexColor().rgb.mul(vec3(.46, .70, .32)).add(deepValley.mul(.70))
+  const pigment = mix(vec3(.28, .80, .14), vec3(.86, 1.0, .14), seed)
+  const rimColor = mix(vec3(.42, .84, .14), vec3(.22, .72, .26), patch)
+  const valleyShade = detail.b.mul(.62).add(.54).sub(detail.g.mul(.84)).clamp(0.18, 1.38)
+    .mul(moundLight.mul(.50).add(.50))
+  const sunTips = pigment.mul(tip).mul(moundLight.mul(.50).add(.58)).mul(light.mul(.44).add(.58))
+  const color = base.mul(valleyShade).add(rimColor.mul(detail.r).mul(.58)).add(sunTips.mul(1.06))
+    .mul(light.mul(.28).add(.72))
   node.vertexColors = false
-  node.roughnessNode = mix(float(.76), float(.44), tip)
-  node.normalNode = reliefNormal(detail.a.mul(.0042))
-  const glow = light.mul(.22).add(.14).add(rim.pow(2.1).mul(.30))
-  const gfp = mix(vec3(.08, 1.05, .28), vec3(.46, 1.18, .12), seed)
-  const fluorescence = gfp.mul(tip.mul(.88).add(detail.r.mul(.32)).add(rim.pow(2.1).mul(.26))).mul(light.mul(.65).add(.35))
-  return { color, emission: color.mul(tip.mul(glow).add(detail.r.mul(.20)).add(light.mul(.055).add(.045))), fluorescence }
+  node.roughnessNode = mix(float(.78), float(.36), tip.mul(moundLight.mul(.4).add(.6)))
+  node.normalNode = reliefNormal(detail.a.mul(.0046))
+  const velvetRim = rim.pow(1.85).mul(.36).mul(moundLight.mul(.45).add(.55))
+  const glow = light.mul(.24).add(.14).add(velvetRim)
+  const gfp = mix(vec3(.14, 1.14, .22), vec3(.62, 1.28, .10), seed)
+  const fluorescence = gfp.mul(tip.mul(.92).add(detail.r.mul(.32)).add(rim.pow(2.0).mul(.28)))
+    .mul(moundLight.mul(.42).add(.58)).mul(light.mul(.62).add(.38))
+  return { color, emission: color.mul(tip.mul(glow).add(detail.r.mul(.18)).add(light.mul(.05).add(.035))), fluorescence }
 }
 
 // Work in the moving cup's own coordinates. Fade ridges where their arc
