@@ -4,7 +4,7 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-70.11.15, AQ-70.11.14, AQ-70.11.13, AQ-70.11.12, AQ-70.11.11, AQ-224, AQ-223, AQ-222, AQ-221, AQ-193, AQ-199, AQ-209, AQ-190, AQ-188, AQ-187, AQ-186, AQ-185, AQ-184, AQ-183, AQ-167, AQ-166, AQ-165, AQ-164, AQ-163, AQ-161, AQ-159, AQ-157, AQ-17.2, AQ-17, AQ-16, AQ-154, AQ-155, AQ-70.9, AQ-70.10, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-70.11.17, AQ-70.11.15, AQ-70.11.14, AQ-70.11.13, AQ-70.11.12, AQ-70.11.11, AQ-224, AQ-223, AQ-222, AQ-221, AQ-193, AQ-199, AQ-209, AQ-190, AQ-188, AQ-187, AQ-186, AQ-185, AQ-184, AQ-183, AQ-167, AQ-166, AQ-165, AQ-164, AQ-163, AQ-161, AQ-159, AQ-157, AQ-17.2, AQ-17, AQ-16, AQ-154, AQ-155, AQ-70.9, AQ-70.10, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
 Updated: 2026-12-30
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
@@ -17,6 +17,12 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Pillowy Acanthastrea fleshy lobes and contact — 2026-12-30
+
+AQ-70.11.17 (ready for Root review on `feat/aq70.11.17-acan-tissue`) aligns the WebGPU Acanthastrea polar septa field (`atan2(-disc.y, disc.x)`) with `inflateAcan()` so 13 broad, unequal fleshy pillow lobes (`pow(pillow, 0.58)`), fine secondary creases, and wet-glossy scarlet-vermilion to warm apricot marbling ride together cleanly. The stationary corallum pedestal is tucked inward and shaded as dark porous limestone beneath the overhanging fleshy skirts, and the 18 inner feeder tentacles per head are softened. See the matched [before](docs/asset-evidence/aq70.11.17/detail-before.webp), [after](docs/asset-evidence/aq70.11.17/detail-after.webp), and [actinic night](docs/asset-evidence/aq70.11.17/detail-actinic.webp) captures. Source GLBs, motion, feeding/night uniforms, and WebGL fallback are unchanged.
+
+Verified native Apple Metal Chrome WebGPU Max at `1440×900` and `402×874` (daylight, sunset, actinic night, close-up macro), WebGPU Standard, and WebGL fallback with 0 console errors. Typecheck, 1,888 tests across 196 files, 32 manifest files, 27 clips, production build, and `git diff --check` passed. Next coral candidates: Mint Candy Cane (`reef-caulastraea-mint`), Green Cushion (`coral_13`), or Right-front Anemone (`coral_14`). No deployment.
 
 ## Hammer crescents and torch pearls — 2026-12-30
 

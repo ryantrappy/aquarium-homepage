@@ -431,20 +431,41 @@ it.each([3, 13])('keeps the original pinned strand phases and caps every new tip
   expect(source.getAttribute('position').array.every((value, i) => value === original[i])).toBe(true)
 })
 
-it('lofts six Acan mouths over the supplied stationary skeleton with separate feeding tips', () => {
+it('lofts six Acan mouths over the supplied stationary skeleton with separate feeding tips and tucked pedestal', () => {
   const source = maxColony(5)
   const surface = inflateAcan(source)!
   verifySkin(surface)
-  const { uv, uv1, color } = surface.attributes
+  const { position, uv, uv1, color } = surface.attributes
+  const srcPos = source.attributes.position, srcUv1 = source.attributes.uv1
   const mouths = new Set<number>(), tips = new Map<number, number>()
+  const srcIdx = source.index!
+  const pedVertSet = new Set<number>()
+  for (let i = 0; i < srcIdx.count; i += 3) {
+    const a = srcIdx.getX(i), b = srcIdx.getX(i + 1), c = srcIdx.getX(i + 2)
+    if (Math.max(srcUv1.getX(a), srcUv1.getX(b), srcUv1.getX(c)) <= .001) {
+      pedVertSet.add(a); pedVertSet.add(b); pedVertSet.add(c)
+    }
+  }
+  const pedCenter = new THREE.Vector3()
+  for (const id of pedVertSet) pedCenter.add(new THREE.Vector3().fromBufferAttribute(srcPos, id))
+  pedCenter.divideScalar(pedVertSet.size)
   let fixed = 0
+  let srcPedSpan = 0, tuckedPedSpan = 0
+  for (const id of pedVertSet) {
+    srcPedSpan = Math.max(srcPedSpan, Math.hypot(srcPos.getX(id) - pedCenter.x, srcPos.getZ(id) - pedCenter.z))
+  }
   for (let i = 0; i < uv.count; i++) {
     const phase = uv1.getY(i)
     if (uv1.getX(i) === 0) fixed++
     else if (uv.getX(i) === .5 && uv.getY(i) === .5) mouths.add(phase)
+    if (i < pedVertSet.size) {
+      tuckedPedSpan = Math.max(tuckedPedSpan, Math.hypot(position.getX(i) - pedCenter.x, position.getZ(i) - pedCenter.z))
+    }
     if (color.getW(i) === 0) tips.set(phase, (tips.get(phase) ?? 0) + 1)
   }
   expect(fixed).toBeGreaterThan(1000)
+  expect(tuckedPedSpan).toBeGreaterThan(0)
+  expect(tuckedPedSpan).toBeLessThan(srcPedSpan * .92)
   expect(mouths.size).toBe(6)
   expect([...mouths].every(seed => tips.get(seed) === 18)).toBe(true)
   expect(surface.index!.count).toBeLessThan(source.index!.count)

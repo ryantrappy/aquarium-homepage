@@ -65,6 +65,29 @@ describe('webgpu secondary coral polish (AQ-70.11.8)', () => {
     expect(tissueSource).toContain('vec3(.44, .215, .195)')
   })
 
+  it('aligns Acanthastrea polar septa with acan-tissue UVs and preserves live feeding/night responses', () => {
+    expect(tissueSource).toContain('let angle = atan2(-disc.y, disc.x + 0.00001);')
+    const node = new MeshStandardNodeMaterial({ vertexColors: true })
+    const map = new DataTexture()
+    const response = createWebGPUCoralPolypUniforms()
+    const shaded = shadeCoralTissue(node, 'acan', map, vec3(0.6, 0.2, 0.15), float(0.4), float(0.5), response)
+    const references = (graph: typeof shaded.emission) => {
+      const objects = new Set<unknown>()
+      graph.traverse(child => {
+        if ('object' in child) objects.add(child.object)
+      })
+      return objects
+    }
+    expect(references(shaded.emission).has(response.feedingPuff)).toBe(true)
+    expect(references(shaded.fluorescence).has(response.nightFluoro)).toBe(true)
+    expect(node.vertexColors).toBe(false)
+    expect(node.normalNode).not.toBeNull()
+    expect(node.roughnessNode).not.toBeNull()
+    expect(shaded.fluorescence.isNode).toBe(true)
+    node.dispose()
+    map.dispose()
+  })
+
   it('shades the mounted zoanthid pigment once and adds relief without replacing the shared detail map', () => {
     const node = new MeshStandardNodeMaterial({ vertexColors: true })
     const map = new DataTexture()

@@ -207,22 +207,30 @@ function shadeZoanthids(
   return { color: outColor, emission: color.mul(glow).mul(sky.mul(.48).add(.52)), fluorescence }
 }
 
-// Septal bands and beaded folds share the original rosette UVs. Vary their
-// width along the tissue and avoid high-frequency stripes at the mouth.
+// Shared plush septa field in the rosette's exact polar UV orientation
+// (atan2(-disc.y, disc.x) matches acan-tissue.ts angle) so pigment marbling,
+// wet specular highlights, and normal relief ride cleanly along the 3D lobes.
 const septa = wgslFn<[Node, Node]>(`
 fn septa(disc: vec2f, seed: f32) -> vec4f {
   let r = length(disc);
-  let angle = atan2(disc.y, disc.x + 0.00001);
+  let angle = atan2(-disc.y, disc.x + 0.00001);
   let phase = seed * 23.0;
-  let warp = sin(4.0 * angle + phase + 6.0 * r) + 0.43 * cos(7.0 * angle - phase + 10.0 * r);
-  let field = angle * 18.0 + phase + 1.11 * warp;
-  let bead = 0.5 + 0.5 * sin(r * 137.0 + 1.2 * sin(field * 0.5) + phase);
-  let fine = sin(3.0 * field - 0.57 * warp + r * 7.0);
-  let crest = 0.5 + 0.5 * cos(field + 0.09 * fine);
-  let visible = smoothstep(0.055, 0.20, r) * (1.0 - smoothstep(0.45, 0.484, r));
-  let stripe = smoothstep(0.87, 1.056, crest + 0.085 * fine + 0.33 * (bead - 0.5));
+  let warp = 0.85 * sin(3.0 * angle + phase + 4.5 * r) + 0.42 * cos(5.0 * angle - phase * 0.7 + 7.5 * r);
+  let lobePhase = 13.0 * angle + phase + 1.05 * warp;
+  let pillow = 0.5 + 0.5 * cos(lobePhase);
+  let plush = pow(pillow, 0.58);
+  let subFold = 0.5 + 0.5 * cos(26.0 * angle + phase * 1.4 - 1.3 * warp + 8.0 * r);
+  let papilla = 0.5 + 0.5 * sin(92.0 * r + 1.45 * sin(lobePhase * 0.5) + phase + 2.2 * sin(3.0 * angle - phase));
+  let sectorSwell = 0.5 + 0.5 * sin(4.0 * angle - phase * 1.3 + 3.0 * r);
+  let visible = smoothstep(0.06, 0.20, r) * (1.0 - smoothstep(0.452, 0.484, r));
+  // Narrow, broken, organic radial flames & speckled rings riding only along
+  // the raised inner-to-mid pillow shoulders so the vivid scarlet body dominates.
+  let crownZone = smoothstep(0.13, 0.26, r) * (1.0 - smoothstep(0.37, 0.465, r));
+  let breakUp = 0.52 + 0.48 * sin(5.0 * angle - phase * 1.7 + 14.0 * r);
+  let flame = smoothstep(0.68, 0.99, plush * (0.76 + 0.24 * sectorSwell) + 0.20 * (subFold - 0.5) + 0.16 * (papilla - 0.5)) * breakUp * crownZone;
+  let relief = (plush - 0.46) + 0.22 * (subFold - 0.5) * plush;
   let slit = abs(disc.x * cos(phase) + disc.y * sin(phase));
-  return vec4f(visible * (crest - 0.5), visible * stripe * (0.64 + 0.36 * cos(3.0 * angle + phase + r * 23.0)), bead * crest * visible, slit);
+  return vec4f(visible * relief, flame, papilla * (0.45 + 0.55 * plush) * visible, slit);
 }`)
 
 function shadeAcan(
@@ -233,38 +241,67 @@ function shadeAcan(
   const disc = uv().sub(.5), r = disc.length(), seed = uv(1).y
   const tips = vertexColor().a.oneMinus()
   const grain = corallites(map, .009)
+  const fineGrain = corallites(map, .0042)
   const bands = septa(disc, seed) as Node<'vec4'>
-  const flesh = smoothstep(.08, .45, uv(1).x)
-  const edge = smoothstep(.406, .481, r)
-  const mouth = smoothstep(.026, .087, r.add(grain.b.sub(.5).mul(.017))).oneMinus()
-  const oral = smoothstep(.112, .239, r).oneMinus()
-  const slit = smoothstep(.007, .021, bands.w).oneMinus().mul(mouth)
+  const flesh = smoothstep(.06, .38, uv(1).x)
+  const edge = smoothstep(.385, .482, r)
+  const mouth = smoothstep(.022, .078, r.add(grain.b.sub(.5).mul(.015))).oneMinus()
+  const oral = smoothstep(.090, .218, r).oneMinus()
+  const slit = smoothstep(.006, .019, bands.w).oneMinus().mul(mouth)
   const hue = seed.mul(31).sin().mul(.5).add(.5)
-  const red = mix(vec3(.63, .031, .009), vec3(.81, .124, .017), hue)
-  const stripe = mix(vec3(.74, .48, .23), vec3(.11, .44, .53), hue)
-  const contact = vertexColor().rgb.mul(.58).add(.42)
-  let color = red.mul(.74).add(base.mul(vec3(.54, .51, .46)))
-  color = mix(color, stripe, bands.y.mul(.69))
-  color = color.mul(bands.x.mul(.68).add(.82)).add(stripe.mul(bands.z.mul(.146)))
-  color = mix(color, vec3(.08, .22, .18), edge.mul(.34))
-  color = mix(color, mix(vec3(.086, .039, .077), vec3(.23, .081, .037), hue), oral.mul(.76))
-  color = mix(color, vec3(.23, .47, .164), mouth)
-  color = color.mul(slit.mul(-.75).add(1)).mul(contact)
-  color = color.mul(grain.b.mul(.46).add(.79)).add(grain.r.mul(.034))
-  const feeder = mix(vec3(.21, .16, .077), vec3(.85, .77, .49), smoothstep(.64, .99, tips))
-  color = mix(color, feeder, smoothstep(.06, .33, tips))
-  color = mix(base.mul(contact), color, flesh)
-  const light = smoothstep(-.66, .78, up)
-  const fill = light.mul(-.23).add(.46).add(rim.pow(2).mul(.35))
-  let emission = color.mul(fill.add(mouth.mul(.36)).add(bands.y.mul(.32)).add(tips.pow(4).mul(.67))).mul(flesh)
-  node.roughnessNode = mix(float(.61), float(.48), bands.z)
-  node.normalNode = reliefNormal(bands.x.mul(.0048).add(bands.z.mul(.0032)).add(grain.a.mul(.0021)))
-  const rfpBody = mix(vec3(1.16, .16, .10), vec3(1.26, .36, .08), hue)
-  const gfpMouth = vec3(.12, 1.16, .44)
-  const feederGlow = mix(vec3(.14, .96, .92), vec3(1.12, .86, .24), hue)
-  let fluorescence = rfpBody.mul(bands.y.mul(.76).add(rim.pow(2).mul(.30)).add(.14))
-    .add(gfpMouth.mul(mouth.mul(.96)))
-    .add(feederGlow.mul(tips.pow(3).mul(.72)))
+  const mottle = grain.b.mul(.40).add(fineGrain.b.mul(.24)).add(.68)
+  // Luminous Micromussa lordhowensis scarlet-vermilion palette matching the
+  // goal guide: rich ruby-crimson in septal clefts, fiery tangerine-scarlet on
+  // inflated pillow domes, and delicate broken coral-ivory / peach-silver veins.
+  const valleyRed = mix(vec3(.13, .009, .007), vec3(.21, .016, .008), hue)
+  const pillowRed = mix(vec3(.82, .062, .012), vec3(.94, .135, .018), hue)
+  const warmFlame = mix(vec3(.98, .58, .35), vec3(.90, .70, .58), hue)
+  const coolRimHint = vec3(.38, .52, .58)
+  const lobeFill = bands.x.mul(1.38).add(.54).clamp(0, 1)
+  const contact = vertexColor().rgb.mul(.44).add(.56)
+  let color = mix(valleyRed, pillowRed, lobeFill)
+  // Preserve subtle authored coral tonal variation without washing out red chroma.
+  color = color.mul(.88).add(base.mul(vec3(.16, .05, .04)))
+  // Broken organic radial peach-ivory marbling along raised crown crests.
+  const marble = bands.y.mul(grain.b.mul(.70).add(.44)).mul(fineGrain.b.mul(.48).add(.68)).clamp(0, 1)
+  color = mix(color, warmFlame, marble.mul(.72))
+  // Fine bumpy vesicular sheen on raised papillae.
+  color = color.add(warmFlame.mul(bands.z.mul(.095)))
+  // Subtle iridescent blue-grey sheen near outer rolled lip on alternating polyps
+  // (echoing the upper-left Acan sheen in the reef guide) + deep burgundy tuck.
+  const lipBand = smoothstep(.33, .43, r).mul(smoothstep(.44, .484, r).oneMinus())
+  color = mix(color, coolRimHint, lipBand.mul(hue.mul(.18)).mul(rim.pow(1.4)))
+  color = mix(color, vec3(.14, .018, .016), edge.mul(.58))
+  // Deep velvety maroon-plum oral well with subtle emerald-olive mouth slit.
+  color = mix(color, mix(vec3(.075, .015, .022), vec3(.13, .026, .014), hue), oral.mul(.82))
+  color = mix(color, vec3(.14, .30, .14), mouth.mul(.78))
+  color = color.mul(slit.mul(-.76).add(1)).mul(contact)
+  color = color.mul(mottle).add(fineGrain.r.mul(.028))
+  // Soft translucent coral-peach feeder tentacles nestled around the oral rim.
+  const feeder = mix(vec3(.32, .085, .045), vec3(.90, .62, .42), smoothstep(.42, .96, tips))
+  color = mix(color, feeder, smoothstep(.05, .30, tips))
+  // Darkened porous corallum skeleton underneath so no flat purple disc shows.
+  const skeleton = mix(vec3(.055, .038, .042), vec3(.095, .068, .074), grain.b).mul(contact)
+  color = mix(skeleton, color, flesh)
+  const light = smoothstep(-.58, .80, up)
+  // Restrained, saturated crimson-orange subsurface scatter (low enough that ACES
+  // keeps deep juicy red saturation instead of desaturating to pastel peach!).
+  const domeGlow = lobeFill.mul(.12).add(marble.mul(.10))
+  const fill = light.mul(-.10).add(.20).add(rim.pow(2.2).mul(.36)).add(domeGlow)
+  const sssTint = mix(color, vec3(.95, .14, .025), .45)
+  let emission = sssTint.mul(fill.add(mouth.mul(.16)).add(tips.pow(3.2).mul(.42))).mul(flesh)
+  // Glistening hydrated fleshy cushions (glossy taut crowns, velvety dark clefts).
+  const fleshRough = mix(float(.62), float(.32), lobeFill.mul(.62).add(bands.z.mul(.38)).clamp(0, 1))
+  node.roughnessNode = mix(float(.86), fleshRough, flesh)
+  node.normalNode = reliefNormal(
+    bands.x.mul(.0052).add(bands.z.mul(.0030)).add(grain.a.mul(.0024)).add(fineGrain.a.mul(.0016)),
+  )
+  const rfpBody = mix(vec3(1.24, .16, .06), vec3(1.32, .34, .06), hue)
+  const gfpMouth = vec3(.14, 1.12, .40)
+  const feederGlow = mix(vec3(1.18, .58, .18), vec3(.22, .94, .82), hue)
+  let fluorescence = rfpBody.mul(marble.mul(.78).add(lobeFill.mul(.26)).add(rim.pow(2).mul(.32)).add(.10))
+    .add(gfpMouth.mul(mouth.mul(.88)))
+    .add(feederGlow.mul(tips.pow(2.8).mul(.66)))
     .mul(flesh)
   if (polypResponse) {
     const nightFluoro = liveScalar(polypResponse.nightFluoro)

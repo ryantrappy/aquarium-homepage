@@ -38,6 +38,10 @@ export class CoralSkin {
     for (let i = 0; i < sides; i++) this.index.push(cap - sides + i, cap - sides + (i + 1) % sides, cap)
   }
 
+  pushIndex(id: number) {
+    this.index.push(id)
+  }
+
   // Keep the authored immobile skeleton underneath the new living surface.
   pedestal(source: THREE.BufferGeometry) {
     const { position, uv, uv1, color } = source.attributes
