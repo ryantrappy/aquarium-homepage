@@ -6,7 +6,12 @@ import {
   type Object3D,
 } from 'three/webgpu'
 import { float, materialRoughness, mix, positionGeometry, smoothstep, vec3 } from 'three/tsl'
+import { isRioNegroSpeciesId, type RioNegroSpeciesId } from '../../lib/rio-negro-species'
 import { CLOWNFISH_ORANGE } from './fish-flex-material'
+import {
+  RIO_NEGRO_POLISHED_SPECIES,
+  applyRioNegroSpeciesPolish,
+} from './rio-negro-species-polish'
 
 export const POLISHED_FISH_SPECIES = new Set<string>([
   'ocellaris-clownfish',
@@ -29,6 +34,7 @@ export const POLISHED_FISH_SPECIES = new Set<string>([
   'mccoskers-flasher-wrasse',
   'tailspot-blenny',
   'longnose-hawkfish',
+  ...RIO_NEGRO_POLISHED_SPECIES,
 ])
 
 export type PolishedFishSpeciesId =
@@ -52,6 +58,7 @@ export type PolishedFishSpeciesId =
   | 'mccoskers-flasher-wrasse'
   | 'tailspot-blenny'
   | 'longnose-hawkfish'
+  | RioNegroSpeciesId
 
 const speciesByMaterial = new WeakMap<Material, PolishedFishSpeciesId>()
 
@@ -110,6 +117,9 @@ export function applyWebGPUSpeciesPolish(
   rim: Node<'float'>,
   emission: Node<'vec3'>,
 ): { color: Node<'vec3'>; emission: Node<'vec3'> } {
+  if (isRioNegroSpeciesId(species)) {
+    return applyRioNegroSpeciesPolish(node, species, baseColor, up, rim, emission)
+  }
   const isEye = Boolean(node.defines?.FISH_EYE)
   const isFin = Boolean(node.defines?.FISH_FIN)
   const sun = smoothstep(-0.25, 0.65, up)

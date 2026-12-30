@@ -3,6 +3,8 @@ import {
   float, materialRoughness, mix, normalMap, smoothstep, texture, vec2, vec3,
 } from 'three/tsl'
 import type { SurfaceInputs } from './surface-inputs'
+import { isRioNegroSpeciesId } from '../../lib/rio-negro-species'
+import { RIO_NEGRO_SCALE_RELIEF } from './rio-negro-species-polish'
 import { applyWebGPUFishFinOptics } from './webgpu-fish-fins'
 
 // These atlases pack a glossy cornea and a satin flank into the same mesh.
@@ -21,6 +23,7 @@ const scaleRelief: Readonly<Record<string, number>> = {
   'tailspot-blenny': .35,
   'desjardins-sailfin-tang': .22,
   'ocellaris-clownfish': .35,
+  ...RIO_NEGRO_SCALE_RELIEF,
 }
 
 /** Target wet-mucus flank roughness range replacing the legacy 0.54 matte chalk floor. */
@@ -109,22 +112,28 @@ export function shadeWebGPUFish(
   }
 
   // Natural sand-bounce fill beneath the belly + delicate wet-mucus grazing catchlight.
+  // Rio Negro blackwater species receive warm quartz-sand bounce & golden canopy rim instead of marine cyan.
+  const isRioNegro = Boolean(speciesId && isRioNegroSpeciesId(speciesId))
   const below = up.negate().max(0)
   const bounce = below.mul(0.38).add(0.08)
-  const sandBounceTint = mix(vec3(1.0, 1.0, 1.0), vec3(0.84, 0.96, 1.06), below.mul(0.75))
+  const sandBounceTint = isRioNegro
+    ? mix(vec3(1.0, 0.96, 0.88), vec3(1.10, 0.92, 0.64), below.mul(0.75))
+    : mix(vec3(1.0, 1.0, 1.0), vec3(0.84, 0.96, 1.06), below.mul(0.75))
   const sun = smoothstep(-0.18, 0.62, up)
 
   let nextColor = color
   let nextEmission = emission
   if (isEye) {
-    // Crisp wet corneal catchlight from overhead reef LEDs + subtle aqueous lens rim.
-    const corneaCatch = vec3(0.78, 0.90, 1.0).mul(
+    // Crisp wet corneal catchlight from overhead canopy / reef LEDs + subtle aqueous lens rim.
+    const corneaTint = isRioNegro ? vec3(1.0, 0.88, 0.64) : vec3(0.78, 0.90, 1.0)
+    const corneaCatch = corneaTint.mul(
       smoothstep(0.28, 0.88, up).mul(0.22).add(rim.pow(3.6).mul(0.24)),
     )
     nextEmission = nextEmission.add(corneaCatch)
   } else if (!isFin) {
     // Subtle wet mucus grazing catchlight along arched dorsal & flank silhouettes.
-    const wetRim = vec3(0.56, 0.74, 0.88).mul(rim.pow(3.0)).mul(sun.mul(0.65).add(0.35)).mul(skin).mul(0.16)
+    const rimTint = isRioNegro ? vec3(0.94, 0.70, 0.36) : vec3(0.56, 0.74, 0.88)
+    const wetRim = rimTint.mul(rim.pow(3.0)).mul(sun.mul(0.65).add(0.35)).mul(skin).mul(isRioNegro ? 0.14 : 0.16)
     nextEmission = nextEmission.add(color.mul(sandBounceTint).mul(skin).mul(bounce)).add(wetRim)
   }
 
