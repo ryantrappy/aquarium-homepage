@@ -35,13 +35,25 @@ describe('webgpu secondary coral polish (AQ-70.11.8)', () => {
     normalMap.dispose()
   })
 
-  it('grades Hammer coral as emerald-jade translucent crescents, Montipora as burgundy-terracotta with ivory rim, Cushion with deep polyp valleys, and Zoanthids with colony morphs', () => {
+  it('grades Hammer as emerald crescents, Montipora with an ivory rim and Cushion with deep valleys', () => {
     expect(tissueSource).toContain('const hammerRim = mix(vec3(.06, .58, .44), vec3(.18, .72, .38), seed)')
     expect(tissueSource).toContain('const tipGlowTint = mix(vec3(.12, .76, .54), vec3(.48, .82, .26)')
     expect(tissueSource).toContain('const velvetBase = base.mul(vec3(0.88, 0.34, 0.30))')
     expect(tissueSource).toContain('const deepValley = mix(vec3(.028, .115, .036)')
-    expect(tissueSource).toContain('const morphFringe = mix(vec3(.92, .38, .08), vec3(.86, .68, .12), morph)')
     expect(tissueSource).toContain('vec3(.44, .215, .195)')
+  })
+
+  it('shades the mounted zoanthid pigment once and adds relief without replacing the shared detail map', () => {
+    const node = new MeshStandardNodeMaterial({ vertexColors: true })
+    const map = new DataTexture()
+    const shaded = shadeCoralTissue(node, 'zoanthid', map, vec3(1), float(.3), float(.6))
+    expect(node.vertexColors).toBe(false)
+    expect(node.normalNode).not.toBeNull()
+    expect(node.roughnessNode).not.toBeNull()
+    expect(shaded.fluorescence.isNode).toBe(true)
+    expect(node.map).toBeNull()
+    node.dispose()
+    map.dispose()
   })
 
   it('builds valid TSL color, emission, and roughness nodes for every WebGPU coral tissue shader', () => {
