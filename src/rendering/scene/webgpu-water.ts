@@ -6,6 +6,13 @@ import { WEBGPU_PHOTOPERIOD_PRESETS, type WebGPUPhotoperiodUniforms } from './we
 import { DERIVED_WAVES, SURFACE_FOCUS_NORMALISER } from './surface-waves'
 import type { SurfaceInputs } from './surface-inputs'
 import { surfaceDisturbances } from './webgpu-water-disturbances'
+import {
+  REEF_GLASS_EDGE_TINT,
+  REEF_MENISCUS_TINT,
+  RIO_NEGRO_GLASS_EDGE_TINT,
+  RIO_NEGRO_MENISCUS_TINT,
+  SIDE_GLASS_TIR_PARAMS,
+} from './webgpu-glass-meniscus'
 import type { WaterDisturbanceUniforms } from './water-disturbances'
 
 const ledProjection = wgslFn<[Node, Node, Node]>(ledProjectionShader)
@@ -22,12 +29,70 @@ export const rearWater = (photoperiod?: WebGPUPhotoperiodUniforms) =>
     photoperiod ? photoperiod.rearArch : vec3(...DAYLIGHT_PRESET.rearArch),
   ) as Node<'vec3'>
 
-const glass = wgslFn<[Node]>(`
-fn pane(st: vec2f) -> vec4f {
-  let edge = 1.0 - smoothstep(0.0,0.018,min(min(st.x,1.0-st.x),st.y));
-  let stripe = (st.x + st.y * 0.75 - 1.05) / 0.045;
-  let light = edge * 0.015 + exp(-stripe * stripe) * 0.002;
-  return vec4f(vec3f(0.66,0.84,0.92) * light, light);
+const glass = wgslFn<[Node, Node, Node, Node, Node, Node, Node, Node, Node, Node]>(`
+fn lowIronPane(
+  st: vec2f,
+  worldPos: vec3f,
+  worldNrm: vec3f,
+  eye: vec3f,
+  reflected: vec3f,
+  waveHeight: f32,
+  bw: f32,
+  lampTint: vec3f,
+  ledTint: vec3f,
+  timeSec: f32,
+) -> vec4f {
+  let viewDir = normalize(eye - worldPos);
+  let nrm = normalize(worldNrm);
+  let grazing = clamp(1.0 - abs(dot(viewDir, nrm)), 0.0, 1.0);
+  let ledLuma = clamp(dot(ledTint, vec3f(0.28, 0.54, 0.18)), 0.24, 1.15);
+
+  let meniscusBase = mix(
+    vec3f(${REEF_MENISCUS_TINT[0].toFixed(3)}, ${REEF_MENISCUS_TINT[1].toFixed(3)}, ${REEF_MENISCUS_TINT[2].toFixed(3)}),
+    vec3f(${RIO_NEGRO_MENISCUS_TINT[0].toFixed(3)}, ${RIO_NEGRO_MENISCUS_TINT[1].toFixed(3)}, ${RIO_NEGRO_MENISCUS_TINT[2].toFixed(3)}),
+    bw
+  ) * lampTint;
+  let glassEdgeBase = mix(
+    vec3f(${REEF_GLASS_EDGE_TINT[0].toFixed(3)}, ${REEF_GLASS_EDGE_TINT[1].toFixed(3)}, ${REEF_GLASS_EDGE_TINT[2].toFixed(3)}),
+    vec3f(${RIO_NEGRO_GLASS_EDGE_TINT[0].toFixed(3)}, ${RIO_NEGRO_GLASS_EDGE_TINT[1].toFixed(3)}, ${RIO_NEGRO_GLASS_EDGE_TINT[2].toFixed(3)}),
+    bw
+  ) * lampTint;
+
+  let isSide = step(0.5, abs(nrm.x));
+  let isFront = step(0.5, abs(nrm.z)) * step(0.0, worldPos.z);
+
+  // Crisp low-iron Starphire perimeter bevel & vertical silicone-seam highlight
+  let vEdge = smoothstep(0.0, 0.025, st.y) * (1.0 - smoothstep(0.975, 1.0, st.y));
+  let cornerEdge = 1.0 - smoothstep(0.0, 0.016, min(st.x, 1.0 - st.x));
+  let bottomEdge = 1.0 - smoothstep(0.0, 0.014, st.y);
+  let cornerSheen = cornerEdge * (0.028 + 0.042 * pow(grazing, 2.2)) * (isSide + 0.55 * isFront);
+
+  // Concave capillary waterline meniscus hugging the upper glass contact seam (wave-coupled, freezes on Pause)
+  let meniscusWave = waveHeight * 0.18 + 0.0022 * sin(worldPos.x * 2.8 + timeSec * 1.15);
+  let meniscusDist = (st.y - (0.992 + meniscusWave)) / 0.010;
+  let upperMeniscus = exp(-meniscusDist * meniscusDist) * (0.34 * isFront + 0.22 * isSide) * ledLuma;
+
+  // Delicate bottom sand-glass refractive bevel line on FrontClearGlass (catches overhead caustics cleanly)
+  let sandLipDist = (worldPos.y - (-2.265)) / 0.032;
+  let sandLipWave = 0.78 + 0.22 * sin(worldPos.x * 3.4 - timeSec * 0.95);
+  let sandLipGlint = exp(-sandLipDist * sandLipDist) * isFront * 0.055 * sandLipWave * ledLuma;
+
+  // Subtle crisp front-pane Starphire optical sheen (zero blur, zero border vignette)
+  let stripe = (st.x + st.y * 0.75 - 1.05) / 0.042;
+  let subtleSheen = exp(-stripe * stripe) * 0.0022 * isFront * ledLuma;
+
+  let glassLight = (cornerSheen + bottomEdge * 0.016 + subtleSheen) * ledLuma;
+  let glassCol = glassEdgeBase * glassLight + meniscusBase * (upperMeniscus + sandLipGlint);
+  let glassAlpha = clamp(glassLight + upperMeniscus * 0.85 + sandLipGlint * 0.75, 0.0, 0.65);
+
+  // Grazing-angle Total Internal Reflection (TIR) on LeftClearGlass / RightClearGlass
+  let tirBase = mix(${SIDE_GLASS_TIR_PARAMS.reefBaseAlpha.toFixed(3)}, ${SIDE_GLASS_TIR_PARAMS.rioNegroBaseAlpha.toFixed(3)}, bw);
+  let tirBoost = mix(${SIDE_GLASS_TIR_PARAMS.reefGrazingBoost.toFixed(3)}, ${SIDE_GLASS_TIR_PARAMS.rioNegroGrazingBoost.toFixed(3)}, bw);
+  let tirAlpha = isSide * (tirBase + tirBoost * pow(grazing, ${SIDE_GLASS_TIR_PARAMS.grazingPower.toFixed(2)})) * vEdge;
+  let tirTint = mix(vec3f(0.94, 1.00, 1.04), vec3f(1.04, 0.94, 0.78), bw);
+  let tirCol = reflected * tirTint * (1.02 + 0.20 * grazing) * tirAlpha;
+
+  return vec4f(glassCol + tirCol, clamp(glassAlpha + tirAlpha, 0.0, 0.82));
 }`)
 
 const haze = wgslFn<[Node, Node, Node, Node]>(`
@@ -91,8 +156,8 @@ fn rippleNormal(p: vec3f, eye: vec3f, t: f32, wave: vec4f) -> vec3f {
   let normalSlope = slope + vec2f(dot(fine, sx + fineWarp * wave.y), dot(fine, sz + fineWarp * wave.z));
   return normalize(vec3f(normalSlope.x, -1.0, normalSlope.y));
 }`)
-const surface = wgslFn<[Node,Node,Node,Node,Node,Node,Node,Node,Node,Node]>(`
-fn surfaceWater(p: vec3f, eye: vec3f, n: vec3f, bounds: vec3f, captured: vec3f, focus: f32, led: vec3f, baseTint: vec3f, skyTint: vec3f, lampTint: vec3f) -> vec4f {
+const surface = wgslFn<[Node,Node,Node,Node,Node,Node,Node,Node,Node,Node,Node,Node]>(`
+fn surfaceWater(p: vec3f, eye: vec3f, n: vec3f, bounds: vec3f, captured: vec3f, focus: f32, led: vec3f, baseTint: vec3f, skyTint: vec3f, lampTint: vec3f, bw: f32, ledTint: vec3f) -> vec4f {
   let view = normalize(eye-p);
   let incidence = clamp(dot(view,n),0.0,1.0);
   let transmitted = refract(-view,n,1.333);
@@ -108,10 +173,28 @@ fn surfaceWater(p: vec3f, eye: vec3f, n: vec3f, bounds: vec3f, captured: vec3f, 
   let facing = dot(n.xz, view.xz);
   let glint = smoothstep(0.029, 0.123, facing);
   let fixture = led * (vec3f(0.028, 0.053, 0.115) + glint * glint * 2.1);
-  let col = mix(reflected + fixture,skyTint+lampTint*lamp,transmission);
+  var col = mix(reflected + fixture,skyTint+lampTint*lamp,transmission);
+
+  // Concave low-iron front-glass waterline meniscus & near-viewer capillary sheen (AQ-219)
+  let ledLuma = clamp(dot(ledTint, vec3f(0.28, 0.54, 0.18)), 0.24, 1.15);
+  let meniscusTint = mix(
+    vec3f(${REEF_MENISCUS_TINT[0].toFixed(3)}, ${REEF_MENISCUS_TINT[1].toFixed(3)}, ${REEF_MENISCUS_TINT[2].toFixed(3)}),
+    vec3f(${RIO_NEGRO_MENISCUS_TINT[0].toFixed(3)}, ${RIO_NEGRO_MENISCUS_TINT[1].toFixed(3)}, ${RIO_NEGRO_MENISCUS_TINT[2].toFixed(3)}),
+    bw
+  ) * lampTint;
+  let sideMask = 1.0 - smoothstep(bounds.z - 0.14, bounds.z, abs(p.x));
+  let frontClip = 1.0 - smoothstep(bounds.y - 0.02, bounds.y, p.z);
+  let meniscusDist = (p.z - (bounds.y - 0.022)) / 0.024;
+  let frontMeniscus = exp(-meniscusDist * meniscusDist) * sideMask * frontClip * ledLuma;
+  let nearCapillaryBand = smoothstep(-2.10, -1.22, p.z) * sideMask * frontClip;
+  let capillaryCrest = smoothstep(0.04, 0.42, abs(n.z) * 1.55 + max(focus, 0.0) * 0.48);
+  let nearCapillary = nearCapillaryBand * (0.14 + 0.44 * capillaryCrest) * ledLuma;
+  col = mix(col, meniscusTint * 0.92, clamp(frontMeniscus * 0.76, 0.0, 0.80));
+  col += meniscusTint * nearCapillary * 0.24;
+
   let fade = smoothstep(bounds.x+0.15,bounds.x+3.25,p.z) * (1.0-smoothstep(bounds.y-0.20,bounds.y,p.z))
     * (1.0-smoothstep(bounds.z-0.12,bounds.z,abs(p.x)));
-  return vec4f(col,0.88*fade);
+  return vec4f(col, clamp(0.88 * fade + frontMeniscus * 0.82, 0.0, 0.95));
 }`)
 
 export function waterMaterial(
@@ -163,14 +246,30 @@ export function waterMaterial(
       photoperiod ? photoperiod.surfaceBaseTint : vec3(...DAYLIGHT_PRESET.surfaceBaseTint),
       photoperiod ? photoperiod.surfaceSkyTint : vec3(...DAYLIGHT_PRESET.surfaceSkyTint),
       photoperiod ? photoperiod.surfaceLampTint : vec3(...DAYLIGHT_PRESET.surfaceLampTint),
+      bw,
+      photoperiod ? photoperiod.ledTint : vec3(...DAYLIGHT_PRESET.ledTint),
     )
   } else if (layer === 'glass') {
-    // The side panes share the captured tank radiance with the ceiling.
-    // The front and back panes receive only the clear glass highlights.
+    // Low-iron Starphire glass enclosure: side panes carry grazing-angle Fresnel
+    // internal reflections from the live tank radiance probe; front glass carries
+    // a concave wave-coupled waterline meniscus and delicate bottom sand-glass bevel.
     const view = normalize(positionWorld.sub(cameraPosition))
     const reflected = cubeTexture(probe, reflect(view, normalWorldGeometry)).rgb
-    const side = normalWorldGeometry.x.abs().mul(.12)
-    material.fragmentNode = vec4(glass(uv()) as Node<'vec4'>).add(vec4(reflected.mul(side),side))
+    const t = disturbances ? reference('value', 'float', disturbances.time) : float(0)
+    const bw = photoperiod ? photoperiod.blackwaterMix : float(0)
+    const waveHeight = waveField(positionWorld.xz, t).x.mul(mix(float(1.0), float(0.54), bw))
+    material.fragmentNode = glass(
+      uv(),
+      positionWorld,
+      normalWorldGeometry,
+      cameraPosition,
+      reflected,
+      waveHeight,
+      bw,
+      photoperiod ? photoperiod.surfaceLampTint : vec3(...DAYLIGHT_PRESET.surfaceLampTint),
+      photoperiod ? photoperiod.ledTint : vec3(...DAYLIGHT_PRESET.ledTint),
+      t,
+    ) as Node<'vec4'>
   } else if (layer === 'haze') {
     material.fragmentNode = haze(
       uv(),

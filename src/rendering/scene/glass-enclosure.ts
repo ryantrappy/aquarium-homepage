@@ -1,4 +1,5 @@
 import { setSurfaceInputs } from './surface-inputs'
+import type { WaterDisturbanceUniforms } from './water-disturbances'
 import * as THREE from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import type { QualityTier } from './runtime-quality'
@@ -82,12 +83,13 @@ type Wall = { reflector: Reflector; lastTime: number; nextTime: number; cameraKe
 export function createGlassEnclosure(options: {
   surfaceY: number
   excludeFromReflections?: () => THREE.Object3D[]
+  waterDisturbances?: WaterDisturbanceUniforms
 }) {
   const group = new THREE.Group()
   group.name = 'AquariumGlassEnclosure'
   const walls: Wall[] = []
   const clearMaterial = clearPaneMaterial()
-  setSurfaceInputs(clearMaterial, { layer: 'glass' })
+  setSurfaceInputs(clearMaterial, { layer: 'glass', waterDisturbances: options.waterDisturbances })
   const seamMaterial = new THREE.MeshBasicMaterial({ color: '#2b4754', transparent: true, opacity: 0.46, depthWrite: false })
   const edgeMaterial = new THREE.MeshBasicMaterial({ color: '#9ac0cc', transparent: true, opacity: 0.28, depthWrite: false })
   const geometries: THREE.BufferGeometry[] = []
