@@ -1,9 +1,13 @@
 import { expect, it } from 'vitest'
-import { CubeTexture, DataTexture, PerspectiveCamera, WebGPURenderer, WGSLNodeBuilder } from 'three/webgpu'
+import {
+  CubeTexture, DataTexture, Mesh, MeshStandardMaterial, type MeshStandardNodeMaterial,
+  PlaneGeometry, PerspectiveCamera, WebGPURenderer, WGSLNodeBuilder,
+} from 'three/webgpu'
 import { applyCaustics, createCaustics } from './caustics'
 import { createAragoniteSandBed } from './aragonite-sand'
 import { getSurfaceInputs } from './surface-inputs'
 import { glassEnclosureLayout } from './glass-enclosure'
+import { createWebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
 import { createSurfaceLibrary } from './webgpu-surfaces'
 import { createWaterDisturbances, MAX_WATER_IMPULSES } from './water-disturbances'
 import { createWaterSurface } from './water-surface'
@@ -12,7 +16,7 @@ import { createWaterSurface } from './water-surface'
 // Three typings omit the inherited NodeBuilder members.
 type ShaderBuilder = WGSLNodeBuilder & { build(): void; vertexShader: string; fragmentShader: string }
 
-it('builds the live pellet and powerhead field into the native ceiling and sand shaders', () => {
+it('shares the wave field with the rear pane and limits local disturbances to water and sand', () => {
   const canvas = { width: 1, height: 1 } as HTMLCanvasElement
   const renderer = new WebGPURenderer({ canvas })
   renderer.hasFeature = () => false
@@ -20,7 +24,9 @@ it('builds the live pellet and powerhead field into the native ceiling and sand 
   Object.assign(renderer, { _bindings: { getSharedBindGroup: (group: unknown) => group } })
   const probe = new CubeTexture()
   const led = new DataTexture()
-  const library = createSurfaceLibrary(renderer, probe, led)
+  const lights = createWebGPUPhotoperiodUniforms()
+  const library = createSurfaceLibrary(renderer, probe, led, undefined, lights)
+  const rear = new Mesh(new PlaneGeometry(), new MeshStandardMaterial())
   const surface = createWaterSurface(glassEnclosureLayout(false, 2.85))
   const floor = createAragoniteSandBed({ textureSize: 32 })
   const caustics = createCaustics(32)
@@ -29,6 +35,22 @@ it('builds the live pellet and powerhead field into the native ceiling and sand 
     library.bind(surface.mesh.material, { layer: 'water', waterDisturbances })
     applyCaustics(floor.sandMesh.material, caustics)
     library.bind(floor.sandMesh.material, { ...getSurfaceInputs(floor.sandMesh.material), waterDisturbances })
+    library.bind(rear.material, { layer: 'rear', waterDisturbances })
+    const rearBuilder = new WGSLNodeBuilder(rear, renderer) as ShaderBuilder
+    rearBuilder.camera = new PerspectiveCamera()
+    rearBuilder.build()
+    const dependencies = new Set<unknown>()
+    const rearNode = renderer.library.fromMaterial(rear.material) as MeshStandardNodeMaterial
+    rearNode.emissiveNode?.traverse(node => {
+      dependencies.add(node)
+      if ('object' in node) dependencies.add(node.object)
+    })
+    expect(dependencies.has(lights.blackwaterMix)).toBe(true)
+    expect(dependencies.has(lights.fixtureCrown)).toBe(true)
+    expect(dependencies.has(waterDisturbances.time)).toBe(true)
+    expect(rearBuilder.fragmentShader).toContain('reefReturn(')
+    expect(rearBuilder.fragmentShader).toContain('waveField(')
+    expect(rearBuilder.fragmentShader).not.toContain('pelletSurfaceWave')
     const builder = new WGSLNodeBuilder(surface.mesh, renderer) as ShaderBuilder
     builder.camera = new PerspectiveCamera()
     builder.build()
@@ -41,6 +63,8 @@ it('builds the live pellet and powerhead field into the native ceiling and sand 
       expect(shader).toContain(`array< vec4<f32>, ${MAX_WATER_IMPULSES} >`)
     }
   } finally {
+    rear.geometry.dispose()
+    rear.material.dispose()
     surface.dispose()
     floor.dispose()
     caustics.dispose()

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { markBranchGrowth } from './branch-growth'
 import { CoralSkin } from './coral-skin'
 
 // The same piece of living tissue is split at every face-colour change in
@@ -68,6 +69,7 @@ export function joinBranchSeams(source: THREE.BufferGeometry) {
 export function shapeRadialCups(geometry: THREE.BufferGeometry) {
   const { position: p, color, normal } = geometry.attributes
   const faces = geometry.index!.array
+  const cups = new Uint8Array(p.count)
   const degree = new Uint16Array(p.count)
   for (let i = 0; i < faces.length; i++) degree[faces[i]]++
   const next = new Int32Array(p.count).fill(-1)
@@ -126,6 +128,8 @@ export function shapeRadialCups(geometry: THREE.BufferGeometry) {
     for (const foot of ring) {
       const k = lip[foot]
       const inner = inside[k]
+      cups[k] = 1
+      cups[inner] = 2
       // Blend the exposed wall into the twig from the buried edge.
       n.fromBufferAttribute(normal, foot).addScaledVector(axis, .72).normalize()
       normal.setXYZ(foot, n.x, n.y, n.z)
@@ -161,7 +165,7 @@ export function shapeRadialCups(geometry: THREE.BufferGeometry) {
   }
   geometry.computeBoundingBox()
   geometry.computeBoundingSphere()
-  return geometry
+  return markBranchGrowth(geometry, cups)
 }
 
 // One or two partially extended pale tentacles emerge from the actual

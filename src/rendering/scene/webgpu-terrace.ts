@@ -78,7 +78,7 @@ export function shadeWebGPUTerraceCoral(
   const cane = colonyId === 'reef-caulastraea-mint'
   const detail = corallites(map, scroll ? .0087 : cane ? .008 : .013)
   const mottling = detail.b.mul(.61).add(.71)
-  node.normalNode = reliefNormal(detail.a.mul(scroll ? .0024 : cane ? .0019 : .0042))
+  if (!scroll) node.normalNode = reliefNormal(detail.a.mul(cane ? .0019 : .0042))
   let color = baseColor.mul(mottling)
   let contact = mask.a.pow(1.35).mul(0.80).add(0.20)
   let sssStrength = u.uSubsurfaceStrength.value
@@ -87,24 +87,26 @@ export function shadeWebGPUTerraceCoral(
   let scattering: Node<'float'> = float(.15)
   let fluorescence: Node<'vec3'> = vec3(0, 0, 0)
   if (scroll) {
-    // The frilly golden polyps on Turbinaria face up out of the scroll.
-    // The underside and the growing margin stay free of them.
-    const exposed = smoothstep(.024, .064, tip)
-    const open = smoothstep(.08, .94, mask.r)
-    const olive = vec3(.31, .14, .023).mul(detail.b.mul(.93).add(.51))
-    color = mix(color, olive, exposed.mul(.52))
-    color = color.mul(sun.mul(.27).add(.72)).mul(vec3(.94, .92, .57))
-    const floret = mix(vec3(.58, .342, .049), vec3(.88, .723, .318), mask.b)
-    color = mix(color, floret.mul(detail.b.mul(.52).add(.79)), open)
-    scattering = open.mul(.51).add(.21)
-    contact = mask.a.pow(1.55).mul(0.86).add(0.14)
-    node.roughnessNode = mix(float(0.66), float(0.46), tip)
-    sssStrength *= 0.68
-    glowStrength *= 0.65
-    fluorescence = mix(vec3(.92, .68, .08), vec3(1.16, .94, .18), mask.b)
-      .mul(open.mul(.78).add(rim.pow(2.0).mul(.18)))
-      .mul(sunGate)
-      .mul(contact)
+    // In the supplied whorl profile the edge is at .28 cubed, while
+    // larger values face into the cup. Overlay polyps use the red channel.
+    const margin = smoothstep(.013, .022, tip).mul(smoothstep(.023, .038, tip).oneMinus())
+    const wall = smoothstep(.08, .64, mask.r)
+    const lip = smoothstep(.45, .91, mask.r)
+    const tissue = mix(vec3(.385, .14, .064), vec3(.35, .204, .063), mask.b)
+    const pigment = detail.b.mul(.57).add(.70).sub(detail.g.mul(.29)).add(detail.r.mul(.29))
+    const plate = mix(baseColor.mul(vec3(.83, .87, .58)), tissue, .54).mul(pigment)
+    const band = mix(plate, vec3(.72, .53, .088).mul(pigment), margin.mul(.68))
+    const crown = mix(vec3(.55, .265, .03), vec3(.98, .76, .05), mask.b)
+    color = mix(band, crown.mul(pigment), lip.mul(.74).add(wall.mul(.20)))
+      .mul(sun.mul(.23).add(.77))
+    scattering = lip.mul(.21).add(wall.mul(.09)).add(margin.mul(.14)).add(.23)
+    contact = mask.a.pow(1.55).mul(.86).add(.14)
+    node.normalNode = reliefNormal(detail.a.mul(.0022).mul(wall.mul(-.74).add(1)))
+    node.roughnessNode = mix(float(.74), float(.62), lip)
+    sssStrength *= .54
+    glowStrength *= .28
+    fluorescence = vec3(.91, .81, .054).mul(lip.mul(.59).add(margin.mul(.26)))
+      .mul(sunGate).mul(contact)
   } else if (cane) {
     // The supplied growth mask is v cubed along each head. Blue stores a
     // per-head seed, so its colour stays consistent around the entire cup.
@@ -152,7 +154,14 @@ export function shadeWebGPUTerraceCoral(
     const marginGlow = vec3(0.10, 1.08, 1.14).mul(rimMask.mul(0.74).add(rim.pow(2.0).mul(0.22)))
     fluorescence = eyeGlow.add(marginGlow).mul(sunGate).mul(contact)
   } else {
-    // Default terrace (e.g. reef-acropora-citrine): sun-gate cleanly so shaded branches integrate naturally.
+    // Citrine has a supplied growth channel. Separate its cream axial
+    // growth from olive tissue further down each crowded branch.
+    if (colonyId === 'reef-acropora-citrine') {
+      const growth = smoothstep(.52, .94, tip)
+      const stem = mix(vec3(.24, .125, .035), color, tip.mul(.46).add(.39))
+      color = mix(stem, color.mul(.53).add(vec3(.53, .43, .19)), growth)
+      scattering = growth.mul(.17).add(.13)
+    }
     color = color.mul(sun.mul(.24).add(.76)).mul(detail.g.mul(-.54).add(1))
       .add(vec3(.35, .38, .087).mul(detail.r))
     node.roughnessNode = mix(float(.65), float(.48), detail.r)

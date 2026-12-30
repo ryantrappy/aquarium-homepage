@@ -24,6 +24,11 @@ import type { ReefWebGPU } from '../rendering/scene/webgpu'
 import type { ReefFoodMode } from '../lib/reef-foods'
 import type { AquariumController, SceneStatus } from '../rendering/scene/aquarium'
 import { resolveFishBehaviorActivity, type FishBehaviorActivity } from '../rendering/scene/fish-inspection'
+import {
+  createZenAutoCruiseScheduler,
+  type ZenAutoCruiseStop,
+  type ZenAutoCruiseYieldReason,
+} from '../rendering/scene/zen-auto-cruise'
 import { formatFrameRate, type FrameRateSample } from '../rendering/scene/frame-rate'
 import {
   createGlassTapGestureDetector,
@@ -39,8 +44,10 @@ import { diskReservoirDisplay } from '../lib/disk-reservoir'
 import { AquariumThermometer } from './AquariumThermometer'
 import {
   DEFAULT_LIGHTING_MODE,
+  DEFAULT_WEATHER_MODE,
   DEFAULT_WEATHER_MODE_ENABLED,
   type LightingMode,
+  type WeatherMode,
 } from '../lib/lighting-settings'
 import { DEFAULT_TERRITORY_ZONING_ENABLED } from '../lib/territory-zoning'
 import { wallHeaterDisplay } from '../rendering/scene/wall-heater'
@@ -84,6 +91,7 @@ type AquariumSceneProps = {
   reefQuality?: ReefQuality
   qualityReady?: boolean
   lightingMode?: LightingMode
+  weatherMode?: WeatherMode
   weatherModeEnabled?: boolean
   territoryZoningEnabled?: boolean
   pointerReactionsEnabled?: boolean
@@ -91,6 +99,8 @@ type AquariumSceneProps = {
   highlightedServiceId?: string
   focusFishRequest?: { serviceId: string; seq: number }
   zenMode?: boolean
+  zenAutoCruise?: boolean
+  onZenAutoCruiseYield?: (reason: Extract<ZenAutoCruiseYieldReason, 'user-input' | 'reduced-motion'>) => void
   snapshotCaptureRef?: RefObject<(() => Promise<Blob | null>) | null>
   onSceneStatusChange?: (status: SceneStatus) => void
   onFishActivated?: (serviceId: string) => void
@@ -162,6 +172,7 @@ export function AquariumScene({
   reefQuality,
   qualityReady = true,
   lightingMode = DEFAULT_LIGHTING_MODE,
+  weatherMode,
   weatherModeEnabled = DEFAULT_WEATHER_MODE_ENABLED,
   territoryZoningEnabled = DEFAULT_TERRITORY_ZONING_ENABLED,
   pointerReactionsEnabled = DEFAULT_POINTER_REACTIONS_ENABLED,
@@ -169,6 +180,8 @@ export function AquariumScene({
   highlightedServiceId,
   focusFishRequest,
   zenMode = false,
+  zenAutoCruise = false,
+  onZenAutoCruiseYield,
   snapshotCaptureRef,
   onSceneStatusChange,
   onFishActivated,
@@ -179,7 +192,8 @@ export function AquariumScene({
   const inspectFollowBtnRef = useRef<HTMLButtonElement>(null)
   const controller = useRef<AquariumController | undefined>(undefined)
   const [status, setStatus] = useState<SceneStatus>('loading')
-  const current = useRef({ services, paused, configurationReady, focusFallbackRef, status, habitatPreset, lightingMode, weatherModeEnabled, territoryZoningEnabled, zenMode }); current.current = { services, paused, configurationReady, focusFallbackRef, status, habitatPreset, lightingMode, weatherModeEnabled, territoryZoningEnabled, zenMode }
+  const resolvedWeatherMode: WeatherMode = weatherMode ?? (weatherModeEnabled ? 'clouds' : DEFAULT_WEATHER_MODE)
+  const current = useRef({ services, paused, configurationReady, focusFallbackRef, status, habitatPreset, lightingMode, weatherMode: resolvedWeatherMode, weatherModeEnabled, territoryZoningEnabled, zenMode }); current.current = { services, paused, configurationReady, focusFallbackRef, status, habitatPreset, lightingMode, weatherMode: resolvedWeatherMode, weatherModeEnabled, territoryZoningEnabled, zenMode }
   const [useFallback, setUseFallback] = useState(false)
   const [renderer, setRenderer] = useState<'webgpu' | 'webgl'>()
   const resolvedFoodMode = renderer === 'webgpu' ? foodMode : 'mix'
@@ -196,6 +210,14 @@ export function AquariumScene({
   const [focusedServiceId, setFocusedServiceId] = useState<string | undefined>(undefined)
   const [followingServiceId, setFollowingServiceId] = useState<string | undefined>(undefined)
   const [liveActivity, setLiveActivity] = useState<FishBehaviorActivity | undefined>(undefined)
+  const [zenCruiseStop, setZenCruiseStop] = useState<ZenAutoCruiseStop | null>(null)
+  const [zenCruiseActivity, setZenCruiseActivity] = useState<FishBehaviorActivity | undefined>(undefined)
+  const zenCruiseSchedulerRef = useRef(createZenAutoCruiseScheduler())
+  const zenCruiseActiveRef = useRef(false)
+  zenCruiseActiveRef.current = Boolean(zenMode && zenAutoCruise)
+  const zenCruiseYieldReasonRef = useRef<ZenAutoCruiseYieldReason | null>(null)
+  const onZenAutoCruiseYieldRef = useRef(onZenAutoCruiseYield)
+  onZenAutoCruiseYieldRef.current = onZenAutoCruiseYield
   const [toastRecord, setToastRecord] = useState<EatenServiceRecord | undefined>(undefined)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(false)
@@ -224,6 +246,8 @@ export function AquariumScene({
   const onFishActivatedRef = useRef(onFishActivated)
   onFishActivatedRef.current = onFishActivated
   const eatenById = new Map(eatenServices.map(record => [record.serviceId, record]))
+  const eatenByIdRef = useRef(eatenById)
+  eatenByIdRef.current = eatenById
   const reactionsAllowed = status === 'ready' && pointerReactionsEnabled && !paused && !reducedMotion && !dialogOpen
   reactionsAllowedRef.current = reactionsAllowed
   // Debug FPS counter (AQ-83): the badge renders only after mount, so the
@@ -394,7 +418,10 @@ export function AquariumScene({
         controller.current.setPredation?.(predationEnabled, records => onEatenChangeRef.current?.(records))
         controller.current.setHabitatPreset?.(current.current.habitatPreset)
         controller.current.setLightingMode?.(current.current.lightingMode)
-        controller.current.setWeatherModeEnabled?.(current.current.weatherModeEnabled)
+        controller.current.setWeatherMode?.(current.current.weatherMode)
+        if (!controller.current.setWeatherMode) {
+          controller.current.setWeatherModeEnabled?.(current.current.weatherMode !== 'off')
+        }
         controller.current.setTerritoryZoningEnabled?.(current.current.territoryZoningEnabled)
         controller.current.setPointerReactionsEnabled?.(reactionsAllowedRef.current)
         controller.current.setCameraFollowListener?.(event => {
@@ -404,6 +431,13 @@ export function AquariumScene({
           if (!event.zoomed) setActiveFocalArea('overview')
           else if (event.reason === 'pan' || event.reason === 'zoom-in' || event.reason === 'zoom-out' || event.reason === 'follow') {
             setActiveFocalArea(null)
+          }
+          if (zenCruiseActiveRef.current && (event.reason === 'pan' || event.reason === 'zoom-in' || event.reason === 'zoom-out')) {
+            zenCruiseYieldReasonRef.current = 'user-input'
+            zenCruiseSchedulerRef.current.yieldToUser()
+            setZenCruiseStop(null)
+            setZenCruiseActivity(undefined)
+            onZenAutoCruiseYieldRef.current?.('user-input')
           }
           if (event.reason === 'reset') {
             setFocusedServiceId(undefined)
@@ -509,8 +543,12 @@ export function AquariumScene({
     controller.current?.setLightingMode?.(lightingMode)
   }, [lightingMode, status])
   useEffect(() => {
-    controller.current?.setWeatherModeEnabled?.(weatherModeEnabled)
-  }, [weatherModeEnabled, status])
+    if (controller.current?.setWeatherMode) {
+      controller.current.setWeatherMode(resolvedWeatherMode)
+    } else {
+      controller.current?.setWeatherModeEnabled?.(resolvedWeatherMode !== 'off')
+    }
+  }, [resolvedWeatherMode, status])
   useEffect(() => {
     controller.current?.setTerritoryZoningEnabled?.(territoryZoningEnabled)
   }, [territoryZoningEnabled, status])
@@ -717,10 +755,125 @@ export function AquariumScene({
     }, GLASS_RIPPLE_LIFETIME_MS)
     rippleTimersRef.current.add(timer)
   }
+  function applyZenCruiseStop(stop: ZenAutoCruiseStop | null) {
+    setZenCruiseStop(stop)
+    if (!stop || !controller.current) {
+      setZenCruiseActivity(undefined)
+      return
+    }
+    if (stop.kind === 'fish') {
+      const started = controller.current.followServiceFish
+        ? controller.current.followServiceFish(stop.serviceId)
+        : Boolean(controller.current.focusServiceFish?.(stop.serviceId))
+      if (started) {
+        setFollowingServiceId(stop.serviceId)
+        setZoomed(true)
+        setZenCruiseActivity(controller.current.getFishInspectionInfo?.(stop.serviceId)?.activity)
+      } else {
+        setZenCruiseActivity(undefined)
+      }
+      return
+    }
+    setFollowingServiceId(undefined)
+    setZenCruiseActivity(undefined)
+    const isZoomed = controller.current.zoomToFocalArea?.(stop.areaId)
+    if (isZoomed !== undefined) setZoomed(isZoomed)
+  }
+
+  useEffect(() => {
+    const scheduler = zenCruiseSchedulerRef.current
+    if (!zenMode || !zenAutoCruise || status !== 'ready') {
+      const hadActive = scheduler.getSnapshot().active
+      if (hadActive) {
+        const yieldReason = zenCruiseYieldReasonRef.current
+        zenCruiseYieldReasonRef.current = null
+        scheduler.stop(zenMode ? 'manual-stop' : 'zen-exit')
+        setZenCruiseStop(null)
+        setZenCruiseActivity(undefined)
+        if (yieldReason !== 'user-input' && controller.current) {
+          const isZoomed = controller.current.resetZoom?.()
+          setZoomed(Boolean(isZoomed))
+          setFocusedServiceId(undefined)
+          setFollowingServiceId(undefined)
+          setLiveActivity(undefined)
+        }
+      } else {
+        zenCruiseYieldReasonRef.current = null
+        setZenCruiseStop(null)
+        setZenCruiseActivity(undefined)
+      }
+      return
+    }
+
+    if (reducedMotion) {
+      scheduler.stop('reduced-motion')
+      setZenCruiseStop(null)
+      setZenCruiseActivity(undefined)
+      onZenAutoCruiseYieldRef.current?.('reduced-motion')
+      return
+    }
+
+    const collectVisibleIds = () => current.current.services
+      .filter(service => {
+        if (!getFishById(service.fishId) || eatenByIdRef.current.has(service.id)) return false
+        const info = controller.current?.getFishInspectionInfo?.(service.id)
+        return info ? info.presentInTank : true
+      })
+      .map(service => service.id)
+
+    const buildCtx = () => ({
+      serviceIds: collectVisibleIds(),
+      habitatPreset: current.current.habitatPreset,
+      paused: current.current.paused,
+      reducedMotion,
+      zenMode: current.current.zenMode,
+    })
+
+    if (!scheduler.getSnapshot().active) {
+      const started = scheduler.start(buildCtx())
+      if (started.active && started.stop) {
+        applyZenCruiseStop(started.stop)
+      }
+    }
+
+    let lastTickMs = Date.now()
+    const timer = setInterval(() => {
+      const nowMs = Date.now()
+      const dtSeconds = Math.max(0, Math.min(2, (nowMs - lastTickMs) / 1000))
+      lastTickMs = nowMs
+      const step = scheduler.advance(dtSeconds, buildCtx())
+      if (!step.active) {
+        setZenCruiseStop(null)
+        setZenCruiseActivity(undefined)
+        if (step.stoppedReason === 'reduced-motion') {
+          onZenAutoCruiseYieldRef.current?.('reduced-motion')
+        }
+        return
+      }
+      if (step.changed) {
+        applyZenCruiseStop(step.stop)
+      } else if (step.stop?.kind === 'fish') {
+        const info = controller.current?.getFishInspectionInfo?.(step.stop.serviceId)
+        setZenCruiseActivity(info?.activity)
+      }
+    }, 500)
+
+    return () => clearInterval(timer)
+  }, [zenMode, zenAutoCruise, status, reducedMotion, habitatPreset])
+
   function onSceneClick(event: MouseEvent<HTMLElement>) {
     if (status !== 'ready' || event.defaultPrevented || event.button !== 0) return
     if (event.target instanceof Element && event.target.closest(INTERACTIVE_OR_HUD_SELECTOR)) {
       glassTapDetectorRef.current.reset()
+      return
+    }
+    if (zenCruiseActiveRef.current) {
+      zenCruiseYieldReasonRef.current = 'user-input'
+      zenCruiseSchedulerRef.current.yieldToUser()
+      setZenCruiseStop(null)
+      setZenCruiseActivity(undefined)
+      onZenAutoCruiseYieldRef.current?.('user-input')
+      resetPanoramaView()
       return
     }
     if (pointerDraggedRef.current) {
@@ -904,6 +1057,18 @@ export function AquariumScene({
     setFollowingServiceId(started ? nextService.id : undefined)
     setZoomed(started)
   }
+  const zenCruiseFishService = zenCruiseStop?.kind === 'fish'
+    ? services.find(candidate => candidate.id === zenCruiseStop.serviceId)
+    : undefined
+  const zenCruiseFishInspection = status === 'ready' && zenCruiseFishService
+    ? controller.current?.getFishInspectionInfo?.(zenCruiseFishService.id)
+    : undefined
+  const zenCruiseFishSpecies = zenCruiseFishService
+    ? ((zenCruiseFishInspection?.speciesId ? getRioNegroSpeciesById(zenCruiseFishInspection.speciesId) : undefined)
+      ?? displaySpeciesByServiceId.get(zenCruiseFishService.id)
+      ?? getFishById(zenCruiseFishService.fishId))
+    : undefined
+  const showZenCruiseCaption = status === 'ready' && zenMode && zenAutoCruise && !reducedMotion && Boolean(zenCruiseStop)
   return (
     <section ref={sceneRef} className={`aquarium-scene aquarium-three ${status === 'ready' ? 'is-rendered' : 'is-fallback'}${paused ? ' is-paused' : ''}${mounted && showUnlinkedLabels ? ' show-unlinked-labels' : ''}${zenMode ? ' is-zen-mode' : ''}`} aria-label="Aquarium with clickable service fish" onClick={onSceneClick} onPointerDown={onScenePointerDown} onPointerMove={onScenePointerMove} onPointerUp={onScenePointerUp} onPointerCancel={onScenePointerCancel} onPointerLeave={onScenePointerLeave}>
       <canvas key={`${useFallback ? 'fallback' : 'primary'}-${reefQuality ?? 'auto'}`} ref={canvasRef} className="aquarium-canvas" aria-hidden="true" />
@@ -1134,6 +1299,29 @@ export function AquariumScene({
         </div>
         <button className="scene-control" type="button" onClick={resetPanoramaView} disabled={!zoomed && !focusedServiceId} aria-label="Reset view to full tank overview" title="Reset view (Esc)">Reset view</button>
       </div>}
+      {showZenCruiseCaption && zenCruiseStop && (
+        <div className="zen-cruise-caption" aria-live="polite" aria-atomic="true">
+          <span className="zen-cruise-caption-dot" aria-hidden="true" />
+          {zenCruiseStop.kind === 'fish' && zenCruiseFishSpecies ? (
+            <div className="zen-cruise-caption-text">
+              <span className="zen-cruise-caption-title">
+                <strong>{zenCruiseFishSpecies.commonName}</strong>
+                <em lang="la">{zenCruiseFishSpecies.scientificName}</em>
+              </span>
+              {zenCruiseActivity && (
+                <span className="zen-cruise-caption-sub">{zenCruiseActivity}</span>
+              )}
+            </div>
+          ) : zenCruiseStop.kind === 'focal-area' ? (
+            <div className="zen-cruise-caption-text">
+              <span className="zen-cruise-caption-title">
+                <strong>{zenCruiseStop.label}</strong>
+              </span>
+              <span className="zen-cruise-caption-sub">{zenCruiseStop.subtitle}</span>
+            </div>
+          ) : null}
+        </div>
+      )}
       {status === 'failed' && <p className="aquarium-load-notice" role="status">Aquarium visuals unavailable. Your service links and Settings still work.</p>}
     </section>
   )

@@ -12,6 +12,7 @@ export const RIO_NEGRO_HARDSCAPE_URLS = Object.freeze({
   surfaceCurtain: new URL('../assets/freshwater/rn-surface-root-curtain.glb', import.meta.url).href,
   backgroundForest: new URL('../assets/freshwater/rn-background-forest.glb', import.meta.url).href,
   leafLitterKit: new URL('../assets/freshwater/rn-leaf-litter-kit.glb', import.meta.url).href,
+  floatingFrogbit: new URL('../assets/freshwater/rn-floating-frogbit.glb', import.meta.url).href,
 })
 
 export const RIO_NEGRO_FISH_MODEL_URLS: Readonly<Record<RioNegroSpeciesId, string>> = Object.freeze({
@@ -108,6 +109,7 @@ export type RioNegroHardscapeTemplates = Readonly<{
   surfaceCurtain: THREE.Object3D
   backgroundForest?: THREE.Object3D
   leafLitterKit: THREE.Object3D
+  floatingFrogbit?: THREE.Object3D
 }>
 
 export const RIO_NEGRO_SURFACE_LEAF_COUNTS = Object.freeze({
@@ -238,13 +240,19 @@ export type RioNegroHabitatAssembly = Readonly<{
   group: THREE.Group
   surfaceCurtain: THREE.Object3D
   backgroundForest?: THREE.Object3D
+  floatingFrogbitGroup?: THREE.Group
+  humicDetritusGroup?: THREE.Group
+  snaggedLeafBatches?: readonly THREE.InstancedMesh[]
   surfaceLeafBatch?: THREE.InstancedMesh
   humicMoteBatch?: THREE.InstancedMesh
   obstacles: SolidObstacleVolume[]
   footprints: readonly RockFootprint[]
   leafInstanceCount: number
+  snaggedLeafCount: number
+  humicDetritusPatchCount: number
   surfaceLeafCount: number
   humicMoteCount: number
+  floatingFrogbitCount: number
   update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean): void
   dispose(): void
 }>
@@ -252,6 +260,50 @@ export type RioNegroHabitatAssembly = Readonly<{
 function deterministicRand(seedRef: { s: number }): number {
   seedRef.s = (Math.imul(seedRef.s, 1664525) + 1013904223) >>> 0
   return seedRef.s / 4294967296
+}
+
+/**
+ * Generates a deterministic procedural RGBA soft-feathered organic humic mulm/silt DataTexture
+ * (`AQ-232`) with zero DOM/canvas dependency so root-base leaf pockets blend organically into
+ * pale quartz silica sand without square borders.
+ */
+function createHumicMulmTexture(size = 128): THREE.DataTexture {
+  const data = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y++) {
+    const v = (y + 0.5) / size
+    const dy = (v - 0.5) * 2
+    for (let x = 0; x < size; x++) {
+      const u = (x + 0.5) / size
+      const dx = (u - 0.5) * 2
+      const r = Math.hypot(dx, dy)
+      // Organic wavy silt-finger noise across multiple spatial scales
+      const n1 = Math.sin(u * 15.7 + Math.cos(v * 12.3)) * Math.cos(v * 14.1 - u * 6.2)
+      const n2 = Math.sin((u * 29.4 + v * 23.1) + 1.3) * Math.cos((u * 18.8 - v * 27.5))
+      const n3 = Math.sin(u * 53.0 - v * 47.0 + n1 * 2.1)
+      const cloud = 0.5 + 0.28 * n1 + 0.14 * n2 + 0.08 * n3
+      const warpedR = r + (cloud - 0.5) * 0.34
+      const radialFade = Math.max(0, Math.min(1, (0.90 - warpedR) / 0.62))
+      const smooth = radialFade * radialFade * (3 - 2 * radialFade)
+      const speckle = 0.80 + 0.20 * Math.max(0, Math.min(1, 0.5 + 0.5 * n3))
+      const alpha = Math.max(0, Math.min(1, smooth * (0.48 + 0.32 * cloud) * speckle))
+
+      // Warm dark organic peat-umber humic silt tones
+      const tone = 0.65 + 0.35 * cloud
+      const idx = (y * size + x) * 4
+      data[idx] = Math.round(Math.min(255, 58 * tone))
+      data[idx + 1] = Math.round(Math.min(255, 33 * tone))
+      data[idx + 2] = Math.round(Math.min(255, 13 * tone))
+      data[idx + 3] = Math.round(alpha * 255)
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = THREE.ClampToEdgeWrapping
+  tex.wrapT = THREE.ClampToEdgeWrapping
+  tex.magFilter = THREE.LinearFilter
+  tex.minFilter = THREE.LinearFilter
+  tex.needsUpdate = true
+  return tex
 }
 
 function cloneAndNormalizeWood(
@@ -388,12 +440,149 @@ export function assembleRioNegroHabitat(
     group.add(backgroundForest)
   }
 
+  // 3c. Living floating Amazon frogbit (Limnobium laevigatum) canopy rafts & silky trailing roots (AQ-231)
+  let floatingFrogbitGroup: THREE.Group | undefined
+  const frogbitRafts: Array<{
+    node: THREE.Object3D
+    baseX: number
+    baseY: number
+    baseZ: number
+    baseYaw: number
+    phase: number
+  }> = []
+  if (templates.floatingFrogbit) {
+    floatingFrogbitGroup = new THREE.Group()
+    floatingFrogbitGroup.name = 'RioNegroFloatingFrogbit'
+    // Frame the left & right upper waterline margins + rear accent while keeping the central sunbeam wide open
+    const raftSpecs = narrow
+      ? [
+          { x: -1.18, z: -2.20, scale: 0.78, yaw: 0.25, phase: 0.4 },
+          { x: 1.24, z: -2.35, scale: 0.74, yaw: -2.15, phase: 2.1 },
+          { x: -0.15, z: -3.15, scale: 0.68, yaw: 1.35, phase: 4.0 },
+        ]
+      : [
+          { x: -3.25, z: -2.35, scale: 1.08, yaw: 0.35, phase: 0.3 },
+          { x: -1.78, z: -2.65, scale: 0.96, yaw: 1.85, phase: 1.7 },
+          { x: 1.92, z: -2.55, scale: 0.98, yaw: -1.20, phase: 3.2 },
+          { x: 3.40, z: -2.25, scale: 1.06, yaw: 2.65, phase: 4.6 },
+          { x: -0.18, z: -3.45, scale: 0.86, yaw: -0.55, phase: 5.5 },
+        ]
+
+    for (let i = 0; i < raftSpecs.length; i++) {
+      const spec = raftSpecs[i]!
+      const raft = templates.floatingFrogbit.clone(true)
+      raft.name = `RioNegroFrogbitRaft_${i}`
+      raft.traverse(node => {
+        if (!(node instanceof THREE.Mesh)) return
+        node.castShadow = false
+        node.receiveShadow = false
+        node.raycast = () => {}
+        node.userData.shaftNonOccluder = true
+        const isRoot = /root/i.test(node.name)
+        const mats = Array.isArray(node.material) ? node.material : [node.material]
+        const fresh = mats.map(mat => {
+          if (!(mat instanceof THREE.MeshStandardMaterial)) return mat
+          const copy = mat.clone()
+          copy.vertexColors = false
+          copy.metalness = 0
+          copy.envMapIntensity = 0.22
+          if (isRoot) {
+            // Silky pale-ivory submerged water roots softly catching overhead golden canopy light
+            copy.color.setRGB(1.56, 1.40, 1.06)
+            copy.emissive = new THREE.Color('#644b24')
+            copy.emissiveIntensity = 0.38
+            copy.roughness = Math.max(0.80, Math.min(0.95, copy.roughness))
+            copy.side = THREE.FrontSide
+          } else {
+            // Backlit translucent olive-jade floating frogbit undersides warmed by blackwater sun
+            copy.color.setRGB(1.42, 1.54, 0.90)
+            copy.emissive = new THREE.Color('#5a7020')
+            copy.emissiveIntensity = 0.62
+            copy.roughness = Math.max(0.56, Math.min(0.86, copy.roughness))
+            copy.side = THREE.DoubleSide
+          }
+          return copy
+        })
+        node.material = Array.isArray(node.material) ? fresh : fresh[0]!
+      })
+      raft.scale.set(spec.scale, spec.scale * (narrow ? 0.86 : 0.96), spec.scale)
+      raft.position.set(spec.x, RIO_NEGRO_SURFACE_LEAF_Y + 0.008, spec.z)
+      raft.rotation.set(0, spec.yaw, 0)
+      floatingFrogbitGroup.add(raft)
+      frogbitRafts.push({
+        node: raft,
+        baseX: spec.x,
+        baseY: RIO_NEGRO_SURFACE_LEAF_Y + 0.012,
+        baseZ: spec.z,
+        baseYaw: spec.yaw,
+        phase: spec.phase,
+      })
+    }
+    group.add(floatingFrogbitGroup)
+  }
+
   // 4. GPU-instanced multi-stage curled broadleaf litter & twigs clustered around root feet & eddies
   //    (leaving ~50% of the sunlit central pale quartz sand clearing open!)
   const leafTemplates = collectLeafMeshes(templates.leafLitterKit)
   const instancedBatches: THREE.InstancedMesh[] = []
   const seedRef = { s: narrow ? 21107 : 21191 }
   let leafInstanceCount = 0
+
+  // Natural leaf-litter & organic humic mulm accumulation pockets around root bases & rear eddies
+  const pockets = narrow
+    ? [
+        { x: -1.28, z: -1.15, rx: 0.95, rz: 0.85 },
+        { x: 1.25, z: -1.20, rx: 0.95, rz: 0.85 },
+        { x: -0.55, z: -2.45, rx: 1.20, rz: 0.95 },
+        { x: 0.45, z: 0.35, rx: 0.85, rz: 0.55 },
+      ]
+    : [
+        { x: -3.20, z: -0.85, rx: 1.65, rz: 1.15 },
+        { x: -1.65, z: -0.35, rx: 1.15, rz: 0.95 },
+        { x: 3.05, z: -0.95, rx: 1.60, rz: 1.15 },
+        { x: 1.85, z: 0.15, rx: 1.10, rz: 0.85 },
+        { x: -0.20, z: -2.95, rx: 2.35, rz: 0.95 },
+      ]
+
+  // 4a. Terrain-conforming feathered dark organic humic mulm/silt patches beneath leaf pockets (AQ-232)
+  const humicDetritusGroup = new THREE.Group()
+  humicDetritusGroup.name = 'RioNegroHumicDetritus'
+  const mulmTex = createHumicMulmTexture(128)
+  const mulmMat = new THREE.MeshStandardMaterial({
+    map: mulmTex,
+    transparent: true,
+    opacity: 0.74,
+    depthWrite: false,
+    roughness: 0.94,
+    metalness: 0,
+    envMapIntensity: 0.14,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2,
+  })
+  for (let pIdx = 0; pIdx < pockets.length; pIdx++) {
+    const pocket = pockets[pIdx]!
+    const w = pocket.rx * 2.15
+    const d = pocket.rz * 2.15
+    const patchGeo = new THREE.PlaneGeometry(w, d, 10, 10)
+    patchGeo.rotateX(-Math.PI / 2)
+    const posAttr = patchGeo.attributes.position as THREE.BufferAttribute
+    for (let vi = 0; vi < posAttr.count; vi++) {
+      const lx = posAttr.getX(vi)
+      const lz = posAttr.getZ(vi)
+      posAttr.setY(vi, sandYAt(pocket.x + lx, pocket.z + lz) + 0.004)
+    }
+    patchGeo.computeVertexNormals()
+    const patchMesh = new THREE.Mesh(patchGeo, mulmMat)
+    patchMesh.name = `RioNegroHumicDetritusPatch_${pIdx}`
+    patchMesh.position.set(pocket.x, 0, pocket.z)
+    patchMesh.castShadow = false
+    patchMesh.receiveShadow = true
+    patchMesh.raycast = () => {}
+    patchMesh.userData.shaftNonOccluder = true
+    humicDetritusGroup.add(patchMesh)
+  }
+  group.add(humicDetritusGroup)
 
   if (leafTemplates.length > 0) {
     const totalLeaves = narrow ? 84 : 158
@@ -428,22 +617,6 @@ export function assembleRioNegroHabitat(
     const dummy = new THREE.Object3D()
     const color = new THREE.Color()
     const halfX = narrow ? 2.1 : 4.65
-
-    // Natural leaf-litter accumulation pockets around root bases & rear eddies
-    const pockets = narrow
-      ? [
-          { x: -1.28, z: -1.15, rx: 0.95, rz: 0.85 },
-          { x: 1.25, z: -1.20, rx: 0.95, rz: 0.85 },
-          { x: -0.55, z: -2.45, rx: 1.20, rz: 0.95 },
-          { x: 0.45, z: 0.35, rx: 0.85, rz: 0.55 },
-        ]
-      : [
-          { x: -3.20, z: -0.85, rx: 1.65, rz: 1.15 },
-          { x: -1.65, z: -0.35, rx: 1.15, rz: 0.95 },
-          { x: 3.05, z: -0.95, rx: 1.60, rz: 1.15 },
-          { x: 1.85, z: 0.15, rx: 1.10, rz: 0.85 },
-          { x: -0.20, z: -2.95, rx: 2.35, rz: 0.95 },
-        ]
 
     leafTemplates.forEach((tmpl, variantIdx) => {
       const count = perVariantCounts[variantIdx]!
@@ -543,6 +716,101 @@ export function assembleRioNegroHabitat(
       instancedBatches.push(batch)
       leafInstanceCount += count
     })
+  }
+
+  // 4b. Fallen broadleaf litter snagged organically in submerged buttress & galhada branch forks (AQ-232)
+  const snaggedLeafBatches: THREE.InstancedMesh[] = []
+  const snaggedLeafUpdates: Array<{
+    batch: THREE.InstancedMesh
+    anchors: ReadonlyArray<{
+      x: number
+      y: number
+      z: number
+      rotX: number
+      rotY: number
+      rotZ: number
+      scale: number
+      phase: number
+    }>
+  }> = []
+  let snaggedLeafCount = 0
+  const snaggedDummy = new THREE.Object3D()
+
+  if (leafTemplates.length > 0) {
+    const snagTmpl =
+      leafTemplates.find(m => /mahogany|catappa|amber/i.test(m.name))
+      ?? leafTemplates.find(m => !/pebble|twig|pod/i.test(m.name))
+      ?? leafTemplates[0]!
+    const srcMat = Array.isArray(snagTmpl.material) ? snagTmpl.material[0] : snagTmpl.material
+    const buildSnagBatch = (
+      parentWood: THREE.Object3D,
+      batchName: string,
+      anchors: ReadonlyArray<{
+        x: number
+        y: number
+        z: number
+        rotX: number
+        rotY: number
+        rotZ: number
+        scale: number
+        phase: number
+      }>,
+    ) => {
+      const mat = srcMat instanceof THREE.MeshStandardMaterial
+        ? srcMat.clone()
+        : new THREE.MeshStandardMaterial({ color: '#8a4a20', roughness: 0.78 })
+      mat.vertexColors = false
+      mat.color.setRGB(1.56, 1.34, 1.06)
+      mat.emissive = new THREE.Color('#3a1e09')
+      mat.emissiveIntensity = 0.22
+      mat.roughness = Math.max(0.74, Math.min(0.94, mat.roughness))
+      mat.metalness = 0
+      mat.envMapIntensity = 0.22
+      mat.side = THREE.DoubleSide
+
+      const batch = new THREE.InstancedMesh(snagTmpl.geometry.clone(), mat, anchors.length)
+      batch.name = batchName
+      batch.castShadow = false
+      batch.receiveShadow = true
+      batch.raycast = () => {}
+
+      const c = new THREE.Color()
+      anchors.forEach((a, idx) => {
+        snaggedDummy.position.set(a.x, a.y, a.z)
+        snaggedDummy.rotation.set(a.rotX, a.rotY, a.rotZ)
+        snaggedDummy.scale.setScalar(a.scale)
+        snaggedDummy.updateMatrix()
+        batch.setMatrixAt(idx, snaggedDummy.matrix)
+        const shade = 0.88 + (idx % 3) * 0.14
+        c.setRGB(shade * 1.12, shade * 0.94, shade * 0.76)
+        batch.setColorAt(idx, c)
+      })
+      batch.instanceMatrix.needsUpdate = true
+      if (batch.instanceColor) batch.instanceColor.needsUpdate = true
+      parentWood.add(batch)
+      instancedBatches.push(batch)
+      snaggedLeafBatches.push(batch)
+      snaggedLeafUpdates.push({ batch, anchors })
+      snaggedLeafCount += anchors.length
+    }
+
+    // Exact model-space branch fork elbows of build_buttress_root_left & build_galhada_branch_right
+    buildSnagBatch(buttress, 'RioNegroSnaggedLeavesLeft', [
+      { x: -0.34, y: 2.54, z: -0.10, rotX: 0.34, rotY: 0.45, rotZ: -0.42, scale: 1.15, phase: 0.4 },
+      { x: 0.24, y: 2.09, z: 0.02, rotX: 0.26, rotY: -0.82, rotZ: -0.58, scale: 1.04, phase: 1.6 },
+      { x: 0.86, y: 1.59, z: 0.10, rotX: -0.22, rotY: 1.15, rotZ: -0.68, scale: 1.10, phase: 2.8 },
+      { x: 1.22, y: 0.98, z: 0.20, rotX: 0.42, rotY: 2.20, rotZ: -0.54, scale: 0.98, phase: 3.9 },
+      { x: -0.58, y: 3.55, z: 0.14, rotX: 0.28, rotY: -1.45, rotZ: -0.48, scale: 1.06, phase: 5.1 },
+      { x: -0.44, y: 1.52, z: 0.22, rotX: -0.30, rotY: 0.72, rotZ: 0.36, scale: 0.95, phase: 0.9 },
+    ])
+    buildSnagBatch(galhada, 'RioNegroSnaggedLeavesRight', [
+      { x: 0.24, y: 3.77, z: -0.06, rotX: 0.25, rotY: -0.55, rotZ: 0.32, scale: 1.08, phase: 1.1 },
+      { x: -0.46, y: 3.44, z: 0.09, rotX: -0.28, rotY: 0.88, rotZ: 0.48, scale: 1.02, phase: 2.3 },
+      { x: 0.46, y: 2.93, z: -0.08, rotX: 0.36, rotY: -1.65, rotZ: 0.52, scale: 1.14, phase: 3.5 },
+      { x: 0.06, y: 2.03, z: 0.00, rotX: -0.24, rotY: 2.05, rotZ: 0.62, scale: 1.06, phase: 4.7 },
+      { x: -0.24, y: 1.51, z: 0.07, rotX: 0.32, rotY: 0.35, rotZ: -0.44, scale: 0.96, phase: 5.8 },
+      { x: -0.54, y: 0.99, z: 0.16, rotX: 0.22, rotY: -2.10, rotZ: 0.40, scale: 1.04, phase: 0.6 },
+    ])
   }
 
   // 5. Sparse GPU-instanced drifting surface canopy leaves riding the waterline underside (AQ-220)
@@ -686,18 +954,42 @@ export function assembleRioNegroHabitat(
     group,
     surfaceCurtain,
     backgroundForest,
+    floatingFrogbitGroup,
+    humicDetritusGroup,
+    snaggedLeafBatches,
     surfaceLeafBatch,
     humicMoteBatch,
     obstacles,
     footprints,
     leafInstanceCount,
+    snaggedLeafCount,
+    humicDetritusPatchCount: pockets.length,
     surfaceLeafCount: surfaceLeafSeeds.length,
     humicMoteCount: humicMoteSeeds.length,
+    floatingFrogbitCount: frogbitRafts.length,
     update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean) {
       if (disposed || paused || reducedMotion) return
       // Gentle laminar Amazon riverine drift on the hanging upper surface rootlets
       surfaceCurtain.rotation.z = Math.sin(elapsedSeconds * 0.52) * 0.014 + Math.sin(elapsedSeconds * 1.13) * 0.005
       surfaceCurtain.rotation.x = Math.cos(elapsedSeconds * 0.38) * 0.008
+      for (const raft of frogbitRafts) {
+        raft.node.position.x = raft.baseX + Math.sin(elapsedSeconds * 0.36 + raft.phase) * 0.045
+        raft.node.position.y = raft.baseY + Math.sin(elapsedSeconds * 1.05 + raft.phase * 1.4) * 0.008
+        raft.node.rotation.y = raft.baseYaw + Math.sin(elapsedSeconds * 0.28 + raft.phase) * 0.055
+        raft.node.rotation.z = Math.sin(elapsedSeconds * 0.64 + raft.phase) * 0.022
+      }
+      for (const groupSnag of snaggedLeafUpdates) {
+        for (let i = 0; i < groupSnag.anchors.length; i++) {
+          const a = groupSnag.anchors[i]!
+          const flutter = Math.sin(elapsedSeconds * 1.35 + a.phase) * 0.024
+          snaggedDummy.position.set(a.x, a.y, a.z)
+          snaggedDummy.rotation.set(a.rotX + flutter * 0.6, a.rotY, a.rotZ + flutter)
+          snaggedDummy.scale.setScalar(a.scale)
+          snaggedDummy.updateMatrix()
+          groupSnag.batch.setMatrixAt(i, snaggedDummy.matrix)
+        }
+        groupSnag.batch.instanceMatrix.needsUpdate = true
+      }
       if (surfaceLeafBatch && surfaceLeafSeeds.length > 0) {
         for (let i = 0; i < surfaceLeafSeeds.length; i++) {
           const pose = evaluateSurfaceCanopyLeafTransform(surfaceLeafSeeds[i]!, elapsedSeconds, surfaceLeafSpanHalfX)
@@ -728,6 +1020,7 @@ export function assembleRioNegroHabitat(
         batch.dispose()
       }
       instancedBatches.length = 0
+      mulmTex.dispose()
       disposeTree(group)
     },
   }

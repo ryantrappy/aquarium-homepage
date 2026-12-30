@@ -215,6 +215,78 @@ def generate_pebble_textures(dim: int = 512) -> tuple[Path, Path, Path]:
     return p_col, p_nrm, p_orm
 
 
+def generate_frogbit_textures(dim: int = 512) -> tuple[tuple[Path, Path, Path], tuple[Path, Path, Path]]:
+    """Generate backlit olive-jade floating frogbit pad maps & pale-ivory feathery water-root maps (`AQ-231`)."""
+    TEX_DIR.mkdir(parents=True, exist_ok=True)
+    v, u = np.mgrid[:dim, :dim].astype(np.float32) / float(dim)
+
+    # 1. Floating Amazon frogbit (Limnobium laevigatum) leaf pad atlas:
+    # Radial palmate arcuate veins fanning from leaf base (u=0.5, v=0.14) + spongy pale olive-chartreuse center
+    dx_c = u - 0.5
+    dy_c = v - 0.16
+    rad = np.sqrt(dx_c * dx_c + dy_c * dy_c) + 1e-5
+    ang = np.arctan2(dx_c, dy_c)
+    arcuate_veins = np.exp(-((np.abs(np.sin(ang * 5.2 + rad * 2.4))) / 0.11) ** 2) * np.clip(1.0 - rad * 1.1, 0.0, 1.0)
+    aerenchyma_cells = fbm_2d(u * 11.0, v * 11.0, 173, 4)
+    spongy_center = np.exp(-(((u - 0.5) / 0.24) ** 2 + ((v - 0.42) / 0.26) ** 2))
+    margin_rim = np.clip((rad - 0.34) * 3.0, 0.0, 1.0)
+
+    # Natural blackwater-warmed chlorophyll palette (never neon crayon green):
+    deep_olive_jade = np.array([0.14, 0.26, 0.07], dtype=np.float32)
+    sunlit_chartreuse = np.array([0.38, 0.48, 0.14], dtype=np.float32)
+    spongy_pale = np.array([0.46, 0.50, 0.22], dtype=np.float32)
+    amber_rim = np.array([0.34, 0.30, 0.10], dtype=np.float32)
+
+    albedo_pad = deep_olive_jade * (1.0 - 0.65 * aerenchyma_cells[:, :, None]) + sunlit_chartreuse * (0.65 * aerenchyma_cells[:, :, None])
+    albedo_pad = albedo_pad * (1.0 - 0.48 * spongy_center[:, :, None]) + spongy_pale * (0.48 * spongy_center[:, :, None])
+    albedo_pad = albedo_pad * (1.0 - 0.35 * arcuate_veins[:, :, None]) + (spongy_pale * 1.08) * (0.35 * arcuate_veins[:, :, None])
+    albedo_pad = albedo_pad * (1.0 - 0.22 * margin_rim[:, :, None]) + amber_rim * (0.22 * margin_rim[:, :, None])
+
+    h_pad = np.clip(0.50 * spongy_center + 0.35 * arcuate_veins + 0.20 * aerenchyma_cells, 0.0, 1.0)
+    dy, dx = np.gradient(h_pad)
+    nrm_pad = np.stack((-dx * 3.4, dy * 3.4, np.ones_like(dx)), axis=-1)
+    nrm_pad /= np.linalg.norm(nrm_pad, axis=-1, keepdims=True)
+    rough_pad = np.clip(0.58 + 0.24 * spongy_center + 0.10 * (1.0 - aerenchyma_cells), 0.52, 0.86)
+    ao_pad = np.clip(0.76 + 0.24 * h_pad, 0.68, 1.0)
+    orm_pad = np.stack((ao_pad, rough_pad, np.zeros_like(rough_pad)), axis=-1)
+
+    p_pad_col = TEX_DIR / "rn-frogbit-leaf-albedo.png"
+    p_pad_nrm = TEX_DIR / "rn-frogbit-leaf-normal.png"
+    p_pad_orm = TEX_DIR / "rn-frogbit-leaf-orm.png"
+    write_png(p_pad_col, np.clip(albedo_pad, 0.0, 1.0))
+    write_png(p_pad_nrm, 0.5 * nrm_pad + 0.5)
+    write_png(p_pad_orm, orm_pad)
+
+    # 2. Silky pale-ivory / golden-straw trailing aquatic frogbit root maps:
+    fibers = 0.5 + 0.5 * np.sin(u * 64.0 + 2.2 * fbm_2d(u * 3.0, v * 2.0, 191, 3))
+    mottle = fbm_2d(u * 4.0, v * 4.0, 197, 3)
+    crown_dark = np.array([0.24, 0.19, 0.11], dtype=np.float32)
+    ivory_straw = np.array([0.62, 0.53, 0.34], dtype=np.float32)
+    tip_glow = np.array([0.74, 0.64, 0.42], dtype=np.float32)
+
+    grad_v = np.clip(v, 0.0, 1.0)
+    albedo_root = crown_dark * (1.0 - grad_v[:, :, None]) + ivory_straw * grad_v[:, :, None]
+    albedo_root = albedo_root * (0.86 + 0.26 * fibers[:, :, None])
+    albedo_root = albedo_root * (1.0 - 0.30 * (grad_v ** 2)[:, :, None]) + tip_glow * (0.30 * (grad_v ** 2)[:, :, None])
+
+    h_root = np.clip(0.65 * fibers + 0.35 * mottle, 0.0, 1.0)
+    rdy, rdx = np.gradient(h_root)
+    nrm_root = np.stack((-rdx * 2.8, rdy * 2.8, np.ones_like(rdx)), axis=-1)
+    nrm_root /= np.linalg.norm(nrm_root, axis=-1, keepdims=True)
+    rough_root = np.clip(0.78 + 0.16 * (1.0 - fibers), 0.74, 0.95)
+    ao_root = np.clip(0.74 + 0.26 * h_root, 0.66, 1.0)
+    orm_root = np.stack((ao_root, rough_root, np.zeros_like(rough_root)), axis=-1)
+
+    p_rt_col = TEX_DIR / "rn-frogbit-root-albedo.png"
+    p_rt_nrm = TEX_DIR / "rn-frogbit-root-normal.png"
+    p_rt_orm = TEX_DIR / "rn-frogbit-root-orm.png"
+    write_png(p_rt_col, np.clip(albedo_root, 0.0, 1.0))
+    write_png(p_rt_nrm, 0.5 * nrm_root + 0.5)
+    write_png(p_rt_orm, orm_root)
+
+    return (p_pad_col, p_pad_nrm, p_pad_orm), (p_rt_col, p_rt_nrm, p_rt_orm)
+
+
 def make_pbr_material(name: str, p_col: Path, p_nrm: Path, p_orm: Path, normal_strength: float = 1.05, double_sided: bool = False):
     mat = bpy.data.materials.new(name=name)
     mat.use_nodes = True
@@ -1090,6 +1162,184 @@ def build_leaf_litter_kit(
     return objs
 
 
+def add_frogbit_leaf_pad(
+    bm: bmesh.types.BMesh,
+    uv_layer,
+    center: tuple[float, float, float],
+    radius_x: float,
+    radius_y: float,
+    yaw: float,
+    tilt: float = 0.08,
+):
+    """Add a smooth rounded cordate/kidney-shaped spongy floating Limnobium laevigatum pad with gentle underside bulge."""
+    n_ang = 24
+    n_rad = 3
+    rot = Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(tilt, 4, "X")
+    # Center vertex slightly thickened downward like spongy frogbit aerenchyma float
+    c_local = Vector((0.0, 0.0, -0.008))
+    c_vert = bm.verts.new(Vector(center) + (rot @ c_local))
+
+    rings: list[list[bmesh.types.BMVert]] = []
+    for ri in range(1, n_rad + 1):
+        rf = ri / float(n_rad)
+        ring: list[bmesh.types.BMVert] = []
+        for ai in range(n_ang):
+            theta = (ai / float(n_ang)) * math.tau
+            # Subtle heart/cordate basal notch at theta ~ -pi/2 (sin = -1)
+            notch = 1.0 - 0.24 * (max(0.0, -math.sin(theta)) ** 2.6)
+            lx = math.cos(theta) * radius_x * rf * notch
+            ly = (math.sin(theta) * 0.92 + 0.12) * radius_y * rf * notch
+            # Spongy center dips slightly below water, outer lip curls slightly up above waterline
+            lz = -0.008 * ((1.0 - rf) ** 1.4) + 0.007 * (rf ** 2.2) + 0.002 * math.sin(theta * 3.0) * rf
+            p = Vector(center) + (rot @ Vector((lx, ly, lz)))
+            ring.append(bm.verts.new(p))
+        rings.append(ring)
+
+    def pad_uv(rf: float, theta: float) -> tuple[float, float]:
+        return (0.5 + 0.44 * rf * math.cos(theta), 0.50 + 0.44 * rf * math.sin(theta))
+
+    # Inner fan triangles
+    r0 = rings[0]
+    for ai in range(n_ang):
+        an = (ai + 1) % n_ang
+        try:
+            f = bm.faces.new((c_vert, r0[ai], r0[an]))
+            f.smooth = True
+            t0 = (ai / float(n_ang)) * math.tau
+            t1 = (an / float(n_ang)) * math.tau
+            for loop, uvc in zip(f.loops, ((0.5, 0.48), pad_uv(1.0 / n_rad, t0), pad_uv(1.0 / n_rad, t1))):
+                loop[uv_layer].uv = uvc
+        except ValueError:
+            pass
+
+    # Outer concentric quads
+    for ri in range(n_rad - 1):
+        ra, rb = rings[ri], rings[ri + 1]
+        fa, fb = (ri + 1) / float(n_rad), (ri + 2) / float(n_rad)
+        for ai in range(n_ang):
+            an = (ai + 1) % n_ang
+            try:
+                f = bm.faces.new((ra[ai], rb[ai], rb[an], ra[an]))
+                f.smooth = True
+                t0 = (ai / float(n_ang)) * math.tau
+                t1 = (an / float(n_ang)) * math.tau
+                for loop, uvc in zip(f.loops, (pad_uv(fa, t0), pad_uv(fb, t0), pad_uv(fb, t1), pad_uv(fa, t1))):
+                    loop[uv_layer].uv = uvc
+            except ValueError:
+                pass
+
+
+def build_floating_frogbit_cluster(
+    pad_mat: bpy.types.Material,
+    root_mat: bpy.types.Material,
+) -> list[bpy.types.Object]:
+    """Original $0 floating Amazon frogbit (Limnobium laevigatum) raft + silky feathery trailing roots (`AQ-231`).
+
+    Origin sits cleanly at the waterline (Three.js y=0, Blender z=0). Returns two named meshes:
+      - `frogbit_rosette_pads`: 4 connected floating rosettes (17 sculpted cordate pads + stolons)
+      - `frogbit_trailing_roots`: 20 silky undulating pale-ivory water roots with 70+ fine feathery barbules
+    """
+    bm_pads = bmesh.new()
+    uv_pads = bm_pads.loops.layers.uv.new("UVMap")
+    bm_roots = bmesh.new()
+    uv_roots = bm_roots.loops.layers.uv.new("UVMap")
+    rng = np.random.default_rng(23107)
+
+    # 4 organic connected rosettes forming a natural drifting surface cluster (~0.9m across)
+    rosettes = [
+        (0.00, 0.00, 1.08, 6, 1.05),   # Mature central rosette
+        (-0.34, 0.14, 0.86, 5, 0.82),  # Daughter stolon rosette left-back
+        (0.32, -0.10, 0.90, 5, 0.88),  # Daughter stolon rosette right-front
+        (0.08, 0.30, 0.72, 4, 0.68),   # Young trailing rosette back
+    ]
+
+    # Curved floating stolon runners connecting daughter rosettes to the mother crown
+    for rx, ry, _, _, _ in rosettes[1:]:
+        mx, my = rx * 0.5, ry * 0.5
+        stolon_pts = [
+            (0.0, 0.0, -0.010),
+            (mx, my, -0.018),
+            (rx, ry, -0.010),
+        ]
+        add_gnarled_branch_to_bm(
+            bm_roots, uv_roots, stolon_pts, 0.005, 0.004,
+            radial_segs=5, subdiv=3, flute_amp=0.02, seed=230.0 + rx * 10.0, gnarl_amp=0.006,
+        )
+
+    root_idx = 0
+    for r_i, (rx, ry, scale, pad_count, max_root_len) in enumerate(rosettes):
+        # 1. Radiating floating frogbit pads around each rosette crown
+        base_angle = float(rng.uniform(0.0, math.tau))
+        for p_i in range(pad_count):
+            ang = base_angle + (p_i / float(pad_count)) * math.tau + float(rng.uniform(-0.22, 0.22))
+            pad_r = (0.084 + float(rng.uniform(0.0, 0.050))) * scale
+            dist = pad_r * (0.92 + float(rng.uniform(0.0, 0.30)))
+            px = rx + math.cos(ang) * dist
+            py = ry + math.sin(ang) * dist
+            pz = float(rng.uniform(-0.004, 0.010))
+            # Short curved petiole stem from crown to floating pad
+            add_gnarled_branch_to_bm(
+                bm_roots, uv_roots,
+                [(rx, ry, -0.012), ((rx + px) * 0.5, (ry + py) * 0.5, -0.016), (px, py, pz - 0.004)],
+                0.0040, 0.0026, radial_segs=4, subdiv=2, flute_amp=0.0, seed=300.0 + r_i * 10 + p_i, gnarl_amp=0.002,
+            )
+            add_frogbit_leaf_pad(
+                bm_pads, uv_pads,
+                center=(px, py, pz),
+                radius_x=pad_r * float(rng.uniform(0.92, 1.12)),
+                radius_y=pad_r * float(rng.uniform(0.86, 1.06)),
+                yaw=ang - math.pi * 0.5,
+                tilt=float(rng.uniform(-0.14, 0.16)),
+            )
+
+        # 2. Silky undulating pale-ivory water roots trailing down from beneath the crown
+        n_roots = 7 if r_i == 0 else 5 if r_i < 3 else 4
+        for k in range(n_roots):
+            root_idx += 1
+            spread_a = (k / float(n_roots)) * math.tau + float(rng.uniform(-0.3, 0.3))
+            spread_d = float(rng.uniform(0.008, 0.048)) * scale
+            sx = rx + math.cos(spread_a) * spread_d
+            sy = ry + math.sin(spread_a) * spread_d
+            length = float(rng.uniform(max_root_len * 0.52, max_root_len * 1.12))
+            r_top = float(rng.uniform(0.0034, 0.0052))
+            r_bot = 0.0011
+
+            pts = []
+            for s_i in range(7):
+                f = s_i / 6.0
+                # Gentle laminar Amazon current sweep (+X) + silky sinuous water-root undulation
+                drift_x = 0.16 * (f ** 1.35) + 0.044 * math.sin(f * 6.8 + root_idx * 1.7)
+                drift_y = 0.036 * math.cos(f * 5.4 + root_idx * 2.3)
+                pts.append((sx + drift_x, sy + drift_y, -0.010 - f * length))
+            add_gnarled_branch_to_bm(
+                bm_roots, uv_roots, pts, r_top, r_bot,
+                radial_segs=5, subdiv=3, flute_amp=0.02, seed=400.0 + root_idx, gnarl_amp=0.005,
+            )
+
+            # Delicate downward-draping feathery lateral root-hair barbules (silky bottle-brush plume)
+            for b_i in range(1, 6):
+                bx, by, bz = pts[b_i]
+                for side in (-1.0, 1.0):
+                    if (root_idx + b_i + int(side > 0)) % 2 != 0:
+                        continue
+                    hlen = float(rng.uniform(0.024, 0.058))
+                    hang = spread_a + side * float(rng.uniform(0.5, 1.4))
+                    hx = math.cos(hang) * hlen + 0.022
+                    hy = math.sin(hang) * hlen
+                    hz = -float(rng.uniform(0.042, 0.095))
+                    add_gnarled_branch_to_bm(
+                        bm_roots, uv_roots,
+                        [(bx, by, bz), (bx + hx * 0.50, by + hy * 0.50, bz + hz * 0.48), (bx + hx, by + hy, bz + hz)],
+                        r_top * 0.38, 0.0009,
+                        radial_segs=4, subdiv=2, flute_amp=0.0, seed=500.0 + root_idx * 10 + b_i, gnarl_amp=0.002,
+                    )
+
+    return [
+        finalize_object("frogbit_rosette_pads", bm_pads, pad_mat),
+        finalize_object("frogbit_trailing_roots", bm_roots, root_mat),
+    ]
+
+
 def export_selected_glb(objs: list[bpy.types.Object], out_name: str) -> dict:
     for o in bpy.context.selected_objects:
         o.select_set(False)
@@ -1153,7 +1403,9 @@ def render_hardscape_qa(
     curtain: bpy.types.Object,
     bg_forest: bpy.types.Object,
     leaves: list[bpy.types.Object],
+    frogbit: list[bpy.types.Object],
     leaves_only: bool = False,
+    frogbit_only: bool = False,
 ):
     """Compose a Cycles blackwater studio preview of the complete igapo hardscape kit."""
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
@@ -1212,9 +1464,23 @@ def render_hardscape_qa(
 
     sc.render.image_settings.file_format = "JPEG"
     sc.render.image_settings.quality = 90
-    if leaves_only:
+    if frogbit_only:
+        aq231_dir = REPO_ROOT / "docs/asset-evidence/aq231"
+        aq231_dir.mkdir(parents=True, exist_ok=True)
+        for o in [buttress, galhada, curtain, bg_forest] + leaves:
+            o.hide_render = True
+        for fb in frogbit:
+            fb.location = (0.0, 0.0, 0.48)
+        cam.location = Vector((0.0, -1.72, -0.18))
+        cam.rotation_euler = (Vector((0.0, 0.0, 0.14)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+        cd.lens = 42.0
+        sc.render.resolution_x, sc.render.resolution_y = 1280, 720
+        sc.render.filepath = str(aq231_dir / "cycles-rio-negro-frogbit.jpg")
+    elif leaves_only:
         aq229_dir = REPO_ROOT / "docs/asset-evidence/aq229"
         aq229_dir.mkdir(parents=True, exist_ok=True)
+        for fb in frogbit:
+            fb.hide_render = True
         for idx, lf in enumerate(leaves):
             col = idx % 3
             row = idx // 3
@@ -1225,6 +1491,8 @@ def render_hardscape_qa(
         sc.render.resolution_x, sc.render.resolution_y = 1280, 720
         sc.render.filepath = str(aq229_dir / "cycles-rio-negro-hojarasca.jpg")
     else:
+        for fb in frogbit:
+            fb.location = (-1.65, 1.45, 2.78)
         sc.render.resolution_x, sc.render.resolution_y = 1280, 800
         qa_jpg = EVIDENCE_DIR / "cycles-rio-negro-hardscape.jpg"
         sc.render.filepath = str(qa_jpg)
@@ -1234,40 +1502,51 @@ def render_hardscape_qa(
     bpy.data.objects.remove(cam, do_unlink=True)
     for lo in lights:
         bpy.data.objects.remove(lo, do_unlink=True)
-    for o in [buttress, galhada, curtain, bg_forest] + leaves:
+    for o in [buttress, galhada, curtain, bg_forest] + leaves + frogbit:
+        o.hide_render = False
         o.location = (0.0, 0.0, 0.0)
 
 
 def main():
     wood_only = "--wood-only" in sys.argv
     leaves_only = "--leaves-only" in sys.argv
+    frogbit_only = "--frogbit-only" in sys.argv
     clear_scene()
     wood_paths = generate_wood_textures(1024)
     leaf_paths = generate_leaf_textures(1024)
     pebble_paths = generate_pebble_textures(512)
+    frogbit_pad_paths, frogbit_root_paths = generate_frogbit_textures(512)
     wood_mat = make_pbr_material("RN_Driftwood_Mat", *wood_paths, normal_strength=1.18, double_sided=False)
     leaf_mat = make_pbr_material("RN_LeafLitter_Mat", *leaf_paths, normal_strength=0.95, double_sided=True)
     pebble_mat = make_pbr_material("RN_RiverPebble_Mat", *pebble_paths, normal_strength=0.85, double_sided=False)
+    frogbit_pad_mat = make_pbr_material("RN_FrogbitPad_Mat", *frogbit_pad_paths, normal_strength=0.85, double_sided=True)
+    frogbit_root_mat = make_pbr_material("RN_FrogbitRoot_Mat", *frogbit_root_paths, normal_strength=0.75, double_sided=False)
 
     buttress = build_buttress_root_left(wood_mat)
     galhada = build_galhada_branch_right(wood_mat)
     curtain = build_surface_root_curtain(wood_mat)
     bg_forest = build_background_forest(wood_mat)
     leaves = build_leaf_litter_kit(leaf_mat, wood_mat, pebble_mat)
+    frogbit = build_floating_frogbit_cluster(frogbit_pad_mat, frogbit_root_mat)
 
     exported = []
-    if not leaves_only:
+    if not leaves_only and not frogbit_only:
         exported.extend([
             export_selected_glb([buttress], "rn-buttress-root-left"),
             export_selected_glb([galhada], "rn-galhada-branch-right"),
             export_selected_glb([curtain], "rn-surface-root-curtain"),
             export_selected_glb([bg_forest], "rn-background-forest"),
         ])
-    if not wood_only:
+    if not wood_only and not frogbit_only:
         exported.append(export_selected_glb(leaves, "rn-leaf-litter-kit"))
+    if not wood_only and not leaves_only:
+        exported.append(export_selected_glb(frogbit, "rn-floating-frogbit"))
 
     update_freshwater_manifest(exported)
-    render_hardscape_qa(buttress, galhada, curtain, bg_forest, leaves, leaves_only=leaves_only)
+    render_hardscape_qa(
+        buttress, galhada, curtain, bg_forest, leaves, frogbit,
+        leaves_only=leaves_only, frogbit_only=frogbit_only,
+    )
 
     for img in bpy.data.images:
         if img.packed_file:

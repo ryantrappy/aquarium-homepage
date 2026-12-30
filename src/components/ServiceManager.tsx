@@ -36,13 +36,18 @@ import {
 } from '../lib/quality-settings'
 import {
   DEFAULT_LIGHTING_MODE,
+  DEFAULT_WEATHER_MODE,
   DEFAULT_WEATHER_MODE_ENABLED,
   LIGHTING_MODE_OPTIONS,
+  WEATHER_MODE_OPTIONS,
   describeLightingMode,
   describePhotoperiodPhase,
+  describeWeatherMode,
   normalizeLightingMode,
+  normalizeWeatherMode,
   resolvePhotoperiodWeights,
   type LightingMode,
+  type WeatherMode,
 } from '../lib/lighting-settings'
 import {
   DEFAULT_TERRITORY_ZONING_ENABLED,
@@ -104,6 +109,8 @@ type ServiceManagerProps = {
   onChangeQualityPreference?: (preference: ReefQualityPreference) => void
   lightingMode?: LightingMode
   onChangeLightingMode?: (mode: LightingMode) => void
+  weatherMode?: WeatherMode
+  onChangeWeatherMode?: (mode: WeatherMode) => void
   weatherModeEnabled?: boolean
   onToggleWeatherMode?: (enabled: boolean) => void
   zenMode?: boolean
@@ -185,6 +192,8 @@ export function ServiceManager({
   onChangeQualityPreference,
   lightingMode = DEFAULT_LIGHTING_MODE,
   onChangeLightingMode,
+  weatherMode,
+  onChangeWeatherMode,
   weatherModeEnabled = DEFAULT_WEATHER_MODE_ENABLED,
   onToggleWeatherMode,
   zenMode = false,
@@ -692,22 +701,32 @@ export function ServiceManager({
               : ''}
             {' '}Applies on WebGPU; saved on this device.
           </p>
-          <label className="lighting-weather-toggle" htmlFor={weatherToggleId}>
-            <input
+          <div className="lighting-mode-field">
+            <label htmlFor={weatherToggleId}>Weather mode</label>
+            <select
               id={weatherToggleId}
-              type="checkbox"
-              {...({ switch: '' } as Record<string, string>)}
+              name="reef-weather"
               aria-describedby={weatherSummaryId}
-              checked={weatherModeEnabled}
-              onChange={(event) => onToggleWeatherMode?.(event.target.checked)}
-            />
-            <span>Weather mode (passing clouds)</span>
-          </label>
+              value={weatherMode ?? (weatherModeEnabled ? 'clouds' : DEFAULT_WEATHER_MODE)}
+              onChange={(event) => {
+                const next = normalizeWeatherMode(event.target.value)
+                onChangeWeatherMode?.(next)
+                onToggleWeatherMode?.(next !== 'off')
+              }}
+            >
+              {WEATHER_MODE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
           <p id={weatherSummaryId}>
-            Gently sweeps soft cloud shadows across daytime Auto photoperiod on WebGPU; pauses cleanly when motion is paused.
-            {weatherModeEnabled && lightingMode !== 'auto'
+            {describeWeatherMode(weatherMode ?? (weatherModeEnabled ? 'clouds' : DEFAULT_WEATHER_MODE))}
+            {(weatherMode ?? (weatherModeEnabled ? 'clouds' : DEFAULT_WEATHER_MODE)) === 'clouds' && lightingMode !== 'auto'
               ? ' Switch Photoperiod mode to Auto (local time) for passing clouds to run.'
               : ''}
+            {' '}Pauses cleanly when motion is paused.
           </p>
         </section>
         <section className="quality-settings" aria-labelledby="quality-settings-title">

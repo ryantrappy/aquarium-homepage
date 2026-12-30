@@ -1,7 +1,7 @@
 {
   "schema": "freshwater-asset-manifest-v1",
   "habitat": "rio-negro",
-  "assetCount": 18,
+  "assetCount": 19,
   "assets": [
     {
       "id": "adolfos-cory",
@@ -124,6 +124,16 @@
       "path": "src/rendering/assets/freshwater/rn-buttress-root-left.glb",
       "bytes": 384736,
       "sha256": "a975907769afbd07c308970ffdf4f0e7e6020879827afb77822d63cba1c5c9f6",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "rn-floating-frogbit",
+      "kind": "hardscape",
+      "file": "rn-floating-frogbit.glb",
+      "path": "src/rendering/assets/freshwater/rn-floating-frogbit.glb",
+      "bytes": 432436,
+      "sha256": "6f03a8fe718a4c41a05ceea2185f7d855f0d8c4e7c28a6f8f9c8606085cdc2c0",
       "license": "original",
       "creator": "Aquarium project (Blender 5.2.3 LTS)"
     },

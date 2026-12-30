@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest'
 import { createCaustics } from './caustics'
 import { getSurfaceInputs } from './surface-inputs'
 import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
-import { shapeBranchCrown, shapeTentacles } from './reef-growth'
+import { layerMontipora, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { joinBranchSeams, shapeRadialCups } from './branch-tissue'
 import { growTentacles } from './reef-tentacles'
 import { inflateAcan } from './acan-tissue'
@@ -283,6 +283,26 @@ it('rolls the lips on real staghorn cups, preserving the six basal corners and f
   expect(p.count).toBeLessThan(source.attributes.position.count / 2)
   expect(lips.index!.count).toBeGreaterThan(joined.index!.count)
   const bent = shapeBranchCrown(source, -1, REEF_FRESH_CORAL_ENTRIES[0].dimensions_three[1], true)
+  const tissue = bent.getAttribute('branchTissue')
+  const branch = bent.getAttribute('position')
+  expect(source.hasAttribute('branchTissue')).toBe(false)
+  expect(tissue.count).toBe(branch.count)
+  expect(tissue.normalized).toBe(true)
+  let rims = 0, recesses = 0, tips = 0, lowerTips = 0, basalGrowth = 0
+  for (let i = 0; i < tissue.count; i++) {
+    rims += tissue.getY(i)
+    recesses += tissue.getZ(i)
+    if (tissue.getX(i) > .60) {
+      tips++
+      if (branch.getY(i) < .4 && Math.abs(branch.getX(i)) > .31) lowerTips++
+    }
+    if (branch.getY(i) < .035) basalGrowth += tissue.getX(i)
+  }
+  expect(rims).toBe(2100 * 6)
+  expect(recesses).toBe(2100 * 6)
+  expect(tips).toBeLessThan(tissue.count * .18)
+  expect(lowerTips).toBeGreaterThan(0)
+  expect(basalGrowth).toBe(0)
   const index = bent.index!.array
   const cross = (points: typeof p, i: number, out: THREE.Vector3) => {
     a.fromBufferAttribute(points, index[i])
@@ -487,7 +507,35 @@ it.each([3, 13, 15])('keeps every crown when Standard simplifies the WebGPU colo
   caustics.dispose()
 })
 
-it('retains the folded scroll and puts raised star polyps only above its upper faces', () => {
+it('keeps new Montipora growth on both faces of the bevel of each WebGPU fan', () => {
+  const source = maxColony(2)
+  const before = source.getAttribute('position')
+  const layers = layerMontipora(source, true)
+  const mask = layers.getAttribute('plateMargin')
+  expect(mask.count).toBe(before.count * 4)
+  expect(mask.array).toBeInstanceOf(Float32Array)
+  let seam = 0, bevel = 0
+  for (let i = 0; i < before.count; i++) {
+    const value = mask.getX(i)
+    if (!value) continue
+    expect(before.getY(i)).toBeGreaterThan(.20)
+    if (value === .5) seam++
+    else bevel++
+  }
+  // 112 perimeter points split over the two UV charts, plus the row above.
+  expect(seam).toBe(224)
+  expect(bevel).toBe(112)
+  for (let i = 1; i < 4; i++) {
+    expect(mask.array.slice(i * before.count, (i + 1) * before.count)).toEqual(mask.array.slice(0, before.count))
+  }
+  const compatibility = layerMontipora(source)
+  expect(compatibility.hasAttribute('plateMargin')).toBe(false)
+  expect(source.hasAttribute('plateMargin')).toBe(false)
+  expect(layers.getAttribute('position').array).toEqual(compatibility.getAttribute('position').array)
+  expect(layers.index!.count).toBe(source.index!.count * 4)
+})
+
+it('keeps dimpled scroll cups on the upper faces and off the growing edge', () => {
   const source = readGeometry('src/rendering/assets/corals/custom-colonies/reef-turbinaria-honeycomb.glb')
   const surface = extendScrollPolyps(source)!
   verifySkin(surface)
@@ -500,8 +548,26 @@ it('retains the folded scroll and puts raised star polyps only above its upper f
     if (mask.getX(i) === 1) tips++
     minGrowth = Math.min(mask.getY(i), minGrowth)
   }
-  expect(minGrowth).toBeGreaterThan(.028)
-  expect(tips).toBeGreaterThan(10000)
+  // The growing edge of the supplied whorl is at .28 cubed. Each
+  // twelve-sided cup has a foot, a shoulder and a lip above the centre.
+  expect(minGrowth).toBeGreaterThan(.033)
+  const position = surface.getAttribute('position')
+  const at = (i: number) => new THREE.Vector3().fromBufferAttribute(position, i)
+  const stride = 3 * 12 + 1
+  const cups = (mask.count - first) / stride
+  expect(Number.isInteger(cups)).toBe(true)
+  expect(cups).toBeGreaterThan(1000)
+  expect(tips).toBe(cups * 12)
+  let minDepth = Infinity
+  for (let i = first; i < mask.count; i += stride) {
+    const centre = at(i + stride - 1)
+    const axis = at(i + 3).sub(at(i + 9)).cross(at(i + 6).sub(at(i))).normalize()
+    for (let j = 0; j < 12; j++) {
+      const depth = at(i + 24 + j).sub(centre).dot(axis)
+      minDepth = Math.min(minDepth, depth)
+    }
+  }
+  expect(minDepth).toBeGreaterThan(.0001)
   expect((surface.index!.count - source.index!.count) / 3).toBeLessThan(100000)
 })
 

@@ -4,9 +4,9 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-193, AQ-199, AQ-209, AQ-190, AQ-188, AQ-187, AQ-186, AQ-185, AQ-184, AQ-183, AQ-167, AQ-166, AQ-165, AQ-164, AQ-163, AQ-161, AQ-159, AQ-157, AQ-17.2, AQ-17, AQ-16, AQ-154, AQ-155, AQ-70.9, AQ-70.10, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-70.11.12, AQ-70.11.11, AQ-224, AQ-223, AQ-222, AQ-221, AQ-193, AQ-199, AQ-209, AQ-190, AQ-188, AQ-187, AQ-186, AQ-185, AQ-184, AQ-183, AQ-167, AQ-166, AQ-165, AQ-164, AQ-163, AQ-161, AQ-159, AQ-157, AQ-17.2, AQ-17, AQ-16, AQ-154, AQ-155, AQ-70.9, AQ-70.10, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
-Updated: 2026-12-28
+Updated: 2026-12-29
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
 Downstream: Current implementation and review work
 -->
@@ -17,6 +17,42 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Turbinaria scroll polyps — 2026-12-29
+
+AQ-70.11.12 passed Root review. The WebGPU scroll keeps the original six whorls and puts small, individually lobed yellow cups on tapered shoulders above the amber and olive tissue. Root verified both review sizes. Typecheck, production build, asset and clip checks, 1,829 tests and diff check passed.
+
+Matched WebGPU comparisons are in `docs/asset-evidence/aq70.11.12/`. Next compare the lagoon chalice with living Echinophyllia. No deployment.
+
+## Montipora shelf margins — 2026-12-29
+
+AQ-70.11.11 passed Root review. Each WebGPU fan has a thin ivory band on the actual bevel above warm, fine-grained tissue. Root compared the reference with four iterations. The assembly test checks both UV charts on all four shelves. Typecheck, build, asset checks, 1,829 tests and production controls passed.
+
+Matched WebGPU comparisons are in `docs/asset-evidence/aq70.11.11/`. Continue with yellow scroll polyps and the surface of the chalice. No deployment.
+
+## Growing Acropora tips — 2026-12-29
+
+AQ-224 passed Root review. The reef uses individual growing ends, shaded mature branches and distinct cup lips and mouths on WebGPU. Root compared staghorn and table Acropora photographs with both review sizes and close-ups. All 1,828 tests passed alongside asset checks, typecheck, build and production controls on WebGPU and WebGL.
+
+Matched WebGPU comparisons are in `docs/asset-evidence/aq224/`. Continue with the layered plate and scroll corals. No deployment.
+
+## Aragonite bed and rubble contact — 2026-12-29
+
+AQ-223 passed Root review. The same generated grain field now reaches the front cross-section. A contact map follows the actual reef debris and shell instances. The standard crop measured 46.14 and 47.02 cycles per 1,000 px at two wave phases. Mean saturation was 0.066 on the open foreground. Max, Standard, reduced motion, WebGL fallback, the separate freshwater frame, asset checks, typecheck, build and all 1,828 tests were verified.
+
+Matched WebGPU comparisons are in `docs/asset-evidence/aq223/`. Continue with the branch tips and polyp detail of the Acropora colonies. No deployment.
+
+## Reef limestone and coralline growth — 2026-12-29
+
+AQ-222 passed Root review. The WebGPU reef keeps its authored stone, normal, roughness and relief maps. Daylight saturation in the two rock samples fell from 0.648 and 0.692 to 0.170 and 0.266. Root checked the two sizes, Standard and Max, sunset, actinic, the contact camera and a later wave phase. The separate Rio Negro frame matched the baseline. The build, typecheck, asset checks and all 1,826 tests passed.
+
+Matched WebGPU comparisons are in `docs/asset-evidence/aq222/`. Review the foreground substrate and contact under loose fragments next. No deployment.
+
+## Light behind the reef arch — 2026-12-29
+
+AQ-221 passed Root review. The reef back pane now receives light from the three LED banks and the sand. The daylight patch inside the arch rose from 0.070 to 0.245 in display luma with the same camera and exposure. Root checked Max at both sizes, Standard, WebGL, Pause and Resume, five links and the separate Rio Negro render. Typecheck, build, asset and animation checks and all 1,825 tests passed on the updated main base.
+
+Matched WebGPU comparisons are in `docs/asset-evidence/aq221/`. Continue the reef comparison with live rock and substrate. No deployment.
 
 ## Breathing, feeding and moving light — 2026-12-28
 

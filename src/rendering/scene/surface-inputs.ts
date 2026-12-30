@@ -7,7 +7,7 @@ import type { WaterDisturbanceUniforms } from './water-disturbances'
 
 type Scalar = { value: number }
 export type SurfaceInputs = {
-  layer?: 'rear' | 'water' | 'haze' | 'shafts' | 'glass' | 'sandEdge'
+  layer?: 'rear' | 'water' | 'haze' | 'shafts' | 'glass' | 'sandEdge' | 'sandFragment'
   fish?: FishFlexUniforms
   grade?: ReefFreshGradingOptions
   hammer?: boolean

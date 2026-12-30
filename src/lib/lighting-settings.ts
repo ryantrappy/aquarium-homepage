@@ -5,14 +5,40 @@
  */
 
 export type LightingMode = 'daylight' | 'sunset' | 'actinic' | 'auto'
+export type WeatherMode = 'off' | 'clouds' | 'rain'
 
 export const DEFAULT_LIGHTING_MODE: LightingMode = 'daylight'
+export const DEFAULT_WEATHER_MODE: WeatherMode = 'off'
 export const LIGHTING_MODE_STORAGE_KEY = 'reef-control:lighting-mode'
 export const LIGHTING_MODE_QUERY_PARAM = 'lighting'
 export const DEFAULT_WEATHER_MODE_ENABLED = false
 export const WEATHER_MODE_STORAGE_KEY = 'reef-control:weather-mode'
 export const WEATHER_MODE_QUERY_PARAM = 'weather'
 export const AUTO_PHOTOPERIOD_SAMPLE_INTERVAL_MS = 15_000
+
+export type WeatherModeOption = Readonly<{
+  value: WeatherMode
+  label: string
+  description: string
+}>
+
+export const WEATHER_MODE_OPTIONS: readonly WeatherModeOption[] = Object.freeze([
+  {
+    value: 'off',
+    label: 'Off',
+    description: 'Steady calm water surface and unobstructed overhead lighting.',
+  },
+  {
+    value: 'clouds',
+    label: 'Passing clouds',
+    description: 'Gently sweeps soft cumulus cloud shadows across daytime Auto photoperiod on WebGPU.',
+  },
+  {
+    value: 'rain',
+    label: 'Tropical shower',
+    description: 'Drops glistening concentric raindrop ripples across the water surface with shimmering floor caustics and soft rain audio on WebGPU.',
+  },
+])
 
 export type LightingModeOption = Readonly<{
   value: LightingMode
@@ -113,11 +139,22 @@ export function resolveInitialLightingMode(
   return parseLightingModeOverride(search) ?? readLightingMode(storage)
 }
 
-/**
- * Parses an optional `?weather=on|off|clouds|1|0|true|false` URL override for
- * daytime Auto photoperiod passing-cloud Weather Mode (AQ-200).
- */
-export function parseWeatherModeOverride(search?: string): boolean | undefined {
+export function normalizeWeatherMode(value: unknown): WeatherMode {
+  if (value === true) return 'clouds'
+  if (typeof value !== 'string') return DEFAULT_WEATHER_MODE
+  const normalized = value.trim().toLowerCase()
+  if (normalized === 'rain' || normalized === 'shower' || normalized === 'storm') return 'rain'
+  if (normalized === 'clouds' || normalized === 'on' || normalized === 'true' || normalized === '1') return 'clouds'
+  return 'off'
+}
+
+export function describeWeatherMode(mode: WeatherMode): string {
+  const normalized = normalizeWeatherMode(mode)
+  return WEATHER_MODE_OPTIONS.find(option => option.value === normalized)?.description
+    ?? WEATHER_MODE_OPTIONS[0]!.description
+}
+
+export function parseWeatherModePresetOverride(search?: string): WeatherMode | undefined {
   const rawSearch = search !== undefined
     ? search
     : typeof window !== 'undefined'
@@ -128,24 +165,54 @@ export function parseWeatherModeOverride(search?: string): boolean | undefined {
     const raw = new URLSearchParams(rawSearch).get(WEATHER_MODE_QUERY_PARAM)
     if (raw === null) return undefined
     const normalized = raw.trim().toLowerCase()
-    if (normalized === '1' || normalized === 'true' || normalized === 'on' || normalized === 'clouds') return true
-    if (normalized === '0' || normalized === 'false' || normalized === 'off') return false
+    if (normalized === 'rain' || normalized === 'shower' || normalized === 'storm') return 'rain'
+    if (normalized === '1' || normalized === 'true' || normalized === 'on' || normalized === 'clouds') return 'clouds'
+    if (normalized === '0' || normalized === 'false' || normalized === 'off') return 'off'
     return undefined
   } catch {
     return undefined
   }
 }
 
-export function readWeatherModeEnabled(storage?: Pick<Storage, 'getItem'>): boolean {
+export function readWeatherMode(storage?: Pick<Storage, 'getItem'>): WeatherMode {
   try {
     const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : undefined)
-    if (!store) return DEFAULT_WEATHER_MODE_ENABLED
-    const raw = store.getItem(WEATHER_MODE_STORAGE_KEY)
-    if (raw === 'true' || raw === '1' || raw === 'on') return true
-    return DEFAULT_WEATHER_MODE_ENABLED
+    if (!store) return DEFAULT_WEATHER_MODE
+    return normalizeWeatherMode(store.getItem(WEATHER_MODE_STORAGE_KEY))
   } catch {
-    return DEFAULT_WEATHER_MODE_ENABLED
+    return DEFAULT_WEATHER_MODE
   }
+}
+
+export function writeWeatherMode(mode: WeatherMode, storage?: Pick<Storage, 'setItem'>): void {
+  try {
+    const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : undefined)
+    if (!store) return
+    store.setItem(WEATHER_MODE_STORAGE_KEY, normalizeWeatherMode(mode))
+  } catch {
+    // Private-mode / disabled storage must not break the settings modal.
+  }
+}
+
+export function resolveInitialWeatherMode(
+  search?: string,
+  storage?: Pick<Storage, 'getItem'>,
+): WeatherMode {
+  return parseWeatherModePresetOverride(search) ?? readWeatherMode(storage)
+}
+
+/**
+ * Parses an optional `?weather=on|off|clouds|rain|1|0|true|false` URL override for
+ * Weather Mode (AQ-200 / AQ-234).
+ */
+export function parseWeatherModeOverride(search?: string): boolean | undefined {
+  const preset = parseWeatherModePresetOverride(search)
+  if (preset === undefined) return undefined
+  return preset !== 'off'
+}
+
+export function readWeatherModeEnabled(storage?: Pick<Storage, 'getItem'>): boolean {
+  return readWeatherMode(storage) !== 'off'
 }
 
 export function writeWeatherModeEnabled(enabled: boolean, storage?: Pick<Storage, 'setItem'>): void {

@@ -8,7 +8,7 @@ import { AquariumScene, type FollowServiceRequest } from '../components/Aquarium
 import { FeedingControl } from '../components/FeedingControl'
 import type { ReefFoodMode } from '../lib/reef-foods'
 import { DemoStockingControls } from '../components/DemoStockingControls'
-import { CameraIcon, CloseIcon, EyeIcon, FishIcon, PauseIcon, ServicesIcon, SettingsIcon, SoundIcon } from '../components/Icons'
+import { CameraIcon, CloseIcon, CompassIcon, EyeIcon, FishIcon, PauseIcon, ServicesIcon, SettingsIcon, SoundIcon } from '../components/Icons'
 import { ServicesDialog } from '../components/ServicesDialog'
 import { ServiceManager } from '../components/ServiceManager'
 import type { SceneStatus } from '../rendering/scene/aquarium'
@@ -18,8 +18,10 @@ import {
   type SnapshotExportResult,
 } from '../lib/aquarium-snapshot'
 import {
+  formatZenAutoCruiseAnnouncement,
   formatZenModeAnnouncement,
   hasOpenDialog,
+  parseZenAutoCruiseQuery,
   resolveZenShortcutAction,
 } from '../lib/zen-mode'
 import { canAccessPrivateAquarium, isDemoModeStatus } from '../lib/auth'
@@ -59,13 +61,15 @@ import {
 } from '../server/runtime-config'
 import {
   DEFAULT_LIGHTING_MODE,
-  DEFAULT_WEATHER_MODE_ENABLED,
+  DEFAULT_WEATHER_MODE,
   normalizeLightingMode,
+  normalizeWeatherMode,
   resolveInitialLightingMode,
-  resolveInitialWeatherModeEnabled,
+  resolveInitialWeatherMode,
   writeLightingMode,
-  writeWeatherModeEnabled,
+  writeWeatherMode,
   type LightingMode,
+  type WeatherMode,
 } from '../lib/lighting-settings'
 import {
   DEFAULT_POINTER_REACTIONS_ENABLED,
@@ -160,7 +164,7 @@ export function ReefHome({
   const [qualityQueryOverride, setQualityQueryOverride] = useState<ReefQuality | undefined>(undefined)
   const [qualityHydrated, setQualityHydrated] = useState(false)
   const [lightingMode, setLightingMode] = useState<LightingMode>(DEFAULT_LIGHTING_MODE)
-  const [weatherModeEnabled, setWeatherModeEnabled] = useState<boolean>(DEFAULT_WEATHER_MODE_ENABLED)
+  const [weatherMode, setWeatherMode] = useState<WeatherMode>(DEFAULT_WEATHER_MODE)
   const [pointerReactionsEnabled, setPointerReactionsEnabled] = useState(DEFAULT_POINTER_REACTIONS_ENABLED)
   const [territoryZoningEnabled, setTerritoryZoningEnabled] = useState(DEFAULT_TERRITORY_ZONING_ENABLED)
   const [predationEnabled, setPredationEnabled] = useState(false)
@@ -185,6 +189,7 @@ export function ReefHome({
   const feedPulseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const feedDropCount = useRef(0)
   const [zenMode, setZenMode] = useState(false)
+  const [zenAutoCruise, setZenAutoCruise] = useState(false)
   const [sceneStatus, setSceneStatus] = useState<SceneStatus>('loading')
   const [capturingSnapshot, setCapturingSnapshot] = useState(false)
   const snapshotCaptureRef = useRef<(() => Promise<Blob | null>) | null>(null)
@@ -192,6 +197,8 @@ export function ReefHome({
   const focusBeforeZenRef = useRef<HTMLElement | null>(null)
   const zenModeRef = useRef(zenMode)
   zenModeRef.current = zenMode
+  const zenAutoCruiseRef = useRef(zenAutoCruise)
+  zenAutoCruiseRef.current = zenAutoCruise
   const capturingSnapshotRef = useRef(false)
   const [thermometerPlacement, setThermometerPlacement] = useState<ThermometerPlacement>(DEFAULT_THERMOMETER_PLACEMENT)
   const [thermometerSensorId, setThermometerSensorId] = useState<string>(DEFAULT_CPU_TEMPERATURE_SENSOR_ID)
@@ -212,7 +219,7 @@ export function ReefHome({
     setQualityQueryOverride(readReefQualityQueryOverride(window.location.search))
     setQualityHydrated(true)
     setLightingMode(resolveInitialLightingMode(window.location.search))
-    setWeatherModeEnabled(resolveInitialWeatherModeEnabled(window.location.search))
+    setWeatherMode(resolveInitialWeatherMode(window.location.search))
     setPointerReactionsEnabled(readPointerReactionsEnabled())
     setTerritoryZoningEnabled(resolveInitialTerritoryZoningEnabled(window.location.search))
     setPredationEnabled(readPredationEnabled())
@@ -220,6 +227,11 @@ export function ReefHome({
     setThermometerSensorId(readThermometerSensorId())
     setDemoStocking(readDemoStockingPrefs())
     setThermometerPrefsLoaded(true)
+    if (parseZenAutoCruiseQuery(window.location.search)) {
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+      setZenMode(true)
+      if (!reduced) setZenAutoCruise(true)
+    }
 
     const supported = isWebAudioSupported()
     setAudioSupported(supported)
@@ -411,6 +423,8 @@ export function ReefHome({
   reducedBySystemRef.current = reducedBySystem
   const habitatPresetRef = useRef(habitatPreset)
   habitatPresetRef.current = habitatPreset
+  const weatherModeRef = useRef(weatherMode)
+  weatherModeRef.current = weatherMode
 
   function ensureAudioEngine(): ReefAudioEngine {
     if (!audioEngineRef.current) {
@@ -418,6 +432,7 @@ export function ReefHome({
       engine.setVolume(audioVolumeRef.current)
       engine.setPaused(pausedRef.current)
       engine.setReducedMotion(reducedBySystemRef.current)
+      engine.setRainShower?.(weatherModeRef.current === 'rain')
       audioEngineRef.current = engine
     }
     return audioEngineRef.current
@@ -562,9 +577,15 @@ export function ReefHome({
     writeLightingMode(normalized)
   }
 
+  function changeWeatherMode(mode: WeatherMode) {
+    const normalized = normalizeWeatherMode(mode)
+    setWeatherMode(normalized)
+    writeWeatherMode(normalized)
+    audioEngineRef.current?.setRainShower?.(normalized === 'rain')
+  }
+
   function toggleWeatherMode(enabled: boolean) {
-    setWeatherModeEnabled(enabled)
-    writeWeatherModeEnabled(enabled)
+    changeWeatherMode(enabled ? 'clouds' : 'off')
   }
 
   function togglePointerReactions(enabled: boolean) {
@@ -619,6 +640,7 @@ export function ReefHome({
       document.activeElement instanceof HTMLElement
       && Boolean(document.activeElement.closest('.zen-reveal-bar'))
     setZenMode(false)
+    setZenAutoCruise(false)
     if (!modalOpen) announceStatus(formatZenModeAnnouncement(false))
     if (manageFocus && !modalOpen) {
       const target = focusBeforeZenRef.current
@@ -650,6 +672,23 @@ export function ReefHome({
     }
   }
 
+  function toggleZenAutoCruise(next?: boolean) {
+    if (!zenModeRef.current) return
+    if (reducedBySystem) {
+      setZenAutoCruise(false)
+      announceStatus(formatZenAutoCruiseAnnouncement(false, 'reduced-motion'))
+      return
+    }
+    const target = next ?? !zenAutoCruiseRef.current
+    setZenAutoCruise(target)
+    announceStatus(formatZenAutoCruiseAnnouncement(target))
+  }
+
+  function handleZenAutoCruiseYield(reason: 'user-input' | 'reduced-motion') {
+    setZenAutoCruise(false)
+    announceStatus(formatZenAutoCruiseAnnouncement(false, reason))
+  }
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const action = resolveZenShortcutAction(event, {
@@ -663,6 +702,9 @@ export function ReefHome({
       } else if (action === 'exit-zen') {
         event.preventDefault()
         setZenDisplayMode(false)
+      } else if (action === 'toggle-auto-cruise') {
+        event.preventDefault()
+        toggleZenAutoCruise()
       } else if (action === 'capture-snapshot') {
         event.preventDefault()
         void capturePhoto()
@@ -670,7 +712,7 @@ export function ReefHome({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [demoPopoverOpen])
+  }, [demoPopoverOpen, reducedBySystem])
 
   const habitatCopy = resolveHabitatUiCopy(habitatPreset)
 
@@ -746,13 +788,16 @@ export function ReefHome({
           reefQuality={resolvedQuality.quality}
           qualityReady={qualityHydrated}
           lightingMode={lightingMode}
-          weatherModeEnabled={weatherModeEnabled}
+          weatherMode={weatherMode}
+          weatherModeEnabled={weatherMode !== 'off'}
           territoryZoningEnabled={territoryZoningEnabled}
           pointerReactionsEnabled={pointerReactionsEnabled}
           followRequest={followRequest}
           highlightedServiceId={servicesOpen ? highlightedServiceId : undefined}
           focusFishRequest={focusFishRequest}
           zenMode={zenMode}
+          zenAutoCruise={zenAutoCruise}
+          onZenAutoCruiseYield={handleZenAutoCruiseYield}
           snapshotCaptureRef={snapshotCaptureRef}
           onSceneStatusChange={setSceneStatus}
           onFishActivated={handleFishActivated}
@@ -819,6 +864,24 @@ export function ReefHome({
         </div>
         {zenMode && (
           <div className="zen-reveal-bar" role="group" aria-label="Zen display controls">
+            <button
+              className={`zen-reveal-button zen-cruise-button${zenAutoCruise && !motionStopped ? ' is-active' : ''}`}
+              type="button"
+              onClick={() => toggleZenAutoCruise()}
+              aria-pressed={zenAutoCruise}
+              disabled={sceneStatus !== 'ready' || reducedBySystem}
+              aria-keyshortcuts="C"
+              title={
+                reducedBySystem
+                  ? 'Auto-Cruise disabled under reduced motion'
+                  : zenAutoCruise
+                    ? 'Stop ambient camera tour (C)'
+                    : 'Start ambient camera tour (C)'
+              }
+            >
+              <CompassIcon />
+              <span>Cruise</span>
+            </button>
             <button
               className="zen-reveal-button zen-capture-button"
               type="button"
@@ -945,7 +1008,9 @@ export function ReefHome({
         onChangeQualityPreference={changeQualityPreference}
         lightingMode={lightingMode}
         onChangeLightingMode={changeLightingMode}
-        weatherModeEnabled={weatherModeEnabled}
+        weatherMode={weatherMode}
+        onChangeWeatherMode={changeWeatherMode}
+        weatherModeEnabled={weatherMode !== 'off'}
         onToggleWeatherMode={toggleWeatherMode}
         zenMode={zenMode}
         onToggleZenMode={(enabled) => setZenDisplayMode(enabled, { manageFocus: false })}

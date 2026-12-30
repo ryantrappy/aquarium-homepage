@@ -58,22 +58,38 @@ describe('rio-negro-habitat', () => {
       expect(rioNegroFishRenderLength(sp.id)).toBeGreaterThan(0.2)
       expect(rioNegroFishModelScale(sp.id)).toBeGreaterThan(0.1)
     }
-    expect(Object.keys(RIO_NEGRO_HARDSCAPE_URLS).length).toBeGreaterThanOrEqual(5)
+    expect(Object.keys(RIO_NEGRO_HARDSCAPE_URLS).length).toBeGreaterThanOrEqual(6)
     expect(manifestIds.has('rn-background-forest')).toBe(true)
+    expect(manifestIds.has('rn-floating-frogbit')).toBe(true)
   })
 
-  it('assembles roots, galhada, curtain, distant forest silhouettes, 6-mesh hojarasca floor, and humic motes with clean disposal', () => {
+  it('assembles roots, galhada, curtain, distant forest silhouettes, floating frogbit, 6-mesh hojarasca floor, and humic motes with clean disposal', () => {
+    const frogbitTemplate = new THREE.Group()
+    const padMesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.02, 0.2), new THREE.MeshStandardMaterial({ color: '#4c7224', vertexColors: true }))
+    padMesh.name = 'frogbit_rosette_pads'
+    const rootMesh = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.6, 0.02), new THREE.MeshStandardMaterial({ color: '#9c865e', vertexColors: true }))
+    rootMesh.name = 'frogbit_trailing_roots'
+    frogbitTemplate.add(padMesh, rootMesh)
+
     const templates: RioNegroHardscapeTemplates = {
       buttressLeft: mockTemplate(1),
       galhadaRight: mockTemplate(1),
       surfaceCurtain: mockTemplate(1),
       leafLitterKit: mockTemplate(6),
       backgroundForest: mockTemplate(1),
+      floatingFrogbit: frogbitTemplate,
     }
 
     const desktop = assembleRioNegroHabitat(templates, false)
     expect(desktop.leafInstanceCount).toBeGreaterThan(100)
     expect(desktop.humicMoteCount).toBe(RIO_NEGRO_HUMIC_MOTE_COUNTS.desktop)
+    expect(desktop.floatingFrogbitCount).toBe(5)
+    expect(desktop.floatingFrogbitGroup).toBeDefined()
+    expect(desktop.group.getObjectByName('RioNegroFloatingFrogbit')).toBeDefined()
+    expect(desktop.snaggedLeafCount).toBe(12)
+    expect(desktop.snaggedLeafBatches).toHaveLength(2)
+    expect(desktop.humicDetritusPatchCount).toBeGreaterThanOrEqual(4)
+    expect(desktop.group.getObjectByName('RioNegroHumicDetritus')).toBeDefined()
     expect(desktop.humicMoteBatch).toBeDefined()
     expect(desktop.group.getObjectByName('RioNegroBotanicalPods')).toBeDefined()
     expect(desktop.group.getObjectByName('RioNegroRiverPebbles')).toBeDefined()
@@ -106,6 +122,23 @@ describe('rio-negro-habitat', () => {
       if (!(node instanceof THREE.Mesh)) return
       node.raycast(raycaster, hits)
     })
+    desktop.floatingFrogbitGroup?.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return
+      expect(node.castShadow).toBe(false)
+      expect(node.receiveShadow).toBe(false)
+      expect(node.userData.shaftNonOccluder).toBe(true)
+      node.raycast(raycaster, hits)
+    })
+    desktop.humicDetritusGroup?.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return
+      expect(node.castShadow).toBe(false)
+      expect(node.receiveShadow).toBe(true)
+      node.raycast(raycaster, hits)
+    })
+    for (const snagBatch of desktop.snaggedLeafBatches ?? []) {
+      expect(snagBatch.castShadow).toBe(false)
+      snagBatch.raycast(raycaster, hits)
+    }
     expect(desktop.humicMoteBatch!.castShadow).toBe(false)
     expect(desktop.humicMoteBatch!.receiveShadow).toBe(false)
     expect(desktop.humicMoteBatch!.userData.shaftNonOccluder).toBe(true)
@@ -148,6 +181,7 @@ describe('rio-negro-habitat', () => {
     expect(mobile.leafInstanceCount).toBeGreaterThan(50)
     expect(mobile.leafInstanceCount).toBeLessThan(desktop.leafInstanceCount)
     expect(mobile.humicMoteCount).toBe(RIO_NEGRO_HUMIC_MOTE_COUNTS.narrow)
+    expect(mobile.floatingFrogbitCount).toBe(3)
     expect(mobile.backgroundForest).not.toBeNull()
     mobile.dispose()
   })

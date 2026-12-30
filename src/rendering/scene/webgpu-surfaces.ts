@@ -1,8 +1,9 @@
 import { MeshStandardNodeMaterial, ShaderMaterial, type Material, type CubeTexture, type DataTexture, type Node, type Vector4, type WebGPURenderer } from 'three/webgpu'
 import {
-  abs, color as rgb, dot, float, materialColor, materialEmissive, mix, normalViewGeometry, normalWorldGeometry,
+  abs, color as rgb, diffuseColor, dot, float, materialColor, materialEmissive, mix, normalViewGeometry, normalWorldGeometry,
   positionLocal, positionViewDirection, positionWorld, smoothstep, step, texture, texture3D, uv, vec3, vertexColor, wgslFn,
 } from 'three/tsl'
+import { aragoniteGrains, createReefSandMaps, type ReefSandMaps } from './webgpu-aragonite'
 import { shadeWebGPUSand } from './webgpu-sand'
 import { fixtureExcitationShader, fixtureShader } from './webgpu-fixture'
 import {
@@ -22,7 +23,7 @@ import type { CoralPolypResponseState } from './coral-polyp-response'
 import { clamPosition, createWebGPUClamUniforms, getWebGPUClamPart, isWebGPUClamMaterial, shadeReactiveWebGPUClam, type WebGPUClamUniforms } from './webgpu-clam'
 import { shadeWebGPUFish } from './webgpu-fish-shading'
 import { getWebGPUFishFinSpecies } from './webgpu-fish-fins'
-import { rearWater, waterMaterial } from './webgpu-water'
+import { rearWater, reefReturnLight, waterMaterial } from './webgpu-water'
 import { applyWebGPUCaustics } from './webgpu-caustics'
 import { getWebGPUTerraceColonyId, shadeWebGPUTerraceCoral } from './webgpu-terrace'
 import { WEBGPU_ROCK_UNDERSIDE_BOUNCE, rockSurface } from './webgpu-rock'
@@ -49,6 +50,7 @@ function shade(
   node: MeshStandardNodeMaterial,
   inputs: BoundInputs,
   cups: DataTexture,
+  getSandMaps: () => ReefSandMaps,
   photoperiod: WebGPUPhotoperiodUniforms,
   sourceMaterial?: Material,
   fishShadowSlots?: readonly Vector4[],
@@ -61,12 +63,21 @@ function shade(
     const rearCol = rearWater(photoperiod)
     node.colorNode = rearCol
     node.emissiveNode = rearCol.mul(photoperiod.rearEmissiveGain)
+      .add(reefReturnLight(photoperiod, inputs.waterDisturbances))
+  }
+  if (inputs.layer === 'sandFragment') {
+    // Retain the instance colour on tiny facets turned away from the key.
+    node.emissiveNode = diffuseColor.rgb.mul(photoperiod.fixtureCrown).mul(.115)
   }
   if (inputs.layer === 'sandEdge') {
     // Natural compacted aragonite cross-section along the bottom front glass (no harsh dark bezel bar).
     const y = uv().y
     const edge = mix(rgb('#726c62'), rgb('#9d9485'), smoothstep(.16,.46,y))
-    node.colorNode = mix(edge, rgb('#cbc0ab'), smoothstep(.64,.88,y)).mul(photoperiod.sandEdgeTint)
+    const strata = mix(edge, rgb('#cbc0ab'), smoothstep(.64,.88,y)).mul(photoperiod.sandEdgeTint)
+    const bed = aragoniteGrains(getSandMaps().grains, positionWorld.xy)
+    const reef = photoperiod.blackwaterMix.oneMinus()
+    node.colorNode = strata.mul(mix(vec3(1), bed.color, reef))
+    node.emissiveNode = strata.mul(bed.color).mul(reef).mul(.19)
   }
   const clamPart = sourceMaterial ? getWebGPUClamPart(sourceMaterial) : undefined
   const { clamUniforms } = inputs
@@ -107,10 +118,9 @@ function shade(
     const stone = rockSurface(grade.stoneMap)
     color = stone.rgb
     node.normalNode = reliefNormal(stone.a)
-    // Cool cyan-aqua aragonite sand bounce under overhangs/arch ceilings plus gentle ambient fill.
-    const underside = smoothstep(-.25, .65, up).mul(-.78).add(1)
+    // Diffuse light from the pale sand wraps under limestone overhangs.
+    const underside = smoothstep(-.25, .65, up).mul(-.33).add(1)
     emission = emission.add(color.mul(vec3(...WEBGPU_ROCK_UNDERSIDE_BOUNCE)).mul(photoperiod.rockBounceScale).mul(underside))
-      .add(vec3(.009, .013, .022).mul(photoperiod.rockBounceScale).mul(underside))
   }
   const tissue = inputs.hammer ? 'hammer' : inputs.tissue
   if (tissue) {
@@ -134,24 +144,21 @@ function shade(
       color = acro.color
       emission = acro.emission
       addBiofluorescence(acro.fluorescence)
-    }
-    const hi = color.r.max(color.g).max(color.b)
-    const lo = color.r.min(color.g).min(color.b)
-    const chroma = smoothstep(.22,.78,hi.sub(lo).div(hi.max(.05)))
-    const fluorescence = chroma.mul(sun.mul(.72).add(.28)).mul(grade.fluorescence ?? 0)
-    const scatter = rim.pow(2.6).mul(grade.subsurfaceRim ?? 0).mul(sun.mul(.90).add(.10))
-    if (clamPart && clamUniforms) {
+    } else if (clamPart && clamUniforms) {
       const clam = shadeReactiveWebGPUClam(node, color, up, rim, emission, clamUniforms, clamPart)
       color = clam.color
       emission = clam.emission
       addBiofluorescence(clam.fluorescence)
     } else {
+      const hi = color.r.max(color.g).max(color.b)
+      const lo = color.r.min(color.g).min(color.b)
+      const chroma = smoothstep(.22,.78,hi.sub(lo).div(hi.max(.05)))
+      const fluorescence = chroma.mul(sun.mul(.72).add(.28)).mul(grade.fluorescence ?? 0)
+      const scatter = rim.pow(2.6).mul(grade.subsurfaceRim ?? 0).mul(sun.mul(.90).add(.10))
       emission = emission.add(color.mul(fluorescence.add(scatter)))
-      if (!grade.branchHeight) {
-        const luma = color.r.mul(0.2126).add(color.g.mul(0.7152)).add(color.b.mul(0.0722))
-        const chromaHue = color.sub(vec3(luma)).mul(2.15).add(color).clamp(0, 1.35)
-        addBiofluorescence(chromaHue.mul(chroma.mul(.62).add(.18)).mul(sun.mul(.68).add(.32)).mul(.88))
-      }
+      const luma = color.r.mul(0.2126).add(color.g.mul(0.7152)).add(color.b.mul(0.0722))
+      const chromaHue = color.sub(vec3(luma)).mul(2.15).add(color).clamp(0, 1.35)
+      addBiofluorescence(chromaHue.mul(chroma.mul(.62).add(.18)).mul(sun.mul(.68).add(.32)).mul(.88))
     }
   }
   if (inputs.coralMask) {
@@ -164,7 +171,7 @@ function shade(
     addBiofluorescence(terrace.fluorescence)
   }
   if (inputs.sand) {
-    color = shadeWebGPUSand(node, inputs.sand, color, fishShadowSlots, photoperiod)
+    color = shadeWebGPUSand(node, inputs.sand, color, getSandMaps(), fishShadowSlots, photoperiod)
   }
   let visibilitySky: Node<'float'> | undefined
   let visibilitySample: Node<'vec4'> | undefined
@@ -183,7 +190,10 @@ function shade(
     visibilitySky = visibility.g.max(visibility.b).mul(.55).add(.45)
   }
   if (caustics) {
-    const incident = tissue || inputs.coralMask || grade?.branchHeight ? mix(up, float(.32), .38) : up
+    // Porous limestone catches diffuse light from a wider range of angles.
+    let incident = up
+    if (grade?.kind === 'rock') incident = mix(up, float(.42), .39)
+    else if (tissue || inputs.coralMask || grade?.branchHeight) incident = mix(up, float(.32), .38)
     const light = fixture(
       positionWorld,
       incident,
@@ -229,6 +239,8 @@ export function createSurfaceLibrary(
   reefFlow?: WebGPUReefFlowUniforms,
 ) {
   const cups = createCoralliteMap()
+  let sandMaps: ReefSandMaps | undefined
+  const getSandMaps = () => sandMaps ??= createReefSandMaps()
   const clamUniforms = createWebGPUClamUniforms()
   const anemoneDeflection = createWebGPUAnemoneDeflectionUniforms()
   const polypResponse = createWebGPUCoralPolypUniforms()
@@ -241,7 +253,7 @@ export function createSurfaceLibrary(
       ? waterMaterial(material, inputs.layer, probe, led, photoperiod, inputs.waterDisturbances)
       : standard(material)
     if (node instanceof MeshStandardNodeMaterial) {
-      shade(node, inputs, cups, photoperiod, material, fishShadowSlots, reefFlow, anemoneDeflection, polypResponse)
+      shade(node, inputs, cups, getSandMaps, photoperiod, material, fishShadowSlots, reefFlow, anemoneDeflection, polypResponse)
     }
     if (
       inputs.sway
@@ -249,6 +261,7 @@ export function createSurfaceLibrary(
       || inputs.caustics
       || inputs.layer === 'rear'
       || inputs.layer === 'sandEdge'
+      || inputs.layer === 'sandFragment'
       || material instanceof ShaderMaterial
     ) {
       // Three r187 inspects builder.material (the source), so it misses
@@ -279,7 +292,13 @@ export function createSurfaceLibrary(
     setCoralPolypResponse(state: CoralPolypResponseState) {
       writeWebGPUCoralPolypUniforms(polypResponse, state)
     },
-    dispose: () => cups.dispose(),
+    setSandContacts(...args: Parameters<ReefSandMaps['updateContacts']>) {
+      if (args[0] || sandMaps) getSandMaps().updateContacts(...args)
+    },
+    dispose() {
+      cups.dispose()
+      sandMaps?.dispose()
+    },
     bind(material: Material, inputs: SurfaceInputs) {
       if (bindings.has(material)) return
       bindings.set(material, isWebGPUClamMaterial(material) ? { ...inputs, clamUniforms } : inputs)

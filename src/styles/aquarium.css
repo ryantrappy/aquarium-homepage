@@ -669,6 +669,79 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   width: 40px;
   padding: 0;
 }
+.zen-cruise-button.is-active {
+  border-color: rgba(140, 232, 200, .48);
+  background: rgba(88, 208, 172, .22);
+  color: #f3fff9;
+}
+.zen-cruise-button.is-active svg {
+  color: #8ee8c8;
+}
+.zen-cruise-caption {
+  position: absolute;
+  z-index: 6;
+  left: max(16px, var(--stage-safe-left));
+  bottom: max(16px, var(--stage-safe-bottom));
+  max-width: min(360px, calc(100% - 32px));
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border: 1px solid rgba(220, 247, 231, .24);
+  border-radius: 999px;
+  background: rgba(3, 27, 36, .68);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 26px rgba(0, 16, 26, .28);
+  color: #effaf6;
+  pointer-events: none;
+  transition: opacity 260ms ease, translate 260ms ease;
+}
+@starting-style {
+  .zen-cruise-caption {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+.zen-cruise-caption-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: #7ae5c0;
+  box-shadow: 0 0 10px rgba(122, 229, 192, .75);
+}
+.zen-cruise-caption-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.zen-cruise-caption-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.zen-cruise-caption-title strong {
+  font-weight: 600;
+  color: #f4fffb;
+}
+.zen-cruise-caption-title em {
+  font-size: 11px;
+  color: rgba(206, 240, 228, .82);
+}
+.zen-cruise-caption-sub {
+  font-size: 11px;
+  color: rgba(188, 228, 218, .78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 @media (prefers-reduced-motion: reduce) {
   .aquarium-stage.is-zen-mode .aquarium-controls,
   .aquarium-stage.is-zen-mode .disk-reservoir,
@@ -2016,6 +2089,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   .zen-reveal-button svg { width: 15px; height: 15px; }
   .zen-capture-button { width: 36px; padding: 0; }
+  .zen-cruise-caption {
+    left: max(10px, var(--stage-safe-left));
+    bottom: max(10px, var(--stage-safe-bottom));
+    padding: 6px 11px;
+    gap: 8px;
+  }
+  .zen-cruise-caption-title { font-size: 11.5px; }
+  .zen-cruise-caption-title em, .zen-cruise-caption-sub { font-size: 10px; }
   .aquarium-zoom-controls {
     left: max(8px, var(--stage-safe-left));
     bottom: max(8px, var(--stage-safe-bottom));

@@ -3,7 +3,8 @@ import {
   abs, cross, dFdx, dFdy, dot, float, materialNormal, mix, normalize,
   positionView, positionWorld, reference, smoothstep, texture, vec2, vec3,
 } from 'three/tsl'
-import type { SurfaceInputs } from './surface-inputs'
+import { aragoniteGrains, reefSandOcclusion, type ReefSandMaps } from './webgpu-aragonite'
+import { setSurfaceInputs, type SurfaceInputs } from './surface-inputs'
 import {
   RIO_NEGRO_SAND_CREST_TINT,
   RIO_NEGRO_SAND_REAR_TINT,
@@ -154,6 +155,7 @@ export function shadeWebGPUSand(
   node: MeshStandardNodeMaterial,
   sandInputs: NonNullable<SurfaceInputs['sand']>,
   baseColor: Node<'vec3'>,
+  maps: ReefSandMaps,
   fishShadowSlots?: readonly Vector4[],
   photoperiod?: WebGPUPhotoperiodUniforms,
 ): Node<'vec3'> {
@@ -161,6 +163,7 @@ export function shadeWebGPUSand(
   const bw = photoperiod ? photoperiod.blackwaterMix : float(0)
   const p = positionWorld.xz
   const z = positionWorld.z
+  const reef = bw.oneMinus()
   const rotate = (v: Node<'vec2'>) =>
     vec2(dot(v, vec2(0.7986355, 0.601815)), dot(v, vec2(-0.601815, 0.7986355)))
 
@@ -173,7 +176,7 @@ export function shadeWebGPUSand(
     const coarse = texture(node.map, rotate(p.mul(0.52)).add(vec2(0.37, 0.71))).rgb
     const grit = texture(node.map, rotate(p.mul(vec2(118, 56))).div(node.map.width)).rgb
     color = mix(fine, coarse, blend).mul(blend.mul(0.18).add(0.91))
-      .mul(grit.sub(vec3(0.76, 0.71, 0.62)).mul(1.25).add(1).clamp(0.68, 1.22))
+      .mul(grit.sub(vec3(0.76, 0.71, 0.62)).mul(mix(0.38, 1.25, bw)).add(1).clamp(0.68, 1.22))
     grainLuma = dot(grit, vec3(0.299, 0.587, 0.114))
   }
 
@@ -193,15 +196,19 @@ export function shadeWebGPUSand(
   // or fine leached pale quartz silica crests & warm amber troughs in Rio Negro mode (`bw=1`).
   const troughTint = mix(vec3(...WEBGPU_SAND_TROUGH_TINT), vec3(...RIO_NEGRO_SAND_TROUGH_TINT), bw)
   const crestTint = mix(vec3(...WEBGPU_SAND_CREST_TINT), vec3(...RIO_NEGRO_SAND_CREST_TINT), bw)
-  const sandGrade = mix(troughTint, crestTint, rippleCrest)
-  color = color.mul(sandGrade)
+  const sandGrade = mix(troughTint, crestTint, mix(rippleCrest, float(.50), reef.mul(.29)))
+  const aragonite = aragoniteGrains(maps.grains, p)
+  color = color.mul(sandGrade).mul(mix(aragonite.color, vec3(1), bw))
 
   // Subtle rear depth transition + clean shadow tuck against the dark back glass.
   const rearFade = smoothstep(-5.2, -0.35, z)
   const rearDepthTint = mix(vec3(0.24, 0.34, 0.50), vec3(...RIO_NEGRO_SAND_REAR_TINT), bw)
   color = color.mul(mix(rearDepthTint, vec3(1.0, 0.98, 0.93), rearFade))
   const rearWallContact = smoothstep(0.0, 0.95, z.add(5.5).max(0)).mul(0.96).add(0.04)
-  color = color.mul(rearWallContact)
+  // The pale reef substrate returns some of the fixture light to the back pane.
+  // Match the indirect light there instead of cutting the floor to near black.
+  const rearBounce = rearWallContact.oneMinus().mul(bw.oneMinus()).mul(0.42)
+  color = color.mul(rearWallContact.add(rearBounce))
 
   // Rock-base contact occlusion modulated by organic apron noise so live-rock grounding
   // follows natural rubble contours instead of casting a smooth artificial oval puddle.
@@ -241,7 +248,8 @@ export function shadeWebGPUSand(
   }
 
   // Analytic bump-gradient normal perturbation so overhead reef LEDs sculpt sand ripples & grains.
-  const bumpHeight = ripple.mul(0.048).add(grainLuma.sub(0.5).mul(0.0085))
+  const bumpHeight = ripple.mul(0.048).add(grainLuma.sub(0.5).mul(mix(.003, .0085, bw)))
+    .add(aragonite.height.mul(0.0024).mul(reef))
   const dx = dFdx(positionView)
   const dy = dFdy(positionView)
   const u = cross(dy, materialNormal)
@@ -257,7 +265,7 @@ export function shadeWebGPUSand(
     .mul(rippleCrest.mul(0.65).add(0.35))
   node.roughnessNode = float(0.93).sub(rippleCrest.mul(0.06)).sub(calciteGlint.mul(0.32)).clamp(0.54, 0.95)
 
-  return color
+  return color.mul(reefSandOcclusion(maps.contact, p).mul(reef).oneMinus())
 }
 
 function applyScatterUpgrade(mesh: InstancedMesh, name: ScatterMeshName): void {
@@ -332,6 +340,9 @@ export function enhanceWebGPUSandScatter(object: Object3D): void {
 
   if (object.userData.webgpuScatterHooked) return
   object.userData.webgpuScatterHooked = true
+  for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+    setSurfaceInputs(material, { layer: 'sandFragment' })
+  }
   const prevOnBeforeRender = object.onBeforeRender
   object.onBeforeRender = function webgpuScatterBeforeRender(...args) {
     if (object.userData.webgpuScatterVersion !== object.instanceMatrix.version) {

@@ -25,33 +25,33 @@ export function extendScrollPolyps(source: THREE.BufferGeometry): THREE.BufferGe
   for (const { index, seed } of sites.values()) {
     const phase = seed * 37
     const spread = .5 + .5 * Math.cos(phase * 3)
-    const radius = .0034 + .0033 * spread
-    const count = 9 + Math.floor(3 * spread)
+    const radius = .0028 + .0034 * spread
+    const opening = .5 + .5 * Math.sin(phase * 4.3)
+    const count = 12
+    const hue = .5 + .5 * Math.cos(phase * 2.7)
     base.fromBufferAttribute(position, index)
     axis.fromBufferAttribute(normal, index).normalize()
     u.set(1, 0, 0).cross(axis).normalize()
     v.crossVectors(axis, u)
-    // Alternate the long and short ends of the final ring. Each lobe
-    // narrows to a point on its way back to the recessed oral disc.
-    for (let row = 0; row < 2; row++) {
-      for (let i = 0; i < count * 2; i++) {
-        const a = phase + i * Math.PI / count
+    // Keep the foot buried. Narrow the wall before the lobed upper lip,
+    // then dip the centre below it. Red encodes the tissue profile.
+    for (let row = 0; row < 3; row++) {
+      pigment.setRGB(row === 2 ? 1 : row ? .41 : .07, color.getY(index), row ? hue : color.getZ(index))
+      for (let i = 0; i < count; i++) {
+        const a = phase + i * 2 * Math.PI / count
         const c = Math.cos(a), s = Math.sin(a)
-        const tip = row === 1 && i % 2 === 0
-        const length = tip ? 1.11 + .23 * Math.sin(a * 5 + phase) : row ? .46 : .31
-        const height = row === 0 ? -.23 : tip ? .74 + .29 * Math.cos(a * 3) : .41
+        const lobe = (i % 2 ? 1 : -1) * opening
+        const length = row === 0 ? 1.56 : row === 1 ? .74 : .36 + .22 * opening + .13 * lobe
+        const height = row === 0 ? -.14 : row === 1 ? .25 : .42 + .11 * lobe + .045 * Math.cos(a * 3 + phase)
         point.copy(base).addScaledVector(u, radius * length * c).addScaledVector(v, radius * length * s)
           .addScaledVector(axis, height * radius)
-        // Red is unused by the original material. Store extension there
-        // and sample the plate directly below each polyp for its pigment.
-        pigment.setRGB(tip ? 1 : row ? .51 : .25, color.getY(index), spread)
         skin.point(point, uv.getX(index) + c * length * .002, uv.getY(index) + s * length * .002, 0, 0, pigment)
       }
-      if (row) skin.join(count * 2)
+      if (row) skin.join(count)
     }
-    point.copy(base).addScaledVector(axis, radius * .18)
-    skin.point(point, uv.getX(index), uv.getY(index), 0, 0, pigment.setRGB(.31, color.getY(index), spread))
-    skin.close(count * 2)
+    point.copy(base).addScaledVector(axis, radius * .22)
+    skin.point(point, uv.getX(index), uv.getY(index), 0, 0, pigment.setRGB(.27, color.getY(index), hue))
+    skin.close(count)
   }
   // Keep a single draw and preserve the authored normal seams on the plates.
   const polyps = skin.geometry()
