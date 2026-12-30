@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest'
 import { createCaustics } from './caustics'
 import { getSurfaceInputs } from './surface-inputs'
 import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
-import { layerMontipora, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
+import { inflateCandyCane, layerMontipora, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { joinBranchSeams, shapeRadialCups } from './branch-tissue'
 import { growTentacles } from './reef-tentacles'
 import { inflateAcan } from './acan-tissue'
@@ -587,6 +587,33 @@ it('keeps new Montipora growth on both faces of the bevel of each WebGPU fan', (
   expect(source.hasAttribute('plateMargin')).toBe(false)
   expect(layers.getAttribute('position').array).toEqual(compatibility.getAttribute('position').array)
   expect(layers.index!.count).toBe(source.index!.count * 4)
+})
+
+it('plumps Mint Candy Cane fleshy shoulders while keeping calcified stalks pinned and source intact', () => {
+  const source = readGeometry('src/rendering/assets/corals/custom-colonies/reef-caulastraea-mint.glb')
+  const original = source.attributes.position.array.slice()
+  const mounted = inflateCandyCane(source)!
+  verifySkin(mounted)
+  const { position, color } = source.attributes
+  const after = mounted.attributes.position
+  let movedStalks = 0, inflatedShoulders = 0
+  const a = new THREE.Vector3(), b = new THREE.Vector3()
+  for (let i = 0; i < position.count; i++) {
+    const tip = color.getY(i)
+    const dist = a.fromBufferAttribute(position, i).distanceTo(b.fromBufferAttribute(after, i))
+    if (tip <= .04) {
+      if (dist > 1e-6) movedStalks++
+    } else if (tip > .15 && tip < .55 && dist > .001) {
+      inflatedShoulders++
+    }
+  }
+  expect(movedStalks).toBe(0)
+  expect(inflatedShoulders).toBeGreaterThan(5000)
+  expect(position.array).toEqual(original)
+  expect(mounted.index!.array).toEqual(source.index!.array)
+  expect(inflateCandyCane(new THREE.BoxGeometry())).toBeUndefined()
+  mounted.dispose()
+  source.dispose()
 })
 
 it('seats both inclined chalice supports without moving the plates or changing the source geometry', () => {

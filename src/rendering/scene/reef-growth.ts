@@ -188,6 +188,42 @@ export function seatChaliceSupports(source: THREE.BufferGeometry) {
   return mounted
 }
 
+// Plump the fleshy trumpet shoulders of Caulastraea furcata on WebGPU so each
+// head reads as a turgid, water-filled pillow rather than a thin pleated cup.
+// Keep basal calcified stalks (tip <= 0.04) pinned and triangle count identical.
+export function inflateCandyCane(source: THREE.BufferGeometry) {
+  const { position, normal, uv, color } = source.attributes
+  if (!position || !normal || !uv || !color || color.itemSize !== 4) return
+  const mounted = source.clone()
+  const p = mounted.attributes.position
+  const n = new THREE.Vector3()
+  const smooth = THREE.MathUtils.smoothstep
+  let changed = false
+  for (let i = 0; i < p.count; i++) {
+    const tip = color.getY(i)
+    if (tip <= .04) continue
+    const seed = color.getZ(i)
+    const u = uv.getX(i)
+    const pillow = smooth(tip, .045, .24) * (1 - smooth(tip, .66, .95))
+    const mouthCup = smooth(tip, .70, .96)
+    const headFull = .86 + .28 * Math.sin(seed * 27.3 + .8)
+    const lobe = .80 + .20 * Math.cos(u * Math.PI * 6 + seed * 19)
+    const lift = (.0058 * pillow * lobe * headFull) - (.0020 * mouthCup)
+    if (Math.abs(lift) < 1e-6) continue
+    n.fromBufferAttribute(normal, i).normalize()
+    p.setXYZ(i, p.getX(i) + n.x * lift, p.getY(i) + n.y * lift, p.getZ(i) + n.z * lift)
+    changed = true
+  }
+  if (!changed) {
+    mounted.dispose()
+    return
+  }
+  mounted.computeVertexNormals()
+  mounted.computeBoundingBox()
+  mounted.computeBoundingSphere()
+  return mounted
+}
+
 // The upper and lower UV islands meet at the outer lip. Their split
 // vertices coincide on the lower edge of the bevel. Ignore the mounting
 // stem, which has its own seam below the fan.

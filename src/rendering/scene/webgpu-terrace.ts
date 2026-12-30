@@ -111,20 +111,34 @@ export function shadeWebGPUTerraceCoral(
       .mul(sunGate).mul(contact)
   } else if (cane) {
     // The supplied growth mask is v cubed along each head. Blue stores a
-    // per-head seed, so its colour stays consistent around the entire cup.
+    // per-head seed so hue and inflation fullness stay coherent per trumpet.
     const variation = mask.b
-    const shoulder = smoothstep(.048, .23, tip)
-    const oral = smoothstep(.45, .70, tip)
-    const mouth = smoothstep(.63, .82, tip).mul(smoothstep(.85, .981, tip).oneMinus())
-    const mint = mix(vec3(.032, .26, .14), vec3(.27, .38, .093), variation)
-    color = color.mul(vec3(.82, .89, .76)).mul(.73).add(mint.mul(shoulder).mul(.69))
-    color = mix(color, vec3(.057, .18, .107).mul(mottling), oral.mul(.86))
-    color = color.add(mix(vec3(.29, .62, .21), vec3(.78, .68, .16), variation).mul(mouth))
-    scattering = shoulder.mul(.22).add(mouth.mul(.44)).add(.11)
-    node.roughnessNode = mix(float(.58), float(.40), shoulder)
-    sssStrength *= 1.35
-    fluorescence = mix(vec3(.08, 1.18, .56), vec3(.58, 1.26, .16), variation)
-      .mul(mouth.mul(.95).add(shoulder.mul(.46)).add(rim.pow(1.9).mul(.28)))
+    const stalk = smoothstep(.018, .12, tip)
+    const shoulder = smoothstep(.06, .28, tip).mul(smoothstep(.66, .92, tip).oneMinus())
+    const oral = smoothstep(.46, .74, tip)
+    const mouth = smoothstep(.66, .84, tip).mul(smoothstep(.88, .985, tip).oneMinus())
+    // Rich translucent Kryptonite / Mint Caulastraea jade flesh with deep
+    // shaded stalks and softly glowing chartreuse oral slits (no chalky washout).
+    const stalkColor = vec3(.028, .058, .052).mul(mottling)
+    const jadeFlesh = mix(vec3(.022, .34, .21), vec3(.12, .46, .22), variation)
+    const softRibs = baseColor.mul(vec3(.42, .62, .52)).mul(.55)
+    let fleshColor = jadeFlesh.mul(.78).add(softRibs).mul(mottling)
+    // Soft translucent emerald-jade sheen on the inflated outer pillow shoulder.
+    const pillowHighlight = mix(vec3(.08, .54, .34), vec3(.22, .64, .28), variation)
+    fleshColor = mix(fleshColor, pillowHighlight, shoulder.mul(sun.mul(.38).add(.22)))
+    // Recessed velvety deep-pine oral cup contrasting with a luminous chartreuse mouth.
+    fleshColor = mix(fleshColor, vec3(.018, .135, .085).mul(mottling), oral.mul(.84))
+    fleshColor = fleshColor.add(mix(vec3(.24, .76, .22), vec3(.58, .84, .14), variation).mul(mouth))
+    color = mix(stalkColor, fleshColor, stalk).mul(sun.mul(.24).add(.76))
+    contact = mask.a.pow(1.55).mul(.86).add(.14)
+    scattering = shoulder.mul(.13).add(mouth.mul(.22)).add(stalk.mul(.04))
+    node.roughnessNode = mix(float(.76), mix(float(.52), float(.28), shoulder), stalk)
+    node.normalNode = reliefNormal(detail.a.mul(.0024).mul(stalk.mul(.65).add(.35)))
+    sssStrength *= .72
+    glowStrength *= .42
+    fluorescence = mix(vec3(.06, 1.24, .54), vec3(.48, 1.32, .14), variation)
+      .mul(mouth.mul(.98).add(shoulder.mul(.54)).add(rim.pow(1.9).mul(.30)))
+      .mul(stalk)
       .mul(sunGate)
       .mul(contact)
   } else if (chalice) {

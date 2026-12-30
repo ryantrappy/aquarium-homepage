@@ -6,7 +6,7 @@ import { extendScrollPolyps } from './scroll-polyps'
 import { growTentacles } from './reef-tentacles'
 import { markBranchGrowth } from './branch-growth'
 import { joinBranchSeams, shapeRadialCups } from './branch-tissue'
-import { layerMontipora, polypPlacements, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
+import { inflateCandyCane, layerMontipora, polypPlacements, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { installOverviewIndex, type OverviewFaces } from './reef-overview'
 import { applyReefVisibility } from './reef-visibility'
 import * as THREE from 'three'
@@ -809,6 +809,8 @@ export function assembleReefFreshScene(options: {
         if (grown) tissue = 'acan'
       } else if (options.webgpu && entry.id === 'reef-echinophyllia-lagoon') {
         grown = seatChaliceSupports(sourceGeometry)
+      } else if (options.webgpu && entry.id === 'reef-caulastraea-mint') {
+        grown = inflateCandyCane(sourceGeometry)
       } else if (options.webgpu && entry.id === 'reef-turbinaria-honeycomb') {
         grown = extendScrollPolyps(sourceGeometry)
       } else if (entry.id === 'coral_05_hammer_lps_leftfront') {
