@@ -210,6 +210,7 @@ export async function createReefWebGPU(
         recover(error)
       }
     },
+    setSandContacts: surfaces.setSandContacts,
     setClamReaction: surfaces.setClamReaction,
     setAnemoneDeflection: surfaces.setAnemoneDeflection,
     setCoralPolypResponse: surfaces.setCoralPolypResponse,
