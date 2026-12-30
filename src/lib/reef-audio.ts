@@ -1,24 +1,97 @@
 /**
- * Opt-in procedural Web Audio ambient reef soundscape (AQ-181).
+ * Opt-in procedural Web Audio ambient aquarium soundscape (AQ-181, AQ-218).
  *
  * Synthesizes all acoustic layers purely with Web Audio API nodes and
- * generated noise buffers (zero external audio files):
+ * generated noise buffers (zero external audio files), adapting smoothly
+ * between habitats:
+ *
+ * Marine Reef (`'reef'`):
  *  1. Soft underwater filtration / sump hum (low-passed brown noise + warm
  *     sub-octave water resonance with slow LFO breathing).
  *  2. Delicate surface shimmer / trickle (LFO-modulated band-passed pink noise).
  *  3. Occasional rising micro-bubble pops (sparse upward-chirped sine envelopes).
- *  4. Interactive event cues: soft water-droplet plink on food drops and faint
- *     muffled water-swish when a fish startles on link activation.
  *
- * Audio is strictly off by default and never instantiates or resumes an
- * AudioContext until the user explicitly opts in.
+ * Rio Negro Blackwater (`'rio-negro'`):
+ *  1. Calm laminar river-channel current glide (broader, softer low-passed brown
+ *     noise with subdued resonance, removing mechanical sump hum).
+ *  2. Warm flooded-forest stream hush gliding past submerged roots (lower-band
+ *     pink noise with unhurried LFO drift).
+ *  3. Sparse overhanging igapó canopy water drips (soft crystalline droplets).
+ *
+ * Plus interactive event cues (droplet plink on food drops and faint water-swish
+ * on startle). Audio is strictly off by default and never instantiates or resumes
+ * an AudioContext until the user explicitly opts in.
  */
+
+import { DEFAULT_HABITAT_PRESET, type HabitatPreset } from './habitat-preset'
 
 export const REEF_AUDIO_PREFS_STORAGE_KEY = 'reef-control:ambient-audio'
 export const DEFAULT_REEF_AUDIO_VOLUME = 0.5
 export const AUDIO_FADE_DURATION_SECONDS = 0.2
 export const AUDIO_VOLUME_RAMP_SECONDS = 0.06
+export const AUDIO_HABITAT_TRANSITION_SECONDS = 0.35
 export const MAX_MASTER_GAIN = 0.55
+
+export type HabitatAudioProfile = Readonly<{
+  filtrationCutoffHz: number
+  filtrationQ: number
+  filtrationLfoHz: number
+  filtrationLfoDepthHz: number
+  filtrationGain: number
+  resonanceFreqAHz: number
+  resonanceFreqBHz: number
+  resonanceGainA: number
+  resonanceGainB: number
+  shimmerBandpassHz: number
+  shimmerQ: number
+  shimmerSoftenHz: number
+  shimmerFreqLfoHz: number
+  shimmerFreqLfoDepthHz: number
+  shimmerGain: number
+  shimmerAmpLfoHz: number
+  shimmerAmpLfoDepth: number
+}>
+
+export const HABITAT_AUDIO_PROFILES: Readonly<Record<HabitatPreset, HabitatAudioProfile>> = Object.freeze({
+  reef: Object.freeze({
+    filtrationCutoffHz: 155,
+    filtrationQ: 0.75,
+    filtrationLfoHz: 0.07,
+    filtrationLfoDepthHz: 26,
+    filtrationGain: 0.52,
+    resonanceFreqAHz: 62,
+    resonanceFreqBHz: 93,
+    resonanceGainA: 0.045,
+    resonanceGainB: 0.022,
+    shimmerBandpassHz: 1520,
+    shimmerQ: 1.2,
+    shimmerSoftenHz: 2800,
+    shimmerFreqLfoHz: 0.11,
+    shimmerFreqLfoDepthHz: 340,
+    shimmerGain: 0.095,
+    shimmerAmpLfoHz: 0.16,
+    shimmerAmpLfoDepth: 0.036,
+  }),
+  'rio-negro': Object.freeze({
+    filtrationCutoffHz: 235,
+    filtrationQ: 0.52,
+    filtrationLfoHz: 0.042,
+    filtrationLfoDepthHz: 18,
+    filtrationGain: 0.38,
+    resonanceFreqAHz: 54,
+    resonanceFreqBHz: 81,
+    resonanceGainA: 0.014,
+    resonanceGainB: 0.008,
+    shimmerBandpassHz: 860,
+    shimmerQ: 0.92,
+    shimmerSoftenHz: 1850,
+    shimmerFreqLfoHz: 0.065,
+    shimmerFreqLfoDepthHz: 165,
+    shimmerGain: 0.145,
+    shimmerAmpLfoHz: 0.09,
+    shimmerAmpLfoDepth: 0.028,
+  }),
+})
 
 export type ReefAudioPrefs = {
   enabled: boolean
@@ -39,6 +112,7 @@ export type ReefAudioEngineOptions = {
   fadeDurationSeconds?: number
   random?: () => number
   documentRef?: VisibilityDocumentLike | null
+  habitatPreset?: HabitatPreset
 }
 
 export type ReefAudioEngine = {
@@ -48,8 +122,10 @@ export type ReefAudioEngine = {
   isAudible(): boolean
   getVolume(): number
   getTargetGain(): number
+  getHabitatPreset(): HabitatPreset
   setEnabled(enabled: boolean): boolean
   setVolume(volume: number): void
+  setHabitatPreset(preset: HabitatPreset): void
   setPaused(paused: boolean): void
   setReducedMotion(reduced: boolean): void
   setHidden(hidden: boolean): void
@@ -226,6 +302,7 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
 
   let enabled = false
   let volume = DEFAULT_REEF_AUDIO_VOLUME
+  let habitatPreset: HabitatPreset = options.habitatPreset ?? DEFAULT_HABITAT_PRESET
   let paused = false
   let reducedMotion = false
   let hidden = Boolean(doc?.hidden)
@@ -238,6 +315,23 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
   let pinkBuffer: AudioBuffer | null = null
   let persistentSources: Array<{ stop?: () => void; disconnect?: () => void }> = []
   let persistentNodes: Array<{ disconnect?: () => void }> = []
+  let tunableNodes: {
+    filtrationFilter: BiquadFilterNode
+    filtrationLfo: OscillatorNode
+    filtrationLfoGain: GainNode
+    filtrationGain: GainNode
+    resonanceOscA: OscillatorNode
+    resonanceOscB: OscillatorNode
+    resonanceGainA: GainNode
+    resonanceGainB: GainNode
+    shimmerFilter: BiquadFilterNode
+    shimmerSoften: BiquadFilterNode
+    shimmerFreqLfo: OscillatorNode
+    shimmerFreqLfoGain: GainNode
+    shimmerGain: GainNode
+    shimmerAmpLfo: OscillatorNode
+    shimmerAmpLfoGain: GainNode
+  } | null = null
   const activeTransients = new Set<TransientEntry>()
 
   let bubbleTimer: ReturnType<typeof setTimeout> | undefined
@@ -310,23 +404,99 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
     osc.stop(now + duration + 0.02)
   }
 
+  function emitCanopyDrip(delaySeconds = 0, gainScale = 1): void {
+    if (disposed || !ctx || !mixBus || !shouldPlay()) return
+    const now = ctx.currentTime + delaySeconds
+    const osc = ctx.createOscillator()
+    const env = ctx.createGain()
+
+    // Calm flooded-forest water droplet falling from overhanging igapó foliage.
+    const startFreq = 690 + random() * 240
+    const endFreq = 1280 + random() * 440
+    const duration = 0.026 + random() * 0.012
+    const peak = (0.032 + random() * 0.022) * gainScale
+
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(startFreq, now)
+    osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration)
+
+    env.gain.setValueAtTime(0.0001, now)
+    env.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), now + 0.004)
+    env.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.016)
+
+    osc.connect(env)
+    env.connect(mixBus)
+
+    const entry: TransientEntry = { sources: [osc], nodes: [env] }
+    registerTransient(entry, osc)
+
+    osc.start(now)
+    osc.stop(now + duration + 0.024)
+  }
+
   function scheduleNextBubble(): void {
     clearBubbleTimer()
     if (disposed || !ctx || !shouldPlay()) return
-    const delayMs = 1900 + Math.round(random() * 4200)
+    const isBlackwater = habitatPreset === 'rio-negro'
+    const delayMs = isBlackwater
+      ? 2900 + Math.round(random() * 4600)
+      : 1900 + Math.round(random() * 4200)
     bubbleTimer = setTimeout(() => {
       bubbleTimer = undefined
       if (disposed || !ctx || !shouldPlay()) return
-      emitBubblePop(0, 1)
-      // Occasional soft secondary micro-bubble for organic tank realism.
-      if (random() < 0.32) {
-        emitBubblePop(0.14 + random() * 0.14, 0.65)
+      if (habitatPreset === 'rio-negro') {
+        emitCanopyDrip(0, 1)
+        if (random() < 0.28) {
+          emitCanopyDrip(0.18 + random() * 0.16, 0.58)
+        }
+      } else {
+        emitBubblePop(0, 1)
+        // Occasional soft secondary micro-bubble for organic tank realism.
+        if (random() < 0.32) {
+          emitBubblePop(0.14 + random() * 0.14, 0.65)
+        }
       }
       scheduleNextBubble()
     }, delayMs)
   }
 
+  function rampAudioParam(param: AudioParam, targetValue: number, rampSeconds: number): void {
+    if (!ctx) return
+    const now = ctx.currentTime
+    const current = Number.isFinite(param.value) ? param.value : targetValue
+    if (rampSeconds <= 0) {
+      param.value = targetValue
+      return
+    }
+    param.cancelScheduledValues(now)
+    param.setValueAtTime(current, now)
+    param.linearRampToValueAtTime(targetValue, now + Math.max(0.01, rampSeconds))
+  }
+
+  function applyHabitatProfile(rampSeconds: number): void {
+    if (!tunableNodes) return
+    const profile = HABITAT_AUDIO_PROFILES[habitatPreset]
+    rampAudioParam(tunableNodes.filtrationFilter.frequency, profile.filtrationCutoffHz, rampSeconds)
+    rampAudioParam(tunableNodes.filtrationFilter.Q, profile.filtrationQ, rampSeconds)
+    rampAudioParam(tunableNodes.filtrationLfo.frequency, profile.filtrationLfoHz, rampSeconds)
+    rampAudioParam(tunableNodes.filtrationLfoGain.gain, profile.filtrationLfoDepthHz, rampSeconds)
+    rampAudioParam(tunableNodes.filtrationGain.gain, profile.filtrationGain, rampSeconds)
+    rampAudioParam(tunableNodes.resonanceOscA.frequency, profile.resonanceFreqAHz, rampSeconds)
+    rampAudioParam(tunableNodes.resonanceOscB.frequency, profile.resonanceFreqBHz, rampSeconds)
+    rampAudioParam(tunableNodes.resonanceGainA.gain, profile.resonanceGainA, rampSeconds)
+    rampAudioParam(tunableNodes.resonanceGainB.gain, profile.resonanceGainB, rampSeconds)
+    rampAudioParam(tunableNodes.shimmerFilter.frequency, profile.shimmerBandpassHz, rampSeconds)
+    rampAudioParam(tunableNodes.shimmerFilter.Q, profile.shimmerQ, rampSeconds)
+    rampAudioParam(tunableNodes.shimmerSoften.frequency, profile.shimmerSoftenHz, rampSeconds)
+    rampAudioParam(tunableNodes.shimmerFreqLfo.frequency, profile.shimmerFreqLfoHz, rampSeconds)
+    rampAudioParam(tunableNodes.shimmerFreqLfoGain.gain, profile.shimmerFreqLfoDepthHz, rampSeconds)
+    rampAudioParam(tunableNodes.shimmerGain.gain, profile.shimmerGain, rampSeconds)
+    rampAudioParam(tunableNodes.shimmerAmpLfo.frequency, profile.shimmerAmpLfoHz, rampSeconds)
+    rampAudioParam(tunableNodes.shimmerAmpLfoGain.gain, profile.shimmerAmpLfoDepth, rampSeconds)
+  }
+
   function buildAudioGraph(audioCtx: AudioContext): void {
+    const profile = HABITAT_AUDIO_PROFILES[habitatPreset]
     const brownBuffer = createBrownNoiseBuffer(audioCtx, random)
     pinkBuffer = createPinkNoiseBuffer(audioCtx, random)
 
@@ -338,26 +508,26 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
     mixBus.connect(masterGain)
     masterGain.connect(audioCtx.destination)
 
-    // Layer 1a: Warm low-passed brown noise filtration / sump hum (~85-220 Hz).
+    // Layer 1a: Warm low-passed brown noise filtration / laminar stream body.
     const filtrationSource = audioCtx.createBufferSource()
     filtrationSource.buffer = brownBuffer
     filtrationSource.loop = true
 
     const filtrationFilter = audioCtx.createBiquadFilter()
     filtrationFilter.type = 'lowpass'
-    filtrationFilter.frequency.value = 155
-    filtrationFilter.Q.value = 0.75
+    filtrationFilter.frequency.value = profile.filtrationCutoffHz
+    filtrationFilter.Q.value = profile.filtrationQ
 
     const filtrationLfo = audioCtx.createOscillator()
     filtrationLfo.type = 'sine'
-    filtrationLfo.frequency.value = 0.07
+    filtrationLfo.frequency.value = profile.filtrationLfoHz
     const filtrationLfoGain = audioCtx.createGain()
-    filtrationLfoGain.gain.value = 26
+    filtrationLfoGain.gain.value = profile.filtrationLfoDepthHz
     filtrationLfo.connect(filtrationLfoGain)
     filtrationLfoGain.connect(filtrationFilter.frequency)
 
     const filtrationGain = audioCtx.createGain()
-    filtrationGain.gain.value = 0.52
+    filtrationGain.gain.value = profile.filtrationGain
 
     filtrationSource.connect(filtrationFilter)
     filtrationFilter.connect(filtrationGain)
@@ -366,15 +536,15 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
     // Layer 1b: Gentle sub-octave water resonance (soft pure sine fifth, no harsh buzz).
     const resonanceOscA = audioCtx.createOscillator()
     resonanceOscA.type = 'sine'
-    resonanceOscA.frequency.value = 62
+    resonanceOscA.frequency.value = profile.resonanceFreqAHz
     const resonanceGainA = audioCtx.createGain()
-    resonanceGainA.gain.value = 0.045
+    resonanceGainA.gain.value = profile.resonanceGainA
 
     const resonanceOscB = audioCtx.createOscillator()
     resonanceOscB.type = 'sine'
-    resonanceOscB.frequency.value = 93
+    resonanceOscB.frequency.value = profile.resonanceFreqBHz
     const resonanceGainB = audioCtx.createGain()
-    resonanceGainB.gain.value = 0.022
+    resonanceGainB.gain.value = profile.resonanceGainB
 
     const resonanceFilter = audioCtx.createBiquadFilter()
     resonanceFilter.type = 'lowpass'
@@ -399,37 +569,37 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
     resonanceFilter.connect(resonanceBus)
     resonanceBus.connect(mixBus)
 
-    // Layer 2: Delicate surface shimmer / trickle (~900-2400 Hz with slow LFO drift).
+    // Layer 2: Delicate surface shimmer / flooded-forest laminar stream hush.
     const shimmerSource = audioCtx.createBufferSource()
     shimmerSource.buffer = pinkBuffer
     shimmerSource.loop = true
 
     const shimmerFilter = audioCtx.createBiquadFilter()
     shimmerFilter.type = 'bandpass'
-    shimmerFilter.frequency.value = 1520
-    shimmerFilter.Q.value = 1.2
+    shimmerFilter.frequency.value = profile.shimmerBandpassHz
+    shimmerFilter.Q.value = profile.shimmerQ
 
     const shimmerSoften = audioCtx.createBiquadFilter()
     shimmerSoften.type = 'lowpass'
-    shimmerSoften.frequency.value = 2800
+    shimmerSoften.frequency.value = profile.shimmerSoftenHz
     shimmerSoften.Q.value = 0.6
 
     const shimmerFreqLfo = audioCtx.createOscillator()
     shimmerFreqLfo.type = 'sine'
-    shimmerFreqLfo.frequency.value = 0.11
+    shimmerFreqLfo.frequency.value = profile.shimmerFreqLfoHz
     const shimmerFreqLfoGain = audioCtx.createGain()
-    shimmerFreqLfoGain.gain.value = 340
+    shimmerFreqLfoGain.gain.value = profile.shimmerFreqLfoDepthHz
     shimmerFreqLfo.connect(shimmerFreqLfoGain)
     shimmerFreqLfoGain.connect(shimmerFilter.frequency)
 
     const shimmerGain = audioCtx.createGain()
-    shimmerGain.gain.value = 0.095
+    shimmerGain.gain.value = profile.shimmerGain
 
     const shimmerAmpLfo = audioCtx.createOscillator()
     shimmerAmpLfo.type = 'sine'
-    shimmerAmpLfo.frequency.value = 0.16
+    shimmerAmpLfo.frequency.value = profile.shimmerAmpLfoHz
     const shimmerAmpLfoGain = audioCtx.createGain()
-    shimmerAmpLfoGain.gain.value = 0.036
+    shimmerAmpLfoGain.gain.value = profile.shimmerAmpLfoDepth
     shimmerAmpLfo.connect(shimmerAmpLfoGain)
     shimmerAmpLfoGain.connect(shimmerGain.gain)
 
@@ -437,6 +607,24 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
     shimmerFilter.connect(shimmerSoften)
     shimmerSoften.connect(shimmerGain)
     shimmerGain.connect(mixBus)
+
+    tunableNodes = {
+      filtrationFilter,
+      filtrationLfo,
+      filtrationLfoGain,
+      filtrationGain,
+      resonanceOscA,
+      resonanceOscB,
+      resonanceGainA,
+      resonanceGainB,
+      shimmerFilter,
+      shimmerSoften,
+      shimmerFreqLfo,
+      shimmerFreqLfoGain,
+      shimmerGain,
+      shimmerAmpLfo,
+      shimmerAmpLfoGain,
+    }
 
     persistentSources = [
       filtrationSource,
@@ -513,6 +701,7 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
     }
     persistentSources = []
     persistentNodes = []
+    tunableNodes = null
     mixBus = null
     masterGain = null
     pinkBuffer = null
@@ -587,6 +776,19 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
     volume = normalizeReefAudioVolume(next, DEFAULT_REEF_AUDIO_VOLUME)
     if (ctx) {
       syncMasterGain(volume > 0 ? AUDIO_VOLUME_RAMP_SECONDS : fadeDurationSeconds)
+    }
+  }
+
+  function setHabitatPreset(next: HabitatPreset): void {
+    if (disposed) return
+    const nextPreset: HabitatPreset = next === 'rio-negro' ? 'rio-negro' : 'reef'
+    if (habitatPreset === nextPreset) return
+    habitatPreset = nextPreset
+    if (ctx && tunableNodes) {
+      applyHabitatProfile(AUDIO_HABITAT_TRANSITION_SECONDS)
+      if (shouldPlay()) {
+        scheduleNextBubble()
+      }
     }
   }
 
@@ -714,8 +916,10 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
     isAudible: shouldPlay,
     getVolume: () => volume,
     getTargetGain: computeTargetGain,
+    getHabitatPreset: () => habitatPreset,
     setEnabled,
     setVolume,
+    setHabitatPreset,
     setPaused,
     setReducedMotion,
     setHidden,

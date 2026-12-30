@@ -408,10 +408,12 @@ export function ReefHome({
   pausedRef.current = paused
   const reducedBySystemRef = useRef(reducedBySystem)
   reducedBySystemRef.current = reducedBySystem
+  const habitatPresetRef = useRef(habitatPreset)
+  habitatPresetRef.current = habitatPreset
 
   function ensureAudioEngine(): ReefAudioEngine {
     if (!audioEngineRef.current) {
-      const engine = createReefAudioEngine()
+      const engine = createReefAudioEngine({ habitatPreset: habitatPresetRef.current })
       engine.setVolume(audioVolumeRef.current)
       engine.setPaused(pausedRef.current)
       engine.setReducedMotion(reducedBySystemRef.current)
@@ -434,6 +436,10 @@ export function ReefHome({
   useEffect(() => {
     audioEngineRef.current?.setReducedMotion(reducedBySystem)
   }, [reducedBySystem])
+
+  useEffect(() => {
+    audioEngineRef.current?.setHabitatPreset(habitatPreset)
+  }, [habitatPreset])
 
   useEffect(() => () => {
     audioEngineRef.current?.dispose()

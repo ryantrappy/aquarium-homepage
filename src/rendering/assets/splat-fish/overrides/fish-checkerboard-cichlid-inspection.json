@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-checkerboard-cichlid",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.362493,
+        0.916585,
+        1.982336
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "676fbe56b51cfb04ad90544403a1deb561c2f46be470037588b033ebb95ae028",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_checkerboard_cichlid.py",
+        "attribution": "Original $0 sculpted, rigged, and animated male Checkerboard cichlid (Dicrossus filamentosus) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-218 Rio Negro studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.181247,
+      -0.459274,
+      -0.982336
+    ],
+    "max": [
+      0.181247,
+      0.457311,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "checkerboard_cichlid_body",
+      "role": "fish",
+      "vertexCount": 4200,
+      "boundsM": {
+        "min": [
+          -0.181247,
+          -0.459274,
+          -0.982336
+        ],
+        "max": [
+          0.181247,
+          0.457311,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Dicrossus filamentosus)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq218/originals/checkerboard-cichlid.png",
+    "referenceHeightToLength": 0.468106,
+    "measuredHeightToLength": 0.462376,
+    "relativeDeviationPct": 1.22
+  }
+}

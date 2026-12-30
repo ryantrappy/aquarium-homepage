@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   CUPID_EARTHEATER_SIFT_DIP_PITCH_RAD,
+  DWARF_CICHLID_LEAF_INSPECT_PITCH_RAD,
   FLAG_CICHLID_CANOPY_POISE_PITCH_RAD,
   HOCKEYSTICK_FAST_SWIM_PITCH_RAD,
   HOCKEYSTICK_OBLIQUE_HOVER_PITCH_RAD,
+  TWIG_CATFISH_BRANCH_CLING_PITCH_RAD,
+  TWIG_CATFISH_GLIDE_PITCH_RAD,
   createRioNegroSandSiftController,
   evaluateRioNegroPosturePitchRad,
 } from './rio-negro-behaviors'
@@ -21,6 +24,19 @@ describe('rio-negro-behaviors (AQ-216)', () => {
     // Flag cichlid holds a gentle canopy poise (~11 deg head-up) while calm
     const flagPitch = evaluateRioNegroPosturePitchRad('flag-cichlid', 0.05, 0.66, 0)
     expect(flagPitch).toBeCloseTo(FLAG_CICHLID_CANOPY_POISE_PITCH_RAD, 2)
+
+    // Natterer's twig catfish clings at ~30 deg diagonal branch angle when calm and relaxes during glides (AQ-218)
+    const twigCling = evaluateRioNegroPosturePitchRad('natterers-twig-catfish', 0.04, 0.78, 0)
+    expect(twigCling).toBeCloseTo(TWIG_CATFISH_BRANCH_CLING_PITCH_RAD, 2)
+    const twigGlide = evaluateRioNegroPosturePitchRad('natterers-twig-catfish', 0.62, 0.78, 0)
+    expect(twigGlide).toBeCloseTo(TWIG_CATFISH_GLIDE_PITCH_RAD, 2)
+
+    // Dwarf cichlids tilt gently nose-down while inspecting leaf-litter margins
+    const checkerInspect = evaluateRioNegroPosturePitchRad('checkerboard-cichlid', 0.03, 0.33, 1.3)
+    const apistoInspect = evaluateRioNegroPosturePitchRad('rio-negro-dwarf-cichlid', 0.03, 0.30, 1.3)
+    expect(checkerInspect).toBeGreaterThan(0)
+    expect(checkerInspect).toBeLessThanOrEqual(DWARF_CICHLID_LEAF_INSPECT_PITCH_RAD + 1e-4)
+    expect(apistoInspect).toBeGreaterThan(0)
   })
 
   it('cycles Cupid eartheater through snout-down quartz sand-sifting dips and emits micro-puffs that settle cleanly', () => {

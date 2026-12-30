@@ -24,6 +24,9 @@ export const RIO_NEGRO_FISH_MODEL_URLS: Readonly<Record<RioNegroSpeciesId, strin
   'hockeystick-pencilfish': new URL('../assets/freshwater/hockeystick-pencilfish.glb', import.meta.url).href,
   'flag-cichlid': new URL('../assets/freshwater/flag-cichlid.glb', import.meta.url).href,
   'cupid-eartheater': new URL('../assets/freshwater/cupid-eartheater.glb', import.meta.url).href,
+  'natterers-twig-catfish': new URL('../assets/freshwater/natterers-twig-catfish.glb', import.meta.url).href,
+  'checkerboard-cichlid': new URL('../assets/freshwater/checkerboard-cichlid.glb', import.meta.url).href,
+  'rio-negro-dwarf-cichlid': new URL('../assets/freshwater/rio-negro-dwarf-cichlid.glb', import.meta.url).href,
 })
 
 /** Measured nose-to-tail swim-axis length of each Rio Negro GLB (~1.93-2.04 canonical units). */
@@ -38,6 +41,9 @@ export const RIO_NEGRO_SWIM_AXIS_LENGTH: Readonly<Record<RioNegroSpeciesId, numb
   'hockeystick-pencilfish': 1.9961,
   'flag-cichlid': 1.9892,
   'cupid-eartheater': 1.9902,
+  'natterers-twig-catfish': 1.9902,
+  'checkerboard-cichlid': 1.9823,
+  'rio-negro-dwarf-cichlid': 1.9902,
 })
 
 export function rioNegroFishRenderLength(speciesId: RioNegroSpeciesId): number {

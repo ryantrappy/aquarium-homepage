@@ -142,6 +142,30 @@
       "sha256": "934666f29afe1d5b21a3f5fb25051e655ee817951b504bfd27181f6e4080b1ad",
       "license": "original",
       "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "natterers-twig-catfish",
+      "path": "src/rendering/assets/freshwater/natterers-twig-catfish.glb",
+      "bytes": 437768,
+      "sha256": "a8e131050ed97787f694c39eed5eac2b34ed1126f7fad5b0c522ffadaa16a442",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "checkerboard-cichlid",
+      "path": "src/rendering/assets/freshwater/checkerboard-cichlid.glb",
+      "bytes": 674556,
+      "sha256": "054f63fa2375eb3ba76c3a00044d154e3cc76f1c4f7ae2feeb9d23c62f2cdc85",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "rio-negro-dwarf-cichlid",
+      "path": "src/rendering/assets/freshwater/rio-negro-dwarf-cichlid.glb",
+      "bytes": 752476,
+      "sha256": "9ab96387d308447048fba94d53918ad5bd2931dbf63bc0c2c078ce9801e8495e",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
     }
   ]
 }
