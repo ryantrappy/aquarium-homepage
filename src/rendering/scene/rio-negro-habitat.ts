@@ -108,12 +108,76 @@ export type RioNegroHardscapeTemplates = Readonly<{
   leafLitterKit: THREE.Object3D
 }>
 
+export const RIO_NEGRO_SURFACE_LEAF_COUNTS = Object.freeze({
+  desktop: 12,
+  narrow: 6,
+})
+
+export const RIO_NEGRO_SURFACE_LEAF_Y = 2.775
+
+export type SurfaceCanopyLeafSeed = Readonly<{
+  baseX: number
+  baseZ: number
+  scale: number
+  driftSpeed: number
+  baseYaw: number
+  spinSpeed: number
+  bobPhase: number
+  bobAmp: number
+  tiltX: number
+  tiltZ: number
+}>
+
+export type SurfaceCanopyLeafTransform = Readonly<{
+  x: number
+  y: number
+  z: number
+  rotX: number
+  rotY: number
+  rotZ: number
+  scale: number
+}>
+
+/**
+ * Evaluates a drifting Rio Negro surface canopy leaf's waterline transform (AQ-220).
+ * Wraps smoothly left-to-right across `[-spanHalfX, +spanHalfX]` with soft edge scale
+ * tapering so leaves never visibly pop at tank boundaries.
+ */
+export function evaluateSurfaceCanopyLeafTransform(
+  seed: SurfaceCanopyLeafSeed,
+  elapsedSeconds: number,
+  spanHalfX: number,
+): SurfaceCanopyLeafTransform {
+  const safeSpan = Math.max(0.5, spanHalfX)
+  const fullSpan = safeSpan * 2
+  const t = Number.isFinite(elapsedSeconds) ? elapsedSeconds : 0
+  const rawX = seed.baseX + t * seed.driftSpeed
+  const wrapped = ((((rawX + safeSpan) % fullSpan) + fullSpan) % fullSpan) - safeSpan
+  const edgeDist = safeSpan - Math.abs(wrapped)
+  const edgeFade = Math.min(1, Math.max(0, edgeDist / 0.55))
+  const smoothFade = edgeFade * edgeFade * (3 - 2 * edgeFade)
+
+  const bob = Math.sin(t * 1.18 + seed.bobPhase) * seed.bobAmp
+  const crossDrift = Math.sin(t * 0.42 + seed.bobPhase * 1.3) * 0.08
+  return {
+    x: wrapped,
+    y: RIO_NEGRO_SURFACE_LEAF_Y + bob,
+    z: seed.baseZ + crossDrift,
+    rotX: seed.tiltX + Math.sin(t * 0.95 + seed.bobPhase) * 0.055,
+    rotY: seed.baseYaw + t * seed.spinSpeed,
+    rotZ: seed.tiltZ + Math.cos(t * 0.82 + seed.bobPhase) * 0.055,
+    scale: seed.scale * smoothFade,
+  }
+}
+
 export type RioNegroHabitatAssembly = Readonly<{
   group: THREE.Group
   surfaceCurtain: THREE.Object3D
+  surfaceLeafBatch?: THREE.InstancedMesh
   obstacles: SolidObstacleVolume[]
   footprints: readonly RockFootprint[]
   leafInstanceCount: number
+  surfaceLeafCount: number
   update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean): void
   dispose(): void
 }>
@@ -305,18 +369,101 @@ export function assembleRioNegroHabitat(
     })
   }
 
+  // 5. Sparse GPU-instanced drifting surface canopy leaves riding the waterline underside (AQ-220)
+  let surfaceLeafBatch: THREE.InstancedMesh | undefined
+  const surfaceLeafSeeds: SurfaceCanopyLeafSeed[] = []
+  const surfaceLeafSpanHalfX = narrow ? 2.05 : 5.25
+  const surfaceLeafDummy = new THREE.Object3D()
+
+  if (leafTemplates.length > 0) {
+    const surfaceCount = narrow ? RIO_NEGRO_SURFACE_LEAF_COUNTS.narrow : RIO_NEGRO_SURFACE_LEAF_COUNTS.desktop
+    const leafTmpl = leafTemplates[0]!
+    const srcMat = Array.isArray(leafTmpl.material) ? leafTmpl.material[0] : leafTmpl.material
+    const surfMat = srcMat instanceof THREE.MeshStandardMaterial
+      ? srcMat.clone()
+      : new THREE.MeshStandardMaterial({ color: '#9c622a', roughness: 0.56 })
+    surfMat.vertexColors = false
+    // Backlit translucent rainforest canopy underside warmed by overhead blackwater sunlight
+    surfMat.color.setRGB(1.78, 1.46, 0.92)
+    surfMat.emissive = new THREE.Color('#694014')
+    surfMat.emissiveIntensity = 0.58
+    surfMat.roughness = 0.56
+    surfMat.metalness = 0
+    surfMat.side = THREE.DoubleSide
+
+    const surfBatch = new THREE.InstancedMesh(leafTmpl.geometry.clone(), surfMat, surfaceCount)
+    surfBatch.name = 'RioNegroSurfaceCanopyLeaves'
+    surfBatch.castShadow = false
+    surfBatch.receiveShadow = false
+    surfBatch.frustumCulled = false
+    surfBatch.raycast = () => {}
+    surfBatch.userData.shaftNonOccluder = true
+
+    const leafColor = new THREE.Color()
+    for (let i = 0; i < surfaceCount; i++) {
+      const slotX = -surfaceLeafSpanHalfX + ((i + 0.5) / surfaceCount) * (surfaceLeafSpanHalfX * 2)
+      const jitterX = (deterministicRand(seedRef) - 0.5) * 0.55
+      const seed: SurfaceCanopyLeafSeed = {
+        baseX: slotX + jitterX,
+        // Placed across the sunlit golden waterline ceiling band (z in [-4.45, -2.05])
+        baseZ: -4.45 + deterministicRand(seedRef) * 2.40,
+        scale: (narrow ? 1.58 : 1.95) * (0.85 + deterministicRand(seedRef) * 0.47),
+        driftSpeed: 0.052 + deterministicRand(seedRef) * 0.036,
+        baseYaw: deterministicRand(seedRef) * Math.PI * 2,
+        spinSpeed: (deterministicRand(seedRef) - 0.5) * 0.14,
+        bobPhase: deterministicRand(seedRef) * Math.PI * 2,
+        bobAmp: 0.011 + deterministicRand(seedRef) * 0.008,
+        tiltX: 0.08 + (deterministicRand(seedRef) - 0.5) * 0.24,
+        tiltZ: (deterministicRand(seedRef) - 0.5) * 0.22,
+      }
+      surfaceLeafSeeds.push(seed)
+
+      const initPose = evaluateSurfaceCanopyLeafTransform(seed, 0, surfaceLeafSpanHalfX)
+      surfaceLeafDummy.position.set(initPose.x, initPose.y, initPose.z)
+      surfaceLeafDummy.rotation.set(initPose.rotX, initPose.rotY, initPose.rotZ)
+      surfaceLeafDummy.scale.setScalar(initPose.scale)
+      surfaceLeafDummy.updateMatrix()
+      surfBatch.setMatrixAt(i, surfaceLeafDummy.matrix)
+
+      // Natural canopy leaf-stage tints (sunlit olive-amber, warm ochre, deep chestnut)
+      const tone = 0.86 + deterministicRand(seedRef) * 0.34
+      const oliveShift = deterministicRand(seedRef) * 0.14
+      leafColor.setRGB(tone * (1.06 - oliveShift * 0.4), tone * (0.94 + oliveShift), tone * 0.70)
+      surfBatch.setColorAt(i, leafColor)
+    }
+
+    surfBatch.instanceMatrix.needsUpdate = true
+    if (surfBatch.instanceColor) surfBatch.instanceColor.needsUpdate = true
+    group.add(surfBatch)
+    instancedBatches.push(surfBatch)
+    surfaceLeafBatch = surfBatch
+  }
+
   let disposed = false
   return {
     group,
     surfaceCurtain,
+    surfaceLeafBatch,
     obstacles,
     footprints,
     leafInstanceCount,
+    surfaceLeafCount: surfaceLeafSeeds.length,
     update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean) {
       if (disposed || paused || reducedMotion) return
       // Gentle laminar Amazon riverine drift on the hanging upper surface rootlets
       surfaceCurtain.rotation.z = Math.sin(elapsedSeconds * 0.52) * 0.014 + Math.sin(elapsedSeconds * 1.13) * 0.005
       surfaceCurtain.rotation.x = Math.cos(elapsedSeconds * 0.38) * 0.008
+      if (surfaceLeafBatch && surfaceLeafSeeds.length > 0) {
+        for (let i = 0; i < surfaceLeafSeeds.length; i++) {
+          const pose = evaluateSurfaceCanopyLeafTransform(surfaceLeafSeeds[i]!, elapsedSeconds, surfaceLeafSpanHalfX)
+          surfaceLeafDummy.position.set(pose.x, pose.y, pose.z)
+          surfaceLeafDummy.rotation.set(pose.rotX, pose.rotY, pose.rotZ)
+          surfaceLeafDummy.scale.setScalar(pose.scale)
+          surfaceLeafDummy.updateMatrix()
+          surfaceLeafBatch.setMatrixAt(i, surfaceLeafDummy.matrix)
+        }
+        surfaceLeafBatch.instanceMatrix.needsUpdate = true
+      }
     },
     dispose() {
       if (disposed) return

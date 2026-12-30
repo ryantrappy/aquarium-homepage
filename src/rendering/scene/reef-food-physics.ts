@@ -50,8 +50,12 @@ export function selectedFoodVelocity(
 
 const waferGrazers = new Set([
   'yellow-tang', 'blue-tang', 'desjardins-sailfin-tang', 'tailspot-blenny', 'scarlet-reef-hermit-crab', 'banded-trochus-snail', 'blue-tuxedo-urchin',
+  'adolfos-cory', 'starlight-bristlenose', 'natterers-twig-catfish', 'checkerboard-cichlid', 'rio-negro-dwarf-cichlid', 'cupid-eartheater',
 ])
-const planktivores = new Set(['blue-green-chromis', 'lyretail-anthias', 'banggai-cardinalfish', 'firefish', 'mccoskers-flasher-wrasse', 'spotted-garden-eel'])
+const planktivores = new Set([
+  'blue-green-chromis', 'lyretail-anthias', 'banggai-cardinalfish', 'firefish', 'mccoskers-flasher-wrasse', 'spotted-garden-eel',
+  'cardinal-tetra', 'rummy-nose-tetra', 'marbled-hatchetfish', 'hockeystick-pencilfish',
+])
 
 export function reefFoodPreference(speciesId: string, kind: SelectedFoodKind): number {
   if (speciesId === 'snowflake-moray-eel') return 0
