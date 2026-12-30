@@ -816,3 +816,5 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-29 — Root reviewed the retained entries and the local brainstorm. AQ-221 is actioned. The remaining reef materials and unrelated roadmap items are pending. The two review sizes, WebGPU priority, unchanged WebGL, model ownership and owner-managed deployment remain current policy. Earlier branch sequencing is superseded.
 
 2026-12-29 — Root reviewed the retained entries and the local brainstorm. AQ-222 is actioned. AQ-221 is actioned in PR 172. The separate substrate review and unrelated roadmap items are pending. The two review sizes, WebGPU priority, unchanged WebGL, model ownership and owner-managed deployment remain current policy. Earlier branch sequencing is superseded.
+
+2026-12-29 — Root reviewed the retained entries and the local brainstorm. AQ-223 is actioned. On resume, AQ-221 and AQ-222 are actioned in PRs 172 and 173. The coral comparisons and separate roadmap items remain pending. The two review sizes, WebGPU priority, unchanged WebGL, model ownership and owner-managed deployment remain current policy. Earlier branch sequencing is superseded.

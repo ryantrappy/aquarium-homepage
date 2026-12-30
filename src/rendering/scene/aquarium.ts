@@ -1954,7 +1954,11 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     shadowRefreshRequired = true
     authoredReefPlacements.splice(0).forEach(disposeCenterArchMaterials)
     if (rubbleTalusPlacement) { disposeRubbleTalusMaterials(rubbleTalusPlacement); rubbleTalusPlacement = undefined }
-    if (reefFreshAssembly) { reefFreshAssembly.dispose(); reefFreshAssembly = undefined }
+    if (reefFreshAssembly) {
+      gpu?.setSandContacts?.()
+      reefFreshAssembly.dispose()
+      reefFreshAssembly = undefined
+    }
     if (rioNegroAssembly) { scene.remove(rioNegroAssembly.group); rioNegroAssembly.dispose(); rioNegroAssembly = undefined }
     reefs.forEach(reef => { scene.remove(reef) }); reefs.length = 0; hitMeshes.length = 0; reefMeshes.length = 0; fishMeshes.length = 0
     clamWorldTarget = undefined; clamMeshes.length = 0; anemoneCrownZones.length = 0
@@ -2049,6 +2053,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         maxAnisotropy: elevatedReefQuality ? gpuMaxAnisotropy : Math.min(8, gpuMaxAnisotropy),
       })
       reefFreshAssembly = assembled
+      gpu?.prepare(sandBed.group)
+      gpu?.setSandContacts?.(sandBed, assembled.rubbleGroup, isNarrow, rfFootprints)
       reefControllers.push(assembled)
       gpu?.prepare(assembled.reefGroup)
       scene.add(assembled.reefGroup)

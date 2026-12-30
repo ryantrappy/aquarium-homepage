@@ -1,8 +1,9 @@
 import { MeshStandardNodeMaterial, ShaderMaterial, type Material, type CubeTexture, type DataTexture, type Node, type Vector4, type WebGPURenderer } from 'three/webgpu'
 import {
-  abs, color as rgb, dot, float, materialColor, materialEmissive, mix, normalViewGeometry, normalWorldGeometry,
+  abs, color as rgb, diffuseColor, dot, float, materialColor, materialEmissive, mix, normalViewGeometry, normalWorldGeometry,
   positionLocal, positionViewDirection, positionWorld, smoothstep, step, texture, texture3D, uv, vec3, vertexColor, wgslFn,
 } from 'three/tsl'
+import { aragoniteGrains, createReefSandMaps, type ReefSandMaps } from './webgpu-aragonite'
 import { shadeWebGPUSand } from './webgpu-sand'
 import { fixtureExcitationShader, fixtureShader } from './webgpu-fixture'
 import {
@@ -49,6 +50,7 @@ function shade(
   node: MeshStandardNodeMaterial,
   inputs: BoundInputs,
   cups: DataTexture,
+  getSandMaps: () => ReefSandMaps,
   photoperiod: WebGPUPhotoperiodUniforms,
   sourceMaterial?: Material,
   fishShadowSlots?: readonly Vector4[],
@@ -63,11 +65,19 @@ function shade(
     node.emissiveNode = rearCol.mul(photoperiod.rearEmissiveGain)
       .add(reefReturnLight(photoperiod, inputs.waterDisturbances))
   }
+  if (inputs.layer === 'sandFragment') {
+    // Retain the instance colour on tiny facets turned away from the key.
+    node.emissiveNode = diffuseColor.rgb.mul(photoperiod.fixtureCrown).mul(.115)
+  }
   if (inputs.layer === 'sandEdge') {
     // Natural compacted aragonite cross-section along the bottom front glass (no harsh dark bezel bar).
     const y = uv().y
     const edge = mix(rgb('#726c62'), rgb('#9d9485'), smoothstep(.16,.46,y))
-    node.colorNode = mix(edge, rgb('#cbc0ab'), smoothstep(.64,.88,y)).mul(photoperiod.sandEdgeTint)
+    const strata = mix(edge, rgb('#cbc0ab'), smoothstep(.64,.88,y)).mul(photoperiod.sandEdgeTint)
+    const bed = aragoniteGrains(getSandMaps().grains, positionWorld.xy)
+    const reef = photoperiod.blackwaterMix.oneMinus()
+    node.colorNode = strata.mul(mix(vec3(1), bed.color, reef))
+    node.emissiveNode = strata.mul(bed.color).mul(reef).mul(.19)
   }
   const clamPart = sourceMaterial ? getWebGPUClamPart(sourceMaterial) : undefined
   const { clamUniforms } = inputs
@@ -164,7 +174,7 @@ function shade(
     addBiofluorescence(terrace.fluorescence)
   }
   if (inputs.sand) {
-    color = shadeWebGPUSand(node, inputs.sand, color, fishShadowSlots, photoperiod)
+    color = shadeWebGPUSand(node, inputs.sand, color, getSandMaps(), fishShadowSlots, photoperiod)
   }
   let visibilitySky: Node<'float'> | undefined
   let visibilitySample: Node<'vec4'> | undefined
@@ -232,6 +242,8 @@ export function createSurfaceLibrary(
   reefFlow?: WebGPUReefFlowUniforms,
 ) {
   const cups = createCoralliteMap()
+  let sandMaps: ReefSandMaps | undefined
+  const getSandMaps = () => sandMaps ??= createReefSandMaps()
   const clamUniforms = createWebGPUClamUniforms()
   const anemoneDeflection = createWebGPUAnemoneDeflectionUniforms()
   const polypResponse = createWebGPUCoralPolypUniforms()
@@ -244,7 +256,7 @@ export function createSurfaceLibrary(
       ? waterMaterial(material, inputs.layer, probe, led, photoperiod, inputs.waterDisturbances)
       : standard(material)
     if (node instanceof MeshStandardNodeMaterial) {
-      shade(node, inputs, cups, photoperiod, material, fishShadowSlots, reefFlow, anemoneDeflection, polypResponse)
+      shade(node, inputs, cups, getSandMaps, photoperiod, material, fishShadowSlots, reefFlow, anemoneDeflection, polypResponse)
     }
     if (
       inputs.sway
@@ -252,6 +264,7 @@ export function createSurfaceLibrary(
       || inputs.caustics
       || inputs.layer === 'rear'
       || inputs.layer === 'sandEdge'
+      || inputs.layer === 'sandFragment'
       || material instanceof ShaderMaterial
     ) {
       // Three r187 inspects builder.material (the source), so it misses
@@ -282,7 +295,13 @@ export function createSurfaceLibrary(
     setCoralPolypResponse(state: CoralPolypResponseState) {
       writeWebGPUCoralPolypUniforms(polypResponse, state)
     },
-    dispose: () => cups.dispose(),
+    setSandContacts(...args: Parameters<ReefSandMaps['updateContacts']>) {
+      if (args[0] || sandMaps) getSandMaps().updateContacts(...args)
+    },
+    dispose() {
+      cups.dispose()
+      sandMaps?.dispose()
+    },
     bind(material: Material, inputs: SurfaceInputs) {
       if (bindings.has(material)) return
       bindings.set(material, isWebGPUClamMaterial(material) ? { ...inputs, clamUniforms } : inputs)
