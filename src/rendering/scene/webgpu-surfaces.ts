@@ -108,10 +108,9 @@ function shade(
     const stone = rockSurface(grade.stoneMap)
     color = stone.rgb
     node.normalNode = reliefNormal(stone.a)
-    // Cool cyan-aqua aragonite sand bounce under overhangs/arch ceilings plus gentle ambient fill.
-    const underside = smoothstep(-.25, .65, up).mul(-.78).add(1)
+    // Diffuse light from the pale sand wraps under limestone overhangs.
+    const underside = smoothstep(-.25, .65, up).mul(-.33).add(1)
     emission = emission.add(color.mul(vec3(...WEBGPU_ROCK_UNDERSIDE_BOUNCE)).mul(photoperiod.rockBounceScale).mul(underside))
-      .add(vec3(.009, .013, .022).mul(photoperiod.rockBounceScale).mul(underside))
   }
   const tissue = inputs.hammer ? 'hammer' : inputs.tissue
   if (tissue) {
@@ -184,7 +183,10 @@ function shade(
     visibilitySky = visibility.g.max(visibility.b).mul(.55).add(.45)
   }
   if (caustics) {
-    const incident = tissue || inputs.coralMask || grade?.branchHeight ? mix(up, float(.32), .38) : up
+    // Porous limestone catches diffuse light from a wider range of angles.
+    let incident = up
+    if (grade?.kind === 'rock') incident = mix(up, float(.42), .39)
+    else if (tissue || inputs.coralMask || grade?.branchHeight) incident = mix(up, float(.32), .38)
     const light = fixture(
       positionWorld,
       incident,
