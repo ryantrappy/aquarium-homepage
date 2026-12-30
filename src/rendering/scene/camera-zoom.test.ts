@@ -11,6 +11,7 @@ import {
   FOCAL_AREAS,
   FOCAL_TARGET_BOUNDS,
   followFishCameraState,
+  getFocalAreasForHabitat,
   isOverviewZoomState,
   MAX_CAMERA_DISTANCE_M,
   MIN_CAMERA_DISTANCE_M,
@@ -18,6 +19,7 @@ import {
   OVERVIEW_CAMERA_FOV_DEGREES,
   overviewHalfWidthAtDepth,
   panCameraZoomState,
+  resolveFocalAreaShortcut,
   stepZoomDistance,
   trackFocusedFishCameraState,
   zoomStateForFishPosition,
@@ -261,5 +263,44 @@ describe('live follow-cam damped target clamping (AQ-178 AC #1, #4)', () => {
     expect(followFishCameraState(DEFAULT_CAMERA_ZOOM_STATE, pos, 1 / 60, { distanceM: 5.1, paused: true })).toEqual(desired)
     expect(followFishCameraState(DEFAULT_CAMERA_ZOOM_STATE, pos, 0, { distanceM: 5.1 })).toEqual(desired)
     expect(followFishCameraState(DEFAULT_CAMERA_ZOOM_STATE, pos, 10, { distanceM: 5.1, smoothingRatePerSecond: CAMERA_FOLLOW_SMOOTHING_RATE_PER_SECOND })).toEqual(desired)
+  })
+})
+
+describe('habitat-aware scenic viewpoint presets and 1-4 shortcuts (AQ-233)', () => {
+  it('provides four safe front-on presets tailored to Reef and Rio Negro habitats', () => {
+    const reef = getFocalAreasForHabitat('reef')
+    const rio = getFocalAreasForHabitat('rio-negro')
+    expect(reef.map(area => area.shortcut)).toEqual(['1', '2', '3', '4'])
+    expect(rio.map(area => area.shortcut)).toEqual(['1', '2', '3', '4'])
+    expect(reef.map(area => area.label)).toEqual([
+      'Full tank',
+      'Left reef crest',
+      'Right reef & cave',
+      'Sand bed & clam',
+    ])
+    expect(rio.map(area => area.label)).toEqual([
+      'Full canopy',
+      'Buttress roots',
+      'Root arch',
+      'Hojarasca floor',
+    ])
+    for (const preset of [...reef, ...rio]) {
+      expect(clampCameraZoomState(preset.state)).toEqual(preset.state)
+      expect(preset.state.targetZ + preset.state.distance).toBeGreaterThanOrEqual(MIN_CAMERA_POSITION_Z_M)
+    }
+  })
+
+  it('maps single-key digits 1-4 and 0 while ignoring modified, repeated, or unrelated keys', () => {
+    expect(resolveFocalAreaShortcut({ key: '1' })).toBe('overview')
+    expect(resolveFocalAreaShortcut({ key: '0' })).toBe('overview')
+    expect(resolveFocalAreaShortcut({ key: '2' })).toBe('left-reef')
+    expect(resolveFocalAreaShortcut({ key: '3' })).toBe('right-reef')
+    expect(resolveFocalAreaShortcut({ key: '4' })).toBe('sand-bed')
+    expect(resolveFocalAreaShortcut({ key: '5' })).toBeNull()
+    expect(resolveFocalAreaShortcut({ key: '2', ctrlKey: true })).toBeNull()
+    expect(resolveFocalAreaShortcut({ key: '2', metaKey: true })).toBeNull()
+    expect(resolveFocalAreaShortcut({ key: '2', altKey: true })).toBeNull()
+    expect(resolveFocalAreaShortcut({ key: '2', repeat: true })).toBeNull()
+    expect(resolveFocalAreaShortcut({ key: '2', defaultPrevented: true })).toBeNull()
   })
 })

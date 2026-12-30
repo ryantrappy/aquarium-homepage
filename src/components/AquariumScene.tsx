@@ -14,7 +14,12 @@ import { getRioNegroSpeciesById } from '../lib/rio-negro-species'
 import { isPredatorSpecies, type EatenServiceRecord } from '../lib/predation-settings'
 import { DEFAULT_POINTER_REACTIONS_ENABLED } from '../lib/pointer-reaction-settings'
 import { FishFigure } from './FishFigure'
-import { CloseIcon } from './Icons'
+import { CloseIcon, ViewfinderIcon } from './Icons'
+import {
+  getFocalAreasForHabitat,
+  resolveFocalAreaShortcut,
+  type FocalAreaId,
+} from '../rendering/scene/camera-zoom'
 import type { ReefWebGPU } from '../rendering/scene/webgpu'
 import type { ReefFoodMode } from '../lib/reef-foods'
 import type { AquariumController, SceneStatus } from '../rendering/scene/aquarium'
@@ -184,6 +189,10 @@ export function AquariumScene({
     onFoodChooserAvailable?.(renderer === 'webgpu' && status === 'ready')
   }, [onFoodChooserAvailable, renderer, status])
   const [zoomed, setZoomed] = useState(false)
+  const [activeFocalArea, setActiveFocalArea] = useState<FocalAreaId | null>('overview')
+  const [viewsOpen, setViewsOpen] = useState(false)
+  const viewsGroupRef = useRef<HTMLDivElement>(null)
+  const viewsTriggerRef = useRef<HTMLButtonElement>(null)
   const [focusedServiceId, setFocusedServiceId] = useState<string | undefined>(undefined)
   const [followingServiceId, setFollowingServiceId] = useState<string | undefined>(undefined)
   const [liveActivity, setLiveActivity] = useState<FishBehaviorActivity | undefined>(undefined)
@@ -228,10 +237,38 @@ export function AquariumScene({
   function resetPanoramaView() {
     const isZoomed = controller.current?.resetZoom?.()
     setZoomed(Boolean(isZoomed))
+    setActiveFocalArea('overview')
+    setViewsOpen(false)
     setFocusedServiceId(undefined)
     setFollowingServiceId(undefined)
     setLiveActivity(undefined)
   }
+  function selectFocalArea(areaId: FocalAreaId) {
+    if (status !== 'ready') return
+    setViewsOpen(false)
+    if (areaId === 'overview') {
+      resetPanoramaView()
+      return
+    }
+    const isZoomed = controller.current?.zoomToFocalArea?.(areaId)
+    setFocusedServiceId(undefined)
+    setFollowingServiceId(undefined)
+    setLiveActivity(undefined)
+    setActiveFocalArea(areaId)
+    setZoomed(isZoomed !== undefined ? isZoomed : true)
+  }
+  useEffect(() => {
+    if (!viewsOpen) return
+    function onPointerDown(event: PointerEvent) {
+      if (event.target instanceof Node && viewsGroupRef.current?.contains(event.target)) return
+      setViewsOpen(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [viewsOpen])
+  useEffect(() => {
+    if (zenMode) setViewsOpen(false)
+  }, [zenMode])
   // Camera zoom reset (AQ-62 AC #3 / AQ-100 AC #3): Esc returns to the
   // full-tank overview and clears any focused fish inspect card, unless a
   // dialog is open — then Esc belongs to the dialog.
@@ -242,9 +279,37 @@ export function AquariumScene({
       if (event.defaultPrevented) return
       if (document.querySelector('dialog[open], .demo-stocking-popover')) return
       if (event.key === 'Escape') {
+        if (viewsOpen) {
+          event.preventDefault()
+          setViewsOpen(false)
+          viewsTriggerRef.current?.focus({ preventScroll: true })
+          return
+        }
         if (current.current.zenMode) return
         resetPanoramaView()
         return
+      }
+      if (!current.current.zenMode && current.current.status === 'ready') {
+        const active = document.activeElement
+        const inEditable = active instanceof HTMLElement && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))
+        if (!inEditable) {
+          const areaId = resolveFocalAreaShortcut(event)
+          if (areaId) {
+            event.preventDefault()
+            if (areaId === 'overview') {
+              resetPanoramaView()
+            } else {
+              const isZoomed = controller.current?.zoomToFocalArea?.(areaId)
+              setFocusedServiceId(undefined)
+              setFollowingServiceId(undefined)
+              setLiveActivity(undefined)
+              setViewsOpen(false)
+              setActiveFocalArea(areaId)
+              setZoomed(isZoomed !== undefined ? isZoomed : true)
+            }
+            return
+          }
+        }
       }
       if (
         (event.key === 'f' || event.key === 'F')
@@ -265,7 +330,7 @@ export function AquariumScene({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [viewsOpen])
   useEffect(() => {
     if (!qualityReady) return
     let cancelled = false
@@ -336,6 +401,10 @@ export function AquariumScene({
           if (cancelled) return
           setFollowingServiceId(event.followingServiceId)
           setZoomed(event.zoomed)
+          if (!event.zoomed) setActiveFocalArea('overview')
+          else if (event.reason === 'pan' || event.reason === 'zoom-in' || event.reason === 'zoom-out' || event.reason === 'follow') {
+            setActiveFocalArea(null)
+          }
           if (event.reason === 'reset') {
             setFocusedServiceId(undefined)
             setLiveActivity(undefined)
@@ -1017,14 +1086,52 @@ export function AquariumScene({
         </div>
       )}
       {status === 'ready' && <div className="aquarium-zoom-controls" role="group" aria-label="Camera zoom" inert={zenMode || undefined}>
-        <button className="scene-control icon-control" type="button" onClick={() => { const isZoomed = controller.current?.zoomIn(); if (isZoomed !== undefined) setZoomed(isZoomed) }} aria-label="Zoom in" title="Zoom in"><span aria-hidden="true">+</span></button>
+        <button className="scene-control icon-control" type="button" onClick={() => { setViewsOpen(false); setActiveFocalArea(null); const isZoomed = controller.current?.zoomIn(); if (isZoomed !== undefined) setZoomed(isZoomed) }} aria-label="Zoom in" title="Zoom in"><span aria-hidden="true">+</span></button>
         <button className="scene-control icon-control" type="button" onClick={() => {
+          setViewsOpen(false)
           const isZoomed = controller.current?.zoomOut()
           if (isZoomed !== undefined) {
             setZoomed(isZoomed)
+            setActiveFocalArea(isZoomed ? null : 'overview')
             if (!isZoomed) setFollowingServiceId(undefined)
           }
         }} aria-label="Zoom out" title="Zoom out"><span aria-hidden="true">−</span></button>
+        <div ref={viewsGroupRef} className="zoom-views-group">
+          <button
+            ref={viewsTriggerRef}
+            className={`scene-control zoom-views-control${activeFocalArea && activeFocalArea !== 'overview' ? ' is-active' : ''}`}
+            type="button"
+            aria-expanded={viewsOpen}
+            aria-controls="aquarium-views-panel"
+            onClick={() => setViewsOpen(open => !open)}
+            title="Jump to scenic aquarium viewpoints (1–4)"
+          >
+            <ViewfinderIcon />
+            <span>Views</span>
+          </button>
+          {viewsOpen && (
+            <div id="aquarium-views-panel" className="zoom-views-panel" role="group" aria-label="Scenic viewpoints">
+              {getFocalAreasForHabitat(effectiveHabitatPreset).map(area => {
+                const isSelected = activeFocalArea === area.id
+                return (
+                  <button
+                    key={area.id}
+                    type="button"
+                    className={`scene-control zoom-view-option${isSelected ? ' is-selected' : ''}`}
+                    aria-pressed={isSelected}
+                    onClick={() => selectFocalArea(area.id)}
+                  >
+                    <kbd className="zoom-view-key" aria-hidden="true">{area.shortcut}</kbd>
+                    <span className="zoom-view-copy">
+                      <strong>{area.label}</strong>
+                      <small>{area.subtitle}</small>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
         <button className="scene-control" type="button" onClick={resetPanoramaView} disabled={!zoomed && !focusedServiceId} aria-label="Reset view to full tank overview" title="Reset view (Esc)">Reset view</button>
       </div>}
       {status === 'failed' && <p className="aquarium-load-notice" role="status">Aquarium visuals unavailable. Your service links and Settings still work.</p>}
