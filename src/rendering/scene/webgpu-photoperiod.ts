@@ -163,20 +163,20 @@ export const WEBGPU_PHOTOPERIOD_PRESETS: Readonly<{
     fixtureFishCrown: [0.44, 0.56, 0.96],
     rearBottom: [0.003, 0.010, 0.052],
     rearMid: [0.004, 0.018, 0.092],
-    rearUpper: [0.006, 0.028, 0.155],
-    rearCrown: [0.010, 0.044, 0.220],
-    rearArch: [0.004, 0.016, 0.088],
-    rearEmissiveGain: 0.11,
-    hazeBottom: [0.0015, 0.006, 0.032],
-    hazeTop: [0.004, 0.016, 0.082],
-    shaftTintScale: [0.34, 0.26, 0.92],
-    ledTint: [0.14, 0.28, 1.38],
-    surfaceBaseTint: [0.001, 0.006, 0.036],
-    surfaceSkyTint: [0.016, 0.055, 0.26],
-    surfaceLampTint: [0.16, 0.34, 1.15],
-    causticShoulderTint: [0.16, 0.38, 1.22],
-    causticPeakTint: [0.28, 0.54, 1.42],
-    causticGainScale: 0.82,
+    rearUpper: [0.006, 0.032, 0.175],
+    rearCrown: [0.012, 0.056, 0.255],
+    rearArch: [0.004, 0.018, 0.096],
+    rearEmissiveGain: 0.12,
+    hazeBottom: [0.0015, 0.006, 0.034],
+    hazeTop: [0.005, 0.020, 0.096],
+    shaftTintScale: [0.38, 0.34, 1.05],
+    ledTint: [0.18, 0.36, 1.48],
+    surfaceBaseTint: [0.002, 0.010, 0.052],
+    surfaceSkyTint: [0.034, 0.125, 0.46],
+    surfaceLampTint: [0.36, 0.76, 1.78],
+    causticShoulderTint: [0.22, 0.56, 1.48],
+    causticPeakTint: [0.56, 0.96, 1.92],
+    causticGainScale: 0.85,
     rockBounceScale: [0.22, 0.34, 0.88],
     sandEdgeTint: [0.24, 0.34, 0.74],
     particleTint: [0.26, 0.44, 1.12],
@@ -386,6 +386,8 @@ export function createWebGPUPhotoperiodUniforms(
   const sandEdgeTint = vec3Uniform(init.sandEdgeTint)
   const particleTint = vec3Uniform(init.particleTint)
   const fluorescenceGain = uniform(init.fluorescenceGain)
+  // Live simulation clock (freezes cleanly on Pause / reduced motion) for nocturnal bioluminescence (AQ-235).
+  const bioluminescenceTime = uniform(0)
   // 0 = Reef Tank (exact origin/main optics), 1 = Rio Negro Blackwater CDOM optics (`AQ-211`).
   const blackwaterMix = uniform(0)
   // Packed passing-cloud band: x=cloudCenterX, y=cloudHalfWidth, z=spatialDepth, w=cloudCover
@@ -424,6 +426,7 @@ export function createWebGPUPhotoperiodUniforms(
     sandEdgeTint,
     particleTint,
     fluorescenceGain,
+    bioluminescenceTime,
     blackwaterMix,
     weatherCloud,
     apply(

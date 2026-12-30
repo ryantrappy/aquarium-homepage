@@ -211,6 +211,7 @@ export async function createReefWebGPU(
     render(scene: Scene, camera: PerspectiveCamera, seconds: number, shafts: boolean, measureTimings = false) {
       if (failed || disposed) return
       try {
+        photoperiod.bioluminescenceTime.value = Number.isFinite(seconds) ? seconds : 0
         lighting ??= createWebGPULighting(renderer, scene, camera, photoperiod)
         lighting.render(seconds, shafts, measureTimings)
       } catch (error) {
@@ -230,7 +231,10 @@ export async function createReefWebGPU(
       geometry.setIndex(plane.index)
       for (const [key, attr] of Object.entries(plane.attributes)) geometry.setAttribute(key, attr)
       geometry.setAttribute('center', centers)
-      const material = createWebGPUParticleMaterial(style, undefined, photoperiod.particleTint)
+      const material = createWebGPUParticleMaterial(style, undefined, photoperiod.particleTint, {
+        fluorescenceGain: photoperiod.fluorescenceGain,
+        timeNode: photoperiod.bioluminescenceTime,
+      })
       const mesh = new Mesh(geometry, material)
       mesh.frustumCulled = false
       mesh.onBeforeRender = () => {
