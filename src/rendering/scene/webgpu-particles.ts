@@ -27,6 +27,36 @@ import {
 export type WebGPUParticleKind = 'bubble' | 'mote'
 export type WebGPUPlumeParticleKind = 'plume-bubble' | 'plume-mote'
 
+export type WebGPUParticleNocturnalOptions = Readonly<{
+  fluorescenceGain?: Node<'float'>
+  timeNode?: Node<'float'>
+}>
+
+/**
+ * Pure TypeScript reference for nocturnal bioluminescent reef plankton pulse
+ * intensity in `[0, 1]` (AQ-235). Strictly `0` during Daylight (`fluorescenceGain <= 0`)
+ * and Rio Negro blackwater, and smoothly staggered per particle in Actinic Night.
+ */
+export function evaluateNocturnalBioluminescencePulse(
+  seedHash: number,
+  timeSeconds: number,
+  fluorescenceGain: number,
+): number {
+  if (!Number.isFinite(seedHash) || !Number.isFinite(timeSeconds) || !Number.isFinite(fluorescenceGain)) {
+    return 0
+  }
+  const h = Math.max(0, Math.min(1, seedHash))
+  const t = (Math.max(0, Math.min(1, fluorescenceGain)) - 0.18) / (1.0 - 0.18)
+  const clampedGate = Math.max(0, Math.min(1, t))
+  const bioGate = clampedGate * clampedGate * (3 - 2 * clampedGate)
+  if (bioGate <= 0) return 0
+  const freq = 0.45 + (1.15 - 0.45) * h
+  const phase = h * 25.1327
+  const wave = 0.5 + 0.5 * Math.sin(timeSeconds * freq + phase)
+  const pulse = wave * wave * wave
+  return (0.18 + 0.82 * pulse) * bioGate
+}
+
 /**
  * Classifies a Three.js `PointsMaterial` passed from `aquarium.ts` into
  * `'bubble'` vs `'mote'` without changing WebGL material setup or `aquarium.ts`.
@@ -84,10 +114,15 @@ export function createWebGPUParticleMaterial(
   style: PointsMaterial,
   kind: WebGPUParticleKind = detectWebGPUParticleKind(style),
   tintNode?: Node<'vec3'>,
+  nocturnal?: WebGPUParticleNocturnalOptions,
 ): PointsNodeMaterial {
   const center = attribute('center', 'vec3')
   const idx = float(instanceIndex)
   const seedHash = fract(sin(idx.mul(127.1).add(311.7)).mul(43758.5453))
+  const seedHashB = fract(sin(idx.mul(269.5).add(183.3)).mul(43758.5453))
+  const bioGate = nocturnal?.fluorescenceGain
+    ? smoothstep(0.18, 1.0, nocturnal.fluorescenceGain)
+    : undefined
 
   // Billboard local coordinates in [-1, 1]^2 (PlaneGeometry uv.y = 1 at top).
   const p = uv().mul(2.0).sub(1.0)
@@ -127,7 +162,10 @@ export function createWebGPUParticleMaterial(
       .add(vec3(0.64, 0.91, 1.0).mul(fresnel).mul(mix(0.62, 1.12, heightLight)))
       .add(vec3(1.18, 1.28, 1.35).mul(specTop).mul(poolBoost))
       .add(vec3(0.56, 0.88, 1.0).mul(specBot).mul(mix(0.55, 1.05, heightLight)))
-    const colorNode = tintNode ? rawColorNode.mul(tintNode) : rawColorNode
+    const tintedBubble = tintNode ? rawColorNode.mul(tintNode) : rawColorNode
+    const colorNode = bioGate
+      ? tintedBubble.add(vec3(0.38, 0.86, 1.48).mul(fresnel.add(specTop.mul(0.65))).mul(bioGate).mul(0.52))
+      : tintedBubble
 
     const opacityScale = evaluateBubbleOpacityScale(style.opacity)
     const opacityNode = opacityScale <= 0
@@ -152,19 +190,50 @@ export function createWebGPUParticleMaterial(
     })
   }
 
-  // Sunlit drifting marine-snow / plankton motes.
-  const scaleNode = mix(0.68, 1.52, seedHash)
+  // Sunlit drifting marine-snow / plankton motes, transitioning smoothly to
+  // nocturnal bioluminescent copepod/dinoflagellate micro-glints on Actinic Night (AQ-235).
+  const baseScaleNode = mix(0.68, 1.52, seedHash)
   const softDisc = exp(r2.negate().mul(3.8)).mul(smoothstep(1.0, 0.68, r))
   const beamLit = clamp(ledPool, 0.0, 1.0).mul(heightLight)
   const rawColorNode = mix(vec3(0.44, 0.66, 0.80), vec3(0.98, 0.96, 0.88), beamLit.mul(0.78))
-  const colorNode = tintNode ? rawColorNode.mul(tintNode) : rawColorNode
-  const opacityNode = float(style.opacity).mul(mix(0.65, 1.48, beamLit)).mul(softDisc)
+  const baseColorNode = tintNode ? rawColorNode.mul(tintNode) : rawColorNode
+  const baseOpacityNode = float(style.opacity).mul(mix(0.65, 1.48, beamLit)).mul(softDisc)
+
+  if (bioGate && nocturnal?.timeNode) {
+    const bioFreq = mix(0.45, 1.15, seedHash)
+    const bioPhase = seedHash.mul(25.1327).add(seedHashB.mul(6.2831))
+    const wave = sin(nocturnal.timeNode.mul(bioFreq).add(bioPhase)).mul(0.5).add(0.5)
+    const pulse = wave.mul(wave).mul(wave)
+    const bioStrength = float(0.18).add(pulse.mul(0.82)).mul(bioGate)
+    const bioHalo = exp(r2.negate().mul(2.4)).mul(smoothstep(1.0, 0.45, r))
+    const bioCore = exp(r2.negate().mul(9.5))
+    const bioHue = mix(vec3(0.32, 1.85, 2.55), vec3(0.68, 1.35, 2.85), seedHashB)
+    const bioColor = bioHue.mul(float(0.55).add(bioCore.mul(1.65)))
+    const scaleNode = baseScaleNode.mul(mix(1.0, 3.65, bioStrength))
+    const colorNode = mix(baseColorNode, bioColor, clamp(bioStrength.mul(1.35), 0.0, 1.0))
+    const opacityNode = clamp(
+      baseOpacityNode.add(bioStrength.mul(bioHalo.mul(0.76).add(bioCore.mul(0.55)))),
+      0.0,
+      0.98,
+    )
+    return new PointsNodeMaterial({
+      positionNode: center,
+      scaleNode,
+      colorNode,
+      opacityNode,
+      size: style.size,
+      transparent: true,
+      depthWrite: false,
+      alphaToCoverage: false,
+      alphaTest: 0.005,
+    })
+  }
 
   return new PointsNodeMaterial({
     positionNode: center,
-    scaleNode,
-    colorNode,
-    opacityNode,
+    scaleNode: baseScaleNode,
+    colorNode: baseColorNode,
+    opacityNode: baseOpacityNode,
     size: style.size,
     transparent: true,
     depthWrite: false,
