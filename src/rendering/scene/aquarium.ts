@@ -5369,13 +5369,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const item = fish.find(candidate => candidate.service.id === id)
       if (!service && !item) return undefined
       const speciesId = item?.presentationSpeciesId ?? item?.service.fishId ?? service!.fishId
-      const behaviorSpeciesId = item ? effectiveBehaviorSpeciesId(item) : speciesId
       const eaten = predation.isEaten(id)
       if (!item || eaten) {
         return {
           serviceId: id,
           speciesId,
-          activity: resolveFishBehaviorActivity({ speciesId: behaviorSpeciesId, behaviorState: 'idle' }),
+          activity: resolveFishBehaviorActivity({ speciesId, behaviorState: 'idle' }),
           behaviorState: 'idle',
           following: false,
           presentInTank: Boolean(item) && !eaten,
@@ -5386,11 +5385,12 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const behaviorState = gardenEelState
         ? ((gardenEelState.alarmSeconds > 0 || gardenEelState.emergence < 0.72) ? 'retreat' as const : 'forage' as const)
         : item.motion.behavior.state
+      const rnPosture = item.presentationSpeciesId ? rioNegroPostures.get(id) : undefined
       return {
         serviceId: id,
         speciesId,
         activity: resolveFishBehaviorActivity({
-          speciesId: behaviorSpeciesId,
+          speciesId,
           behaviorState,
           targetAnchor: item.motion.behavior.targetAnchor,
           navigationAnchor: item.motion.navigationAnchor,
@@ -5398,6 +5398,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           hunting: predation.isHunting(id),
           striking: predation.isPredatorStriking(id),
           startled: gardenEelState ? false : item.motion.startleSeconds > 0,
+          siftingSand: rnPosture?.phase === 'dip' || rnPosture?.phase === 'winnow',
         }),
         behaviorState,
         following: followingServiceId === id,

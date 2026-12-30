@@ -5,13 +5,15 @@ import {
   matchesServiceCategory,
   type ServiceConfig,
 } from '../lib/services'
-import { getFishById } from '../lib/fish'
+import { DEFAULT_HABITAT_PRESET, type HabitatPreset } from '../lib/habitat-preset'
+import { buildHabitatDisplaySpeciesMap, resolveHabitatUiCopy } from '../lib/habitat-species'
 import type { EatenServiceRecord } from '../lib/predation-settings'
 import { SearchIcon } from './Icons'
 
 type ServiceDockProps = {
   services: ServiceConfig[]
   eatenServices?: readonly EatenServiceRecord[]
+  habitatPreset?: HabitatPreset
   onRestockEatenFish?: () => void
   onFollowService?: (serviceId: string) => void
   onHighlightService?: (serviceId: string | undefined) => void
@@ -24,6 +26,7 @@ type ServiceDockProps = {
 export function ServiceDock({
   services,
   eatenServices = [],
+  habitatPreset = DEFAULT_HABITAT_PRESET,
   onRestockEatenFish,
   onFollowService,
   onHighlightService,
@@ -50,9 +53,15 @@ export function ServiceDock({
     [eatenServices],
   )
 
+  const displaySpeciesByServiceId = useMemo(
+    () => buildHabitatDisplaySpeciesMap(services, habitatPreset),
+    [habitatPreset, services],
+  )
+  const habitatCopy = resolveHabitatUiCopy(habitatPreset)
+
   const renderableServices = useMemo(
-    () => services.filter((service) => Boolean(getFishById(service.fishId))),
-    [services],
+    () => services.filter((service) => displaySpeciesByServiceId.has(service.id)),
+    [displaySpeciesByServiceId, services],
   )
 
   const categories = useMemo(
@@ -77,12 +86,12 @@ export function ServiceDock({
     return renderableServices.filter((service) => {
       if (!matchesServiceCategory(service, effectiveCategory)) return false
       if (!term) return true
-      const fish = getFishById(service.fishId)
+      const fish = displaySpeciesByServiceId.get(service.id)
       const eaten = eatenById.get(service.id)
       const linkText = eaten ? `eaten 410 ${eaten.domain}` : hasServiceUrl(service) ? service.url : 'no link display fish'
-      return `${service.name} ${service.category ?? ''} ${linkText} ${fish?.commonName ?? ''}`.toLocaleLowerCase().includes(term)
+      return `${service.name} ${service.category ?? ''} ${linkText} ${fish?.commonName ?? ''} ${fish?.scientificName ?? ''}`.toLocaleLowerCase().includes(term)
     })
-  }, [eatenById, effectiveCategory, query, renderableServices])
+  }, [displaySpeciesByServiceId, eatenById, effectiveCategory, query, renderableServices])
 
   const resolvedActiveIndex = matches.length === 0 || activeIndex < 0
     ? -1
@@ -284,7 +293,7 @@ export function ServiceDock({
           }}
         >
           {matches.map((service, index) => {
-            const fish = getFishById(service.fishId)
+            const fish = displaySpeciesByServiceId.get(service.id)
             if (!fish) return null
             const isActive = index === resolvedActiveIndex
             const optionId = optionIdFor(service.id)
@@ -427,7 +436,7 @@ export function ServiceDock({
                 ? `No services match “${trimmedQuery}”. Try another name.`
                 : effectiveCategory
                   ? `No services in ${effectiveCategory}.`
-                  : 'No services on the reef yet.'}
+                  : habitatCopy.emptyServicesMessage}
           </p>
           {isFiltered && (
             <button

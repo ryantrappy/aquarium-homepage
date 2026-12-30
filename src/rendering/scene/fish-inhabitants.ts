@@ -1,8 +1,10 @@
 import { hasServiceUrl, type ServiceConfig } from '../../lib/services'
 import { getFishById } from '../../lib/fish'
+import { getRioNegroSpeciesById } from '../../lib/rio-negro-species'
 
 export type FishLinkInhabitant = {
   service: ServiceConfig
+  presentationSpeciesId?: string
   anchor?: HTMLAnchorElement
   fallback: boolean
   artworkUnavailable?: boolean
@@ -13,7 +15,8 @@ export type FishLinkInhabitant = {
 export function refreshFishLink(item: FishLinkInhabitant, service: ServiceConfig, anchor?: HTMLAnchorElement): void {
   item.service = service; item.anchor = anchor
   if (!anchor) return
-  const species = getFishById(service.fishId)
+  const species = (item.presentationSpeciesId ? getRioNegroSpeciesById(item.presentationSpeciesId) : undefined)
+    ?? getFishById(service.fishId)
   const linked = hasServiceUrl(service)
   const suffix = item.artworkUnavailable ? ' · thumbnail unavailable' : item.fallback ? ' · artwork preview' : ''
   if (linked) anchor.href = service.url

@@ -243,4 +243,41 @@ describe('ServiceDock quick-launcher navigation, spotlight, and categories (AQ-1
     expect(view.querySelectorAll('[role="option"]')).toHaveLength(4)
     expect(pills[0].getAttribute('aria-pressed')).toBe('true')
   })
+
+  it('displays native Rio Negro species names, thumbnails, search matches, and Follow labels when habitatPreset is rio-negro (AQ-226)', () => {
+    const onFollowService = vi.fn()
+    const view = renderDock({
+      services: uncategorizedServices,
+      habitatPreset: 'rio-negro',
+      onFollowService,
+    })
+
+    const speciesLabels = Array.from(view.querySelectorAll('.service-species')).map((el) => el.textContent)
+    expect(speciesLabels).toEqual([
+      'Heckel discus',
+      'Rio Negro wild angelfish',
+      'Flag cichlid · Display only',
+    ])
+
+    const thumbSrcs = Array.from(view.querySelectorAll<HTMLImageElement>('.dock-fish img')).map((el) => el.getAttribute('src'))
+    expect(thumbSrcs).toEqual([
+      '/fish-freshwater/heckel-discus.webp',
+      '/fish-freshwater/rio-negro-angelfish.webp',
+      '/fish-freshwater/flag-cichlid.webp',
+    ])
+
+    const followLabels = Array.from(view.querySelectorAll<HTMLButtonElement>('.service-follow-button'))
+      .map((btn) => btn.getAttribute('aria-label'))
+    expect(followLabels).toEqual([
+      'Follow Dashboard (Heckel discus)',
+      'Follow Plex (Rio Negro wild angelfish)',
+      'Follow Reef Mascot (Flag cichlid)',
+    ])
+
+    // Searching by Rio Negro species name ("discus") filters cleanly
+    const input = view.querySelector<HTMLInputElement>('input[type="search"]')!
+    act(() => { changeSearchInput(input, 'discus') })
+    expect(view.querySelectorAll('[role="option"]')).toHaveLength(1)
+    expect(view.querySelector('.service-name')?.textContent).toContain('Dashboard')
+  })
 })

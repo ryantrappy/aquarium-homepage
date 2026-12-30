@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react'
+import { DEFAULT_HABITAT_PRESET, type HabitatPreset } from '../lib/habitat-preset'
+import { resolveHabitatUiCopy } from '../lib/habitat-species'
 import type { ServiceConfig } from '../lib/services'
 import type { EatenServiceRecord } from '../lib/predation-settings'
 import { ServiceDock } from './ServiceDock'
@@ -7,6 +9,7 @@ import { CloseIcon } from './Icons'
 type ServicesDialogProps = {
   services: ServiceConfig[]
   eatenServices?: readonly EatenServiceRecord[]
+  habitatPreset?: HabitatPreset
   onRestockEatenFish?: () => void
   onFollowService?: (serviceId: string) => void
   onHighlightService?: (serviceId: string | undefined) => void
@@ -19,6 +22,7 @@ type ServicesDialogProps = {
 export function ServicesDialog({
   services,
   eatenServices = [],
+  habitatPreset = DEFAULT_HABITAT_PRESET,
   onRestockEatenFish,
   onFollowService,
   onHighlightService,
@@ -29,6 +33,7 @@ export function ServicesDialog({
 }: ServicesDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const habitatCopy = resolveHabitatUiCopy(habitatPreset)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -48,7 +53,7 @@ export function ServicesDialog({
       <header className="services-dialog-header">
         <div>
           <p>{demoMode ? 'Demo shortcuts' : 'Find a shortcut'}</p>
-          <h2 id="services-title">On the reef</h2>
+          <h2 id="services-title">{habitatCopy.servicesHeading}</h2>
           <span>{services.length} {services.length === 1 ? (demoMode ? 'demo link' : 'service') : (demoMode ? 'demo links' : 'services')}</span>
         </div>
         <div className="services-dialog-actions">
@@ -59,6 +64,7 @@ export function ServicesDialog({
       <ServiceDock
         services={services}
         eatenServices={eatenServices}
+        habitatPreset={habitatPreset}
         onRestockEatenFish={onRestockEatenFish}
         onFollowService={onFollowService}
         onHighlightService={onHighlightService}
