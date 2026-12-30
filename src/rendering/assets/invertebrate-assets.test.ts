@@ -16,6 +16,8 @@ const INVERTEBRATES_DIR = path.join(REPO_ROOT, 'src/rendering/assets/invertebrat
 
 const EXPECTED_IDS = [
   'invertebrate-banded-trochus-snail',
+  'invertebrate-blood-red-fire-shrimp',
+  'invertebrate-blue-tuxedo-urchin',
   'invertebrate-candy-stripe-pistol-shrimp',
   'invertebrate-emerald-mithrax-crab',
   'invertebrate-scarlet-reef-hermit-crab',

@@ -192,6 +192,20 @@ export const DEMO_INVERT_SERVICES: readonly ServiceConfig[] = [
     fishId: 'candy-stripe-pistol-shrimp',
     isExample: true,
   },
+  {
+    id: 'demo-blood-red-fire-shrimp',
+    name: 'Smithsonian Ocean',
+    url: 'https://ocean.si.edu',
+    fishId: 'blood-red-fire-shrimp',
+    isExample: true,
+  },
+  {
+    id: 'demo-blue-tuxedo-urchin',
+    name: 'Woods Hole',
+    url: 'https://www.whoi.edu',
+    fishId: 'blue-tuxedo-urchin',
+    isExample: true,
+  },
 ]
 
 export const DEMO_MAX_SERVICES: readonly ServiceConfig[] = [

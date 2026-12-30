@@ -198,6 +198,8 @@ describe('ServiceManager fish picker', () => {
       ['scarlet-reef-hermit-crab', 'Scarlet reef hermit crab'],
       ['emerald-mithrax-crab', 'Emerald mithrax crab'],
       ['scarlet-skunk-cleaner-shrimp', 'Scarlet skunk cleaner shrimp'],
+      ['blood-red-fire-shrimp', 'Blood red fire shrimp'],
+      ['blue-tuxedo-urchin', 'Blue tuxedo sea urchin'],
     ] as const) {
       const radio = view.querySelector<HTMLInputElement>(`input[type="radio"][value="${id}"]`)
       expect(radio, id).toBeTruthy()

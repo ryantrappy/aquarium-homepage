@@ -59,6 +59,8 @@ Per-file hashes and provenance status are recorded in [`fish-art-provenance.json
 | `scarlet-skunk-cleaner-shrimp` | Scarlet skunk cleaner shrimp: white dorsal skunk stripe on crimson saddle, white antennae ($0 original Blender studio render) | `public/fish/scarlet-skunk-cleaner-shrimp.webp` | [SeaLifeBase](https://www.sealifebase.se/summary/Lysmata-amboinensis) |
 | `candy-stripe-pistol-shrimp` | Candy-stripe pistol shrimp: crimson-and-white banded carapace, oversized snapping claw, ringed antennae ($0 original Blender studio render) | `public/fish/candy-stripe-pistol-shrimp.webp` | [SeaLifeBase](https://www.sealifebase.se/summary/Alpheus-randalli) |
 | `longnose-hawkfish` | Longnose hawkfish: needle snout, scarlet-and-pearl plaid crosshatch, tufted dorsal spines, broad perching pectorals ($0 original Blender studio profile) | `public/fish/longnose-hawkfish.webp` | [FishBase](https://www.fishbase.se/summary/Oxycirrhites-typus) |
+| `blood-red-fire-shrimp` | Blood red fire shrimp: velvety crimson carapace with white polka dots, crimson-to-white leg socks, long snow-white antennae ($0 original Blender studio render) | `public/fish/blood-red-fire-shrimp.webp` | [SeaLifeBase](https://www.sealifebase.se/summary/Lysmata-debelius) |
+| `blue-tuxedo-urchin` | Blue tuxedo sea urchin: five vivid royal-blue ambulacral bands alternating with dense short burgundy spines and shell camouflage ($0 original Blender studio render) | `public/fish/blue-tuxedo-urchin.webp` | [SeaLifeBase](https://www.sealifebase.se/summary/Mespilia-globulus) |
 
 ## 3D Fish Material & Part Contract (`AQ-70.8` / `AQ-72`)
 

@@ -139,6 +139,8 @@ describe('Lighthill travelling-wave body flex (AQ-12 / AQ-49)', () => {
       'scarlet-reef-hermit-crab',
       'emerald-mithrax-crab',
       'scarlet-skunk-cleaner-shrimp',
+      'blood-red-fire-shrimp',
+      'blue-tuxedo-urchin',
     ] as const) {
       expect(SPECIES_LOCOMOTION_SIGNATURES[id].gait.tailAmplitudeCruiseBL, id).toBe(0)
       expect(SPECIES_LOCOMOTION_SIGNATURES[id].gait.tailAmplitudeMaxBL, id).toBe(0)

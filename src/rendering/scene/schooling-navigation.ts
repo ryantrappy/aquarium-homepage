@@ -96,6 +96,8 @@ export const SPECIES_SOCIAL_GROUPING_MODE: Readonly<
   'emerald-mithrax-crab': 'pair-or-solitary',
   'scarlet-skunk-cleaner-shrimp': 'pair-or-solitary',
   'candy-stripe-pistol-shrimp': 'pair-or-solitary',
+  'blood-red-fire-shrimp': 'pair-or-solitary',
+  'blue-tuxedo-urchin': 'pair-or-solitary',
 })
 
 const MAX_STEERING_OFFSET_PER_SEC = 0.45

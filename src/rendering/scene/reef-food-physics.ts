@@ -49,15 +49,15 @@ export function selectedFoodVelocity(
 }
 
 const waferGrazers = new Set([
-  'yellow-tang', 'blue-tang', 'desjardins-sailfin-tang', 'tailspot-blenny', 'scarlet-reef-hermit-crab', 'banded-trochus-snail',
+  'yellow-tang', 'blue-tang', 'desjardins-sailfin-tang', 'tailspot-blenny', 'scarlet-reef-hermit-crab', 'banded-trochus-snail', 'blue-tuxedo-urchin',
 ])
 const planktivores = new Set(['blue-green-chromis', 'lyretail-anthias', 'banggai-cardinalfish', 'firefish', 'mccoskers-flasher-wrasse', 'spotted-garden-eel'])
 
 export function reefFoodPreference(speciesId: string, kind: SelectedFoodKind): number {
   if (speciesId === 'snowflake-moray-eel') return 0
   if (speciesId === 'spotted-garden-eel') return kind === 'plankton' ? 1 : 0
-  if (kind === 'wafer') return waferGrazers.has(speciesId) ? 1 : (speciesId === 'scarlet-skunk-cleaner-shrimp' || speciesId === 'candy-stripe-pistol-shrimp') ? 0.5 : 0
+  if (kind === 'wafer') return waferGrazers.has(speciesId) ? 1 : (speciesId === 'scarlet-skunk-cleaner-shrimp' || speciesId === 'candy-stripe-pistol-shrimp' || speciesId === 'blood-red-fire-shrimp') ? 0.5 : 0
   if (kind === 'plankton') return planktivores.has(speciesId) ? 1 : speciesId === 'mandarin-dragonet' ? 0.55 : 0
-  if (speciesId === 'banded-trochus-snail' || speciesId === 'scarlet-reef-hermit-crab') return 0.45
+  if (speciesId === 'banded-trochus-snail' || speciesId === 'scarlet-reef-hermit-crab' || speciesId === 'blue-tuxedo-urchin') return 0.45
   return planktivores.has(speciesId) ? 0.52 : 0.86
 }

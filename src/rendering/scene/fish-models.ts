@@ -28,6 +28,8 @@ export const modelUrls: Readonly<Record<string, string>> = {
   'emerald-mithrax-crab': new URL('../assets/invertebrates/invertebrate-emerald-mithrax-crab.glb', import.meta.url).href,
   'scarlet-skunk-cleaner-shrimp': new URL('../assets/invertebrates/invertebrate-scarlet-skunk-cleaner-shrimp.glb', import.meta.url).href,
   'candy-stripe-pistol-shrimp': new URL('../assets/invertebrates/invertebrate-candy-stripe-pistol-shrimp.glb', import.meta.url).href,
+  'blood-red-fire-shrimp': new URL('../assets/invertebrates/invertebrate-blood-red-fire-shrimp.glb', import.meta.url).href,
+  'blue-tuxedo-urchin': new URL('../assets/invertebrates/invertebrate-blue-tuxedo-urchin.glb', import.meta.url).href,
 }
 
 // Preserve legacy WebGL fallback meshes and measured swim axes unchanged when WebGPU is unavailable.

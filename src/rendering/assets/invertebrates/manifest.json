@@ -50,6 +50,102 @@
       ]
     },
     {
+      "id": "invertebrate-blood-red-fire-shrimp",
+      "speciesId": "blood-red-fire-shrimp",
+      "kind": "invertebrate",
+      "path": "src/rendering/assets/invertebrates/invertebrate-blood-red-fire-shrimp.glb",
+      "inspection": "src/rendering/assets/invertebrates/invertebrate-blood-red-fire-shrimp-inspection.json",
+      "nativePath": "src/rendering/assets/splat-fish/blend/invertebrate-blood-red-fire-shrimp.blend",
+      "nativeSha256": "e500008f23e10cd6f91001c6c91da2cbb2dc4d08e93eab1b4b60db9309026052",
+      "overridePath": "src/rendering/assets/splat-fish/overrides/invertebrate-blood-red-fire-shrimp.glb",
+      "overrideSha256": "e3ad54fe27ed73782d64279f1123b358f901eef5e1e38675b3a7c6905cc23da5",
+      "generatorPath": "src/rendering/modeling/build_invertebrate_blood_red_fire_shrimp.py",
+      "generatorSha256": "7ea2d476052c580f0ff1846f6aae1ad403759cc5bb97b06f2049d00f9612ad67",
+      "sha256": "a32f1d1aeb3b3fc9f5efc226190d8d88711018e04d97c887e3e3f3a14953bfa5",
+      "bytes": 506056,
+      "triangles": 3904,
+      "dimensionsM": [
+        0.0616329163312912,
+        0.03727245703339577,
+        0.088902048766613
+      ],
+      "jointCount": 13,
+      "animationClips": [
+        "fire_shrimp_rock"
+      ],
+      "textures": [
+        {
+          "name": "invertebrate-blood-red-fire-shrimp-normal",
+          "mimeType": "image/png",
+          "widthPx": 512,
+          "heightPx": 512,
+          "bytes": 155506
+        },
+        {
+          "name": "invertebrate-blood-red-fire-shrimp-orm",
+          "mimeType": "image/png",
+          "widthPx": 512,
+          "heightPx": 512,
+          "bytes": 69434
+        },
+        {
+          "name": "invertebrate-blood-red-fire-shrimp-albedo",
+          "mimeType": "image/png",
+          "widthPx": 512,
+          "heightPx": 512,
+          "bytes": 112736
+        }
+      ]
+    },
+    {
+      "id": "invertebrate-blue-tuxedo-urchin",
+      "speciesId": "blue-tuxedo-urchin",
+      "kind": "invertebrate",
+      "path": "src/rendering/assets/invertebrates/invertebrate-blue-tuxedo-urchin.glb",
+      "inspection": "src/rendering/assets/invertebrates/invertebrate-blue-tuxedo-urchin-inspection.json",
+      "nativePath": "src/rendering/assets/splat-fish/blend/invertebrate-blue-tuxedo-urchin.blend",
+      "nativeSha256": "8ec4948a3c2b536e2114b8b3bbc31279433b393e60dc25df9c2e4cdb934a8e66",
+      "overridePath": "src/rendering/assets/splat-fish/overrides/invertebrate-blue-tuxedo-urchin.glb",
+      "overrideSha256": "4924225dd3987462aa27befba45bbb62bce1b4626cbc1fac60029a961419eaef",
+      "generatorPath": "src/rendering/modeling/build_invertebrate_blue_tuxedo_urchin.py",
+      "generatorSha256": "e4fae6fc0a77325487284abbce9ceb7f2ad63976408627d67abcc4f3da1ec381",
+      "sha256": "c2eae21343ca63cec3fc31ad01911573255d1915f02600d23419274c9d04ed5d",
+      "bytes": 1200720,
+      "triangles": 13510,
+      "dimensionsM": [
+        0.05875278078019619,
+        0.0411447212100029,
+        0.060135168954730034
+      ],
+      "jointCount": 7,
+      "animationClips": [
+        "tuxedo_urchin_graze"
+      ],
+      "textures": [
+        {
+          "name": "invertebrate-blue-tuxedo-urchin-normal",
+          "mimeType": "image/png",
+          "widthPx": 512,
+          "heightPx": 512,
+          "bytes": 336459
+        },
+        {
+          "name": "invertebrate-blue-tuxedo-urchin-orm",
+          "mimeType": "image/png",
+          "widthPx": 512,
+          "heightPx": 512,
+          "bytes": 152025
+        },
+        {
+          "name": "invertebrate-blue-tuxedo-urchin-albedo",
+          "mimeType": "image/png",
+          "widthPx": 512,
+          "heightPx": 512,
+          "bytes": 151621
+        }
+      ]
+    },
+    {
       "id": "invertebrate-candy-stripe-pistol-shrimp",
       "speciesId": "candy-stripe-pistol-shrimp",
       "kind": "invertebrate",

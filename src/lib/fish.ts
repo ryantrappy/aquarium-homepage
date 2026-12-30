@@ -18,6 +18,8 @@ export const INVERTEBRATE_SPECIES_IDS = [
   'emerald-mithrax-crab',
   'scarlet-skunk-cleaner-shrimp',
   'candy-stripe-pistol-shrimp',
+  'blood-red-fire-shrimp',
+  'blue-tuxedo-urchin',
 ] as const
 
 export type InvertebrateSpeciesId = typeof INVERTEBRATE_SPECIES_IDS[number]
@@ -205,6 +207,20 @@ export const REEF_FISH: ReefFish[] = [
     scientificName: 'Alpheus randalli',
     habitat: 'Rock-edge aragonite sand burrows, bulldozing sand alongside a sentinel watchman goby.',
     thumbnail: '/fish/candy-stripe-pistol-shrimp.webp',
+  },
+  {
+    id: 'blood-red-fire-shrimp',
+    commonName: 'Blood red fire shrimp',
+    scientificName: 'Lysmata debelius',
+    habitat: 'Shaded live-rock arches and cave overhangs, swaying snow-white antennae from a cleaner perch.',
+    thumbnail: '/fish/blood-red-fire-shrimp.webp',
+  },
+  {
+    id: 'blue-tuxedo-urchin',
+    commonName: 'Blue tuxedo sea urchin',
+    scientificName: 'Mespilia globulus',
+    habitat: 'Coralline live-rock slopes and reef rubble, grazing film algae while carrying shell camouflage.',
+    thumbnail: '/fish/blue-tuxedo-urchin.webp',
   },
 ]
 
