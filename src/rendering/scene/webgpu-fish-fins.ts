@@ -12,6 +12,7 @@ import {
   float, mix, positionGeometry, smoothstep, vec3, vec4, wgslFn,
 } from 'three/tsl'
 import type { FishFlexUniforms } from './fish-flex-material'
+import { RIO_NEGRO_FISH_FIN_PROFILES } from './rio-negro-species-polish'
 
 /**
  * Biologically tailored WebGPU fin translucency, radial fin-ray structure,
@@ -71,8 +72,10 @@ export type WebGPUFishFinProfile = Readonly<{
   caudalBacklight: number
   /** Subtle albedo light/dark contrast between bony rays and inter-ray web. */
   rayContrast: number
-  /** Delicate underwater aqua transmittance blend at the outer web of glassy tails (0 = opaque pigment). */
+  /** Delicate underwater transmittance blend at the outer web of glassy tails (0 = opaque pigment). */
   caudalHyalineClear: number
+  /** Optional habitat-calibrated water tint filtering through hyaline tails (defaults to marine aqua). */
+  hyalineWaterTint?: readonly [number, number, number]
   /** Species-authentic backlit edge/margin glow tint. */
   finMarginTint: readonly [number, number, number]
 
@@ -643,9 +646,13 @@ export function preparePectoralSweep(speciesId: string, model: Object3D, clip?: 
 
 const finSpeciesByMaterial = new WeakMap<Material, string>()
 
+function hasWebGPUFishFinProfile(speciesId: string): boolean {
+  return speciesId in WEBGPU_FISH_FIN_PROFILES || speciesId in RIO_NEGRO_FISH_FIN_PROFILES
+}
+
 /** Tags template fish meshes during `gpu.prepareFish(id, model.scene)` so cloned instances carry their species ID. */
 export function tagWebGPUFishFins(speciesId: string, root: Object3D): void {
-  if (!(speciesId in WEBGPU_FISH_FIN_PROFILES)) return
+  if (!hasWebGPUFishFinProfile(speciesId)) return
   root.traverse(object => {
     if (object instanceof Mesh) {
       object.userData.webgpuFishFinSpecies = speciesId
@@ -657,7 +664,7 @@ export function tagWebGPUFishFins(speciesId: string, root: Object3D): void {
 export function registerWebGPUFishFins(object: Object3D): void {
   if (!(object instanceof Mesh)) return
   const id = object.userData.webgpuFishFinSpecies
-  if (typeof id !== 'string' || !(id in WEBGPU_FISH_FIN_PROFILES)) return
+  if (typeof id !== 'string' || !hasWebGPUFishFinProfile(id)) return
   const mats = Array.isArray(object.material) ? object.material : [object.material]
   for (const mat of mats) {
     finSpeciesByMaterial.set(mat, id)
@@ -671,6 +678,9 @@ export function getWebGPUFishFinSpecies(material?: Material): string | undefined
 export function getWebGPUFishFinProfile(speciesId?: string): WebGPUFishFinProfile {
   if (speciesId && speciesId in WEBGPU_FISH_FIN_PROFILES) {
     return WEBGPU_FISH_FIN_PROFILES[speciesId]!
+  }
+  if (speciesId && speciesId in RIO_NEGRO_FISH_FIN_PROFILES) {
+    return RIO_NEGRO_FISH_FIN_PROFILES[speciesId as keyof typeof RIO_NEGRO_FISH_FIN_PROFILES]!
   }
   return DEFAULT_WEBGPU_FISH_FIN_PROFILE
 }
@@ -885,12 +895,13 @@ export function applyWebGPUFishFinOptics(
   )
   let nextColor = mix(color, color.mul(rayShade), medianMask.mul(pigmentGate))
 
-  // For genuinely glassy-tailed species (e.g. Copperband, Chromis, Banggai, Goby, Blenny),
-  // subtly let cool sapphire-aqua tank water transmit through the outermost inter-ray membrane
+  // For genuinely glassy-tailed species (e.g. Copperband, Chromis, Banggai, Cardinal tetra, Wild angelfish),
+  // subtly let habitat water (marine aqua or warm Rio Negro tea) transmit through the outermost inter-ray membrane
   // while preserving crisp solid fin rays.
   if (profile.caudalHyalineClear > 0) {
     const hyalineWeb = rayRidge.oneMinus().mul(outerMargin).mul(pigmentGate).mul(profile.caudalHyalineClear)
-    nextColor = mix(nextColor, vec3(0.24, 0.52, 0.68), hyalineWeb)
+    const waterTint = profile.hyalineWaterTint ?? [0.24, 0.52, 0.68]
+    nextColor = mix(nextColor, vec3(waterTint[0], waterTint[1], waterTint[2]), hyalineWeb)
   }
 
   // Backlit subsurface light filtering through the thin median fin web + species edge tint.
