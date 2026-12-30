@@ -56,21 +56,24 @@ describe('rio-negro-habitat', () => {
       expect(rioNegroFishRenderLength(sp.id)).toBeGreaterThan(0.2)
       expect(rioNegroFishModelScale(sp.id)).toBeGreaterThan(0.1)
     }
-    expect(Object.keys(RIO_NEGRO_HARDSCAPE_URLS).length).toBeGreaterThanOrEqual(4)
+    expect(Object.keys(RIO_NEGRO_HARDSCAPE_URLS).length).toBeGreaterThanOrEqual(5)
+    expect(manifestIds.has('rn-background-forest')).toBe(true)
   })
 
-  it('assembles roots, galhada, curtain, and instanced leaf litter with vertexColors disabled and clean disposal', () => {
+  it('assembles roots, galhada, curtain, distant forest silhouettes, and instanced leaf litter with matte bark and clean disposal', () => {
     const templates: RioNegroHardscapeTemplates = {
       buttressLeft: mockTemplate(1),
       galhadaRight: mockTemplate(1),
       surfaceCurtain: mockTemplate(1),
       leafLitterKit: mockTemplate(5),
+      backgroundForest: mockTemplate(1),
     }
 
     const desktop = assembleRioNegroHabitat(templates, false)
     expect(desktop.leafInstanceCount).toBeGreaterThan(100)
     expect(desktop.obstacles).toEqual(createRioNegroCollisionObstacles(false))
     expect(desktop.footprints).toEqual(rioNegroContactFootprints(false))
+    expect(desktop.backgroundForest).not.toBeNull()
 
     desktop.group.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return
@@ -78,9 +81,25 @@ describe('rio-negro-habitat', () => {
       for (const mat of mats) {
         if (mat instanceof THREE.MeshStandardMaterial) {
           expect(mat.vertexColors).toBe(false)
+          expect(mat.envMapIntensity).toBeLessThanOrEqual(0.25)
         }
       }
     })
+
+    // Background flooded-forest trunks and surface hanging roots must not block fish picking
+    const raycaster = new THREE.Raycaster()
+    const hits: THREE.Intersection[] = []
+    desktop.backgroundForest?.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return
+      expect(node.castShadow).toBe(false)
+      expect(node.receiveShadow).toBe(false)
+      node.raycast(raycaster, hits)
+    })
+    desktop.surfaceCurtain.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return
+      node.raycast(raycaster, hits)
+    })
+    expect(hits).toHaveLength(0)
 
     // Subtle riverine drift sway freezes cleanly when paused or reduced-motion
     desktop.update(2.5, true, false)
@@ -97,6 +116,7 @@ describe('rio-negro-habitat', () => {
     const mobile = assembleRioNegroHabitat(templates, true)
     expect(mobile.leafInstanceCount).toBeGreaterThan(50)
     expect(mobile.leafInstanceCount).toBeLessThan(desktop.leafInstanceCount)
+    expect(mobile.backgroundForest).not.toBeNull()
     mobile.dispose()
   })
 })

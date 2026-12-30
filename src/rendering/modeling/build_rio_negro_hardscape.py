@@ -1,16 +1,17 @@
-"""Original $0 Blender 5.2.3 LTS Procedural Builder: Rio Negro Igapo Hardscape & Botanicals (`AQ-211`).
+"""Original $0 Blender 5.2.3 LTS Procedural Builder: Rio Negro Igapo Hardscape & Botanicals (`AQ-211` / `AQ-228`).
 
-Generates 4 modular, 100% original $0 flooded-forest Rio Negro GLBs (canonical +Y-up meters,
+Generates 5 modular, 100% original $0 flooded-forest Rio Negro GLBs (canonical +Y-up meters,
 zero COLOR_0 darkening traps, packed 1024x1024 PBR maps):
-  1. `rn-buttress-root-left.glb`   — Gnarled igapo tree buttress & navigable 3D root arch on left
-  2. `rn-galhada-branch-right.glb` — Fallen canopy hardwood branch crown (galhada) on right
-  3. `rn-surface-root-curtain.glb` — Slender hanging aerial/surface rootlets descending from waterline
-  4. `rn-leaf-litter-kit.glb`      — 5 curled multi-stage botanical broadleaf variants + twigs/pods
+  1. `rn-buttress-root-left.glb`   — Deeply fluted, gnarled igapo tree buttress & navigable 3D root arch on left
+  2. `rn-galhada-branch-right.glb` — Crooked fallen canopy hardwood crown (galhada) with multi-tier twigs on right
+  3. `rn-surface-root-curtain.glb` — Clustered multi-depth overhanging bank roots & delicate fibrous rootlets
+  4. `rn-background-forest.glb`    — Distant submerged flooded-forest trunk silhouettes receding into rear mist (`AQ-228`)
+  5. `rn-leaf-litter-kit.glb`      — Curled multi-stage botanical broadleaf litter + twigs/pods
 
 Saves packed uncompressed `.blend` (`src/rendering/assets/splat-fish/blend/rio-negro-hardscape-kit.blend`),
 copies GLBs to `src/rendering/assets/freshwater/` & `src/rendering/assets/splat-fish/overrides/`,
-writes `src/rendering/assets/freshwater/manifest.json` (SHA-256 lineage), and renders a Cycles QA shot
-to `docs/asset-evidence/aq211/cycles-rio-negro-hardscape.jpg`.
+updates `src/rendering/assets/freshwater/manifest.json` (accurate `assetCount` & SHA-256), and renders
+a Cycles QA shot to `docs/asset-evidence/aq228/cycles-rio-negro-hardscape.jpg`.
 """
 from __future__ import annotations
 
@@ -18,7 +19,6 @@ import hashlib
 import json
 import math
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -34,8 +34,7 @@ if MODELING_DIR not in sys.path:
 from fish_studio_profile_common import BLEND_DIR, OVERRIDES_DIR, REPO_ROOT, clear_scene, write_png
 
 FRESHWATER_DIR = REPO_ROOT / "src/rendering/assets/freshwater"
-EVIDENCE_DIR = REPO_ROOT / "docs/asset-evidence/aq211"
-SCRATCH_DIR = Path("/Users/ryantrapp/.gemini/antigravity/brain/79583674-1c7c-4745-bb40-da246c49696a/scratch/aq211-debug")
+EVIDENCE_DIR = REPO_ROOT / "docs/asset-evidence/aq228"
 TEX_DIR = BLEND_DIR / "rio-negro-hardscape-textures"
 
 
@@ -61,39 +60,55 @@ def fbm_2d(u: np.ndarray, v: np.ndarray, seed: int = 11, octaves: int = 4) -> np
 
 
 def generate_wood_textures(dim: int = 1024) -> tuple[Path, Path, Path]:
-    """Generate wet submerged igapo hardwood bark/driftwood PBR maps (albedo, normal, roughness)."""
+    """Generate weathered waterlogged igapo hardwood bark/driftwood PBR maps (albedo, normal, matte ORM)."""
     TEX_DIR.mkdir(parents=True, exist_ok=True)
     v, u = np.mgrid[:dim, :dim].astype(np.float32) / float(dim)
 
-    # Fine longitudinal submerged hardwood bark fibers & subtle weathered fissures (no zebra stripes)
-    warp = 0.009 * np.sin(v * 12.56 + 1.4 * np.cos(u * 12.56)) + 0.005 * np.cos(v * 25.13 - u * 6.28)
+    # Organic meandering domain warp so bark fissures split & reunite naturally (zero straight pinstripes)
+    macro_warp = fbm_2d(u * 1.5, v * 0.7, 13, 4)
+    warp = (
+        0.022 * (macro_warp - 0.5)
+        + 0.011 * np.sin(v * 12.566 + 2.1 * np.cos(u * 6.283))
+        + 0.005 * np.cos(v * 25.132 - u * 12.566)
+    )
     ug = u + warp
-    grain_fine = 0.5 + 0.5 * np.sin(ug * 220.0 + 1.8 * fbm_2d(ug * 3.0, v * 0.8, 19, 3))
-    furrow = 0.5 + 0.5 * np.sin(ug * 68.0 + 2.2 * fbm_2d(ug * 1.4, v * 0.4, 31, 4))
-    furrow_sharp = np.power(furrow, 1.55)
-    knot_noise = fbm_2d(ug * 2.2, v * 0.9, 47, 4)
 
-    height = 0.42 * furrow_sharp + 0.36 * grain_fine + 0.22 * knot_noise
+    # Deep cracked bark furrows (sharp dark fissures separating broad irregular fibrous ridges)
+    primary_crack = np.abs(np.sin(ug * 44.0 + 2.8 * fbm_2d(ug * 1.3, v * 0.45, 31, 4)))
+    bark_plates = np.power(np.clip(primary_crack, 0.0, 1.0), 0.42)
+    secondary_grain = 0.5 + 0.5 * np.sin(ug * 165.0 + 2.2 * fbm_2d(ug * 2.4, v * 0.9, 19, 3))
+    fine_fiber = fbm_2d(ug * 6.0, v * 2.0, 53, 4)
+    knot_mottle = fbm_2d(ug * 1.8, v * 1.1, 47, 4)
+    cross_check = np.clip(np.abs(np.sin(v * 52.0 + 3.0 * knot_mottle)), 0.0, 1.0)
+    cross_crack = np.power(cross_check, 0.16)
 
-    # Authentic waterlogged Rio Negro igapo hardwood: deep espresso bark + warm mahogany-walnut weathered fiber
-    deep_bark = np.array([0.070, 0.042, 0.022], dtype=np.float32)
-    mid_wood = np.array([0.165, 0.104, 0.056], dtype=np.float32)
-    warm_ridge = np.array([0.245, 0.158, 0.086], dtype=np.float32)
-    biofilm_ochre = np.array([0.195, 0.148, 0.072], dtype=np.float32)
+    height = np.clip(
+        (0.52 * bark_plates + 0.24 * secondary_grain + 0.14 * fine_fiber + 0.10 * knot_mottle) * (0.76 + 0.24 * cross_crack),
+        0.0,
+        1.0,
+    )
 
-    albedo = deep_bark * (1.0 - height[:, :, None]) + mid_wood * height[:, :, None]
-    ridge_mask = np.clip((height - 0.60) / 0.36, 0.0, 1.0)
-    albedo = albedo * (1.0 - 0.52 * ridge_mask[:, :, None]) + warm_ridge * (0.52 * ridge_mask[:, :, None])
-    bio_mask = np.clip((knot_noise - 0.62) / 0.28, 0.0, 1.0) * 0.32
-    albedo = albedo * (1.0 - bio_mask[:, :, None]) + biofilm_ochre * bio_mask[:, :, None]
+    # Waterlogged Rio Negro bogwood/igapo hardwood palette:
+    # deep espresso-umber fissures, wet walnut-mahogany wood, warm chestnut weathered fiber ridges, subtle biofilm patina
+    fissure_dark = np.array([0.042, 0.024, 0.011], dtype=np.float32)
+    mid_heartwood = np.array([0.148, 0.088, 0.044], dtype=np.float32)
+    weathered_ridge = np.array([0.248, 0.156, 0.082], dtype=np.float32)
+    aufwuchs_patina = np.array([0.165, 0.132, 0.058], dtype=np.float32)
 
+    albedo = fissure_dark * (1.0 - height[:, :, None]) + mid_heartwood * height[:, :, None]
+    ridge_mask = np.clip((height - 0.56) / 0.38, 0.0, 1.0)
+    albedo = albedo * (1.0 - 0.58 * ridge_mask[:, :, None]) + weathered_ridge * (0.58 * ridge_mask[:, :, None])
+    bio_mask = np.clip((knot_mottle - 0.58) / 0.30, 0.0, 1.0) * (0.28 * ridge_mask)
+    albedo = albedo * (1.0 - bio_mask[:, :, None]) + aufwuchs_patina * bio_mask[:, :, None]
+
+    # High-relief bark normal map so top-down canopy sunbeams pick out real bark crevices
     dy, dx = np.gradient(height)
-    nrm = np.stack((-dx * 5.2, dy * 5.2, np.ones_like(dx)), axis=-1)
+    nrm = np.stack((-dx * 7.6, dy * 7.6, np.ones_like(dx)), axis=-1)
     nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
 
-    # Wet submerged wood satin-matte roughness (0.52 ridges -> 0.84 dark furrows)
-    rough = np.clip(0.84 - 0.30 * height, 0.48, 0.88)
-    ao = np.clip(0.68 + 0.32 * height, 0.55, 1.0)
+    # Authentic wet-submerged matte-satin roughness (0.70 ridges -> 0.96 deep crevices) — zero plastic glare!
+    rough = np.clip(0.96 - 0.26 * height, 0.68, 0.96)
+    ao = np.clip(0.42 + 0.58 * height, 0.38, 1.0)
     orm = np.stack((ao, rough, np.zeros_like(rough)), axis=-1)
 
     p_col = TEX_DIR / "rn-driftwood-albedo.png"
@@ -110,13 +125,11 @@ def generate_leaf_textures(dim: int = 1024) -> tuple[Path, Path, Path]:
     TEX_DIR.mkdir(parents=True, exist_ok=True)
     v, u = np.mgrid[:dim, :dim].astype(np.float32) / float(dim)
 
-    # Local quadrant coordinates (lu, lv in [0, 1]) for 4 distinct leaf decay palettes in one shared atlas!
     qx = (u >= 0.5).astype(np.int32)
     qy = (v >= 0.5).astype(np.int32)
     lu = (u * 2.0) % 1.0
     lv = (v * 2.0) % 1.0
 
-    # Central midrib along lu = 0.5 + arched pinnate lateral veins sweeping outward & upward
     dx_mid = np.abs(lu - 0.5)
     midrib = np.exp(-((dx_mid) / 0.018) ** 2) * np.clip((lv - 0.04) * 8.0, 0.0, 1.0) * np.clip((0.96 - lv) * 8.0, 0.0, 1.0)
     vein_phase = (lv * 14.0 - dx_mid * 9.5) * math.pi
@@ -124,11 +137,6 @@ def generate_leaf_textures(dim: int = 1024) -> tuple[Path, Path, Path]:
     fine_mottle = fbm_2d(lu * 2.0, lv * 2.0, 73, 4)
     vein_h = np.clip(midrib * 0.85 + lat_veins * 0.52 + 0.18 * fine_mottle, 0.0, 1.0)
 
-    # 4 authentic tannin-soaked sclerophyllous leaf stages:
-    # Q(0,0): Fresh-fallen warm copper-amber leaf
-    # Q(1,0): Rich reddish-mahogany soaked leaf
-    # Q(0,1): Leached golden-sepia tan leaf
-    # Q(1,1): Aged dark espresso-walnut decaying leaf
     palettes = [
         (np.array([0.48, 0.24, 0.075], np.float32), np.array([0.30, 0.14, 0.045], np.float32)),
         (np.array([0.34, 0.11, 0.042], np.float32), np.array([0.19, 0.06, 0.025], np.float32)),
@@ -141,7 +149,6 @@ def generate_leaf_textures(dim: int = 1024) -> tuple[Path, Path, Path]:
         mx = qi % 2
         my = qi // 2
         m = (qx == mx) & (qy == my)
-        # Mottle + darker leaf margin + lighter/darker raised midrib
         edge_dark = np.clip(dx_mid * 2.1, 0.0, 1.0) ** 2 * 0.28
         blend = np.clip(fine_mottle * 0.72 + 0.18 - edge_dark, 0.0, 1.0)
         col = c_lo * (1.0 - blend[:, :, None]) + c_hi * blend[:, :, None]
@@ -164,7 +171,7 @@ def generate_leaf_textures(dim: int = 1024) -> tuple[Path, Path, Path]:
     return p_col, p_nrm, p_orm
 
 
-def make_pbr_material(name: str, p_col: Path, p_nrm: Path, p_orm: Path, normal_strength: float = 0.85, double_sided: bool = False):
+def make_pbr_material(name: str, p_col: Path, p_nrm: Path, p_orm: Path, normal_strength: float = 1.05, double_sided: bool = False):
     mat = bpy.data.materials.new(name=name)
     mat.use_nodes = True
     mat.use_backface_culling = not double_sided
@@ -224,19 +231,33 @@ def add_gnarled_branch_to_bm(
     r_end: float,
     radial_segs: int = 12,
     subdiv: int = 6,
-    flute_amp: float = 0.14,
+    flute_amp: float = 0.18,
     flute_freq: int = 5,
     twist_rate: float = 2.4,
     seed: float = 0.0,
+    gnarl_amp: float = 0.045,
+    flare_start: float = 0.22,
+    flare_end: float = 0.0,
+    oval_ratio: float = 0.88,
+    broken_tip: bool = False,
     cap_end: bool = True,
 ):
-    """Sweep an organic gnarled hardwood root/branch tube with buttress fluting, bark lumps, and UVs."""
-    spine = catmull_rom_chain(ctrl_pts, subdiv)
-    n = len(spine)
+    """Sweep an authentically gnarled, fluted Amazonian hardwood branch/root with crooked wobble & organic junction flare."""
+    raw_spine = catmull_rom_chain(ctrl_pts, subdiv)
+    n = len(raw_spine)
     if n < 2:
         return
 
-    # Parallel-transport frame along spline to avoid twisting kinks
+    # Inject organic multi-frequency crookedness (endpoints stay pinned so parent-child junctions never detach!)
+    spine: list[Vector] = []
+    for i, p in enumerate(raw_spine):
+        f = i / float(n - 1)
+        pin = math.sin(math.pi * f) ** 0.85
+        gx = gnarl_amp * pin * (math.sin(f * 11.5 + seed * 1.3) + 0.45 * math.cos(f * 23.0 - seed * 0.7))
+        gy = gnarl_amp * pin * (math.cos(f * 9.8 + seed * 2.1) + 0.40 * math.sin(f * 19.5 + seed * 1.1))
+        gz = gnarl_amp * 0.55 * pin * math.sin(f * 14.2 - seed * 1.7)
+        spine.append(Vector((p.x + gx, p.y + gy, p.z + gz)))
+
     t0 = (spine[1] - spine[0]).normalized()
     ref = Vector((0.0, 0.0, 1.0)) if abs(t0.z) < 0.9 else Vector((1.0, 0.0, 0.0))
     normal = t0.cross(ref).normalized()
@@ -262,25 +283,36 @@ def add_gnarled_branch_to_bm(
             prev_t = tang
 
         f = i / float(n - 1)
-        # Organic taper + subtle knot swelling
-        base_r = r_start * (1.0 - f) + r_end * f
-        knot = 1.0 + 0.09 * math.sin(f * 13.0 + seed) * math.sin(math.pi * f)
+        # Non-linear organic taper (thicker near collar, graceful thinning toward tip)
+        taper_f = f ** 0.88
+        base_r = r_start * (1.0 - taper_f) + r_end * taper_f
+        # Smooth exponential collar/buttress flare at root junctions or sand anchor bases
+        collar = 1.0 + flare_start * math.exp(-f * 7.5) + flare_end * math.exp(-(1.0 - f) * 6.0)
+        # Organic knot burrs & gnarled swelling bumps along limb
+        knot = (
+            1.0
+            + 0.13 * math.sin(f * 14.5 + seed) * math.sin(math.pi * f)
+            + 0.07 * math.cos(f * 27.0 - seed * 1.9) * math.sin(math.pi * f)
+        )
         ring: list[bmesh.types.BMVert] = []
         for j in range(radial_segs):
             ang = 2.0 * math.pi * j / float(radial_segs)
-            # Spiral buttress fluting stronger near root collar (f small)
-            flute = 1.0 + flute_amp * (1.0 - 0.55 * f) * math.sin(ang * flute_freq + arc_len * twist_rate + seed)
-            bark = 1.0 + 0.055 * math.cos(ang * (flute_freq + 2) - arc_len * 4.5 + seed * 1.7)
-            rr = max(0.0025, base_r * knot * flute * bark)
-            offset = (normal * math.cos(ang) + binormal * math.sin(ang)) * rr
+            # Bold sculptural plank-buttress fluting + asymmetric weathered bark lumps
+            flute_strength = flute_amp * (1.0 - 0.42 * f + 0.35 * math.exp(-f * 5.0))
+            flute = 1.0 + flute_strength * math.sin(ang * flute_freq + arc_len * twist_rate + seed)
+            secondary_rib = 1.0 + (flute_strength * 0.48) * math.cos(ang * (flute_freq - 2) - arc_len * 3.1 + seed * 1.4)
+            bark_lump = 1.0 + 0.08 * math.cos(ang * (flute_freq + 3) - arc_len * 5.6 + seed * 2.3)
+            rr = max(0.0020, base_r * collar * knot * flute * secondary_rib * bark_lump)
+            ca = math.cos(ang)
+            sa = math.sin(ang) * oval_ratio
+            offset = (normal * ca + binormal * sa) * rr
             v = bm.verts.new(p + offset)
             ring.append(v)
         rings.append(ring)
 
-    # Connect rings with seamless UVs (U around circumference, V along arc length)
     cum_v = [0.0]
     for i in range(1, n):
-        cum_v.append(cum_v[-1] + (spine[i] - spine[i - 1]).length * 0.55)
+        cum_v.append(cum_v[-1] + (spine[i] - spine[i - 1]).length * 0.62)
 
     for i in range(n - 1):
         r0, r1 = rings[i], rings[i + 1]
@@ -299,13 +331,15 @@ def add_gnarled_branch_to_bm(
                 pass
 
     if cap_end and len(rings[-1]) >= 3:
-        tip_center = bm.verts.new(spine[-1] + prev_t * (r_end * 0.9))
+        tip_ext = r_end * (1.8 if broken_tip else 0.9)
+        tip_skew = (normal * (0.45 * r_end) if broken_tip else Vector((0.0, 0.0, 0.0)))
+        tip_center = bm.verts.new(spine[-1] + prev_t * tip_ext + tip_skew)
         last_r = rings[-1]
         for j in range(radial_segs):
             jn = (j + 1) % radial_segs
             try:
                 f_tip = bm.faces.new((last_r[j], last_r[jn], tip_center))
-                f_tip.smooth = True
+                f_tip.smooth = not broken_tip
                 for loop in f_tip.loops:
                     loop[uv_layer].uv = (0.5, cum_v[-1] + 0.05)
             except ValueError:
@@ -324,191 +358,464 @@ def finalize_object(name: str, bm: bmesh.types.BMesh, mat: bpy.types.Material) -
     return obj
 
 
+def t2b(x: float, y: float, z: float) -> tuple[float, float, float]:
+    """Convert Three.js (x, y_up, z_front) -> Blender Z-up (x, -z_front, y_up)."""
+    return (x, -z, y)
+
+
+def add_forked_twig_cluster(
+    bm: bmesh.types.BMesh,
+    uv,
+    pts: list[tuple[float, float, float]],
+    r_start: float,
+    r_end: float,
+    seed: float,
+    sub_forks: list[tuple[int, tuple[float, float, float], tuple[float, float, float], float]] | None = None,
+):
+    """Build a gnarled secondary limb plus optional delicate tertiary twigs branching organically off midpoints."""
+    add_gnarled_branch_to_bm(
+        bm, uv, pts, r_start, r_end,
+        radial_segs=8, subdiv=5, flute_amp=0.14, flute_freq=4, twist_rate=2.8,
+        seed=seed, gnarl_amp=0.042, flare_start=0.32, oval_ratio=0.86, broken_tip=(r_end > 0.014),
+    )
+    if not sub_forks:
+        return
+    for fi, (anchor_idx, mid_delta, end_delta, frac_r) in enumerate(sub_forks):
+        ax, ay, az = pts[min(anchor_idx, len(pts) - 1)]
+        sub_pts = [
+            (ax, ay, az),
+            (ax + mid_delta[0], ay + mid_delta[1], az + mid_delta[2]),
+            (ax + end_delta[0], ay + end_delta[1], az + end_delta[2]),
+        ]
+        add_gnarled_branch_to_bm(
+            bm, uv, sub_pts, r_start * frac_r, max(0.0035, r_end * 0.55),
+            radial_segs=6, subdiv=4, flute_amp=0.08, flute_freq=3, twist_rate=3.2,
+            seed=seed + 3.1 * (fi + 1), gnarl_amp=0.028, flare_start=0.28, oval_ratio=0.90,
+        )
+
+
 def build_buttress_root_left(wood_mat: bpy.types.Material) -> bpy.types.Object:
-    """Left submerged igapo tree buttress descending from upper-left waterline into a navigable 3D root arch.
-    Authored in Blender Z-up coordinates (exported to glTF +Y-up automatically by export_yup=True):
-    Blender X = Three X, Blender Y = -Three Z, Blender Z = Three Y!
-    Target Three.js local coordinates: origin at (0, 0, 0) anchored on sand floor (Three Y = 0 -> height up to +5.7 m).
-    """
+    """Left submerged igapo tree buttress with deep root flanges, crooked arch, & layered galhada twigs."""
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
 
-    # Helper to convert intuitive Three.js (x, y_up, z_front) -> Blender (x, -z_front, y_up)
-    def t2b(x: float, y: float, z: float) -> tuple[float, float, float]:
-        return (x, -z, y)
-
-    # 1. Massive primary gnarled tree trunk descending from above waterline (y=5.8) down to arch crown (y=2.3)
-    #    then splitting into the left pier root & right arching bridge root!
+    # 1. Primary crooked, deeply fluted igapo tree buttress descending from upper-left canopy
     trunk = [
-        t2b(-1.35, 5.85, -0.55),
-        t2b(-1.18, 4.65, -0.45),
-        t2b(-0.96, 3.45, -0.30),
-        t2b(-0.82, 2.55, -0.18),
-        t2b(-0.95, 1.72, -0.12),
-        t2b(-1.26, 0.92, -0.05),
-        t2b(-1.58, 0.25, 0.14),
-        t2b(-1.82, -0.12, 0.34),
+        t2b(-1.42, 5.95, -0.58),
+        t2b(-1.16, 4.78, -0.44),
+        t2b(-1.02, 3.56, -0.28),
+        t2b(-0.78, 2.52, -0.16),
+        t2b(-0.98, 1.66, -0.10),
+        t2b(-1.32, 0.88, -0.02),
+        t2b(-1.64, 0.24, 0.18),
+        t2b(-1.92, -0.14, 0.42),
     ]
-    add_gnarled_branch_to_bm(bm, uv, trunk, 0.36, 0.08, radial_segs=16, subdiv=7, flute_amp=0.22, flute_freq=6, twist_rate=1.8, seed=1.0)
+    add_gnarled_branch_to_bm(
+        bm, uv, trunk, 0.38, 0.085, radial_segs=18, subdiv=8,
+        flute_amp=0.32, flute_freq=5, twist_rate=1.6, seed=1.0,
+        gnarl_amp=0.068, flare_start=0.14, flare_end=0.28, oval_ratio=0.82,
+    )
 
-    # 2. Iconic sweeping NAVIGABLE ARCH ROOT spanning rightward over the open cave hollow into the sand!
+    # 1b. Twin sculpted plank-buttress ribs wrapping the upper trunk and flaring wide into the sand
+    buttress_rib_front = [
+        t2b(-1.14, 4.45, -0.34),
+        t2b(-0.92, 3.22, -0.08),
+        t2b(-0.84, 2.18, 0.16),
+        t2b(-0.96, 1.18, 0.44),
+        t2b(-1.22, 0.34, 0.68),
+        t2b(-1.44, -0.14, 0.92),
+    ]
+    add_gnarled_branch_to_bm(
+        bm, uv, buttress_rib_front, 0.17, 0.052, radial_segs=12, subdiv=6,
+        flute_amp=0.26, flute_freq=4, twist_rate=2.1, seed=1.8,
+        gnarl_amp=0.052, flare_start=0.24, flare_end=0.32, oval_ratio=0.72,
+    )
+
+    # 2. Iconic sweeping crooked NAVIGABLE ARCH ROOT spanning rightward over the open cave hollow into sand
     arch_main = [
-        t2b(-0.84, 2.68, -0.20),
-        t2b(-0.32, 2.38, -0.12),
-        t2b(0.28, 2.04, -0.04),
-        t2b(0.84, 1.56, 0.06),
-        t2b(1.24, 0.96, 0.14),
-        t2b(1.52, 0.34, 0.26),
-        t2b(1.76, -0.12, 0.42),
+        t2b(-0.84, 2.66, -0.18),
+        t2b(-0.34, 2.46, -0.14),
+        t2b(0.24, 2.02, -0.02),
+        t2b(0.86, 1.54, 0.08),
+        t2b(1.22, 0.92, 0.18),
+        t2b(1.56, 0.34, 0.28),
+        t2b(1.84, -0.14, 0.48),
     ]
-    add_gnarled_branch_to_bm(bm, uv, arch_main, 0.23, 0.06, radial_segs=14, subdiv=7, flute_amp=0.18, flute_freq=5, twist_rate=2.2, seed=2.4)
+    add_gnarled_branch_to_bm(
+        bm, uv, arch_main, 0.23, 0.058, radial_segs=14, subdiv=8,
+        flute_amp=0.24, flute_freq=5, twist_rate=2.3, seed=2.4,
+        gnarl_amp=0.062, flare_start=0.35, flare_end=0.24, oval_ratio=0.84,
+    )
 
-    # 3. Secondary forward-curving prop root gripping the foreground left quartz sand
+    # 3. Forward-curving prop root gripping the foreground left quartz sand
     prop_front = [
-        t2b(-0.98, 2.95, -0.22),
-        t2b(-0.74, 2.15, 0.12),
-        t2b(-0.56, 1.24, 0.42),
-        t2b(-0.46, 0.46, 0.68),
-        t2b(-0.32, -0.10, 0.94),
+        t2b(-0.96, 2.94, -0.20),
+        t2b(-0.68, 2.12, 0.14),
+        t2b(-0.58, 1.24, 0.44),
+        t2b(-0.42, 0.46, 0.72),
+        t2b(-0.26, -0.12, 0.98),
     ]
-    add_gnarled_branch_to_bm(bm, uv, prop_front, 0.14, 0.036, radial_segs=12, subdiv=6, flute_amp=0.15, flute_freq=5, seed=3.7)
+    add_gnarled_branch_to_bm(
+        bm, uv, prop_front, 0.14, 0.034, radial_segs=12, subdiv=6,
+        flute_amp=0.18, flute_freq=5, seed=3.7, gnarl_amp=0.048, flare_start=0.30, flare_end=0.22,
+    )
 
     # 4. Rear dark anchor buttress receding into deep cognac-tea depth
     rear_root = [
-        t2b(-1.02, 3.35, -0.35),
-        t2b(-0.58, 2.42, -0.82),
-        t2b(-0.08, 1.48, -1.24),
-        t2b(0.42, 0.64, -1.52),
-        t2b(0.84, -0.12, -1.70),
+        t2b(-1.04, 3.38, -0.35),
+        t2b(-0.56, 2.46, -0.82),
+        t2b(-0.04, 1.48, -1.26),
+        t2b(0.46, 0.62, -1.54),
+        t2b(0.92, -0.14, -1.74),
     ]
-    add_gnarled_branch_to_bm(bm, uv, rear_root, 0.19, 0.048, radial_segs=12, subdiv=6, flute_amp=0.16, flute_freq=5, seed=5.1)
+    add_gnarled_branch_to_bm(
+        bm, uv, rear_root, 0.19, 0.045, radial_segs=12, subdiv=6,
+        flute_amp=0.20, flute_freq=5, seed=5.1, gnarl_amp=0.055, flare_start=0.28,
+    )
 
     # 5. Deep left flanking stilt root framing the left glass edge
     far_left = [
-        t2b(-1.14, 4.10, -0.40),
-        t2b(-1.46, 3.05, -0.58),
-        t2b(-1.74, 1.92, -0.68),
-        t2b(-1.98, 0.85, -0.52),
-        t2b(-2.16, -0.10, -0.26),
+        t2b(-1.16, 4.18, -0.40),
+        t2b(-1.48, 3.08, -0.58),
+        t2b(-1.78, 1.94, -0.66),
+        t2b(-2.02, 0.84, -0.48),
+        t2b(-2.22, -0.12, -0.22),
     ]
-    add_gnarled_branch_to_bm(bm, uv, far_left, 0.16, 0.042, radial_segs=10, subdiv=6, flute_amp=0.14, flute_freq=4, seed=6.3)
+    add_gnarled_branch_to_bm(
+        bm, uv, far_left, 0.16, 0.040, radial_segs=10, subdiv=6,
+        flute_amp=0.18, flute_freq=4, seed=6.3, gnarl_amp=0.050, flare_start=0.26,
+    )
 
-    # 6. Delicate bifurcating secondary rootlets & sunken twigs branching off the main arch
-    twigs = [
-        ([t2b(-0.12, 2.24, -0.08), t2b(0.32, 2.48, 0.16), t2b(0.82, 2.32, 0.34), t2b(1.18, 1.88, 0.42)], 0.068, 0.012, 7.2),
-        ([t2b(0.68, 1.68, 0.04), t2b(0.96, 1.24, -0.38), t2b(1.22, 0.62, -0.72), t2b(1.48, -0.08, -0.94)], 0.082, 0.018, 8.5),
-        ([t2b(-0.88, 1.82, -0.12), t2b(-0.44, 1.48, 0.18), t2b(-0.08, 0.94, 0.30), t2b(0.16, 0.36, 0.44)], 0.062, 0.012, 9.8),
-        ([t2b(-1.24, 3.85, -0.38), t2b(-0.62, 3.45, 0.10), t2b(-0.04, 3.10, 0.36), t2b(0.46, 2.72, 0.48)], 0.072, 0.010, 11.1),
-        ([t2b(1.14, 1.12, 0.12), t2b(1.56, 0.88, 0.46), t2b(1.94, 0.46, 0.66), t2b(2.24, -0.08, 0.78)], 0.055, 0.012, 12.4),
-        ([t2b(-0.56, 1.24, 0.42), t2b(-0.92, 0.76, 0.62), t2b(-1.18, 0.24, 0.82), t2b(-1.38, -0.08, 0.98)], 0.048, 0.011, 13.7),
+    # 6. Multi-tier bifurcating secondary limbs, broken snags, and fine tertiary igapo twigs
+    clusters = [
+        (
+            [t2b(-0.14, 2.26, -0.06), t2b(0.32, 2.52, 0.18), t2b(0.84, 2.34, 0.36), t2b(1.26, 1.84, 0.44)],
+            0.070, 0.011, 7.2,
+            [
+                (1, (0.28, -0.18, 0.18), (0.62, -0.34, 0.04), 0.48),
+                (2, (0.26, -0.12, -0.22), (0.48, -0.24, -0.54), 0.42),
+            ],
+        ),
+        (
+            [t2b(0.66, 1.66, 0.06), t2b(0.98, 1.24, -0.38), t2b(1.26, 0.60, -0.74), t2b(1.54, -0.10, -0.96)],
+            0.082, 0.016, 8.5,
+            [
+                (1, (0.34, 0.24, -0.18), (0.68, 0.42, -0.44), 0.45),
+                (2, (-0.18, 0.28, -0.20), (-0.34, 0.48, -0.52), 0.40),
+            ],
+        ),
+        (
+            [t2b(-0.88, 1.84, -0.10), t2b(-0.44, 1.48, 0.20), t2b(-0.08, 0.92, 0.34), t2b(0.18, 0.32, 0.48)],
+            0.060, 0.010, 9.8,
+            [
+                (1, (0.26, -0.22, -0.14), (0.56, -0.36, -0.42), 0.44),
+            ],
+        ),
+        (
+            [t2b(-1.18, 3.92, -0.36), t2b(-0.58, 3.52, 0.12), t2b(0.02, 3.12, 0.38), t2b(0.58, 2.66, 0.50)],
+            0.074, 0.009, 11.1,
+            [
+                (1, (0.36, -0.26, 0.12), (0.78, -0.44, -0.08), 0.50),
+                (2, (0.28, 0.18, -0.26), (0.54, 0.32, -0.62), 0.42),
+            ],
+        ),
+        (
+            [t2b(1.16, 1.12, 0.14), t2b(1.60, 0.88, 0.48), t2b(1.98, 0.44, 0.68), t2b(2.28, -0.10, 0.82)],
+            0.056, 0.010, 12.4,
+            [
+                (1, (0.32, -0.16, 0.10), (0.64, -0.28, -0.12), 0.44),
+            ],
+        ),
+        (
+            [t2b(-0.58, 1.24, 0.44), t2b(-0.94, 0.76, 0.64), t2b(-1.22, 0.24, 0.84), t2b(-1.42, -0.10, 1.02)],
+            0.050, 0.009, 13.7,
+            [
+                (1, (0.18, -0.24, -0.16), (0.36, -0.46, -0.48), 0.46),
+            ],
+        ),
+        # Upper-left gnarled deadwood snag & fine canopy rootlets reaching toward central sunbeam
+        (
+            [t2b(-1.12, 4.68, -0.42), t2b(-0.52, 4.46, -0.68), t2b(0.14, 4.02, -0.82), t2b(0.74, 3.44, -0.86)],
+            0.088, 0.012, 15.2,
+            [
+                (1, (0.34, 0.22, -0.28), (0.68, 0.36, -0.74), 0.48),
+                (2, (0.28, -0.14, -0.26), (0.52, -0.26, -0.66), 0.40),
+            ],
+        ),
+        # Snapped weathered stub on outer left flank for real deadwood silhouette break-up
+        (
+            [t2b(-1.46, 3.08, -0.58), t2b(-1.82, 3.24, -0.32), t2b(-2.08, 3.12, -0.14)],
+            0.068, 0.022, 16.9,
+            None,
+        ),
     ]
-    for pts, rs, re, sd in twigs:
-        add_gnarled_branch_to_bm(bm, uv, pts, rs, re, radial_segs=8, subdiv=5, flute_amp=0.10, flute_freq=4, seed=sd)
+    for pts, rs, re, sd, forks in clusters:
+        add_forked_twig_cluster(bm, uv, pts, rs, re, sd, forks)
 
     return finalize_object("rn_buttress_root_left", bm, wood_mat)
 
 
 def build_galhada_branch_right(wood_mat: bpy.types.Material) -> bpy.types.Object:
-    """Right fallen canopy hardwood limb crown (galhada) sweeping diagonally down into the right leaf bed."""
+    """Right fallen canopy hardwood limb crown (galhada) with crooked forks & rich multi-tier submerged twigs."""
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
 
-    def t2b(x: float, y: float, z: float) -> tuple[float, float, float]:
-        return (x, -z, y)
-
-    # 1. Primary fallen diagonal hardwood trunk sweeping from upper-right (y=5.6) to lower-center-right sand
+    # 1. Primary crooked fallen hardwood trunk sweeping diagonally into right leaf bed
     main_limb = [
-        t2b(1.48, 5.65, -0.45),
-        t2b(1.06, 4.45, -0.32),
-        t2b(0.62, 3.30, -0.18),
-        t2b(0.18, 2.22, -0.08),
-        t2b(-0.34, 1.28, 0.08),
-        t2b(-0.84, 0.48, 0.26),
-        t2b(-1.26, -0.08, 0.44),
+        t2b(1.52, 5.75, -0.48),
+        t2b(1.04, 4.52, -0.32),
+        t2b(0.66, 3.36, -0.16),
+        t2b(0.16, 2.24, -0.06),
+        t2b(-0.36, 1.32, 0.08),
+        t2b(-0.88, 0.48, 0.26),
+        t2b(-1.34, -0.12, 0.48),
     ]
-    add_gnarled_branch_to_bm(bm, uv, main_limb, 0.24, 0.045, radial_segs=14, subdiv=7, flute_amp=0.16, flute_freq=5, twist_rate=2.0, seed=21.0)
+    add_gnarled_branch_to_bm(
+        bm, uv, main_limb, 0.26, 0.044, radial_segs=16, subdiv=8,
+        flute_amp=0.24, flute_freq=5, twist_rate=2.1, seed=21.0,
+        gnarl_amp=0.065, flare_start=0.18, flare_end=0.16, oval_ratio=0.84,
+    )
 
-    # 2. Upper arching canopy branch extending gracefully toward mid-tank above the central clearing
+    # 2. Upper arching canopy branch extending gracefully toward mid-tank above the clearing
     upper_fork = [
-        t2b(0.84, 3.85, -0.25),
-        t2b(0.24, 3.68, -0.12),
-        t2b(-0.42, 3.40, 0.04),
-        t2b(-1.02, 2.98, 0.18),
-        t2b(-1.52, 2.52, 0.26),
+        t2b(0.84, 3.88, -0.24),
+        t2b(0.24, 3.74, -0.10),
+        t2b(-0.46, 3.42, 0.06),
+        t2b(-1.08, 2.94, 0.20),
+        t2b(-1.62, 2.42, 0.28),
     ]
-    add_gnarled_branch_to_bm(bm, uv, upper_fork, 0.12, 0.016, radial_segs=10, subdiv=6, flute_amp=0.12, flute_freq=4, seed=22.5)
+    add_gnarled_branch_to_bm(
+        bm, uv, upper_fork, 0.13, 0.014, radial_segs=12, subdiv=7,
+        flute_amp=0.18, flute_freq=4, seed=22.5, gnarl_amp=0.055, flare_start=0.34,
+    )
 
-    # 3. Steep right-margin vertical root/limb anchoring the right frame
+    # 3. Steep right-margin gnarled root/limb anchoring the right frame with flaring base
     right_anchor = [
-        t2b(1.16, 4.70, -0.36),
-        t2b(1.38, 3.55, -0.42),
-        t2b(1.48, 2.28, -0.28),
-        t2b(1.42, 1.04, -0.06),
-        t2b(1.26, -0.10, 0.22),
+        t2b(1.18, 4.76, -0.36),
+        t2b(1.42, 3.58, -0.44),
+        t2b(1.50, 2.28, -0.26),
+        t2b(1.42, 1.04, -0.04),
+        t2b(1.24, -0.12, 0.26),
     ]
-    add_gnarled_branch_to_bm(bm, uv, right_anchor, 0.15, 0.036, radial_segs=12, subdiv=6, flute_amp=0.14, flute_freq=5, seed=24.0)
+    add_gnarled_branch_to_bm(
+        bm, uv, right_anchor, 0.16, 0.036, radial_segs=12, subdiv=7,
+        flute_amp=0.20, flute_freq=5, seed=24.0, gnarl_amp=0.052, flare_start=0.30, flare_end=0.24,
+    )
 
-    # 4. Mid-height tangled galhada twigs (signature Rio Negro submerged branch thicket)
-    sub_branches = [
-        ([t2b(0.46, 2.86, -0.14), t2b(0.82, 2.34, 0.24), t2b(1.02, 1.56, 0.48), t2b(0.96, 0.72, 0.64), t2b(0.82, -0.08, 0.76)], 0.085, 0.015, 25.2),
-        ([t2b(0.06, 1.98, -0.05), t2b(0.48, 1.72, -0.46), t2b(0.86, 1.16, -0.84), t2b(1.18, 0.46, -1.08), t2b(1.42, -0.08, -1.24)], 0.095, 0.018, 26.8),
-        ([t2b(-0.22, 1.48, 0.04), t2b(-0.68, 1.72, -0.24), t2b(-1.12, 1.58, -0.44), t2b(-1.46, 1.22, -0.56)], 0.056, 0.010, 28.1),
-        ([t2b(-0.52, 0.96, 0.14), t2b(-0.18, 0.64, 0.48), t2b(0.18, 0.28, 0.72), t2b(0.52, -0.06, 0.88)], 0.052, 0.011, 29.4),
-        ([t2b(0.12, 3.58, -0.08), t2b(-0.18, 3.04, -0.34), t2b(-0.46, 2.36, -0.52), t2b(-0.68, 1.66, -0.62)], 0.048, 0.009, 30.7),
-        ([t2b(1.42, 2.52, -0.30), t2b(1.06, 2.18, -0.66), t2b(0.68, 1.54, -0.92), t2b(0.32, 0.84, -1.08)], 0.060, 0.012, 32.0),
-        ([t2b(-0.74, 3.18, 0.12), t2b(-0.96, 2.56, 0.34), t2b(-1.16, 1.94, 0.46)], 0.036, 0.008, 33.3),
+    # 4. Rich tangled galhada secondary & tertiary branch network (signature Rio Negro submerged branch thicket)
+    sub_clusters = [
+        (
+            [t2b(0.46, 2.88, -0.12), t2b(0.84, 2.36, 0.26), t2b(1.04, 1.56, 0.50), t2b(0.96, 0.72, 0.66), t2b(0.80, -0.10, 0.80)],
+            0.088, 0.013, 25.2,
+            [
+                (1, (-0.32, -0.22, -0.24), (-0.64, -0.36, -0.56), 0.48),
+                (2, (0.28, -0.16, -0.22), (0.56, -0.28, -0.52), 0.42),
+            ],
+        ),
+        (
+            [t2b(0.06, 1.98, -0.04), t2b(0.50, 1.72, -0.48), t2b(0.88, 1.14, -0.86), t2b(1.22, 0.44, -1.12), t2b(1.48, -0.12, -1.30)],
+            0.096, 0.016, 26.8,
+            [
+                (1, (-0.28, 0.34, -0.16), (-0.58, 0.62, -0.46), 0.46),
+                (2, (0.26, 0.26, -0.24), (0.52, 0.46, -0.58), 0.40),
+            ],
+        ),
+        (
+            [t2b(-0.24, 1.48, 0.04), t2b(-0.72, 1.74, -0.26), t2b(-1.18, 1.56, -0.48), t2b(-1.58, 1.14, -0.60)],
+            0.058, 0.009, 28.1,
+            [
+                (1, (-0.26, 0.18, 0.24), (-0.54, 0.34, 0.34), 0.46),
+                (2, (-0.22, -0.16, -0.26), (-0.42, -0.30, -0.58), 0.42),
+            ],
+        ),
+        (
+            [t2b(-0.54, 0.96, 0.14), t2b(-0.18, 0.64, 0.50), t2b(0.20, 0.26, 0.74), t2b(0.56, -0.10, 0.92)],
+            0.054, 0.010, 29.4,
+            [
+                (1, (0.28, -0.22, 0.08), (0.58, -0.38, -0.12), 0.44),
+            ],
+        ),
+        (
+            [t2b(0.12, 3.60, -0.08), t2b(-0.18, 3.04, -0.36), t2b(-0.48, 2.34, -0.54), t2b(-0.74, 1.58, -0.64)],
+            0.052, 0.008, 30.7,
+            [
+                (1, (-0.32, 0.18, -0.22), (-0.62, 0.32, -0.56), 0.46),
+                (2, (0.18, 0.22, -0.26), (0.36, 0.40, -0.60), 0.40),
+            ],
+        ),
+        (
+            [t2b(1.44, 2.52, -0.28), t2b(1.06, 2.18, -0.68), t2b(0.66, 1.52, -0.96), t2b(0.26, 0.76, -1.14)],
+            0.062, 0.011, 32.0,
+            [
+                (1, (-0.28, 0.24, -0.18), (-0.56, 0.46, -0.46), 0.44),
+            ],
+        ),
+        (
+            [t2b(-0.74, 3.16, 0.12), t2b(-0.98, 2.52, 0.36), t2b(-1.24, 1.84, 0.48)],
+            0.040, 0.007, 33.3,
+            [
+                (1, (-0.24, -0.14, -0.18), (-0.48, -0.26, -0.44), 0.48),
+            ],
+        ),
+        # Fine upper overhanging canopy twigs framing the top-right cardinal tetra lane
+        (
+            [t2b(1.12, 4.46, -0.32), t2b(0.56, 4.56, -0.66), t2b(-0.08, 4.24, -0.84), t2b(-0.62, 3.74, -0.92)],
+            0.068, 0.009, 34.8,
+            [
+                (1, (-0.30, 0.18, -0.24), (-0.62, 0.32, -0.62), 0.45),
+                (2, (-0.22, -0.16, -0.26), (-0.44, -0.28, -0.62), 0.40),
+            ],
+        ),
+        # Weathered snapped deadwood stub off main diagonal bough
+        (
+            [t2b(0.66, 3.36, -0.16), t2b(0.96, 3.58, 0.14), t2b(1.14, 3.52, 0.28)],
+            0.056, 0.018, 36.2,
+            None,
+        ),
     ]
-    for pts, rs, re, sd in sub_branches:
-        add_gnarled_branch_to_bm(bm, uv, pts, rs, re, radial_segs=8, subdiv=5, flute_amp=0.10, flute_freq=4, seed=sd)
+    for pts, rs, re, sd, forks in sub_clusters:
+        add_forked_twig_cluster(bm, uv, pts, rs, re, sd, forks)
 
     return finalize_object("rn_galhada_branch_right", bm, wood_mat)
 
 
 def build_surface_root_curtain(wood_mat: bpy.types.Material) -> bpy.types.Object:
-    """Slender hanging aerial/surface rootlets descending gracefully from upper waterline (Three Y = 0 down to -2.1)."""
+    """Clustered multi-depth overhanging bank roots splitting into delicate wavy fibrous rootlets."""
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
 
-    def t2b(x: float, y: float, z: float) -> tuple[float, float, float]:
-        return (x, -z, y)
-
-    rng = np.random.default_rng(21103)
-    # Two clusters: left canopy curtain + right canopy curtain (leaving sunlit central canopy gap clear!)
-    clusters = [
-        (-2.65, -0.75, 11),  # left cluster: x in [-2.65, -0.75]
-        (0.95, 2.85, 10),    # right cluster: x in [0.95, 2.85]
+    rng = np.random.default_rng(22803)
+    # 5 natural overhanging riverbank root clumps (3 left, 2 right — leaving central sunlit canopy window wide open!)
+    clumps = [
+        (-2.65, -0.85, 5, 1.55),  # Far left deep clump
+        (-1.85, -0.15, 6, 2.05),  # Mid-left foreground clump
+        (-1.08, -1.35, 4, 1.45),  # Inner-left deep clump
+        (1.15, -1.25, 4, 1.55),   # Inner-right deep clump
+        (2.15, -0.25, 6, 2.00),   # Mid-right foreground clump
     ]
-    idx = 0
-    for x0, x1, count in clusters:
-        for k in range(count):
-            idx += 1
-            frac = k / float(max(1, count - 1))
-            rx = x0 + (x1 - x0) * frac + float(rng.uniform(-0.12, 0.12))
-            rz = float(rng.uniform(-1.55, 0.25))
-            length = float(rng.uniform(0.85, 2.15))
-            r_top = float(rng.uniform(0.016, 0.034))
-            r_bot = 0.0045
-            # Slight gentle downstream laminar drift (+X drift as root descends)
-            pts = []
-            for s in range(5):
-                f = s / 4.0
-                drift_x = 0.14 * (f ** 1.4) + 0.06 * math.sin(f * 5.2 + idx * 1.3)
-                drift_z = 0.05 * math.cos(f * 4.4 + idx * 2.1)
-                pts.append(t2b(rx + drift_x, 0.10 - f * length, rz + drift_z))
-            add_gnarled_branch_to_bm(bm, uv, pts, r_top, r_bot, radial_segs=6, subdiv=4, flute_amp=0.06, flute_freq=3, seed=40.0 + idx)
 
-            # Fine lateral fibril branching mid-way down on half of the rootlets
-            if k % 2 == 0:
-                mid = pts[2]
-                # Remember mid is already Blender coords (x, -z, y)
+    idx = 0
+    for cx, cz, root_count, max_len in clumps:
+        # Knotted overhanging parent bank root emerging seamlessly down through the waterline ceiling
+        collar_pts = [
+            t2b(cx - 0.14, 0.38, cz - 0.12),
+            t2b(cx - 0.02, 0.14, cz - 0.02),
+            t2b(cx + 0.10, -0.10, cz + 0.04),
+        ]
+        add_gnarled_branch_to_bm(
+            bm, uv, collar_pts, 0.042, 0.015, radial_segs=7, subdiv=4,
+            flute_amp=0.14, flute_freq=4, seed=40.0 + idx, gnarl_amp=0.018,
+        )
+
+        for k in range(root_count):
+            idx += 1
+            spread_x = float(rng.uniform(-0.34, 0.34))
+            spread_z = float(rng.uniform(-0.38, 0.36))
+            rx = cx + spread_x
+            rz = cz + spread_z
+            length = float(rng.uniform(max_len * 0.52, max_len))
+            r_top = float(rng.uniform(0.013, 0.025))
+            r_bot = 0.0026
+
+            pts = []
+            for s in range(6):
+                f = s / 5.0
+                # Gentle downstream laminar drift (+X) + organic sinuous rootlet wave
+                drift_x = 0.18 * (f ** 1.35) + 0.075 * math.sin(f * 5.8 + idx * 1.4)
+                drift_z = 0.065 * math.cos(f * 4.6 + idx * 2.1)
+                pts.append(t2b(rx + drift_x, 0.28 - f * (length + 0.22), rz + drift_z))
+            add_gnarled_branch_to_bm(
+                bm, uv, pts, r_top, r_bot, radial_segs=6, subdiv=4,
+                flute_amp=0.07, flute_freq=3, seed=50.0 + idx, gnarl_amp=0.018, flare_start=0.25,
+            )
+
+            # 2 fine cascading lateral rootlet fibrils forking at staggered heights
+            for fi, anchor_s in enumerate((2, 3)):
+                if (k + fi) % 2 != 0:
+                    continue
+                ax, ay, az = pts[anchor_s]
+                sub_len = float(rng.uniform(0.28, 0.68))
+                dx = float(rng.uniform(0.05, 0.22)) * (1.0 if fi == 0 else -0.65)
+                dy = float(rng.uniform(-0.14, 0.14))
                 sub_pts = [
-                    (mid[0], mid[1], mid[2]),
-                    (mid[0] + float(rng.uniform(0.05, 0.16)), mid[1] + float(rng.uniform(-0.08, 0.08)), mid[2] - 0.28),
-                    (mid[0] + float(rng.uniform(0.10, 0.24)), mid[1] + float(rng.uniform(-0.12, 0.12)), mid[2] - 0.56),
+                    (ax, ay, az),
+                    (ax + dx * 0.55, ay + dy * 0.5, az - sub_len * 0.48),
+                    (ax + dx + 0.08, ay + dy, az - sub_len),
                 ]
-                add_gnarled_branch_to_bm(bm, uv, sub_pts, r_top * 0.48, 0.0035, radial_segs=5, subdiv=3, flute_amp=0.04, flute_freq=3, seed=80.0 + idx)
+                add_gnarled_branch_to_bm(
+                    bm, uv, sub_pts, r_top * 0.45, 0.0024, radial_segs=5, subdiv=3,
+                    flute_amp=0.04, flute_freq=3, seed=90.0 + idx * 2 + fi, gnarl_amp=0.014,
+                )
 
     return finalize_object("rn_surface_root_curtain", bm, wood_mat)
+
+
+def build_background_forest(wood_mat: bpy.types.Material) -> bpy.types.Object:
+    """Distant submerged flooded-forest (igapo) trunks & arching rear root silhouettes (`AQ-228`).
+
+    Positioned deep along the rear blackwater plane (`z = -4.25..-4.75`) so WebGPU CDOM Beer-Lambert
+    tannin absorption naturally softens them into atmospheric endless flooded-forest depth, dissolving
+    the flat horizon seam while keeping the central glowing cognac-amber clearing luminous.
+    """
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+
+    # 5 distant submerged tree trunks rising cleanly past the waterline ceiling (y=6.5)
+    trunks = [
+        # Far-left tall flooded trunk
+        (
+            [t2b(-4.72, 6.55, -0.35), t2b(-4.50, 4.25, -0.25), t2b(-4.26, 2.05, -0.10), t2b(-4.56, -0.20, 0.16)],
+            0.30, 0.14, 201.0,
+        ),
+        # Mid-left receding buttress trunk (softly framing behind the central sunbeam)
+        (
+            [t2b(-2.12, 6.60, -0.55), t2b(-2.32, 4.30, -0.45), t2b(-2.54, 2.05, -0.30), t2b(-2.86, -0.20, -0.05)],
+            0.22, 0.10, 202.0,
+        ),
+        # Deep distant central-left leaning drowned sapling (thin silhouette adding immense scale depth)
+        (
+            [t2b(-0.92, 6.45, -0.82), t2b(-1.12, 4.10, -0.76), t2b(-1.38, 1.80, -0.65), t2b(-1.62, -0.20, -0.48)],
+            0.105, 0.052, 203.0,
+        ),
+        # Mid-right receding flooded trunk
+        (
+            [t2b(2.22, 6.60, -0.50), t2b(2.08, 4.25, -0.42), t2b(2.26, 1.95, -0.28), t2b(2.60, -0.20, -0.04)],
+            0.24, 0.11, 204.0,
+        ),
+        # Far-right massive flooded timber column
+        (
+            [t2b(4.80, 6.55, -0.30), t2b(4.54, 4.20, -0.22), t2b(4.36, 1.95, -0.12), t2b(4.66, -0.20, 0.15)],
+            0.32, 0.15, 205.0,
+        ),
+    ]
+
+    for pts, rs, re, sd in trunks:
+        add_gnarled_branch_to_bm(
+            bm, uv, pts, rs, re, radial_segs=10, subdiv=6,
+            flute_amp=0.24, flute_freq=5, twist_rate=1.4, seed=sd,
+            gnarl_amp=0.075, flare_start=0.10, flare_end=0.42, oval_ratio=0.84,
+        )
+
+    # Distant arching background roots & diagonal fallen boughs breaking up the flat horizontal sand/wall seam
+    rear_roots = [
+        ([t2b(-4.30, 1.95, -0.10), t2b(-3.55, 1.02, 0.02), t2b(-2.85, -0.18, 0.18)], 0.11, 0.032, 211.0),
+        ([t2b(-2.45, 2.35, -0.34), t2b(-1.72, 1.22, -0.22), t2b(-1.08, -0.18, -0.06)], 0.10, 0.028, 212.0),
+        ([t2b(2.20, 2.25, -0.30), t2b(1.48, 1.16, -0.18), t2b(0.84, -0.18, -0.02)], 0.10, 0.028, 213.0),
+        ([t2b(4.40, 2.05, -0.14), t2b(3.65, 0.98, 0.00), t2b(3.00, -0.18, 0.16)], 0.12, 0.034, 214.0),
+        # Organic diagonal fallen submerged boughs sweeping down into the deep rear leaf bed
+        ([t2b(-4.85, 1.65, -0.18), t2b(-3.65, 0.96, -0.22), t2b(-2.35, 0.34, -0.30), t2b(-1.35, -0.16, -0.36)], 0.12, 0.034, 215.0),
+        ([t2b(4.90, 1.55, -0.16), t2b(3.70, 0.90, -0.22), t2b(2.40, 0.32, -0.28), t2b(1.42, -0.16, -0.34)], 0.11, 0.032, 216.0),
+        # High canopy background branches fading into upper amber mist
+        ([t2b(-2.22, 4.45, -0.48), t2b(-1.25, 4.06, -0.58), t2b(-0.32, 3.68, -0.66)], 0.065, 0.012, 217.0),
+        ([t2b(2.14, 4.35, -0.44), t2b(1.22, 3.96, -0.54), t2b(0.34, 3.56, -0.62)], 0.065, 0.012, 218.0),
+    ]
+    for pts, rs, re, sd in rear_roots:
+        add_gnarled_branch_to_bm(
+            bm, uv, pts, rs, re, radial_segs=8, subdiv=5,
+            flute_amp=0.14, flute_freq=4, seed=sd, gnarl_amp=0.048, flare_start=0.26,
+        )
+
+    return finalize_object("rn_background_forest", bm, wood_mat)
 
 
 def build_single_curled_leaf(
@@ -534,8 +841,7 @@ def build_single_curled_leaf(
 
     grid: list[list[bmesh.types.BMVert]] = []
     for i in range(n_len + 1):
-        t = i / float(n_len)  # 0 = petiole base, 1 = leaf apex
-        # Authentic tropical sclerophyllous oval-obovate leaf outline (like Catappa / Amazonian igapo broadleaf)
+        t = i / float(n_len)
         if t < 0.08:
             half_w = width * 0.05
         else:
@@ -548,18 +854,14 @@ def build_single_curled_leaf(
 
         row: list[bmesh.types.BMVert] = []
         for j in range(n_wid + 1):
-            w_f = (j / float(n_wid)) * 2.0 - 1.0  # -1..+1 across leaf blade
+            w_f = (j / float(n_wid)) * 2.0 - 1.0
             lx = w_f * half_w
-            # Natural cupped edge curl + crisp V-crease along central midrib
             lz = z_arch + cup_curl * (w_f * w_f) + 0.004 * abs(w_f) * math.sin(math.pi * t)
-            # Apply organic axial twist
             rx = lx * ct - lz * st
             rz = lx * st + lz * ct
-            # In Blender Z-up: X=rx, Y=y_along, Z=rz (maps to Three X=rx, Y=rz, Z=-y_along)
             row.append(bm.verts.new((rx, y_along, rz)))
         grid.append(row)
 
-    # Shift vertically so minimum Z sits cleanly at 0.002 m (flush on sand floor without z-fighting)
     min_z = min(v.co.z for row in grid for v in row)
     for row in grid:
         for v in row:
@@ -594,12 +896,10 @@ def build_leaf_litter_kit(leaf_mat: bpy.types.Material, wood_mat: bpy.types.Mate
         build_single_curled_leaf("leaf_tan_cupped", leaf_mat, 0, 1, length=0.29, width=0.17, cup_curl=0.042, arch_height=0.018, twist_rad=0.18, tip_curl=-0.014),
         build_single_curled_leaf("leaf_dark_aged", leaf_mat, 1, 1, length=0.32, width=0.18, cup_curl=0.028, arch_height=0.014, twist_rad=-0.26, tip_curl=0.022),
     ]
-    # Variant 5: Fallen branched botanical twig & seed-pod cluster resting on sand
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
-    add_gnarled_branch_to_bm(bm, uv, [(-0.24, -0.05, 0.012), (-0.06, 0.02, 0.020), (0.10, -0.02, 0.015), (0.26, 0.06, 0.010)], 0.013, 0.005, radial_segs=7, subdiv=4, flute_amp=0.08, seed=91.0)
-    add_gnarled_branch_to_bm(bm, uv, [(-0.04, 0.02, 0.019), (0.04, 0.12, 0.022), (0.14, 0.19, 0.012)], 0.008, 0.004, radial_segs=6, subdiv=3, flute_amp=0.06, seed=92.0)
-    # Small hollowed botanical seed cupule resting beside twig
+    add_gnarled_branch_to_bm(bm, uv, [(-0.24, -0.05, 0.012), (-0.06, 0.02, 0.020), (0.10, -0.02, 0.015), (0.26, 0.06, 0.010)], 0.013, 0.005, radial_segs=7, subdiv=4, flute_amp=0.08, seed=91.0, gnarl_amp=0.010)
+    add_gnarled_branch_to_bm(bm, uv, [(-0.04, 0.02, 0.019), (0.04, 0.12, 0.022), (0.14, 0.19, 0.012)], 0.008, 0.004, radial_segs=6, subdiv=3, flute_amp=0.06, seed=92.0, gnarl_amp=0.008)
     bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.032, matrix=Matrix.Translation((0.06, -0.07, 0.020)) @ Matrix.Diagonal((1.25, 0.95, 0.65, 1.0)))
     objs.append(finalize_object("twig_pod_cluster", bm, wood_mat))
     return objs
@@ -641,20 +941,45 @@ def export_selected_glb(objs: list[bpy.types.Object], out_name: str) -> dict:
     }
 
 
-def render_hardscape_qa(buttress: bpy.types.Object, galhada: bpy.types.Object, curtain: bpy.types.Object, leaves: list[bpy.types.Object]):
-    """Compose a miniature Cycles blackwater studio preview of the full hardscape + leaf litter kit."""
-    EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
-    SCRATCH_DIR.mkdir(parents=True, exist_ok=True)
+def update_freshwater_manifest(exported: list[dict]):
+    """Keep freshwater/manifest.json synchronized with exact assetCount, bytes, and SHA-256."""
+    manifest_path = FRESHWATER_DIR / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    by_id = {entry["id"]: entry for entry in manifest["assets"]}
+    for item in exported:
+        by_id[item["id"]] = {
+            "id": item["id"],
+            "kind": "hardscape",
+            "file": item["file"],
+            "path": item["path"],
+            "bytes": item["bytes"],
+            "sha256": item["sha256"],
+            "license": "original",
+            "creator": "Aquarium project (Blender 5.2.3 LTS)",
+        }
+    manifest["assets"] = [by_id[k] for k in sorted(by_id.keys())]
+    manifest["assetCount"] = len(manifest["assets"])
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
-    # Arrange preview offsets (remember Blender coords: X=Three X, Y=-Three Z, Z=Three Y)
-    buttress.location = (-2.35, 1.35, -2.55)
-    galhada.location = (2.35, 1.45, -2.55)
-    curtain.location = (0.0, 1.15, 2.75)
+
+def render_hardscape_qa(
+    buttress: bpy.types.Object,
+    galhada: bpy.types.Object,
+    curtain: bpy.types.Object,
+    bg_forest: bpy.types.Object,
+    leaves: list[bpy.types.Object],
+):
+    """Compose a Cycles blackwater studio preview of the complete igapo hardscape kit."""
+    EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+
+    buttress.location = (-2.65, 1.55, -2.55)
+    galhada.location = (2.85, 1.62, -2.55)
+    curtain.location = (0.0, 1.72, 2.85)
+    bg_forest.location = (0.0, 4.45, -2.55)
     for idx, lf in enumerate(leaves):
         lf.location = (-1.6 + idx * 0.80, -0.35 + (idx % 2) * 0.45, -2.54)
 
-    # Pale quartz silica sand plane for Cycles studio preview only (deleted before saving .blend)
-    bpy.ops.mesh.primitive_plane_add(size=14.0, location=(0.0, 1.2, -2.56))
+    bpy.ops.mesh.primitive_plane_add(size=16.0, location=(0.0, 1.8, -2.56))
     sand_obj = bpy.context.active_object
     smat = bpy.data.materials.new("PreviewQuartzSand")
     smat.use_nodes = True
@@ -666,7 +991,7 @@ def render_hardscape_qa(buttress: bpy.types.Object, galhada: bpy.types.Object, c
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
-    sc.cycles.samples = 12
+    sc.cycles.samples = 14
     sc.cycles.use_denoising = True
     sc.render.threads_mode = "FIXED"
     sc.render.threads = 4
@@ -674,67 +999,71 @@ def render_hardscape_qa(buttress: bpy.types.Object, galhada: bpy.types.Object, c
     sc.world = wd
     wd.use_nodes = True
     bg = next(n for n in wd.node_tree.nodes if n.type == "BACKGROUND")
-    bg.inputs[0].default_value = (0.075, 0.032, 0.008, 1.0)
+    bg.inputs[0].default_value = (0.085, 0.036, 0.009, 1.0)
     bg.inputs[1].default_value = 0.9
 
     lights = []
     for name, loc, energy, size, col in (
-        ("CanopyKey", (0.2, -1.8, 4.8), 1100.0, 3.8, (1.0, 0.84, 0.58)),
-        ("AmberFill", (-4.2, -2.5, 1.2), 260.0, 4.5, (0.95, 0.62, 0.25)),
-        ("BackRim", (1.2, 3.6, 3.2), 420.0, 4.0, (1.0, 0.78, 0.42)),
+        ("CanopyKey", (0.2, -1.8, 5.2), 1250.0, 3.8, (1.0, 0.84, 0.56)),
+        ("AmberFill", (-4.4, -2.5, 1.2), 280.0, 4.5, (0.95, 0.62, 0.25)),
+        ("BackRim", (0.8, 3.2, 3.5), 480.0, 4.2, (1.0, 0.78, 0.40)),
     ):
         ld = bpy.data.lights.new(name, "AREA")
         ld.energy, ld.size, ld.color = energy, size, col
         lo = bpy.data.objects.new(name, ld)
         sc.collection.objects.link(lo)
         lo.location = Vector(loc)
-        lo.rotation_euler = (Vector((0.0, 0.8, -0.5)) - lo.location).to_track_quat("-Z", "Y").to_euler()
+        lo.rotation_euler = (Vector((0.0, 1.2, -0.4)) - lo.location).to_track_quat("-Z", "Y").to_euler()
         lights.append(lo)
 
     cd = bpy.data.cameras.new("QACam")
-    cd.lens = 36.0
+    cd.lens = 35.0
     cam = bpy.data.objects.new("QACam", cd)
     sc.collection.objects.link(cam)
     sc.camera = cam
-    cam.location = Vector((0.0, -7.8, 0.35))
-    cam.rotation_euler = (Vector((0.0, 0.8, -0.25)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.location = Vector((0.0, -8.0, 0.30))
+    cam.rotation_euler = (Vector((0.0, 1.0, -0.25)) - cam.location).to_track_quat("-Z", "Y").to_euler()
 
-    sc.render.resolution_x, sc.render.resolution_y = 1200, 750
+    sc.render.resolution_x, sc.render.resolution_y = 1280, 800
     sc.render.image_settings.file_format = "JPEG"
     sc.render.image_settings.quality = 90
     qa_jpg = EVIDENCE_DIR / "cycles-rio-negro-hardscape.jpg"
     sc.render.filepath = str(qa_jpg)
     bpy.ops.render.render(write_still=True)
 
-    # Clean up preview helpers and reset local origins before saving .blend
     bpy.data.objects.remove(sand_obj, do_unlink=True)
     bpy.data.objects.remove(cam, do_unlink=True)
     for lo in lights:
         bpy.data.objects.remove(lo, do_unlink=True)
-    for o in [buttress, galhada, curtain] + leaves:
+    for o in [buttress, galhada, curtain, bg_forest] + leaves:
         o.location = (0.0, 0.0, 0.0)
 
 
 def main():
+    wood_only = "--wood-only" in sys.argv
     clear_scene()
     wood_paths = generate_wood_textures(1024)
     leaf_paths = generate_leaf_textures(1024)
-    wood_mat = make_pbr_material("RN_Driftwood_Mat", *wood_paths, normal_strength=0.92, double_sided=False)
+    wood_mat = make_pbr_material("RN_Driftwood_Mat", *wood_paths, normal_strength=1.18, double_sided=False)
     leaf_mat = make_pbr_material("RN_LeafLitter_Mat", *leaf_paths, normal_strength=0.80, double_sided=True)
 
     buttress = build_buttress_root_left(wood_mat)
     galhada = build_galhada_branch_right(wood_mat)
     curtain = build_surface_root_curtain(wood_mat)
+    bg_forest = build_background_forest(wood_mat)
     leaves = build_leaf_litter_kit(leaf_mat, wood_mat)
 
     exported = [
         export_selected_glb([buttress], "rn-buttress-root-left"),
         export_selected_glb([galhada], "rn-galhada-branch-right"),
         export_selected_glb([curtain], "rn-surface-root-curtain"),
-        export_selected_glb(leaves, "rn-leaf-litter-kit"),
+        export_selected_glb([bg_forest], "rn-background-forest"),
     ]
+    if not wood_only:
+        exported.append(export_selected_glb(leaves, "rn-leaf-litter-kit"))
 
-    render_hardscape_qa(buttress, galhada, curtain, leaves)
+    update_freshwater_manifest(exported)
+    render_hardscape_qa(buttress, galhada, curtain, bg_forest, leaves)
 
     for img in bpy.data.images:
         if img.packed_file:

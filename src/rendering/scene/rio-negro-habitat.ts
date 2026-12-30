@@ -10,6 +10,7 @@ export const RIO_NEGRO_HARDSCAPE_URLS = Object.freeze({
   buttressLeft: new URL('../assets/freshwater/rn-buttress-root-left.glb', import.meta.url).href,
   galhadaRight: new URL('../assets/freshwater/rn-galhada-branch-right.glb', import.meta.url).href,
   surfaceCurtain: new URL('../assets/freshwater/rn-surface-root-curtain.glb', import.meta.url).href,
+  backgroundForest: new URL('../assets/freshwater/rn-background-forest.glb', import.meta.url).href,
   leafLitterKit: new URL('../assets/freshwater/rn-leaf-litter-kit.glb', import.meta.url).href,
 })
 
@@ -105,6 +106,7 @@ export type RioNegroHardscapeTemplates = Readonly<{
   buttressLeft: THREE.Object3D
   galhadaRight: THREE.Object3D
   surfaceCurtain: THREE.Object3D
+  backgroundForest?: THREE.Object3D
   leafLitterKit: THREE.Object3D
 }>
 
@@ -173,6 +175,7 @@ export function evaluateSurfaceCanopyLeafTransform(
 export type RioNegroHabitatAssembly = Readonly<{
   group: THREE.Group
   surfaceCurtain: THREE.Object3D
+  backgroundForest?: THREE.Object3D
   surfaceLeafBatch?: THREE.InstancedMesh
   obstacles: SolidObstacleVolume[]
   footprints: readonly RockFootprint[]
@@ -187,7 +190,12 @@ function deterministicRand(seedRef: { s: number }): number {
   return seedRef.s / 4294967296
 }
 
-function cloneAndNormalizeWood(source: THREE.Object3D, brightness: readonly [number, number, number] = [1.38, 1.24, 1.08]): THREE.Object3D {
+function cloneAndNormalizeWood(
+  source: THREE.Object3D,
+  brightness: readonly [number, number, number] = [1.56, 1.36, 1.10],
+  roughnessMin = 0.72,
+  emissiveTint?: Readonly<{ hex: string; intensity: number }>,
+): THREE.Object3D {
   const cloned = source.clone(true)
   cloned.traverse(node => {
     if (!(node instanceof THREE.Mesh)) return
@@ -201,7 +209,14 @@ function cloneAndNormalizeWood(source: THREE.Object3D, brightness: readonly [num
       copy.vertexColors = false
       copy.color.setRGB(brightness[0], brightness[1], brightness[2])
       copy.metalness = 0
-      copy.roughness = Math.max(0.56, Math.min(0.84, copy.roughness))
+      // Matte-satin submerged hardwood bark so close-ups never reflect marine cyan glare
+      copy.roughness = Math.max(roughnessMin, Math.min(0.95, copy.roughness))
+      copy.envMapIntensity = 0.22
+      copy.normalScale.set(1.22, 1.22)
+      if (emissiveTint) {
+        copy.emissive = new THREE.Color(emissiveTint.hex)
+        copy.emissiveIntensity = emissiveTint.intensity
+      }
       return copy
     })
     node.material = Array.isArray(node.material) ? fresh : fresh[0]!
@@ -236,36 +251,78 @@ export function assembleRioNegroHabitat(
   const sandYAt = (x: number, z: number) => evaluateAragoniteSandWorldY(x, z, narrow, footprints)
 
   // 1. Left submerged tree buttress & navigable 3D root arch
-  const buttress = cloneAndNormalizeWood(templates.buttressLeft)
+  const buttress = cloneAndNormalizeWood(
+    templates.buttressLeft,
+    [1.56, 1.36, 1.10],
+    0.72,
+    { hex: '#2e1a09', intensity: 0.17 },
+  )
   buttress.name = 'RioNegroButtressLeft'
   const leftX = narrow ? -1.42 : -2.65
   const leftZ = narrow ? -1.65 : -1.55
   const leftScale = narrow ? 0.78 : 0.98
-  buttress.scale.setScalar(leftScale)
+  // Extend Y cleanly past the waterline ceiling so the fluted buttress never shows a submerged top cap
+  buttress.scale.set(leftScale, leftScale * 1.07, leftScale)
   buttress.position.set(leftX, sandYAt(leftX, leftZ) - 0.04, leftZ)
   buttress.rotation.set(0, narrow ? 0.14 : 0.10, 0)
   group.add(buttress)
 
   // 2. Right fallen canopy hardwood crown (galhada)
-  const galhada = cloneAndNormalizeWood(templates.galhadaRight)
+  const galhada = cloneAndNormalizeWood(
+    templates.galhadaRight,
+    [1.60, 1.38, 1.12],
+    0.72,
+    { hex: '#2e1a09', intensity: 0.18 },
+  )
   galhada.name = 'RioNegroGalhadaRight'
   const rightX = narrow ? 1.48 : 2.85
   const rightZ = narrow ? -1.72 : -1.62
   const rightScale = narrow ? 0.76 : 0.96
-  galhada.scale.setScalar(rightScale)
+  galhada.scale.set(rightScale, rightScale * 1.06, rightScale)
   galhada.position.set(rightX, sandYAt(rightX, rightZ) - 0.04, rightZ)
   galhada.rotation.set(0, narrow ? -0.18 : -0.12, 0)
   group.add(galhada)
 
   // 3. Hanging aerial/surface root curtain framing the sunlit upper canopy opening softly
-  const surfaceCurtain = cloneAndNormalizeWood(templates.surfaceCurtain, [1.46, 1.26, 1.02])
+  const surfaceCurtain = cloneAndNormalizeWood(
+    templates.surfaceCurtain,
+    [1.48, 1.24, 0.96],
+    0.76,
+    { hex: '#38200a', intensity: 0.20 },
+  )
   surfaceCurtain.name = 'RioNegroSurfaceRootCurtain'
   surfaceCurtain.scale.set(narrow ? 0.64 : 1.22, narrow ? 0.72 : 0.78, 1.0)
   surfaceCurtain.position.set(0, 2.88, -1.72)
   surfaceCurtain.traverse(node => {
-    if (node instanceof THREE.Mesh) node.castShadow = false
+    if (node instanceof THREE.Mesh) {
+      node.castShadow = false
+      node.raycast = () => {}
+    }
   })
   group.add(surfaceCurtain)
+
+  // 3b. Distant submerged flooded-forest silhouettes veiled by Beer-Lambert humic in-scattering (AQ-228)
+  let backgroundForest: THREE.Object3D | undefined
+  if (templates.backgroundForest) {
+    backgroundForest = cloneAndNormalizeWood(
+      templates.backgroundForest,
+      [1.12, 0.86, 0.56],
+      0.86,
+      { hex: '#6c3e15', intensity: 0.48 },
+    )
+    backgroundForest.name = 'RioNegroBackgroundForest'
+    backgroundForest.scale.set(narrow ? 0.56 : 1.06, narrow ? 0.96 : 1.02, 1.0)
+    backgroundForest.position.set(0, sandYAt(0, -4.48) - 0.06, -4.48)
+    backgroundForest.traverse(node => {
+      if (node instanceof THREE.Mesh) {
+        node.castShadow = false
+        node.receiveShadow = false
+        node.raycast = () => {}
+        node.userData.shaftNonOccluder = true
+      }
+    })
+    group.add(backgroundForest)
+  }
 
   // 4. GPU-instanced multi-stage curled broadleaf litter & twigs clustered around root feet & eddies
   //    (leaving ~50% of the sunlit central pale quartz sand clearing open!)
@@ -312,6 +369,8 @@ export function assembleRioNegroHabitat(
       mat.color.setRGB(1.48, 1.32, 1.12)
       mat.side = THREE.DoubleSide
       mat.metalness = 0
+      mat.roughness = Math.max(0.76, Math.min(0.95, mat.roughness))
+      mat.envMapIntensity = 0.22
 
       const batch = new THREE.InstancedMesh(tmpl.geometry.clone(), mat, count)
       batch.name = `RioNegroLeafBatch_${variantIdx}`
@@ -389,6 +448,7 @@ export function assembleRioNegroHabitat(
     surfMat.emissiveIntensity = 0.58
     surfMat.roughness = 0.56
     surfMat.metalness = 0
+    surfMat.envMapIntensity = 0.22
     surfMat.side = THREE.DoubleSide
 
     const surfBatch = new THREE.InstancedMesh(leafTmpl.geometry.clone(), surfMat, surfaceCount)
@@ -443,6 +503,7 @@ export function assembleRioNegroHabitat(
   return {
     group,
     surfaceCurtain,
+    backgroundForest,
     surfaceLeafBatch,
     obstacles,
     footprints,

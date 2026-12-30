@@ -1,7 +1,7 @@
 {
   "schema": "freshwater-asset-manifest-v1",
   "habitat": "rio-negro",
-  "assetCount": 17,
+  "assetCount": 18,
   "assets": [
     {
       "id": "adolfos-cory",
@@ -20,6 +20,14 @@
       "path": "src/rendering/assets/freshwater/cardinal-tetra.glb",
       "bytes": 670752,
       "sha256": "9ec2f7a644ca6a56ec87717652d537f1562c91f94d96ca17afe051e8faafbc76",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "checkerboard-cichlid",
+      "path": "src/rendering/assets/freshwater/checkerboard-cichlid.glb",
+      "bytes": 674556,
+      "sha256": "054f63fa2375eb3ba76c3a00044d154e3cc76f1c4f7ae2feeb9d23c62f2cdc85",
       "license": "original",
       "creator": "Aquarium project (Blender 5.2.3 LTS)"
     },
@@ -74,6 +82,14 @@
       "creator": "Aquarium project (Blender 5.2.3 LTS)"
     },
     {
+      "id": "natterers-twig-catfish",
+      "path": "src/rendering/assets/freshwater/natterers-twig-catfish.glb",
+      "bytes": 437768,
+      "sha256": "a8e131050ed97787f694c39eed5eac2b34ed1126f7fad5b0c522ffadaa16a442",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
       "id": "rio-negro-angelfish",
       "kind": "fish",
       "file": "rio-negro-angelfish.glb",
@@ -84,12 +100,30 @@
       "creator": "Aquarium project (Blender 5.2.3 LTS)"
     },
     {
+      "id": "rio-negro-dwarf-cichlid",
+      "path": "src/rendering/assets/freshwater/rio-negro-dwarf-cichlid.glb",
+      "bytes": 752476,
+      "sha256": "9ab96387d308447048fba94d53918ad5bd2931dbf63bc0c2c078ce9801e8495e",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "rn-background-forest",
+      "kind": "hardscape",
+      "file": "rn-background-forest.glb",
+      "path": "src/rendering/assets/freshwater/rn-background-forest.glb",
+      "bytes": 251000,
+      "sha256": "b6c072e5173e984f6ed606981df3e57702142350b2cc184e7beb119ee0199481",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
       "id": "rn-buttress-root-left",
       "kind": "hardscape",
       "file": "rn-buttress-root-left.glb",
       "path": "src/rendering/assets/freshwater/rn-buttress-root-left.glb",
-      "bytes": 295276,
-      "sha256": "21327fb41eca63bd649882e0bc2d1d644c56462b5d2fa2c2fb975d435290a53c",
+      "bytes": 384736,
+      "sha256": "a975907769afbd07c308970ffdf4f0e7e6020879827afb77822d63cba1c5c9f6",
       "license": "original",
       "creator": "Aquarium project (Blender 5.2.3 LTS)"
     },
@@ -98,8 +132,8 @@
       "kind": "hardscape",
       "file": "rn-galhada-branch-right.glb",
       "path": "src/rendering/assets/freshwater/rn-galhada-branch-right.glb",
-      "bytes": 251988,
-      "sha256": "579ff782671fd41656ac5365d8caf67b3725a285d436abf21cb13daa8666e8b8",
+      "bytes": 330328,
+      "sha256": "5685202c4a25c48c78cf7e403ca3e854d41f347d0fe1421aeac80983ae636cac",
       "license": "original",
       "creator": "Aquarium project (Blender 5.2.3 LTS)"
     },
@@ -118,8 +152,8 @@
       "kind": "hardscape",
       "file": "rn-surface-root-curtain.glb",
       "path": "src/rendering/assets/freshwater/rn-surface-root-curtain.glb",
-      "bytes": 281496,
-      "sha256": "70febd364b799295688d7c5d99477e15a52855db8d39aedb980f67325a2e50ba",
+      "bytes": 389780,
+      "sha256": "f2db20ce3a6be44a0b76aa9aa43647a314856515dfe26ff7964a4d40256f4513",
       "license": "original",
       "creator": "Aquarium project (Blender 5.2.3 LTS)"
     },
@@ -140,30 +174,6 @@
       "path": "src/rendering/assets/freshwater/starlight-bristlenose.glb",
       "bytes": 471536,
       "sha256": "934666f29afe1d5b21a3f5fb25051e655ee817951b504bfd27181f6e4080b1ad",
-      "license": "original",
-      "creator": "Aquarium project (Blender 5.2.3 LTS)"
-    },
-    {
-      "id": "natterers-twig-catfish",
-      "path": "src/rendering/assets/freshwater/natterers-twig-catfish.glb",
-      "bytes": 437768,
-      "sha256": "a8e131050ed97787f694c39eed5eac2b34ed1126f7fad5b0c522ffadaa16a442",
-      "license": "original",
-      "creator": "Aquarium project (Blender 5.2.3 LTS)"
-    },
-    {
-      "id": "checkerboard-cichlid",
-      "path": "src/rendering/assets/freshwater/checkerboard-cichlid.glb",
-      "bytes": 674556,
-      "sha256": "054f63fa2375eb3ba76c3a00044d154e3cc76f1c4f7ae2feeb9d23c62f2cdc85",
-      "license": "original",
-      "creator": "Aquarium project (Blender 5.2.3 LTS)"
-    },
-    {
-      "id": "rio-negro-dwarf-cichlid",
-      "path": "src/rendering/assets/freshwater/rio-negro-dwarf-cichlid.glb",
-      "bytes": 752476,
-      "sha256": "9ab96387d308447048fba94d53918ad5bd2931dbf63bc0c2c078ce9801e8495e",
       "license": "original",
       "creator": "Aquarium project (Blender 5.2.3 LTS)"
     }
