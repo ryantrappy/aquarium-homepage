@@ -535,7 +535,7 @@ it('keeps new Montipora growth on both faces of the bevel of each WebGPU fan', (
   expect(layers.index!.count).toBe(source.index!.count * 4)
 })
 
-it('retains the folded scroll and puts raised star polyps only above its upper faces', () => {
+it('keeps dimpled scroll cups on the upper faces and off the growing edge', () => {
   const source = readGeometry('src/rendering/assets/corals/custom-colonies/reef-turbinaria-honeycomb.glb')
   const surface = extendScrollPolyps(source)!
   verifySkin(surface)
@@ -548,8 +548,26 @@ it('retains the folded scroll and puts raised star polyps only above its upper f
     if (mask.getX(i) === 1) tips++
     minGrowth = Math.min(mask.getY(i), minGrowth)
   }
-  expect(minGrowth).toBeGreaterThan(.028)
-  expect(tips).toBeGreaterThan(10000)
+  // The growing edge of the supplied whorl is at .28 cubed. Each
+  // twelve-sided cup has a foot, a shoulder and a lip above the centre.
+  expect(minGrowth).toBeGreaterThan(.033)
+  const position = surface.getAttribute('position')
+  const at = (i: number) => new THREE.Vector3().fromBufferAttribute(position, i)
+  const stride = 3 * 12 + 1
+  const cups = (mask.count - first) / stride
+  expect(Number.isInteger(cups)).toBe(true)
+  expect(cups).toBeGreaterThan(1000)
+  expect(tips).toBe(cups * 12)
+  let minDepth = Infinity
+  for (let i = first; i < mask.count; i += stride) {
+    const centre = at(i + stride - 1)
+    const axis = at(i + 3).sub(at(i + 9)).cross(at(i + 6).sub(at(i))).normalize()
+    for (let j = 0; j < 12; j++) {
+      const depth = at(i + 24 + j).sub(centre).dot(axis)
+      minDepth = Math.min(minDepth, depth)
+    }
+  }
+  expect(minDepth).toBeGreaterThan(.0001)
   expect((surface.index!.count - source.index!.count) / 3).toBeLessThan(100000)
 })
 
