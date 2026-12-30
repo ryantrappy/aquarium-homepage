@@ -1,8 +1,9 @@
 import type { SurfaceInputs } from './surface-inputs'
+import { STRAND_SHOULDER } from './strand-flow'
 import { corallites, reliefNormal } from './webgpu-corallites'
 import type { WebGPUCoralPolypUniforms } from './webgpu-motion'
 import type { DataTexture, MeshStandardNodeMaterial, Node } from 'three/webgpu'
-import { attribute, float, mix, positionGeometry, reference, smoothstep, uv, vec3, vertexColor, wgslFn } from 'three/tsl'
+import { attribute, float, mix, modelWorldMatrix, positionGeometry, reference, smoothstep, uv, vec3, vec4, vertexColor, wgslFn } from 'three/tsl'
 
 function liveScalar(source: { value: number }): Node<'float'> {
   return reference('value', 'float', source) as Node<'float'>
@@ -32,8 +33,8 @@ function tentacleDetail(map: DataTexture) {
   return { grain, stripe }
 }
 
-function shadeTentacles(
-  node: MeshStandardNodeMaterial, map: DataTexture, torch: boolean, up: Node<'float'>, rim: Node<'float'>,
+function shadeBubble(
+  node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>,
   polypResponse?: WebGPUCoralPolypUniforms,
 ) {
   const mask = uv(1), t = mask.x, seed = mask.y
@@ -41,55 +42,35 @@ function shadeTentacles(
   const { grain, stripe } = tentacleDetail(map)
   const hue = seed.mul(27).sin().mul(.5).add(.5)
   const warm = seed.mul(46).cos().mul(.5).add(.5)
-  const base = torch ? vec3(.139, .208, .043) : vec3(.44, .215, .195)
-  const stem = torch
-    ? mix(vec3(.265, .391, .044), vec3(.125, .329, .080), hue)
-    : mix(vec3(.78, .323, .202), vec3(.46, .354, .225), hue)
-  const crown = torch
-    ? mix(vec3(.307, .608, .061), vec3(.057, .452, .124), seed)
-    : mix(vec3(1.15, .173, .188), vec3(1.22, .328, .14), seed)
-  const cap = torch ? smoothstep(.914, .966, t) : smoothstep(.867, .994, t.add(hue.mul(.03).sub(.02)))
-  const pearl = torch
-    ? mix(vec3(.36, .78, .63), vec3(.72, .91, .54), warm)
-    : mix(vec3(.089, .81, .46), vec3(.99, .633, .32), warm)
+  const base = vec3(.44, .215, .195)
+  const stem = mix(vec3(.78, .323, .202), vec3(.46, .354, .225), hue)
+  const crown = mix(vec3(1.15, .173, .188), vec3(1.22, .328, .14), seed)
+  const cap = smoothstep(.867, .994, t.add(hue.mul(.03).sub(.02)))
+  const pearl = mix(vec3(.089, .81, .46), vec3(.99, .633, .32), warm)
   let color = mix(base, stem, smoothstep(.02, .52, t))
-  color = mix(color, crown, smoothstep(torch ? .31 : .444, .84, t))
+  color = mix(color, crown, smoothstep(.444, .84, t))
   color = mix(color, pearl, cap)
-  color = color.mul(grain.mul(.33).add(1)).add(stripe.mul(torch ? .052 : .285))
-  if (!torch) {
-    // A pinpoint of rose pigment at the apex of the pale papilla.
-    color = mix(color, vec3(.84, .17, .225), smoothstep(.976, .999, t).mul(.67))
-  }
+  color = color.mul(grain.mul(.33).add(1)).add(stripe.mul(.285))
+  // A pinpoint of rose pigment at the apex of the pale papilla.
+  color = mix(color, vec3(.84, .17, .225), smoothstep(.976, .999, t).mul(.67))
   // Scattered light carries pigment onto the shadowed side. Keep it weak at
   // the root, where light passes through more layers of neighboring tissue.
-  const exposed = smoothstep(torch ? .065 : .18, .95, t)
+  const exposed = smoothstep(.18, .95, t)
   const wrap = exposed.mul(light.mul(-.24).add(.46)).add(t.mul(.13))
-  const edge = rim.pow(2).mul(exposed).mul(torch ? .58 : .87)
+  const edge = rim.pow(2).mul(exposed).mul(.87)
   const tipResponse = cap.mul(light.mul(.37).add(.15))
-  const glow = torch ? vec3(.12, .45, .32) : vec3(.41, .52, .32)
-  const transmission = wrap.add(torch ? smoothstep(.014, .37, t).mul(.48) : smoothstep(.05, .52, t).mul(.39))
+  const glow = vec3(.41, .52, .32)
+  const transmission = wrap.add(smoothstep(.05, .52, t).mul(.39))
   const freckles = smoothstep(.52, .96, grain).mul(smoothstep(.46, .8, t))
-  let emission = color.mul(transmission.add(edge)).add(glow.mul(tipResponse)).add(freckles.mul(torch ? .08 : .37))
+  let emission = color.mul(transmission.add(edge)).add(glow.mul(tipResponse)).add(freckles.mul(.37))
   node.roughnessNode = mix(float(.62), float(.42), exposed).add(grain.mul(.073))
   const sky = attribute('exposure', 'float')
-  const stemFluoro = torch
-    ? mix(vec3(.08, .94, .24), vec3(.28, 1.06, .16), hue).mul(exposed.mul(.34).add(edge.mul(.38)))
-    : mix(vec3(1.06, .20, .34), vec3(1.18, .36, .14), hue).mul(exposed.mul(.36).add(edge.mul(.42)))
-  const tipFluoro = torch
-    ? mix(vec3(.10, 1.18, .72), vec3(.48, 1.24, .28), warm).mul(cap.mul(.96).add(freckles.mul(.24)))
-    : mix(vec3(1.24, .32, .42), vec3(1.28, .56, .18), warm).mul(cap.mul(.84).add(stripe.mul(.18)))
+  const stemFluoro = mix(vec3(1.06, .20, .34), vec3(1.18, .36, .14), hue).mul(exposed.mul(.36).add(edge.mul(.42)))
+  const tipFluoro = mix(vec3(1.24, .32, .42), vec3(1.28, .56, .18), warm).mul(cap.mul(.84).add(stripe.mul(.18)))
   let fluorescence = stemFluoro.add(tipFluoro).mul(sky.mul(.75).add(.25))
   if (polypResponse) {
-    const nightFluoro = liveScalar(polypResponse.nightFluoro)
-    const feedPuff = liveScalar(polypResponse.feedingPuff)
-    const nightBoost = nightFluoro.mul(torch ? .24 : .16).add(1)
-    fluorescence = fluorescence.mul(nightBoost)
-    if (torch) {
-      const sweeper = sweeperStrandMask(seed).mul(cap.mul(.78).add(rim.pow(2).mul(exposed).mul(.36)))
-      fluorescence = fluorescence.add(vec3(.28, 1.22, .96).mul(sweeper).mul(nightFluoro).mul(.62))
-      emission = emission.add(vec3(.20, .86, .68).mul(sweeper).mul(nightFluoro).mul(.24))
-    }
-    emission = emission.add(glow.mul(cap.mul(.70).add(exposed.mul(.20))).mul(feedPuff).mul(torch ? .22 : .16))
+    fluorescence = fluorescence.mul(liveScalar(polypResponse.nightFluoro).mul(.16).add(1))
+    emission = emission.add(glow.mul(cap.mul(.70).add(exposed.mul(.20))).mul(liveScalar(polypResponse.feedingPuff)).mul(.16))
   }
   return { color: color.mul(exposed.mul(.34).add(.57)).mul(sky), emission: emission.mul(sky.mul(.68).add(.32)), fluorescence }
 }
@@ -145,19 +126,23 @@ function shadeCushion(node: MeshStandardNodeMaterial, map: DataTexture, up: Node
   return { color, emission: color.mul(tip.mul(glow).add(detail.r.mul(.20)).add(light.mul(.055).add(.045))), fluorescence }
 }
 
-// Use the same coordinates as the oral disc for this pattern. Filter fine
-// striations where several spokes project to less than a single pixel.
-const oralDisc = wgslFn<[Node, Node]>(`
-fn oralDisc(uv: vec2f, phase: f32) -> vec3f {
-  let angle = atan2(uv.y, uv.x + 0.0001);
-  let r = length(uv);
-  let freq = 24.0 * angle + phase * 31.0;
-  let wobble = sin(angle * 7.0 + 5.0 * r + phase * 41.0);
-  let radial = sin(freq + 0.42 * wobble + sin(r * 9.0));
-  let fade = 1.0 - smoothstep(0.18, 0.57, length(fwidth(uv)));
-  let spoke = smoothstep(0.12, 0.92, radial) * fade * smoothstep(0.13, 0.4, r);
-  let slit = abs(uv.x * cos(phase * 9.0) + uv.y * sin(phase * 9.0));
-  return vec3f(r + wobble * 0.019, spoke, 1.0 - smoothstep(0.012, 0.064, slit));
+// Work in the moving cup's own coordinates. Fade ridges where their arc
+// length falls below a pixel, especially on the foreshortened back row.
+const oralDisc = wgslFn<[Node, Node, Node]>(`
+fn oralDisc(p: vec2f, phase: f32, grain: f32) -> vec4f {
+  let angle = atan2(p.y, p.x + 0.0001);
+  let r = length(p);
+  let pixel = max(length(dpdx(p)), length(dpdy(p)));
+  let bend = sin(angle * 5.0 + r * 6.0 + phase * 43.0);
+  let edge = r + (0.038 * bend + 0.052 * grain) * min(1.0, r * 2.5);
+  let visible = 1.0 - smoothstep(0.055, 0.20, pixel / max(r, 0.08));
+  let ribs = cos(24.0 * angle + 0.69 * bend + phase * 31.0 + 1.4 * grain);
+  let folds = ribs * visible * smoothstep(0.16, 0.40, r) * (1.0 - smoothstep(0.76, 0.97, r));
+  let axis = vec2f(cos(phase * 9.0), sin(phase * 9.0));
+  let slit = length(vec2f(dot(p, axis), dot(p, vec2f(-axis.y, axis.x)) * 0.34));
+  let mouth = 1.0 - smoothstep(0.014, 0.050 + 0.36 * pixel, slit);
+  let lip = 1.0 - smoothstep(0.02, 0.15, abs(edge - 0.17));
+  return vec4f(edge, folds, mouth * (1.0 - smoothstep(0.10, 0.32, pixel)), lip);
 }`)
 
 /**
@@ -178,67 +163,48 @@ function shadeZoanthids(
 ) {
   node.vertexColors = false
   const tissue = vertexColor().rgb, weight = uv(1).x, seed = uv(1).y
-  const disc = oralDisc(uv(), seed) as Node<'vec3'>
-  const hue = seed.mul(28).cos().mul(.5).add(.5)
-  // Colony-scale morph selector from spatial clusters so neighboring zoa mats show distinct
-  // reef morphs (tangerine/emerald "Bam Bam" vs royal-violet/gold "Rasta") like the reef guide.
-  const morph = positionGeometry.x.mul(5.2).add(positionGeometry.z.mul(4.6)).sin().mul(.5).add(.5)
-  const mouth = smoothstep(.056, .225, disc.x).oneMinus()
-  const lip = smoothstep(.61, .98, disc.x)
-  const column = smoothstep(.14, .31, weight)
-  const lash = smoothstep(.33, .4, weight)
-  const center = mix(
-    mix(vec3(.12, .76, .46), vec3(.58, .86, .14), hue),
-    mix(vec3(.96, .52, .10), vec3(.14, .82, .72), hue),
-    morph,
-  )
-  const morphFringe = mix(vec3(.92, .38, .08), vec3(.86, .68, .12), morph)
-  const fringe = mix(tissue.mul(vec3(.88, .86, .56)).add(vec3(.09, .05, .02)), morphFringe, 0.44)
-  // Keep oral discs velvety plum-indigo or deep marine-violet rather than flat black holes.
-  const violet = mix(vec3(.16, .06, .18), vec3(.08, .10, .24), morph).add(tissue.mul(hue.mul(.14).add(.08)))
-  const eye = smoothstep(.12, .28, disc.x).mul(smoothstep(.29, .65, disc.x).oneMinus())
-  let face = violet.add(mix(vec3(.06, .14, .22), vec3(.24, .10, .20), morph).mul(eye)).add(vec3(.22, .16, .10).mul(disc.y.mul(.26)))
-  face = mix(face, center.mul(disc.z.mul(-.44).add(1)), mouth)
-  const edge = fringe.mul(hue.mul(.38).add(.64)).mul(weight.mul(.50).add(.54))
-  let color = mix(face, edge, lip)
   const grain = corallites(map, .014).b.mul(2).sub(1)
-  const stalk = mix(vec3(.125, .074, .092), vec3(.098, .064, .088), hue)
-  color = mix(stalk.add(tissue.mul(.078)).add(disc.y.mul(.011)), color, column)
-    .mul(grain.mul(column.mul(-.35).add(.61)).add(1))
-  color = color.add(mix(vec3(.26, .16, .05), vec3(.20, .24, .08), morph).mul(smoothstep(.42, .97, weight)))
+  const disc = oralDisc(uv(), seed, grain) as Node<'vec4'>
+  const column = smoothstep(.14, .31, weight)
+  const lash = smoothstep(.33, .84, weight)
   const sun = smoothstep(-.28, .46, up)
   const sunGate = sun.mul(.78).add(.22)
-  const wrap = rim.mul(rim).mul(.32).add(sun.mul(.28).add(.14))
-  const crownGlow = mouth.mul(.88).add(lash.mul(.28)).add(wrap).mul(sunGate)
-  const glow = crownGlow.mul(column).add(column.oneMinus().mul(.14).mul(sunGate))
-  node.roughnessNode = mix(float(.66), float(.50), column)
   const sky = attribute('exposure', 'float')
-  const oralFluoro = mix(
-    mix(vec3(.08, 1.15, .54), vec3(.54, 1.22, .14), hue),
-    mix(vec3(1.24, .44, .08), vec3(.10, 1.14, .96), hue),
-    morph,
-  )
-  const lashFluoro = mix(vec3(1.18, .36, .08), vec3(1.06, .78, .12), morph)
-  let fluorescence = oralFluoro.mul(mouth.mul(.95).add(eye.mul(.24)))
-    .add(lashFluoro.mul(lip.mul(.58).add(lash.mul(.36))))
-    .mul(column)
-    .mul(sunGate)
-    .mul(sky.mul(.62).add(.38))
-  let outColor = color.mul(sun.mul(.18).add(.82)).mul(sky.mul(.62).add(.38))
+
+  // The vertex rings already carry this polyp's three pigments. Darken
+  // the fold beneath the fringe rather than painting a second set of rings.
+  const fleck = grain.mul(.37).add(seed.mul(32).cos().mul(.09)).add(1)
+  const crease = smoothstep(.50, .70, disc.x).mul(smoothstep(.70, .86, disc.x).oneMinus())
+  const relief = disc.y.mul(.14).add(disc.w.mul(.54)).sub(crease.mul(.52)).add(.80)
+  const throat = disc.z.mul(-.78).add(1)
+  const tips = smoothstep(.38, 1, weight)
+  const pulp = tissue.mul(vec3(1.11, .95, .78)).mul(relief).add(vec3(.046, .036, .031))
+    .add(vec3(.23, .16, .074).mul(tips)).mul(throat)
+  const stem = vec3(.15, .10, .092).add(tissue.mul(.14))
+  const color = mix(stem, pulp, column).mul(fleck)
+  node.normalNode = reliefNormal(disc.y.mul(.00039).add(disc.w.mul(.0012))
+    .sub(disc.z.mul(.0014)).add(grain.mul(.00065)).mul(column))
+  node.roughnessNode = mix(float(.70), float(.52), column).add(grain.mul(.069)).sub(disc.w.mul(.09))
+
+  // The back of a thin lash can be lit through the crown even when its own
+  // normal points down. The same colony on a steep wall sees less sky.
+  const axis = modelWorldMatrix.mul(vec4(0, 1, 0, 0)).xyz.normalize()
+  const overhead = smoothstep(.24, .94, axis.y)
+  const wrap = rim.mul(rim).mul(.29).add(.21)
+  const through = sun.oneMinus().mul(lash.mul(.72).add(.44)).mul(overhead.mul(.85).add(.15))
+  const crownGlow = disc.w.mul(.58).add(lash.mul(.37)).add(wrap).mul(sunGate).add(through)
+  const glow = crownGlow.mul(column).add(column.oneMinus().mul(.14).mul(sunGate))
+  const excitation = column.mul(sunGate).mul(sky.mul(.62).add(.38)).mul(overhead.mul(.48).add(.52))
+  const eye = smoothstep(.19, .54, disc.x).oneMinus().mul(throat)
+  let fluorescence = tissue.mul(disc.w.mul(.65).add(eye.mul(.47)).add(lash.mul(.77))).mul(excitation)
+  let outColor = color.mul(sky.mul(.62).add(.38)).mul(overhead.mul(.24).add(.76))
   if (polypResponse) {
-    const nightMotion = liveScalar(polypResponse.nightMotion)
-    const nightFluoro = liveScalar(polypResponse.nightFluoro)
-    // Partially closed zoanthids tuck bright skirts inward while their neon oral mouth rings glow.
-    const skirtDim = nightMotion.mul(lash).mul(-.26).add(1)
+    const skirtDim = liveScalar(polypResponse.nightMotion).mul(lash).mul(-.26).add(1)
     outColor = outColor.mul(skirtDim)
     fluorescence = fluorescence.mul(skirtDim)
-      .add(oralFluoro.mul(mouth.mul(.42).add(eye.mul(.14))).mul(column).mul(sunGate).mul(nightFluoro))
+      .add(tissue.mul(eye).mul(.64).mul(excitation).mul(liveScalar(polypResponse.nightFluoro)))
   }
-  return {
-    color: outColor,
-    emission: color.mul(glow).mul(sky.mul(.48).add(.52)),
-    fluorescence,
-  }
+  return { color: outColor, emission: color.mul(glow).mul(sky.mul(.48).add(.52)), fluorescence }
 }
 
 // Septal bands and beaded folds share the original rosette UVs. Vary their
@@ -312,49 +278,87 @@ function shadeAcan(
   return { color, emission, fluorescence }
 }
 
-// A wide hammer face has a glowing translucent emerald-jade / mint-gold crescent tip over
-// deep fleshy olive-umber stalks — never opaque flat creamy-yellow tubes.
-function shadeHammer(
-  node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>,
+// A few pale threads follow a strand's transported cross section. Estimate
+// their angular width before atan2 so the seam cannot flicker in the flow.
+const strandRibs = wgslFn<[Node, Node, Node, Node]>(`
+fn strandRibs(section: vec2f, motion: vec2f, fleck: f32, ribs: f32) -> f32 {
+  let p = max(length(dpdx(section)), length(dpdy(section))) * ribs;
+  let fade = (1.0 - smoothstep(1.05, 3.10, p)) * smoothstep(0.52, 0.93, length(section));
+  let angle = atan2(section.y, section.x + 0.0001);
+  let bend = sin(3.0 * angle + motion.x * 8.0 + motion.y * 19.0);
+  let wave = sin(angle * ribs + motion.y * 43.0 + 0.54 * bend + 0.63 * fleck);
+  return smoothstep(0.17, 0.99, wave) * fade * (0.76 + 0.24 * bend);
+}`)
+
+function shadeEuphyllia(
+  node: MeshStandardNodeMaterial, map: DataTexture, kind: 'hammer' | 'torch', up: Node<'float'>, rim: Node<'float'>,
   polypResponse?: WebGPUCoralPolypUniforms,
 ) {
-  node.vertexColors = false
-  const tissue = vertexColor(), t = uv(1).x, seed = uv(1).y
-  const thin = tissue.a.oneMinus()
-  const sun = smoothstep(-.63, .71, up)
-  const { grain, stripe } = tentacleDetail(map)
-  const exposed = smoothstep(.30, .78, t)
-  const face = t.add(uv().x.mul(uv().x).mul(.024)).add(grain.mul(.012))
-  const lip = smoothstep(.70, .875, face)
-  const center = smoothstep(.875, .985, face.sub(seed.mul(.022)))
-  const jadeStem = mix(vec3(.07, .28, .22), vec3(.14, .34, .16), seed)
-  const hammerRim = mix(vec3(.06, .58, .44), vec3(.18, .72, .38), seed)
-  const hammerCore = mix(vec3(.22, .84, .46), vec3(.66, .88, .28), seed)
-  const shaft = mix(tissue.rgb.mul(vec3(.45, .42, .36)), vec3(.14, .10, .055), smoothstep(.35, .78, t).mul(.88))
-  const stalk = mix(shaft, jadeStem, exposed.mul(.34).add(stripe.mul(.16)))
-  const tip = mix(hammerRim, hammerCore, center)
-  const color = mix(stalk, tip, lip).mul(grain.mul(.24).add(1)).add(stripe.mul(.026))
-  const edge = rim.pow(1.85).mul(exposed)
-  const fill = thin.mul(0.56).add(lip.mul(.22)).add(edge.mul(.42))
-  const glow = lip.mul(center.oneMinus().mul(.52).add(.16)).add(edge.mul(.48))
-  node.opacityNode = thin.mul(rim.mul(-.36).add(.84)).mul(lip.mul(-.92).add(1)).oneMinus()
-  node.roughnessNode = mix(float(.52), float(.28), lip)
-  const tipGlowTint = mix(vec3(.12, .76, .54), vec3(.48, .82, .26), seed.mul(.65))
-  let emission = color.mul(fill).add(tipGlowTint.mul(glow).mul(sun.mul(.42).add(.58)))
+  const hammer = kind === 'hammer'
+  const shoulder = STRAND_SHOULDER[kind]
+  const section = uv(), motion = uv(1), t = motion.x, seed = motion.y
+  const grain = corallites(map, .0072).b.mul(2).sub(1)
+  const reach = smoothstep(.045, shoulder, t)
+  const sun = smoothstep(-.61, .76, up)
   const sky = attribute('exposure', 'float')
-  const hammerFluoro = mix(vec3(.06, 1.16, .62), vec3(.52, 1.24, .18), seed.mul(.72).add(center.mul(.28)))
-  let fluorescence = hammerFluoro.mul(lip.mul(.94).add(edge.mul(.46)))
-    .mul(sun.mul(.48).add(.52))
-    .mul(sky.mul(.72).add(.28))
+  const hue = seed.mul(29).sin().mul(.5).add(.5)
+  const warm = seed.mul(47).cos().mul(.5).add(.5)
+  const stripe = strandRibs(section, motion, grain, float(hammer ? 11 : 7)) as Node<'float'>
+
+  // From the last bending ring to the apex. A hammer's pigment turns down
+  // at both curled ends. On the torch it stops at the neck of the pearl.
+  const profile = t.sub(shoulder).div(1 - shoulder)
+  const cap = profile.add(grain.mul(.033)).add(hue.sub(.5).mul(hammer ? .07 : .23))
+  const face = hammer ? cap.add(section.x.mul(section.x).mul(.068)).add(stripe.mul(.046)) : cap
+  const lip = hammer ? smoothstep(.78, .994, face) : smoothstep(.34, .72, face)
+  const crest = smoothstep(.912, 1.04, face)
+  const column = reach.mul(lip.oneMinus())
+  const thread = stripe.mul(column)
+  const edge = rim.pow(1.65).mul(reach)
+  const shaft = hammer
+    ? mix(vertexColor().rgb.mul(vec3(.63, .53, .38)), vec3(.29, .128, .048), reach.mul(.95))
+    : mix(vec3(.37, .125, .024), vec3(.28, .155, .026), hue)
+  const neck = hammer
+    ? mix(vec3(.249, .152, .032), vec3(.412, .20, .046), hue)
+    : mix(vec3(.425, .389, .021), vec3(.106, .355, .039), warm)
+  const tint = hammer
+    ? mix(vec3(.027, .445, .36), vec3(.093, .548, .294), warm)
+    : mix(vec3(.085, .593, .52), vec3(.224, .65, .396), hue)
+  const ivory = hammer ? vec3(.60, .59, .21) : vec3(.78, .82, .72)
+  const tintWeight = smoothstep(.58, shoulder + .03, t.add(grain.mul(.091)))
+  const stalk = mix(shaft, neck, tintWeight.mul(.82).add(thread.mul(.16)))
+  const tip = mix(tint, ivory, crest.mul(hammer ? .79 : .56))
+  const color = mix(stalk, tip, lip).mul(grain.mul(hammer ? .25 : .43).add(1))
+    .add((hammer ? vec3(.021, .061, .045) : vec3(.06, .082, .014)).mul(thread))
+  const thin = hammer ? vertexColor().a.oneMinus() : reach.mul(.61)
+  if (hammer) {
+    // The sorted membrane already carries its thickness in vertex alpha.
+    node.vertexColors = false
+    const wall = smoothstep(.69, shoulder + .09, t).mul(-.73).add(1)
+    node.opacityNode = thin.mul(rim.mul(-.41).add(.89)).mul(wall).oneMinus()
+  }
+  node.normalNode = reliefNormal(grain.mul(.00021).mul(reach).add(thread.mul(.00016)))
+  node.roughnessNode = mix(float(.55), float(.328), lip).add(grain.mul(.055)).sub(thread.mul(.075))
+
+  // Light scattered through a shaded wall carries the color of the column.
+  // Restrict the cooler halo to the margin and the edge facing the lamp.
+  const through = thin.mul(sun.mul(-.63).add(.96)).add(reach.mul(.09)).add(edge.mul(.69))
+  const glow = lip.mul(sun.mul(.18).add(.092)).add(edge.mul(sun.mul(.54).add(.26)))
+  const bounce = hammer ? float(.22) : reach.mul(-.28).add(.48)
+  let emission = color.mul(through.add(bounce)).add(tint.mul(glow))
+  const fluor = hammer
+    ? mix(vec3(.064, 1.09, .64), vec3(.49, 1.21, .23), warm)
+    : mix(vec3(.12, 1.18, .77), vec3(.48, 1.22, .34), hue)
+  const veins = column.mul(hammer ? .09 : .28).add(thread.mul(.22))
+  let fluorescence = fluor.mul(lip.mul(hammer ? .57 : .91).add(edge.mul(.45)).add(veins)).mul(sky.mul(.72).add(.28))
   if (polypResponse) {
-    const nightFluoro = liveScalar(polypResponse.nightFluoro)
-    const feedPuff = liveScalar(polypResponse.feedingPuff)
-    const sweeper = sweeperStrandMask(seed).mul(lip.mul(.82).add(edge.mul(.38)))
-    fluorescence = fluorescence.mul(nightFluoro.mul(.11).add(1))
-      .add(vec3(.08, .92, .48).mul(sweeper).mul(nightFluoro).mul(.34))
-    emission = emission
-      .add(vec3(.06, .66, .38).mul(sweeper).mul(nightFluoro).mul(.10))
-      .add(tipGlowTint.mul(lip.mul(.65).add(edge.mul(.25))).mul(feedPuff).mul(.18))
+    const night = liveScalar(polypResponse.nightFluoro)
+    const feed = liveScalar(polypResponse.feedingPuff)
+    const sweeper = sweeperStrandMask(seed).mul(lip.mul(.80).add(edge.mul(.37))).mul(night)
+    fluorescence = fluorescence.mul(night.mul(hammer ? .11 : .24).add(1))
+      .add(fluor.mul(sweeper).mul(hammer ? .34 : .62))
+    emission = emission.add(fluor.mul(sweeper).mul(hammer ? .10 : .24))
+      .add(tint.mul(lip.mul(.68).add(edge.mul(.23))).mul(feed).mul(.20))
   }
   return { color: color.mul(sky.mul(.84).add(.16)), emission: emission.mul(sky.mul(.66).add(.34)), fluorescence }
 }
@@ -366,12 +370,12 @@ export function shadeCoralTissue(
   polypResponse?: WebGPUCoralPolypUniforms,
 ) {
   switch (tissue) {
-    case 'hammer': return shadeHammer(node, map, up, rim, polypResponse)
+    case 'hammer':
+    case 'torch': return shadeEuphyllia(node, map, tissue, up, rim, polypResponse)
     case 'acan': return shadeAcan(node, map, base, up, rim, polypResponse)
     case 'zoanthid': return shadeZoanthids(node, map, up, rim, polypResponse)
     case 'cushion': return shadeCushion(node, map, up, rim)
     case 'plate': return shadePlate(node, map, base, up, rim)
-    case 'torch':
-    case 'bubble': return shadeTentacles(node, map, tissue === 'torch', up, rim, polypResponse)
+    case 'bubble': return shadeBubble(node, map, up, rim, polypResponse)
   }
 }

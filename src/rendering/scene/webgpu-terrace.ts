@@ -7,6 +7,7 @@ import {
   type Object3D,
 } from 'three/webgpu'
 import { color as rgb, float, mix, smoothstep, vec3, vertexColor } from 'three/tsl'
+import { shadeChalice } from './webgpu-chalice'
 import { corallites, reliefNormal } from './webgpu-corallites'
 import type { CoralFlowUniforms } from './coral-material'
 
@@ -76,9 +77,10 @@ export function shadeWebGPUTerraceCoral(
 
   const scroll = colonyId === 'reef-turbinaria-honeycomb'
   const cane = colonyId === 'reef-caulastraea-mint'
-  const detail = corallites(map, scroll ? .0087 : cane ? .008 : .013)
+  const chalice = colonyId === 'reef-echinophyllia-lagoon'
+  const detail = corallites(map, scroll ? .0087 : cane || chalice ? .008 : .013)
   const mottling = detail.b.mul(.61).add(.71)
-  if (!scroll) node.normalNode = reliefNormal(detail.a.mul(cane ? .0019 : .0042))
+  if (!scroll && !chalice) node.normalNode = reliefNormal(detail.a.mul(cane ? .0019 : .0042))
   let color = baseColor.mul(mottling)
   let contact = mask.a.pow(1.35).mul(0.80).add(0.20)
   let sssStrength = u.uSubsurfaceStrength.value
@@ -125,34 +127,14 @@ export function shadeWebGPUTerraceCoral(
       .mul(mouth.mul(.95).add(shoulder.mul(.46)).add(rim.pow(1.9).mul(.28)))
       .mul(sunGate)
       .mul(contact)
-  } else if (colonyId === 'reef-echinophyllia-lagoon') {
-    // Transform dry crumpled slate appearance into lush, glossy, plump *Echinophyllia* lagoon chalice
-    // tissue: velvety deep marine-indigo valleys, rich cerulean-teal flesh, luminous electric-mint/gold
-    // raised corallite eyes, and a softly glowing translucent aquamarine growth margin.
-    const luma = color.r.mul(0.2126).add(color.g.mul(0.7152)).add(color.b.mul(0.0722))
-    const fleshyFold = vec3(0.045, 0.11, 0.24)
-    const lagoonFlesh = mix(vec3(0.06, 0.30, 0.48), vec3(0.12, 0.56, 0.66), smoothstep(0.14, 0.62, luma))
-    const oralEye = mix(vec3(0.38, 0.92, 0.56), vec3(0.96, 0.72, 0.20), mask.b)
-    const growthRim = vec3(0.26, 0.86, 0.84)
-    const eyeMask = smoothstep(0.42, 0.82, detail.r)
-    const rimMask = smoothstep(0.55, 0.94, tip)
-
-    color = mix(fleshyFold, lagoonFlesh, smoothstep(0.05, 0.38, luma))
-    color = color.mul(detail.g.mul(-0.34).add(1.0))
-    color = mix(color, oralEye, eyeMask.mul(0.84))
-    color = mix(color, growthRim, rimMask.mul(0.62))
-    color = color.mul(sun.mul(0.28).add(0.72))
-
-    // Soften dry papery micro-normal slightly so fleshy wet chalice mucus reads plump & organic.
-    node.normalNode = reliefNormal(detail.a.mul(0.0028))
-    scattering = tip.mul(0.24).add(eyeMask.mul(0.32)).add(0.10)
-    contact = mask.a.pow(1.60).mul(0.86).add(0.14)
-    node.roughnessNode = mix(float(0.36), float(0.18), eyeMask.max(rimMask))
-    sssStrength *= 1.35
-    glowStrength *= 0.95
-    const eyeGlow = mix(vec3(0.12, 1.22, 0.66), vec3(1.24, 0.58, 0.10), mask.b).mul(eyeMask.mul(0.96))
-    const marginGlow = vec3(0.10, 1.08, 1.14).mul(rimMask.mul(0.74).add(rim.pow(2.0).mul(0.22)))
-    fluorescence = eyeGlow.add(marginGlow).mul(sunGate).mul(contact)
+  } else if (chalice) {
+    const tissue = shadeChalice(node, baseColor, detail, tip, mask.b)
+    color = tissue.color.mul(sun.mul(.25).add(.75))
+    scattering = tissue.scattering
+    contact = mask.a.pow(1.60).mul(.86).add(.14)
+    sssStrength *= .78
+    glowStrength *= .36
+    fluorescence = tissue.fluorescence.mul(sunGate).mul(contact)
   } else {
     // Citrine has a supplied growth channel. Separate its cream axial
     // growth from olive tissue further down each crowded branch.

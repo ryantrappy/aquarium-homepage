@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest'
 import { createCaustics } from './caustics'
 import { getSurfaceInputs } from './surface-inputs'
 import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
-import { layerMontipora, shapeBranchCrown, shapeTentacles } from './reef-growth'
+import { layerMontipora, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { joinBranchSeams, shapeRadialCups } from './branch-tissue'
 import { growTentacles } from './reef-tentacles'
 import { inflateAcan } from './acan-tissue'
@@ -472,6 +472,39 @@ it.each([7, 8, 10, 15, 18])('plants zoanthid buds below the parent collars at co
   expect(grown.boundingSphere!.radius).toBeLessThan(.30)
 })
 
+it.each([false, true])('keeps the five zoanthid pigment patterns in the mounted WebGPU skin (compact %s)', compact => {
+  function sample(id: number) {
+    const source = maxColony(id)
+    const original = source.getAttribute('color').array.slice()
+    const skin = expandZoanthids(source, true, compact)!
+    const { color, uv, uv1 } = skin.attributes
+    const mouth = new THREE.Color(0, 0, 0), face = mouth.clone(), skirt = mouth.clone()
+    const pigment = new THREE.Color()
+    for (let i = 0; i < uv.count; i++) {
+      const radius = Math.hypot(uv.getX(i), uv.getY(i))
+      if (uv1.getX(i) === 1) skirt.add(pigment.fromBufferAttribute(color, i))
+      else if (radius === 0) mouth.add(pigment.fromBufferAttribute(color, i))
+      else if (Math.abs(radius - .43) < .001) face.add(pigment.fromBufferAttribute(color, i))
+    }
+    expect(source.getAttribute('color').array).toStrictEqual(original)
+    skin.dispose()
+    source.dispose()
+    return { mouth, face, skirt }
+  }
+  const orange = sample(7), mint = sample(8), arch = sample(10), lime = sample(15), violet = sample(18)
+  for (const { mouth, face, skirt } of [orange, arch, lime]) {
+    expect(mouth.r).toBeGreaterThan(mouth.g * 2)
+    expect(face.g).toBeGreaterThan(face.r * 1.5)
+    expect(skirt.r).toBeGreaterThan(skirt.g * 2)
+  }
+  expect(orange.face.b).toBeGreaterThan(orange.face.g * .85)
+  expect(lime.face.g).toBeGreaterThan(lime.face.b * 2)
+  expect(mint.skirt.g).toBeGreaterThan(mint.skirt.r)
+  expect(mint.mouth.g).toBeGreaterThan(mint.mouth.r)
+  expect(violet.skirt.b).toBeGreaterThan(violet.skirt.g * 2)
+  expect(violet.face.b).toBeGreaterThan(violet.face.r * 1.5)
+})
+
 it.each([3, 13, 15])('keeps every crown when Standard simplifies the WebGPU colony at index %i', id => {
   // Use the same input for both builds to isolate the runtime subdivision
   // count from the differences between the source GLBs.
@@ -533,6 +566,27 @@ it('keeps new Montipora growth on both faces of the bevel of each WebGPU fan', (
   expect(source.hasAttribute('plateMargin')).toBe(false)
   expect(layers.getAttribute('position').array).toEqual(compatibility.getAttribute('position').array)
   expect(layers.index!.count).toBe(source.index!.count * 4)
+})
+
+it('seats both inclined chalice supports without moving the plates or changing the source geometry', () => {
+  const source = readGeometry('src/rendering/assets/corals/custom-colonies/reef-echinophyllia-lagoon.glb')
+  const { position, color } = source.attributes
+  const original = position.array.slice()
+  const mounted = seatChaliceSupports(source)!
+  verifySkin(mounted)
+  const after = mounted.attributes.position
+  const phases = new Set<number>()
+  for (let i = 0; i < position.count; i++) {
+    if (position.getY(i) === after.getY(i)) continue
+    phases.add(Math.round(color.getZ(i) * 10))
+    expect(color.getY(i)).toBeLessThan(.006)
+    expect(after.getY(i)).toBeCloseTo(position.getX(i) > 0 ? .032 : .058, 5)
+    expect(after.getY(i)).toBeLessThan(position.getY(i))
+  }
+  expect(phases).toEqual(new Set([1, 7]))
+  expect(position.array).toEqual(original)
+  expect(mounted.index!.array).toEqual(source.index!.array)
+  expect(seatChaliceSupports(mounted)).toBeUndefined()
 })
 
 it('keeps dimpled scroll cups on the upper faces and off the growing edge', () => {

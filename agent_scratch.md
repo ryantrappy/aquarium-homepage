@@ -824,3 +824,13 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-29 — Root reviewed the retained entries and the local brainstorm. AQ-70.11.11 is actioned. The initial lighting, stone, sand and staghorn reviews are actioned in PRs 172, 173, 174 and 176. Other coral comparisons and separate roadmap items remain pending. The two review sizes, WebGPU priority, unchanged WebGL, model ownership and owner-managed deployment remain current policy. Earlier branch sequencing is superseded.
 
 2026-12-29 — Root reviewed the retained entries and the local brainstorm. AQ-70.11.12 is actioned. The earlier reef work through PR 178 is actioned. Remaining reef comparisons and separate roadmap items are pending. The two review sizes, WebGPU priority, unchanged WebGL, model ownership and owner-managed deployment remain current policy. Earlier branch sequencing is superseded.
+
+2026-12-29 — Root reviewed the retained entries and the local brainstorm. AQ-70.11.13 is actioned. The earlier reef work through PR 180 is actioned. Remaining reef comparisons and separate roadmap items are pending. The two review sizes, WebGPU priority, unchanged WebGL, model ownership and owner-managed deployment remain current policy. Earlier branch sequencing is superseded.
+
+2026-12-30 — Root reviewed the retained entries through AQ-70.11.13 and the local brainstorming note. Recorded deliveries and the brainstorm are actioned. Earlier branch orders, laptop-only checks and study mappings are superseded. WebGPU first, both review sizes, preserved models, unchanged WebGL, separate comparisons, scoped commits and owner deployment remain current policy. The chalice is under review in PR 186. The remaining coral comparison is pending. Separate roadmap tasks stay in Backlog.
+
+2026-12-30 — AQ-70.11.14 actioned. Root verified the five WebGPU color patterns on full and compact crowns, two screen sizes, link activation and the WebGL fallback. The foreground tissue comparison is pending. No deployment.
+
+2026-12-30 — Root resumed and reviewed the retained entries through AQ-70.11.14. Earlier deliveries and the local brainstorm are actioned. Previous branch ordering, the laptop-only review and study mappings are superseded. Native WebGPU, the two review sizes, unchanged WebGL, model ownership, scoped commits, separate comparison PRs and owner deployment remain current policy. AQ-70.11.15 is in review. Subsequent coral comparisons and separate roadmap items are pending.
+
+2026-12-30 — AQ-70.11.15 actioned. Root verified the hammer and torch at both review sizes and in the live production build. The red Acan comparison is pending. No deployment.
