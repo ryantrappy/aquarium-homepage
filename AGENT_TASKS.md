@@ -4,7 +4,7 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-70.11.17, AQ-70.11.15, AQ-70.11.14, AQ-70.11.13, AQ-70.11.12, AQ-70.11.11, AQ-224, AQ-223, AQ-222, AQ-221, AQ-193, AQ-199, AQ-209, AQ-190, AQ-188, AQ-187, AQ-186, AQ-185, AQ-184, AQ-183, AQ-167, AQ-166, AQ-165, AQ-164, AQ-163, AQ-161, AQ-159, AQ-157, AQ-17.2, AQ-17, AQ-16, AQ-154, AQ-155, AQ-70.9, AQ-70.10, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-70.11.20, AQ-70.11.19, AQ-70.11.18, AQ-70.11.17, AQ-70.11.15, AQ-70.11.14, AQ-70.11.13, AQ-70.11.12, AQ-70.11.11, AQ-224, AQ-223, AQ-222, AQ-221, AQ-193, AQ-199, AQ-209, AQ-190, AQ-188, AQ-187, AQ-186, AQ-185, AQ-184, AQ-183, AQ-167, AQ-166, AQ-165, AQ-164, AQ-163, AQ-161, AQ-159, AQ-157, AQ-17.2, AQ-17, AQ-16, AQ-154, AQ-155, AQ-70.9, AQ-70.10, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
 Updated: 2026-12-30
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
@@ -17,6 +17,15 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Candy Cane, Green Cushion, and Rose Anemone realism — 2026-12-30
+
+Three additional WebGPU coral rounds (`AQ-70.11.18`, `AQ-70.11.19`, `AQ-70.11.20`, ready for Root review on `feat/aq70.11.17-acan-tissue`) refine the remaining foreground and mid-reef focal colonies while keeping source GLBs and WebGL unchanged:
+- **Mint Candy Cane (`AQ-70.11.18`)**: `inflateCandyCane()` plumps fleshy trumpet shoulders with stalks pinned; `webgpu-terrace.ts` deepens stalk troughs and shifts the bleached cups to glossy translucent emerald-jade with chartreuse oral slits ([before](docs/asset-evidence/aq70.11.18/detail-before.webp) → [after](docs/asset-evidence/aq70.11.18/detail-after.webp)).
+- **Green Cushion (`AQ-70.11.19`)**: `sculptGreenCushion()` adds billowing organic mound-and-valley relief and extended splayed polyp tufts with basal contact pinned; `shadeCushion()` matches inter-mound emerald valleys against sunlit chartreuse-lime tips ([before](docs/asset-evidence/aq70.11.19/detail-before.webp) → [after](docs/asset-evidence/aq70.11.19/detail-after.webp)).
+- **Rose Bubble-Tip Anemone (`AQ-70.11.20`)**: `growTentacles()` slims and arches the non-torch bubble-tip tentacles with varied length and tapered pearl tips (preserving clownfish hosting, strand deflection, and compact LODs); `shadeBubble()` replaces opaque cyan-mint tips with warm translucent peach-rose and apricot-ivory papillae over a deep plum-rose core ([before](docs/asset-evidence/aq70.11.20/detail-before.webp) → [after](docs/asset-evidence/aq70.11.20/detail-after.webp), [actinic](docs/asset-evidence/aq70.11.20/detail-actinic.webp)).
+
+Verified native Apple Metal Chrome WebGPU Max (`1440×900`, `402×874`, left/right detail macros, Sunset, Actinic Night), WebGPU Standard, and WebGL fallback (`0` console errors), plus full Vitest suite, typecheck, 32 manifest files, 27 clips, production build, and `git diff --check`. No deployment.
 
 ## Pillowy Acanthastrea fleshy lobes and contact — 2026-12-30
 

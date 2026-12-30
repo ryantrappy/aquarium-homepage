@@ -38,41 +38,44 @@ function shadeBubble(
   polypResponse?: WebGPUCoralPolypUniforms,
 ) {
   const mask = uv(1), t = mask.x, seed = mask.y
-  const light = smoothstep(-.7, .72, up)
+  const light = smoothstep(-.68, .74, up)
   const { grain, stripe } = tentacleDetail(map)
   const hue = seed.mul(27).sin().mul(.5).add(.5)
   const warm = seed.mul(46).cos().mul(.5).add(.5)
+  // Deep plum-rose core transitioning smoothly into warm translucent coral-peach
+  // stalks and glowing pearlescent apricot-ivory tips (matching the reef guide).
   const base = vec3(.44, .215, .195)
-  const stem = mix(vec3(.78, .323, .202), vec3(.46, .354, .225), hue)
-  const crown = mix(vec3(1.15, .173, .188), vec3(1.22, .328, .14), seed)
-  const cap = smoothstep(.867, .994, t.add(hue.mul(.03).sub(.02)))
-  const pearl = mix(vec3(.089, .81, .46), vec3(.99, .633, .32), warm)
-  let color = mix(base, stem, smoothstep(.02, .52, t))
-  color = mix(color, crown, smoothstep(.444, .84, t))
-  color = mix(color, pearl, cap)
-  color = color.mul(grain.mul(.33).add(1)).add(stripe.mul(.285))
-  // A pinpoint of rose pigment at the apex of the pale papilla.
-  color = mix(color, vec3(.84, .17, .225), smoothstep(.976, .999, t).mul(.67))
-  // Scattered light carries pigment onto the shadowed side. Keep it weak at
-  // the root, where light passes through more layers of neighboring tissue.
-  const exposed = smoothstep(.18, .95, t)
-  const wrap = exposed.mul(light.mul(-.24).add(.46)).add(t.mul(.13))
-  const edge = rim.pow(2).mul(exposed).mul(.87)
-  const tipResponse = cap.mul(light.mul(.37).add(.15))
-  const glow = vec3(.41, .52, .32)
-  const transmission = wrap.add(smoothstep(.05, .52, t).mul(.39))
-  const freckles = smoothstep(.52, .96, grain).mul(smoothstep(.46, .8, t))
-  let emission = color.mul(transmission.add(edge)).add(glow.mul(tipResponse)).add(freckles.mul(.37))
-  node.roughnessNode = mix(float(.62), float(.42), exposed).add(grain.mul(.073))
+  const core = mix(vec3(.22, .062, .068), base, smoothstep(.02, .32, t))
+  const stem = mix(vec3(.74, .235, .215), vec3(.60, .255, .195), hue)
+  const crown = mix(vec3(.96, .33, .265), vec3(1.04, .44, .225), seed)
+  const cap = smoothstep(.845, .988, t.add(hue.mul(.035).sub(.02)))
+  const pearl = mix(vec3(1.0, .74, .62), vec3(.98, .86, .70), warm)
+  let color = mix(core, stem, smoothstep(.06, .52, t))
+  color = mix(color, crown, smoothstep(.42, .82, t))
+  color = mix(color, pearl, cap.mul(.86))
+  color = color.mul(grain.mul(.28).add(1)).add(stripe.mul(.22))
+  // A delicate pinpoint of rose-crimson pigment at the apex of the translucent papilla.
+  color = mix(color, vec3(.88, .17, .23), smoothstep(.972, .999, t).mul(.62))
+  // Soft water-filled subsurface scatter across the upper stalks and pearl tips
+  // while keeping the shaded core grounded and rich.
+  const exposed = smoothstep(.18, .94, t)
+  const wrap = exposed.mul(light.mul(-.20).add(.42)).add(t.mul(.10))
+  const edge = rim.pow(1.9).mul(exposed).mul(.84)
+  const tipResponse = cap.mul(light.mul(.34).add(.16))
+  const glow = vec3(.96, .58, .44)
+  const transmission = wrap.add(smoothstep(.08, .56, t).mul(.32))
+  const freckles = smoothstep(.54, .96, grain).mul(smoothstep(.44, .82, t))
+  let emission = color.mul(transmission.add(edge)).add(glow.mul(tipResponse)).add(freckles.mul(.26))
+  node.roughnessNode = mix(float(.58), float(.34), exposed).add(grain.mul(.065))
   const sky = attribute('exposure', 'float')
-  const stemFluoro = mix(vec3(1.06, .20, .34), vec3(1.18, .36, .14), hue).mul(exposed.mul(.36).add(edge.mul(.42)))
-  const tipFluoro = mix(vec3(1.24, .32, .42), vec3(1.28, .56, .18), warm).mul(cap.mul(.84).add(stripe.mul(.18)))
+  const stemFluoro = mix(vec3(1.12, .20, .30), vec3(1.22, .34, .14), hue).mul(exposed.mul(.38).add(edge.mul(.44)))
+  const tipFluoro = mix(vec3(1.26, .42, .38), vec3(1.30, .62, .22), warm).mul(cap.mul(.88).add(stripe.mul(.18)))
   let fluorescence = stemFluoro.add(tipFluoro).mul(sky.mul(.75).add(.25))
   if (polypResponse) {
     fluorescence = fluorescence.mul(liveScalar(polypResponse.nightFluoro).mul(.16).add(1))
     emission = emission.add(glow.mul(cap.mul(.70).add(exposed.mul(.20))).mul(liveScalar(polypResponse.feedingPuff)).mul(.16))
   }
-  return { color: color.mul(exposed.mul(.34).add(.57)).mul(sky), emission: emission.mul(sky.mul(.68).add(.32)), fluorescence }
+  return { color: color.mul(exposed.mul(.36).add(.54)).mul(sky), emission: emission.mul(sky.mul(.66).add(.34)), fluorescence }
 }
 
 function shadePlate(

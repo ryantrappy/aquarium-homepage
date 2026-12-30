@@ -88,6 +88,27 @@ describe('webgpu secondary coral polish (AQ-70.11.8)', () => {
     map.dispose()
   })
 
+  it('keeps Rose Bubble-Tip Anemone warm peach-ivory tips and live feeding/night responses', () => {
+    expect(tissueSource).toContain('const pearl = mix(vec3(1.0, .74, .62), vec3(.98, .86, .70), warm)')
+    const node = new MeshStandardNodeMaterial()
+    const map = new DataTexture()
+    const response = createWebGPUCoralPolypUniforms()
+    const shaded = shadeCoralTissue(node, 'bubble', map, vec3(0.6, 0.3, 0.3), float(0.4), float(0.5), response)
+    const references = (graph: typeof shaded.emission) => {
+      const objects = new Set<unknown>()
+      graph.traverse(child => {
+        if ('object' in child) objects.add(child.object)
+      })
+      return objects
+    }
+    expect(references(shaded.emission).has(response.feedingPuff)).toBe(true)
+    expect(references(shaded.fluorescence).has(response.nightFluoro)).toBe(true)
+    expect(node.roughnessNode).not.toBeNull()
+    expect(shaded.fluorescence.isNode).toBe(true)
+    node.dispose()
+    map.dispose()
+  })
+
   it('shades the mounted zoanthid pigment once and adds relief without replacing the shared detail map', () => {
     const node = new MeshStandardNodeMaterial({ vertexColors: true })
     const map = new DataTexture()
