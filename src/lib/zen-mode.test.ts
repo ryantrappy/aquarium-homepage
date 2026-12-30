@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  formatZenAutoCruiseAnnouncement,
   formatZenModeAnnouncement,
   hasOpenDialog,
   isEditableTarget,
+  parseZenAutoCruiseQuery,
   resolveZenShortcutAction,
 } from './zen-mode'
 
@@ -101,5 +103,19 @@ describe('Zen display mode shortcut guards & announcements (AQ-180)', () => {
     expect(formatZenModeAnnouncement(true)).toContain('Zen display mode enabled')
     expect(formatZenModeAnnouncement(true)).toContain('Show controls')
     expect(formatZenModeAnnouncement(false)).toContain('Zen display mode disabled')
+  })
+
+  it('toggles Zen Auto-Cruise on C only while Zen mode is active and parses ?cruise=on (AQ-207)', () => {
+    expect(resolveZenShortcutAction(keyEvent('c'), { zenMode: false })).toBeNull()
+    expect(resolveZenShortcutAction(keyEvent('c'), { zenMode: true })).toBe('toggle-auto-cruise')
+    expect(resolveZenShortcutAction(keyEvent('C'), { zenMode: true })).toBe('toggle-auto-cruise')
+    expect(resolveZenShortcutAction(keyEvent('c', { ctrlKey: true }), { zenMode: true })).toBeNull()
+    expect(parseZenAutoCruiseQuery('?cruise=on')).toBe(true)
+    expect(parseZenAutoCruiseQuery('?cruise=1')).toBe(true)
+    expect(parseZenAutoCruiseQuery('?cruise=off')).toBe(false)
+    expect(parseZenAutoCruiseQuery('')).toBe(false)
+    expect(formatZenAutoCruiseAnnouncement(true)).toContain('Zen Auto-Cruise started')
+    expect(formatZenAutoCruiseAnnouncement(false, 'user-input')).toContain('manual camera control')
+    expect(formatZenAutoCruiseAnnouncement(false, 'reduced-motion')).toContain('reduced motion')
   })
 })

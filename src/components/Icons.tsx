@@ -64,6 +64,16 @@ export function EyeIcon(props: IconProps) {
   )
 }
 
+export function CompassIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <circle cx="12" cy="12" r="8.4" stroke="currentColor" strokeWidth="1.7" />
+      <path d="m15.4 8.6-2.2 5.2-4.6 1.6 2.2-5.2 4.6-1.6Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" />
+    </svg>
+  )
+}
+
 export function SoundIcon({ enabled, ...props }: IconProps & { enabled: boolean }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>

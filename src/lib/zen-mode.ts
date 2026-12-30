@@ -1,6 +1,25 @@
 /** Keyboard shortcut guards and status messaging for Zen display mode & photo capture (AQ-180). */
 
-export type ZenShortcutAction = 'enter-zen' | 'exit-zen' | 'capture-snapshot'
+export type ZenShortcutAction = 'enter-zen' | 'exit-zen' | 'capture-snapshot' | 'toggle-auto-cruise'
+
+export const ZEN_AUTO_CRUISE_QUERY_PARAM = 'cruise'
+
+export function parseZenAutoCruiseQuery(search?: string): boolean {
+  const rawSearch = search !== undefined
+    ? search
+    : typeof window !== 'undefined'
+      ? window.location.search
+      : ''
+  if (!rawSearch) return false
+  try {
+    const raw = new URLSearchParams(rawSearch).get(ZEN_AUTO_CRUISE_QUERY_PARAM)
+    if (raw === null) return false
+    const normalized = raw.trim().toLowerCase()
+    return normalized === '1' || normalized === 'true' || normalized === 'on'
+  } catch {
+    return false
+  }
+}
 
 const EDITABLE_TAG_RE = /^(INPUT|TEXTAREA|SELECT)$/
 
@@ -58,6 +77,9 @@ export function resolveZenShortcutAction(
   if (event.key === 'h' || event.key === 'H') {
     return options.zenMode ? 'exit-zen' : 'enter-zen'
   }
+  if ((event.key === 'c' || event.key === 'C') && options.zenMode) {
+    return 'toggle-auto-cruise'
+  }
   if (event.key === 'p' || event.key === 'P') {
     return 'capture-snapshot'
   }
@@ -69,4 +91,18 @@ export function formatZenModeAnnouncement(zenMode: boolean): string {
   return zenMode
     ? 'Zen display mode enabled. Controls and labels hidden. Press H, Escape, or activate Show controls to restore them.'
     : 'Zen display mode disabled. Aquarium controls and labels restored.'
+}
+
+/** Polite screen-reader status copy for Zen Mode Auto-Cruise ambient tour (AQ-207). */
+export function formatZenAutoCruiseAnnouncement(enabled: boolean, reason?: 'user-input' | 'reduced-motion'): string {
+  if (enabled) {
+    return 'Zen Auto-Cruise started. The camera will glide calmly between inhabitants and scenic viewpoints.'
+  }
+  if (reason === 'user-input') {
+    return 'Zen Auto-Cruise paused for manual camera control.'
+  }
+  if (reason === 'reduced-motion') {
+    return 'Zen Auto-Cruise disabled while reduced motion is active.'
+  }
+  return 'Zen Auto-Cruise stopped.'
 }
