@@ -12,6 +12,7 @@ export const RIO_NEGRO_HARDSCAPE_URLS = Object.freeze({
   surfaceCurtain: new URL('../assets/freshwater/rn-surface-root-curtain.glb', import.meta.url).href,
   backgroundForest: new URL('../assets/freshwater/rn-background-forest.glb', import.meta.url).href,
   leafLitterKit: new URL('../assets/freshwater/rn-leaf-litter-kit.glb', import.meta.url).href,
+  floatingFrogbit: new URL('../assets/freshwater/rn-floating-frogbit.glb', import.meta.url).href,
 })
 
 export const RIO_NEGRO_FISH_MODEL_URLS: Readonly<Record<RioNegroSpeciesId, string>> = Object.freeze({
@@ -108,6 +109,7 @@ export type RioNegroHardscapeTemplates = Readonly<{
   surfaceCurtain: THREE.Object3D
   backgroundForest?: THREE.Object3D
   leafLitterKit: THREE.Object3D
+  floatingFrogbit?: THREE.Object3D
 }>
 
 export const RIO_NEGRO_SURFACE_LEAF_COUNTS = Object.freeze({
@@ -238,6 +240,7 @@ export type RioNegroHabitatAssembly = Readonly<{
   group: THREE.Group
   surfaceCurtain: THREE.Object3D
   backgroundForest?: THREE.Object3D
+  floatingFrogbitGroup?: THREE.Group
   surfaceLeafBatch?: THREE.InstancedMesh
   humicMoteBatch?: THREE.InstancedMesh
   obstacles: SolidObstacleVolume[]
@@ -245,6 +248,7 @@ export type RioNegroHabitatAssembly = Readonly<{
   leafInstanceCount: number
   surfaceLeafCount: number
   humicMoteCount: number
+  floatingFrogbitCount: number
   update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean): void
   dispose(): void
 }>
@@ -386,6 +390,87 @@ export function assembleRioNegroHabitat(
       }
     })
     group.add(backgroundForest)
+  }
+
+  // 3c. Living floating Amazon frogbit (Limnobium laevigatum) canopy rafts & silky trailing roots (AQ-231)
+  let floatingFrogbitGroup: THREE.Group | undefined
+  const frogbitRafts: Array<{
+    node: THREE.Object3D
+    baseX: number
+    baseY: number
+    baseZ: number
+    baseYaw: number
+    phase: number
+  }> = []
+  if (templates.floatingFrogbit) {
+    floatingFrogbitGroup = new THREE.Group()
+    floatingFrogbitGroup.name = 'RioNegroFloatingFrogbit'
+    // Frame the left & right upper waterline margins + rear accent while keeping the central sunbeam wide open
+    const raftSpecs = narrow
+      ? [
+          { x: -1.18, z: -2.20, scale: 0.78, yaw: 0.25, phase: 0.4 },
+          { x: 1.24, z: -2.35, scale: 0.74, yaw: -2.15, phase: 2.1 },
+          { x: -0.15, z: -3.15, scale: 0.68, yaw: 1.35, phase: 4.0 },
+        ]
+      : [
+          { x: -3.25, z: -2.35, scale: 1.08, yaw: 0.35, phase: 0.3 },
+          { x: -1.78, z: -2.65, scale: 0.96, yaw: 1.85, phase: 1.7 },
+          { x: 1.92, z: -2.55, scale: 0.98, yaw: -1.20, phase: 3.2 },
+          { x: 3.40, z: -2.25, scale: 1.06, yaw: 2.65, phase: 4.6 },
+          { x: -0.18, z: -3.45, scale: 0.86, yaw: -0.55, phase: 5.5 },
+        ]
+
+    for (let i = 0; i < raftSpecs.length; i++) {
+      const spec = raftSpecs[i]!
+      const raft = templates.floatingFrogbit.clone(true)
+      raft.name = `RioNegroFrogbitRaft_${i}`
+      raft.traverse(node => {
+        if (!(node instanceof THREE.Mesh)) return
+        node.castShadow = false
+        node.receiveShadow = false
+        node.raycast = () => {}
+        node.userData.shaftNonOccluder = true
+        const isRoot = /root/i.test(node.name)
+        const mats = Array.isArray(node.material) ? node.material : [node.material]
+        const fresh = mats.map(mat => {
+          if (!(mat instanceof THREE.MeshStandardMaterial)) return mat
+          const copy = mat.clone()
+          copy.vertexColors = false
+          copy.metalness = 0
+          copy.envMapIntensity = 0.22
+          if (isRoot) {
+            // Silky pale-ivory submerged water roots softly catching overhead golden canopy light
+            copy.color.setRGB(1.56, 1.40, 1.06)
+            copy.emissive = new THREE.Color('#644b24')
+            copy.emissiveIntensity = 0.38
+            copy.roughness = Math.max(0.80, Math.min(0.95, copy.roughness))
+            copy.side = THREE.FrontSide
+          } else {
+            // Backlit translucent olive-jade floating frogbit undersides warmed by blackwater sun
+            copy.color.setRGB(1.42, 1.54, 0.90)
+            copy.emissive = new THREE.Color('#5a7020')
+            copy.emissiveIntensity = 0.62
+            copy.roughness = Math.max(0.56, Math.min(0.86, copy.roughness))
+            copy.side = THREE.DoubleSide
+          }
+          return copy
+        })
+        node.material = Array.isArray(node.material) ? fresh : fresh[0]!
+      })
+      raft.scale.set(spec.scale, spec.scale * (narrow ? 0.86 : 0.96), spec.scale)
+      raft.position.set(spec.x, RIO_NEGRO_SURFACE_LEAF_Y + 0.008, spec.z)
+      raft.rotation.set(0, spec.yaw, 0)
+      floatingFrogbitGroup.add(raft)
+      frogbitRafts.push({
+        node: raft,
+        baseX: spec.x,
+        baseY: RIO_NEGRO_SURFACE_LEAF_Y + 0.012,
+        baseZ: spec.z,
+        baseYaw: spec.yaw,
+        phase: spec.phase,
+      })
+    }
+    group.add(floatingFrogbitGroup)
   }
 
   // 4. GPU-instanced multi-stage curled broadleaf litter & twigs clustered around root feet & eddies
@@ -686,6 +771,7 @@ export function assembleRioNegroHabitat(
     group,
     surfaceCurtain,
     backgroundForest,
+    floatingFrogbitGroup,
     surfaceLeafBatch,
     humicMoteBatch,
     obstacles,
@@ -693,11 +779,18 @@ export function assembleRioNegroHabitat(
     leafInstanceCount,
     surfaceLeafCount: surfaceLeafSeeds.length,
     humicMoteCount: humicMoteSeeds.length,
+    floatingFrogbitCount: frogbitRafts.length,
     update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean) {
       if (disposed || paused || reducedMotion) return
       // Gentle laminar Amazon riverine drift on the hanging upper surface rootlets
       surfaceCurtain.rotation.z = Math.sin(elapsedSeconds * 0.52) * 0.014 + Math.sin(elapsedSeconds * 1.13) * 0.005
       surfaceCurtain.rotation.x = Math.cos(elapsedSeconds * 0.38) * 0.008
+      for (const raft of frogbitRafts) {
+        raft.node.position.x = raft.baseX + Math.sin(elapsedSeconds * 0.36 + raft.phase) * 0.045
+        raft.node.position.y = raft.baseY + Math.sin(elapsedSeconds * 1.05 + raft.phase * 1.4) * 0.008
+        raft.node.rotation.y = raft.baseYaw + Math.sin(elapsedSeconds * 0.28 + raft.phase) * 0.055
+        raft.node.rotation.z = Math.sin(elapsedSeconds * 0.64 + raft.phase) * 0.022
+      }
       if (surfaceLeafBatch && surfaceLeafSeeds.length > 0) {
         for (let i = 0; i < surfaceLeafSeeds.length; i++) {
           const pose = evaluateSurfaceCanopyLeafTransform(surfaceLeafSeeds[i]!, elapsedSeconds, surfaceLeafSpanHalfX)
