@@ -123,9 +123,11 @@ export type ReefAudioEngine = {
   getVolume(): number
   getTargetGain(): number
   getHabitatPreset(): HabitatPreset
+  isRainShowerEnabled?(): boolean
   setEnabled(enabled: boolean): boolean
   setVolume(volume: number): void
   setHabitatPreset(preset: HabitatPreset): void
+  setRainShower?(enabled: boolean): void
   setPaused(paused: boolean): void
   setReducedMotion(reduced: boolean): void
   setHidden(hidden: boolean): void
@@ -303,6 +305,7 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
   let enabled = false
   let volume = DEFAULT_REEF_AUDIO_VOLUME
   let habitatPreset: HabitatPreset = options.habitatPreset ?? DEFAULT_HABITAT_PRESET
+  let rainShowerEnabled = false
   let paused = false
   let reducedMotion = false
   let hidden = Boolean(doc?.hidden)
@@ -331,6 +334,7 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
     shimmerGain: GainNode
     shimmerAmpLfo: OscillatorNode
     shimmerAmpLfoGain: GainNode
+    rainGain: GainNode
   } | null = null
   const activeTransients = new Set<TransientEntry>()
 
@@ -438,13 +442,20 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
     clearBubbleTimer()
     if (disposed || !ctx || !shouldPlay()) return
     const isBlackwater = habitatPreset === 'rio-negro'
-    const delayMs = isBlackwater
-      ? 2900 + Math.round(random() * 4600)
-      : 1900 + Math.round(random() * 4200)
+    const delayMs = rainShowerEnabled
+      ? 420 + Math.round(random() * 680)
+      : isBlackwater
+        ? 2900 + Math.round(random() * 4600)
+        : 1900 + Math.round(random() * 4200)
     bubbleTimer = setTimeout(() => {
       bubbleTimer = undefined
       if (disposed || !ctx || !shouldPlay()) return
-      if (habitatPreset === 'rio-negro') {
+      if (rainShowerEnabled) {
+        emitCanopyDrip(0, 0.72)
+        if (random() < 0.45) {
+          emitCanopyDrip(0.09 + random() * 0.14, 0.48)
+        }
+      } else if (habitatPreset === 'rio-negro') {
         emitCanopyDrip(0, 1)
         if (random() < 0.28) {
           emitCanopyDrip(0.18 + random() * 0.16, 0.58)
@@ -608,6 +619,29 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
     shimmerSoften.connect(shimmerGain)
     shimmerGain.connect(mixBus)
 
+    // Layer 3: Optional tropical rain-on-water surface patter (AQ-234).
+    const rainSource = audioCtx.createBufferSource()
+    rainSource.buffer = pinkBuffer
+    rainSource.loop = true
+
+    const rainBand = audioCtx.createBiquadFilter()
+    rainBand.type = 'bandpass'
+    rainBand.frequency.value = 2150
+    rainBand.Q.value = 0.85
+
+    const rainSoften = audioCtx.createBiquadFilter()
+    rainSoften.type = 'lowpass'
+    rainSoften.frequency.value = 3900
+    rainSoften.Q.value = 0.6
+
+    const rainGain = audioCtx.createGain()
+    rainGain.gain.value = rainShowerEnabled ? 0.18 : 0
+
+    rainSource.connect(rainBand)
+    rainBand.connect(rainSoften)
+    rainSoften.connect(rainGain)
+    rainGain.connect(mixBus)
+
     tunableNodes = {
       filtrationFilter,
       filtrationLfo,
@@ -624,6 +658,7 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
       shimmerGain,
       shimmerAmpLfo,
       shimmerAmpLfoGain,
+      rainGain,
     }
 
     persistentSources = [
@@ -635,6 +670,7 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
       shimmerSource,
       shimmerFreqLfo,
       shimmerAmpLfo,
+      rainSource,
     ]
     persistentNodes = [
       filtrationFilter,
@@ -650,6 +686,9 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
       shimmerFreqLfoGain,
       shimmerGain,
       shimmerAmpLfoGain,
+      rainBand,
+      rainSoften,
+      rainGain,
       mixBus,
       masterGain,
     ]
@@ -792,6 +831,19 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
     }
   }
 
+  function setRainShower(next: boolean): void {
+    if (disposed) return
+    const wantRain = Boolean(next)
+    if (rainShowerEnabled === wantRain) return
+    rainShowerEnabled = wantRain
+    if (ctx && tunableNodes) {
+      rampAudioParam(tunableNodes.rainGain.gain, wantRain ? 0.18 : 0, AUDIO_HABITAT_TRANSITION_SECONDS)
+      if (shouldPlay()) {
+        scheduleNextBubble()
+      }
+    }
+  }
+
   function setPaused(next: boolean): void {
     if (disposed) return
     const nextPaused = Boolean(next)
@@ -917,9 +969,11 @@ export function createReefAudioEngine(options: ReefAudioEngineOptions = {}): Ree
     getVolume: () => volume,
     getTargetGain: computeTargetGain,
     getHabitatPreset: () => habitatPreset,
+    isRainShowerEnabled: () => rainShowerEnabled,
     setEnabled,
     setVolume,
     setHabitatPreset,
+    setRainShower,
     setPaused,
     setReducedMotion,
     setHidden,

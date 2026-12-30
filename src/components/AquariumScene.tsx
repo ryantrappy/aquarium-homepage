@@ -34,8 +34,10 @@ import { diskReservoirDisplay } from '../lib/disk-reservoir'
 import { AquariumThermometer } from './AquariumThermometer'
 import {
   DEFAULT_LIGHTING_MODE,
+  DEFAULT_WEATHER_MODE,
   DEFAULT_WEATHER_MODE_ENABLED,
   type LightingMode,
+  type WeatherMode,
 } from '../lib/lighting-settings'
 import { DEFAULT_TERRITORY_ZONING_ENABLED } from '../lib/territory-zoning'
 import { wallHeaterDisplay } from '../rendering/scene/wall-heater'
@@ -79,6 +81,7 @@ type AquariumSceneProps = {
   reefQuality?: ReefQuality
   qualityReady?: boolean
   lightingMode?: LightingMode
+  weatherMode?: WeatherMode
   weatherModeEnabled?: boolean
   territoryZoningEnabled?: boolean
   pointerReactionsEnabled?: boolean
@@ -157,6 +160,7 @@ export function AquariumScene({
   reefQuality,
   qualityReady = true,
   lightingMode = DEFAULT_LIGHTING_MODE,
+  weatherMode,
   weatherModeEnabled = DEFAULT_WEATHER_MODE_ENABLED,
   territoryZoningEnabled = DEFAULT_TERRITORY_ZONING_ENABLED,
   pointerReactionsEnabled = DEFAULT_POINTER_REACTIONS_ENABLED,
@@ -174,7 +178,8 @@ export function AquariumScene({
   const inspectFollowBtnRef = useRef<HTMLButtonElement>(null)
   const controller = useRef<AquariumController | undefined>(undefined)
   const [status, setStatus] = useState<SceneStatus>('loading')
-  const current = useRef({ services, paused, configurationReady, focusFallbackRef, status, habitatPreset, lightingMode, weatherModeEnabled, territoryZoningEnabled, zenMode }); current.current = { services, paused, configurationReady, focusFallbackRef, status, habitatPreset, lightingMode, weatherModeEnabled, territoryZoningEnabled, zenMode }
+  const resolvedWeatherMode: WeatherMode = weatherMode ?? (weatherModeEnabled ? 'clouds' : DEFAULT_WEATHER_MODE)
+  const current = useRef({ services, paused, configurationReady, focusFallbackRef, status, habitatPreset, lightingMode, weatherMode: resolvedWeatherMode, weatherModeEnabled, territoryZoningEnabled, zenMode }); current.current = { services, paused, configurationReady, focusFallbackRef, status, habitatPreset, lightingMode, weatherMode: resolvedWeatherMode, weatherModeEnabled, territoryZoningEnabled, zenMode }
   const [useFallback, setUseFallback] = useState(false)
   const [renderer, setRenderer] = useState<'webgpu' | 'webgl'>()
   const resolvedFoodMode = renderer === 'webgpu' ? foodMode : 'mix'
@@ -329,7 +334,10 @@ export function AquariumScene({
         controller.current.setPredation?.(predationEnabled, records => onEatenChangeRef.current?.(records))
         controller.current.setHabitatPreset?.(current.current.habitatPreset)
         controller.current.setLightingMode?.(current.current.lightingMode)
-        controller.current.setWeatherModeEnabled?.(current.current.weatherModeEnabled)
+        controller.current.setWeatherMode?.(current.current.weatherMode)
+        if (!controller.current.setWeatherMode) {
+          controller.current.setWeatherModeEnabled?.(current.current.weatherMode !== 'off')
+        }
         controller.current.setTerritoryZoningEnabled?.(current.current.territoryZoningEnabled)
         controller.current.setPointerReactionsEnabled?.(reactionsAllowedRef.current)
         controller.current.setCameraFollowListener?.(event => {
@@ -440,8 +448,12 @@ export function AquariumScene({
     controller.current?.setLightingMode?.(lightingMode)
   }, [lightingMode, status])
   useEffect(() => {
-    controller.current?.setWeatherModeEnabled?.(weatherModeEnabled)
-  }, [weatherModeEnabled, status])
+    if (controller.current?.setWeatherMode) {
+      controller.current.setWeatherMode(resolvedWeatherMode)
+    } else {
+      controller.current?.setWeatherModeEnabled?.(resolvedWeatherMode !== 'off')
+    }
+  }, [resolvedWeatherMode, status])
   useEffect(() => {
     controller.current?.setTerritoryZoningEnabled?.(territoryZoningEnabled)
   }, [territoryZoningEnabled, status])

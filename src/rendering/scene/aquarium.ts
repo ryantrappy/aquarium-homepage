@@ -48,17 +48,21 @@ import {
   DEFAULT_LIGHTING_MODE,
   DEFAULT_WEATHER_MODE_ENABLED,
   dampPhotoperiodWeights,
+  DEFAULT_WEATHER_MODE,
   normalizeLightingMode,
+  normalizeWeatherMode,
   photoperiodWeightsDistance,
   resolvePhotoperiodWeights,
   type LightingMode,
   type PhotoperiodWeights,
+  type WeatherMode,
 } from '../../lib/lighting-settings'
 import {
   CLEAR_WEATHER_CLOUD_MODULATION,
   createWeatherCloudController,
   type WeatherCloudModulation,
 } from './weather-clouds'
+import { createRainShowerController } from './rain-shower'
 import { setSurfaceInputs } from './surface-inputs'
 import { captureCanvasBlob } from '../../lib/aquarium-snapshot'
 import {
@@ -276,6 +280,7 @@ import {
 
 export interface AquariumController {
   setLightingMode?(mode: LightingMode): void
+  setWeatherMode?(mode: WeatherMode): void
   setWeatherModeEnabled?(enabled: boolean): void
   getWeatherCloudSnapshot?(): WeatherCloudModulation
   setTerritoryZoningEnabled?(enabled: boolean): void
@@ -598,9 +603,11 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
     (item.presentationSpeciesId ? getRioNegroSpeciesById(item.presentationSpeciesId)?.behaviorProxySpeciesId : undefined) ?? item.service.fishId
   const effectiveRenderLength = (item: Pick<Inhabitant, 'service' | 'presentationSpeciesId'>): number =>
     item.presentationSpeciesId ? rioNegroFishRenderLength(item.presentationSpeciesId) : fishRenderLength(item.service.fishId)
+  let weatherMode: WeatherMode = DEFAULT_WEATHER_MODE
   let weatherModeEnabled: boolean = DEFAULT_WEATHER_MODE_ENABLED
   let territoryZoningEnabled: boolean = DEFAULT_TERRITORY_ZONING_ENABLED
   const weatherClouds = createWeatherCloudController()
+  const rainShower = createRainShowerController()
   let equipmentPhotoperiod: PhotoperiodWeights | undefined
   let photoperiodCurrent: PhotoperiodWeights = resolvePhotoperiodWeights(DEFAULT_LIGHTING_MODE)
   let photoperiodTarget: PhotoperiodWeights = { ...photoperiodCurrent }
@@ -3333,6 +3340,16 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           const outlet = flowSnap.throughput01 > 0 && pump?.group.visible
             ? pump.getOutletWorldPosition(pumpOutletWorld)
             : undefined
+          const rainStep = rainShower.step({
+            dtSeconds: stepDt,
+            enabled: weatherMode === 'rain',
+            paused: false,
+            reducedMotion: false,
+            surfaceHalfWidthM: overviewHalfWidthAtDepth(camera.aspect, 0),
+          })
+          for (const drop of rainStep.drops) {
+            waterDisturbances.addPelletEntry(drop, drop.strength)
+          }
           waterDisturbances.advance(stepDt, flowSnap, outlet)
         }
         gpu.setReefFlow?.(reefFlow.getCoralPhaseOffset(), flowSnap.coralAmplitudeScale, flowSnap.coralLeftwardLean)
@@ -3385,14 +3402,25 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           0.55,
         )
       }
-      const weatherModulation = weatherClouds.step({
+      if (reducedMotion) {
+        rainShower.step({ dtSeconds: 0, enabled: false, paused: habitatStopped, reducedMotion: true })
+      } else if (habitatStopped) {
+        rainShower.step({ dtSeconds: 0, enabled: weatherMode === 'rain', paused: true, reducedMotion: false })
+      }
+      const cloudModulation = weatherClouds.step({
         dtSeconds: steps * SIMULATION_STEP_SECONDS,
-        enabled: weatherModeEnabled,
+        enabled: weatherMode === 'clouds',
         isAutoMode: lightingMode === 'auto',
         daylightWeight: photoperiodCurrent.daylight,
         paused: habitatStopped,
         reducedMotion,
       })
+      const rainOvercast = rainShower.getIntensity() > 1e-4
+        ? rainShower.step({ dtSeconds: 0, enabled: weatherMode === 'rain', paused: true, reducedMotion }).overcast
+        : undefined
+      const weatherModulation = rainOvercast && rainOvercast.cloudCover > cloudModulation.cloudCover
+        ? rainOvercast
+        : cloudModulation
       const applied = applyWebGPUPhotoperiodToScene(photoperiodCurrent, weatherModulation)
       if (applied) {
         keyLight.intensity *= applied.keyIntensityScale
@@ -5564,7 +5592,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         photoperiodCurrent = { ...photoperiodTarget }
         const weatherModulation = weatherClouds.step({
           dtSeconds: 0,
-          enabled: weatherModeEnabled,
+          enabled: weatherMode === 'clouds',
           isAutoMode: nextMode === 'auto',
           daylightWeight: photoperiodCurrent.daylight,
           paused: paused || document.hidden,
@@ -5590,14 +5618,38 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         }
       }
     },
+    setWeatherMode(mode) {
+      weatherMode = normalizeWeatherMode(mode)
+      weatherModeEnabled = weatherMode !== 'off'
+      if (!gpu) return
+      const reducedMotion = Boolean(reducedMotionQuery?.matches)
+      if (!loaded || paused || document.hidden || reducedMotion) {
+        const weatherModulation = weatherClouds.step({
+          dtSeconds: 0,
+          enabled: weatherMode === 'clouds',
+          isAutoMode: lightingMode === 'auto',
+          daylightWeight: photoperiodCurrent.daylight,
+          paused: paused || document.hidden,
+          reducedMotion,
+        })
+        const applied = applyWebGPUPhotoperiodToScene(photoperiodCurrent, weatherModulation)
+        if (applied) {
+          keyLight.intensity = fixture.keyLightIntensity * applied.keyIntensityScale
+        }
+        if (loaded && !document.hidden && !spawnUnavailable) {
+          render(0, true)
+        }
+      }
+    },
     setWeatherModeEnabled(enabled) {
+      weatherMode = Boolean(enabled) ? 'clouds' : 'off'
       weatherModeEnabled = Boolean(enabled)
       if (!gpu) return
       const reducedMotion = Boolean(reducedMotionQuery?.matches)
       if (!loaded || paused || document.hidden || reducedMotion) {
         const weatherModulation = weatherClouds.step({
           dtSeconds: 0,
-          enabled: weatherModeEnabled,
+          enabled: weatherMode === 'clouds',
           isAutoMode: lightingMode === 'auto',
           daylightWeight: photoperiodCurrent.daylight,
           paused: paused || document.hidden,
@@ -5684,7 +5736,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     dispose() {
       if (disposed) return; disposed = true; pointerPresence.clear(); cameraFollowListener = undefined; abort.abort(); observer.disconnect(); hudObserver?.disconnect(); if (hudRepositionFrame && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(hudRepositionFrame); hudRepositionFrame = 0 }; renderer.setAnimationLoop(null); lazyQueue = []
       clamMeshes.length = 0; clamWorldTarget = undefined; clamReaction.reset()
-      anemoneCrownZones.length = 0; anemoneDeflection.reset(); coralPolypResponse.reset(); weatherClouds.reset()
+      anemoneCrownZones.length = 0; anemoneDeflection.reset(); coralPolypResponse.reset(); weatherClouds.reset(); rainShower.reset()
       rejectLookDevWaiters(new Error('Aquarium was disposed before look-dev capture readiness.'))
       rockDetailMap?.dispose()
       glassEnclosure.dispose()

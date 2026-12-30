@@ -59,13 +59,15 @@ import {
 } from '../server/runtime-config'
 import {
   DEFAULT_LIGHTING_MODE,
-  DEFAULT_WEATHER_MODE_ENABLED,
+  DEFAULT_WEATHER_MODE,
   normalizeLightingMode,
+  normalizeWeatherMode,
   resolveInitialLightingMode,
-  resolveInitialWeatherModeEnabled,
+  resolveInitialWeatherMode,
   writeLightingMode,
-  writeWeatherModeEnabled,
+  writeWeatherMode,
   type LightingMode,
+  type WeatherMode,
 } from '../lib/lighting-settings'
 import {
   DEFAULT_POINTER_REACTIONS_ENABLED,
@@ -160,7 +162,7 @@ export function ReefHome({
   const [qualityQueryOverride, setQualityQueryOverride] = useState<ReefQuality | undefined>(undefined)
   const [qualityHydrated, setQualityHydrated] = useState(false)
   const [lightingMode, setLightingMode] = useState<LightingMode>(DEFAULT_LIGHTING_MODE)
-  const [weatherModeEnabled, setWeatherModeEnabled] = useState<boolean>(DEFAULT_WEATHER_MODE_ENABLED)
+  const [weatherMode, setWeatherMode] = useState<WeatherMode>(DEFAULT_WEATHER_MODE)
   const [pointerReactionsEnabled, setPointerReactionsEnabled] = useState(DEFAULT_POINTER_REACTIONS_ENABLED)
   const [territoryZoningEnabled, setTerritoryZoningEnabled] = useState(DEFAULT_TERRITORY_ZONING_ENABLED)
   const [predationEnabled, setPredationEnabled] = useState(false)
@@ -212,7 +214,7 @@ export function ReefHome({
     setQualityQueryOverride(readReefQualityQueryOverride(window.location.search))
     setQualityHydrated(true)
     setLightingMode(resolveInitialLightingMode(window.location.search))
-    setWeatherModeEnabled(resolveInitialWeatherModeEnabled(window.location.search))
+    setWeatherMode(resolveInitialWeatherMode(window.location.search))
     setPointerReactionsEnabled(readPointerReactionsEnabled())
     setTerritoryZoningEnabled(resolveInitialTerritoryZoningEnabled(window.location.search))
     setPredationEnabled(readPredationEnabled())
@@ -411,6 +413,8 @@ export function ReefHome({
   reducedBySystemRef.current = reducedBySystem
   const habitatPresetRef = useRef(habitatPreset)
   habitatPresetRef.current = habitatPreset
+  const weatherModeRef = useRef(weatherMode)
+  weatherModeRef.current = weatherMode
 
   function ensureAudioEngine(): ReefAudioEngine {
     if (!audioEngineRef.current) {
@@ -418,6 +422,7 @@ export function ReefHome({
       engine.setVolume(audioVolumeRef.current)
       engine.setPaused(pausedRef.current)
       engine.setReducedMotion(reducedBySystemRef.current)
+      engine.setRainShower?.(weatherModeRef.current === 'rain')
       audioEngineRef.current = engine
     }
     return audioEngineRef.current
@@ -562,9 +567,15 @@ export function ReefHome({
     writeLightingMode(normalized)
   }
 
+  function changeWeatherMode(mode: WeatherMode) {
+    const normalized = normalizeWeatherMode(mode)
+    setWeatherMode(normalized)
+    writeWeatherMode(normalized)
+    audioEngineRef.current?.setRainShower?.(normalized === 'rain')
+  }
+
   function toggleWeatherMode(enabled: boolean) {
-    setWeatherModeEnabled(enabled)
-    writeWeatherModeEnabled(enabled)
+    changeWeatherMode(enabled ? 'clouds' : 'off')
   }
 
   function togglePointerReactions(enabled: boolean) {
@@ -746,7 +757,8 @@ export function ReefHome({
           reefQuality={resolvedQuality.quality}
           qualityReady={qualityHydrated}
           lightingMode={lightingMode}
-          weatherModeEnabled={weatherModeEnabled}
+          weatherMode={weatherMode}
+          weatherModeEnabled={weatherMode !== 'off'}
           territoryZoningEnabled={territoryZoningEnabled}
           pointerReactionsEnabled={pointerReactionsEnabled}
           followRequest={followRequest}
@@ -945,7 +957,9 @@ export function ReefHome({
         onChangeQualityPreference={changeQualityPreference}
         lightingMode={lightingMode}
         onChangeLightingMode={changeLightingMode}
-        weatherModeEnabled={weatherModeEnabled}
+        weatherMode={weatherMode}
+        onChangeWeatherMode={changeWeatherMode}
+        weatherModeEnabled={weatherMode !== 'off'}
         onToggleWeatherMode={toggleWeatherMode}
         zenMode={zenMode}
         onToggleZenMode={(enabled) => setZenDisplayMode(enabled, { manageFocus: false })}
