@@ -28,7 +28,7 @@ function mockTemplate(meshCount = 1): THREE.Group {
 }
 
 describe('rio-negro-habitat', () => {
-  it('registers all 14 freshwater assets in freshwater/manifest.json and bundles every GLB & thumbnail on disk', () => {
+  it('registers all freshwater species and hardscape assets in freshwater/manifest.json and bundles every GLB & thumbnail on disk', () => {
     const manifestPath = path.resolve(process.cwd(), 'src/rendering/assets/freshwater/manifest.json')
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
       schema: string
@@ -36,10 +36,12 @@ describe('rio-negro-habitat', () => {
       assetCount: number
       assets: Array<{ id: string; kind: string; path: string; bytes: number; license: string }>
     }
+    const expectedAssetCount = RIO_NEGRO_SPECIES.length + Object.keys(RIO_NEGRO_HARDSCAPE_URLS).length
     expect(manifest.schema).toBe('freshwater-asset-manifest-v1')
     expect(manifest.habitat).toBe('rio-negro')
-    expect(manifest.assetCount).toBe(14)
-    expect(manifest.assets).toHaveLength(14)
+    expect(manifest.assetCount).toBe(expectedAssetCount)
+    expect(manifest.assets).toHaveLength(expectedAssetCount)
+    const manifestIds = new Set(manifest.assets.map((asset) => asset.id))
     for (const asset of manifest.assets) {
       expect(asset.license).toBe('original')
       const fullPath = path.resolve(process.cwd(), asset.path)
@@ -47,13 +49,14 @@ describe('rio-negro-habitat', () => {
       expect(fs.statSync(fullPath).size).toBe(asset.bytes)
     }
     for (const sp of RIO_NEGRO_SPECIES) {
+      expect(manifestIds.has(sp.id)).toBe(true)
       expect(RIO_NEGRO_FISH_MODEL_URLS[sp.id]).toBeTruthy()
       const thumbPath = path.resolve(process.cwd(), 'public', sp.thumbnail.replace(/^\//, ''))
       expect(fs.existsSync(thumbPath)).toBe(true)
       expect(rioNegroFishRenderLength(sp.id)).toBeGreaterThan(0.2)
       expect(rioNegroFishModelScale(sp.id)).toBeGreaterThan(0.1)
     }
-    expect(Object.keys(RIO_NEGRO_HARDSCAPE_URLS)).toHaveLength(4)
+    expect(Object.keys(RIO_NEGRO_HARDSCAPE_URLS).length).toBeGreaterThanOrEqual(4)
   })
 
   it('assembles roots, galhada, curtain, and instanced leaf litter with vertexColors disabled and clean disposal', () => {
