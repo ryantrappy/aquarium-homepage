@@ -170,9 +170,45 @@ export function shapeBranchCrown(source: THREE.BufferGeometry, side: number, hei
   return geometry
 }
 
+// The upper and lower UV islands meet at the outer lip. Their split
+// vertices coincide on the lower edge of the bevel. Ignore the mounting
+// stem, which has its own seam below the fan.
+function montiporaMargin(source: THREE.BufferGeometry) {
+  const { position, uv } = source.attributes
+  const margin = new Float32Array(position.count)
+  const index = source.index
+  if (!uv || !index) return margin
+  const seam = new Map<string, number>()
+  const p = new THREE.Vector3(), q = new THREE.Vector3()
+  for (let i = 0; i < position.count; i++) {
+    p.fromBufferAttribute(position, i)
+    if (p.y < .16) continue
+    const key = `${p.x},${p.y},${p.z}`
+    const twin = seam.get(key)
+    if (twin !== undefined && (uv.getX(i) < .5) !== (uv.getX(twin) < .5)) {
+      margin[i] = margin[twin] = .5
+    } else seam.set(key, i)
+  }
+  // Include the 6 mm upright face. Stop before the first inward row
+  // so growth never bleeds across a fold into the next tier.
+  for (let i = 0; i < index.count; i += 3) {
+    for (let j = 0; j < 3; j++) {
+      const a = index.getX(i + j)
+      if (margin[a] !== .5) continue
+      p.fromBufferAttribute(position, a)
+      for (let k = 1; k <= 2; k++) {
+        const b = index.getX(i + (j + k) % 3)
+        q.fromBufferAttribute(position, b)
+        if (q.y > p.y && p.distanceToSquared(q) < .007 ** 2) margin[b] = 1
+      }
+    }
+  }
+  return margin
+}
+
 // Overlapping ruffled fans share the same lit material and collision root.
 // Their feet branch off inside the parent cup rather than on the sand.
-export function layerMontipora(source: THREE.BufferGeometry) {
+export function layerMontipora(source: THREE.BufferGeometry, webgpu = false) {
   // Merge the fans to retain one draw and a single conservative obstacle.
   const layers = [source]
   for (const [x, y, z, size, tilt, yaw, roll] of [
@@ -187,6 +223,12 @@ export function layerMontipora(source: THREE.BufferGeometry) {
     layers.push(source.clone().applyMatrix4(transform))
   }
   const result = mergeGeometries(layers)
+  if (webgpu) {
+    const profile = montiporaMargin(source)
+    const margin = new Float32Array(profile.length * layers.length)
+    for (let i = 0; i < layers.length; i++) margin.set(profile, i * profile.length)
+    result.setAttribute('plateMargin', new THREE.BufferAttribute(margin, 1))
+  }
   result.computeBoundingBox()
   result.computeBoundingSphere()
   return result

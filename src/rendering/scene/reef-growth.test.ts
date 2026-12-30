@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest'
 import { createCaustics } from './caustics'
 import { getSurfaceInputs } from './surface-inputs'
 import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
-import { shapeBranchCrown, shapeTentacles } from './reef-growth'
+import { layerMontipora, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { joinBranchSeams, shapeRadialCups } from './branch-tissue'
 import { growTentacles } from './reef-tentacles'
 import { inflateAcan } from './acan-tissue'
@@ -505,6 +505,34 @@ it.each([3, 13, 15])('keeps every crown when Standard simplifies the WebGPU colo
   expect(reduced.count).toBeLessThan(full.count * .8)
   expect(source.hasAttribute('exposure')).toBe(false)
   caustics.dispose()
+})
+
+it('keeps new Montipora growth on both faces of the bevel of each WebGPU fan', () => {
+  const source = maxColony(2)
+  const before = source.getAttribute('position')
+  const layers = layerMontipora(source, true)
+  const mask = layers.getAttribute('plateMargin')
+  expect(mask.count).toBe(before.count * 4)
+  expect(mask.array).toBeInstanceOf(Float32Array)
+  let seam = 0, bevel = 0
+  for (let i = 0; i < before.count; i++) {
+    const value = mask.getX(i)
+    if (!value) continue
+    expect(before.getY(i)).toBeGreaterThan(.20)
+    if (value === .5) seam++
+    else bevel++
+  }
+  // 112 perimeter points split over the two UV charts, plus the row above.
+  expect(seam).toBe(224)
+  expect(bevel).toBe(112)
+  for (let i = 1; i < 4; i++) {
+    expect(mask.array.slice(i * before.count, (i + 1) * before.count)).toEqual(mask.array.slice(0, before.count))
+  }
+  const compatibility = layerMontipora(source)
+  expect(compatibility.hasAttribute('plateMargin')).toBe(false)
+  expect(source.hasAttribute('plateMargin')).toBe(false)
+  expect(layers.getAttribute('position').array).toEqual(compatibility.getAttribute('position').array)
+  expect(layers.index!.count).toBe(source.index!.count * 4)
 })
 
 it('retains the folded scroll and puts raised star polyps only above its upper faces', () => {

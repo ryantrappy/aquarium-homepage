@@ -820,7 +820,7 @@ export function assembleReefFreshScene(options: {
           tissueMotion = { ...motion, type: 'tentacle_sway', amplitude_m: options.webgpu ? .010 : .006, speed: .86 }
         }
       } else if (entry.id === 'coral_03_montipora_plate_left') {
-        grown = layerMontipora(sourceGeometry)
+        grown = layerMontipora(sourceGeometry, options.webgpu)
         if (options.webgpu) tissue = 'plate'
       } else if ('dimensions_three' in entry && entry.id.includes('_acropora_')) {
         grown = shapeBranchCrown(sourceGeometry, Math.sign(px), entry.dimensions_three[1], options.webgpu)
