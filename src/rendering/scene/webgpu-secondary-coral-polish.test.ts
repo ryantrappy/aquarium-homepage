@@ -36,8 +36,9 @@ describe('webgpu secondary coral polish (AQ-70.11.8)', () => {
     normalMap.dispose()
   })
 
-  it.each(['hammer', 'torch'] as const)('keeps %s relief, transmission and live responses on the existing strand material', tissue => {
-    const node = new MeshStandardNodeMaterial({ vertexColors: tissue === 'hammer' })
+  it.each(['hammer', 'torch', 'acan'] as const)('keeps %s relief, transmission and live responses on the existing material', tissue => {
+    const normalMap = tissue === 'acan' ? new DataTexture() : null
+    const node = new MeshStandardNodeMaterial({ vertexColors: tissue !== 'torch', normalMap })
     const map = new DataTexture()
     const response = createWebGPUCoralPolypUniforms()
     const shaded = shadeCoralTissue(node, tissue, map, vec3(1), float(.3), float(.6), response)
@@ -53,9 +54,11 @@ describe('webgpu secondary coral polish (AQ-70.11.8)', () => {
     expect(node.vertexColors).toBe(false)
     expect(node.opacityNode !== null).toBe(tissue === 'hammer')
     expect(node.normalNode).not.toBeNull()
+    expect(node.normalMap).toBe(normalMap)
     expect(node.roughnessNode).not.toBeNull()
     expect(node.map).toBeNull()
     node.dispose()
+    normalMap?.dispose()
     map.dispose()
   })
 

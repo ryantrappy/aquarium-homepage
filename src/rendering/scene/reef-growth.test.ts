@@ -431,21 +431,37 @@ it.each([3, 13])('keeps the original pinned strand phases and caps every new tip
   expect(source.getAttribute('position').array.every((value, i) => value === original[i])).toBe(true)
 })
 
-it('lofts six Acan mouths over the supplied stationary skeleton with separate feeding tips', () => {
+it.each([false, true])('lofts six Acan mouths over the supplied stationary skeleton with separate feeding tips (compact %s)', compact => {
   const source = maxColony(5)
-  const surface = inflateAcan(source)!
+  const original = source.getAttribute('color').array.slice()
+  const surface = inflateAcan(source, compact)!
   verifySkin(surface)
   const { uv, uv1, color } = surface.attributes
   const mouths = new Set<number>(), tips = new Map<number, number>()
-  let fixed = 0
+  let fixed = 0, samples = 0, maxError = 0
   for (let i = 0; i < uv.count; i++) {
     const phase = uv1.getY(i)
     if (uv1.getX(i) === 0) fixed++
     else if (uv.getX(i) === .5 && uv.getY(i) === .5) mouths.add(phase)
     if (color.getW(i) === 0) tips.set(phase, (tips.get(phase) ?? 0) + 1)
+    // Sample a complete inflated ring on every head. V increases down
+    // the texture, and reversing that angle reverses the smaller beads.
+    const x = uv.getX(i) - .5, y = .5 - uv.getY(i)
+    const r = Math.hypot(x, y)
+    if (Math.abs(r - .33) > 1e-5 || uv1.getX(i) === 0) continue
+    const a = Math.atan2(y, x), p = phase * 23
+    const wave = Math.sin(4 * a - p - 6 * r) - .43 * Math.cos(7 * a + p - 10 * r)
+    const ridge = 18 * a - p + 1.11 * wave
+    const bead = Math.sin(137 * r + Math.sin(ridge * .5) + p)
+    maxError = Math.max(maxError, Math.abs(2 * color.getY(i) - 1 - Math.cos(ridge)),
+      Math.abs(2 * color.getZ(i) - 1 - bead))
+    samples++
   }
   expect(fixed).toBeGreaterThan(1000)
   expect(mouths.size).toBe(6)
+  expect(samples).toBe(6 * (compact ? 72 : 144))
+  expect(maxError).toBeLessThan(.00002)
+  expect(source.getAttribute('color').array.every((v, i) => v === original[i])).toBe(true)
   expect([...mouths].every(seed => tips.get(seed) === 18)).toBe(true)
   expect(surface.index!.count).toBeLessThan(source.index!.count)
 })

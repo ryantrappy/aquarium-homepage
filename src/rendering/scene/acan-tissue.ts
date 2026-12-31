@@ -45,6 +45,11 @@ export function inflateAcan(source: THREE.BufferGeometry, compact = false): THRE
   }
   if (!heads.size || [...heads.values()].some(rows => rows.some(row => !row.count))) return
   const skin = new CoralSkin(4)
+  // On the WebGPU tissue, R holds the source contact shading, G/B the
+  // exact rib and bead displacements, and A the feeding tentacle mask.
+  // The stationary skeleton keeps its original RGB.
+  const fold = new THREE.Color()
+  const contact = (c: THREE.Color) => .2126 * c.r + .7152 * c.g + .0722 * c.b
   const foot = new THREE.Vector3(), cross = new THREE.Vector3(), radial = new THREE.Vector3()
   skin.pedestal(source)
   for (const [phase, rows] of heads) {
@@ -78,7 +83,7 @@ export function inflateAcan(source: THREE.BufferGeometry, compact = false): THRE
       const a = Math.min(Math.floor(i / stepMult), rows.length - 2), b = a + 1, t = i / stepMult - a
       const r = THREE.MathUtils.lerp(RADII[a], RADII[b], t)
       const motion = THREE.MathUtils.lerp(rows[a].motion, rows[b].motion, t)
-      pigment.copy(rows[a].color).lerp(rows[b].color, t)
+      fold.r = contact(pigment.copy(rows[a].color).lerp(rows[b].color, t))
       const open = 1 - smooth(r, .105, .35)
       const roll = smooth(r, .356, .48)
       for (let k = 0; k < sides; k++) {
@@ -94,18 +99,22 @@ export function inflateAcan(source: THREE.BufferGeometry, compact = false): THRE
         const ridge = 18 * angle - phase * 23 + 1.11 * warp
         const bead = Math.sin(137 * r + Math.sin(ridge * .5) + phase * 23)
         const envelope = smooth(r, .10, .31) * (1 - smooth(r, .464, .484))
-        const depth = (.0036 * Math.cos(ridge) + .0015 * bead) * envelope
+        const crest = Math.cos(ridge)
+        const depth = (.0036 * crest + .0015 * bead) * envelope
         point.addScaledVector(up, (1 - roll) * depth).addScaledVector(outward.normalize(), roll * depth)
-        skin.point(point, .5 + r * Math.cos(angle), .5 - r * Math.sin(angle), i === steps ? 0 : motion, phase, pigment)
+        fold.g = .5 + .5 * crest
+        fold.b = .5 + .5 * bead
+        skin.point(point, .5 + r * Math.cos(angle), .5 - r * Math.sin(angle), i === steps ? 0 : motion, phase, fold)
       }
       if (i < steps) skin.join(sides)
     }
     point.copy(origin).addScaledVector(rise, .635)
-    skin.point(point, .5, .5, rows[0].motion, phase, rows[0].color)
+    skin.point(point, .5, .5, rows[0].motion, phase, fold.setRGB(contact(rows[0].color), .5, .5))
     skin.close(sides)
 
     // Partly extended feeding tentacles emerge just inside the folded
     // wall. Sink the root into the fold and share the head's pulse.
+    fold.setRGB(contact(rows[3].color), .5, .5)
     for (let k = 0; k < sides; k += tentacleStride) {
       const j = (k + Math.round(phase * 17) + Math.round(2 * Math.sin(k * 6.5))) % sides
       const angle = j * TAU / sides
@@ -124,12 +133,12 @@ export function inflateAcan(source: THREE.BufferGeometry, compact = false): THRE
             .addScaledVector(radial, Math.cos(a) * width * scale - t * t * .003)
             .addScaledVector(cross, Math.sin(a) * width * scale)
           skin.point(point, u + .008 * scale * Math.cos(a), v - .008 * scale * Math.sin(a),
-            rows[3].motion, phase, rows[3].color, 1 - smooth(t, -.6, 1))
+            rows[3].motion, phase, fold, 1 - smooth(t, -.6, 1))
         }
         if (t > 0) skin.join(tentacleFacets)
       }
       point.copy(foot).addScaledVector(up, length + .0004).addScaledVector(radial, -.003)
-      skin.point(point, u, v, rows[3].motion, phase, rows[3].color, 0)
+      skin.point(point, u, v, rows[3].motion, phase, fold, 0)
       skin.close(tentacleFacets)
     }
   }
