@@ -6,6 +6,7 @@ import type { SurfaceInputs } from './surface-inputs'
 import { isRioNegroSpeciesId } from '../../lib/rio-negro-species'
 import { RIO_NEGRO_SCALE_RELIEF } from './rio-negro-species-polish'
 import { applyWebGPUFishFinOptics } from './webgpu-fish-fins'
+import { reefCornealLight } from './webgpu-fish-cornea'
 
 // These atlases pack a glossy cornea and a satin flank into the same mesh.
 // Their embossed scales have much steeper normals than the studio models.
@@ -163,5 +164,6 @@ export function shadeWebGPUFish(
     nextEmission = nextEmission.add(vec3(0.24, 0.28, 0.32).mul(finAlpha))
   }
 
-  return { color: nextColor, emission: nextEmission }
+  const cornea = reefCornealLight(node, speciesId, color)
+  return { color: nextColor, emission: cornea ? nextEmission.add(cornea) : nextEmission }
 }

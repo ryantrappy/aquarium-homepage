@@ -852,3 +852,7 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-31 — AQ-233 actioned. Root reviewed both native sizes and a natural clownfish approach with moving contact. Preserved supplied meshes and fallback appearance. Feather duster mounting remains pending.
 
 2026-12-31 — AQ-196.1 actioned. Root inspected open and withdrawn fans on the left and measured clearance from the right scroll coral. Both piers passed the three live-rock mesh checks. Separate review and owner deployment remain current.
+
+2026-12-31 — Root rechecked all retained entries through AQ-196.1 on resume. Prior deliveries and the brainstorm are actioned. Original branch order and laptop-only review are superseded. WebGPU first, both review sizes, original models, WebGL compatibility, separate PRs and owner deployment remain current policy. AQ-183.1 is in progress and other roadmap work remains pending.
+
+2026-12-31 — AQ-183.1 actioned. Root checked mapped eyes on 18 native reef fish and both sides of the five service fish. Jaw seams remain pending. Original models and owner deployment remain current policy.
