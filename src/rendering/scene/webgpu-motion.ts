@@ -1,6 +1,7 @@
 import type { Node } from 'three/webgpu'
-import { attribute, float, normalLocal, positionLocal, reference, smoothstep, uv, vec2, vec3, vec4, wgslFn } from 'three/tsl'
+import { attribute, float, normalLocal, positionLocal, reference, uv, vec2, vec3, vec4, wgslFn } from 'three/tsl'
 import { FLEX_MOUTH_RETRACTION_RATIO } from './fish-body-flex'
+import { ACAN_REACH } from './acan-tissue'
 import type { FishFlexUniforms } from './fish-flex-material'
 import { STRAND_SHOULDER } from './strand-flow'
 import type { SurfaceInputs } from './surface-inputs'
@@ -213,17 +214,18 @@ export function coralPosition(
     ) as Node<'vec3'>
     return basePos.add(ext)
   }
-  // Carry an Acan's small feeding tentacles with the inflated polyp.
-  // Full normal extrusion would turn the tips inside out on contraction.
-  const axis = tissue === 'acan' ? normalLocal.add(vec3(0, 3, 2)) : normalLocal
+  const growth = tissue === 'acan' ? attribute('acanGrowth', 'vec4') : null
+  const axis = growth ? growth.xyz : normalLocal
   const swayed = sway(positionLocal, axis, uv(1),
     vec4(liveTime.mul(u.uReefFreshSpeed.value), float(u.uReefFreshAmp.value).mul(ampScale), u.uReefFreshFreq.value, u.uReefFreshVertRatio.value),
     vec3(u.uReefFreshMode.value, u.uReefFreshFlexPow.value, leanX)) as Node<'vec3'>
   if (!polypResponse) return swayed
-  if (tissue === 'acan') {
-    const crownMask = smoothstep(0.18, 0.92, uv(1).x)
-    const acanLift = live(polypResponse.nightMotion).mul(0.022).add(live(polypResponse.feedingPuff).mul(0.024)).mul(crownMask)
-    return swayed.add(axis.normalize().mul(acanLift))
+  if (growth) {
+    // Feed extends the remaining reach, including when the colony has
+    // already opened at night. Both states stay inside the mounted bounds.
+    const closed = live(polypResponse.nightMotion).mul(.78).oneMinus()
+    const reach = closed.mul(live(polypResponse.feedingPuff).oneMinus()).oneMinus()
+    return swayed.add(growth.xyz.mul(growth.w).mul(ACAN_REACH).mul(reach))
   }
   if (tissue === 'zoanthid') {
     return swayed.add(attribute('polypClose', 'vec3').mul(live(polypResponse.nightMotion)))

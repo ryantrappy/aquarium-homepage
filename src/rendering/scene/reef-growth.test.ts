@@ -9,7 +9,7 @@ import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENT
 import { layerMontipora, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { joinBranchSeams, shapeRadialCups } from './branch-tissue'
 import { growTentacles } from './reef-tentacles'
-import { inflateAcan } from './acan-tissue'
+import { ACAN_REACH, inflateAcan } from './acan-tissue'
 import { extendScrollPolyps } from './scroll-polyps'
 import { mountedAnemoneHosts } from './anemone-host'
 import { prepareWebGPUAnemone } from './webgpu-anemone'
@@ -464,6 +464,83 @@ it.each([false, true])('lofts six Acan mouths over the supplied stationary skele
   expect(source.getAttribute('color').array.every((v, i) => v === original[i])).toBe(true)
   expect([...mouths].every(seed => tips.get(seed) === 18)).toBe(true)
   expect(surface.index!.count).toBeLessThan(source.index!.count)
+})
+
+it.each([false, true])('keeps the whole Acan feeding stroke within bounds and rooted on six axes (compact %s)', compact => {
+  const source = maxColony(5)
+  const surface = inflateAcan(source, compact)!
+  const { position, uv1, acanGrowth, color } = surface.attributes
+  expect(source.hasAttribute('acanGrowth')).toBe(false)
+  expect(acanGrowth.normalized).toBe(true)
+  const heads = new Map<number, THREE.Vector3>()
+  const tips = new Map<number, number[]>()
+  const axis = new THREE.Vector3(), point = new THREE.Vector3()
+  let leaks = 0, looseRoots = 0, maxSpread = 0
+  for (let i = 0; i < position.count; i++) {
+    const phase = uv1.getY(i)
+    const lift = acanGrowth.getW(i)
+    if (!uv1.getX(i)) {
+      if (lift) looseRoots++
+      continue
+    }
+    axis.fromBufferAttribute(acanGrowth, i)
+    if (!heads.has(phase)) heads.set(phase, axis.clone())
+    maxSpread = Math.max(maxSpread, axis.distanceTo(heads.get(phase)!))
+    point.fromBufferAttribute(position, i).addScaledVector(axis, ACAN_REACH * lift)
+    if (!surface.boundingBox!.containsPoint(point)
+      || point.distanceTo(surface.boundingSphere!.center) > surface.boundingSphere!.radius + 1e-6) leaks++
+    if (color.getW(i) === 0) {
+      if (!tips.has(phase)) tips.set(phase, [])
+      tips.get(phase)!.push(lift)
+    }
+  }
+  expect(looseRoots).toBe(0)
+  expect(leaks).toBe(0)
+  expect(maxSpread).toBe(0)
+  expect(heads.size).toBe(6)
+  expect(new Set([...heads.values()].map(v => v.x))).toHaveLength(6)
+  for (const [phase, direction] of heads) {
+    expect(direction.length()).toBeCloseTo(1, 2)
+    const travel = tips.get(phase)!
+    expect(travel).toHaveLength(18)
+    expect(Math.min(...travel)).toBeGreaterThan(.5)
+    expect(Math.max(...travel) - Math.min(...travel)).toBeGreaterThan(.35)
+  }
+})
+
+it('seats every Acan support in the actual terrace without moving the source or compatibility mount', () => {
+  const caustics = createCaustics(32)
+  const source = new THREE.Mesh(maxColony(5), new THREE.MeshStandardMaterial())
+  const rock = new THREE.Mesh(readGeometry('public/reef-fresh-hq/reef-fresh-liverock-hq.glb'),
+    new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }))
+  const entry = REEF_FRESH_CORAL_ENTRIES[5]
+  const mount = (webgpu: boolean) => assembleReefFreshScene({
+    liverockSource: rock, coralSources: new Map([[entry.id, source]]), webgpu, caustics,
+    narrow: false, paused: false, reducedMotion: false,
+  })
+  const reef = mount(true), gl = mount(false)
+  const mounted = reef.mountedCorals[0].root.children[0] as THREE.Mesh<THREE.BufferGeometry>
+  const compatibility = gl.mountedCorals[0].root.children[0] as THREE.Mesh
+  expect(compatibility.geometry).toBe(source.geometry)
+  expect(compatibility.position.toArray()).toEqual([0, 0, 0])
+  expect(source.position.toArray()).toEqual([0, 0, 0])
+  const stone = reef.reefGroup.getObjectByName('reef_fresh_live_rock')!
+  const { position, uv1 } = mounted.geometry.attributes
+  const embedded = new Set<number>()
+  const ray = new THREE.Raycaster()
+  ray.ray.direction.set(0, 0, 1)
+  // Odd crossing count from the point to the front glass = inside this
+  // closed rock. Six individual corallites share one additional foot.
+  for (let i = 0; i < position.count && embedded.size < 7; i += 11) {
+    const seed = uv1.getY(i)
+    if (uv1.getX(i) || embedded.has(seed)) continue
+    ray.ray.origin.fromBufferAttribute(position, i).applyMatrix4(mounted.matrixWorld)
+    if (ray.intersectObject(stone, false).length % 2) embedded.add(seed)
+  }
+  expect(embedded.size).toBe(7)
+  reef.dispose()
+  gl.dispose()
+  caustics.dispose()
 })
 
 it.each([7, 8, 10, 15, 18])('plants zoanthid buds below the parent collars at colony index %i', id => {
