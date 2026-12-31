@@ -97,6 +97,7 @@ type ServiceManagerProps = {
   thermometerSensors?: readonly CpuTemperatureSensor[]
   thermometerReading?: CpuTemperatureReading
   authStatus?: AuthStatus
+  signInUrl?: string
   demoFishCount?: number
   demoMaxFish?: boolean
   onChangeDemoFishCount?: (count: number) => void
@@ -180,6 +181,7 @@ export function ServiceManager({
   thermometerSensors = [],
   thermometerReading,
   authStatus = DEFAULT_AUTH_STATUS,
+  signInUrl,
   demoFishCount = DEFAULT_DEMO_FISH_COUNT,
   demoMaxFish = false,
   onChangeDemoFishCount,
@@ -462,7 +464,7 @@ export function ServiceManager({
               <strong>Demo mode · Sign in for private reef</strong>
               <span>Sign in through Authelia to manage services and see CPU temperature, disk capacity and network traffic.</span>
             </div>
-            <a className="save-button auth-link-button" href={authStatus.loginUrl || '/login'}>Sign in</a>
+            <a className="save-button auth-link-button" href={signInUrl || authStatus.loginUrl || '/login'}>Sign in</a>
           </div>
         )}
         {authStatus.authEnabled && authStatus.authenticated && (

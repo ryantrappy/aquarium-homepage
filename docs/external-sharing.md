@@ -61,7 +61,7 @@ aquarium.example.com {
 
 The fragment strips incoming identity headers before any proxy request. It follows the [Authelia Caddy integration](https://www.authelia.com/integration/proxies/caddy/) and uses [Caddy response handlers](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#intercepting-responses) to distinguish two cases.
 
-- `/login` sends guests to the identity portal. Only a successful verification redirects back to the aquarium.
+- `/login`, `/login/reef`, and `/login/rio-negro` send guests to the identity portal. Only a successful verification redirects back to `/`, `/reef`, or `/rio-negro` respectively.
 - The API checks the same session without redirecting a background request to an HTML login page. Only a verified response supplies `Remote-User` and `Remote-Groups`. When verification reports no access, the app receives no identity and handles the public demo, private polls and writes itself. The original HTTP method and body reach the app.
 
 Use matching header names in the app and proxy. If you customize them, strip those names from client requests too. Keep the Authelia policy consistent across the login and API paths.

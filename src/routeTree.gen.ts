@@ -10,6 +10,8 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ReefRouteImport } from './routes/reef'
+import { Route as RioNegroRouteImport } from './routes/rio-negro'
 import { Route as TestCoralRouteImport } from './routes/test-coral'
 import { Route as ApiConfigRouteImport } from './routes/api/config'
 import { Route as ApiAuthSessionRouteImport } from './routes/api/auth/session'
@@ -20,6 +22,16 @@ import { Route as ApiTelemetryNetworkTrafficRouteImport } from './routes/api/tel
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReefRoute = ReefRouteImport.update({
+  id: '/reef',
+  path: '/reef',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RioNegroRoute = RioNegroRouteImport.update({
+  id: '/rio-negro',
+  path: '/rio-negro',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TestCoralRoute = TestCoralRouteImport.update({
@@ -58,6 +70,8 @@ const ApiTelemetryNetworkTrafficRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/reef': typeof ReefRoute
+  '/rio-negro': typeof RioNegroRoute
   '/test-coral': typeof TestCoralRoute
   '/api/config': typeof ApiConfigRoute
   '/api/auth/session': typeof ApiAuthSessionRoute
@@ -67,6 +81,8 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/reef': typeof ReefRoute
+  '/rio-negro': typeof RioNegroRoute
   '/test-coral': typeof TestCoralRoute
   '/api/config': typeof ApiConfigRoute
   '/api/auth/session': typeof ApiAuthSessionRoute
@@ -77,6 +93,8 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/reef': typeof ReefRoute
+  '/rio-negro': typeof RioNegroRoute
   '/test-coral': typeof TestCoralRoute
   '/api/config': typeof ApiConfigRoute
   '/api/auth/session': typeof ApiAuthSessionRoute
@@ -88,6 +106,8 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/reef'
+    | '/rio-negro'
     | '/test-coral'
     | '/api/config'
     | '/api/auth/session'
@@ -97,6 +117,8 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/reef'
+    | '/rio-negro'
     | '/test-coral'
     | '/api/config'
     | '/api/auth/session'
@@ -106,6 +128,8 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/reef'
+    | '/rio-negro'
     | '/test-coral'
     | '/api/config'
     | '/api/auth/session'
@@ -116,6 +140,8 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ReefRoute: typeof ReefRoute
+  RioNegroRoute: typeof RioNegroRoute
   TestCoralRoute: typeof TestCoralRoute
   ApiConfigRoute: typeof ApiConfigRoute
   ApiAuthSessionRoute: typeof ApiAuthSessionRoute
@@ -131,6 +157,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reef': {
+      id: '/reef'
+      path: '/reef'
+      fullPath: '/reef'
+      preLoaderRoute: typeof ReefRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rio-negro': {
+      id: '/rio-negro'
+      path: '/rio-negro'
+      fullPath: '/rio-negro'
+      preLoaderRoute: typeof RioNegroRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/test-coral': {
@@ -180,6 +220,8 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ReefRoute: ReefRoute,
+  RioNegroRoute: RioNegroRoute,
   TestCoralRoute: TestCoralRoute,
   ApiConfigRoute: ApiConfigRoute,
   ApiAuthSessionRoute: ApiAuthSessionRoute,

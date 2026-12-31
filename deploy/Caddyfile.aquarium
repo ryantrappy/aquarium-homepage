@@ -5,8 +5,34 @@ route {
 	request_header -Remote-Email
 	request_header -Remote-Name
 
-	@aquarium_dynamic path / /login /api/*
+	@aquarium_dynamic path / /reef /rio-negro /login /login/reef /login/rio-negro /api/*
 	header @aquarium_dynamic >Cache-Control "no-store"
+
+	handle /login/reef {
+		reverse_proxy {args[0]} {
+			method GET
+			rewrite /api/authz/forward-auth
+			header_up X-Forwarded-Method {method}
+			header_up X-Forwarded-Uri {uri}
+			@aquarium_login_reef_verified status 2xx
+			handle_response @aquarium_login_reef_verified {
+				redir * /reef 302
+			}
+		}
+	}
+
+	handle /login/rio-negro {
+		reverse_proxy {args[0]} {
+			method GET
+			rewrite /api/authz/forward-auth
+			header_up X-Forwarded-Method {method}
+			header_up X-Forwarded-Uri {uri}
+			@aquarium_login_rio_negro_verified status 2xx
+			handle_response @aquarium_login_rio_negro_verified {
+				redir * /rio-negro 302
+			}
+		}
+	}
 
 	handle /login {
 		reverse_proxy {args[0]} {
