@@ -834,3 +834,5 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-30 — Root resumed and reviewed the retained entries through AQ-70.11.14. Earlier deliveries and the local brainstorm are actioned. Previous branch ordering, the laptop-only review and study mappings are superseded. Native WebGPU, the two review sizes, unchanged WebGL, model ownership, scoped commits, separate comparison PRs and owner deployment remain current policy. AQ-70.11.15 is in review. Subsequent coral comparisons and separate roadmap items are pending.
 
 2026-12-30 — AQ-70.11.15 actioned. Root verified the hammer and torch at both review sizes and in the live production build. The red Acan comparison is pending. No deployment.
+
+2026-12-30 — Root reviewed retained entries through AQ-70.11.15. PRs 190 and 191 are merged and actioned. Earlier sequencing is superseded. WebGPU first, two review sizes, preserved assets, unchanged WebGL and owner deployment remain current policy. AQ-70.11.16 is pending comparison with PR 193. Separate roadmap tasks remain pending.

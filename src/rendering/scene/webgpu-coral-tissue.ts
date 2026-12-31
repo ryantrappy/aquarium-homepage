@@ -207,22 +207,18 @@ function shadeZoanthids(
   return { color: outColor, emission: color.mul(glow).mul(sky.mul(.48).add(.52)), fluorescence }
 }
 
-// Septal bands and beaded folds share the original rosette UVs. Vary their
-// width along the tissue and avoid high-frequency stripes at the mouth.
-const septa = wgslFn<[Node, Node]>(`
-fn septa(disc: vec2f, seed: f32) -> vec4f {
-  let r = length(disc);
-  let angle = atan2(disc.y, disc.x + 0.00001);
-  let phase = seed * 23.0;
-  let warp = sin(4.0 * angle + phase + 6.0 * r) + 0.43 * cos(7.0 * angle - phase + 10.0 * r);
-  let field = angle * 18.0 + phase + 1.11 * warp;
-  let bead = 0.5 + 0.5 * sin(r * 137.0 + 1.2 * sin(field * 0.5) + phase);
-  let fine = sin(3.0 * field - 0.57 * warp + r * 7.0);
-  let crest = 0.5 + 0.5 * cos(field + 0.09 * fine);
-  let visible = smoothstep(0.055, 0.20, r) * (1.0 - smoothstep(0.45, 0.484, r));
-  let stripe = smoothstep(0.87, 1.056, crest + 0.085 * fine + 0.33 * (bead - 0.5));
-  let slit = abs(disc.x * cos(phase) + disc.y * sin(phase));
-  return vec4f(visible * (crest - 0.5), visible * stripe * (0.64 + 0.36 * cos(3.0 * angle + phase + r * 23.0)), bead * crest * visible, slit);
+// Rotate an elliptical opening with each head. The narrow slit sits inside
+// a softer rim, recessed below the oral disc.
+const acanMouth = wgslFn<[Node, Node, Node]>(`
+fn acanMouth(disc: vec2f, seed: f32, grain: f32) -> vec2f {
+  let axis = vec2f(cos(seed * 33.0), sin(seed * 33.0));
+  let along = dot(axis, disc);
+  let across = dot(vec2f(-axis.y, axis.x), disc) + 0.003 * grain;
+  let width = 0.034 + 0.007 * cos(seed * 37.0);
+  let p = vec2f(along / 0.090, across / width);
+  let lip = 1.0 - smoothstep(0.66, 1.30, length(p));
+  let slit = 1.0 - smoothstep(0.44, 0.96, length(p * vec2f(1.22, 3.2)));
+  return vec2f(lip, slit);
 }`)
 
 function shadeAcan(
@@ -231,49 +227,68 @@ function shadeAcan(
 ) {
   node.vertexColors = false
   const disc = uv().sub(.5), r = disc.length(), seed = uv(1).y
-  const tips = vertexColor().a.oneMinus()
-  const grain = corallites(map, .009)
-  const bands = septa(disc, seed) as Node<'vec4'>
-  const flesh = smoothstep(.08, .45, uv(1).x)
-  const edge = smoothstep(.406, .481, r)
-  const mouth = smoothstep(.026, .087, r.add(grain.b.sub(.5).mul(.017))).oneMinus()
-  const oral = smoothstep(.112, .239, r).oneMinus()
-  const slit = smoothstep(.007, .021, bands.w).oneMinus().mul(mouth)
+  const fold = vertexColor(), tips = fold.a.oneMinus()
+  const flesh = smoothstep(.05, .38, uv(1).x)
+  const detail = corallites(map, .0051)
+  const grain = detail.b.mul(2).sub(1)
+  const mouth = acanMouth(disc, seed, grain) as Node<'vec2'>
   const hue = seed.mul(31).sin().mul(.5).add(.5)
-  const red = mix(vec3(.63, .031, .009), vec3(.81, .124, .017), hue)
-  const stripe = mix(vec3(.74, .48, .23), vec3(.11, .44, .53), hue)
-  const contact = vertexColor().rgb.mul(.58).add(.42)
-  let color = red.mul(.74).add(base.mul(vec3(.54, .51, .46)))
-  color = mix(color, stripe, bands.y.mul(.69))
-  color = color.mul(bands.x.mul(.68).add(.82)).add(stripe.mul(bands.z.mul(.146)))
-  color = mix(color, vec3(.08, .22, .18), edge.mul(.34))
-  color = mix(color, mix(vec3(.086, .039, .077), vec3(.23, .081, .037), hue), oral.mul(.76))
-  color = mix(color, vec3(.23, .47, .164), mouth)
-  color = color.mul(slit.mul(-.75).add(1)).mul(contact)
-  color = color.mul(grain.b.mul(.46).add(.79)).add(grain.r.mul(.034))
-  const feeder = mix(vec3(.21, .16, .077), vec3(.85, .77, .49), smoothstep(.64, .99, tips))
-  color = mix(color, feeder, smoothstep(.06, .33, tips))
-  color = mix(base.mul(contact), color, flesh)
+  const warm = seed.mul(17).sin().mul(.5).add(.5)
+  const roll = r.add(grain.mul(.012))
+  const oral = smoothstep(.107, .185, roll).oneMinus()
+  const wall = smoothstep(.415, .482, r)
+  const cushion = oral.oneMinus().mul(wall.oneMinus()).mul(fold.a)
+
+  // The crests and beads are the actual displacements from inflateAcan.
+  // Restore the small cyan flecks in the baked pigment between larger folds.
+  const crest = fold.g, bead = fold.b
+  const speck = smoothstep(.044, .425, base.b.add(grain.mul(.047)))
+  const ridge = smoothstep(.713, .989, crest.add(grain.mul(.22)))
+  const band = ridge.mul(bead.mul(.31).add(.135)).add(speck.mul(.83)).clamp().mul(cushion)
+  const granules = detail.g.mul(.85).add(detail.r.mul(.62)).mul(cushion)
+  const red = mix(vec3(.81, .026, .017), vec3(.99, .103, .026), hue)
+  const stripe = mix(vec3(.066, .606, .73), vec3(.414, .617, .485), warm)
+  const contact = fold.r.mul(.47).add(.53)
+  let color = red.mul(.73).add(base.mul(vec3(.33, .15, .091)))
+  color = mix(color, stripe, band.mul(.95)).mul(crest.mul(.22).add(.81))
+  color = color.mul(grain.mul(.50).add(.81)).add(red.mul(granules.mul(.77)))
+  color = mix(color, vec3(.28, .052, .035), wall.mul(.61))
+
+  const basin = mix(vec3(.154, .021, .041), vec3(.39, .061, .029), hue)
+  const throat = mix(basin, vec3(.024, .113, .105), crest.mul(.44).add(speck.mul(.42)))
+  const lip = mix(vec3(.657, .128, .055), vec3(.239, .445, .293), warm)
+  color = mix(color, throat, oral.mul(.987))
+  color = mix(color, lip, mouth.x).mul(mouth.y.mul(-.93).add(1))
+  const feeder = mix(red.mul(.46), stripe, smoothstep(.54, .998, tips))
+  color = mix(color, feeder, smoothstep(.04, .76, tips)).mul(contact)
+  const skeleton = base.mul(fold.rgb.mul(.58).add(.42)).mul(vec3(.43, .33, .26))
+  color = mix(skeleton, color, flesh)
+
+  // Keep the existing baked normal and use much less relief on top of the
+  // already raised ribs. Only the soft tissue carries fine granules.
+  const height = granules.mul(.00295).add(crest.mul(bead).mul(cushion).mul(.0012))
+    .sub(mouth.y.mul(.0018)).mul(flesh)
+  node.normalNode = reliefNormal(height)
+  node.roughnessNode = float(.69).sub(granules.mul(.236)).sub(oral.mul(.185)).add(grain.mul(.06))
+
   const light = smoothstep(-.66, .78, up)
-  const fill = light.mul(-.23).add(.46).add(rim.pow(2).mul(.35))
-  let emission = color.mul(fill.add(mouth.mul(.36)).add(bands.y.mul(.32)).add(tips.pow(4).mul(.67))).mul(flesh)
-  node.roughnessNode = mix(float(.61), float(.48), bands.z)
-  node.normalNode = reliefNormal(bands.x.mul(.0048).add(bands.z.mul(.0032)).add(grain.a.mul(.0021)))
-  const rfpBody = mix(vec3(1.16, .16, .10), vec3(1.26, .36, .08), hue)
-  const gfpMouth = vec3(.12, 1.16, .44)
+  const edge = rim.mul(rim)
+  const fill = light.mul(-.33).add(.59).add(edge.mul(.38))
+  const tipLight = tips.pow(3)
+  let emission = color.mul(fill.add(tipLight.mul(.49))).add(stripe.mul(band).mul(.41)).mul(flesh)
+  const bodyGlow = mix(vec3(1.16, .16, .10), vec3(1.26, .36, .08), hue)
   const feederGlow = mix(vec3(.14, .96, .92), vec3(1.12, .86, .24), hue)
-  let fluorescence = rfpBody.mul(bands.y.mul(.76).add(rim.pow(2).mul(.30)).add(.14))
-    .add(gfpMouth.mul(mouth.mul(.96)))
-    .add(feederGlow.mul(tips.pow(3).mul(.72)))
-    .mul(flesh)
+  let fluorescence = bodyGlow.mul(cushion.mul(.20).add(edge.mul(.18)).add(granules.mul(.25)).add(.062))
+    .add(stripe.mul(band.mul(.88)))
+    .add(lip.mul(mouth.x).mul(mouth.y.oneMinus()).mul(1.3))
+    .add(feederGlow.mul(tipLight.mul(.49))).mul(flesh)
   if (polypResponse) {
-    const nightFluoro = liveScalar(polypResponse.nightFluoro)
-    const feedPuff = liveScalar(polypResponse.feedingPuff)
-    const nightFeeder = tips.pow(2.2).mul(flesh).mul(nightFluoro)
-    fluorescence = fluorescence.mul(nightFluoro.mul(.14).add(1)).add(feederGlow.mul(nightFeeder).mul(.68))
-    emission = emission
-      .add(feederGlow.mul(nightFeeder).mul(.20))
-      .add(color.mul(mouth.mul(.55).add(tips.mul(.45))).mul(flesh).mul(feedPuff).mul(.22))
+    const night = liveScalar(polypResponse.nightFluoro)
+    const feed = liveScalar(polypResponse.feedingPuff)
+    const nightFeeder = tips.pow(2.2).mul(flesh).mul(night)
+    fluorescence = fluorescence.mul(night.mul(.14).add(1)).add(feederGlow.mul(nightFeeder).mul(.68))
+    emission = emission.add(feederGlow.mul(nightFeeder).mul(.20))
+      .add(color.mul(mouth.x.mul(.55).add(tips.mul(.45))).mul(flesh).mul(feed).mul(.22))
   }
   return { color, emission, fluorescence }
 }
