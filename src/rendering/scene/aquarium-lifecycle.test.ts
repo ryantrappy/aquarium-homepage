@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { loadReefVisibility } from './reef-visibility'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceConfig } from '../../lib/services'
-import { getFishById } from '../../lib/fish'
+import { FLAGTAIL_GROUPER_ID, getFishById } from '../../lib/fish'
+import { mapServicesToRioNegroSpecies } from '../../lib/rio-negro-species'
 import { reefPlacementsForViewport } from './reef-layout'
 import { resolveSnowflakeMorayResidence } from './moray-residence'
 import type { SwimmingFish } from './motion'
@@ -16,6 +18,8 @@ import { NETWORK_PUMP_AUTO, NETWORK_PUMP_HIDDEN, networkPumpDisplay, type Networ
 import { WALL_HEATER_OBSTACLE_ID, wallHeaterDisplay } from './wall-heater'
 import type { ReefWebGPU } from './webgpu'
 import { getSurfaceInputs } from './surface-inputs'
+import { modelUrls } from './fish-models'
+import { prepareWebGPUMedianFinDisplay } from './webgpu-species-display'
 import { DEFAULT_CAMERA_DISTANCE_M, FOCAL_TARGET_BOUNDS, MIN_CAMERA_POSITION_Z_M, OVERVIEW_CAMERA_FOV_DEGREES, zoomStateForFocalArea } from './camera-zoom'
 import { ENVIRONMENT_MAP_INTENSITY } from './environment-map'
 import { CENTER_ARCH_MOUNTS } from './reef-arch'
@@ -1229,6 +1233,107 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     state.renderer!.loop?.(5350)
     expect(sample().phase).toBeCloseTo(resumed.phase + 0.10)
     expect(sample().gill).not.toBe(resumed.gill)
+  })
+
+  it('holds an open-water wrasse display through Pause and reduced motion', async () => {
+    let reducedMotion = false
+    vi.stubGlobal('matchMedia', () => ({
+      get matches() { return reducedMotion },
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+    const species = 'mccoskers-flasher-wrasse'
+    const real = await vi.importActual<typeof import('three/addons/loaders/GLTFLoader.js')>('three/addons/loaders/GLTFLoader.js')
+    const offline = new real.GLTFLoader().register(() => ({
+      name: 'AQ194_SKIP_TEXTURES',
+      loadMaterial: async index => new THREE.MeshStandardMaterial({ name: index === 0 ? 'body' : 'pectoral_fin' }),
+    }))
+    expect(modelUrls[species]).toContain('/assets/fish/mccoskers-flasher-wrasse.glb')
+    const bytes = readFileSync('src/rendering/assets/fish/mccoskers-flasher-wrasse.glb')
+    const loaded = await offline.parseAsync(Uint8Array.from(bytes).buffer, '')
+    const originalLoad = GLTFLoader.prototype.loadAsync
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockImplementation(function (this: GLTFLoader, url, onProgress) {
+      return url.includes(`${species}.glb`) ? Promise.resolve(loaded) : originalLoad.call(this, url, onProgress)
+    })
+    const renderer = Object.assign(new THREE.WebGLRenderer({}), { getMaxAnisotropy: () => 1 })
+    const gpu = {
+      renderer, environment: () => undefined, prepare: vi.fn(), prepareFish: prepareWebGPUMedianFinDisplay,
+      bindPectorals: vi.fn(), capture: vi.fn(), particles: vi.fn(), getBufferSizes: vi.fn(),
+      setFishShadows: vi.fn(), dispose: vi.fn(),
+      render: (scene: THREE.Scene, camera: THREE.Camera) => renderer.render(scene, camera),
+    } as unknown as ReefWebGPU
+    const services = [service('display-wrasse', species)]
+    anchors(services)
+    controller = createAquarium(host.querySelector('canvas')!, overlay, services, false, status,
+      undefined, undefined, undefined, true, gpu)
+    await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith('ready'))
+    const motion = state.created.find(actor => actor.id === 'display-wrasse')!
+    Object.assign(motion, {
+      position: { x: 0, y: 1.1, z: 1.25 }, yaw: Math.PI / 2, speed: 0.35,
+      behavior: { ...motion.behavior, state: 'display' },
+    })
+    const runSchool = vi.mocked(stepSwimmingSchool)
+    const originalStep = runSchool.getMockImplementation()!
+    runSchool.mockImplementation(() => {})
+    try {
+      const mesh = rootFor('display-wrasse').getObjectsByProperty('isSkinnedMesh', true).find(object =>
+        (object as THREE.SkinnedMesh).morphTargetInfluences !== undefined) as THREE.SkinnedMesh
+      const pose = () => mesh.morphTargetInfluences![0]
+      expect(pose()).toBe(1)
+      advance()
+      const raised = pose()
+      expect(raised).toBeGreaterThan(0)
+      expect(raised).toBeLessThan(1)
+      controller.update(services, true)
+      expect(state.renderer!.loop).toBeNull()
+      expect(pose()).toBe(raised)
+      controller.update(services, false)
+      reducedMotion = true
+      state.renderer!.loop?.(5000)
+      state.renderer!.loop?.(5100)
+      expect(pose()).toBe(raised)
+      reducedMotion = false
+      state.renderer!.loop?.(5100)
+      state.renderer!.loop?.(5150)
+      expect(pose()).toBeLessThan(raised)
+    } finally {
+      runSchool.mockImplementation(originalStep)
+    }
+  })
+
+  it('binds reef displays only to marine presentations when switching habitats', async () => {
+    state.standardFishMaterials = true
+    const renderer = Object.assign(new THREE.WebGLRenderer({}), { getMaxAnisotropy: () => 1 })
+    const prepareFish = vi.fn(prepareWebGPUMedianFinDisplay)
+    const gpu = {
+      renderer, environment: () => undefined, prepare: vi.fn(), prepareFish,
+      bindPectorals: vi.fn(), capture: vi.fn(), particles: vi.fn(), getBufferSizes: vi.fn(),
+      setFishShadows: vi.fn(), dispose: vi.fn(),
+      render: (scene: THREE.Scene, camera: THREE.Camera) => renderer.render(scene, camera),
+    } as unknown as ReefWebGPU
+    const services = [service('display-grouper', FLAGTAIL_GROUPER_ID)]
+    const presentationId = mapServicesToRioNegroSpecies(services).get('display-grouper')
+    expect(presentationId).toBeDefined()
+    anchors(services)
+    controller = createAquarium(host.querySelector('canvas')!, overlay, services, false, status,
+      undefined, undefined, undefined, true, gpu)
+    await vi.waitFor(() => expect(status).toHaveBeenLastCalledWith('ready'))
+    const reefMesh = meshFor('display-grouper')
+    expect(getSurfaceInputs(reefMesh.material as THREE.Material)?.fishCamouflage).toBeDefined()
+    prepareFish.mockClear()
+
+    controller.setHabitatPreset!('rio-negro')
+    await vi.waitFor(() => expect(state.renderer!.scene!.getObjectByName('RioNegroIgapoHabitat')).toBeDefined())
+    const freshwaterMesh = meshFor('display-grouper')
+    expect(freshwaterMesh).toBeDefined()
+    expect(freshwaterMesh).not.toBe(reefMesh)
+    expect(getSurfaceInputs(freshwaterMesh.material as THREE.Material)?.fishCamouflage).toBeUndefined()
+    expect(prepareFish).toHaveBeenCalledWith(presentationId, expect.any(THREE.Object3D), expect.any(THREE.AnimationClip))
+    expect(prepareFish.mock.calls.every(([speciesId]) => speciesId !== FLAGTAIL_GROUPER_ID)).toBe(true)
+
+    controller.setHabitatPreset!('reef')
+    expect(meshFor('display-grouper')).not.toBe(freshwaterMesh)
+    expect(getSurfaceInputs(meshFor('display-grouper').material as THREE.Material)?.fishCamouflage).toBeDefined()
   })
 
   it('holds the side reflection phase on pause and under reduced motion', async () => {

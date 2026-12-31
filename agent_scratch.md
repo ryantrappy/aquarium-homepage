@@ -840,3 +840,9 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-30 evening — Root reviewed the retained entries through AQ-70.11.16 and the local feature brainstorm. Recorded deliveries and the brainstorm are actioned. Old branch ordering, laptop-only reviews and study mappings are superseded. WebGPU priority, both project sizes, unchanged WebGL, model ownership, scoped commits, separate comparison PRs and owner deployment remain current policy. PR 197 merged at 4eab2015. PRs 193–196 closed without merging. Acan review and fish realism are pending. Other roadmap items remain in Backlog.
 
 2026-12-30 — AQ-70.11.16 actioned. Root verified six supported Acan heads, the moving feeding tips, both review sizes and unchanged WebGL controls. The model sources are intact. No deployment.
+
+2026-12-30 — Root reviewed retained entries through AQ-70.11.16. Earlier deliveries and the brainstorm are actioned, previous sequencing and laptop-only guidance are superseded, and WebGPU first, two sizes, authored models, unchanged WebGL and owner deployment are current policy. PR 198 is open. AQ-194 is pending review on the current reef. The other roadmap work stays in Backlog.
+
+2026-12-31 — Root rechecked the retained entries through AQ-70.11.16 after resuming. Previous deliveries and brainstorming are actioned. PR 198 merged at 66b4faee. Prior branch sequencing and laptop-only guidance are superseded. WebGPU first, the two review sizes, authored assets, WebGL compatibility, separate PRs and owner-managed deployment remain current policy. AQ-194 review is in progress and separate roadmap work remains pending.
+
+2026-12-31 — AQ-194 actioned. The wrasse, three tangs and grouper passed Root review. Native Max showed the wrasse and sailfin displaying and the grouper reaching shade in the full demo at both sizes. Separate PR, original assets and owner deployment remain current.

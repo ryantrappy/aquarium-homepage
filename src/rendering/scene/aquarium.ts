@@ -230,6 +230,8 @@ import { fishModelUrl, webglFallbackModels } from './fish-models'
 import { bindSharedFishGait } from './fish-gait'
 import { computeFishClipPlaybackRate, createFishClipPlayer, type FishClipPlayer } from './fish-animation'
 import { bindFishFlexToModel, updateFishFlex, type FishFlexBinding } from './fish-flex-material'
+import { bindWebGPUSpeciesDisplay, type WebGPUSpeciesDisplay } from './webgpu-species-display'
+import { reefFreshGrouperShadeAnchors, sampleGrouperLedgeShade } from './fish-species-display'
 import { reconcileFishInhabitants, refreshFishLink } from './fish-inhabitants'
 import { SCHOOL_TOTAL_COUNT, isSchoolSpecies, resolveSchoolPopulation, schoolmateSpawnOffset } from './school-population'
 import { applyCaustics, createCaustics } from './caustics'
@@ -411,7 +413,7 @@ export interface AquariumController {
 
 type ReefLayout = 'reef-fresh' | 'nsa' | 'legacy-wide' | 'legacy-narrow'
 
-type Inhabitant = { service: ServiceConfig; presentationSpeciesId?: RioNegroSpeciesId; root: THREE.Group; motion: SwimmingFish; clipPlayer?: FishClipPlayer; turningRig?: FishTurningRig; flex?: FishFlexBinding; anchor?: HTMLAnchorElement; captionEl?: HTMLElement | null; captionWidth?: number; captionHeight?: number; visible: boolean; fallback: boolean; releasedFocus: boolean; artwork?: THREE.Mesh; artworkUnavailable?: boolean; schoolmate: boolean; lod: FishLod; lodModel?: THREE.Object3D; headBone?: THREE.Bone; cleaningPitchOffset?: number; gardenEel?: GardenEelRuntimeState; burrowCollar?: THREE.Mesh }
+type Inhabitant = { service: ServiceConfig; presentationSpeciesId?: RioNegroSpeciesId; root: THREE.Group; motion: SwimmingFish; clipPlayer?: FishClipPlayer; turningRig?: FishTurningRig; flex?: FishFlexBinding; display?: WebGPUSpeciesDisplay; anchor?: HTMLAnchorElement; captionEl?: HTMLElement | null; captionWidth?: number; captionHeight?: number; visible: boolean; fallback: boolean; releasedFocus: boolean; artwork?: THREE.Mesh; artworkUnavailable?: boolean; schoolmate: boolean; lod: FishLod; lodModel?: THREE.Object3D; headBone?: THREE.Bone; cleaningPitchOffset?: number; gardenEel?: GardenEelRuntimeState; burrowCollar?: THREE.Mesh }
 
 /**
  * Composes local and world matrices for a static scene subtree once and disables
@@ -2315,6 +2317,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
             width < 600,
             wrappedMesh.queryCapsuleForSpecies,
           ))
+          if (gpu && !isRioNegroMode()) {
+            habitat.anchors.push(...reefFreshGrouperShadeAnchors(habitat, keyLight.position, keyLight.target.position))
+          }
         } else if (kit && wrappedMesh.queryCapsule) {
           habitat.anchors.push(...createNsaHabitatAnchors(meshIslands, habitat.bounds, habitat.maxAbsXAtDepth, wrappedMesh.queryCapsule))
         } else if (wrappedMesh.queryCapsule) {
@@ -2482,6 +2487,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         console.warn('Fish animation unsupported; retaining static service fish', visualId, error)
       }
     } else console.warn('Fish animation requires one clip; retaining static service fish', visualId)
+    if (gpu && !isFreshwater && !isRioNegroMode() && item.clipPlayer) {
+      item.display = bindWebGPUSpeciesDisplay(visualId, model, seedForId(item.service.id))
+    }
     // AQ-70.6 AC #1 / AQ-70.8 AC #3: the shared cellular caustic chunk is
     // applied after flex binding (flex replaces onBeforeCompile, so the
     // caustics patch must chain on top of it), with the skinned hook so the
@@ -2495,6 +2503,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       for (const mat of nextMats) {
         if (mat instanceof THREE.MeshStandardMaterial) {
           applyCaustics(mat, caustics, { skinned: true })
+          if (item.display?.camouflage) setSurfaceInputs(mat, { fishCamouflage: item.display.camouflage })
           if (item.gardenEel) {
             const sandClipY = item.gardenEel.burrow.sandY - 0.006
             mat.userData.gardenEelSandY = sandClipY
@@ -3322,6 +3331,20 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       }
     }
   }
+  function hasRoomForFinDisplay(motion: SwimmingFish): boolean {
+    const start = motion.position
+    const end = {
+      x: start.x + 0.22 * Math.sin(motion.yaw),
+      y: start.y + 0.12,
+      z: start.z + 0.22 * Math.cos(motion.yaw),
+    }
+    const radius = 0.15
+    const nav = habitat.meshNavigation
+    if (!isSafeFishPosition(end, radius, habitat.bounds, nav ? [] : habitat.obstacles, habitat.maxAbsXAtDepth)) return false
+    if (!nav) return movementSafety(motion, habitat, end) === 'clear'
+    return nav.queryCapsule?.(start, end, radius, nav.movementBudget).status === 'clear'
+  }
+
   function render(steps: number, forceLabels = false) {
     if (disposed || failed) return
     const frameStartMs = devPerf ? performance.now() : 0
@@ -3866,6 +3889,21 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         const pistolOverride = (controlled || feedOverride || cleanOverride) ? undefined : pistolOverrides?.get(item.service.id)
         const hawkfishOverride = (controlled || feedOverride || cleanOverride || pistolOverride) ? undefined : hawkfishOverrides?.get(item.service.id)
         const isStriking = predation.isPredatorStriking(item.service.id) || item.clipPlayer?.isPlayingOneShot() === true
+        if (item.display && !isRioNegroMode()) {
+          const motion = item.motion
+          const cruise = motion.behavior.variation.cruiseSpeedTankWidthsPerSecond * tankWidthM
+          item.display.step({
+            motion,
+            nearby: swimmers,
+            elapsed: SIMULATION_STEP_SECONDS,
+            stopped: habitatStopped || reducedMotion || focusStoppedFlags[index] === true || Boolean(lookDevConfig),
+            interrupted: Boolean(controlled || feedOverride || cleanOverride || isStriking),
+            speedNorm: cruise > 0 ? motion.speed / cruise : 0,
+            sunset: photoperiodCurrent.sunset,
+            hasOpenWater: () => hasRoomForFinDisplay(motion),
+            hasShadedLedge: () => sampleGrouperLedgeShade(motion.position, habitat, keyLight.position, keyLight.target.position),
+          })
+        }
         const gardenEelStopped = Boolean(item.gardenEel) && (paused || document.hidden || (!lookDevConfig && reducedMotion))
         const pistolStopped = Boolean(pistolOverride) && (paused || document.hidden || (!lookDevConfig && reducedMotion))
         const hawkStopped = Boolean(hawkfishOverride) && (paused || document.hidden || (!lookDevConfig && reducedMotion))

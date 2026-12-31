@@ -1189,6 +1189,13 @@ function planMesh(fish: SwimmingFish, habitat: WaterHabitat, curiosity?: Curious
           && isAnchorDepthAllowed(location, range)
           && insideMeshWater(fish, habitat, location.position, true)))
         : []
+      // A short resting bout can end before a cross-tank trip to cover.
+      // Keep the existing side preference for patrols and other anchors.
+      if (candidates.some(site => site.shadedRest)) {
+        const restDistance = (site: HabitatAnchorLocation) =>
+          site.shadedRest ? distance(fish.position, site.position) : Infinity
+        candidates.sort((a, b) => restDistance(a) - restDistance(b))
+      }
       let failure: 'blocked' | 'unavailable' = candidates.length ? 'blocked' : 'unavailable'
       for (const candidate of candidates) {
         if (!budgetAvailable(planBudget)) { failure = 'unavailable'; break }

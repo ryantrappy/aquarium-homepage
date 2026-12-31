@@ -1,7 +1,7 @@
 import { MeshStandardNodeMaterial, ShaderMaterial, type Material, type CubeTexture, type DataTexture, type Node, type Vector4, type WebGPURenderer } from 'three/webgpu'
 import {
-  abs, color as rgb, diffuseColor, dot, float, materialColor, materialEmissive, mix, normalViewGeometry, normalWorldGeometry,
-  positionLocal, positionViewDirection, positionWorld, smoothstep, step, texture, texture3D, uv, vec3, vertexColor, wgslFn,
+  abs, color as rgb, diffuseColor, dot, float, materialColor, materialEmissive, materialRoughness, mix, normalViewGeometry, normalWorldGeometry,
+  positionLocal, positionViewDirection, positionWorld, reference, smoothstep, step, texture, texture3D, uv, vec3, vertexColor, wgslFn,
 } from 'three/tsl'
 import { aragoniteGrains, createReefSandMaps, type ReefSandMaps } from './webgpu-aragonite'
 import { shadeWebGPUSand } from './webgpu-sand'
@@ -113,6 +113,13 @@ function shade(
     const polished = applyWebGPUSpeciesPolish(node, fishSpecies, color, up, rim, emission)
     color = polished.color
     emission = polished.emission
+  }
+  if (inputs.fishCamouflage && !node.defines?.FISH_EYE) {
+    // Retain the grouper's bars and blotches, sparing glossy eyes in the body atlas.
+    const pigment = node.roughnessMap ? smoothstep(0.09, 0.24, materialRoughness) : float(1)
+    const shadow = reference('value', 'float', inputs.fishCamouflage).mul(pigment)
+    color = color.mul(vec3(1).sub(vec3(0.22, 0.20, 0.16).mul(shadow)))
+    emission = emission.mul(shadow.mul(-0.12).add(1))
   }
   if (grade?.kind === 'rock') {
     const stone = rockSurface(grade.stoneMap)
@@ -258,6 +265,7 @@ export function createSurfaceLibrary(
     if (
       inputs.sway
       || inputs.fish
+      || inputs.fishCamouflage
       || inputs.caustics
       || inputs.layer === 'rear'
       || inputs.layer === 'sandEdge'

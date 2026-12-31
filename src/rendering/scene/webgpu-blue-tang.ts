@@ -1,3 +1,4 @@
+import { fishSurfaceRoots } from './fish-surface-parts'
 import * as THREE from 'three'
 import { fishRenderLength } from './fish-scale'
 import { bindPectoralStroke, type PectoralStroke, type StrokeProfile } from './fish-pectoral'
@@ -111,20 +112,7 @@ export function blueTangFinMap() {
 // Classify connected surfaces, never individual triangles at a weight cutoff.
 function surfaceParts(geometry: THREE.BufferGeometry, left: number, right: number) {
   const { position, normal, skinIndex, skinWeight } = geometry.attributes
-  const faces = geometry.index!.array
-  const parents = Uint32Array.from({ length: position.count }, (_, i) => i)
-  function root(i: number) {
-    while (parents[i] !== i) {
-      parents[i] = parents[parents[i]]
-      i = parents[i]
-    }
-    return i
-  }
-  for (let i = 0; i < faces.length; i += 3) {
-    const a = root(faces[i])
-    parents[root(faces[i + 1])] = a
-    parents[root(faces[i + 2])] = a
-  }
+  const root = fishSurfaceRoots(geometry)
   const parts = new Map<number, { side: number, outward: number }>()
   for (let i = 0; i < position.count; i++) {
     const id = root(i)
