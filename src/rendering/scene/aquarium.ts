@@ -63,7 +63,8 @@ import {
   type WeatherCloudModulation,
 } from './weather-clouds'
 import { createRainShowerController } from './rain-shower'
-import { setSurfaceInputs } from './surface-inputs'
+import type { ReefInhabitant } from '../../lib/reef-stocking'
+import { getSurfaceInputs, setSurfaceInputs } from './surface-inputs'
 import { captureCanvasBlob } from '../../lib/aquarium-snapshot'
 import {
   DEFAULT_TERRITORY_ZONING_ENABLED,
@@ -411,7 +412,7 @@ export interface AquariumController {
 
 type ReefLayout = 'reef-fresh' | 'nsa' | 'legacy-wide' | 'legacy-narrow'
 
-type Inhabitant = { service: ServiceConfig; presentationSpeciesId?: RioNegroSpeciesId; root: THREE.Group; motion: SwimmingFish; clipPlayer?: FishClipPlayer; turningRig?: FishTurningRig; flex?: FishFlexBinding; anchor?: HTMLAnchorElement; captionEl?: HTMLElement | null; captionWidth?: number; captionHeight?: number; visible: boolean; fallback: boolean; releasedFocus: boolean; artwork?: THREE.Mesh; artworkUnavailable?: boolean; schoolmate: boolean; lod: FishLod; lodModel?: THREE.Object3D; headBone?: THREE.Bone; cleaningPitchOffset?: number; gardenEel?: GardenEelRuntimeState; burrowCollar?: THREE.Mesh }
+type Inhabitant = { service: ReefInhabitant; presentationSpeciesId?: RioNegroSpeciesId; root: THREE.Group; motion: SwimmingFish; clipPlayer?: FishClipPlayer; turningRig?: FishTurningRig; flex?: FishFlexBinding; anchor?: HTMLAnchorElement; captionEl?: HTMLElement | null; captionWidth?: number; captionHeight?: number; visible: boolean; fallback: boolean; releasedFocus: boolean; artwork?: THREE.Mesh; artworkUnavailable?: boolean; schoolmate: boolean; lod: FishLod; lodModel?: THREE.Object3D; headBone?: THREE.Bone; cleaningPitchOffset?: number; gardenEel?: GardenEelRuntimeState; burrowCollar?: THREE.Mesh }
 
 /**
  * Composes local and world matrices for a static scene subtree once and disables
@@ -2494,6 +2495,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (item.gardenEel) object.material = Array.isArray(object.material) ? nextMats : nextMats[0]
       for (const mat of nextMats) {
         if (mat instanceof THREE.MeshStandardMaterial) {
+          if (gpu && item.service.clownVariant && getSurfaceInputs(mat)?.fish) {
+            setSurfaceInputs(mat, { clownVariant: item.service.clownVariant })
+          }
           applyCaustics(mat, caustics, { skinned: true })
           if (item.gardenEel) {
             const sandClipY = item.gardenEel.burrow.sandY - 0.006
@@ -2933,17 +2937,17 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (!loaded || disposed || failed) return undefined
     const anchors = new Map(Array.from(overlay.querySelectorAll<HTMLAnchorElement>('a[data-service-id]')).map(anchor => [anchor.dataset.serviceId!, anchor]))
     const rioNegroActive = isRioNegroMode()
-    const configuredServices = services.filter(service => getFishById(service.fishId))
+    const configuredServices: ReefInhabitant[] = services.filter(service => getFishById(service.fishId))
     const rnServiceMap = rioNegroActive ? mapServicesToRioNegroSpecies(configuredServices) : undefined
-    // Dispose any retained fish whose presentation species changed across habitat or roster edits
-    if (fish.some(item => item.presentationSpeciesId !== rnServiceMap?.get(item.service.id))) {
-      const keep: Inhabitant[] = []
-      for (const item of fish) {
-        if (item.presentationSpeciesId !== rnServiceMap?.get(item.service.id)) disposeInhabitant(item)
-        else keep.push(item)
-      }
-      fish = keep
-    }
+    // An existing ocellaris can change pigment without changing species.
+    // Rebuild its instance materials, never the cached GLB.
+    const variants = new Map(configuredServices.map(service => [service.id, service.clownVariant]))
+    fish = fish.filter(item => {
+      if (item.presentationSpeciesId === rnServiceMap?.get(item.service.id)
+        && item.service.clownVariant === variants.get(item.service.id)) return true
+      disposeInhabitant(item)
+      return false
+    })
     const current = new Map(fish.map(item => [item.service.id, item]))
     const morayServiceCount = rioNegroActive ? 0 : configuredServices.filter(service => service.fishId === SNOWFLAKE_MORAY_EEL_ID).length
     const morayResidence = !rioNegroActive && morayServiceCount === 1 ? currentMorayResidence() : undefined

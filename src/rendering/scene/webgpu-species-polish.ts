@@ -7,6 +7,7 @@ import {
 } from 'three/webgpu'
 import { float, materialRoughness, mix, positionGeometry, smoothstep, vec3 } from 'three/tsl'
 import { isRioNegroSpeciesId, type RioNegroSpeciesId } from '../../lib/rio-negro-species'
+import type { ClownVariant } from '../../lib/reef-stocking'
 import { CLOWNFISH_ORANGE } from './fish-flex-material'
 import {
   RIO_NEGRO_POLISHED_SPECIES,
@@ -116,6 +117,7 @@ export function applyWebGPUSpeciesPolish(
   up: Node<'float'>,
   rim: Node<'float'>,
   emission: Node<'vec3'>,
+  clownVariant?: ClownVariant,
 ): { color: Node<'vec3'>; emission: Node<'vec3'> } {
   if (isRioNegroSpeciesId(species)) {
     return applyRioNegroSpeciesPolish(node, species, baseColor, up, rim, emission)
@@ -137,7 +139,21 @@ export function applyWebGPUSpeciesPolish(
     // Match the WebGL pigment mask. Extra orange emission washes out the
     // shaded flank, which already receives the shared sand bounce.
     const orange = smoothstep(0.08, 0.32, baseColor.r.sub(baseColor.g))
-    const pigment = baseColor.mul(vec3(...CLOWNFISH_ORANGE))
+    // Replace only the orange scales. Retain the authored white bars, dark
+    // piping, eye and fine texture. Local coordinates move with the skeleton.
+    let pigment = baseColor.mul(vec3(...CLOWNFISH_ORANGE))
+    if (clownVariant === 'Black') pigment = vec3(.028, .024, .022).mul(baseColor.r)
+    if (clownVariant === 'Gold') pigment = vec3(1.18, .53, .018).mul(baseColor.r)
+    if (clownVariant === 'Ember') pigment = vec3(.88, .032, .012).mul(baseColor.r)
+    if (clownVariant === 'Mocha') {
+      const saddle = smoothstep(-.66, -.42, p.z).mul(smoothstep(.54, .66, p.z).oneMinus())
+      pigment = mix(pigment, vec3(.125, .04, .016).mul(baseColor.r), saddle)
+    }
+    if (clownVariant === 'Frost') {
+      const edge = p.y.mul(12).sin().mul(.065)
+      const snow = smoothstep(.4, .49, p.z.add(edge).abs()).oneMinus()
+      pigment = mix(pigment, vec3(.95, .91, .84).mul(baseColor.r), snow)
+    }
     return { color: mix(baseColor, pigment, orange), emission }
   }
 

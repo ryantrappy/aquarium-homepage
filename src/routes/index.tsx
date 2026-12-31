@@ -7,6 +7,8 @@ import { NetworkPumpSettings, useNetworkPump } from '../components/NetworkPump'
 import { AquariumScene, type FollowServiceRequest } from '../components/AquariumScene'
 import { FeedingControl } from '../components/FeedingControl'
 import type { ReefFoodMode } from '../lib/reef-foods'
+import { ReefStockingControl } from '../components/ReefStockingControl'
+import { readReefStocking, stockReef, writeReefStocking, type ReefStocking } from '../lib/reef-stocking'
 import { DemoStockingControls } from '../components/DemoStockingControls'
 import { CameraIcon, CloseIcon, CompassIcon, EyeIcon, FishIcon, PauseIcon, ServicesIcon, SettingsIcon, SoundIcon } from '../components/Icons'
 import { ServicesDialog } from '../components/ServicesDialog'
@@ -159,6 +161,8 @@ export function ReefHome({
   // read is gone. The badge itself is also mount-gated in AquariumScene.
   const [fpsCounterEnabled, setFpsCounterEnabled] = useState(false)
   const [showUnlinkedLabels, setShowUnlinkedLabels] = useState(false)
+  const [reefStocking, setReefStocking] = useState<ReefStocking>('normal')
+  const [renderer, setRenderer] = useState<'webgpu' | 'webgl'>()
   const [habitatPreset, setHabitatPreset] = useState<HabitatPreset>(DEFAULT_HABITAT_PRESET)
   const [qualityPreference, setQualityPreference] = useState<ReefQualityPreference>(DEFAULT_REEF_QUALITY_PREFERENCE)
   const [qualityQueryOverride, setQualityQueryOverride] = useState<ReefQuality | undefined>(undefined)
@@ -214,6 +218,7 @@ export function ReefHome({
   useEffect(() => {
     setFpsCounterEnabled(readFpsCounterEnabled())
     setShowUnlinkedLabels(readShowUnlinkedLabels())
+    setReefStocking(readReefStocking())
     setHabitatPreset(resolveInitialHabitatPreset(window.location.search))
     setQualityPreference(readReefQualityPreference())
     setQualityQueryOverride(readReefQualityQueryOverride(window.location.search))
@@ -310,6 +315,15 @@ export function ReefHome({
 
   const demoServices = useMemo(() => selectDemoServices(demoStocking), [demoStocking])
   const activeServices = canAccessPrivate ? services : demoServices
+
+  const canStockReef = habitatPreset === 'reef' && renderer === 'webgpu'
+  const mode = canStockReef ? reefStocking : 'normal'
+  const tankServices = useMemo(() => stockReef(activeServices, mode), [activeServices, mode])
+
+  function changeReefStocking(next: ReefStocking) {
+    setReefStocking(next)
+    writeReefStocking(next)
+  }
 
   function changeDemoFishCount(count: number) {
     setDemoStocking((prev) => {
@@ -762,7 +776,7 @@ export function ReefHome({
     <main className="page-shell">
       <div className={`aquarium-stage${zenMode ? ' is-zen-mode' : ''}`}>
         <AquariumScene
-          services={activeServices}
+          services={tankServices}
           paused={motionStopped}
           networkPump={canAccessPrivate ? pump : undefined}
           diskReservoir={canAccessPrivate ? reservoir : undefined}
@@ -799,6 +813,7 @@ export function ReefHome({
           zenAutoCruise={zenAutoCruise}
           onZenAutoCruiseYield={handleZenAutoCruiseYield}
           snapshotCaptureRef={snapshotCaptureRef}
+          onRendererChange={setRenderer}
           onSceneStatusChange={setSceneStatus}
           onFishActivated={handleFishActivated}
         />
@@ -814,8 +829,8 @@ export function ReefHome({
               aria-haspopup="dialog"
               aria-expanded={demoPopoverOpen}
               aria-controls="demo-stocking-popover"
-              aria-label={demoStocking.maxFish ? 'Demo fish: Max (all fish and invertebrates)' : `Demo fish: ${demoStocking.fishCount}`}
-              title={demoStocking.maxFish ? 'Demo stocking: all fish & inverts' : `Demo stocking: ${demoStocking.fishCount} fish`}
+              aria-label={mode === 'clown' ? 'Demo fish: Oops all clownfish' : demoStocking.maxFish ? 'Demo fish: Max (all fish and invertebrates)' : `Demo fish: ${demoStocking.fishCount}`}
+              title={mode === 'clown' ? 'Oops all clownfish' : demoStocking.maxFish ? 'Demo stocking: all fish & inverts' : `Demo stocking: ${demoStocking.fishCount} fish`}
             >
               <FishIcon />
               <span>{demoStocking.maxFish ? 'Max' : demoStocking.fishCount}</span>
@@ -932,7 +947,9 @@ export function ReefHome({
                 <CloseIcon />
               </button>
             </header>
+            {canStockReef && <ReefStockingControl mode={mode} onChange={changeReefStocking} />}
             <DemoStockingControls
+              mode={mode}
               fishCount={demoStocking.fishCount}
               maxFish={demoStocking.maxFish}
               onChangeFishCount={changeDemoFishCount}
@@ -950,7 +967,7 @@ export function ReefHome({
       </div>
       {servicesOpen && (
         <ServicesDialog
-          services={activeServices}
+          services={tankServices}
           eatenServices={eatenServices}
           habitatPreset={habitatPreset}
           onRestockEatenFish={restockEatenFish}
@@ -996,6 +1013,8 @@ export function ReefHome({
         thermometerSensors={thermometerSensors}
         thermometerReading={thermometerReading}
         authStatus={authStatus}
+        reefStocking={mode}
+        onChangeReefStocking={canStockReef ? changeReefStocking : undefined}
         demoFishCount={demoStocking.fishCount}
         demoMaxFish={demoStocking.maxFish}
         onChangeDemoFishCount={changeDemoFishCount}

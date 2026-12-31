@@ -1,3 +1,4 @@
+import type { ClownVariant } from '../../lib/reef-stocking'
 import type { Data3DTexture, Material, Vector4 } from 'three'
 import type { CoralFlowUniforms } from './coral-material'
 import type { FishFlexUniforms } from './fish-flex-material'
@@ -9,6 +10,7 @@ type Scalar = { value: number }
 export type SurfaceInputs = {
   layer?: 'rear' | 'water' | 'haze' | 'shafts' | 'glass' | 'sandEdge' | 'sandFragment'
   fish?: FishFlexUniforms
+  clownVariant?: ClownVariant
   grade?: ReefFreshGradingOptions
   hammer?: boolean
   tissue?: 'torch' | 'bubble' | 'plate' | 'cushion' | 'zoanthid' | 'acan'

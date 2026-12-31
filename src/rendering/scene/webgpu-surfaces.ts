@@ -110,7 +110,7 @@ function shade(
   // which binds only `inputs.caustics`) still receive species-specific WebGPU polish cleanly.
   const fishSpecies = getWebGPUFishSpecies(sourceMaterial)
   if (fishSpecies) {
-    const polished = applyWebGPUSpeciesPolish(node, fishSpecies, color, up, rim, emission)
+    const polished = applyWebGPUSpeciesPolish(node, fishSpecies, color, up, rim, emission, inputs.clownVariant)
     color = polished.color
     emission = polished.emission
   }

@@ -840,3 +840,7 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-30 evening — Root reviewed the retained entries through AQ-70.11.16 and the local feature brainstorm. Recorded deliveries and the brainstorm are actioned. Old branch ordering, laptop-only reviews and study mappings are superseded. WebGPU priority, both project sizes, unchanged WebGL, model ownership, scoped commits, separate comparison PRs and owner deployment remain current policy. PR 197 merged at 4eab2015. PRs 193–196 closed without merging. Acan review and fish realism are pending. Other roadmap items remain in Backlog.
 
 2026-12-30 — AQ-70.11.16 actioned. Root verified six supported Acan heads, the moving feeding tips, both review sizes and unchanged WebGL controls. The model sources are intact. No deployment.
+
+2026-12-31 — Root reviewed the retained entries through AQ-70.11.16 and the local brainstorm. Recorded deliveries and brainstorming are actioned. Earlier sequencing and laptop-only reviews are superseded. Local verification at both sizes, WebGPU first, unchanged WebGL, preserved models, scoped commits and owner deployment remain current policy. The separate roadmap is pending. The requested reef modes start with AQ-235.
+
+2026-12-31 — AQ-235 actioned. Root verified reversible clownfish stocking in the demo and private tank, including both review sizes and normal WebGL fallback. No model sources changed.

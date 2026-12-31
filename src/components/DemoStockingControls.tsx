@@ -7,9 +7,11 @@ import {
   TOTAL_DEMO_INHABITANTS,
   normalizeDemoFishCount,
 } from '../lib/demo-services'
+import type { ReefStocking } from '../lib/reef-stocking'
 import { getFishById } from '../lib/fish'
 
 export type DemoStockingControlsProps = {
+  mode?: ReefStocking
   fishCount: number
   maxFish: boolean
   onChangeFishCount: (count: number) => void
@@ -18,6 +20,7 @@ export type DemoStockingControlsProps = {
 }
 
 export function DemoStockingControls({
+  mode = 'normal',
   fishCount,
   maxFish,
   onChangeFishCount,
@@ -43,11 +46,16 @@ export function DemoStockingControls({
     '--control-value': String(effectiveSliderValue),
   } as CSSProperties
 
-  const readoutText = maxFish
+  const clowns = mode === 'clown'
+  const readoutText = clowns
+    ? `${maxFish ? TOTAL_DEMO_INHABITANTS : normalizedCount} clownfish`
+    : maxFish
     ? `All ${TOTAL_DEMO_INHABITANTS} (${MAX_DEMO_FISH_COUNT} fish + ${DEMO_INVERT_COUNT} inverts)`
     : `${normalizedCount} / ${MAX_DEMO_FISH_COUNT} ${normalizedCount === 1 ? 'fish' : 'fish'}`
 
-  const summaryText = maxFish
+  const summaryText = clowns
+    ? 'Clownfish colors repeat in groups of six. Each fish keeps its link.'
+    : maxFish
     ? `Showing all ${MAX_DEMO_FISH_COUNT} reef fish and ${DEMO_INVERT_COUNT} invertebrates (${TOTAL_DEMO_INHABITANTS} total) with popular public links.`
     : normalizedCount === 1
       ? `Picked by most common reef species: ${firstFishName}.${nextSpecies ? ` Next: ${nextSpecies}.` : ''}`
@@ -81,7 +89,7 @@ export function DemoStockingControls({
           disabled={maxFish}
           aria-describedby={summaryId}
           aria-valuetext={
-            maxFish
+            clowns ? readoutText : maxFish
               ? `Max fish enabled: all ${MAX_DEMO_FISH_COUNT} fish and ${DEMO_INVERT_COUNT} invertebrates`
               : `${normalizedCount} most common reef fish, through ${lastFishName}`
           }
@@ -106,7 +114,7 @@ export function DemoStockingControls({
           checked={maxFish}
           onChange={(event) => onToggleMaxFish(event.target.checked)}
         />
-        <span>Max fish (all {MAX_DEMO_FISH_COUNT} fish &amp; {DEMO_INVERT_COUNT} inverts)</span>
+        <span>{clowns ? `Max fish (${TOTAL_DEMO_INHABITANTS} clownfish)` : `Max fish (all ${MAX_DEMO_FISH_COUNT} fish & ${DEMO_INVERT_COUNT} inverts)`}</span>
       </label>
 
       <p id={summaryId} className="demo-stocking-summary">

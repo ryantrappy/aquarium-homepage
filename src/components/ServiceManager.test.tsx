@@ -927,3 +927,22 @@ describe('ServiceManager graphics quality selector (AQ-215)', () => {
     expect(queryOverrideView.querySelector('.quality-settings-summary')?.textContent).toContain('?reefQuality=standard')
   })
 })
+
+describe('Reef fish mode', () => {
+  it('switches views independently of service edits and hides the control in freshwater', async () => {
+    const change = vi.fn()
+    const input = props({ services: [existingService], onChangeReefStocking: change })
+    const view = await renderManager(input)
+    const select = view.querySelector<HTMLSelectElement>('.reef-stocking-field select')!
+    expect(select.value).toBe('normal')
+    await act(async () => {
+      select.value = 'clown'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(change).toHaveBeenCalledExactlyOnceWith('clown')
+    expect(input.onUpdate).not.toHaveBeenCalled()
+    await unmountManager()
+    const river = await renderManager({ ...input, habitatPreset: 'rio-negro' })
+    expect(river.querySelector('.reef-stocking-field')).toBeNull()
+  })
+})

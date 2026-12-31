@@ -5,7 +5,7 @@ import {
   mapServicesToRioNegroSpecies,
   type RioNegroSpeciesId,
 } from './rio-negro-species'
-import type { ServiceConfig } from './services'
+import type { ReefInhabitant } from './reef-stocking'
 
 export type HabitatDisplaySpecies = Readonly<{
   id: string
@@ -67,7 +67,7 @@ export function resolveHabitatUiCopy(habitatPreset: HabitatPreset = 'reef'): Hab
  * preset without mutating saved Reef service configs.
  */
 export function resolveHabitatDisplaySpecies(
-  service: Pick<ServiceConfig, 'id' | 'fishId'>,
+  service: Pick<ReefInhabitant, 'id' | 'fishId' | 'clownVariant'>,
   habitatPreset: HabitatPreset = 'reef',
   rioNegroServiceMap?: ReadonlyMap<string, RioNegroSpeciesId>,
 ): HabitatDisplaySpecies | undefined {
@@ -89,7 +89,7 @@ export function resolveHabitatDisplaySpecies(
   if (!reefFish) return undefined
   return {
     id: reefFish.id,
-    commonName: reefFish.commonName,
+    commonName: service.clownVariant ? `${service.clownVariant} ocellaris clownfish` : reefFish.commonName,
     scientificName: reefFish.scientificName,
     habitat: reefFish.habitat,
     thumbnail: reefFish.thumbnail,
@@ -102,7 +102,7 @@ export function resolveHabitatDisplaySpecies(
  * renderer's active habitat presentation (Reef Tank or Rio Negro Blackwater).
  */
 export function buildHabitatDisplaySpeciesMap(
-  services: readonly Pick<ServiceConfig, 'id' | 'fishId'>[],
+  services: readonly Pick<ReefInhabitant, 'id' | 'fishId' | 'clownVariant'>[],
   habitatPreset: HabitatPreset = 'reef',
 ): ReadonlyMap<string, HabitatDisplaySpecies> {
   const rioNegroMap = habitatPreset === 'rio-negro'

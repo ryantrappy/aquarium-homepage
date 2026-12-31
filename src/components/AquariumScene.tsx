@@ -102,6 +102,7 @@ type AquariumSceneProps = {
   zenAutoCruise?: boolean
   onZenAutoCruiseYield?: (reason: Extract<ZenAutoCruiseYieldReason, 'user-input' | 'reduced-motion'>) => void
   snapshotCaptureRef?: RefObject<(() => Promise<Blob | null>) | null>
+  onRendererChange?: (renderer: 'webgpu' | 'webgl') => void
   onSceneStatusChange?: (status: SceneStatus) => void
   onFishActivated?: (serviceId: string) => void
 }
@@ -183,6 +184,7 @@ export function AquariumScene({
   zenAutoCruise = false,
   onZenAutoCruiseYield,
   snapshotCaptureRef,
+  onRendererChange,
   onSceneStatusChange,
   onFishActivated,
 }: AquariumSceneProps) {
@@ -396,6 +398,7 @@ export function AquariumScene({
           return
         }
       }
+      onRendererChange?.(gpu ? 'webgpu' : 'webgl')
       canvas.dataset.renderer = gpu ? 'webgpu' : 'webgl'
       canvas.dataset.reefQuality = effectiveQuality
       // Debug FPS counter (AQ-83 AC #2): the renderer pushes smoothed samples

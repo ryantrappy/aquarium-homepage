@@ -439,9 +439,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .habitat-preset-option--rio-negro .habitat-preset-subtitle { color: #f0bc74; }
 .habitat-preset-option label small, .quality-option label small { margin-top: 2px; color: #a7c7c0; font-size: 10px; font-weight: 400; line-height: 1.35; }
 .habitat-settings-summary, .quality-settings-summary { margin: 0; color: #a7c7c0; font-size: 11px; line-height: 1.45; }
-.lighting-mode-field { display: grid; gap: 6px; }
-.lighting-mode-field label { color: #e8f4ec; font-size: 12px; font-weight: 600; }
-.lighting-mode-field select { width: 100%; min-width: 0; height: 44px; padding: 0 10px; border: 1px solid rgba(199, 231, 208, .17); border-radius: 6px; color: #eaf4ed; background: #102f35; font-size: 12px; }
+.service-manager > .reef-stocking-field { margin-bottom: 14px; }
+.reef-stocking-field, .lighting-mode-field { display: grid; gap: 6px; }
+.reef-stocking-field label, .lighting-mode-field label { color: #e8f4ec; font-size: 12px; font-weight: 600; }
+.reef-stocking-field select, .lighting-mode-field select { width: 100%; min-width: 0; height: 44px; padding: 0 10px; border: 1px solid rgba(199, 231, 208, .17); border-radius: 6px; color: #eaf4ed; background: #102f35; font-size: 12px; }
 .lighting-weather-toggle, .display-setting, .audio-setting-toggle, .label-setting, .interaction-setting, .debug-setting { display: flex; align-items: center; gap: 9px; min-height: 44px; color: #e8f4ec; font-size: 12px; cursor: pointer; }
 .lighting-weather-toggle { margin-top: 8px; }
 .lighting-weather-toggle input[type="checkbox"], .display-setting input[type="checkbox"], .audio-setting-toggle input[type="checkbox"], .label-setting input[type="checkbox"], .interaction-setting input[type="checkbox"], .debug-setting input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--seafoam); cursor: pointer; }
@@ -2047,7 +2048,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .row-actions button, .row-actions .managed-open, .delete-confirm button { min-width: 36px; min-height: 36px; }
   .service-form { gap: 8px 10px; padding: 12px 0; }
   .service-form h3 { font-size: 14px; }
-  .service-form input, .service-form select, .thermometer-sensor-field select, .lighting-mode-field select { height: 38px; font-size: 11.5px; }
+  .service-form input, .service-form select, .thermometer-sensor-field select, .reef-stocking-field select, .lighting-mode-field select { height: 38px; font-size: 11.5px; }
   .fish-picker-selected { min-height: 50px; padding: 5px 8px; gap: 9px; margin-bottom: 7px; }
   .fish-picker-viewport { width: 128px; height: 80px; }
   .fish-picker-options { max-height: 165px; }

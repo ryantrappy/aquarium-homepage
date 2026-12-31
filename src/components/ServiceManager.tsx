@@ -14,6 +14,8 @@ import {
 } from '../lib/services'
 import { MAX_SERVICE_CATEGORY_LENGTH } from '../lib/validation'
 import { DEFAULT_AUTH_STATUS, type AuthStatus } from '../lib/auth'
+import { ReefStockingControl } from './ReefStockingControl'
+import type { ReefStocking } from '../lib/reef-stocking'
 import { DemoStockingControls } from './DemoStockingControls'
 import { FishPickerPreview } from './FishPickerPreview'
 import { CameraIcon, CloseIcon } from './Icons'
@@ -97,6 +99,8 @@ type ServiceManagerProps = {
   thermometerSensors?: readonly CpuTemperatureSensor[]
   thermometerReading?: CpuTemperatureReading
   authStatus?: AuthStatus
+  reefStocking?: ReefStocking
+  onChangeReefStocking?: (mode: ReefStocking) => void
   demoFishCount?: number
   demoMaxFish?: boolean
   onChangeDemoFishCount?: (count: number) => void
@@ -180,6 +184,8 @@ export function ServiceManager({
   thermometerSensors = [],
   thermometerReading,
   authStatus = DEFAULT_AUTH_STATUS,
+  reefStocking = 'normal',
+  onChangeReefStocking,
   demoFishCount = DEFAULT_DEMO_FISH_COUNT,
   demoMaxFish = false,
   onChangeDemoFishCount,
@@ -471,10 +477,14 @@ export function ServiceManager({
             {authStatus.logoutUrl && <a className="quiet-button auth-link-button" href={authStatus.logoutUrl}>Sign out</a>}
           </div>
         )}
+        {onChangeReefStocking && habitatPreset === 'reef' && (
+          <ReefStockingControl mode={reefStocking} onChange={onChangeReefStocking} />
+        )}
         {isDemoMode && (
           <section className="demo-stocking-section" aria-labelledby="demo-stocking-title">
             <h3 id="demo-stocking-title">Demo fish</h3>
             <DemoStockingControls
+              mode={reefStocking}
               fishCount={demoFishCount}
               maxFish={demoMaxFish}
               onChangeFishCount={onChangeDemoFishCount ?? (() => undefined)}
