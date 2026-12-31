@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Vec3 } from '../../simulation/habitat-navigation'
-import { reefFreshLocalToWorld } from './reef-fresh'
+import { reefFreshLayoutForViewport, reefFreshLocalToWorld } from './reef-fresh'
 import { SUN_DIRECTION } from './underwater-optics'
 
 export const FEATHER_DUSTER_COLONY_ASSET_ID = 'reef-feather-duster-colony' as const
@@ -53,30 +53,27 @@ type ColonyPlacementSpec = Readonly<{
   tiltX: number
   yawY: number
   rollZ: number
-  wideScale: number
-  narrowScale: number
+  scale: number
 }>
 
-// Two natural rock-crevice clusters anchored cleanly into the coralline live rock piers
-// of reef-fresh (WebGPU visual enhancement only; WebGL fallback remains untouched).
+// Rest in the limestone on either side of the opening. These are pre-terrace
+// reef coordinates. Keep the pad depth and fan clearance in that same frame.
 export const FEATHER_DUSTER_PLACEMENTS: readonly ColonyPlacementSpec[] = Object.freeze([
   {
     id: 'crevice-left-pier',
-    local: { x: -0.34, y: 0.26, z: 0.42 },
-    tiltX: 0.72,
-    yawY: 0.30,
-    rollZ: -0.12,
-    wideScale: 2.05,
-    narrowScale: 0.88,
+    local: { x: -.381, y: .210, z: .125 },
+    tiltX: 1.50,
+    yawY: .24,
+    rollZ: -.019,
+    scale: .798,
   },
   {
     id: 'crevice-right-pier',
-    local: { x: 0.42, y: 0.24, z: 0.40 },
-    tiltX: 0.70,
-    yawY: -0.34,
-    rollZ: 0.10,
-    wideScale: 1.95,
-    narrowScale: 0.84,
+    local: { x: .390, y: .368, z: .045 },
+    tiltX: 1.912,
+    yawY: -.563,
+    rollZ: -.133,
+    scale: .724,
   },
 ])
 
@@ -84,6 +81,31 @@ export const FEATHER_DUSTER_PROXIMITY_RADIUS_M = 0.68
 export const FEATHER_DUSTER_SHADOW_RADIUS_M = 0.44
 export const FEATHER_DUSTER_RETRACT_RATE = 6.4 // ~0.16 s instantaneous defensive snap into tube
 export const FEATHER_DUSTER_EXTEND_RATE = 0.24 // ~4.2 s cautious gradual unfurl
+
+// Relative poses keep each crown on its own tilted tube axis. The first
+// bundles all radioles inside the narrowest throat. The other two form
+// a travelling wave with phase lag toward the free ends of the feathers.
+function addFeatherPoses(geometry: THREE.BufferGeometry, axis: THREE.Vector3, flex: number[]) {
+  const p = geometry.getAttribute('position')
+  const folded = new Float32Array(3 * p.count)
+  const surge = new Float32Array(folded.length), returnFlow = new Float32Array(folded.length)
+  const point = new THREE.Vector3(), radial = new THREE.Vector3(), offset = new THREE.Vector3()
+  for (let i = 0; i < p.count; i++) {
+    const weight = flex[i]!
+    if (weight <= .02) continue
+    point.fromBufferAttribute(p, i)
+    radial.copy(point).addScaledVector(axis, -point.dot(axis)).normalize()
+    offset.copy(axis).multiplyScalar(.017 * weight ** .74).addScaledVector(radial, .0043)
+    offset.sub(point).toArray(folded, 3 * i)
+    const lag = 1.65 * weight + radial.x * .73 + radial.z * .48
+    const amplitude = weight * (.0048 + .0015 * radial.z)
+    const x = amplitude * Math.cos(lag), z = amplitude * Math.sin(lag)
+    offset.set(x, -.6 * x * radial.x, -.54 * z).toArray(surge, 3 * i)
+    offset.set(z, -.6 * z * radial.x, .54 * x).toArray(returnFlow, 3 * i)
+  }
+  geometry.morphTargetsRelative = true
+  geometry.morphAttributes.position = [folded, surge, returnFlow].map(data => new THREE.BufferAttribute(data, 3))
+}
 
 function clamp01(v: number): number {
   return Math.min(1, Math.max(0, v))
@@ -112,11 +134,14 @@ export function splitFeatherCrownsBySlot(
   const index = sourceGeo.getIndex()
   const triCount = index ? index.count / 3 : posAttr.count / 3
 
-  const buckets: Array<{ pos: number[]; norm: number[]; uv: number[]; basePts: THREE.Vector3[]; tipPts: THREE.Vector3[] }> = [
-    { pos: [], norm: [], uv: [], basePts: [], tipPts: [] },
-    { pos: [], norm: [], uv: [], basePts: [], tipPts: [] },
-    { pos: [], norm: [], uv: [], basePts: [], tipPts: [] },
-  ]
+  type CrownBucket = {
+    pos: number[]; norm: number[]; uv: number[]; flex: number[]
+    indices: number[]; remap: Map<number, number>
+    basePts: THREE.Vector3[]; tipPts: THREE.Vector3[]
+  }
+  const buckets = Array.from({ length: 3 }, (): CrownBucket => ({
+    pos: [], norm: [], uv: [], flex: [], indices: [], remap: new Map(), basePts: [], tipPts: [],
+  }))
 
   const getIdx = (k: number) => (index ? index.getX(k) : k)
 
@@ -128,6 +153,10 @@ export function splitFeatherCrownsBySlot(
     const slot = bVal < 0.33 ? 0 : bVal < 0.66 ? 1 : 2
     const bucket = buckets[slot]!
     for (const vi of [i0, i1, i2]) {
+      const previous = bucket.remap.get(vi)
+      bucket.indices.push(previous ?? bucket.flex.length)
+      if (previous !== undefined) continue
+      bucket.remap.set(vi, bucket.flex.length)
       const x = posAttr.getX(vi)
       const y = posAttr.getY(vi)
       const z = posAttr.getZ(vi)
@@ -135,6 +164,7 @@ export function splitFeatherCrownsBySlot(
       if (normAttr) bucket.norm.push(normAttr.getX(vi), normAttr.getY(vi), normAttr.getZ(vi))
       if (uvAttr) bucket.uv.push(uvAttr.getX(vi), uvAttr.getY(vi))
       const flex = colAttr.getX(vi)
+      bucket.flex.push(flex)
       if (flex <= 0.02) bucket.basePts.push(new THREE.Vector3(x, y, z))
       else if (flex >= 0.85) bucket.tipPts.push(new THREE.Vector3(x, y, z))
     }
@@ -174,6 +204,7 @@ export function splitFeatherCrownsBySlot(
     }
 
     const geo = new THREE.BufferGeometry()
+    geo.setIndex(bucket.indices)
     geo.setAttribute('position', new THREE.BufferAttribute(centeredPos, 3))
     if (bucket.norm.length === bucket.pos.length) {
       geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(bucket.norm), 3))
@@ -183,6 +214,7 @@ export function splitFeatherCrownsBySlot(
     if (bucket.uv.length === (bucket.pos.length / 3) * 2) {
       geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(bucket.uv), 2))
     }
+    addFeatherPoses(geo, axis, bucket.flex)
     geo.computeBoundingBox()
     geo.computeBoundingSphere()
 
@@ -239,7 +271,7 @@ export function createFeatherDusterColonyController(): FeatherDusterColonyContro
     const world = reefFreshLocalToWorld(entry.spec.local, narrow)
     entry.root.position.set(world.x, world.y, world.z)
     entry.root.rotation.set(entry.spec.tiltX, entry.spec.yawY, entry.spec.rollZ, 'YXZ')
-    entry.root.scale.setScalar(narrow ? entry.spec.narrowScale : entry.spec.wideScale)
+    entry.root.scale.setScalar(reefFreshLayoutForViewport(narrow).scale * entry.spec.scale)
     entry.root.updateMatrixWorld(true)
   }
 
@@ -275,26 +307,19 @@ export function createFeatherDusterColonyController(): FeatherDusterColonyContro
 
   function applyCrownVisualPose(crown: FeatherDusterCrownState, elapsedSeconds: number, flowIntensity: number, reducedMotion: boolean) {
     const mesh = crown.mesh
-    if (!mesh) return
+    if (!mesh?.morphTargetInfluences) return
     const ext = clamp01(crown.extension)
-    // Smooth S-curve unfurl: crown emerges straight along tube axis and blooms radially open
-    const smoothExt = ext * ext * (3 - 2 * ext)
-    const radialScale = 0.08 + 0.92 * Math.pow(smoothExt, 0.78)
-    const axialScale = 0.06 + 0.94 * smoothExt
-    const pullIntoTube = -0.022 * (1 - smoothExt)
-    mesh.position.copy(crown.localOrigin).addScaledVector(crown.localAxis, pullIntoTube)
-    mesh.scale.set(radialScale, axialScale, radialScale)
-    mesh.visible = ext > 0.025
-    if (reducedMotion) {
-      mesh.rotation.set(0, 0, 0)
-    } else {
-      const swayAmp = (0.045 + 0.055 * flowIntensity) * smoothExt
-      mesh.rotation.set(
-        swayAmp * Math.sin(elapsedSeconds * 1.35 + crown.swayPhase),
-        swayAmp * 0.45 * Math.cos(elapsedSeconds * 0.92 + crown.swayPhase * 1.3),
-        swayAmp * 0.85 * Math.sin(elapsedSeconds * 1.12 + crown.swayPhase * 0.7),
-      )
-    }
+    // Clear the lip before opening. On retreat gather the fan first, then
+    // draw the closed bundle into the 22 mm recess under the tube rim.
+    const slide = THREE.MathUtils.smoothstep(ext, 0, .39)
+    const open = THREE.MathUtils.smoothstep(ext, .39, 1)
+    mesh.position.copy(crown.localOrigin).addScaledVector(crown.localAxis, -.021 * (1 - slide))
+    mesh.visible = ext > .025
+    const surge = reducedMotion ? 0 : open * (.38 + .62 * clamp01(flowIntensity))
+    const phase = elapsedSeconds * 1.35 - crown.swayPhase
+    mesh.morphTargetInfluences[0] = 1 - open
+    mesh.morphTargetInfluences[1] = surge * Math.sin(phase)
+    mesh.morphTargetInfluences[2] = surge * Math.cos(phase)
   }
 
   return {
@@ -316,69 +341,80 @@ export function createFeatherDusterColonyController(): FeatherDusterColonyContro
       })
       if (!tubeMeshSource && !crownMeshSource) return
 
+      let tubes: THREE.Mesh | undefined
+      let split: ReturnType<typeof splitFeatherCrownsBySlot> = []
+      if (tubeMeshSource) {
+        const tubeGeo = tubeMeshSource.geometry.clone()
+        // COLOR_0 stores coral-raw-masks-v1 (R=0 on rigid tubes); remove it so
+        // Three.js never multiplies albedo by raw mask channels.
+        tubeGeo.deleteAttribute('color')
+        const tubeMat = Array.isArray(tubeMeshSource.material)
+          ? tubeMeshSource.material.map(m => m.clone())
+          : tubeMeshSource.material.clone()
+        for (const mat of Array.isArray(tubeMat) ? tubeMat : [tubeMat]) {
+          mat.vertexColors = false
+          if (mat instanceof THREE.MeshStandardMaterial) {
+            mat.roughness = 0.86
+            mat.emissiveMap = mat.map
+            mat.emissive.setRGB(.54, .46, .36)
+            mat.emissiveIntensity = mat.map ? .61 : 0
+            mat.needsUpdate = true
+          }
+          ownedMaterials.push(mat)
+        }
+        ownedGeometries.push(tubeGeo)
+        tubes = new THREE.Mesh(tubeGeo, tubeMat)
+        tubes.name = 'feather_duster_tubes'
+        tubes.castShadow = true
+        tubes.receiveShadow = true
+      }
+
+      if (crownMeshSource) {
+        const crownMat = Array.isArray(crownMeshSource.material)
+          ? crownMeshSource.material.map(m => m.clone())
+          : crownMeshSource.material.clone()
+        for (const mat of Array.isArray(crownMat) ? crownMat : [crownMat]) {
+          mat.vertexColors = false
+          mat.side = THREE.DoubleSide
+          if (mat instanceof THREE.MeshStandardMaterial) {
+            // Translucent delicate feather radioles catch ambient reef scatter cleanly
+            mat.roughness = 0.56
+            mat.emissiveMap = mat.map
+            mat.emissive.setRGB(1, .84, .75)
+            mat.emissiveIntensity = mat.map ? .56 : 0
+            mat.normalScale.multiplyScalar(.48)
+            mat.needsUpdate = true
+          }
+          ownedMaterials.push(mat)
+        }
+
+        split = splitFeatherCrownsBySlot(crownMeshSource.geometry, crownMat)
+        for (const part of split) ownedGeometries.push(part.mesh.geometry)
+      }
+
+      // Share the indexed surfaces and poses. Each instance owns only
+      // its transform and morph weights so adjacent worms can flinch alone.
       const activeSpecs = narrow ? FEATHER_DUSTER_PLACEMENTS.slice(0, 1) : FEATHER_DUSTER_PLACEMENTS
       activeSpecs.forEach((spec, clusterIdx) => {
         const clusterRoot = new THREE.Group()
         clusterRoot.name = `feather_duster_${spec.id}`
 
-        if (tubeMeshSource) {
-          const tubeGeo = tubeMeshSource.geometry.clone()
-          // COLOR_0 stores coral-raw-masks-v1 (R=0 on rigid tubes); remove it so
-          // Three.js never multiplies albedo by raw mask channels.
-          tubeGeo.deleteAttribute('color')
-          const tubeMat = Array.isArray(tubeMeshSource.material)
-            ? tubeMeshSource.material.map(m => m.clone())
-            : tubeMeshSource.material.clone()
-          for (const mat of Array.isArray(tubeMat) ? tubeMat : [tubeMat]) {
-            mat.vertexColors = false
-            if (mat instanceof THREE.MeshStandardMaterial) {
-              mat.roughness = 0.86
-              mat.needsUpdate = true
-            }
-            ownedMaterials.push(mat)
-          }
-          ownedGeometries.push(tubeGeo)
-          const tubes = new THREE.Mesh(tubeGeo, tubeMat)
-          tubes.name = 'feather_duster_tubes'
-          tubes.castShadow = true
-          tubes.receiveShadow = true
-          clusterRoot.add(tubes)
-        }
-
-        if (crownMeshSource) {
-          const crownMat = Array.isArray(crownMeshSource.material)
-            ? crownMeshSource.material.map(m => m.clone())
-            : crownMeshSource.material.clone()
-          for (const mat of Array.isArray(crownMat) ? crownMat : [crownMat]) {
-            mat.vertexColors = false
-            mat.side = THREE.DoubleSide
-            if (mat instanceof THREE.MeshStandardMaterial) {
-              // Translucent delicate feather radioles catch ambient reef scatter cleanly
-              mat.roughness = 0.56
-              mat.emissive.setRGB(0.11, 0.08, 0.06)
-              mat.emissiveIntensity = 0.55
-              mat.needsUpdate = true
-            }
-            ownedMaterials.push(mat)
-          }
-
-          const split = splitFeatherCrownsBySlot(crownMeshSource.geometry, crownMat)
-          for (const part of split) {
-            ownedGeometries.push(part.mesh.geometry)
-            clusterRoot.add(part.mesh)
-            crowns.push({
-              id: `${spec.id}::crown-${part.slotIndex}`,
-              clusterId: spec.id,
-              slotIndex: part.slotIndex,
-              extension: 1,
-              hideSeconds: 0,
-              worldPosition: { x: 0, y: 0, z: 0 },
-              swayPhase: clusterIdx * 1.9 + part.slotIndex * 2.15,
-              mesh: part.mesh,
-              localAxis: part.localAxis,
-              localOrigin: part.localOrigin,
-            })
-          }
+        if (tubes) clusterRoot.add(tubes.clone())
+        for (const part of split) {
+          const mesh = part.mesh.clone()
+          clusterRoot.add(mesh)
+          crowns.push({
+            id: `${spec.id}::crown-${part.slotIndex}`,
+            clusterId: spec.id,
+            slotIndex: part.slotIndex,
+            extension: 1,
+            hideSeconds: 0,
+            worldPosition: { x: 0, y: 0, z: 0 },
+            swayPhase: clusterIdx * 1.9 + part.slotIndex * 2.15,
+            mesh,
+            localAxis: part.localAxis,
+            localOrigin: part.localOrigin,
+          })
         }
 
         const entry = { spec, root: clusterRoot }

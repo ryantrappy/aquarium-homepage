@@ -59,8 +59,23 @@ describe('feather-duster-colony (AQ-196)', () => {
     expect(initial.crowns).toHaveLength(6) // 2 clusters x 3 crowns
     expect(initial.crowns.every(c => c.extension === 1)).toBe(true)
 
-    // Overhead shadow/proximity fish near left cluster (-0.34 * 2.43 = -0.826)
-    ctrl.triggerFlinch('crevice-left-pier')
+    const left = ctrl.group.children[0].children[1] as THREE.Mesh
+    const right = ctrl.group.children[1].children[1] as THREE.Mesh
+    expect(left.geometry).toBe(right.geometry)
+    expect(left.morphTargetInfluences).not.toBe(right.morphTargetInfluences)
+    const origin = left.position.clone()
+    const wave = left.morphTargetInfluences!.slice()
+    ctrl.step(.1, { paused: false, reducedMotion: false, elapsedSeconds: 1, swimmers: [] })
+    expect(left.morphTargetInfluences).not.toEqual(wave)
+    expect(left.position).toEqual(origin)
+    const swimmer = { id: 'passing-fish', ...left.getWorldPosition(new THREE.Vector3()), radius: .12 }
+    ctrl.step(.04, { paused: false, reducedMotion: false, elapsedSeconds: 1.04, swimmers: [swimmer] })
+    expect(left.morphTargetInfluences![0]).toBeGreaterThan(0)
+    expect(left.position).toEqual(origin)
+    ctrl.step(.06, { paused: false, reducedMotion: false, elapsedSeconds: 1.1, swimmers: [] })
+    expect(left.morphTargetInfluences![0]).toBe(1)
+    expect(left.position.y).toBeLessThan(origin.y)
+    expect(right.morphTargetInfluences![0]).toBe(0)
     for (let i = 0; i < 6; i++) {
       ctrl.step(0.04, { paused: false, reducedMotion: false, elapsedSeconds: i * 0.04, swimmers: [] })
     }
@@ -89,11 +104,15 @@ describe('feather-duster-colony (AQ-196)', () => {
     ctrl.triggerFlinch()
     ctrl.step(0.08, { paused: false, reducedMotion: false, elapsedSeconds: 0.08, swimmers: [] })
     const midSnap = ctrl.getSnapshot()
+    const crown = ctrl.group.children[0].children[1] as THREE.Mesh
+    const midPose = crown.morphTargetInfluences!.slice()
     ctrl.step(1.0, { paused: true, reducedMotion: false, elapsedSeconds: 1.08, swimmers: [] })
     expect(ctrl.getSnapshot()).toEqual(midSnap)
+    expect(crown.morphTargetInfluences).toEqual(midPose)
 
     ctrl.step(0.2, { paused: false, reducedMotion: true, elapsedSeconds: 1.28, swimmers: [] })
     expect(ctrl.getSnapshot().crowns.every(c => c.extension === 1 && !c.retracted)).toBe(true)
+    expect(crown.morphTargetInfluences!.every(w => w === 0)).toBe(true)
     ctrl.dispose()
   })
 })

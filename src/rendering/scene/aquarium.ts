@@ -193,6 +193,7 @@ import {
   createReefFreshHabitatAnchors,
   reefFreshAssetUrls,
   reefFreshContactFootprints,
+  reefFreshLayoutForViewport,
   reefFreshLocalToWorld,
   resolveReefFreshQuality,
   type ReefFreshAssemblyResult,
@@ -2090,11 +2091,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       freezeStaticMatrixSubtree(assembled.reefGroup)
       if (gpu && featherDusters && featherDusterTemplate) {
         featherDusters.mountTemplate(featherDusterTemplate, isNarrow)
+        const layout = reefFreshLayoutForViewport(isNarrow)
         featherDusters.group.traverse(object => {
           if (!(object instanceof THREE.Mesh)) return
           for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {
             if (mat instanceof THREE.MeshStandardMaterial) {
               applyCaustics(mat, caustics)
+              if (reefVisibility) setSurfaceInputs(mat, { visibility: { grid: reefVisibility, layout } })
             }
           }
         })
