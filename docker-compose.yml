@@ -34,6 +34,8 @@ services:
       - REEF_READ_ONLY=${REEF_READ_ONLY:-false}
       # Optional: default 3D graphics quality tier for all clients ("standard", "medium" / "high", or "max")
       - REEF_DEFAULT_QUALITY=${REEF_DEFAULT_QUALITY:-}
+      # Optional: default aquarium habitat for / ("reef" or "rio-negro"; defaults to "reef")
+      - REEF_DEFAULT_HABITAT=${REEF_DEFAULT_HABITAT:-}
     volumes:
       # Persistent storage for aquarium configuration (services, fish assignments)
       - aquarium-data:/var/lib/reef-control

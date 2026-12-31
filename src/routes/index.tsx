@@ -24,7 +24,7 @@ import {
   parseZenAutoCruiseQuery,
   resolveZenShortcutAction,
 } from '../lib/zen-mode'
-import { canAccessPrivateAquarium, isDemoModeStatus } from '../lib/auth'
+import { canAccessPrivateAquarium, isDemoModeStatus, resolveSignInUrl } from '../lib/auth'
 import {
   DEFAULT_DEMO_STOCKING_PREFS,
   normalizeDemoFishCount,
@@ -39,6 +39,7 @@ import { readFpsCounterEnabled, writeFpsCounterEnabled } from '../lib/debug-sett
 import { readShowUnlinkedLabels, writeShowUnlinkedLabels } from '../lib/label-settings'
 import {
   DEFAULT_HABITAT_PRESET,
+  habitatPathForPreset,
   normalizeHabitatPreset,
   resolveInitialHabitatPreset,
   writeHabitatPreset,
@@ -113,7 +114,7 @@ import {
 import { useAuth } from '../lib/useAuth'
 import { useServices } from '../lib/useServices'
 
-const getServerRuntimeConfig = createServerFn({ method: 'GET' }).handler(() => {
+export const getServerRuntimeConfig = createServerFn({ method: 'GET' }).handler(() => {
   return readServerRuntimeConfig()
 })
 
@@ -128,6 +129,7 @@ function ReefHomeRoute() {
     <ReefHome
       serverDefaultQuality={runtimeConfig.defaultReefQuality}
       serverDefaultQualitySource={runtimeConfig.defaultReefQualitySource}
+      serverDefaultHabitat={runtimeConfig.defaultHabitat}
     />
   )
 }
@@ -135,11 +137,15 @@ function ReefHomeRoute() {
 export type ReefHomeProps = {
   serverDefaultQuality?: ReefQuality
   serverDefaultQualitySource?: ServerDefaultQualitySource
+  serverDefaultHabitat?: HabitatPreset
+  routeHabitat?: HabitatPreset
 }
 
 export function ReefHome({
   serverDefaultQuality,
   serverDefaultQualitySource,
+  serverDefaultHabitat,
+  routeHabitat,
 }: ReefHomeProps = {}) {
   const { authStatus, authLoaded } = useAuth()
   const canAccessPrivate = authLoaded && canAccessPrivateAquarium(authStatus)
@@ -159,7 +165,10 @@ export function ReefHome({
   // read is gone. The badge itself is also mount-gated in AquariumScene.
   const [fpsCounterEnabled, setFpsCounterEnabled] = useState(false)
   const [showUnlinkedLabels, setShowUnlinkedLabels] = useState(false)
-  const [habitatPreset, setHabitatPreset] = useState<HabitatPreset>(DEFAULT_HABITAT_PRESET)
+  const defaultHabitat = normalizeHabitatPreset(serverDefaultHabitat, DEFAULT_HABITAT_PRESET)
+  const [habitatPreset, setHabitatPreset] = useState<HabitatPreset>(
+    routeHabitat ? normalizeHabitatPreset(routeHabitat, defaultHabitat) : defaultHabitat,
+  )
   const [qualityPreference, setQualityPreference] = useState<ReefQualityPreference>(DEFAULT_REEF_QUALITY_PREFERENCE)
   const [qualityQueryOverride, setQualityQueryOverride] = useState<ReefQuality | undefined>(undefined)
   const [qualityHydrated, setQualityHydrated] = useState(false)
@@ -214,7 +223,7 @@ export function ReefHome({
   useEffect(() => {
     setFpsCounterEnabled(readFpsCounterEnabled())
     setShowUnlinkedLabels(readShowUnlinkedLabels())
-    setHabitatPreset(resolveInitialHabitatPreset(window.location.search))
+    setHabitatPreset(resolveInitialHabitatPreset(window.location.search, undefined, defaultHabitat, routeHabitat))
     setQualityPreference(readReefQualityPreference())
     setQualityQueryOverride(readReefQualityQueryOverride(window.location.search))
     setQualityHydrated(true)
@@ -559,10 +568,25 @@ export function ReefHome({
     serverDefaultSource: serverDefaultQualitySource,
   }), [qualityQueryOverride, qualityPreference, serverDefaultQuality, serverDefaultQualitySource])
 
+  useEffect(() => {
+    if (routeHabitat !== undefined) {
+      setHabitatPreset(normalizeHabitatPreset(routeHabitat, defaultHabitat))
+    }
+  }, [defaultHabitat, routeHabitat])
+
+  const effectiveRouteHabitat = routeHabitat !== undefined ? habitatPreset : undefined
+  const signInUrl = resolveSignInUrl(authStatus.loginUrl, effectiveRouteHabitat)
+
   function changeHabitatPreset(preset: HabitatPreset) {
     const normalized = normalizeHabitatPreset(preset)
     setHabitatPreset(normalized)
     writeHabitatPreset(normalized)
+    if (routeHabitat !== undefined && typeof window !== 'undefined') {
+      const nextPath = habitatPathForPreset(normalized)
+      if (window.location.pathname !== nextPath) {
+        window.history.replaceState(null, '', `${nextPath}${window.location.search}${window.location.hash}`)
+      }
+    }
   }
 
   function changeQualityPreference(preference: ReefQualityPreference) {
@@ -942,7 +966,7 @@ export function ReefHome({
             {authStatus.authEnabled && !authStatus.authenticated && (
               <div className="demo-popover-footer">
                 <span>Want your private links?</span>
-                <a className="demo-popover-signin" href={authStatus.loginUrl || '/login'}>Sign in</a>
+                <a className="demo-popover-signin" href={signInUrl}>Sign in</a>
               </div>
             )}
           </section>
@@ -996,6 +1020,7 @@ export function ReefHome({
         thermometerSensors={thermometerSensors}
         thermometerReading={thermometerReading}
         authStatus={authStatus}
+        signInUrl={signInUrl}
         demoFishCount={demoStocking.fishCount}
         demoMaxFish={demoStocking.maxFish}
         onChangeDemoFishCount={changeDemoFishCount}

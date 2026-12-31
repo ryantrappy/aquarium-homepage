@@ -1,7 +1,12 @@
 export type HabitatPreset = 'reef' | 'rio-negro'
+export type HabitatRoutePath = '/reef' | '/rio-negro'
 
 export const DEFAULT_HABITAT_PRESET: HabitatPreset = 'reef'
 export const HABITAT_PRESET_STORAGE_KEY = 'aquarium-habitat-preset-v1'
+export const HABITAT_ROUTE_PATHS: Readonly<Record<HabitatPreset, HabitatRoutePath>> = Object.freeze({
+  reef: '/reef',
+  'rio-negro': '/rio-negro',
+})
 
 export type HabitatPresetOption = Readonly<{
   value: HabitatPreset
@@ -25,17 +30,32 @@ export const HABITAT_PRESET_OPTIONS: readonly HabitatPresetOption[] = Object.fre
   }),
 ])
 
-export function normalizeHabitatPreset(
-  value: unknown,
-  fallback: HabitatPreset = DEFAULT_HABITAT_PRESET,
-): HabitatPreset {
-  if (typeof value !== 'string') return fallback
+export function parseHabitatPreset(value: unknown): HabitatPreset | undefined {
+  if (typeof value !== 'string') return undefined
   const trimmed = value.trim().toLowerCase()
   if (trimmed === 'reef' || trimmed === 'coral-reef') return 'reef'
   if (trimmed === 'rio-negro' || trimmed === 'rionegro' || trimmed === 'blackwater' || trimmed === 'freshwater') {
     return 'rio-negro'
   }
-  return fallback
+  return undefined
+}
+
+export function normalizeHabitatPreset(
+  value: unknown,
+  fallback: HabitatPreset = DEFAULT_HABITAT_PRESET,
+): HabitatPreset {
+  return parseHabitatPreset(value) ?? fallback
+}
+
+export function habitatPathForPreset(preset: HabitatPreset): HabitatRoutePath {
+  return HABITAT_ROUTE_PATHS[normalizeHabitatPreset(preset)]
+}
+
+export function resolveBuildDefaultHabitatPreset(
+  env?: Readonly<Record<string, string | undefined>>,
+): HabitatPreset | undefined {
+  const source = env ?? (import.meta as { env?: Readonly<Record<string, string | undefined>> }).env
+  return parseHabitatPreset(source?.VITE_REEF_DEFAULT_HABITAT)
 }
 
 export function describeHabitatPreset(preset: HabitatPreset): string {
@@ -44,14 +64,21 @@ export function describeHabitatPreset(preset: HabitatPreset): string {
     : 'Reef Tank displays your configured coral-reef species, live rock, anemones, and invertebrates.'
 }
 
+export function readStoredHabitatPreset(
+  storage: Pick<Storage, 'getItem'> | undefined = typeof window !== 'undefined' ? window.localStorage : undefined,
+): HabitatPreset | undefined {
+  try {
+    return parseHabitatPreset(storage?.getItem(HABITAT_PRESET_STORAGE_KEY))
+  } catch {
+    return undefined
+  }
+}
+
 export function readHabitatPreset(
   storage: Pick<Storage, 'getItem'> | undefined = typeof window !== 'undefined' ? window.localStorage : undefined,
+  fallback: HabitatPreset = DEFAULT_HABITAT_PRESET,
 ): HabitatPreset {
-  try {
-    return normalizeHabitatPreset(storage?.getItem(HABITAT_PRESET_STORAGE_KEY), DEFAULT_HABITAT_PRESET)
-  } catch {
-    return DEFAULT_HABITAT_PRESET
-  }
+  return readStoredHabitatPreset(storage) ?? fallback
 }
 
 export function writeHabitatPreset(
@@ -68,13 +95,18 @@ export function writeHabitatPreset(
 export function resolveInitialHabitatPreset(
   search = typeof window !== 'undefined' ? window.location.search : '',
   storage: Pick<Storage, 'getItem'> | undefined = typeof window !== 'undefined' ? window.localStorage : undefined,
+  fallback: HabitatPreset = DEFAULT_HABITAT_PRESET,
+  routeHabitat?: HabitatPreset,
 ): HabitatPreset {
+  if (routeHabitat !== undefined) {
+    return normalizeHabitatPreset(routeHabitat, fallback)
+  }
   if (search) {
     const params = new URLSearchParams(search)
     const queryValue = params.get('habitat') ?? params.get('biome')
     if (queryValue !== null) {
-      return normalizeHabitatPreset(queryValue, readHabitatPreset(storage))
+      return normalizeHabitatPreset(queryValue, readHabitatPreset(storage, fallback))
     }
   }
-  return readHabitatPreset(storage)
+  return readHabitatPreset(storage, fallback)
 }

@@ -1,3 +1,5 @@
+import type { HabitatPreset } from './habitat-preset'
+
 export type AuthStatus = {
   authEnabled: boolean
   readOnly: boolean
@@ -6,6 +8,32 @@ export type AuthStatus = {
   user?: string
   loginUrl?: string
   logoutUrl?: string
+}
+
+export function resolveSignInUrl(loginUrl: string | undefined, routeHabitat?: HabitatPreset): string {
+  const base = loginUrl?.trim() || '/login'
+  if (!routeHabitat) return base
+  if (base === '/login' || base === '/login/') {
+    return `/login/${routeHabitat}`
+  }
+  if (base.startsWith('/') && !base.startsWith('//') && !base.includes('?') && !base.includes('#') && /\/login\/?$/.test(base)) {
+    return `${base.replace(/\/$/, '')}/${routeHabitat}`
+  }
+  try {
+    const parsed = new URL(base)
+    const rd = parsed.searchParams.get('rd')
+    if (rd) {
+      const rdUrl = new URL(rd)
+      if (rdUrl.pathname === '/' || rdUrl.pathname === '') {
+        rdUrl.pathname = `/${routeHabitat}`
+        parsed.searchParams.set('rd', rdUrl.toString())
+        return parsed.toString()
+      }
+    }
+  } catch {
+    // Preserve non-URL custom login targets unchanged.
+  }
+  return base
 }
 
 export const DEFAULT_AUTH_STATUS: AuthStatus = {

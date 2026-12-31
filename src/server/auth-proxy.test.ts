@@ -13,10 +13,22 @@ describe('the optional aquarium identity check', () => {
     expect(paths.some(path => path.endsWith('/*') ? route.startsWith(path.slice(0, -1)) : route === path)).toBe(true)
   })
 
-  it('strips incoming identities before handling sign-in and copies only verified values', () => {
-    const [beforeLogin, afterLogin] = proxy.split('handle /login {')
-    const [login, api] = afterLogin.split('handle @aquarium_auth_api {')
-    expect(login).toMatch(/@aquarium_login_verified status 2xx\s+handle_response @aquarium_login_verified \{\s+redir \* \/ 302/)
+  const dynamicPaths = proxy.match(/@aquarium_dynamic path (.+)/)?.[1].trim().split(/\s+/) ?? []
+  it.each(['/', '/reef', '/rio-negro', '/login', '/login/reef', '/login/rio-negro', '/api/config'])(
+    'marks %s as no-store',
+    route => {
+      expect(dynamicPaths.some(path => path.endsWith('/*') ? route.startsWith(path.slice(0, -1)) : route === path)).toBe(true)
+    },
+  )
+
+  it('strips incoming identities before handling sign-in on all tank routes and copies only verified values', () => {
+    const firstLoginIdx = proxy.indexOf('handle /login')
+    expect(firstLoginIdx).toBeGreaterThan(-1)
+    const beforeLogin = proxy.slice(0, firstLoginIdx)
+    const [loginSection, api] = proxy.slice(firstLoginIdx).split('handle @aquarium_auth_api {')
+    expect(loginSection).toMatch(/handle \/login\/reef \{[\s\S]*?@aquarium_login_reef_verified status 2xx\s+handle_response @aquarium_login_reef_verified \{\s+redir \* \/reef 302/)
+    expect(loginSection).toMatch(/handle \/login\/rio-negro \{[\s\S]*?@aquarium_login_rio_negro_verified status 2xx\s+handle_response @aquarium_login_rio_negro_verified \{\s+redir \* \/rio-negro 302/)
+    expect(loginSection).toMatch(/handle \/login \{[\s\S]*?@aquarium_login_verified status 2xx\s+handle_response @aquarium_login_verified \{\s+redir \* \/ 302/)
     const [verified, signedOut] = api.split('handle_response @aquarium_signed_out {')
     for (const header of ['Remote-User', 'Remote-Groups']) {
       expect(beforeLogin).toContain('request_header -' + header)

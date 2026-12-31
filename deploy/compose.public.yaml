@@ -27,6 +27,7 @@ services:
       REEF_CPU_HWMON_ROOT: /run/host-sensors/coretemp.0
       REEF_READ_ONLY: "true"
       REEF_DEFAULT_QUALITY: ${REEF_DEFAULT_QUALITY:-}
+      REEF_DEFAULT_HABITAT: ${REEF_DEFAULT_HABITAT:-}
     ports:
       - "${REEF_PUBLIC_BIND:-127.0.0.1}:${REEF_PUBLIC_HOST_PORT:-3005}:3000"
     volumes:
