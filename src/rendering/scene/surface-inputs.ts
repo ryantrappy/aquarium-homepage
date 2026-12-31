@@ -9,6 +9,7 @@ type Scalar = { value: number }
 export type SurfaceInputs = {
   layer?: 'rear' | 'water' | 'haze' | 'shafts' | 'glass' | 'sandEdge' | 'sandFragment'
   fish?: FishFlexUniforms
+  fishCamouflage?: Scalar
   grade?: ReefFreshGradingOptions
   hammer?: boolean
   tissue?: 'torch' | 'bubble' | 'plate' | 'cushion' | 'zoanthid' | 'acan'

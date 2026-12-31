@@ -8,6 +8,7 @@ const skinTransformCache = new WeakMap<SkinnedMesh, Matrix4[]>()
 // body-bounds projection stays ~100x faster while matching the exact silhouette
 // across arbitrary rotations, bone poses, and Lighthill body flex (AQ-118).
 const extremalVertexCache = new WeakMap<BufferGeometry, Uint32Array>()
+const displayVertexCache = new WeakMap<BufferGeometry, Uint32Array>()
 const EXTREMAL_CACHE_MIN_VERTICES = 256
 const EXTREMAL_SLICE_COUNT = 16
 const EXTREMAL_DIRECTIONS: ReadonlyArray<readonly [number, number, number]> = (() => {
@@ -24,11 +25,31 @@ const EXTREMAL_DIRECTIONS: ReadonlyArray<readonly [number, number, number]> = ((
 })()
 const modelView = new Matrix4(), modelProjection = new Matrix4()
 
-function getExtremalVertexIndices(geometry: BufferGeometry, rawPositions: ArrayLike<number>, count: number): Uint32Array {
-  const cached = extremalVertexCache.get(geometry)
+// The studio fish share a POSITION accessor between the hull and paddles.
+// Include every vertex that can fold, plus the fixed silhouette of this
+// primitive alone. Other meshes and arbitrary morphs keep their normal path.
+export function cacheFinDisplayProjection(geometry: BufferGeometry) {
+  const position = geometry.getAttribute('position')
+  if (!geometry.index || !(position instanceof BufferAttribute) || position.normalized || displayVertexCache.has(geometry)) return
+  const fold = geometry.morphAttributes.position?.[0]
+  const moving: number[] = [], fixed: number[] = []
+  for (const i of new Set(geometry.index.array)) {
+    if (fold && (fold.getY(i) || fold.getZ(i))) moving.push(i)
+    else fixed.push(i)
+  }
+  const stationary = fixed.length > EXTREMAL_CACHE_MIN_VERTICES
+    ? getExtremalVertexIndices(geometry, position.array, position.count, fixed)
+    : fixed
+  displayVertexCache.set(geometry, Uint32Array.from([...stationary, ...moving]))
+}
+
+function getExtremalVertexIndices(geometry: BufferGeometry, rawPositions: ArrayLike<number>, count: number, indexed?: number[]): Uint32Array {
+  const cached = !indexed && extremalVertexCache.get(geometry)
   if (cached) return cached
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity
-  for (let i = 0; i < count; i++) {
+  const vertexCount = indexed?.length ?? count
+  for (let vertex = 0; vertex < vertexCount; vertex++) {
+    const i = indexed ? indexed[vertex] : vertex
     const o = i * 3
     const x = rawPositions[o], y = rawPositions[o + 1], z = rawPositions[o + 2]
     if (x < minX) minX = x; if (x > maxX) maxX = x
@@ -49,7 +70,8 @@ function getExtremalVertexIndices(geometry: BufferGeometry, rawPositions: ArrayL
   const sliceBestIdx = new Int32Array(3 * sliceCount * 4).fill(-1)
   for (let i = 0; i < sliceBestVal.length; i++) sliceBestVal[i] = (i & 1) === 0 ? Infinity : -Infinity
 
-  for (let i = 0; i < count; i++) {
+  for (let vertex = 0; vertex < vertexCount; vertex++) {
+    const i = indexed ? indexed[vertex] : vertex
     const o = i * 3
     const x = rawPositions[o], y = rawPositions[o + 1], z = rawPositions[o + 2]
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
@@ -87,7 +109,7 @@ function getExtremalVertexIndices(geometry: BufferGeometry, rawPositions: ArrayL
   for (let d = 0; d < bestIdx.length; d++) if (bestIdx[d] >= 0) chosen.add(bestIdx[d])
   for (let s = 0; s < sliceBestIdx.length; s++) if (sliceBestIdx[s] >= 0) chosen.add(sliceBestIdx[s])
   const result = Uint32Array.from(chosen)
-  extremalVertexCache.set(geometry, result)
+  if (!indexed) extremalVertexCache.set(geometry, result)
   return result
 }
 
@@ -150,7 +172,6 @@ export function projectFishBodyBounds(
     const rawIndices = skinIndices instanceof BufferAttribute && !skinIndices.normalized ? skinIndices.array : undefined
     const rawWeights = skinWeights instanceof BufferAttribute && !skinWeights.normalized ? skinWeights.array : undefined
     // Hidden material groups and restricted draw ranges are not rendered.
-    // The usual single-material/full-range fish path needs no index set.
     let vertices: Set<number> | undefined
     const geometry = object.geometry
     if (Array.isArray(object.material) || geometry.drawRange.start !== 0 || Number.isFinite(geometry.drawRange.count)) {
@@ -204,8 +225,11 @@ export function projectFishBodyBounds(
       if (y < minY) minY = y
       if (y > maxY) maxY = y
     }
+    const display = displayVertexCache.get(geometry)
     if (vertices) vertices.forEach(visit)
-    else if (rawPositions && positions.count > EXTREMAL_CACHE_MIN_VERTICES) {
+    else if (display) {
+      for (let i = 0; i < display.length; i++) visit(display[i])
+    } else if (rawPositions && positions.count > EXTREMAL_CACHE_MIN_VERTICES) {
       const subset = getExtremalVertexIndices(geometry, rawPositions, positions.count)
       for (let i = 0; i < subset.length; i++) visit(subset[i])
     } else for (let index = 0; index < positions.count; index++) visit(index)

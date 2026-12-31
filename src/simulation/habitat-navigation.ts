@@ -17,6 +17,8 @@ export type HabitatAnchorLocation = {
   position: Vec3
   /** Authored interaction radius derived from a mounted soft host, when supplied. */
   softHomeRadius?: number
+  /** Short rests under measured cover favor the nearest reachable berth. */
+  shadedRest?: boolean
   compatibleSpecies?: readonly SpeciesBehaviorId[]
 }
 
