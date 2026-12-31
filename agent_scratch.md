@@ -850,3 +850,5 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-31 — Root reviewed all retained entries through AQ-194 on resume. Prior deliveries and the brainstorm are actioned. The original branch order and laptop-only reviews are superseded. WebGPU first, both review sizes, preserved authored assets, WebGL compatibility, separate PRs and owner deployment remain current policy. AQ-233 is in progress and other roadmap tasks remain pending.
 
 2026-12-31 — AQ-233 actioned. Root reviewed both native sizes and a natural clownfish approach with moving contact. Preserved supplied meshes and fallback appearance. Feather duster mounting remains pending.
+
+2026-12-31 — AQ-196.1 actioned. Root inspected open and withdrawn fans on the left and measured clearance from the right scroll coral. Both piers passed the three live-rock mesh checks. Separate review and owner deployment remain current.

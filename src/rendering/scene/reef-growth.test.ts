@@ -14,6 +14,7 @@ import { extendScrollPolyps } from './scroll-polyps'
 import { mountedAnemoneHosts } from './anemone-host'
 import { prepareWebGPUAnemone } from './webgpu-anemone'
 import { coralMotion, createWebGPUCoralPolypUniforms } from './webgpu-motion'
+import { createFeatherDusterColonyController, splitFeatherCrownsBySlot } from './feather-duster-colony'
 
 it.each([true, false])('reshapes a planted strand and preserves phase and the supplied asset (torch %s)', torch => {
   const src = new THREE.PlaneGeometry(0.01, 0.2, 1, 3)
@@ -54,11 +55,11 @@ function maxColony(id: number) {
   return readGeometry('public/reef-fresh-hq/' + REEF_FRESH_CORAL_ENTRIES[id].glb_path)
 }
 
-function readGeometry(file: string) {
+function readGeometry(file: string, primitive = 0) {
   const bytes = readFileSync(file)
   const size = bytes.readUInt32LE(12)
   const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + size))
-  const prim = gltf.meshes[0].primitives[0]
+  const prim = gltf.meshes[0].primitives[primitive]
   const source = new THREE.BufferGeometry()
   for (const [name, key] of [
     ['position', 'POSITION'], ['normal', 'NORMAL'], ['uv', 'TEXCOORD_0'],
@@ -75,6 +76,80 @@ function readGeometry(file: string) {
   }
   return source
 }
+
+const duster = 'src/rendering/assets/corals/custom-colonies/reef-feather-duster-colony.glb'
+
+it('folds the actual feather crowns inside the narrowest tube while the current leaves their roots pinned', () => {
+  const source = readGeometry(duster)
+  const material = new THREE.MeshStandardMaterial()
+  const fans = splitFeatherCrownsBySlot(source, material)
+  expect(fans).toHaveLength(3)
+  expect(fans.reduce((n, fan) => n + fan.mesh.geometry.attributes.position.count, 0)).toBe(source.attributes.position.count)
+  for (const { mesh, localAxis } of fans) {
+    const [bundle, surge, cross] = mesh.geometry.morphAttributes.position!
+    const position = mesh.geometry.attributes.position
+    const p = new THREE.Vector3(), delta = new THREE.Vector3()
+    let width = 0, reach = 0, pinned = 0
+    for (let i = 0; i < position.count; i++) {
+      p.fromBufferAttribute(position, i).add(delta.fromBufferAttribute(bundle, i))
+      const rise = p.dot(localAxis)
+      reach = Math.max(reach, rise)
+      width = Math.max(width, p.addScaledVector(localAxis, -rise).length())
+      if (delta.lengthSq() === 0) {
+        pinned++
+        if (delta.fromBufferAttribute(surge, i).lengthSq() || delta.fromBufferAttribute(cross, i).lengthSq()) {
+          throw new Error('Feather base separated from its rim')
+        }
+      }
+    }
+    expect(pinned).toBeGreaterThan(0)
+    expect(width).toBeLessThan(.0088 * .74)
+    expect(reach).toBeLessThan(.021)
+    mesh.geometry.dispose()
+  }
+  source.dispose()
+  material.dispose()
+})
+
+it.each([
+  'public/reef-fresh-hq/reef-fresh-liverock-hq.glb',
+  'public/reef-fresh-medium/reef-fresh-liverock-medium.glb',
+  'src/rendering/assets/reef-fresh/reef-fresh-liverock.glb',
+])('embeds both feather duster feet and leaves tube mouths outside the mounted rock in %s', file => {
+  const rock = new THREE.Mesh(readGeometry(file), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }))
+  const light = createCaustics(8)
+  const reef = assembleReefFreshScene({
+    liverockSource: rock, webgpu: true, caustics: light, narrow: false, paused: false, reducedMotion: false,
+    coralSources: new Map(),
+  })
+  reef.reefGroup.updateMatrixWorld(true)
+  const surface = reef.reefGroup.getObjectByName('reef_fresh_live_rock')!
+  const template = new THREE.Mesh(readGeometry(duster), new THREE.MeshStandardMaterial({ name: 'FeatherDuster_Crown' }))
+  const colony = createFeatherDusterColonyController()
+  colony.mountTemplate(template, false)
+  const ray = new THREE.Raycaster()
+  const point = new THREE.Vector3()
+  expect(colony.group.children).toHaveLength(2)
+  for (const cluster of colony.group.children) {
+    expect(cluster.children).toHaveLength(3)
+    for (const object of [cluster, ...cluster.children]) {
+      object.getWorldPosition(point)
+      ray.set(new THREE.Vector3(point.x, point.y, 2), new THREE.Vector3(0, 0, -1))
+      const ahead = ray.intersectObject(surface, false).filter(hit => hit.point.z > point.z)
+      if (object === cluster) {
+        expect(ahead.length % 2).toBe(1)
+        expect(ahead[0].point.z - point.z).toBeGreaterThan(.025)
+      } else expect(ahead).toHaveLength(0)
+    }
+  }
+  colony.dispose()
+  template.geometry.dispose()
+  template.material.dispose()
+  reef.dispose()
+  rock.geometry.dispose()
+  rock.material.dispose()
+  light.dispose()
+})
 
 it.each([true, false])('reserves the actual hammer and torch travel and freezes their clocks together (WebGPU %s)', webgpu => {
   const caustics = createCaustics(32)
