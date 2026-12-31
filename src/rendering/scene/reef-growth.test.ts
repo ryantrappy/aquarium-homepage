@@ -13,6 +13,7 @@ import { ACAN_REACH, inflateAcan } from './acan-tissue'
 import { extendScrollPolyps } from './scroll-polyps'
 import { mountedAnemoneHosts } from './anemone-host'
 import { prepareWebGPUAnemone } from './webgpu-anemone'
+import { coralMotion, createWebGPUCoralPolypUniforms } from './webgpu-motion'
 
 it.each([true, false])('reshapes a planted strand and preserves phase and the supplied asset (torch %s)', torch => {
   const src = new THREE.PlaneGeometry(0.01, 0.2, 1, 3)
@@ -431,6 +432,43 @@ it.each([3, 13])('keeps the original pinned strand phases and caps every new tip
   expect(source.getAttribute('position').array.every((value, i) => value === original[i])).toBe(true)
 })
 
+it('keeps separate, variably inflated rose tips in the same place on both detail levels', () => {
+  const source = maxColony(13)
+  function crowns(compact: boolean) {
+    const skin = growTentacles(source, false, compact)!
+    const { position, uv1, strandCenter } = skin.attributes
+    const centers = new Map<number, THREE.Vector3>()
+    const lengths: number[] = [], widths: number[] = []
+    const p = new THREE.Vector3(), c = new THREE.Vector3()
+    for (let i = 0; i < position.count; i++) {
+      const w = uv1.getX(i)
+      if (w < .90) continue
+      c.fromBufferAttribute(strandCenter, i)
+      p.fromBufferAttribute(position, i)
+      // The equator sits just above the bulb center. The single cap
+      // vertex measures the reach along the final bent tangent.
+      if (w < .93) widths.push(p.distanceTo(c))
+      if (w !== 1) continue
+      lengths.push(p.distanceTo(c))
+      centers.set(uv1.getY(i), c.clone())
+    }
+    expect(centers.size).toBeGreaterThan(400)
+    expect(Math.max(...lengths) - Math.min(...lengths)).toBeGreaterThan(.008)
+    expect(Math.max(...widths) - Math.min(...widths)).toBeGreaterThan(.003)
+    skin.dispose()
+    return centers
+  }
+  const full = crowns(false)
+  expect(crowns(true)).toEqual(full)
+  const tips = [...full.values()]
+  let gap = Infinity
+  for (let i = 1; i < tips.length; i++) {
+    for (let j = 0; j < i; j++) gap = Math.min(gap, tips[i].distanceTo(tips[j]))
+  }
+  expect(gap).toBeGreaterThan(.02149)
+  source.dispose()
+})
+
 it.each([false, true])('lofts six Acan mouths over the supplied stationary skeleton with separate feeding tips (compact %s)', compact => {
   const source = maxColony(5)
   const original = source.getAttribute('color').array.slice()
@@ -749,6 +787,21 @@ it.each([true, false])('measures the displayed clownfish host and disposes only 
   const { x, y, z } = anchors[0].position
   expect(new THREE.Box3().setFromObject(host).containsPoint(new THREE.Vector3(x, y, z))).toBe(true)
   const clock = inputs.sway!.uReefFreshTime
+  if (webgpu) {
+    const flow = { phaseOffset: { value: 0 }, ampScale: { value: 1 }, leanX: { value: 0 } }
+    const response = createWebGPUCoralPolypUniforms()
+    const motion = coralMotion(inputs.sway!, false, inputs.tissue, flow, response)
+    for (const graph of [motion.position, motion.crown!]) {
+      const refs = new Set<unknown>()
+      graph.traverse(node => {
+        if ('object' in node) refs.add(node.object)
+      })
+      for (const value of [clock, ...Object.values(flow), response.feedingPuff, response.feedingSway]) {
+        expect(refs.has(value)).toBe(true)
+      }
+    }
+    expect(coralMotion(inputs.sway!, false, 'torch', flow, response).crown).toBeUndefined()
+  }
   expect(mounted.userData.reefFreshSwayMarginM).toBeGreaterThan(1.6 * inputs.sway!.uReefFreshAmp.value)
   reef.update(2, false, false)
   reef.update(4, true, false)

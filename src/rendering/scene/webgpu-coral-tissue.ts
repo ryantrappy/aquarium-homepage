@@ -13,66 +13,53 @@ function sweeperStrandMask(seed: Node<'float'>): Node<'float'> {
   return smoothstep(0.74, 0.94, seed.mul(73.1).add(1.37).sin().mul(43758.5453).fract()) as Node<'float'>
 }
 
-// A narrow pale streak follows the long axis of the inflated tissue. Filter
-// against the actual width of a pixel on the stalk, including at silhouette.
-const filaments = wgslFn<[Node, Node, Node]>(`
-fn filaments(crossSection: vec2f, mask: vec2f, fleck: f32) -> f32 {
-  let angle = atan2(crossSection.y, crossSection.x + 0.0001);
-  let w = mask.x;
-  let phase = mask.y * 37.0;
-  let line = sin(angle * 19.0 + phase + 0.52 * sin(5.0 * angle - w * 12.0) + 0.33 * fleck);
-  let fade = 1.0 - smoothstep(0.18, 0.62, length(fwidth(crossSection)));
-  return smoothstep(0.55, 0.99, line) * fade * smoothstep(0.73, 0.88, w) * (0.55 + 0.45 * fleck);
-}`)
-
-// The same filtered mottling used between coral cups breaks up the long
-// pale lines. Sample in the resting shape so the pigment moves with the tip.
-function tentacleDetail(map: DataTexture) {
-  const grain = corallites(map, .008).b.mul(2).sub(1)
-  const stripe = filaments(uv(), uv(1), grain) as Node<'float'>
-  return { grain, stripe }
-}
-
 function shadeBubble(
   node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>,
   polypResponse?: WebGPUCoralPolypUniforms,
 ) {
   const mask = uv(1), t = mask.x, seed = mask.y
-  const light = smoothstep(-.7, .72, up)
-  const { grain, stripe } = tentacleDetail(map)
-  const hue = seed.mul(27).sin().mul(.5).add(.5)
-  const warm = seed.mul(46).cos().mul(.5).add(.5)
-  const base = vec3(.44, .215, .195)
-  const stem = mix(vec3(.78, .323, .202), vec3(.46, .354, .225), hue)
-  const crown = mix(vec3(1.15, .173, .188), vec3(1.22, .328, .14), seed)
-  const cap = smoothstep(.867, .994, t.add(hue.mul(.03).sub(.02)))
-  const pearl = mix(vec3(.089, .81, .46), vec3(.99, .633, .32), warm)
-  let color = mix(base, stem, smoothstep(.02, .52, t))
-  color = mix(color, crown, smoothstep(.444, .84, t))
-  color = mix(color, pearl, cap)
-  color = color.mul(grain.mul(.33).add(1)).add(stripe.mul(.285))
-  // A pinpoint of rose pigment at the apex of the pale papilla.
-  color = mix(color, vec3(.84, .17, .225), smoothstep(.976, .999, t).mul(.67))
-  // Scattered light carries pigment onto the shadowed side. Keep it weak at
-  // the root, where light passes through more layers of neighboring tissue.
-  const exposed = smoothstep(.18, .95, t)
-  const wrap = exposed.mul(light.mul(-.24).add(.46)).add(t.mul(.13))
-  const edge = rim.pow(2).mul(exposed).mul(.87)
-  const tipResponse = cap.mul(light.mul(.37).add(.15))
-  const glow = vec3(.41, .52, .32)
-  const transmission = wrap.add(smoothstep(.05, .52, t).mul(.39))
-  const freckles = smoothstep(.52, .96, grain).mul(smoothstep(.46, .8, t))
-  let emission = color.mul(transmission.add(edge)).add(glow.mul(tipResponse)).add(freckles.mul(.37))
-  node.roughnessNode = mix(float(.62), float(.42), exposed).add(grain.mul(.073))
   const sky = attribute('exposure', 'float')
-  const stemFluoro = mix(vec3(1.06, .20, .34), vec3(1.18, .36, .14), hue).mul(exposed.mul(.36).add(edge.mul(.42)))
-  const tipFluoro = mix(vec3(1.24, .32, .42), vec3(1.28, .56, .18), warm).mul(cap.mul(.84).add(stripe.mul(.18)))
-  let fluorescence = stemFluoro.add(tipFluoro).mul(sky.mul(.75).add(.25))
+  const grain = corallites(map, .0051).b.mul(2).sub(1)
+  const thread = strandRibs(uv(), mask, grain, float(9)) as Node<'float'>
+  const rose = seed.mul(27).sin().mul(.5).add(.5)
+  const warm = seed.mul(46).cos().mul(.5).add(.5)
+  const sun = smoothstep(-.68, .80, up)
+  const reach = smoothstep(.14, STRAND_SHOULDER.bubble, t)
+
+  // Pigment follows the moving neck and narrows to a pale ring around
+  // the papilla. Keep the colour on the sheltered side of each clear tip.
+  const height = t.sub(STRAND_SHOULDER.bubble).div(1 - STRAND_SHOULDER.bubble)
+  const mantle = height.add(grain.mul(.081)).add(warm.sub(.5).mul(.23)).add(thread.mul(.056))
+  const cap = smoothstep(.38, .80, mantle)
+  const nipple = smoothstep(.83, 1, height)
+  const base = vec3(.43, .127, .060)
+  const stem = mix(vec3(.87, .298, .104), vec3(.81, .205, .129), rose)
+  const shaft = mix(base, stem, reach)
+  const pearl = mix(vec3(.165, .76, .53), vec3(.93, .693, .542), warm)
+  const crest = mix(pearl, vec3(.99, .65, .56), nipple.mul(.61))
+  const striae = thread.mul(reach).mul(cap.oneMinus())
+  const tissue = mix(shaft, crest, cap).mul(grain.mul(.21).add(1))
+    .add(vec3(.131, .095, .067).mul(striae))
+  const freckles = smoothstep(.46, .93, grain).mul(reach)
+  node.vertexColors = false
+  node.normalNode = reliefNormal(grain.mul(.00013).mul(reach).add(striae.mul(.00018)))
+  node.roughnessNode = mix(float(.61), float(.355), reach).add(grain.mul(.071))
+
+  // Scattered light warms the backlit column. Thin edges and the free
+  // end pass more of the cool overhead light than the common fleshy disc.
+  const edge = rim.pow(1.75).mul(reach)
+  const wrap = reach.mul(sun.mul(-.54).add(.91)).add(.34)
+  const glow = mix(vec3(.28, .77, .59), vec3(.89, .73, .64), warm)
+  const highlights = edge.mul(.73).add(cap.mul(sun.mul(.38).add(.13)))
+  let emission = tissue.mul(wrap).add(glow.mul(highlights)).add(freckles.mul(.17))
+  const stemFluoro = mix(vec3(.99, .15, .21), vec3(1.09, .305, .157), rose)
+  let fluorescence = stemFluoro.mul(reach.mul(.39).add(edge.mul(.4)))
+    .add(glow.mul(cap).mul(.65)).mul(sky.mul(.75).add(.25))
   if (polypResponse) {
     fluorescence = fluorescence.mul(liveScalar(polypResponse.nightFluoro).mul(.16).add(1))
-    emission = emission.add(glow.mul(cap.mul(.70).add(exposed.mul(.20))).mul(liveScalar(polypResponse.feedingPuff)).mul(.16))
+    emission = emission.add(glow.mul(cap.mul(.70).add(reach.mul(.20))).mul(liveScalar(polypResponse.feedingPuff)).mul(.16))
   }
-  return { color: color.mul(exposed.mul(.34).add(.57)).mul(sky), emission: emission.mul(sky.mul(.68).add(.32)), fluorescence }
+  return { color: tissue.mul(reach.mul(.35).add(.57)).mul(sky), emission: emission.mul(sky.mul(.78).add(.22)), fluorescence }
 }
 
 function shadePlate(

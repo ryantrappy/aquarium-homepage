@@ -12,7 +12,7 @@ import {
 } from './webgpu-photoperiod'
 import type { SurfaceInputs } from './surface-inputs'
 import {
-  coralPosition,
+  coralMotion,
   createWebGPUCoralPolypUniforms,
   fishPosition,
   writeWebGPUCoralPolypUniforms,
@@ -84,12 +84,11 @@ function shade(
   if (fish) node.positionNode = fishPosition(fish)
   else if (clamPart && clamUniforms) node.positionNode = clamPosition(clamPart, clamUniforms)
   else if (sway) {
-    const swayed = coralPosition(sway, inputs.hammer, inputs.tissue, reefFlow, polypResponse)
-    const isBubbleAnemone = inputs.tissue === 'bubble'
-    const isAnemoneCrown = isBubbleAnemone || Boolean(sourceMaterial && isWebGPUAnemoneMaterial(sourceMaterial))
+    const { position, crown } = coralMotion(sway, inputs.hammer, inputs.tissue, reefFlow, polypResponse)
+    const isAnemoneCrown = crown || (sourceMaterial && isWebGPUAnemoneMaterial(sourceMaterial))
     node.positionNode = isAnemoneCrown && anemoneDeflection
-      ? applyWebGPUAnemoneDeflection(positionLocal, swayed as Node<'vec3'>, isBubbleAnemone, anemoneDeflection)
-      : swayed
+      ? applyWebGPUAnemoneDeflection(positionLocal, position, anemoneDeflection, crown)
+      : position
   }
   let color = materialColor.rgb
   let emission: Node<'vec3'> = materialEmissive

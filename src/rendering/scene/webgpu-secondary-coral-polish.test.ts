@@ -36,7 +36,7 @@ describe('webgpu secondary coral polish (AQ-70.11.8)', () => {
     normalMap.dispose()
   })
 
-  it.each(['hammer', 'torch', 'acan'] as const)('keeps %s relief, transmission and live responses on the existing material', tissue => {
+  it.each(['hammer', 'torch', 'bubble', 'acan'] as const)('keeps %s relief, transmission and live responses on the existing material', tissue => {
     const normalMap = tissue === 'acan' ? new DataTexture() : null
     const node = new MeshStandardNodeMaterial({ vertexColors: tissue !== 'torch', normalMap })
     const map = new DataTexture()
@@ -46,11 +46,17 @@ describe('webgpu secondary coral polish (AQ-70.11.8)', () => {
       const objects = new Set<unknown>()
       graph.traverse(child => {
         if ('object' in child) objects.add(child.object)
+        if ('getAttributeName' in child && typeof child.getAttributeName === 'function') objects.add(child.getAttributeName())
       })
       return objects
     }
     expect(references(shaded.emission).has(response.feedingPuff)).toBe(true)
     expect(references(shaded.fluorescence).has(response.nightFluoro)).toBe(true)
+    if (tissue === 'bubble') {
+      for (const graph of [shaded.emission, shaded.color, shaded.fluorescence]) {
+        expect(references(graph).has('exposure')).toBe(true)
+      }
+    }
     expect(node.vertexColors).toBe(false)
     expect(node.opacityNode !== null).toBe(tissue === 'hammer')
     expect(node.normalNode).not.toBeNull()
@@ -65,7 +71,7 @@ describe('webgpu secondary coral polish (AQ-70.11.8)', () => {
   it('grades Montipora with an ivory rim and Cushion with deep valleys', () => {
     expect(tissueSource).toContain('const velvetBase = base.mul(vec3(0.88, 0.34, 0.30))')
     expect(tissueSource).toContain('const deepValley = mix(vec3(.028, .115, .036)')
-    expect(tissueSource).toContain('vec3(.44, .215, .195)')
+    expect(tissueSource).toContain('const ivory = vec3(1.12, .89, .72)')
   })
 
   it('shades the mounted zoanthid pigment once and adds relief without replacing the shared detail map', () => {
