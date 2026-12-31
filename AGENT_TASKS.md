@@ -18,9 +18,11 @@ Downstream: Current implementation and review work
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
 
-## Acan comparison for review — 2026-12-30
+## Red Acan tissue and feeding — 2026-12-30
 
-AQ-70.11.16 is in progress. Compare the [original Acan](docs/asset-evidence/aq70.11.16/detail-before.webp) with the [fold shading](docs/asset-evidence/aq70.11.16/detail-after.webp). This version keeps the original geometry. PR #193 changes the same tissue independently. Review the two together before integrating either. Root verified the paired captures, typecheck and 61 focused tests. Full acceptance is pending.
+Root compared PR 193 with the [fold shading](docs/asset-evidence/aq70.11.16/detail-after.webp) merged in PR 197. AQ-70.11.16 now seats each head in the rock and keeps the feeding tips attached as the tissue rises. Compare the [earlier view](docs/asset-evidence/aq70.11.16/feeding/detail-before.webp), [resting colony](docs/asset-evidence/aq70.11.16/feeding/detail-after.webp) and [staged feeding response](docs/asset-evidence/aq70.11.16/feeding/feeding.webp).
+
+Native WebGPU retained the draw, triangle and texture counts at both sizes. The freshwater control matched exactly. Root verified WebGPU and WebGL production controls, all five links, reduced motion, 1,892 tests, typecheck, build, asset checks and 27 clips. No deployment.
 
 ## Hammer crescents and torch pearls — 2026-12-30
 

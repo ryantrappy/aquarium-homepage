@@ -780,6 +780,12 @@ export function assembleReefFreshScene(options: {
     }
 
     const coralClone = cloneObjectWithUniqueMaterials(source)
+    // Seat the Acan's shared foot in the sloping rock under the rightmost
+    // head. Move the mounted copy so the collider follows the same surface.
+    if (options.webgpu && entry.id === 'coral_06_acanthastrea_cluster') {
+      coralClone.root.position.y -= .028
+      coralClone.root.position.z -= .042
+    }
     // Extend the chalice's buried foot along its growth axis. The lip
     // clears the overhanging ridge while the base still crosses the rock.
     if (entry.id === 'reef-echinophyllia-lagoon') coralClone.root.position.y += 0.052
