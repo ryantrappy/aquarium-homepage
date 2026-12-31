@@ -846,3 +846,7 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-31 — Root rechecked the retained entries through AQ-70.11.16 after resuming. Previous deliveries and brainstorming are actioned. PR 198 merged at 66b4faee. Prior branch sequencing and laptop-only guidance are superseded. WebGPU first, the two review sizes, authored assets, WebGL compatibility, separate PRs and owner-managed deployment remain current policy. AQ-194 review is in progress and separate roadmap work remains pending.
 
 2026-12-31 — AQ-194 actioned. The wrasse, three tangs and grouper passed Root review. Native Max showed the wrasse and sailfin displaying and the grouper reaching shade in the full demo at both sizes. Separate PR, original assets and owner deployment remain current.
+
+2026-12-31 — Root reviewed all retained entries through AQ-194 on resume. Prior deliveries and the brainstorm are actioned. The original branch order and laptop-only reviews are superseded. WebGPU first, both review sizes, preserved authored assets, WebGL compatibility, separate PRs and owner deployment remain current policy. AQ-233 is in progress and other roadmap tasks remain pending.
+
+2026-12-31 — AQ-233 actioned. Root reviewed both native sizes and a natural clownfish approach with moving contact. Preserved supplied meshes and fallback appearance. Feather duster mounting remains pending.

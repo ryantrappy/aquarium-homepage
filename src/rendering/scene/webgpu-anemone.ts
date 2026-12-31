@@ -243,11 +243,12 @@ fn reefAnemoneDeflect(
 export function applyWebGPUAnemoneDeflection(
   restLocal: Node<'vec3'>,
   swayedLocal: Node<'vec3'>,
-  hasStrandFlow: boolean,
   uniforms: WebGPUAnemoneDeflectionUniforms,
+  currentCrown?: Node<'vec3'>,
 ): Node<'vec3'> {
+  const hasStrandFlow = currentCrown !== undefined
   const strand = hasStrandFlow ? attribute('strandFlow', 'vec4') : vec4(0, 0, 1, 0)
-  const sampleLocal = hasStrandFlow ? attribute('strandCenter', 'vec3') : restLocal
+  const sampleLocal = currentCrown ?? restLocal
   const localAxis = hasStrandFlow ? strand.yzw : vec3(0, 1, 0)
   const strandLenLocal = hasStrandFlow ? strand.yzw.length() : float(1)
 

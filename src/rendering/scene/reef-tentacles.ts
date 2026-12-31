@@ -34,23 +34,23 @@ function readStrands(source: THREE.BufferGeometry) {
 // Distances along the tangent and radii in units of the bulb radius.
 // A torch ends in a pearl. Entacmaea narrows into a small papilla above
 // its swelling. Neither should stretch into a spike on a longer strand.
-const SHOULDER = [[-.81, .622], [-.44, .90], [0, 1], [.44, .90], [.78, .63]]
 const PEARL = [[-.81, .79], [-.44, .94], [0, 1], [.44, .90], [.78, .63], [.92, .392], [.98, .20]]
-const BUBBLE = [...SHOULDER, [.93, .39], [1.02, .25], [1.16, .20], [1.22, .13]]
+const BUBBLE = [[-.92, .73], [-.57, .84], [-.18, .97], [.16, 1], [.55, .91],
+  [.79, .73], [.94, .50], [1.07, .29], [1.18, .19]]
 
 type Tip = FlowStrand & Crown
 
 // Some of the shortest paths curl back so sharply that the inside of
 // the tube folds over itself. Ease only those bends, leaving both ends
 // in place. Use the same tangent samples at every quality setting.
-function easeTightBends(path: THREE.CubicBezierCurve3) {
+function easeTightBends(path: THREE.CubicBezierCurve3, minDot: number) {
   const a = new THREE.Vector3(), b = new THREE.Vector3()
   for (let pass = 0; pass < 4; pass++) {
     path.getTangent(0, a)
     let tight = false
     for (let i = 1; i <= 10; i++) {
       path.getTangent(i / 10, b)
-      if (a.dot(b) < .84) {
+      if (a.dot(b) < minDot) {
         tight = true
         break
       }
@@ -62,13 +62,36 @@ function easeTightBends(path: THREE.CubicBezierCurve3) {
   }
 }
 
+// More rings where the curve turns, fewer on straight runs. Use one
+// cumulative table so both LODs follow the same bends and endpoints.
+function bendSamples(path: THREE.CubicBezierCurve3, table: Float32Array, samples: Float32Array) {
+  const previous = path.getPoint(0), axis = path.getTangent(0)
+  const point = new THREE.Vector3(), tangent = new THREE.Vector3()
+  for (let i = 1; i < table.length; i++) {
+    const t = i / (table.length - 1)
+    path.getPoint(t, point)
+    path.getTangent(t, tangent)
+    table[i] = table[i - 1] + previous.distanceTo(point) + .055 * axis.distanceTo(tangent)
+    previous.copy(point)
+    axis.copy(tangent)
+  }
+  let next = 1
+  const end = table.length - 1
+  for (let i = 1; i < samples.length - 1; i++) {
+    const target = table[end] * i / (samples.length - 1)
+    while (next < end && table[next] < target) next++
+    const t = THREE.MathUtils.inverseLerp(table[next - 1], table[next], target)
+    samples[i] = (next - 1 + t) / end
+  }
+}
+
 // Extend the folded, fleshy oral disc over the rock. Its outer lip sits
 // behind the skirt of short tentacles and follows their lower third.
 function oralDisc(skin: CoralSkin, compact = false) {
   const point = new THREE.Vector3()
   const sides = compact ? 48 : 128
-  const rows = [[.055, 0, 0], [.08, .027, .12], [.148, .055, .25], [.18, .084, .39],
-    [.188, .109, .49], [.157, .153, .53], [.09, .183, .57]]
+  const rows = [[.055, 0, 0], [.084, .027, .12], [.131, .055, .25], [.15, .084, .39],
+    [.153, .109, .49], [.131, .143, .53], [.075, .162, .57]]
   for (const [row, [radius, height, weight]] of rows.entries()) {
     for (let i = 0; i < sides; i++) {
       const a = -i * 2 * Math.PI / sides
@@ -79,7 +102,7 @@ function oralDisc(skin: CoralSkin, compact = false) {
     }
     if (row) skin.join(sides)
   }
-  skin.point(point.set(.017, .192, 0), 0, 0, .57, .5)
+  skin.point(point.set(.017, .168, 0), 0, 0, .57, .5)
   skin.close(sides)
 }
 
@@ -89,7 +112,9 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
   const strands = readStrands(source)
   if (!strands.length) return
   const sides = torch ? (compact ? 6 : 10) : (compact ? 7 : 12)
-  const steps = torch ? (compact ? 8 : 13) : (compact ? 6 : 8)
+  const steps = torch ? (compact ? 8 : 13) : (compact ? 6 : 9)
+  const table = new Float32Array(25), samples = new Float32Array(steps + 1)
+  samples[steps] = 1
   const skin = new CoralSkin()
   const tips: Tip[] = []
   const axis = new THREE.Vector3(), across = new THREE.Vector3(), radial = new THREE.Vector3()
@@ -124,8 +149,11 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
     const phase = seed * Math.PI * 2
     const curl = Math.sin(phase * 3), wave = Math.cos(phase * 5)
     const twist = Math.sin(phase * 7), turn = Math.cos(phase * 11)
-    const radius = torch ? .0061 + .0011 * turn : .0109 + .0025 * twist
-    const neck = radius * (torch ? .76 + .08 * wave : .53)
+    // A drawn-out column has less volume left in the vesicle. Carry the
+    // same inflation through the neck, swelling and translucent shoulder.
+    const inflation = .5 + .29 * twist + .21 * Math.cos(32 * end.x + 10 * end.z)
+    const radius = torch ? .0061 + .0011 * turn : .0053 + .0045 * inflation
+    const neck = torch ? radius * (.76 + .08 * wave) : .0045 + .00095 * inflation
     path.v0.copy(root)
     if (torch) {
       // Lift the long torch tentacles into the surge. Bent tips turn
@@ -141,51 +169,53 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
       path.v1.y += .132 + .057 * curl
       path.v1.z += .175 + .080 * Math.sin(phase * 2)
     } else {
-      // A single folded oral disc supports a close-set canopy. Tilt the
-      // outer bulbs away from its center without curling back under it.
+      // Loose fans follow the folds in the oral disc. Keep a low hollow at
+      // the mouth. The rim streams outwards, the inner strands turn up.
       const distance = Math.hypot(end.x, end.z)
       const a = Math.atan2(end.z, end.x)
-      const polar = Math.min(1.68, 1.64 * (distance / .328) ** 1.62 + .083 * curl)
-      const lobe = .016 * Math.cos(4 * a + .42) + .012 * Math.sin(7 * a) + .014 * wave
-      const skirt = THREE.MathUtils.smoothstep(polar, 1.32, 1.71)
-      const r = (.222 + lobe - .018 * skirt) * Math.sin(polar)
+      const polar = THREE.MathUtils.clamp(1.56 * (distance / .328) ** 1.57 + .09 * curl, .08, 1.63)
+      const reach = Math.sin(polar)
+      const lobe = Math.cos(4 * a + .42) + .57 * Math.sin(7 * a)
+      const r = (.224 + .015 * lobe + .017 * wave) * reach
       const x = r * Math.cos(a), z = r * Math.sin(a)
-      const fold = .015 * Math.sin(18 * x + 6 * z) + .014 * Math.cos(24 * z - 7 * x)
-      const y = .142 + .116 * Math.cos(polar) + fold + .021 * turn + .12 * (end.y - .2) + (.096 - .079 * skirt) * x
-      head.set(1.08 * x + .09 * y, y, .94 * z)
-      tangent.set(2.8 * x + .17 + .28 * twist, .96 * Math.cos(polar) + .45 + .23 * curl, 2.7 * z + .28 * turn)
-      path.v1.lerpVectors(root, head, .53)
-      path.v1.x += .021 * curl
-      path.v1.y += -.018 + .017 * wave
-      path.v1.z += .013 * Math.cos(phase * 2)
+      const fold = Math.sin(22 * x + 8 * z) + .62 * Math.cos(29 * z - 5 * x)
+      const hollow = 1 - THREE.MathUtils.smoothstep(r, .02, .11)
+      const lift = .019 * fold + .026 * turn + .24 * (end.y - .19) - .049 * hollow
+      const y = .144 + .13 * Math.cos(polar) + lift + .054 * x - .078 * z
+      head.set(1.025 * x + .085 * y + .012 * fold, Math.max(.091 + .014 * wave, y), z * .94)
+      tangent.set(2 * x + .35 * fold - .44 * twist, .43 + .71 * Math.cos(polar) + .18 * curl,
+        1.8 * z + .35 * turn)
+      path.v1.lerpVectors(root, mid, .91)
+      path.v1.x += .031 * curl - .014 * fold
+      path.v1.y = THREE.MathUtils.lerp(root.y, head.y, .34) + .019 * wave
+      path.v1.z += .026 * Math.cos(phase * 2)
     }
-    const gap = torch ? .0192 : .0193
+    const gap = torch ? .0192 : .0215
     if (tips.some(tip => tip.center.distanceToSquared(head) < gap * gap)) continue
     const start = skin.vertexCount
     tangent.normalize()
-    const length = torch ? radius : radius * (1.13 + .26 * wave)
+    const length = torch ? radius : .0126 - .0039 * inflation + .0022 * wave
     path.v3.copy(head).addScaledVector(tangent, -1.32 * length)
-    const handle = torch ? .074 + .031 * wave : .035 + .011 * curl
+    const handle = torch ? .074 + .031 * wave : .052 + .015 * curl
     path.v2.copy(path.v3).addScaledVector(tangent, -handle)
-    if (torch) {
-      easeTightBends(path)
-      // Rotate the bead into the eased tangent. Translate both control
-      // points together so the join remains smooth at the new neck.
-      tangent.subVectors(path.v3, path.v2).normalize()
-      const neckShift = point.copy(head).addScaledVector(tangent, -1.32 * length).sub(path.v3)
-      path.v3.add(neckShift)
-      path.v2.add(neckShift)
-    }
+    easeTightBends(path, torch ? .84 : .962)
+    // Rotate the bead into the eased tangent. Translate both control
+    // points together so the join remains smooth at the new neck.
+    tangent.subVectors(path.v3, path.v2).normalize()
+    const neckShift = point.copy(head).addScaledVector(tangent, -1.32 * length).sub(path.v3)
+    path.v3.add(neckShift)
+    path.v2.add(neckShift)
+    if (!torch) bendSamples(path, table, samples)
 
     up.set(0, 0, 1)
     center.copy(root).multiplyScalar(torch ? 1 : .61).setY(0)
     axis.set(0, 1, 0)
     ring(.011, 0, seed, true)
     for (let i = 0; i <= steps; i++) {
-      const t = i / steps
+      const t = torch ? i / steps : samples[i]
       path.getPoint(t, center)
       path.getTangent(t, axis)
-      const column = THREE.MathUtils.lerp(torch ? .0078 : .012, neck, t) + (torch ? .00094 : .0038) * Math.sin(Math.PI * t)
+      const column = THREE.MathUtils.lerp(torch ? .0078 : .0088, neck, t) + (torch ? .00094 : .0011) * Math.sin(Math.PI * t)
       ring(column, t * shoulder, seed)
     }
     axis.copy(tangent)
@@ -201,7 +231,8 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
   }
   if (!torch) oralDisc(skin, compact)
   const surface = skin.geometry()
-  shadeCrowns(surface, tips)
+  if (torch) shadeCrowns(surface, tips)
+  else shadeCrowns(surface, tips, .22, .79)
   attachStrandFlow(surface, tips)
   if (!torch) {
     // Store each bubble-tip tentacle's bulb center per vertex so WebGPU clownfish

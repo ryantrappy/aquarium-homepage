@@ -178,13 +178,24 @@ fn reefLpsPolyp(mask: vec2f, strand: vec4f, response: vec4f, phaseTime: f32) -> 
   return axis * (sweeperExt + puffExt) + vec3f(sweepWave, 0.0, sweepCross);
 }`)
 
-export function coralPosition(
+// Turn the membrane about its moving bulb center. The unit quaternion
+// rotates each cross-section without flattening the inflated end.
+const tipRoll = wgslFn<[Node, Node, Node, Node]>(`
+fn tipRoll(offset: vec3f, strand: vec3f, drift: vec3f, mask: vec2f) -> vec3f {
+  let reach = length(strand);
+  if (reach < 0.001 || mask.x < 0.8) { return vec3f(0.0); }
+  let hinge = cross(strand / reach, drift) * (4.3 * smoothstep(0.8, 1.0, mask.x));
+  let q = normalize(vec4f(hinge, 1.0));
+  return 2.0 * cross(q.xyz, cross(q.xyz, offset) + q.w * offset);
+}`)
+
+export function coralMotion(
   u: NonNullable<SurfaceInputs['sway']>,
   hammer = false,
   tissue?: SurfaceInputs['tissue'],
   reefFlow?: WebGPUReefFlowUniforms,
   polypResponse?: WebGPUCoralPolypUniforms,
-) {
+): { position: Node<'vec3'>; crown?: Node<'vec3'> } {
   const bubble = tissue === 'bubble'
   const liveTime = reefFlow ? live(u.uReefFreshTime).add(live(reefFlow.phaseOffset)) : live(u.uReefFreshTime)
   const baseAmpScale = reefFlow ? live(reefFlow.ampScale) : float(1)
@@ -202,33 +213,43 @@ export function coralPosition(
     const shoulder = STRAND_SHOULDER[hammer ? 'hammer' : bubble ? 'bubble' : 'torch']
     const mask = vec2(uv(1).x.div(shoulder), uv(1).y)
     const strand = hammer || bubble || tissue === 'torch' ? attribute('strandFlow', 'vec4') : vec4(0)
-    const basePos = positionLocal.add(surge(mask, vec4(liveTime,
-      amplitude, lag, u.uReefFreshFlexPow.value), strand, leanX) as Node<'vec3'>)
-    if (!polypResponse || (!hammer && tissue !== 'torch' && !bubble)) return basePos
-    const allowSweepers = bubble ? float(0) : float(1)
-    const ext = lpsPolypOffset(
-      mask,
-      strand,
-      vec4(live(polypResponse.nightMotion), live(polypResponse.feedingPuff), allowSweepers, float(0)),
-      liveTime,
-    ) as Node<'vec3'>
-    return basePos.add(ext)
+    const flow = vec4(liveTime, amplitude, lag, u.uReefFreshFlexPow.value)
+    const shiftAt = (section: Node<'vec2'>) => {
+      let shift = surge(section, flow, strand, leanX) as Node<'vec3'>
+      if (polypResponse && isLpsFlow) {
+        const response = vec4(live(polypResponse.nightMotion), live(polypResponse.feedingPuff), bubble ? 0 : 1, 0)
+        shift = shift.add(lpsPolypOffset(section, strand, response, liveTime) as Node<'vec3'>)
+      }
+      if (!bubble) return shift
+      // Leave room for the free end to roll inside the 1.75× sway envelope
+      // even when the feeding pulse coincides with the strongest surge.
+      return shift.mul(float(u.uReefFreshAmp.value * 1.42).div(shift.length().max(.0001)).min(1))
+    }
+    const drift = shiftAt(mask)
+    const position = positionLocal.add(drift)
+    if (!bubble) return { position }
+    const center = attribute('strandCenter', 'vec3')
+    const rotation = tipRoll(positionLocal.sub(center), strand.yzw, drift, mask) as Node<'vec3'>
+    const roll = rotation.mul(float(u.uReefFreshAmp.value * .33).div(rotation.length().max(.0001)).min(1))
+    // All vertices on the same stalk use the same displaced contact point.
+    const crown = center.add(shiftAt(vec2(1, mask.y)))
+    return { position: position.add(roll), crown }
   }
   const growth = tissue === 'acan' ? attribute('acanGrowth', 'vec4') : null
   const axis = growth ? growth.xyz : normalLocal
   const swayed = sway(positionLocal, axis, uv(1),
     vec4(liveTime.mul(u.uReefFreshSpeed.value), float(u.uReefFreshAmp.value).mul(ampScale), u.uReefFreshFreq.value, u.uReefFreshVertRatio.value),
     vec3(u.uReefFreshMode.value, u.uReefFreshFlexPow.value, leanX)) as Node<'vec3'>
-  if (!polypResponse) return swayed
+  if (!polypResponse) return { position: swayed }
   if (growth) {
     // Feed extends the remaining reach, including when the colony has
     // already opened at night. Both states stay inside the mounted bounds.
     const closed = live(polypResponse.nightMotion).mul(.78).oneMinus()
     const reach = closed.mul(live(polypResponse.feedingPuff).oneMinus()).oneMinus()
-    return swayed.add(growth.xyz.mul(growth.w).mul(ACAN_REACH).mul(reach))
+    return { position: swayed.add(growth.xyz.mul(growth.w).mul(ACAN_REACH).mul(reach)) }
   }
   if (tissue === 'zoanthid') {
-    return swayed.add(attribute('polypClose', 'vec3').mul(live(polypResponse.nightMotion)))
+    return { position: swayed.add(attribute('polypClose', 'vec3').mul(live(polypResponse.nightMotion))) }
   }
-  return swayed
+  return { position: swayed }
 }
