@@ -844,3 +844,5 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-31 — Root reviewed the retained entries through AQ-70.11.16 and the local brainstorm. Recorded deliveries and brainstorming are actioned. Earlier sequencing and laptop-only reviews are superseded. Local verification at both sizes, WebGPU first, unchanged WebGL, preserved models, scoped commits and owner deployment remain current policy. The separate roadmap is pending. The requested reef modes start with AQ-235.
 
 2026-12-31 — AQ-235 actioned. Root verified reversible clownfish stocking in the demo and private tank, including both review sizes and normal WebGL fallback. No model sources changed.
+
+2026-12-31 — AQ-236 actioned. Root verified six fish and no extra swimmers in the demo and private tank, including a display-only roster, freshwater switching and restoration. WebGPU and WebGL checks passed. The original model files and the older checkout remain intact. No deployment.

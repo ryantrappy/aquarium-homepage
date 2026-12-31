@@ -4,6 +4,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceConfig } from '../lib/services'
 import type { EatenServiceRecord } from '../lib/predation-settings'
+import { DEMO_FISH_SERVICES } from '../lib/demo-services'
+import { includeExtraShortcuts, stockReef } from '../lib/reef-stocking'
 import { ServiceDock } from './ServiceDock'
 
 let root: Root | undefined
@@ -280,4 +282,18 @@ describe('ServiceDock quick-launcher navigation, spotlight, and categories (AQ-1
     expect(view.querySelectorAll('[role="option"]')).toHaveLength(1)
     expect(view.querySelector('.service-name')?.textContent).toContain('Dashboard')
   })
+})
+
+it('keeps extra links usable without offering hidden fish as follow or highlight targets', () => {
+  const original = DEMO_FISH_SERVICES.slice(0, 9)
+  const services = includeExtraShortcuts(stockReef(original, 'nemo'), original)
+  const onHighlightService = vi.fn()
+  const dock = renderDock({ services, onFollowService: vi.fn(), onHighlightService })
+  expect(dock.querySelectorAll('a.service-link')).toHaveLength(9)
+  expect(dock.querySelectorAll('.service-follow-button')).toHaveLength(6)
+  expect(dock.querySelector('[aria-label*="Moorish idol"]')).not.toBeNull()
+  const extra = dock.querySelector<HTMLAnchorElement>(`a[href="${original[8].url}"]`)!
+  expect(extra.textContent).toContain('Shortcut only')
+  act(() => { extra.focus() })
+  expect(onHighlightService).toHaveBeenLastCalledWith(undefined)
 })

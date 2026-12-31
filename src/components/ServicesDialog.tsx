@@ -33,6 +33,7 @@ export function ServicesDialog({
 }: ServicesDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const linkCount = services.filter(service => service.url).length
   const habitatCopy = resolveHabitatUiCopy(habitatPreset)
 
   useEffect(() => {
@@ -54,7 +55,9 @@ export function ServicesDialog({
         <div>
           <p>{demoMode ? 'Demo shortcuts' : 'Find a shortcut'}</p>
           <h2 id="services-title">{habitatCopy.servicesHeading}</h2>
-          <span>{services.length} {services.length === 1 ? (demoMode ? 'demo link' : 'service') : (demoMode ? 'demo links' : 'services')}</span>
+          <span>{demoMode ? linkCount : services.length} {demoMode
+            ? (linkCount === 1 ? 'demo link' : 'demo links')
+            : (services.length === 1 ? 'service' : 'services')}</span>
         </div>
         <div className="services-dialog-actions">
           <button className="dialog-manage-button" type="button" onClick={onManage}>{demoMode ? 'Customize' : 'Manage'}</button>

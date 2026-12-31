@@ -28,6 +28,7 @@ import { applyWebGPUCaustics } from './webgpu-caustics'
 import { getWebGPUTerraceColonyId, shadeWebGPUTerraceCoral } from './webgpu-terrace'
 import { WEBGPU_ROCK_UNDERSIDE_BOUNCE, rockSurface } from './webgpu-rock'
 import { shadeWebGPUAcropora } from './webgpu-acropora'
+import { reefGuestPigment } from './webgpu-reef-guests'
 import { applyWebGPUSpeciesPolish, getWebGPUFishSpecies } from './webgpu-species-polish'
 import {
   applyWebGPUAnemoneDeflection,
@@ -102,6 +103,7 @@ function shade(
   const alpha = node.map ? texture(node.map).a : float(1)
   if (fish) {
     const finSpecies = getWebGPUFishFinSpecies(sourceMaterial)
+    if (inputs.guestSpecies) color = reefGuestPigment(inputs.guestSpecies, color, Boolean(node.defines?.FISH_FIN))
     const shaded = shadeWebGPUFish(node, inputs, color, up, rim, alpha, emission, finSpecies)
     color = shaded.color
     emission = shaded.emission
@@ -109,7 +111,7 @@ function shade(
   // Runs outside `if (fish)` so cave-resident species without body-flex (e.g. Snowflake Moray Eel,
   // which binds only `inputs.caustics`) still receive species-specific WebGPU polish cleanly.
   const fishSpecies = getWebGPUFishSpecies(sourceMaterial)
-  if (fishSpecies) {
+  if (fishSpecies && !inputs.guestSpecies) {
     const polished = applyWebGPUSpeciesPolish(node, fishSpecies, color, up, rim, emission, inputs.clownVariant)
     color = polished.color
     emission = polished.emission

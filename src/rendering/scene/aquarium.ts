@@ -63,7 +63,8 @@ import {
   type WeatherCloudModulation,
 } from './weather-clouds'
 import { createRainShowerController } from './rain-shower'
-import type { ReefInhabitant } from '../../lib/reef-stocking'
+import { fitReefGuest } from './reef-guest-shapes'
+import { reefSpecies, resolveSwimRigs, type ReefInhabitant } from '../../lib/reef-stocking'
 import { getSurfaceInputs, setSurfaceInputs } from './surface-inputs'
 import { captureCanvasBlob } from '../../lib/aquarium-snapshot'
 import {
@@ -412,7 +413,7 @@ export interface AquariumController {
 
 type ReefLayout = 'reef-fresh' | 'nsa' | 'legacy-wide' | 'legacy-narrow'
 
-type Inhabitant = { service: ReefInhabitant; presentationSpeciesId?: RioNegroSpeciesId; root: THREE.Group; motion: SwimmingFish; clipPlayer?: FishClipPlayer; turningRig?: FishTurningRig; flex?: FishFlexBinding; anchor?: HTMLAnchorElement; captionEl?: HTMLElement | null; captionWidth?: number; captionHeight?: number; visible: boolean; fallback: boolean; releasedFocus: boolean; artwork?: THREE.Mesh; artworkUnavailable?: boolean; schoolmate: boolean; lod: FishLod; lodModel?: THREE.Object3D; headBone?: THREE.Bone; cleaningPitchOffset?: number; gardenEel?: GardenEelRuntimeState; burrowCollar?: THREE.Mesh }
+type Inhabitant = { service: ReefInhabitant; releaseGuest?: () => void; presentationSpeciesId?: RioNegroSpeciesId; root: THREE.Group; motion: SwimmingFish; clipPlayer?: FishClipPlayer; turningRig?: FishTurningRig; flex?: FishFlexBinding; anchor?: HTMLAnchorElement; captionEl?: HTMLElement | null; captionWidth?: number; captionHeight?: number; visible: boolean; fallback: boolean; releasedFocus: boolean; artwork?: THREE.Mesh; artworkUnavailable?: boolean; schoolmate: boolean; lod: FishLod; lodModel?: THREE.Object3D; headBone?: THREE.Bone; cleaningPitchOffset?: number; gardenEel?: GardenEelRuntimeState; burrowCollar?: THREE.Mesh }
 
 /**
  * Composes local and world matrices for a static scene subtree once and disables
@@ -979,7 +980,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   let lastReducedMotion = Boolean(reducedMotionQuery?.matches)
   const reefFlow = gpu ? createReefFlowController() : undefined
   const pumpOutletWorld = new THREE.Vector3()
-  let disposed = false, failed = false, loaded = false, paused = initialPaused, services = initialServices, fish: Inhabitant[] = []
+  let disposed = false, failed = false, loaded = false, paused = initialPaused, services = resolveSwimRigs(initialServices), fish: Inhabitant[] = []
   const predation = createPredationController()
   const feeding = createFeedingController()
   const cleaningStation = createCleaningStationController({ fastCadence: cleanerDemoEnabled })
@@ -1388,7 +1389,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       labelsVisible: lookDevConfig?.labelsVisible ?? true,
       inhabitants: [...fish, ...schoolmates].map(item => ({
         id: item.service.id,
-        speciesId: item.service.fishId,
+        speciesId: item.service.guestSpecies ?? item.service.fishId,
         schoolmate: Boolean(item.schoolmate),
         position: { ...item.motion.position },
         yaw: inspectionYaw(item) ?? item.motion.yaw,
@@ -2404,6 +2405,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     retireLookDevTextures(item.service.id)
     try { item.motion.extensions.dispose() } catch (error) { console.error('Fish extension cleanup failed', error) }
     item.flex?.dispose(); item.flex = undefined
+    item.releaseGuest?.()
     scene.remove(item.root); item.clipPlayer?.dispose()
     const skeletons = new Set<THREE.Skeleton>()
     item.root.traverse(object => { if (object instanceof THREE.SkinnedMesh) skeletons.add(object.skeleton) })
@@ -2424,6 +2426,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // sprite-to-GLB swap below, so the two paths can never drift apart.
   function bindGlbToInhabitant(item: Inhabitant, base: GLTF) {
     const model = clone(base.scene)
+    const guest = gpu && !item.presentationSpeciesId ? item.service.guestSpecies : undefined
+    if (guest) item.releaseGuest = fitReefGuest(model, guest)
     const visualId = effectiveVisualSpeciesId(item)
     const behaviorId = effectiveBehaviorSpeciesId(item)
     const isFreshwater = Boolean(item.presentationSpeciesId)
@@ -2495,8 +2499,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       if (item.gardenEel) object.material = Array.isArray(object.material) ? nextMats : nextMats[0]
       for (const mat of nextMats) {
         if (mat instanceof THREE.MeshStandardMaterial) {
-          if (gpu && item.service.clownVariant && getSurfaceInputs(mat)?.fish) {
-            setSurfaceInputs(mat, { clownVariant: item.service.clownVariant })
+          const { clownVariant } = item.service
+          if (gpu && !isFreshwater && (clownVariant || guest) && getSurfaceInputs(mat)?.fish) {
+            setSurfaceInputs(mat, { clownVariant, guestSpecies: guest })
           }
           applyCaustics(mat, caustics, { skinned: true })
           if (item.gardenEel) {
@@ -2518,7 +2523,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   // sprite tier any more: the LOD2 far-fish sprite swap was removed
   // 2026-11-09 at Ryan's direction, so this is the only sprite path left.
   function buildSprite(item: Inhabitant) {
-    const species = (item.presentationSpeciesId ? getRioNegroSpeciesById(item.presentationSpeciesId) : undefined) ?? getFishById(item.service.fishId)!
+    const species = (item.presentationSpeciesId ? getRioNegroSpeciesById(item.presentationSpeciesId) : undefined) ?? reefSpecies(item.service.guestSpecies ?? item.service.fishId)!
     const spriteScale = item.presentationSpeciesId
       ? rioNegroFishRenderLength(item.presentationSpeciesId) / (SPRITE_PLANE_WIDTH * 0.85)
       : fishSpriteScale(item.service.fishId)
@@ -2937,14 +2942,14 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (!loaded || disposed || failed) return undefined
     const anchors = new Map(Array.from(overlay.querySelectorAll<HTMLAnchorElement>('a[data-service-id]')).map(anchor => [anchor.dataset.serviceId!, anchor]))
     const rioNegroActive = isRioNegroMode()
-    const configuredServices: ReefInhabitant[] = services.filter(service => getFishById(service.fishId))
+    const configuredServices = services.filter(service => getFishById(service.fishId))
     const rnServiceMap = rioNegroActive ? mapServicesToRioNegroSpecies(configuredServices) : undefined
-    // An existing ocellaris can change pigment without changing species.
-    // Rebuild its instance materials, never the cached GLB.
-    const variants = new Map(configuredServices.map(service => [service.id, service.clownVariant]))
+    // A new skin can share the previous skeleton. Retire the fitted copy
+    // and its materials, never the cached GLB.
+    const variants = new Map(configuredServices.map(service => [service.id, service.guestSpecies ?? service.clownVariant]))
     fish = fish.filter(item => {
       if (item.presentationSpeciesId === rnServiceMap?.get(item.service.id)
-        && item.service.clownVariant === variants.get(item.service.id)) return true
+        && (item.service.guestSpecies ?? item.service.clownVariant) === variants.get(item.service.id)) return true
       disposeInhabitant(item)
       return false
     })
@@ -5236,7 +5241,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
             leafInstances: rioNegroAssembly?.leafInstanceCount ?? 0,
             fishCount: fish.length,
             companionCount: schoolmates.length,
-            species: [...new Set([...fish, ...schoolmates].map(item => effectiveVisualSpeciesId(item)))],
+            species: [...new Set([...fish, ...schoolmates].map(item => item.service.guestSpecies ?? effectiveVisualSpeciesId(item)))],
             memory: renderer.info?.memory
               ? {
                   geometries: renderer.info.memory.geometries,
@@ -5249,7 +5254,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   if (habitatDebugHandle && typeof window !== 'undefined') window.__AQUARIUM_HABITAT__ = habitatDebugHandle
   syncLoop()
   return {
-    update(next, stopped, configurationReady = true) {
+    update(requested, stopped, configurationReady = true) {
+      const next = resolveSwimRigs(requested)
       if (lookDevConfig && configurationReady !== lookDevConfigurationReady) {
         lookDevConfigurationReady = configurationReady
         lookDevReady = false
@@ -5365,7 +5371,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const service = services.find(candidate => candidate.id === id)
       const item = fish.find(candidate => candidate.service.id === id)
       if (!service && !item) return undefined
-      const speciesId = item?.presentationSpeciesId ?? item?.service.fishId ?? service!.fishId
+      const resident = item?.service ?? service!
+      const speciesId = item?.presentationSpeciesId ?? resident.guestSpecies ?? resident.fishId
       const eaten = predation.isEaten(id)
       if (!item || eaten) {
         return {

@@ -4,9 +4,9 @@
 Category: Evidence / Asset Attribution
 Status: Active
 Authority: Evidentiary
-Backlog: AQ-12, AQ-40, AQ-70.10, AQ-70.11, AQ-70.12, AQ-94, AQ-151, AQ-152, AQ-168, AQ-189
+Backlog: AQ-236, AQ-235, AQ-12, AQ-40, AQ-70.10, AQ-70.11, AQ-70.12, AQ-94, AQ-151, AQ-152, AQ-168, AQ-189
 Owner: @root
-Updated: 2026-12-27
+Updated: 2026-12-31
 Upstream: docs/requirements.md, src/rendering/proof/asset-manifest.json
 Downstream: Rendering study assets and candidate attribution
 -->
@@ -432,3 +432,17 @@ The legacy development view uses color, OpenGL normal and roughness derivatives 
 
 - **Original `$0` floating botanical canopy asset (`freshwater/rn-floating-frogbit.glb` & `overrides/rn-floating-frogbit.glb`)** authored in Blender 5.2.3 LTS (`src/rendering/modeling/build_rio_negro_hardscape.py -- --frogbit-only`, packed into [rio-negro-hardscape-kit.blend](../assets/splat-fish/blend/rio-negro-hardscape-kit.blend) with `512×512` backlit olive-jade leaf pad maps `rn-frogbit-leaf-{albedo,normal,orm}.png` and pale-ivory fibrous water-root maps `rn-frogbit-root-{albedo,normal,orm}.png`), updating [freshwater/manifest.json](../assets/freshwater/manifest.json) to `19` bundled GLBs total (`13` fish + `6` hardscape):
   - Two named primitives (`frogbit_rosette_pads` with 4 stolon-connected cordate floating rosettes + `frogbit_trailing_roots` with 20 undulating pale-ivory water roots and 70+ fine feathery barbules), mounted along the Rio Negro waterline margins in `rio-negro-habitat.ts` with laminar current sway, Pause/reduced-motion freeze, and zero picking/shadow interference. Reef Tank and WebGL fallback remain untouched.
+
+## WebGPU reef fish modes — AQ-235 and AQ-236
+
+All six clownfish variations use the project's [ocellaris rig](../assets/fish/ocellaris-clownfish.glb). The [pigment masks](../scene/webgpu-species-polish.ts) are original to this project.
+
+Nemo mode uses real species in the existing reef. The ocellaris, yellow tang and royal gramma keep their normal models. Three additional fish use project-owned articulated meshes, UVs, maps and motion clips. The [shape adjustments](../scene/reef-guest-shapes.ts) and [markings](../scene/webgpu-reef-guests.ts) apply to individual copies at runtime. The transparent WebP previews below are original WebGPU renders of those copies.
+
+| Species preview | Source rig | Adaptation |
+| --- | --- | --- |
+| [Moorish idol](../../../public/reef-guests/moorish-idol.webp) | [Copperband butterflyfish](../assets/fish/copperband-butterflyfish.glb) | Swept dorsal streamer and gold, black and white bands |
+| [Four-stripe damselfish](../../../public/reef-guests/four-stripe-damselfish.webp) | [Flame angelfish](../assets/fish/flame-angelfish.glb) | Deeper profile, forked tail and four dark stripes |
+| [Longspine porcupinefish](../../../public/reef-guests/longspine-porcupinefish.webp) | [Blue tang](../assets/fish/blue-tang.glb) | Rounded trunk, short resting spines, rear fins, mottled back and spots |
+
+[Pixar's film overview](https://www.pixar.com/finding-nemo) and [the species guide](https://aquacadabra.com/blogs/news/how-to-create-a-finding-nemo-fish-tank) informed the fish list. No film artwork, animation or third-party visual assets were imported.

@@ -31,6 +31,8 @@ export function DemoStockingControls({
   const maxCheckboxId = useId()
   const summaryId = useId()
 
+  if (mode === 'nemo') return null
+
   const normalizedCount = normalizeDemoFishCount(fishCount)
   const effectiveSliderValue = maxFish ? MAX_DEMO_FISH_COUNT : normalizedCount
   const firstFishName = getFishById(DEMO_FISH_SERVICES[0].fishId)?.commonName ?? 'Ocellaris clownfish'

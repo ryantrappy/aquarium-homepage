@@ -8,7 +8,7 @@ import { AquariumScene, type FollowServiceRequest } from '../components/Aquarium
 import { FeedingControl } from '../components/FeedingControl'
 import type { ReefFoodMode } from '../lib/reef-foods'
 import { ReefStockingControl } from '../components/ReefStockingControl'
-import { readReefStocking, stockReef, writeReefStocking, type ReefStocking } from '../lib/reef-stocking'
+import { includeExtraShortcuts, readReefStocking, stockReef, writeReefStocking, type ReefStocking } from '../lib/reef-stocking'
 import { DemoStockingControls } from '../components/DemoStockingControls'
 import { CameraIcon, CloseIcon, CompassIcon, EyeIcon, FishIcon, PauseIcon, ServicesIcon, SettingsIcon, SoundIcon } from '../components/Icons'
 import { ServicesDialog } from '../components/ServicesDialog'
@@ -319,6 +319,13 @@ export function ReefHome({
   const canStockReef = habitatPreset === 'reef' && renderer === 'webgpu'
   const mode = canStockReef ? reefStocking : 'normal'
   const tankServices = useMemo(() => stockReef(activeServices, mode), [activeServices, mode])
+
+  const shortcuts = useMemo(() => mode === 'nemo'
+    ? includeExtraShortcuts(tankServices, activeServices)
+    : tankServices, [activeServices, mode, tankServices])
+  const demoTitle = mode === 'nemo' ? `Nemo mode · ${tankServices.length} fish`
+    : mode === 'clown' ? 'Oops all clownfish'
+    : undefined
 
   function changeReefStocking(next: ReefStocking) {
     setReefStocking(next)
@@ -789,7 +796,7 @@ export function ReefHome({
           thermometerReading={canAccessPrivate ? thermometerReading : undefined}
           thermometerSensors={canAccessPrivate ? thermometerSensors : undefined}
           onOpenEquipmentSettings={canAccessPrivate ? openEquipmentSettings : undefined}
-          predationEnabled={predationEnabled}
+          predationEnabled={mode === 'normal' && predationEnabled}
           eatenServices={eatenServices}
           onEatenServicesChange={setEatenServices}
           restockSignal={restockSignal}
@@ -829,11 +836,11 @@ export function ReefHome({
               aria-haspopup="dialog"
               aria-expanded={demoPopoverOpen}
               aria-controls="demo-stocking-popover"
-              aria-label={mode === 'clown' ? 'Demo fish: Oops all clownfish' : demoStocking.maxFish ? 'Demo fish: Max (all fish and invertebrates)' : `Demo fish: ${demoStocking.fishCount}`}
-              title={mode === 'clown' ? 'Oops all clownfish' : demoStocking.maxFish ? 'Demo stocking: all fish & inverts' : `Demo stocking: ${demoStocking.fishCount} fish`}
+              aria-label={demoTitle ? `Demo fish: ${demoTitle}` : demoStocking.maxFish ? 'Demo fish: Max (all fish and invertebrates)' : `Demo fish: ${demoStocking.fishCount}`}
+              title={demoTitle ? demoTitle : demoStocking.maxFish ? 'Demo stocking: all fish & inverts' : `Demo stocking: ${demoStocking.fishCount} fish`}
             >
               <FishIcon />
-              <span>{demoStocking.maxFish ? 'Max' : demoStocking.fishCount}</span>
+              <span>{mode === 'nemo' ? tankServices.length : demoStocking.maxFish ? 'Max' : demoStocking.fishCount}</span>
             </button>
           )}
           <FeedingControl
@@ -967,7 +974,7 @@ export function ReefHome({
       </div>
       {servicesOpen && (
         <ServicesDialog
-          services={tankServices}
+          services={shortcuts}
           eatenServices={eatenServices}
           habitatPreset={habitatPreset}
           onRestockEatenFish={restockEatenFish}

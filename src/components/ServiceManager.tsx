@@ -480,7 +480,7 @@ export function ServiceManager({
         {onChangeReefStocking && habitatPreset === 'reef' && (
           <ReefStockingControl mode={reefStocking} onChange={onChangeReefStocking} />
         )}
-        {isDemoMode && (
+        {isDemoMode && reefStocking !== 'nemo' && (
           <section className="demo-stocking-section" aria-labelledby="demo-stocking-title">
             <h3 id="demo-stocking-title">Demo fish</h3>
             <DemoStockingControls
@@ -493,6 +493,7 @@ export function ServiceManager({
           </section>
         )}
         {canEdit && loadError && <div className="load-warning" role="alert"><div><strong>Shared settings need attention.</strong><span>{loadError}</span></div><div className="load-actions"><button type="button" onClick={() => { void retryLoad() }} disabled={busy !== null}>{busy === 'retry' ? 'Retrying…' : 'Retry loading'}</button><button type="button" onClick={() => { void restoreExamples() }} disabled={busy !== null || !canEdit}>{busy === 'reset' ? 'Restoring…' : 'Restore examples'}</button></div></div>}
+        {reefStocking !== 'normal' && services.length > 0 && <h3>Normal mode assignments</h3>}
         <div className="manager-list">
           {services.map((service) => {
             const fish = getFishById(service.fishId)
@@ -505,7 +506,9 @@ export function ServiceManager({
               {canEdit && confirmDelete === service.id && <div className="delete-confirm"><span>Remove {service.name}?</span><button type="button" onClick={() => { void removeService(service.id) }} disabled={busy !== null}>{busy === 'delete' ? 'Removing…' : 'Remove'}</button><button type="button" onClick={() => { setConfirmDelete(null); scheduleFocus(() => removeButtonRefs.current.get(service.id) ?? null) }} disabled={busy !== null}>Keep</button></div>}
             </article>
           })}
-          {!services.length && <p className="manager-empty">The reef is quiet. Add a service to give a fish somewhere to swim.</p>}
+          {!services.length && <p className="manager-empty">{reefStocking === 'nemo'
+            ? 'All six fish are display only. Add a service to give one a shortcut.'
+            : 'The reef is quiet. Add a service to give a fish somewhere to swim.'}</p>}
         </div>
         {canEdit && (
           <form className="service-form" onSubmit={(event) => { void submit(event) }}>

@@ -8,10 +8,11 @@ import {
 import { DEFAULT_HABITAT_PRESET, type HabitatPreset } from '../lib/habitat-preset'
 import { buildHabitatDisplaySpeciesMap, resolveHabitatUiCopy } from '../lib/habitat-species'
 import type { EatenServiceRecord } from '../lib/predation-settings'
+import type { ReefInhabitant } from '../lib/reef-stocking'
 import { SearchIcon } from './Icons'
 
 type ServiceDockProps = {
-  services: ServiceConfig[]
+  services: ReefInhabitant[]
   eatenServices?: readonly EatenServiceRecord[]
   habitatPreset?: HabitatPreset
   onRestockEatenFish?: () => void
@@ -86,7 +87,7 @@ export function ServiceDock({
     return renderableServices.filter((service) => {
       if (!matchesServiceCategory(service, effectiveCategory)) return false
       if (!term) return true
-      const fish = displaySpeciesByServiceId.get(service.id)
+      const fish = service.shortcutOnly ? undefined : displaySpeciesByServiceId.get(service.id)
       const eaten = eatenById.get(service.id)
       const linkText = eaten ? `eaten 410 ${eaten.domain}` : hasServiceUrl(service) ? service.url : 'no link display fish'
       return `${service.name} ${service.category ?? ''} ${linkText} ${fish?.commonName ?? ''} ${fish?.scientificName ?? ''}`.toLocaleLowerCase().includes(term)
@@ -102,8 +103,8 @@ export function ServiceDock({
   const expandedEaten = expandedEatenId ? eatenById.get(expandedEatenId) : undefined
 
   useEffect(() => {
-    onHighlightRef.current?.(activeService?.id)
-  }, [activeService?.id])
+    onHighlightRef.current?.(activeService?.shortcutOnly ? undefined : activeService?.id)
+  }, [activeService?.id, activeService?.shortcutOnly])
 
   useEffect(() => () => {
     onHighlightRef.current?.(undefined)
@@ -402,18 +403,20 @@ export function ServiceDock({
                   onFocus={onFocus}
                   onKeyDown={onOptionKeyDown}
                 >
-                  <span className={`dock-fish dock-${fish.id}`} aria-hidden="true"><img src={fish.thumbnail} alt="" /></span>
+                  <span className={`dock-fish dock-${fish.id}`} aria-hidden="true">
+                    {service.shortcutOnly ? '↗' : <img src={fish.thumbnail} alt="" />}
+                  </span>
                   <span className="service-text">
                     <span className="service-name">
                       {service.name}
                       {service.category && <small className="category-badge">{service.category}</small>}
                       {service.isExample && <small>example</small>}
                     </span>
-                    <span className="service-species">{fish.commonName}</span>
+                    <span className="service-species">{service.shortcutOnly ? 'Shortcut only' : fish.commonName}</span>
                   </span>
                   <span className="service-open" aria-hidden="true">↗</span>
                 </a>
-                {onFollowService && (
+                {onFollowService && !service.shortcutOnly && (
                   <button
                     type="button"
                     className="service-follow-button"

@@ -940,6 +940,11 @@ describe('Reef fish mode', () => {
       select.dispatchEvent(new Event('change', { bubbles: true }))
     })
     expect(change).toHaveBeenCalledExactlyOnceWith('clown')
+    await act(async () => {
+      select.value = 'nemo'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(change).toHaveBeenLastCalledWith('nemo')
     expect(input.onUpdate).not.toHaveBeenCalled()
     await unmountManager()
     const river = await renderManager({ ...input, habitatPreset: 'rio-negro' })

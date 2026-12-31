@@ -2,7 +2,7 @@ import { heaterInspection, pumpInspection, reservoirInspection, type EquipmentRe
 import { EquipmentInspection, type OpenEquipmentSettings } from './EquipmentInspection'
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { hasServiceUrl, type ServiceConfig } from '../lib/services'
-import { getFishById } from '../lib/fish'
+import { reefSpecies } from '../lib/reef-stocking'
 import { DEFAULT_HABITAT_PRESET, type HabitatPreset } from '../lib/habitat-preset'
 import { buildHabitatDisplaySpeciesMap } from '../lib/habitat-species'
 import {
@@ -818,7 +818,7 @@ export function AquariumScene({
 
     const collectVisibleIds = () => current.current.services
       .filter(service => {
-        if (!getFishById(service.fishId) || eatenByIdRef.current.has(service.id)) return false
+        if (!reefSpecies(service.fishId) || eatenByIdRef.current.has(service.id)) return false
         const info = controller.current?.getFishInspectionInfo?.(service.id)
         return info ? info.presentInTank : true
       })
@@ -1017,11 +1017,11 @@ export function AquariumScene({
   const focusedSpecies = focusedService
     ? ((focusedInspection?.speciesId ? getRioNegroSpeciesById(focusedInspection.speciesId) : undefined)
       ?? displaySpeciesByServiceId.get(focusedService.id)
-      ?? getFishById(focusedService.fishId))
+      ?? reefSpecies(focusedService.fishId))
     : undefined
   const canFollowFocused = Boolean(focusedService && !focusedEatenRecord && (focusedInspection ? focusedInspection.presentInTank : true))
   const cycleableServices = services.filter(service => {
-    if (!getFishById(service.fishId) || eatenById.has(service.id)) return false
+    if (!reefSpecies(service.fishId) || eatenById.has(service.id)) return false
     const info = controller.current?.getFishInspectionInfo?.(service.id)
     return info ? info.presentInTank : true
   })
@@ -1069,7 +1069,7 @@ export function AquariumScene({
   const zenCruiseFishSpecies = zenCruiseFishService
     ? ((zenCruiseFishInspection?.speciesId ? getRioNegroSpeciesById(zenCruiseFishInspection.speciesId) : undefined)
       ?? displaySpeciesByServiceId.get(zenCruiseFishService.id)
-      ?? getFishById(zenCruiseFishService.fishId))
+      ?? reefSpecies(zenCruiseFishService.fishId))
     : undefined
   const showZenCruiseCaption = status === 'ready' && zenMode && zenAutoCruise && !reducedMotion && Boolean(zenCruiseStop)
   return (

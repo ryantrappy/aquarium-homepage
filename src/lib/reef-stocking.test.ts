@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_FISH_SERVICES, DEMO_INVERT_SERVICES } from './demo-services'
 import { buildHabitatDisplaySpeciesMap } from './habitat-species'
-import { CLOWN_VARIANTS, readReefStocking, stockReef, writeReefStocking } from './reef-stocking'
+import { CLOWN_VARIANTS, includeExtraShortcuts, readReefStocking, resolveSwimRigs, stockReef, writeReefStocking } from './reef-stocking'
 import { EXAMPLE_SERVICES, exportServices } from './services'
 
 describe('reef fish mode', () => {
@@ -40,5 +40,44 @@ describe('reef fish mode', () => {
     vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => { throw new Error('blocked') })
     expect(readReefStocking()).toBe('normal')
     expect(() => writeReefStocking('clown')).not.toThrow()
+  })
+})
+
+describe('Nemo mode', () => {
+  const fishIds = [
+    'ocellaris-clownfish', 'yellow-tang', 'royal-gramma', 'moorish-idol',
+    'four-stripe-damselfish', 'longspine-porcupinefish',
+  ]
+
+  it.each([0, 1, 3, 5, 6, 27])('shows exactly the six fish with %i original residents', count => {
+    const original = [...DEMO_FISH_SERVICES, ...DEMO_INVERT_SERVICES].slice(0, count)
+    const saved = exportServices(original)
+    const tank = stockReef(original, 'nemo')
+    expect(tank.map(service => service.fishId)).toEqual(fishIds)
+    expect(new Set(tank.map(s => s.id)).size).toBe(6)
+    expect(tank.filter(s => !s.url)).toHaveLength(Math.max(6 - count, 0))
+    const mapped = resolveSwimRigs(tank)
+    const guide = buildHabitatDisplaySpeciesMap(mapped)
+    expect(mapped.map(s => guide.get(s.id)?.id)).toEqual(fishIds)
+    expect(mapped.map(s => s.fishId)).not.toContain('blue-green-chromis')
+    expect(mapped.map(s => s.fishId)).not.toContain('lyretail-anthias')
+    const dock = includeExtraShortcuts(tank, original)
+    expect(dock.filter(s => s.url).map(s => s.url).sort()).toEqual(original.map(s => s.url).sort())
+    expect(exportServices(stockReef(original, 'normal'))).toEqual(saved)
+  })
+
+  it('reserves matching species and avoids collisions with imported service IDs', () => {
+    const source = [
+      { ...EXAMPLE_SERVICES[0], id: 'reef-guest-moorish-idol' },
+      { ...EXAMPLE_SERVICES[0], id: 'another-tang', url: '' },
+    ]
+    const tank = stockReef(source, 'nemo')
+    expect(tank[1]).toEqual(source[0])
+    expect(tank[0]).toMatchObject({ id: 'another-tang', url: '' })
+    expect(new Set(tank.map(s => s.id)).size).toBe(6)
+    expect(tank[3].url).toBe('')
+    writeReefStocking('nemo')
+    expect(readReefStocking()).toBe('nemo')
+    localStorage.clear()
   })
 })

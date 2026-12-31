@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { loadReefVisibility } from './reef-visibility'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServiceConfig } from '../../lib/services'
+import { stockReef } from '../../lib/reef-stocking'
 import { getFishById } from '../../lib/fish'
 import { reefPlacementsForViewport } from './reef-layout'
 import { resolveSnowflakeMorayResidence } from './moray-residence'
@@ -424,6 +425,35 @@ beforeEach(() => {
 afterEach(() => { controller?.dispose(); delete window.__AQUARIUM_LOOKDEV__; window.history.replaceState({}, '', '/'); host.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('actual aquarium controller inhabitant lifecycle without WebGL', () => {
+  it('retires hidden residents, their school and follow targets when switching reef modes', async () => {
+    const original = [
+      service('clown'), service('tang', 'yellow-tang'), service('gramma', 'royal-gramma'),
+      service('idol', 'copperband-butterflyfish'), service('damsel', 'flame-angelfish'),
+      service('puffer', 'blue-tang'), service('school', 'blue-green-chromis'),
+    ]
+    await start(original)
+    const oldFish = rootFor('idol')
+    const snapshot = () => window.__AQUARIUM_HABITAT__!.getSnapshot()
+    expect(snapshot().companionCount).toBeGreaterThan(0)
+    expect(controller.followServiceFish?.('school')).toBe(true)
+    const tank = stockReef(original, 'nemo')
+    update(tank)
+    expect(controller.getFollowingServiceId?.()).toBeUndefined()
+    expect(controller.getFishInspectionInfo?.('school')).toBeUndefined()
+    expect(rootFor('idol')).not.toBe(oldFish)
+    expect(snapshot()).toMatchObject({ companionCount: 0, fishCount: 6, species: tank.map(s => s.fishId) })
+    for (const fish of tank) {
+      expect(controller.getFishInspectionInfo?.(fish.id)).toMatchObject({ speciesId: fish.fishId, presentInTank: true })
+    }
+    expect(overlay.querySelectorAll('a')).toHaveLength(6)
+    expect(overlay.querySelector('a[data-service-id="idol"]')?.getAttribute('title')).toContain('Moorish idol')
+    update(stockReef(original, 'clown'))
+    for (const fish of original) expect(controller.getFishInspectionInfo?.(fish.id)?.speciesId).toBe('ocellaris-clownfish')
+    update(original)
+    expect(controller.getFishInspectionInfo?.('puffer')?.speciesId).toBe('blue-tang')
+    expect(controller.getFishInspectionInfo?.('school')?.speciesId).toBe('blue-green-chromis')
+  })
+
   it('anchors a measured caption to the posed mesh while retaining its separate44px native target', async () => {
     window.history.replaceState({}, '', '/?lookdev=1&seed=31')
     state.forceLabelExposure = true
