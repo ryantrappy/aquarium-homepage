@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-const MAX_SKIN_BONES = 32
+export const MAX_SKIN_BONES = 32
 const MAX_UNIT_QUATERNION_DEVIATION = 1e-3
 const MIN_QUATERNION_LENGTH = 1e-12
 

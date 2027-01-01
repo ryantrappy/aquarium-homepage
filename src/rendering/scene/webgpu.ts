@@ -15,11 +15,9 @@ import { buildAquariumEnvironmentScene, disposeEnvironmentScene } from './enviro
 import { getSurfaceInputs } from './surface-inputs'
 import { resolveReefFreshQuality, type ReefFreshQuality } from './reef-fresh'
 import { createWebGPULighting } from './webgpu-lighting'
-import type { FishTurningRig } from './fish-turning'
-import { bindRowingGait } from './webgpu-rowing'
-import { bindYellowTangGait, prepareYellowTang } from './webgpu-yellow-tang'
-import { BLUE_TANG_FIN, bindBlueTangGait, prepareBlueTang } from './webgpu-blue-tang'
-import { bindGrouperGait } from './webgpu-grouper'
+import { bindWebGPUPectorals, preparePectoralFlex } from './webgpu-fin-flex'
+import { prepareYellowTang } from './webgpu-yellow-tang'
+import { prepareBlueTang } from './webgpu-blue-tang'
 import { WEBGPU_FIXTURE } from './webgpu-fixture'
 import { bakeReefCaustics } from './webgpu-refraction'
 import { createWebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
@@ -139,19 +137,11 @@ export async function createReefWebGPU(
       if (id === 'yellow-tang') prepareYellowTang(model)
       prepareWebGPUJaw(id, model)
       prepareWebGPUMedianFinDisplay(id, model)
+      preparePectoralFlex(id, model)
       tagWebGPUFishSpecies(id, model)
       tagWebGPUFishFins(id, model)
     },
-    bindPectorals(id: string, model: Object3D, rig: FishTurningRig) {
-      if (id === 'flagtail-grouper') return bindGrouperGait(rig)
-      if (id === 'yellow-tang') {
-        return bindYellowTangGait(rig, !model.getObjectByName('Experimental_pectoral_membrane'))
-      }
-      if (id === 'blue-tang') {
-        return bindBlueTangGait(rig, !model.getObjectByName(BLUE_TANG_FIN))
-      }
-      return bindRowingGait(id, rig)
-    },
+    bindPectorals: bindWebGPUPectorals,
     getBufferSizes: () => lighting?.getBufferSizes(),
     getPassTimings: () => lighting?.getPassTimings(),
     render(scene: Scene, camera: PerspectiveCamera, seconds: number, shafts: boolean, measureTimings = false) {
