@@ -856,3 +856,9 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-31 — Root rechecked all retained entries through AQ-196.1 on resume. Prior deliveries and the brainstorm are actioned. Original branch order and laptop-only review are superseded. WebGPU first, both review sizes, original models, WebGL compatibility, separate PRs and owner deployment remain current policy. AQ-183.1 is in progress and other roadmap work remains pending.
 
 2026-12-31 — AQ-183.1 actioned. Root checked mapped eyes on 18 native reef fish and both sides of the five service fish. Jaw seams remain pending. Original models and owner deployment remain current policy.
+
+2026-12-31 — Root reviewed all entries through AQ-183.1 on resume. Earlier deliveries and brainstorming are actioned. Original branch order and laptop-only review are superseded. WebGPU first, both review sizes, preserving models and fallback, separate PRs and owner deployment remain current. AQ-193.1 is in progress and remaining roadmap items are pending.
+
+2026-12-31 — Root rechecked all entries through the AQ-193.1 review on resume. Prior work through the eye comparisons is actioned and now merged. The first branch sequence and laptop-only checks are superseded. WebGPU, both sizes, supplied models, fallback, one PR per change and owner deployment remain current. Jaw integration is in progress and other roadmap work remains pending.
+
+2026-12-31 — AQ-193.1 actioned. Root reviewed the side and head-on mouth closures and verified skinning and link behavior. The previous CI run timed out in coral checks. Reviewing those checks is pending. Owner deployment remains current.

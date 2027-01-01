@@ -7,6 +7,8 @@ import {
   bindWebGPUFishFace, evaluatePelletMouthStrike, MAX_WEBGPU_JAW_STRIKE_RAD, WEBGPU_AUTHORED_FACE_MARGIN_BL,
 } from './webgpu-fish-face'
 import { preparePectoralSweep } from './webgpu-fish-fins'
+import { prepareWebGPUJaw, REEF_MOUTH_CHART } from './webgpu-fish-mouth'
+import { REEF_EYE_PROFILES } from './webgpu-fish-cornea'
 import { prepareBlueTang } from './webgpu-blue-tang'
 import { prepareYellowTang } from './webgpu-yellow-tang'
 
@@ -76,6 +78,7 @@ it.each(authoredFaceSpecies)(
     preparePectoralSweep(species, scene, clip)
     if (species === 'blue-tang') prepareBlueTang(scene)
     if (species === 'yellow-tang') prepareYellowTang(scene)
+    prepareWebGPUJaw(species, scene)
     expect(authoredFaceDisplacementBound(scene, clip)).toBeLessThanOrEqual(WEBGPU_AUTHORED_FACE_MARGIN_BL)
     const face = bindWebGPUFishFace(scene, clip, 2, 0)
     const gill = scene.getObjectByName('operculum_L')!
@@ -118,6 +121,61 @@ it.each(authoredFaceSpecies)(
     expect(face.uniforms.mouth.value).toBe(0)
   },
 )
+
+it.each(['royal-gramma', 'banggai-cardinalfish'])('closes the %s snout and inner pocket through jaw travel', async id => {
+  const { scene, animations: [clip] } = await loadFish('fish', id)
+  const [body, fins] = scene.getObjectsByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh[]
+  const geometry = body.geometry
+  const original = geometry.index!.count
+  const finIndex = fins.geometry.index
+  const { position, skinWeight, skinIndex, uv } = geometry.attributes
+  const weights = Array.from(skinWeight.array)
+  const bones = Array.from(skinIndex.array)
+  prepareWebGPUJaw(id, scene)
+  const index = geometry.index!
+  expect(index.count).toBe(original + 4 * 3)
+  prepareWebGPUJaw(id, scene)
+  expect(geometry.index).toBe(index)
+  expect(fins.geometry.index).toBe(finIndex)
+  expect(Array.from(skinWeight.array)).toEqual(weights)
+  expect(Array.from(skinIndex.array)).toEqual(bones)
+
+  const face = bindWebGPUFishFace(scene, clip, 2, 0)
+  for (const pulse of [0, .8, .42, 0]) {
+    face.advance(.1, .6, pulse)
+    scene.updateMatrixWorld(true)
+    // Coincident sides have separate indices. Check edge incidence after
+    // skinning, including the moving lip corners and interior center line.
+    const point = (i: number) => body.getVertexPosition(i, new THREE.Vector3()).toArray()
+      .map(x => Math.round(x * 1e6)).join(',')
+    const edges = new Map<string, number>()
+    for (let i = 0; i < index.count; i += 3) {
+      for (let j = 0; j < 3; j++) {
+        const a = index.getX(i + j), b = index.getX(i + (j + 1) % 3)
+        if (Math.min(position.getZ(a), position.getZ(b)) < .70) continue
+        if (Math.max(position.getZ(a), position.getZ(b)) < .997 && Math.min(uv.getY(a), uv.getY(b)) > .14) continue
+        const edge = [point(a), point(b)].sort().join('/')
+        edges.set(edge, (edges.get(edge) ?? 0) + 1)
+      }
+    }
+    expect(edges.size).toBeGreaterThan(100)
+    expect([...edges.entries()].filter(([, count]) => count !== 2)).toEqual([])
+  }
+})
+
+it.each(Object.keys(REEF_EYE_PROFILES))('isolates the %s mouth chart on the weighted body', async id => {
+  const { scene } = await loadFish('fish', id)
+  const [body] = scene.getObjectsByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh[]
+  const { position, uv, skinIndex, skinWeight } = body.geometry.attributes
+  const { uMin, vMax, zMin } = REEF_MOUTH_CHART
+  const jaw = body.skeleton.bones.findIndex(b => b.name === 'jaw')
+  const pocket = [...new Set(body.geometry.index!.array)].filter(i =>
+    uv.getX(i) >= uMin && uv.getY(i) <= vMax && position.getZ(i) >= zMin)
+  expect(pocket.length).toBeGreaterThanOrEqual(30)
+  expect(pocket.every(i => Math.abs(position.getX(i)) < .20)).toBe(true)
+  expect(pocket.some(i => [0, 1, 2, 3].some(j =>
+    skinIndex.getComponent(i, j) === jaw && skinWeight.getComponent(i, j) > .5))).toBe(true)
+})
 
 it('uses a local fallback for rigs without facial joints and preserves the WebGL pose', async () => {
   const { scene: native, animations: [clip] } = await loadFish('splat-fish', 'yellow-watchman-goby')

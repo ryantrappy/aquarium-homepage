@@ -32,6 +32,7 @@ import { prepareWebGPUTerraceCoral } from './webgpu-terrace'
 import { registerWebGPUFishSpecies, tagWebGPUFishSpecies } from './webgpu-species-polish'
 import { preparePectoralSweep, registerWebGPUFishFins, tagWebGPUFishFins } from './webgpu-fish-fins'
 import { prepareWebGPUMedianFinDisplay } from './webgpu-species-display'
+import { prepareWebGPUJaw } from './webgpu-fish-mouth'
 import {
   WEBGPU_FISH_SHADOW_SLOTS,
   enhanceWebGPUSandScatter,
@@ -135,6 +136,7 @@ export async function createReefWebGPU(
       preparePectoralSweep(id, model, clip)
       if (id === 'blue-tang') prepareBlueTang(model)
       if (id === 'yellow-tang') prepareYellowTang(model)
+      prepareWebGPUJaw(id, model)
       prepareWebGPUMedianFinDisplay(id, model)
       tagWebGPUFishSpecies(id, model)
       tagWebGPUFishFins(id, model)

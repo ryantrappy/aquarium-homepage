@@ -22,6 +22,8 @@ import {
 import type { CoralPolypResponseState } from './coral-polyp-response'
 import { clamPosition, createWebGPUClamUniforms, getWebGPUClamPart, isWebGPUClamMaterial, shadeReactiveWebGPUClam, type WebGPUClamUniforms } from './webgpu-clam'
 import { shadeWebGPUFish } from './webgpu-fish-shading'
+import { hasReefBodyAtlas } from './webgpu-fish-cornea'
+import { shadeReefMouth } from './webgpu-fish-mouth'
 import { getWebGPUFishFinSpecies } from './webgpu-fish-fins'
 import { rearWater, reefReturnLight, waterMaterial } from './webgpu-water'
 import { applyWebGPUCaustics } from './webgpu-caustics'
@@ -216,7 +218,8 @@ function shade(
       gatedFluorescence = biofluorescence.mul(excitation).mul(skyMask).mul(photoperiod.fluorescenceGain).mul(1.55)
     }
     const flank = !node.defines?.FISH_EYE && !node.defines?.FISH_FIN
-    node.outputNode = applyWebGPUCaustics(inputs, light, up, photoperiod, gatedFluorescence, visibilitySample, flank)
+    const lit = applyWebGPUCaustics(inputs, light, up, photoperiod, gatedFluorescence, visibilitySample, flank)
+    node.outputNode = fish && hasReefBodyAtlas(node, fishSpecies) ? shadeReefMouth(fishSpecies, lit, light, up) : lit
   }
   if (!inputs.layer) {
     const gardenEelSandY = typeof sourceMaterial?.userData?.gardenEelSandY === 'number'
