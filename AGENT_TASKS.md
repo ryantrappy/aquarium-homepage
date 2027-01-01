@@ -4,9 +4,9 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-167.1, AQ-224.1, AQ-171.1, AQ-205.1, AQ-193.1, AQ-183.1, AQ-196.1, AQ-233, AQ-194, AQ-70.11.16, AQ-70.11.15, AQ-70.11.14, AQ-70.11.13, AQ-70.11.12, AQ-70.11.11, AQ-224, AQ-223, AQ-222, AQ-221, AQ-193, AQ-199, AQ-209, AQ-190, AQ-188, AQ-187, AQ-186, AQ-185, AQ-184, AQ-183, AQ-167, AQ-166, AQ-165, AQ-164, AQ-163, AQ-161, AQ-159, AQ-157, AQ-17.2, AQ-17, AQ-16, AQ-154, AQ-155, AQ-70.9, AQ-70.10, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-167.2, AQ-167.1, AQ-224.1, AQ-171.1, AQ-205.1, AQ-193.1, AQ-183.1, AQ-196.1, AQ-233, AQ-194, AQ-70.11.16, AQ-70.11.15, AQ-70.11.14, AQ-70.11.13, AQ-70.11.12, AQ-70.11.11, AQ-224, AQ-223, AQ-222, AQ-221, AQ-193, AQ-199, AQ-209, AQ-190, AQ-188, AQ-187, AQ-186, AQ-185, AQ-184, AQ-183, AQ-167, AQ-166, AQ-165, AQ-164, AQ-163, AQ-161, AQ-159, AQ-157, AQ-17.2, AQ-17, AQ-16, AQ-154, AQ-155, AQ-70.9, AQ-70.10, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
-Updated: 2026-12-31
+Updated: 2027-01-01
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
 Downstream: Current implementation and review work
 -->
@@ -17,6 +17,10 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Flexible pectoral fins on 32 WebGPU fish — 2027-01-01
+
+AQ-167.2 is reviewed. Both reef and Rio Negro fish flex their fins through each stroke and settle at rest. Compare the [mandarin in motion](docs/asset-evidence/aq167-2/stroke.webp) and [mandarin and clownfish edges](docs/asset-evidence/aq167-2/edges.webp) with the original on the left. All 2,028 tests passed. Root verified both project sizes in both tanks, reef fallback, reduced motion and service navigation. Draw, triangle and texture counts held steady. Review the abrupt rear sand contact under the reef arch next. Retain the separate Max performance and foraging tasks. Owner handles deployment.
 
 ## Pectoral steering and support — 2026-12-31
 
