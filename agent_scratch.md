@@ -882,3 +882,7 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2027-01-01 — Root reviewed all retained entries again on resume. Earlier deliveries, the brainstorming request and AQ-167.2 are actioned. Old branch order, study mappings and laptop-only review are superseded. WebGPU, both sizes, unchanged WebGL, supplied assets, scoped commits, individual PRs and owner deployment remain current policy. Rear sand contact, Max performance and foraging are pending.
 
 2027-01-01 — AQ-223.1 actioned after reviewing the arch, outer corners, other light modes and controls. Previous dispositions stand. WebGPU priority, both sizes, WebGL compatibility, original assets, scoped PRs and owner deployment remain current. Clam clipping, Max performance and foraging are pending.
+
+2027-01-01 — Root reviewed the retained entries and local brainstorming note on resume. Earlier deliveries and the brainstorm are actioned. Early branch sequences, old study assignments and laptop-only checks are superseded. WebGPU, both project sizes, original assets, unchanged WebGL, scoped commits and PRs, and owner deployment remain current policy. AQ-167.2 and AQ-223.1 are merged. AQ-173.1 is in review. The clam mount, foraging and Max performance are pending.
+
+2027-01-01 — AQ-173.1 actioned after reviewing front and overhead poses and both viewports. Earlier dispositions and current policies stand. AQ-173.2, the rear shell mount, benthic foraging and Max performance are pending.
