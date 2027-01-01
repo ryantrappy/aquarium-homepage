@@ -1,0 +1,87 @@
+{
+  "extras": {
+    "reefAsset": {
+      "schema": "reef-asset-v1",
+      "id": "fish-alenquer-discus",
+      "kind": "fish",
+      "units": "meter",
+      "upAxis": "+Y",
+      "origin": "local",
+      "dimensionsM": [
+        0.362788,
+        1.731169,
+        1.990909
+      ],
+      "provenance": {
+        "license": "original",
+        "creator": "Aquarium project",
+        "sourceSha256": "fa7d358bf4307b314f10d717577dbfa905da511d5dfa80373a82edb1f788bf59",
+        "recipe": "blender --background --python src/rendering/modeling/build_fish_alenquer_discus.py",
+        "attribution": "Original $0 sculpted, rigged, and animated Wild Alenquer discus (Symphysodon haraldi) authored in Blender 5.2.3 LTS with PBR maps derived from the original AQ-237 Rio Negro studio profile."
+      }
+    }
+  },
+  "rootTransform": {
+    "translation": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      1,
+      1,
+      1
+    ]
+  },
+  "boundsM": {
+    "min": [
+      -0.181394,
+      -0.854545,
+      -0.990909
+    ],
+    "max": [
+      0.181394,
+      0.876623,
+      1.0
+    ]
+  },
+  "primitives": [
+    {
+      "id": "alenquer_discus_body",
+      "role": "fish",
+      "vertexCount": 4090,
+      "boundsM": {
+        "min": [
+          -0.181394,
+          -0.854545,
+          -0.990909
+        ],
+        "max": [
+          0.181394,
+          0.876623,
+          1.0
+        ]
+      },
+      "material": {
+        "vertexColors": false,
+        "vertexAlpha": false,
+        "aoSource": "texture"
+      }
+    }
+  ],
+  "sockets": [],
+  "collisionParts": [],
+  "silhouetteReference": {
+    "source": "AQ-169 original studio profile (Symphysodon haraldi)",
+    "sourceUrl": "https://github.com/ryantrappy/aquarium-homepage/blob/main/docs/asset-evidence/aq237/originals/alenquer-discus.png",
+    "referenceHeightToLength": 0.888312,
+    "measuredHeightToLength": 0.869537,
+    "relativeDeviationPct": 2.11
+  }
+}

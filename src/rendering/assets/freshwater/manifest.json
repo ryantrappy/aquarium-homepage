@@ -1,7 +1,7 @@
 {
   "schema": "freshwater-asset-manifest-v1",
   "habitat": "rio-negro",
-  "assetCount": 19,
+  "assetCount": 22,
   "assets": [
     {
       "id": "adolfos-cory",
@@ -10,6 +10,16 @@
       "path": "src/rendering/assets/freshwater/adolfos-cory.glb",
       "bytes": 415604,
       "sha256": "1f449725f666be753441670095a260783dff4caca408758ed25730837e707414",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "alenquer-discus",
+      "kind": "fish",
+      "file": "alenquer-discus.glb",
+      "path": "src/rendering/assets/freshwater/alenquer-discus.glb",
+      "bytes": 693472,
+      "sha256": "a86c853464e9953ec07557cbf54f42f4a3c4ce99ab4b538d81d6342d9d77574d",
       "license": "original",
       "creator": "Aquarium project (Blender 5.2.3 LTS)"
     },
@@ -132,8 +142,8 @@
       "kind": "hardscape",
       "file": "rn-floating-frogbit.glb",
       "path": "src/rendering/assets/freshwater/rn-floating-frogbit.glb",
-      "bytes": 432436,
-      "sha256": "6f03a8fe718a4c41a05ceea2185f7d855f0d8c4e7c28a6f8f9c8606085cdc2c0",
+      "bytes": 515776,
+      "sha256": "f4627867d098a7efe0db7392049676d41a2089e4e28792401a16c6bcff32a5b8",
       "license": "original",
       "creator": "Aquarium project (Blender 5.2.3 LTS)"
     },
@@ -148,12 +158,32 @@
       "creator": "Aquarium project (Blender 5.2.3 LTS)"
     },
     {
+      "id": "rn-igapo-branches",
+      "kind": "hardscape",
+      "file": "rn-igapo-branches.glb",
+      "path": "src/rendering/assets/freshwater/rn-igapo-branches.glb",
+      "bytes": 333840,
+      "sha256": "b3ccc89a257a3bf39c581dcc86c0bc873906a00dce95384491c7f7416ddfbd25",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
       "id": "rn-leaf-litter-kit",
       "kind": "hardscape",
       "file": "rn-leaf-litter-kit.glb",
       "path": "src/rendering/assets/freshwater/rn-leaf-litter-kit.glb",
       "bytes": 568404,
       "sha256": "69504ea53949e1e252663e7aa4f403878fd6dc5a7028dda963a5b452db1ff0e3",
+      "license": "original",
+      "creator": "Aquarium project (Blender 5.2.3 LTS)"
+    },
+    {
+      "id": "rn-submerged-plants",
+      "kind": "hardscape",
+      "file": "rn-submerged-plants.glb",
+      "path": "src/rendering/assets/freshwater/rn-submerged-plants.glb",
+      "bytes": 197024,
+      "sha256": "f36e6afb3581fe3f46d215f0dd7d2a9481cd70a042487e5c1e9b366877f9fd54",
       "license": "original",
       "creator": "Aquarium project (Blender 5.2.3 LTS)"
     },

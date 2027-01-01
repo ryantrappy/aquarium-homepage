@@ -58,18 +58,35 @@ describe('rio-negro-habitat', () => {
       expect(rioNegroFishRenderLength(sp.id)).toBeGreaterThan(0.2)
       expect(rioNegroFishModelScale(sp.id)).toBeGreaterThan(0.1)
     }
-    expect(Object.keys(RIO_NEGRO_HARDSCAPE_URLS).length).toBeGreaterThanOrEqual(6)
+    expect(Object.keys(RIO_NEGRO_HARDSCAPE_URLS).length).toBeGreaterThanOrEqual(8)
     expect(manifestIds.has('rn-background-forest')).toBe(true)
     expect(manifestIds.has('rn-floating-frogbit')).toBe(true)
+    expect(manifestIds.has('rn-igapo-branches')).toBe(true)
+    expect(manifestIds.has('rn-submerged-plants')).toBe(true)
+    expect(manifestIds.has('alenquer-discus')).toBe(true)
   })
 
-  it('assembles roots, galhada, curtain, distant forest silhouettes, floating frogbit, 6-mesh hojarasca floor, and humic motes with clean disposal', () => {
+  it('assembles roots, galhada, curtain, distant forest silhouettes, flooded-forest branches, submerged plants, floating frogbit, 6-mesh hojarasca floor, and humic motes with clean disposal', () => {
     const frogbitTemplate = new THREE.Group()
     const padMesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.02, 0.2), new THREE.MeshStandardMaterial({ color: '#4c7224', vertexColors: true }))
     padMesh.name = 'frogbit_rosette_pads'
     const rootMesh = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.6, 0.02), new THREE.MeshStandardMaterial({ color: '#9c865e', vertexColors: true }))
     rootMesh.name = 'frogbit_trailing_roots'
     frogbitTemplate.add(padMesh, rootMesh)
+
+    const branchesTemplate = new THREE.Group()
+    const verticalMesh = new THREE.Mesh(new THREE.BoxGeometry(0.1, 4.0, 0.1), new THREE.MeshStandardMaterial({ color: '#4c321c', vertexColors: true }))
+    verticalMesh.name = 'rn_igapo_vertical_branches'
+    const fallenMesh = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.05, 0.1), new THREE.MeshStandardMaterial({ color: '#4c321c', vertexColors: true }))
+    fallenMesh.name = 'rn_fallen_sand_branch'
+    branchesTemplate.add(verticalMesh, fallenMesh)
+
+    const plantsTemplate = new THREE.Group()
+    for (const pName of ['plant_chain_sword_tuft', 'plant_amazon_sword_rosette', 'plant_vallisneria_ribbon']) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.5, 0.15), new THREE.MeshStandardMaterial({ color: '#3b6d22', vertexColors: true }))
+      m.name = pName
+      plantsTemplate.add(m)
+    }
 
     const templates: RioNegroHardscapeTemplates = {
       buttressLeft: mockTemplate(1),
@@ -78,16 +95,24 @@ describe('rio-negro-habitat', () => {
       leafLitterKit: mockTemplate(6),
       backgroundForest: mockTemplate(1),
       floatingFrogbit: frogbitTemplate,
+      igapoBranches: branchesTemplate,
+      submergedPlants: plantsTemplate,
     }
 
     const desktop = assembleRioNegroHabitat(templates, false)
     expect(desktop.leafInstanceCount).toBeGreaterThan(100)
     expect(desktop.humicMoteCount).toBe(RIO_NEGRO_HUMIC_MOTE_COUNTS.desktop)
-    expect(desktop.floatingFrogbitCount).toBe(5)
+    expect(desktop.floatingFrogbitCount).toBe(7)
     expect(desktop.floatingFrogbitGroup).toBeDefined()
     expect(desktop.group.getObjectByName('RioNegroFloatingFrogbit')).toBeDefined()
-    expect(desktop.snaggedLeafCount).toBe(12)
-    expect(desktop.snaggedLeafBatches).toHaveLength(2)
+    expect(desktop.igapoBranchesGroup).toBeDefined()
+    expect(desktop.igapoBranchCount).toBe(5)
+    expect(desktop.group.getObjectByName('RioNegroIgapoBranches')).toBeDefined()
+    expect(desktop.submergedPlantsGroup).toBeDefined()
+    expect(desktop.submergedPlantCount).toBe(21)
+    expect(desktop.group.getObjectByName('RioNegroSubmergedPlants')).toBeDefined()
+    expect(desktop.snaggedLeafCount).toBe(30)
+    expect(desktop.snaggedLeafBatches).toHaveLength(3)
     expect(desktop.humicDetritusPatchCount).toBeGreaterThanOrEqual(4)
     expect(desktop.group.getObjectByName('RioNegroHumicDetritus')).toBeDefined()
     expect(desktop.humicMoteBatch).toBeDefined()
@@ -129,6 +154,17 @@ describe('rio-negro-habitat', () => {
       expect(node.userData.shaftNonOccluder).toBe(true)
       node.raycast(raycaster, hits)
     })
+    desktop.igapoBranchesGroup?.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return
+      node.raycast(raycaster, hits)
+    })
+    desktop.submergedPlantsGroup?.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return
+      expect(node.castShadow).toBe(false)
+      expect(node.receiveShadow).toBe(true)
+      expect(node.userData.shaftNonOccluder).toBe(true)
+      node.raycast(raycaster, hits)
+    })
     desktop.humicDetritusGroup?.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return
       expect(node.castShadow).toBe(false)
@@ -145,7 +181,9 @@ describe('rio-negro-habitat', () => {
     desktop.humicMoteBatch!.raycast(raycaster, hits)
     expect(hits).toHaveLength(0)
 
-    // Subtle riverine drift sway and humic motes freeze cleanly when paused or reduced-motion
+    // Subtle riverine drift sway, submerged plants, and humic motes freeze cleanly when paused or reduced-motion
+    const firstPlant = desktop.submergedPlantsGroup!.children[0]!
+    const plantRotZBefore = firstPlant.rotation.z
     const moteMatBefore = new THREE.Matrix4()
     const moteMatAfterPause = new THREE.Matrix4()
     const moteMatAfterRun = new THREE.Matrix4()
@@ -153,14 +191,17 @@ describe('rio-negro-habitat', () => {
 
     desktop.update(2.5, true, false)
     expect(Math.abs(desktop.surfaceCurtain.rotation.z)).toBe(0)
+    expect(firstPlant.rotation.z).toBe(plantRotZBefore)
     desktop.humicMoteBatch!.getMatrixAt(0, moteMatAfterPause)
     expect(moteMatAfterPause.equals(moteMatBefore)).toBe(true)
 
     desktop.update(2.5, false, true)
     expect(Math.abs(desktop.surfaceCurtain.rotation.z)).toBe(0)
+    expect(firstPlant.rotation.z).toBe(plantRotZBefore)
 
     desktop.update(2.5, false, false)
     expect(Math.abs(desktop.surfaceCurtain.rotation.z)).toBeGreaterThan(0)
+    expect(firstPlant.rotation.z).not.toBe(plantRotZBefore)
     desktop.humicMoteBatch!.getMatrixAt(0, moteMatAfterRun)
     expect(moteMatAfterRun.equals(moteMatBefore)).toBe(false)
 
@@ -181,7 +222,9 @@ describe('rio-negro-habitat', () => {
     expect(mobile.leafInstanceCount).toBeGreaterThan(50)
     expect(mobile.leafInstanceCount).toBeLessThan(desktop.leafInstanceCount)
     expect(mobile.humicMoteCount).toBe(RIO_NEGRO_HUMIC_MOTE_COUNTS.narrow)
-    expect(mobile.floatingFrogbitCount).toBe(3)
+    expect(mobile.floatingFrogbitCount).toBe(4)
+    expect(mobile.igapoBranchCount).toBe(3)
+    expect(mobile.submergedPlantCount).toBe(10)
     expect(mobile.backgroundForest).not.toBeNull()
     mobile.dispose()
   })

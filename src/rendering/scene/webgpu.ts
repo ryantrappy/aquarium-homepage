@@ -163,6 +163,7 @@ export async function createReefWebGPU(
           || id === 'six-line-wrasse'
           || id === 'longnose-hawkfish'
           || id === 'heckel-discus'
+          || id === 'alenquer-discus'
           || id === 'rio-negro-angelfish'
           || id === 'cardinal-tetra'
           || id === 'rummy-nose-tetra'
@@ -188,7 +189,7 @@ export async function createReefWebGPU(
           amplitude:
             id === 'mandarin-dragonet' ? .36
             : id === 'banggai-cardinalfish' || id === 'mccoskers-flasher-wrasse' || id === 'six-line-wrasse' || id === 'marbled-hatchetfish' ? .34
-            : id === 'copperband-butterflyfish' || id === 'firefish' || id === 'yellow-watchman-goby' || id === 'heckel-discus' || id === 'rio-negro-angelfish' || id === 'flag-cichlid' || id === 'cupid-eartheater' || id === 'checkerboard-cichlid' || id === 'rio-negro-dwarf-cichlid' ? .32
+            : id === 'copperband-butterflyfish' || id === 'firefish' || id === 'yellow-watchman-goby' || id === 'heckel-discus' || id === 'alenquer-discus' || id === 'rio-negro-angelfish' || id === 'flag-cichlid' || id === 'cupid-eartheater' || id === 'checkerboard-cichlid' || id === 'rio-negro-dwarf-cichlid' ? .32
             : id === 'blue-green-chromis' || id === 'tailspot-blenny' || id === 'longnose-hawkfish' || id === 'cardinal-tetra' || id === 'rummy-nose-tetra' || id === 'hockeystick-pencilfish' || id === 'natterers-twig-catfish' ? .30
             : .26,
           lift: id === 'royal-gramma' || id === 'lyretail-anthias' || id === 'blue-green-chromis' || id === 'cardinal-tetra' || id === 'rummy-nose-tetra' || id === 'marbled-hatchetfish' || id === 'hockeystick-pencilfish' ? .14 : .18,
@@ -198,7 +199,7 @@ export async function createReefWebGPU(
             : id === 'firefish' || id === 'cardinal-tetra' || id === 'rummy-nose-tetra' || id === 'hockeystick-pencilfish' || id === 'checkerboard-cichlid' || id === 'rio-negro-dwarf-cichlid' ? 1.65
             : id === 'blue-green-chromis' ? 1.55
             : id === 'yellow-watchman-goby' || id === 'tailspot-blenny' || id === 'longnose-hawkfish' || id === 'adolfos-cory' ? 1.42
-            : id === 'copperband-butterflyfish' || id === 'heckel-discus' || id === 'rio-negro-angelfish' || id === 'flag-cichlid' || id === 'cupid-eartheater' ? 1.18
+            : id === 'copperband-butterflyfish' || id === 'heckel-discus' || id === 'alenquer-discus' || id === 'rio-negro-angelfish' || id === 'flag-cichlid' || id === 'cupid-eartheater' ? 1.18
             : id === 'starlight-bristlenose' || id === 'natterers-twig-catfish' ? 1.10
             : id === 'banggai-cardinalfish' ? 1.35
             : 1.48,

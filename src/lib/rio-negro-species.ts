@@ -2,6 +2,7 @@ import type { ServiceConfig } from './services'
 
 export type RioNegroSpeciesId =
   | 'heckel-discus'
+  | 'alenquer-discus'
   | 'rio-negro-angelfish'
   | 'cardinal-tetra'
   | 'rummy-nose-tetra'
@@ -40,7 +41,18 @@ export const RIO_NEGRO_SPECIES: readonly RioNegroSpecies[] = Object.freeze([
     thumbnail: '/fish-freshwater/heckel-discus.webp',
     renderLengthInches: 6.5,
     behaviorProxySpeciesId: 'copperband-butterflyfish',
-    depthRange: [0.34, 0.72] as const,
+    depthRange: [0.24, 0.72] as const,
+    stratum: 'mid-lower-hero',
+  }),
+  Object.freeze({
+    id: 'alenquer-discus',
+    commonName: 'Wild Alenquer discus',
+    scientificName: 'Symphysodon haraldi',
+    habitat: 'Sun-dappled Amazonian flooded-forest branch curtains where warm golden-amber shoals glide through blackwater.',
+    thumbnail: '/fish-freshwater/alenquer-discus.webp',
+    renderLengthInches: 6.4,
+    behaviorProxySpeciesId: 'copperband-butterflyfish',
+    depthRange: [0.20, 0.68] as const,
     stratum: 'mid-lower-hero',
   }),
   Object.freeze({
@@ -199,11 +211,13 @@ const SERVICE_ASSIGNMENT_ORDER: readonly RioNegroSpeciesId[] = Object.freeze([
   'flag-cichlid',
   'cupid-eartheater',
   'natterers-twig-catfish',
+  'alenquer-discus',
   'starlight-bristlenose',
   'checkerboard-cichlid',
   'rio-negro-dwarf-cichlid',
   'adolfos-cory',
   'heckel-discus',
+  'alenquer-discus',
   'rio-negro-angelfish',
   'hockeystick-pencilfish',
   'cardinal-tetra',
@@ -264,11 +278,11 @@ export function resolveRioNegroAmbientCompanions(
     }
   }
 
-  // Flagship shoals & complete 13-species Rio Negro biotope stocking targets (Phase 1 + 2A + 2B):
+  // Flagship shoals & complete 14-species Rio Negro biotope stocking targets (Phase 1 + 2A + 2B + AQ-237):
   // - 4 Marbled hatchetfish (surface-canopy waterline shoal)
   // - 4 Hockeystick pencilfish (upper-root ~42-deg head-up oblique hover group)
   // - 1 Flag cichlid (upper-mid hanging-root patrol hero)
-  // - 2 Heckel discus (graceful pair cruising mid-lower root arches)
+  // - 3 Heckel discus + 5 Wild Alenquer discus (signature 8-fish flooded-forest discus shoal)
   // - 2 Rio Negro wild angelfish (upper-mid vertical root patrol)
   // - 9 Cardinal tetras (signature shimmering midwater shoal)
   // - 7 Rummy-nose tetras (tight cohesive open-channel school)
@@ -281,7 +295,8 @@ export function resolveRioNegroAmbientCompanions(
   pushCompanions('marbled-hatchetfish', 4, [0, 1, -1, 0])
   pushCompanions('hockeystick-pencilfish', 4, [1, 0, 1, -1])
   pushCompanions('flag-cichlid', 1, [-1])
-  pushCompanions('heckel-discus', 2, [-1, 0])
+  pushCompanions('heckel-discus', 3, [-1, 0, 1])
+  pushCompanions('alenquer-discus', 5, [0, -1, 1, 0, 1])
   pushCompanions('rio-negro-angelfish', 2, [-1, 1])
   pushCompanions('cardinal-tetra', 9, [0, -1, 0, 1, 0])
   pushCompanions('rummy-nose-tetra', 7, [0, 1, 0, -1])

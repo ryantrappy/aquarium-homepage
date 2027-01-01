@@ -186,6 +186,7 @@ export function getSpeciesFeedingProfile(speciesId: string): SpeciesFeedingProfi
         maxFeedingPitchRad: 0.72,
       }
     case 'heckel-discus':
+    case 'alenquer-discus':
     case 'rio-negro-angelfish':
     case 'flag-cichlid':
       return {
