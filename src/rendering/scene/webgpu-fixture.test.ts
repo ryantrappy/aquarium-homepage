@@ -1,10 +1,36 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { createLedReflection } from './webgpu-led-reflection'
-import { WEBGPU_FIXTURE, rearWaterShader } from './webgpu-fixture'
+import { REAR_SAND, WEBGPU_FIXTURE, rearWaterShader } from './webgpu-fixture'
+import { createAragoniteSandBed } from './aragonite-sand'
 import { DEFAULT_AQUARIUM_OPTICS_CONFIG } from './underwater-optics'
 
 describe('WebGPU overhead lighting', () => {
+  it('tracks the actual rear edge of the sand at grazing angles', () => {
+    const bed = createAragoniteSandBed({ textureSize: 32 })
+    try {
+      for (const narrow of [false, true]) {
+        bed.setLayout(narrow)
+        const mesh = bed.sandMesh
+        mesh.updateWorldMatrix(true, false)
+        const pos = mesh.geometry.getAttribute('position')
+        const point = new THREE.Vector3()
+        let count = 0
+        for (let i = 0; i < pos.count; i++) {
+          point.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld)
+          if (Math.abs(point.z - REAR_SAND.z) > .001) continue
+          const height = REAR_SAND.ripples.reduce((y, { amplitude, frequency, phase }) =>
+            y + amplitude * Math.sin(point.x * frequency + phase), REAR_SAND.y)
+          expect(height).toBeCloseTo(point.y, 4)
+          count++
+        }
+        expect(count).toBeGreaterThan(100)
+      }
+    } finally {
+      bed.dispose()
+    }
+  })
+
   it('keeps the new lighting separate from the fallback optics', () => {
     const { optics, spacing } = WEBGPU_FIXTURE
     expect(spacing).toBeGreaterThan(0)

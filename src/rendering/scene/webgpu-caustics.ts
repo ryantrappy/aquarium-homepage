@@ -1,15 +1,15 @@
 import { MathUtils, type Node } from 'three/webgpu'
 import {
-  diffuseColor, texture, float, mix, normalWorldGeometry, output, positionWorld,
+  cameraPosition, diffuseColor, texture, float, Fn, If, mix, normalWorldGeometry, output, positionWorld,
   reference, smoothstep, texture3D, vec2, vec3, vec4, wgsl, wgslFn,
 } from 'three/tsl'
-import { CAUSTIC_VORONOI_CELLS, evaluateCausticTextureValue } from './caustics'
+import { CAUSTIC_VORONOI_CELLS, evaluateCausticTextureValue, type CausticUniforms } from './caustics'
 import { CAUSTIC_SAMPLE_WARP } from './underwater-optics'
 import type { SurfaceInputs } from './surface-inputs'
 import { WEBGPU_PHOTOPERIOD_PRESETS, type WebGPUPhotoperiodUniforms } from './webgpu-photoperiod'
 import { waveField } from './webgpu-water'
 import { surfaceDisturbances } from './webgpu-water-disturbances'
-import { shaftFootprintShader } from './webgpu-fixture'
+import { REAR_SAND, shaftFootprintShader, WEBGPU_FIXTURE } from './webgpu-fixture'
 
 /** World-space scale multiplier converting per-material tile scale to organic caustic cells/m. */
 export const WEBGPU_CAUSTIC_SAND_SCALE = 6.5
@@ -190,6 +190,52 @@ fn fishCausticFactor(lit: vec3f, albedo: vec3f, field: vec4f, projectedMask: f32
 const DAYLIGHT_CAUSTIC_SHOULDER = WEBGPU_PHOTOPERIOD_PRESETS.daylight.causticShoulderTint
 const DAYLIGHT_CAUSTIC_PEAK = WEBGPU_PHOTOPERIOD_PRESETS.daylight.causticPeakTint
 
+function primaryUV(surf: Node<'vec2'>, warp: Node<'vec2'>, frequency: Node<'float'>, t: Node<'float'>) {
+  const point = surf.add(warp).mul(frequency).add(vec2(0.085, -0.055).mul(t))
+  return warpedUV(point, t) as Node<'vec2'>
+}
+
+// The wide tank exposes the two corners beyond the outer LED panels.
+function rearSpill() {
+  const edge = WEBGPU_FIXTURE.spacing
+  return smoothstep(edge, edge * 1.85, positionWorld.x.abs()).mul(-.82).add(1)
+}
+
+/** A glancing reflection of the principal sand caustic on the lower back glass. */
+export function reflectedSandLight(u: CausticUniforms, photoperiod: WebGPUPhotoperiodUniforms) {
+  const t = reference('value', 'float', u.uReefShimmerTime ?? u.uCausticTime)
+  const waveTime = reference('value', 'float', u.uReefWaveTime ?? u.uCausticTime)
+  const sun = u.uSunDir.value
+  const dist = (u.uSurfaceY.value - REAR_SAND.y) / Math.max(.2, sun.y)
+  // Reference the same softness at both 256 and 512 texels. Use an
+  // explicit mip in the conditional so derivatives are never undefined.
+  const level = Math.max(0, Math.log2(u.uCausticMap.value.width / 64))
+  return Fn(() => {
+    const gain = float(0).toVar()
+    const rise = positionWorld.y.sub(REAR_SAND.y)
+    const view = cameraPosition.sub(positionWorld)
+    If(rise.lessThan(.38).and(view.y.greaterThan(.15)).and(photoperiod.reefDaylight.greaterThan(0)), () => {
+      // Trace the reflected ray to the rear lip of the sand. Its rippled
+      // profile matters here because the camera sees it at a shallow angle.
+      let ripple: Node<'float'> = float(0)
+      for (const { frequency, phase, amplitude } of REAR_SAND.ripples) {
+        ripple = ripple.add(positionWorld.x.mul(frequency).add(phase).sin().mul(amplitude))
+      }
+      const height = rise.sub(ripple).max(0)
+      const hit = positionWorld.xz.add(vec2(view.x.negate(), view.z).mul(height.div(view.y)))
+      const surf = hit.add(vec2(sun.x, sun.z).mul(dist))
+      const warp = waveField(surf, waveTime).yz.mul(CAUSTIC_SAMPLE_WARP)
+      const uv = primaryUV(surf, warp, float(REEF_CAUSTIC_FREQUENCY[0]), t)
+      const spill = rearSpill()
+      const mip = height.mul(5).add(level).add(spill.oneMinus())
+      const ridge = texture(u.uCausticMap.value, uv).level(mip).g
+      const reach = smoothstep(.15, .8, view.y).mul(smoothstep(-3.4, -2, hit.y).oneMinus())
+      gain.assign(smoothstep(0, .29, height).oneMinus().mul(ridge).mul(spill).mul(reach))
+    })
+    return vec3(.06, .09, .106).mul(gain).mul(photoperiod.reefDaylight).mul(photoperiod.fixtureCrown)
+  })()
+}
+
 /**
  * Replaces the legacy Voronoi-tile WebGPU caustic patch with an organic,
  * shadow-masked, wave-coupled refracted caustic web evaluated on post-shadow
@@ -228,7 +274,6 @@ export function applyWebGPUCaustics(
   const frequency = mix(vec2(...REEF_CAUSTIC_FREQUENCY),
     vec2(u.uCausticScaleA.value * scaleMult, u.uCausticScaleB.value * scaleMult * .84), bw)
   const warp = wave.yz.mul(CAUSTIC_SAMPLE_WARP)
-  const pA = surf.add(warp).mul(frequency.x).add(vec2(0.085, -0.055).mul(t))
   const q = surf.sub(warp.mul(0.82))
   const pB = vec2(q.x.mul(0.82).sub(q.y.mul(0.57)), q.x.mul(0.57).add(q.y.mul(0.82)))
     .mul(frequency.y).add(vec2(-0.072, 0.064).mul(t)).add(vec2(3.1, -1.7))
@@ -236,7 +281,7 @@ export function applyWebGPUCaustics(
     const texel = texture(u.uCausticMap.value, uv)
     return mix(texel.g, texel.r, bw)
   }
-  const uvA = warpedUV(pA, t) as Node<'vec2'>
+  const uvA = primaryUV(surf, warp, frequency.x, t)
   const green = sample(uvA)
   const accent = sample(warpedUV(pB, t.mul(-0.82)) as Node<'vec2'>)
   // Sand gets subtle chromatic dispersion; rock, coral, and fish evaluate a single shared caustic curve.
@@ -306,6 +351,17 @@ export function applyWebGPUCaustics(
     vec2(photoperiod?.reefDaylight ?? float(1), float(isSand ? 1 : 0)),
   ) as Node<'vec3'>
 
-  const shaded = lit.mul(fixtureLight).mul(cloudSkyShadow)
+  let shaded = lit.mul(fixtureLight).mul(cloudSkyShadow)
+  if (isSand && photoperiod) {
+    // The last strip of sand sees the illuminated back pane even when
+    // it falls outside the direct pool. Keep this return out of the
+    // direct-light shadow gate, or every ripple becomes a white ridge.
+    const nearGlass = smoothstep(REAR_SAND.z, -1.95, positionWorld.z).oneMinus().mul(rearSpill())
+    const scatter = mix(vec3(.019, .077, .161), vec3(.076, .131, .214),
+      smoothstep(REAR_SAND.z, REAR_SAND.z + .9, positionWorld.z))
+    const returnLight = scatter.mul(photoperiod.fixtureCrown).mul(nearGlass).mul(photoperiod.reefDaylight)
+    const pigment = diffuseColor.rgb.mul(1.65).add(.72)
+    shaded = shaded.add(returnLight.mul(pigment).mul(cloudSkyShadow))
+  }
   return vec4(biofluorescence ? shaded.add(biofluorescence) : shaded, output.a)
 }

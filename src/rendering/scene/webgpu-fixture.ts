@@ -1,4 +1,5 @@
 import { DEFAULT_AQUARIUM_OPTICS_CONFIG, WATER_SURFACE_Y } from './underwater-optics'
+import { glassEnclosureLayout } from './glass-enclosure'
 
 // Applied only after the native renderer has initialized. Keep the shared
 // defaults intact so recovery on a fresh WebGL canvas restores its own look.
@@ -23,6 +24,19 @@ export const WEBGPU_FIXTURE = {
 const { spacing, z } = WEBGPU_FIXTURE
 const centers = `-${spacing}, 0.0, ${spacing}`
 const waterDepth = (WATER_SURFACE_Y + 2.8).toFixed(2)
+
+// Constant-Z section of evaluateAragoniteSandElevation at the rear.
+// Only the horizontal phase varies along the pane. Rock talus ends
+// well in front of it. Check these coefficients against the mesh.
+const { backZ, bottomY } = glassEnclosureLayout(false, WATER_SURFACE_Y)
+export const REAR_SAND = {
+  z: backZ, y: bottomY + .25,
+  ripples: [
+    { frequency: 1.35, phase: backZ * .55 + .4 * Math.sin(backZ * .9), amplitude: .030 },
+    { frequency: .62, phase: Math.PI / 2 - backZ * 1.85, amplitude: .020 },
+    { frequency: .45, phase: -.6, amplitude: .032 * Math.cos(backZ * .38) },
+  ],
+} as const
 
 // Shape the PBR result in linear light, retaining shadows and tissue detail.
 export const fixtureShader = `
@@ -83,8 +97,7 @@ fn reefReturn(p: vec3f, wave: vec4f, daylight: f32) -> vec3f {
   let dx = (vec3f(p.x) - vec3f(${centers})) / mix(2.35, 1.25, h);
   let panel = dot(exp(-dx * dx), vec3f(0.83, 1.0, 0.79));
   let fill = 0.42 + 0.58 * min(panel, 1.0);
-  // Sand rises 0.25 m at the back of the display.
-  let height = max(0.0, p.y + 2.55);
+  let height = max(0.0, p.y - (${REAR_SAND.y}));
   let st = vec2f(p.x - 0.07 * height, p.y);
   let drift = returnNoise(st * vec2f(2.4, 1.7) + wave.yz * 0.7);
   let grain = returnNoise(st * 83.0);
@@ -94,7 +107,7 @@ fn reefReturn(p: vec3f, wave: vec4f, daylight: f32) -> vec3f {
   let glint = smoothstep(0.63, 1.1, ripple + 0.23 * wave.w + 0.10 * grain);
   let hot = 0.42 * glint * smoothstep(0.65, 1.0, h) * panel;
   let crown = vec3f(0.020, 0.076, 0.131) * (focus + hot) * panel * pow(h, 4.2);
-  let bed = returnNoise(p.xy * vec2f(27.0, 55.0) + wave.yz);
+  let bed = mix(returnNoise(p.xy * vec2f(27.0, 55.0) + wave.yz), 0.5, daylight * 0.56);
   let bounce = exp(-height * 2.25) * (0.65 + 0.40 * bed + 0.17 * wave.w);
   let contact = 0.36 + 0.64 * smoothstep(0.0, 0.17, height + (bed - 0.5) * 0.07);
   let reflected = vec3f(0.020, 0.083, 0.143) * bounce * fill;
@@ -102,7 +115,9 @@ fn reefReturn(p: vec3f, wave: vec4f, daylight: f32) -> vec3f {
   // the back pane and reaches the water behind the arch through the gap.
   let lift = daylight * 0.57 * exp(-height * 2.9) * panel;
   let backscatter = vec3f(0.024, 0.097, 0.108) * lift * (0.72 + 0.46 * drift);
-  return (scatter + crown + reflected + backscatter) * mix(contact, 1.0, daylight * 0.64);
+  // The directional reflection supplies the remaining light at the join.
+  let spill = mix(contact, 1.0, daylight * 0.36);
+  return (scatter + crown + reflected + backscatter) * spill;
 }
 `
 

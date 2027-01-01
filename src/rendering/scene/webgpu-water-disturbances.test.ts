@@ -35,7 +35,9 @@ it('shares the wave field with the rear pane and limits local disturbances to wa
     library.bind(surface.mesh.material, { layer: 'water', waterDisturbances })
     applyCaustics(floor.sandMesh.material, caustics)
     library.bind(floor.sandMesh.material, { ...getSurfaceInputs(floor.sandMesh.material), waterDisturbances })
-    library.bind(rear.material, { layer: 'rear', waterDisturbances })
+    caustics.uniforms.uReefWaveTime = waterDisturbances.time
+    caustics.uniforms.uReefShimmerTime = waterDisturbances.shimmerTime
+    library.bind(rear.material, { layer: 'rear', waterDisturbances, rearReflection: caustics.uniforms })
     const rearBuilder = new WGSLNodeBuilder(rear, renderer) as ShaderBuilder
     rearBuilder.camera = new PerspectiveCamera()
     rearBuilder.build()
@@ -47,9 +49,13 @@ it('shares the wave field with the rear pane and limits local disturbances to wa
     })
     expect(dependencies.has(lights.blackwaterMix)).toBe(true)
     expect(dependencies.has(lights.fixtureCrown)).toBe(true)
+    expect(dependencies.has(lights.reefDaylight)).toBe(true)
     expect(dependencies.has(waterDisturbances.time)).toBe(true)
     expect(rearBuilder.fragmentShader).toContain('reefReturn(')
     expect(rearBuilder.fragmentShader).toContain('waveField(')
+    expect(rearBuilder.fragmentShader).toContain('textureSampleLevel(')
+    expect(rearBuilder.fragmentShader).toContain('warpedCausticUV(')
+    expect(rearBuilder.fragmentShader).not.toContain('reefCausticRgb(')
     expect(rearBuilder.fragmentShader).not.toContain('pelletSurfaceWave')
     const builder = new WGSLNodeBuilder(surface.mesh, renderer) as ShaderBuilder
     builder.camera = new PerspectiveCamera()
