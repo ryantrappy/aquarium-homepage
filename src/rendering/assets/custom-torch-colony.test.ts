@@ -285,6 +285,15 @@ async function loadActualGlb(glbBytes: Buffer) {
   }
 }
 
+// Native equality compares every byte without walking a multi-megabyte
+// Buffer as an object or formatting the full GLB on failure.
+function expectSameBytes(file: string, actual: Buffer, expected: Buffer) {
+  expect(actual.length, file).toBe(expected.length)
+  if (actual.equals(expected)) return
+  const offset = actual.findIndex((value, i) => value !== expected[i])
+  expect(actual[offset], `${file} at byte ${offset}`).toBe(expected[offset])
+}
+
 describe.each(dualCoralCases)('$id custom dual-primitive coral colony package', ({ id, mounts, socketName, archetype, minFlexLevels, defaultMounted, fixtureMount }) => {
   it('keeps the native, generated, packaged and default-mounted asset in sync', async () => {
     const registry = JSON.parse(fs.readFileSync(path.join(repoRoot, registryPath), 'utf8'))
@@ -544,16 +553,16 @@ describe.each(dualCoralCases)('$id custom dual-primitive coral colony package', 
       const installed = path.join(tempRoot, first.path)
       const installedInspection = path.join(tempRoot, first.inspection)
       const tempManifest = path.join(tempRoot, registryPath)
-      expect(fs.readFileSync(installed)).toEqual(fs.readFileSync(path.join(repoRoot, entry.path)))
-      expect(fs.readFileSync(installedInspection)).toEqual(fs.readFileSync(path.join(repoRoot, entry.inspection)))
-      expect(first).toEqual(entry)
       const packageBeforeRepeat = fs.readFileSync(installed)
       const inspectionBeforeRepeat = fs.readFileSync(installedInspection)
       const manifestBeforeRepeat = fs.readFileSync(tempManifest)
+      expectSameBytes(entry.path, packageBeforeRepeat, fs.readFileSync(path.join(repoRoot, entry.path)))
+      expectSameBytes(entry.inspection, inspectionBeforeRepeat, fs.readFileSync(path.join(repoRoot, entry.inspection)))
+      expect(first).toEqual(entry)
       expect(syncCoralOverride(tempRoot, id)).toEqual(first)
-      expect(fs.readFileSync(installed)).toEqual(packageBeforeRepeat)
-      expect(fs.readFileSync(installedInspection)).toEqual(inspectionBeforeRepeat)
-      expect(fs.readFileSync(tempManifest)).toEqual(manifestBeforeRepeat)
+      expectSameBytes(installed, fs.readFileSync(installed), packageBeforeRepeat)
+      expectSameBytes(installedInspection, fs.readFileSync(installedInspection), inspectionBeforeRepeat)
+      expectSameBytes(tempManifest, fs.readFileSync(tempManifest), manifestBeforeRepeat)
     } finally {
       fs.rmSync(tempRoot, { recursive: true, force: true })
     }

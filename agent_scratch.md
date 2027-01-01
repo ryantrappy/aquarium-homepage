@@ -862,3 +862,5 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-31 — Root rechecked all entries through the AQ-193.1 review on resume. Prior work through the eye comparisons is actioned and now merged. The first branch sequence and laptop-only checks are superseded. WebGPU, both sizes, supplied models, fallback, one PR per change and owner deployment remain current. Jaw integration is in progress and other roadmap work remains pending.
 
 2026-12-31 — AQ-193.1 actioned. Root reviewed the side and head-on mouth closures and verified skinning and link behavior. The previous CI run timed out in coral checks. Reviewing those checks is pending. Owner deployment remains current.
+
+2026-12-31 — AQ-205.1 actioned. Root validated byte equality and the existing geometry limits after the slow CI run. Visual work on reef daylight is pending. Other policies remain current.
