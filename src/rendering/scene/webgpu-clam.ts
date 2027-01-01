@@ -1,5 +1,6 @@
 import {
   Mesh,
+  Vector4,
   type Material,
   type MeshStandardNodeMaterial,
   type Node,
@@ -26,12 +27,14 @@ export type WebGPUClamPart = 'shell' | 'mantle'
 export type WebGPUClamUniforms = Readonly<{
   uClamRetract: { value: number }
   uClamBreathTime: { value: number }
+  uClamFold: { value: Vector4 }
 }>
 
 export function createWebGPUClamUniforms(): WebGPUClamUniforms {
   return {
     uClamRetract: { value: 0 },
     uClamBreathTime: { value: 0 },
+    uClamFold: { value: new Vector4(0, 0, 0, 0) },
   }
 }
 
@@ -40,6 +43,9 @@ const CLAM_HINGE_Y = 0.015
 const CLAM_HINGE_Z = -0.0736
 const CLAM_TILT_COS = 0.940132
 const CLAM_TILT_SIN = 0.340811
+// In the untilted frame the hinge runs diagonally across the asset.
+// Closing toward Z=0 would force the end folds through the nearer valve.
+const CLAM_HINGE_SLOPE = 0.15
 
 const clamParts = new WeakMap<Material, WebGPUClamPart>()
 
@@ -50,6 +56,23 @@ function clampScalar(value: number, min: number, max: number): number {
 function smoothstepScalar(edge0: number, edge1: number, x: number): number {
   const t = clampScalar((x - edge0) / (edge1 - edge0), 0, 1)
   return t * t * (3 - 2 * t)
+}
+
+// Peel the draped margin from the rim before drawing the tissue down.
+// Drive both directions from the same retraction amount, once per frame.
+function mantleFold(r: number, out = new Vector4()) {
+  const pull = smoothstepScalar(0, .54, r)
+  const shorten = smoothstepScalar(.12, .76, r)
+  const sink = smoothstepScalar(.26, 1, r)
+  const lift = .009 * smoothstepScalar(0, .15, r) * (1 - smoothstepScalar(.17, .48, r))
+  return out.set(pull, shorten, sink, lift)
+}
+
+export function writeWebGPUClamUniforms(uniforms: WebGPUClamUniforms, retract: number, breathTime: number) {
+  const r = Number.isFinite(retract) ? clampScalar(retract, 0, 1) : 0
+  uniforms.uClamRetract.value = r
+  uniforms.uClamBreathTime.value = Number.isFinite(breathTime) ? Math.max(0, breathTime) : 0
+  mantleFold(r, uniforms.uClamFold.value)
 }
 
 /**
@@ -113,18 +136,18 @@ export function evaluateWebGPUClamDisplacement(
   const u0 = up + breathUp
   const v0 = valve + breathValve
   const x0 = x + breathX
-  const valveScale = 1 - r * (0.48 + 0.08 * edge)
-  const xScale = 1 - r * (0.24 + 0.04 * edge)
-  const nextValve = v0 * valveScale
-  const nextX = x0 * xScale
-  const nextUp = 0.082 + (u0 - 0.082) * (1 - r * 0.32) - r * 0.028 * edge
+  const { x: pull, y: shorten, z: sink, w: lift } = mantleFold(r)
+  const nextX = x0 * (1 - shorten * (.20 + .04 * edge))
+  const tuck = .61 * pull + (.06 + .05 * edge) * sink
+  const nextValve = v0 + (nextX - x0) * CLAM_HINGE_SLOPE - (v0 - x0 * CLAM_HINGE_SLOPE) * tuck
+  const nextUp = .082 + (u0 - .082) * (1 - sink * .32) + edge * (lift - .028 * sink)
   const outDy = nextUp * CLAM_TILT_COS - nextValve * CLAM_TILT_SIN
   const outDz = nextUp * CLAM_TILT_SIN + nextValve * CLAM_TILT_COS
   return { x: nextX, y: CLAM_HINGE_Y + outDy, z: CLAM_HINGE_Z + outDz }
 }
 
-const clamMantleMotion = wgslFn<[Node, Node, Node]>(`
-fn reefClamMantle(p: vec3f, mask: vec2f, state: vec2f) -> vec3f {
+const clamMantleMotion = wgslFn<[Node, Node, Node, Node]>(`
+fn reefClamMantle(p: vec3f, mask: vec2f, state: vec2f, fold: vec4f) -> vec3f {
   let r = clamp(state.x, 0.0, 1.0);
   let t = max(state.y, 0.0);
   let dy = p.y - 0.015;
@@ -151,11 +174,10 @@ fn reefClamMantle(p: vec3f, mask: vec2f, state: vec2f) -> vec3f {
   let u0 = up + breathUp;
   let v0 = valve + breathValve;
   let x0 = p.x + breathX;
-  let valveScale = 1.0 - r * (0.48 + 0.08 * edge);
-  let xScale = 1.0 - r * (0.24 + 0.04 * edge);
-  let nextValve = v0 * valveScale;
-  let nextX = x0 * xScale;
-  let nextUp = 0.082 + (u0 - 0.082) * (1.0 - r * 0.32) - r * 0.028 * edge;
+  let nextX = x0 * (1.0 - fold.y * (0.20 + 0.04 * edge));
+  let tuck = 0.61 * fold.x + (0.06 + 0.05 * edge) * fold.z;
+  let nextValve = v0 + (nextX - x0) * ${CLAM_HINGE_SLOPE} - (v0 - x0 * ${CLAM_HINGE_SLOPE}) * tuck;
+  let nextUp = 0.082 + (u0 - 0.082) * (1.0 - fold.z * 0.32) + edge * (fold.w - 0.028 * fold.z);
   let outDy = nextUp * 0.940132 - nextValve * 0.340811;
   let outDz = nextUp * 0.340811 + nextValve * 0.940132;
   return vec3f(nextX, 0.015 + outDy, -0.0736 + outDz);
@@ -201,7 +223,8 @@ export function clamPosition(
     return clamShellMotion(positionLocal, retract) as Node<'vec3'>
   }
   const breathTime = liveScalar(uniforms.uClamBreathTime)
-  return clamMantleMotion(positionLocal, uv(1), vec2(retract, breathTime)) as Node<'vec3'>
+  const fold = reference('value', 'vec4', uniforms.uClamFold)
+  return clamMantleMotion(positionLocal, uv(1), vec2(retract, breathTime), fold) as Node<'vec3'>
 }
 
 /**

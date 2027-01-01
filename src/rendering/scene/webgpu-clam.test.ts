@@ -1,3 +1,8 @@
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { NodeIO, type Primitive } from '@gltf-transform/core'
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { describe, expect, it } from 'vitest'
 import {
   BoxGeometry,
@@ -12,15 +17,85 @@ import {
 import {
   WEBGPU_CLAM_PRIMITIVE_ID,
   classifyWebGPUClamPart,
+  createWebGPUClamUniforms,
   evaluateTridacnaMantleBand,
   evaluateWebGPUClamDisplacement,
   getWebGPUClamPart,
   isWebGPUClamMaterial,
   prepareWebGPUClam,
+  writeWebGPUClamUniforms,
 } from './webgpu-clam'
+import { reefFreshAssetUrls } from './reef-fresh'
 import { createSurfaceLibrary } from './webgpu-surfaces'
 
+// Project the two real primitives toward the overview camera. Bucket at
+// 0.004 local units so UV seams and the two shell tessellations agree.
+// The relaxed margin drapes over the rim. As it folds away, no patches
+// of blue should appear further down the outside of the shell.
+function overhang(shell: Primitive, mantle: Primitive, retract: number, seconds: number) {
+  const cols = 150, rows = 100
+  const front = new Float32Array(cols * rows).fill(-Infinity)
+  const rim = new Float32Array(cols).fill(-Infinity)
+  let depth = 0
+  for (const part of ['shell', 'mantle'] as const) {
+    const primitive = part === 'shell' ? shell : mantle
+    const p = primitive.getAttribute('POSITION')!.getArray()!
+    const mask = primitive.getAttribute('TEXCOORD_1')!.getArray()!
+    for (let i = 0; i < p.length / 3; i++) {
+      const { x, y, z } = evaluateWebGPUClamDisplacement(
+        p[3 * i], p[3 * i + 1], p[3 * i + 2], mask[2 * i], mask[2 * i + 1], part, retract, seconds,
+      )
+      const h = y - .15 * z
+      const col = Math.floor((x + .30) * 250)
+      const cell = Math.floor((h + .02) * 250) * cols + col
+      if (part === 'shell') {
+        // Ignore the far valve visible across the open throat.
+        if (z < .36 * (y - .015) - .0736 + .16 * x) continue
+        front[cell] = Math.max(front[cell], z)
+        rim[col] = Math.max(rim[col], h)
+      } else if (Number.isFinite(front[cell]) && z > front[cell] + .001) {
+        depth = Math.max(depth, rim[col] - h)
+      }
+    }
+  }
+  return depth
+}
+
+it.each(['standard', 'medium', 'max'] as const)('keeps the %s mantle behind the closing valve', async tier => {
+  const draco = createRequire(import.meta.url)('draco3dgltf') as { createDecoderModule(): Promise<unknown> }
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ 'draco3d.decoder': await draco.createDecoderModule() })
+  const urls = reefFreshAssetUrls(tier, pathToFileURL(resolve('public')).href, true)
+  const doc = await io.read(fileURLToPath(urls.corals[WEBGPU_CLAM_PRIMITIVE_ID]))
+  const parts = doc.getRoot().listMeshes()[0].listPrimitives()
+  const shell = parts.find(p => p.getMaterial()?.getName().includes('Shell'))!
+  const mantle = parts.find(p => p.getMaterial()?.getName().includes('Mantle'))!
+  const depth = [0, .25, .4, .5, .625, .75, .9, 1].map((r, i) => overhang(shell, mantle, r, i * .44))
+  expect(depth[0]).toBeGreaterThan(.02)
+  expect(depth[1]).toBeLessThan(.025)
+  expect(Math.max(...depth.slice(2))).toBeLessThan(.016)
+  expect(Math.max(...depth.slice(4))).toBeLessThan(.008)
+  expect(depth.at(-1)).toBe(0)
+})
+
 describe('webgpu-clam (AQ-70.11.5 / AQ-173)', () => {
+  it('rolls the overhang clear before sinking, returning through the same poses on recovery', () => {
+    const uniforms = createWebGPUClamUniforms()
+    const fold = uniforms.uClamFold.value
+    writeWebGPUClamUniforms(uniforms, .22, 1)
+    const early = fold.clone()
+    expect(early.x).toBeGreaterThan(0)
+    expect(early.z).toBe(0)
+    expect(early.w).toBeGreaterThan(0)
+    writeWebGPUClamUniforms(uniforms, 1.1, 2)
+    expect(fold.toArray()).toEqual([1, 1, 1, 0])
+    writeWebGPUClamUniforms(uniforms, .22, 3)
+    expect(fold).toEqual(early)
+    writeWebGPUClamUniforms(uniforms, NaN, -1)
+    expect(fold.toArray()).toEqual([0, 0, 0, 0])
+    expect(uniforms.uClamBreathTime.value).toBe(0)
+  })
+
   it('evaluates smooth bounded Tridacna iridophore wave-banding across rest coordinates', () => {
     const samples = [
       evaluateTridacnaMantleBand(0, 0.1, 0),

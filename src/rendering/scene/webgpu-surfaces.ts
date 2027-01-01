@@ -21,7 +21,7 @@ import {
   type WebGPUReefFlowUniforms,
 } from './webgpu-motion'
 import type { CoralPolypResponseState } from './coral-polyp-response'
-import { clamPosition, createWebGPUClamUniforms, getWebGPUClamPart, isWebGPUClamMaterial, shadeReactiveWebGPUClam, type WebGPUClamUniforms } from './webgpu-clam'
+import { clamPosition, createWebGPUClamUniforms, getWebGPUClamPart, isWebGPUClamMaterial, shadeReactiveWebGPUClam, writeWebGPUClamUniforms, type WebGPUClamUniforms } from './webgpu-clam'
 import { shadeWebGPUFish } from './webgpu-fish-shading'
 import { hasReefBodyAtlas } from './webgpu-fish-cornea'
 import { shadeReefMouth } from './webgpu-fish-mouth'
@@ -301,8 +301,7 @@ export function createSurfaceLibrary(
   }
   return {
     setClamReaction(retract: number, breathTime: number) {
-      clamUniforms.uClamRetract.value = Number.isFinite(retract) ? Math.max(0, Math.min(1, retract)) : 0
-      clamUniforms.uClamBreathTime.value = Number.isFinite(breathTime) ? Math.max(0, breathTime) : 0
+      writeWebGPUClamUniforms(clamUniforms, retract, breathTime)
     },
     setAnemoneDeflection(slots: readonly WebGPUAnemoneDeflectorSlot[]) {
       writeWebGPUAnemoneDeflectionUniforms(anemoneDeflection, slots)
