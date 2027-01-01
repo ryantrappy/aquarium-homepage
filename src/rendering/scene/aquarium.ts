@@ -5011,13 +5011,15 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     }
     if (rioNegroAssetsLoad) return rioNegroAssetsLoad
     const request = (async () => {
-      const [buttressLeft, galhadaRight, surfaceCurtain, backgroundForest, leafLitterKit, floatingFrogbit, ...fishModels] = await Promise.all([
+      const [buttressLeft, galhadaRight, surfaceCurtain, backgroundForest, leafLitterKit, floatingFrogbit, igapoBranches, submergedPlants, ...fishModels] = await Promise.all([
         loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.buttressLeft),
         loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.galhadaRight),
         loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.surfaceCurtain),
         loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.backgroundForest),
         loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.leafLitterKit),
         loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.floatingFrogbit),
+        loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.igapoBranches),
+        loadSceneAsset(RIO_NEGRO_HARDSCAPE_URLS.submergedPlants),
         ...RIO_NEGRO_SPECIES.map(sp => (modelBases.has(sp.id) ? Promise.resolve(modelBases.get(sp.id)) : loadFishModel(sp.id))),
       ])
       if (disposed || failed) return
@@ -5028,6 +5030,8 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         backgroundForest: backgroundForest.scene,
         leafLitterKit: leafLitterKit.scene,
         floatingFrogbit: floatingFrogbit.scene,
+        igapoBranches: igapoBranches.scene,
+        submergedPlants: submergedPlants.scene,
       }
       RIO_NEGRO_SPECIES.forEach((sp, i) => {
         const model = fishModels[i]

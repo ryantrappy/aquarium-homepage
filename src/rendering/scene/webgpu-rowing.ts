@@ -28,6 +28,7 @@ const profiles: Record<string, Blade> = {
   'six-line-wrasse': blade(1.75, .34, { feather: .22 }),
   'longnose-hawkfish': blade(1.42, .30, { minimum: .02 }),
   'heckel-discus': blade(1.18, .32),
+  'alenquer-discus': blade(1.18, .32),
   'rio-negro-angelfish': blade(1.18, .32),
   'cardinal-tetra': blade(1.65, .30, { lift: .14 }),
   'rummy-nose-tetra': blade(1.65, .30, { lift: .14 }),

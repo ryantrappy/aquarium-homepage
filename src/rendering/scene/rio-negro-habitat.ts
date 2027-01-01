@@ -13,10 +13,13 @@ export const RIO_NEGRO_HARDSCAPE_URLS = Object.freeze({
   backgroundForest: new URL('../assets/freshwater/rn-background-forest.glb', import.meta.url).href,
   leafLitterKit: new URL('../assets/freshwater/rn-leaf-litter-kit.glb', import.meta.url).href,
   floatingFrogbit: new URL('../assets/freshwater/rn-floating-frogbit.glb', import.meta.url).href,
+  igapoBranches: new URL('../assets/freshwater/rn-igapo-branches.glb', import.meta.url).href,
+  submergedPlants: new URL('../assets/freshwater/rn-submerged-plants.glb', import.meta.url).href,
 })
 
 export const RIO_NEGRO_FISH_MODEL_URLS: Readonly<Record<RioNegroSpeciesId, string>> = Object.freeze({
   'heckel-discus': new URL('../assets/freshwater/heckel-discus.glb', import.meta.url).href,
+  'alenquer-discus': new URL('../assets/freshwater/alenquer-discus.glb', import.meta.url).href,
   'rio-negro-angelfish': new URL('../assets/freshwater/rio-negro-angelfish.glb', import.meta.url).href,
   'cardinal-tetra': new URL('../assets/freshwater/cardinal-tetra.glb', import.meta.url).href,
   'rummy-nose-tetra': new URL('../assets/freshwater/rummy-nose-tetra.glb', import.meta.url).href,
@@ -34,6 +37,7 @@ export const RIO_NEGRO_FISH_MODEL_URLS: Readonly<Record<RioNegroSpeciesId, strin
 /** Measured nose-to-tail swim-axis length of each Rio Negro GLB (~1.93-2.04 canonical units). */
 export const RIO_NEGRO_SWIM_AXIS_LENGTH: Readonly<Record<RioNegroSpeciesId, number>> = Object.freeze({
   'heckel-discus': 2.0,
+  'alenquer-discus': 1.9909,
   'rio-negro-angelfish': 1.9305,
   'cardinal-tetra': 2.0,
   'rummy-nose-tetra': 2.0,
@@ -110,6 +114,8 @@ export type RioNegroHardscapeTemplates = Readonly<{
   backgroundForest?: THREE.Object3D
   leafLitterKit: THREE.Object3D
   floatingFrogbit?: THREE.Object3D
+  igapoBranches?: THREE.Object3D
+  submergedPlants?: THREE.Object3D
 }>
 
 export const RIO_NEGRO_SURFACE_LEAF_COUNTS = Object.freeze({
@@ -240,6 +246,8 @@ export type RioNegroHabitatAssembly = Readonly<{
   group: THREE.Group
   surfaceCurtain: THREE.Object3D
   backgroundForest?: THREE.Object3D
+  igapoBranchesGroup?: THREE.Group
+  submergedPlantsGroup?: THREE.Group
   floatingFrogbitGroup?: THREE.Group
   humicDetritusGroup?: THREE.Group
   snaggedLeafBatches?: readonly THREE.InstancedMesh[]
@@ -253,6 +261,8 @@ export type RioNegroHabitatAssembly = Readonly<{
   surfaceLeafCount: number
   humicMoteCount: number
   floatingFrogbitCount: number
+  igapoBranchCount: number
+  submergedPlantCount: number
   update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean): void
   dispose(): void
 }>
@@ -440,6 +450,208 @@ export function assembleRioNegroHabitat(
     group.add(backgroundForest)
   }
 
+  // 3b2. Mid-ground intersecting slender flooded-forest branches, twig veils & fallen sand-bed limbs (AQ-237)
+  let igapoBranchesGroup: THREE.Group | undefined
+  let verticalBranchesNode: THREE.Object3D | undefined
+  let igapoBranchCount = 0
+  if (templates.igapoBranches) {
+    igapoBranchesGroup = new THREE.Group()
+    igapoBranchesGroup.name = 'RioNegroIgapoBranches'
+    const branchMeshes = collectLeafMeshes(templates.igapoBranches)
+    const standingTmpl = branchMeshes.find(m => /vertical/i.test(m.name)) ?? branchMeshes[0]
+    const fallenTmpl = branchMeshes.find(m => /fallen/i.test(m.name)) ?? (branchMeshes.length > 1 ? branchMeshes[1] : undefined)
+
+    if (standingTmpl) {
+      const standing = cloneAndNormalizeWood(
+        standingTmpl,
+        [1.46, 1.24, 0.96],
+        0.74,
+        { hex: '#2c1908', intensity: 0.16 },
+      )
+      standing.name = 'RioNegroVerticalBranches'
+      standing.scale.set(narrow ? 0.56 : 1.0, narrow ? 0.96 : 1.04, 1.0)
+      standing.position.set(0, sandYAt(0, -2.30) - 0.06, -2.30)
+      standing.traverse(node => {
+        if (node instanceof THREE.Mesh) {
+          node.castShadow = true
+          node.receiveShadow = true
+          node.raycast = () => {}
+        }
+      })
+      igapoBranchesGroup.add(standing)
+      verticalBranchesNode = standing
+      igapoBranchCount += 1
+    }
+
+    if (fallenTmpl) {
+      const fallenSpecs = narrow
+        ? [
+            { x: -0.95, z: -0.35, yaw: 0.42, scale: 0.86 },
+            { x: 0.88, z: -0.58, yaw: -0.58, scale: 0.82 },
+          ]
+        : [
+            { x: -2.42, z: -0.18, yaw: 0.36, scale: 1.06 },
+            { x: -0.68, z: -0.28, yaw: -0.18, scale: 1.18 },
+            { x: 1.48, z: -0.45, yaw: 0.54, scale: 1.02 },
+            { x: 3.12, z: -0.12, yaw: -0.42, scale: 0.94 },
+          ]
+      fallenSpecs.forEach((spec, fIdx) => {
+        const limb = cloneAndNormalizeWood(
+          fallenTmpl,
+          [1.54, 1.32, 1.04],
+          0.74,
+          { hex: '#301b09', intensity: 0.16 },
+        )
+        limb.name = `RioNegroFallenBranch_${fIdx}`
+        const wy = sandYAt(spec.x, spec.z)
+        const tilt = evaluateAragoniteSandTilt(spec.x, spec.z, spec.yaw, narrow, footprints)
+        limb.position.set(spec.x, wy - 0.010, spec.z)
+        limb.rotation.set(tilt.pitch, spec.yaw, tilt.roll)
+        limb.scale.setScalar(spec.scale)
+        limb.traverse(node => {
+          if (node instanceof THREE.Mesh) {
+            node.castShadow = false
+            node.receiveShadow = true
+            node.raycast = () => {}
+          }
+        })
+        igapoBranchesGroup!.add(limb)
+        igapoBranchCount += 1
+      })
+    }
+    group.add(igapoBranchesGroup)
+  }
+
+  // 3b3. Rooted submerged Amazonian aquatic plants: chain-sword grass tufts, Amazon sword rosettes & Vallisneria ribbons (AQ-237)
+  let submergedPlantsGroup: THREE.Group | undefined
+  const submergedPlantSways: Array<{
+    node: THREE.Object3D
+    baseRotX: number
+    baseRotY: number
+    baseRotZ: number
+    phase: number
+    amp: number
+  }> = []
+  if (templates.submergedPlants) {
+    submergedPlantsGroup = new THREE.Group()
+    submergedPlantsGroup.name = 'RioNegroSubmergedPlants'
+    const plantMeshes = collectLeafMeshes(templates.submergedPlants)
+    const grassTmpl = plantMeshes.find(m => /chain_sword|grass|tuft/i.test(m.name)) ?? plantMeshes[0]
+    const swordTmpl = plantMeshes.find(m => /amazon_sword|rosette/i.test(m.name)) ?? plantMeshes[1] ?? plantMeshes[0]
+    const valTmpl = plantMeshes.find(m => /vallisneria|ribbon/i.test(m.name)) ?? plantMeshes[2] ?? plantMeshes[0]
+
+    const clonePlantMesh = (
+      tmpl: THREE.Mesh,
+      name: string,
+      tint: readonly [number, number, number],
+      emissiveHex: string,
+      emissiveIntensity: number,
+    ): THREE.Mesh => {
+      const srcMat = Array.isArray(tmpl.material) ? tmpl.material[0] : tmpl.material
+      const mat = srcMat instanceof THREE.MeshStandardMaterial
+        ? srcMat.clone()
+        : new THREE.MeshStandardMaterial({ color: '#3b6d22', roughness: 0.62 })
+      mat.vertexColors = false
+      mat.color.setRGB(tint[0], tint[1], tint[2])
+      mat.emissive = new THREE.Color(emissiveHex)
+      mat.emissiveIntensity = emissiveIntensity
+      mat.roughness = Math.max(0.50, Math.min(0.84, mat.roughness))
+      mat.metalness = 0
+      mat.envMapIntensity = 0.22
+      mat.side = THREE.DoubleSide
+      const mesh = new THREE.Mesh(tmpl.geometry.clone(), mat)
+      mesh.name = name
+      mesh.castShadow = false
+      mesh.receiveShadow = true
+      mesh.raycast = () => {}
+      mesh.userData.shaftNonOccluder = true
+      return mesh
+    }
+
+    type PlantPlacement = {
+      kind: 'grass' | 'sword' | 'val'
+      x: number
+      z: number
+      scale: number
+      yaw: number
+      phase: number
+      amp: number
+      tint: readonly [number, number, number]
+    }
+
+    const placements: PlantPlacement[] = narrow
+      ? [
+          // Arching grass tufts tucked around pebbles & branch bases
+          { kind: 'grass', x: -1.15, z: -0.78, scale: 0.92, yaw: 0.4, phase: 0.3, amp: 0.032, tint: [1.38, 1.62, 0.90] },
+          { kind: 'grass', x: 0.48, z: -0.92, scale: 1.04, yaw: 1.8, phase: 1.4, amp: 0.036, tint: [1.46, 1.72, 0.94] },
+          { kind: 'grass', x: 1.08, z: -0.72, scale: 0.96, yaw: -1.1, phase: 2.5, amp: 0.034, tint: [1.36, 1.64, 0.88] },
+          { kind: 'grass', x: 0.12, z: -1.52, scale: 0.88, yaw: 2.6, phase: 3.7, amp: 0.030, tint: [1.32, 1.56, 0.86] },
+          { kind: 'grass', x: -0.62, z: -1.48, scale: 0.86, yaw: -2.2, phase: 4.8, amp: 0.030, tint: [1.34, 1.60, 0.88] },
+          // Broad-leaf Amazon sword rosettes framing left & right root pockets
+          { kind: 'sword', x: -1.48, z: -1.42, scale: 0.84, yaw: 0.65, phase: 0.9, amp: 0.020, tint: [1.34, 1.56, 0.86] },
+          { kind: 'sword', x: 1.38, z: -1.48, scale: 0.88, yaw: -1.45, phase: 2.2, amp: 0.022, tint: [1.40, 1.62, 0.90] },
+          { kind: 'sword', x: -0.18, z: -2.25, scale: 0.78, yaw: 1.15, phase: 3.5, amp: 0.018, tint: [1.28, 1.48, 0.82] },
+          // Tall swaying Vallisneria ribbons behind branches
+          { kind: 'val', x: -1.12, z: -2.35, scale: 0.84, yaw: 0.2, phase: 1.1, amp: 0.042, tint: [1.36, 1.60, 0.88] },
+          { kind: 'val', x: 1.18, z: -2.40, scale: 0.88, yaw: -0.25, phase: 2.9, amp: 0.046, tint: [1.42, 1.66, 0.92] },
+        ]
+      : [
+          // Arching Dwarf Chain-Sword / grass tufts clustered around pebbles & branch bases (matching reference center-right & flanks)
+          { kind: 'grass', x: -3.22, z: -0.58, scale: 1.05, yaw: 0.35, phase: 0.2, amp: 0.032, tint: [1.38, 1.64, 0.90] },
+          { kind: 'grass', x: -2.18, z: -0.78, scale: 0.96, yaw: 1.45, phase: 0.9, amp: 0.034, tint: [1.42, 1.68, 0.92] },
+          { kind: 'grass', x: -1.42, z: -1.12, scale: 0.90, yaw: -0.82, phase: 1.6, amp: 0.032, tint: [1.34, 1.58, 0.86] },
+          { kind: 'grass', x: 0.52, z: -1.25, scale: 1.08, yaw: 0.72, phase: 2.1, amp: 0.036, tint: [1.48, 1.76, 0.96] },
+          { kind: 'grass', x: 1.08, z: -1.02, scale: 1.14, yaw: 2.10, phase: 2.7, amp: 0.038, tint: [1.50, 1.78, 0.98] },
+          { kind: 'grass', x: 1.62, z: -0.94, scale: 1.06, yaw: -1.35, phase: 3.3, amp: 0.036, tint: [1.44, 1.70, 0.94] },
+          { kind: 'grass', x: 2.12, z: -1.18, scale: 1.18, yaw: 0.25, phase: 3.9, amp: 0.038, tint: [1.46, 1.74, 0.95] },
+          { kind: 'grass', x: 2.58, z: -0.82, scale: 0.98, yaw: -2.40, phase: 4.5, amp: 0.034, tint: [1.38, 1.64, 0.90] },
+          { kind: 'grass', x: 3.34, z: -0.68, scale: 1.02, yaw: 1.12, phase: 5.1, amp: 0.032, tint: [1.36, 1.60, 0.88] },
+          { kind: 'grass', x: -0.46, z: -1.78, scale: 0.92, yaw: -0.44, phase: 5.6, amp: 0.030, tint: [1.32, 1.56, 0.86] },
+          { kind: 'grass', x: 1.32, z: -1.72, scale: 1.02, yaw: 1.88, phase: 0.6, amp: 0.034, tint: [1.40, 1.66, 0.92] },
+          // Broad-leaf Amazon Sword rosettes (Echinodorus) adding lush planted fullness around root bases
+          { kind: 'sword', x: -3.55, z: -1.35, scale: 1.08, yaw: 0.45, phase: 0.5, amp: 0.020, tint: [1.36, 1.58, 0.86] },
+          { kind: 'sword', x: -2.28, z: -1.85, scale: 0.98, yaw: 1.95, phase: 1.8, amp: 0.022, tint: [1.40, 1.64, 0.90] },
+          { kind: 'sword', x: 0.88, z: -2.02, scale: 1.04, yaw: -0.95, phase: 3.1, amp: 0.022, tint: [1.44, 1.68, 0.92] },
+          { kind: 'sword', x: 2.48, z: -1.78, scale: 1.12, yaw: 2.35, phase: 4.3, amp: 0.020, tint: [1.38, 1.62, 0.88] },
+          { kind: 'sword', x: 3.72, z: -1.28, scale: 1.02, yaw: -1.75, phase: 5.4, amp: 0.020, tint: [1.34, 1.56, 0.86] },
+          // Tall Vallisneria river-ribbon clusters waving behind mid-ground branches
+          { kind: 'val', x: -2.92, z: -2.65, scale: 1.06, yaw: 0.15, phase: 0.8, amp: 0.044, tint: [1.36, 1.60, 0.88] },
+          { kind: 'val', x: -1.25, z: -2.85, scale: 0.98, yaw: -0.20, phase: 2.0, amp: 0.048, tint: [1.40, 1.64, 0.90] },
+          { kind: 'val', x: 1.52, z: -2.75, scale: 1.10, yaw: 0.12, phase: 3.2, amp: 0.048, tint: [1.44, 1.70, 0.92] },
+          { kind: 'val', x: 2.95, z: -2.55, scale: 1.08, yaw: -0.18, phase: 4.4, amp: 0.046, tint: [1.38, 1.64, 0.90] },
+          { kind: 'val', x: 4.05, z: -2.18, scale: 0.96, yaw: 0.25, phase: 5.6, amp: 0.042, tint: [1.34, 1.58, 0.86] },
+        ]
+
+    placements.forEach((p, idx) => {
+      const tmpl = p.kind === 'grass' ? grassTmpl : p.kind === 'sword' ? swordTmpl : valTmpl
+      if (!tmpl) return
+      const plant = clonePlantMesh(
+        tmpl,
+        `RioNegroPlant_${p.kind}_${idx}`,
+        p.tint,
+        p.kind === 'grass' ? '#2e5814' : '#244810',
+        p.kind === 'grass' ? 0.30 : 0.24,
+      )
+      const wy = sandYAt(p.x, p.z)
+      const tilt = evaluateAragoniteSandTilt(p.x, p.z, p.yaw, narrow, footprints)
+      plant.position.set(p.x, wy - 0.008, p.z)
+      const rx = tilt.pitch * 0.45
+      const rz = tilt.roll * 0.45
+      plant.rotation.set(rx, p.yaw, rz)
+      plant.scale.setScalar(p.scale)
+      submergedPlantsGroup!.add(plant)
+      submergedPlantSways.push({
+        node: plant,
+        baseRotX: rx,
+        baseRotY: p.yaw,
+        baseRotZ: rz,
+        phase: p.phase,
+        amp: p.amp,
+      })
+    })
+    group.add(submergedPlantsGroup)
+  }
+
   // 3c. Living floating Amazon frogbit (Limnobium laevigatum) canopy rafts & silky trailing roots (AQ-231)
   let floatingFrogbitGroup: THREE.Group | undefined
   const frogbitRafts: Array<{
@@ -453,19 +665,22 @@ export function assembleRioNegroHabitat(
   if (templates.floatingFrogbit) {
     floatingFrogbitGroup = new THREE.Group()
     floatingFrogbitGroup.name = 'RioNegroFloatingFrogbit'
-    // Frame the left & right upper waterline margins + rear accent while keeping the central sunbeam wide open
+    // Frame the upper waterline with lush sunlit floating greenery (especially upper-right & left-center) while preserving open sunbeam corridors
     const raftSpecs = narrow
       ? [
-          { x: -1.18, z: -2.20, scale: 0.78, yaw: 0.25, phase: 0.4 },
-          { x: 1.24, z: -2.35, scale: 0.74, yaw: -2.15, phase: 2.1 },
-          { x: -0.15, z: -3.15, scale: 0.68, yaw: 1.35, phase: 4.0 },
+          { x: -1.18, z: -2.10, scale: 0.84, yaw: 0.25, phase: 0.4 },
+          { x: 0.72, z: -1.85, scale: 0.86, yaw: -1.65, phase: 1.5 },
+          { x: 1.38, z: -2.18, scale: 0.82, yaw: -2.15, phase: 2.4 },
+          { x: -0.15, z: -3.05, scale: 0.72, yaw: 1.35, phase: 4.0 },
         ]
       : [
-          { x: -3.25, z: -2.35, scale: 1.08, yaw: 0.35, phase: 0.3 },
-          { x: -1.78, z: -2.65, scale: 0.96, yaw: 1.85, phase: 1.7 },
-          { x: 1.92, z: -2.55, scale: 0.98, yaw: -1.20, phase: 3.2 },
-          { x: 3.40, z: -2.25, scale: 1.06, yaw: 2.65, phase: 4.6 },
-          { x: -0.18, z: -3.45, scale: 0.86, yaw: -0.55, phase: 5.5 },
+          { x: -3.35, z: -2.15, scale: 1.12, yaw: 0.35, phase: 0.3 },
+          { x: -1.85, z: -2.45, scale: 1.02, yaw: 1.85, phase: 1.7 },
+          { x: 1.42, z: -1.92, scale: 1.14, yaw: -0.85, phase: 2.5 },
+          { x: 2.38, z: -2.25, scale: 1.12, yaw: -1.40, phase: 3.4 },
+          { x: 3.48, z: -2.02, scale: 1.14, yaw: 2.65, phase: 4.6 },
+          { x: 4.18, z: -1.88, scale: 0.96, yaw: 0.95, phase: 5.1 },
+          { x: -0.22, z: -3.30, scale: 0.92, yaw: -0.55, phase: 5.8 },
         ]
 
     for (let i = 0; i < raftSpecs.length; i++) {
@@ -494,11 +709,11 @@ export function assembleRioNegroHabitat(
             copy.roughness = Math.max(0.80, Math.min(0.95, copy.roughness))
             copy.side = THREE.FrontSide
           } else {
-            // Backlit translucent olive-jade floating frogbit undersides warmed by blackwater sun
-            copy.color.setRGB(1.42, 1.54, 0.90)
-            copy.emissive = new THREE.Color('#5a7020')
-            copy.emissiveIntensity = 0.62
-            copy.roughness = Math.max(0.56, Math.min(0.86, copy.roughness))
+            // Backlit translucent sunlit emerald-olive floating frogbit undersides glowing under overhead beam
+            copy.color.setRGB(1.56, 1.74, 0.94)
+            copy.emissive = new THREE.Color('#648622')
+            copy.emissiveIntensity = 0.74
+            copy.roughness = Math.max(0.54, Math.min(0.84, copy.roughness))
             copy.side = THREE.DoubleSide
           }
           return copy
@@ -811,6 +1026,33 @@ export function assembleRioNegroHabitat(
       { x: -0.24, y: 1.51, z: 0.07, rotX: 0.32, rotY: 0.35, rotZ: -0.44, scale: 0.96, phase: 5.8 },
       { x: -0.54, y: 0.99, z: 0.16, rotX: 0.22, rotY: -2.10, rotZ: 0.40, scale: 1.04, phase: 0.6 },
     ])
+
+    // Rich hanging copper-amber dried-leaf clusters draped along the left and right flooded-forest twig veils (AQ-237)
+    if (verticalBranchesNode) {
+      buildSnagBatch(verticalBranchesNode, 'RioNegroDrapedBranchLeaves', [
+        // Upper-left sunlit hanging dried-leaf spray
+        { x: -3.86, y: 4.92, z: 0.14, rotX: 0.92, rotY: 0.35, rotZ: -0.48, scale: 1.32, phase: 0.3 },
+        { x: -3.52, y: 4.65, z: 0.24, rotX: 1.08, rotY: -0.62, rotZ: -0.35, scale: 1.24, phase: 1.0 },
+        { x: -3.18, y: 4.38, z: 0.31, rotX: 0.86, rotY: 1.15, rotZ: -0.52, scale: 1.38, phase: 1.7 },
+        { x: -2.86, y: 4.02, z: 0.38, rotX: 1.18, rotY: -1.25, rotZ: -0.42, scale: 1.28, phase: 2.4 },
+        { x: -2.56, y: 3.68, z: 0.43, rotX: 0.96, rotY: 0.78, rotZ: -0.60, scale: 1.18, phase: 3.1 },
+        { x: -2.32, y: 3.24, z: 0.46, rotX: 1.12, rotY: -0.42, rotZ: -0.46, scale: 1.15, phase: 3.8 },
+        // Mid-left cascading twig drape
+        { x: -3.84, y: 3.88, z: 0.24, rotX: 1.04, rotY: 0.88, rotZ: 0.38, scale: 1.26, phase: 4.4 },
+        { x: -3.62, y: 3.42, z: 0.35, rotX: 0.92, rotY: -1.10, rotZ: 0.52, scale: 1.20, phase: 5.0 },
+        { x: -3.44, y: 2.94, z: 0.42, rotX: 1.14, rotY: 1.45, rotZ: -0.36, scale: 1.16, phase: 5.6 },
+        { x: -3.32, y: 2.52, z: 0.46, rotX: 0.98, rotY: -0.55, rotZ: 0.44, scale: 1.10, phase: 0.8 },
+        // Right-side sunlit dried-leaf veil cradling the leaning twigs
+        { x: 3.92, y: 4.86, z: 0.08, rotX: 0.96, rotY: -0.48, rotZ: 0.46, scale: 1.34, phase: 1.3 },
+        { x: 3.66, y: 4.44, z: 0.20, rotX: 1.12, rotY: 0.82, rotZ: 0.38, scale: 1.26, phase: 2.0 },
+        { x: 3.38, y: 3.92, z: 0.30, rotX: 0.88, rotY: -1.35, rotZ: 0.54, scale: 1.32, phase: 2.7 },
+        { x: 3.16, y: 3.36, z: 0.38, rotX: 1.08, rotY: 0.54, rotZ: -0.42, scale: 1.22, phase: 3.4 },
+        { x: 2.96, y: 2.86, z: 0.44, rotX: 0.94, rotY: -0.92, rotZ: 0.48, scale: 1.18, phase: 4.1 },
+        { x: 3.74, y: 3.58, z: 0.30, rotX: 1.16, rotY: 1.18, rotZ: 0.36, scale: 1.24, phase: 4.8 },
+        { x: 3.52, y: 2.78, z: 0.44, rotX: 1.02, rotY: -0.68, rotZ: -0.46, scale: 1.16, phase: 5.4 },
+        { x: 3.14, y: 2.18, z: 0.48, rotX: 0.90, rotY: 1.62, rotZ: 0.52, scale: 1.12, phase: 0.5 },
+      ])
+    }
   }
 
   // 5. Sparse GPU-instanced drifting surface canopy leaves riding the waterline underside (AQ-220)
@@ -954,6 +1196,8 @@ export function assembleRioNegroHabitat(
     group,
     surfaceCurtain,
     backgroundForest,
+    igapoBranchesGroup,
+    submergedPlantsGroup,
     floatingFrogbitGroup,
     humicDetritusGroup,
     snaggedLeafBatches,
@@ -967,11 +1211,19 @@ export function assembleRioNegroHabitat(
     surfaceLeafCount: surfaceLeafSeeds.length,
     humicMoteCount: humicMoteSeeds.length,
     floatingFrogbitCount: frogbitRafts.length,
+    igapoBranchCount,
+    submergedPlantCount: submergedPlantSways.length,
     update(elapsedSeconds: number, paused: boolean, reducedMotion: boolean) {
       if (disposed || paused || reducedMotion) return
       // Gentle laminar Amazon riverine drift on the hanging upper surface rootlets
       surfaceCurtain.rotation.z = Math.sin(elapsedSeconds * 0.52) * 0.014 + Math.sin(elapsedSeconds * 1.13) * 0.005
       surfaceCurtain.rotation.x = Math.cos(elapsedSeconds * 0.38) * 0.008
+      for (const plant of submergedPlantSways) {
+        const wave = Math.sin(elapsedSeconds * 0.88 + plant.phase) * plant.amp
+        const ripple = Math.sin(elapsedSeconds * 1.62 + plant.phase * 1.7) * (plant.amp * 0.35)
+        plant.node.rotation.z = plant.baseRotZ - Math.abs(plant.amp) * 0.35 + wave + ripple
+        plant.node.rotation.x = plant.baseRotX + Math.cos(elapsedSeconds * 0.64 + plant.phase) * (plant.amp * 0.45)
+      }
       for (const raft of frogbitRafts) {
         raft.node.position.x = raft.baseX + Math.sin(elapsedSeconds * 0.36 + raft.phase) * 0.045
         raft.node.position.y = raft.baseY + Math.sin(elapsedSeconds * 1.05 + raft.phase * 1.4) * 0.008

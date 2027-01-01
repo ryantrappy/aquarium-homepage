@@ -1,17 +1,20 @@
-"""Original $0 Blender 5.2.3 LTS Procedural Builder: Rio Negro Igapo Hardscape & Botanicals (`AQ-211` / `AQ-228`).
+"""Original $0 Blender 5.2.3 LTS Procedural Builder: Rio Negro Igapo Hardscape & Botanicals (`AQ-211` / `AQ-228` / `AQ-237`).
 
-Generates 5 modular, 100% original $0 flooded-forest Rio Negro GLBs (canonical +Y-up meters,
-zero COLOR_0 darkening traps, packed 1024x1024 PBR maps):
+Generates 8 modular, 100% original $0 flooded-forest Rio Negro GLBs (canonical +Y-up meters,
+zero COLOR_0 darkening traps, packed PBR maps):
   1. `rn-buttress-root-left.glb`   — Deeply fluted, gnarled igapo tree buttress & navigable 3D root arch on left
   2. `rn-galhada-branch-right.glb` — Crooked fallen canopy hardwood crown (galhada) with multi-tier twigs on right
   3. `rn-surface-root-curtain.glb` — Clustered multi-depth overhanging bank roots & delicate fibrous rootlets
   4. `rn-background-forest.glb`    — Distant submerged flooded-forest trunk silhouettes receding into rear mist (`AQ-228`)
-  5. `rn-leaf-litter-kit.glb`      — Curled multi-stage botanical broadleaf litter + twigs/pods
+  5. `rn-leaf-litter-kit.glb`      — Curled multi-stage botanical broadleaf litter + twigs/pods/pebbles
+  6. `rn-floating-frogbit.glb`     — Lush floating Amazon frogbit canopy rosettes & silky feathery roots (`AQ-231` / `AQ-237`)
+  7. `rn-igapo-branches.glb`       — Intersecting slender flooded-forest saplings, twig veils & fallen sand-bed branches (`AQ-237`)
+  8. `rn-submerged-plants.glb`     — Rooted dwarf chain-sword grass tufts, Amazon sword rosettes & Vallisneria ribbons (`AQ-237`)
 
 Saves packed uncompressed `.blend` (`src/rendering/assets/splat-fish/blend/rio-negro-hardscape-kit.blend`),
 copies GLBs to `src/rendering/assets/freshwater/` & `src/rendering/assets/splat-fish/overrides/`,
 updates `src/rendering/assets/freshwater/manifest.json` (accurate `assetCount` & SHA-256), and renders
-a Cycles QA shot to `docs/asset-evidence/aq228/cycles-rio-negro-hardscape.jpg`.
+a Cycles QA shot to `docs/asset-evidence/aq228/cycles-rio-negro-hardscape.jpg` (or `aq237/`).
 """
 from __future__ import annotations
 
@@ -285,6 +288,51 @@ def generate_frogbit_textures(dim: int = 512) -> tuple[tuple[Path, Path, Path], 
     write_png(p_rt_orm, orm_root)
 
     return (p_pad_col, p_pad_nrm, p_pad_orm), (p_rt_col, p_rt_nrm, p_rt_orm)
+
+
+def generate_submerged_plant_textures(dim: int = 512) -> tuple[Path, Path, Path]:
+    """Generate natural sunlit Amazonian submerged aquatic foliage PBR maps (`AQ-237`)."""
+    TEX_DIR.mkdir(parents=True, exist_ok=True)
+    v, u = np.mgrid[:dim, :dim].astype(np.float32) / float(dim)
+
+    # Central midrib + parallel/arcuate monocot leaf veins running along v (base=0 -> tip=1)
+    dx_mid = np.abs(u - 0.5)
+    midrib = np.exp(-((dx_mid) / 0.022) ** 2) * np.clip((1.0 - v * 0.85), 0.12, 1.0)
+    parallel_veins = np.exp(-((np.abs(np.sin(dx_mid * 18.0 * math.pi))) / 0.18) ** 2) * 0.42
+    cross_cells = np.exp(-((np.abs(np.sin(v * 42.0 * math.pi))) / 0.28) ** 2) * 0.12
+    chlorophyll_var = fbm_2d(u * 3.5, v * 4.5, 237, 4)
+    tip_warmth = np.clip((v - 0.58) / 0.42, 0.0, 1.0)
+
+    # Authentic Rio Negro blackwater submerged foliage (deep olive-forest base -> sunlit warm emerald blade -> subtle warm golden-olive tip)
+    base_olive = np.array([0.085, 0.185, 0.042], dtype=np.float32)
+    mid_emerald = np.array([0.195, 0.385, 0.082], dtype=np.float32)
+    sunlit_chartreuse = np.array([0.365, 0.520, 0.125], dtype=np.float32)
+    vein_light = np.array([0.440, 0.560, 0.175], dtype=np.float32)
+
+    grad_v = np.clip(v ** 0.72, 0.0, 1.0)
+    albedo = base_olive * (1.0 - grad_v[:, :, None]) + mid_emerald * grad_v[:, :, None]
+    sun_mix = np.clip(0.35 * chlorophyll_var + 0.45 * tip_warmth, 0.0, 0.78)
+    albedo = albedo * (1.0 - sun_mix[:, :, None]) + sunlit_chartreuse * sun_mix[:, :, None]
+    vein_mix = np.clip(midrib * 0.48 + parallel_veins * 0.22, 0.0, 0.56)
+    albedo = albedo * (1.0 - vein_mix[:, :, None]) + vein_light * vein_mix[:, :, None]
+
+    height = np.clip(0.55 * midrib + 0.28 * parallel_veins + 0.10 * cross_cells + 0.15 * chlorophyll_var, 0.0, 1.0)
+    dy, dx = np.gradient(height)
+    nrm = np.stack((-dx * 3.8, dy * 3.8, np.ones_like(dx)), axis=-1)
+    nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
+
+    # Wet satin submerged leaf cuticle (0.50 blade sheen -> 0.74 veins/edges)
+    rough = np.clip(0.54 + 0.18 * (1.0 - chlorophyll_var) + 0.08 * midrib, 0.48, 0.78)
+    ao = np.clip(0.62 + 0.38 * grad_v - 0.12 * (1.0 - height), 0.48, 1.0)
+    orm = np.stack((ao, rough, np.zeros_like(rough)), axis=-1)
+
+    p_col = TEX_DIR / "rn-aquatic-plant-albedo.png"
+    p_nrm = TEX_DIR / "rn-aquatic-plant-normal.png"
+    p_orm = TEX_DIR / "rn-aquatic-plant-orm.png"
+    write_png(p_col, np.clip(albedo, 0.0, 1.0))
+    write_png(p_nrm, 0.5 * nrm + 0.5)
+    write_png(p_orm, orm)
+    return p_col, p_nrm, p_orm
 
 
 def make_pbr_material(name: str, p_col: Path, p_nrm: Path, p_orm: Path, normal_strength: float = 1.05, double_sided: bool = False):
@@ -1245,12 +1293,13 @@ def build_floating_frogbit_cluster(
     uv_roots = bm_roots.loops.layers.uv.new("UVMap")
     rng = np.random.default_rng(23107)
 
-    # 4 organic connected rosettes forming a natural drifting surface cluster (~0.9m across)
+    # 5 organic connected rosettes forming a lush sunlit surface canopy cluster (~1.15m across, AQ-237)
     rosettes = [
-        (0.00, 0.00, 1.08, 6, 1.05),   # Mature central rosette
-        (-0.34, 0.14, 0.86, 5, 0.82),  # Daughter stolon rosette left-back
-        (0.32, -0.10, 0.90, 5, 0.88),  # Daughter stolon rosette right-front
-        (0.08, 0.30, 0.72, 4, 0.68),   # Young trailing rosette back
+        (0.00, 0.00, 1.16, 7, 1.18),    # Mature central rosette
+        (-0.36, 0.14, 0.94, 6, 0.92),   # Daughter stolon rosette left-back
+        (0.35, -0.10, 0.98, 6, 0.96),   # Daughter stolon rosette right-front
+        (0.08, 0.32, 0.82, 5, 0.78),    # Young trailing rosette back
+        (-0.18, -0.26, 0.78, 5, 0.82),  # Foreground sunlit daughter rosette
     ]
 
     # Curved floating stolon runners connecting daughter rosettes to the mother crown
@@ -1340,6 +1389,339 @@ def build_floating_frogbit_cluster(
     ]
 
 
+def build_igapo_branches(wood_mat: bpy.types.Material) -> list[bpy.types.Object]:
+    """Intersecting slender flooded-forest saplings, fine twig veils & modular fallen sand-bed branch (`AQ-237`).
+
+    Inspired directly by natural Rio Negro discus biotopes:
+      - `rn_igapo_vertical_branches`: rhythmic mid-ground vertical and diagonally-crossing weathered branches
+        extending cleanly through the waterline (`y = 6.1`) into the quartz sand (`y = -0.18`), with delicate
+        forked twigs on the left and right framing open central swimming lanes for Discus shoals.
+      - `rn_fallen_sand_branch`: gnarled slender forked branch resting horizontally flush on the sand bed
+        for instanced/placed foreground floor grounding.
+    """
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+
+    # 1. Rhythmic vertical & diagonally crossing flooded-forest saplings/branches across the full tank span
+    standing_specs = [
+        # Far-left slender sapling pole + forked upper twig framing left dried-leaf drape
+        (
+            [t2b(-3.88, 6.10, 0.05), t2b(-3.95, 4.35, 0.14), t2b(-4.04, 2.35, 0.22), t2b(-4.18, -0.18, 0.28)],
+            0.064, 0.044, 301.0,
+            [
+                (1, (0.34, -0.18, 0.24), (0.72, -0.32, 0.18), 0.44),
+                (2, (0.28, 0.14, 0.34), (0.58, 0.24, 0.62), 0.38),
+            ],
+        ),
+        # Left broken vertical drowned snag stub (adds organic height variation like the reference)
+        (
+            [t2b(-3.26, 3.25, 0.32), t2b(-3.28, 2.02, 0.38), t2b(-3.36, 0.94, 0.42), t2b(-3.44, -0.18, 0.44)],
+            0.046, 0.058, 302.0,
+            None,
+        ),
+        # Mid-left sweeping diagonal branch entering from upper center-left and piercing the sand left-of-center
+        (
+            [t2b(-0.42, 6.10, -0.22), t2b(-0.96, 4.48, -0.12), t2b(-1.54, 2.74, 0.02), t2b(-2.06, 1.18, 0.14), t2b(-2.44, -0.18, 0.28)],
+            0.076, 0.046, 303.0,
+            [
+                (1, (-0.32, -0.14, -0.26), (-0.72, -0.24, -0.58), 0.44),
+                (2, (0.26, -0.18, 0.18), (0.54, -0.32, 0.12), 0.36),
+            ],
+        ),
+        # Center-left twin leaning dark saplings forming an open V-window for Discus
+        (
+            [t2b(0.24, 6.10, -0.06), t2b(-0.08, 4.30, 0.00), t2b(-0.44, 2.38, 0.10), t2b(-0.76, 0.98, 0.18), t2b(-1.02, -0.18, 0.26)],
+            0.074, 0.052, 304.0,
+            [
+                (1, (-0.30, 0.12, -0.18), (-0.64, 0.22, -0.44), 0.42),
+            ],
+        ),
+        (
+            [t2b(0.56, 6.10, 0.12), t2b(0.32, 4.25, 0.18), t2b(0.06, 2.34, 0.26), t2b(-0.18, 0.95, 0.34), t2b(-0.36, -0.18, 0.40)],
+            0.068, 0.050, 305.0,
+            None,
+        ),
+        # Iconic center-right gently curved sturdy weathered trunk anchored prominently in the quartz sand
+        (
+            [t2b(1.18, 6.12, 0.16), t2b(0.96, 4.36, 0.24), t2b(0.68, 2.52, 0.34), t2b(0.42, 1.04, 0.44), t2b(0.22, -0.18, 0.52)],
+            0.132, 0.098, 306.0,
+            [
+                (1, (0.36, 0.14, 0.18), (0.76, 0.28, 0.08), 0.36),
+            ],
+        ),
+        # Crossing sunlit diagonal right-side limb leaning down-left behind the main trunk
+        (
+            [t2b(2.68, 6.10, -0.14), t2b(2.14, 4.46, -0.04), t2b(1.56, 2.86, 0.10), t2b(1.06, 1.32, 0.24), t2b(0.62, -0.18, 0.38)],
+            0.102, 0.054, 307.0,
+            [
+                (2, (0.28, -0.14, 0.34), (0.56, -0.24, 0.72), 0.42),
+                (3, (-0.28, -0.12, 0.16), (-0.54, -0.22, 0.24), 0.38),
+            ],
+        ),
+        # Right-side steep upright dark trunk anchoring the right third
+        (
+            [t2b(3.16, 6.12, 0.10), t2b(3.06, 4.24, 0.16), t2b(2.98, 2.26, 0.22), t2b(2.94, 0.90, 0.28), t2b(2.96, -0.18, 0.32)],
+            0.114, 0.082, 308.0,
+            None,
+        ),
+        # Outer-right leaning branch with sweeping delicate twig veil cradling hanging dried leaves
+        (
+            [t2b(4.12, 6.10, -0.08), t2b(3.92, 4.34, 0.02), t2b(3.68, 2.46, 0.14), t2b(3.46, 0.98, 0.26), t2b(3.28, -0.18, 0.36)],
+            0.072, 0.046, 309.0,
+            [
+                (1, (-0.42, -0.16, -0.34), (-0.98, -0.28, -0.78), 0.36),
+                (2, (-0.36, -0.18, -0.22), (-0.86, -0.30, -0.44), 0.32),
+                (2, (0.24, -0.12, 0.26), (0.48, -0.18, 0.62), 0.30),
+            ],
+        ),
+    ]
+
+    for pts, rs, re, sd, forks in standing_specs:
+        add_gnarled_branch_to_bm(
+            bm, uv, pts, rs, re,
+            radial_segs=10, subdiv=6, flute_amp=0.18, flute_freq=4, twist_rate=1.8,
+            seed=sd, gnarl_amp=0.044, flare_start=0.10, flare_end=0.22, oval_ratio=0.88,
+            broken_tip=(sd == 302.0),
+        )
+        if forks:
+            for fi, (anchor_idx, mid_d, end_d, frac_r) in enumerate(forks):
+                ax, ay, az = pts[min(anchor_idx, len(pts) - 1)]
+                sub_pts = [
+                    (ax, ay, az),
+                    (ax + mid_d[0], ay + mid_d[1], az + mid_d[2]),
+                    (ax + end_d[0], ay + end_d[1], az + end_d[2]),
+                ]
+                add_gnarled_branch_to_bm(
+                    bm, uv, sub_pts, rs * frac_r, max(0.005, re * 0.22),
+                    radial_segs=6, subdiv=4, flute_amp=0.09, flute_freq=3, twist_rate=2.8,
+                    seed=sd + 13.7 * (fi + 1), gnarl_amp=0.026, flare_start=0.24, oval_ratio=0.90,
+                )
+
+    # Fine sweeping curved canopy twig arcs on upper-left and upper-right (signature dried-leaf snag frame)
+    twig_arcs = [
+        ([t2b(-3.92, 5.10, 0.10), t2b(-3.24, 4.46, 0.28), t2b(-2.52, 3.68, 0.42), t2b(-2.02, 2.74, 0.48)], 0.022, 0.005, 321.0),
+        ([t2b(-3.96, 4.18, 0.16), t2b(-3.58, 3.44, 0.34), t2b(-3.26, 2.48, 0.46)], 0.018, 0.004, 322.0),
+        ([t2b(4.06, 5.20, -0.02), t2b(3.48, 4.24, 0.24), t2b(2.96, 3.12, 0.42), t2b(2.64, 2.02, 0.48)], 0.020, 0.004, 323.0),
+        ([t2b(3.96, 4.65, 0.04), t2b(3.84, 3.55, 0.30), t2b(3.44, 2.48, 0.46), t2b(2.92, 1.78, 0.50)], 0.016, 0.004, 324.0),
+    ]
+    for pts, rs, re, sd in twig_arcs:
+        add_gnarled_branch_to_bm(
+            bm, uv, pts, rs, re,
+            radial_segs=6, subdiv=5, flute_amp=0.06, flute_freq=3, twist_rate=3.0,
+            seed=sd, gnarl_amp=0.024, flare_start=0.22, oval_ratio=0.92,
+        )
+
+    vertical_obj = finalize_object("rn_igapo_vertical_branches", bm, wood_mat)
+
+    # 2. Modular fallen horizontal gnarled branch for foreground pale quartz sand bed grounding
+    bm_fall = bmesh.new()
+    uv_fall = bm_fall.loops.layers.uv.new("UVMap")
+    fallen_main = [
+        t2b(-0.92, 0.032, -0.08),
+        t2b(-0.46, 0.048, 0.04),
+        t2b(0.04, 0.034, -0.03),
+        t2b(0.52, 0.056, 0.06),
+        t2b(0.96, 0.022, -0.04),
+    ]
+    add_gnarled_branch_to_bm(
+        bm_fall, uv_fall, fallen_main, 0.036, 0.012,
+        radial_segs=8, subdiv=5, flute_amp=0.14, flute_freq=4, twist_rate=2.4,
+        seed=341.0, gnarl_amp=0.018, flare_start=0.18, oval_ratio=0.88, broken_tip=True,
+    )
+    add_gnarled_branch_to_bm(
+        bm_fall, uv_fall,
+        [t2b(-0.22, 0.042, 0.01), t2b(0.06, 0.082, 0.22), t2b(0.36, 0.028, 0.40)],
+        0.020, 0.006, radial_segs=6, subdiv=4, flute_amp=0.08, seed=342.0, gnarl_amp=0.014,
+    )
+    add_gnarled_branch_to_bm(
+        bm_fall, uv_fall,
+        [t2b(0.28, 0.045, 0.02), t2b(0.46, 0.110, -0.18), t2b(0.68, 0.068, -0.32)],
+        0.016, 0.005, radial_segs=6, subdiv=4, flute_amp=0.07, seed=343.0, gnarl_amp=0.012,
+    )
+    fallen_obj = finalize_object("rn_fallen_sand_branch", bm_fall, wood_mat)
+
+    return [vertical_obj, fallen_obj]
+
+
+def add_aquatic_leaf_blade_to_bm(
+    bm: bmesh.types.BMesh,
+    uv_layer,
+    length: float,
+    max_width: float,
+    arch_out: float,
+    arch_droop: float,
+    yaw: float,
+    lean_rad: float,
+    base_offset: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    shape: str = "grass",
+    petiole_frac: float = 0.10,
+    wave_amp: float = 0.014,
+    twist_rad: float = 0.25,
+    seed: float = 1.0,
+):
+    """Build a sculpted double-sided 3D submerged aquatic plant blade (grass, Amazon sword, or Vallisneria ribbon)."""
+    n_len = 12 if shape != "ribbon" else 16
+    n_wid = 4 if shape != "sword" else 6
+    rot_z = Matrix.Rotation(yaw, 4, "Z")
+    base_v = Vector(base_offset)
+
+    grid: list[list[bmesh.types.BMVert]] = []
+    for i in range(n_len + 1):
+        t = i / float(n_len)
+        # Graceful upward emergence arching outward with soft gravity/current curve near tip
+        out_r = arch_out * (t ** 1.38) + math.sin(lean_rad) * length * t * 0.42
+        up_z = math.cos(lean_rad) * length * (t ** 0.90) - arch_droop * (t ** 2.6)
+        side_sway = wave_amp * 1.4 * math.sin(t * math.pi * 2.2 + seed) * (t ** 0.8)
+
+        if shape == "sword":
+            # Broad lance-ovate Echinodorus blade rising off a narrow petiole stalk
+            if t < petiole_frac:
+                half_w = max_width * (0.065 + 0.04 * (t / max(0.01, petiole_frac)))
+            else:
+                s = (t - petiole_frac) / (1.0 - petiole_frac)
+                profile = (math.sin(math.pi * (s ** 0.72)) ** 0.82) * (1.0 + 0.18 * math.sin(s * math.pi))
+                half_w = max_width * 0.5 * profile
+        elif shape == "ribbon":
+            # Slender undulating Vallisneria ribbon maintaining width before tapering at tip
+            taper = math.sin(math.pi * min(1.0, t ** 0.48)) ** 0.42
+            half_w = max_width * 0.5 * taper * (0.55 + 0.45 * math.sin(min(1.0, t * 4.5) * math.pi * 0.5))
+        else:
+            # Slender arching Helanthium tenellum / dwarf chain sword grass blade
+            half_w = max_width * 0.5 * (1.0 - (t ** 1.65)) * (0.45 + 0.55 * min(1.0, t * 5.0))
+
+        # Tangent frame along spine for organic twist & V-fold cross section
+        twist = twist_rad * t + 0.12 * math.sin(t * 7.5 + seed)
+        ct, st = math.cos(twist), math.sin(twist)
+        row: list[bmesh.types.BMVert] = []
+        for j in range(n_wid + 1):
+            wf = (j / float(n_wid)) * 2.0 - 1.0
+            lx = wf * half_w
+            # Natural concave V-trough along central midrib + subtle ruffled edge on sword leaves
+            ruffle = (wave_amp * 0.55 * math.sin(t * 15.0 + seed) * (wf * wf)) if shape == "sword" else 0.0
+            ly_depth = 0.006 * abs(wf) * (1.0 - 0.5 * t) + ruffle
+            # Local blade frame: radial=out (+Y), tangent-side (+X), height (+Z)
+            rx = side_sway + lx * ct - ly_depth * st
+            ry = out_r + lx * st + ly_depth * ct
+            rz = up_z
+            p = base_v + (rot_z @ Vector((rx, ry, rz)))
+            row.append(bm.verts.new(p))
+        grid.append(row)
+
+    for i in range(n_len):
+        for j in range(n_wid):
+            v00, v01 = grid[i][j], grid[i][j + 1]
+            v10, v11 = grid[i + 1][j], grid[i + 1][j + 1]
+            try:
+                f = bm.faces.new((v00, v01, v11, v10))
+                f.smooth = True
+                u0 = j / float(n_wid)
+                u1 = (j + 1) / float(n_wid)
+                v0 = i / float(n_len)
+                v1 = (i + 1) / float(n_len)
+                for loop, uvc in zip(f.loops, ((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
+                    loop[uv_layer].uv = uvc
+            except ValueError:
+                pass
+
+
+def build_submerged_plants(plant_mat: bpy.types.Material) -> list[bpy.types.Object]:
+    """Original $0 sculpted submerged Amazonian aquatic plants rooted at origin (`AQ-237`).
+
+    Returns 3 named meshes:
+      - `plant_chain_sword_tuft`: arching slender grass blades (Helanthium tenellum) for pebble/sand clusters
+      - `plant_amazon_sword_rosette`: lush broad-leaf Amazon sword rosette (Echinodorus grisebachii)
+      - `plant_vallisneria_ribbon`: tall slender river-ribbon grass cluster swaying behind mid-ground branches
+    """
+    rng = np.random.default_rng(23709)
+
+    # 1. Dwarf Chain Sword / Amazon Grass Tuft (18 slender gracefully arching grass blades)
+    bm_grass = bmesh.new()
+    uv_grass = bm_grass.loops.layers.uv.new("UVMap")
+    for k in range(18):
+        ang = (k / 18.0) * math.tau + float(rng.uniform(-0.22, 0.22))
+        ring_r = float(rng.uniform(0.0, 0.055))
+        bx, by = math.cos(ang) * ring_r, math.sin(ang) * ring_r
+        outer = k >= 6
+        length = float(rng.uniform(0.42, 0.78) if outer else rng.uniform(0.32, 0.56))
+        arch_out = length * float(rng.uniform(0.36, 0.62) if outer else rng.uniform(0.14, 0.30))
+        droop = length * float(rng.uniform(0.18, 0.34) if outer else rng.uniform(0.05, 0.14))
+        add_aquatic_leaf_blade_to_bm(
+            bm_grass, uv_grass,
+            length=length,
+            max_width=float(rng.uniform(0.028, 0.044)),
+            arch_out=arch_out,
+            arch_droop=droop,
+            yaw=ang,
+            lean_rad=float(rng.uniform(0.28, 0.58) if outer else rng.uniform(0.08, 0.26)),
+            base_offset=(bx, by, -0.015),
+            shape="grass",
+            wave_amp=0.012,
+            twist_rad=float(rng.uniform(-0.35, 0.35)),
+            seed=10.0 + k * 2.3,
+        )
+    grass_obj = finalize_object("plant_chain_sword_tuft", bm_grass, plant_mat)
+
+    # 2. Broad-Leaf Amazon Sword Rosette (Echinodorus grisebachii, 15 lush tiered leaves)
+    bm_sword = bmesh.new()
+    uv_sword = bm_sword.loops.layers.uv.new("UVMap")
+    tiers = [
+        (6, 0.58, 0.82, 0.115, 0.155, 0.52, 0.24),  # Outer spreading mature leaves
+        (5, 0.80, 1.06, 0.130, 0.175, 0.34, 0.16),  # Mid arching hero leaves
+        (4, 0.94, 1.24, 0.105, 0.145, 0.16, 0.09),  # Tall upright young center leaves
+    ]
+    l_idx = 0
+    for count, lmin, lmax, wmin, wmax, lean, droop_frac in tiers:
+        phase = float(rng.uniform(0.0, math.tau))
+        for k in range(count):
+            l_idx += 1
+            ang = phase + (k / float(count)) * math.tau + float(rng.uniform(-0.18, 0.18))
+            length = float(rng.uniform(lmin, lmax))
+            width = float(rng.uniform(wmin, wmax))
+            add_aquatic_leaf_blade_to_bm(
+                bm_sword, uv_sword,
+                length=length,
+                max_width=width,
+                arch_out=length * (0.28 + lean * 0.45),
+                arch_droop=length * droop_frac,
+                yaw=ang,
+                lean_rad=lean + float(rng.uniform(-0.08, 0.10)),
+                base_offset=(math.cos(ang) * 0.025, math.sin(ang) * 0.025, -0.02),
+                shape="sword",
+                petiole_frac=0.22,
+                wave_amp=0.018,
+                twist_rad=float(rng.uniform(-0.28, 0.28)),
+                seed=40.0 + l_idx * 3.1,
+            )
+    sword_obj = finalize_object("plant_amazon_sword_rosette", bm_sword, plant_mat)
+
+    # 3. Tall Slender Vallisneria River Ribbon Cluster (12 sinuous current-swept blades)
+    bm_val = bmesh.new()
+    uv_val = bm_val.loops.layers.uv.new("UVMap")
+    for k in range(12):
+        ang = (k / 12.0) * math.tau + float(rng.uniform(-0.25, 0.25))
+        ring_r = float(rng.uniform(0.01, 0.08))
+        length = float(rng.uniform(1.15, 2.20))
+        # Subtle bias toward downstream laminar sweep (+X -> yaw around -pi/2 in Blender radial +Y frame)
+        flow_yaw = -math.pi * 0.5 + float(rng.uniform(-0.65, 0.65))
+        add_aquatic_leaf_blade_to_bm(
+            bm_val, uv_val,
+            length=length,
+            max_width=float(rng.uniform(0.044, 0.066)),
+            arch_out=length * float(rng.uniform(0.22, 0.38)),
+            arch_droop=length * float(rng.uniform(0.10, 0.20)),
+            yaw=flow_yaw,
+            lean_rad=float(rng.uniform(0.08, 0.24)),
+            base_offset=(math.cos(ang) * ring_r, math.sin(ang) * ring_r, -0.02),
+            shape="ribbon",
+            wave_amp=0.026,
+            twist_rad=float(rng.uniform(-0.75, 0.75)),
+            seed=80.0 + k * 4.7,
+        )
+    val_obj = finalize_object("plant_vallisneria_ribbon", bm_val, plant_mat)
+
+    return [grass_obj, sword_obj, val_obj]
+
+
 def export_selected_glb(objs: list[bpy.types.Object], out_name: str) -> dict:
     for o in bpy.context.selected_objects:
         o.select_set(False)
@@ -1404,8 +1786,11 @@ def render_hardscape_qa(
     bg_forest: bpy.types.Object,
     leaves: list[bpy.types.Object],
     frogbit: list[bpy.types.Object],
+    igapo_branches: list[bpy.types.Object],
+    submerged_plants: list[bpy.types.Object],
     leaves_only: bool = False,
     frogbit_only: bool = False,
+    branches_plants_only: bool = False,
 ):
     """Compose a Cycles blackwater studio preview of the complete igapo hardscape kit."""
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
@@ -1414,6 +1799,13 @@ def render_hardscape_qa(
     galhada.location = (2.85, 1.62, -2.55)
     curtain.location = (0.0, 1.72, 2.85)
     bg_forest.location = (0.0, 4.45, -2.55)
+    if len(igapo_branches) >= 2:
+        igapo_branches[0].location = (0.0, 2.25, -2.55)
+        igapo_branches[1].location = (-0.65, 0.35, -2.52)
+    if len(submerged_plants) >= 3:
+        submerged_plants[0].location = (1.15, 0.65, -2.54)
+        submerged_plants[1].location = (-1.65, 1.15, -2.54)
+        submerged_plants[2].location = (2.25, 2.10, -2.54)
     for idx, lf in enumerate(leaves):
         lf.location = (-1.6 + idx * 0.80, -0.35 + (idx % 2) * 0.45, -2.54)
 
@@ -1464,10 +1856,17 @@ def render_hardscape_qa(
 
     sc.render.image_settings.file_format = "JPEG"
     sc.render.image_settings.quality = 90
-    if frogbit_only:
+    if branches_plants_only:
+        aq237_dir = REPO_ROOT / "docs/asset-evidence/aq237"
+        aq237_dir.mkdir(parents=True, exist_ok=True)
+        for fb in frogbit:
+            fb.location = (1.85, 1.25, 2.75)
+        sc.render.resolution_x, sc.render.resolution_y = 1280, 760
+        sc.render.filepath = str(aq237_dir / "cycles-rio-negro-branches-plants.jpg")
+    elif frogbit_only:
         aq231_dir = REPO_ROOT / "docs/asset-evidence/aq231"
         aq231_dir.mkdir(parents=True, exist_ok=True)
-        for o in [buttress, galhada, curtain, bg_forest] + leaves:
+        for o in [buttress, galhada, curtain, bg_forest] + leaves + igapo_branches + submerged_plants:
             o.hide_render = True
         for fb in frogbit:
             fb.location = (0.0, 0.0, 0.48)
@@ -1479,7 +1878,7 @@ def render_hardscape_qa(
     elif leaves_only:
         aq229_dir = REPO_ROOT / "docs/asset-evidence/aq229"
         aq229_dir.mkdir(parents=True, exist_ok=True)
-        for fb in frogbit:
+        for fb in frogbit + igapo_branches + submerged_plants:
             fb.hide_render = True
         for idx, lf in enumerate(leaves):
             col = idx % 3
@@ -1502,7 +1901,7 @@ def render_hardscape_qa(
     bpy.data.objects.remove(cam, do_unlink=True)
     for lo in lights:
         bpy.data.objects.remove(lo, do_unlink=True)
-    for o in [buttress, galhada, curtain, bg_forest] + leaves + frogbit:
+    for o in [buttress, galhada, curtain, bg_forest] + leaves + frogbit + igapo_branches + submerged_plants:
         o.hide_render = False
         o.location = (0.0, 0.0, 0.0)
 
@@ -1511,16 +1910,19 @@ def main():
     wood_only = "--wood-only" in sys.argv
     leaves_only = "--leaves-only" in sys.argv
     frogbit_only = "--frogbit-only" in sys.argv
+    branches_plants_only = "--branches-plants-only" in sys.argv
     clear_scene()
     wood_paths = generate_wood_textures(1024)
     leaf_paths = generate_leaf_textures(1024)
     pebble_paths = generate_pebble_textures(512)
     frogbit_pad_paths, frogbit_root_paths = generate_frogbit_textures(512)
+    plant_paths = generate_submerged_plant_textures(512)
     wood_mat = make_pbr_material("RN_Driftwood_Mat", *wood_paths, normal_strength=1.18, double_sided=False)
     leaf_mat = make_pbr_material("RN_LeafLitter_Mat", *leaf_paths, normal_strength=0.95, double_sided=True)
     pebble_mat = make_pbr_material("RN_RiverPebble_Mat", *pebble_paths, normal_strength=0.85, double_sided=False)
     frogbit_pad_mat = make_pbr_material("RN_FrogbitPad_Mat", *frogbit_pad_paths, normal_strength=0.85, double_sided=True)
     frogbit_root_mat = make_pbr_material("RN_FrogbitRoot_Mat", *frogbit_root_paths, normal_strength=0.75, double_sided=False)
+    plant_mat = make_pbr_material("RN_SubmergedPlant_Mat", *plant_paths, normal_strength=0.85, double_sided=True)
 
     buttress = build_buttress_root_left(wood_mat)
     galhada = build_galhada_branch_right(wood_mat)
@@ -1528,24 +1930,35 @@ def main():
     bg_forest = build_background_forest(wood_mat)
     leaves = build_leaf_litter_kit(leaf_mat, wood_mat, pebble_mat)
     frogbit = build_floating_frogbit_cluster(frogbit_pad_mat, frogbit_root_mat)
+    igapo_branches = build_igapo_branches(wood_mat)
+    submerged_plants = build_submerged_plants(plant_mat)
 
     exported = []
-    if not leaves_only and not frogbit_only:
+    if branches_plants_only:
         exported.extend([
-            export_selected_glb([buttress], "rn-buttress-root-left"),
-            export_selected_glb([galhada], "rn-galhada-branch-right"),
-            export_selected_glb([curtain], "rn-surface-root-curtain"),
-            export_selected_glb([bg_forest], "rn-background-forest"),
+            export_selected_glb(igapo_branches, "rn-igapo-branches"),
+            export_selected_glb(submerged_plants, "rn-submerged-plants"),
+            export_selected_glb(frogbit, "rn-floating-frogbit"),
         ])
-    if not wood_only and not frogbit_only:
-        exported.append(export_selected_glb(leaves, "rn-leaf-litter-kit"))
-    if not wood_only and not leaves_only:
-        exported.append(export_selected_glb(frogbit, "rn-floating-frogbit"))
+    else:
+        if not leaves_only and not frogbit_only:
+            exported.extend([
+                export_selected_glb([buttress], "rn-buttress-root-left"),
+                export_selected_glb([galhada], "rn-galhada-branch-right"),
+                export_selected_glb([curtain], "rn-surface-root-curtain"),
+                export_selected_glb([bg_forest], "rn-background-forest"),
+                export_selected_glb(igapo_branches, "rn-igapo-branches"),
+                export_selected_glb(submerged_plants, "rn-submerged-plants"),
+            ])
+        if not wood_only and not frogbit_only:
+            exported.append(export_selected_glb(leaves, "rn-leaf-litter-kit"))
+        if not wood_only and not leaves_only:
+            exported.append(export_selected_glb(frogbit, "rn-floating-frogbit"))
 
     update_freshwater_manifest(exported)
     render_hardscape_qa(
-        buttress, galhada, curtain, bg_forest, leaves, frogbit,
-        leaves_only=leaves_only, frogbit_only=frogbit_only,
+        buttress, galhada, curtain, bg_forest, leaves, frogbit, igapo_branches, submerged_plants,
+        leaves_only=leaves_only, frogbit_only=frogbit_only, branches_plants_only=branches_plants_only,
     )
 
     for img in bpy.data.images:
