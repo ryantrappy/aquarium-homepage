@@ -168,6 +168,7 @@ export function createWebGPULighting(
     .add(shafts.sample(screenUV.add(vec2(shaftTexel.x.negate(), shaftTexel.y.negate()))).rgb)
     .mul(0.25)
     .mul(photoperiod ? photoperiod.shaftTintScale : vec3(1, 1, 1))
+    .mul(photoperiod ? photoperiod.reefDaylight.mul(.66).add(1) : 1)
   const bloomPass = createWebGPUBloomPass(source.rgb)
   const image = renderOutput(vec4(color.add(smoothShafts).add(bloomPass.rgb), 1), renderer.toneMapping, renderer.outputColorSpace)
   const pipeline = new RenderPipeline(renderer, vec4(image.rgb, 1))

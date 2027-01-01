@@ -21,6 +21,41 @@ import {
   evaluateOrganicCausticLayer,
 } from './webgpu-caustics'
 import { createSurfaceLibrary } from './webgpu-surfaces'
+import { bakeReefCaustics } from './webgpu-refraction'
+import { createWaterDisturbances } from './water-disturbances'
+
+it.each([256, 512])('bakes a continuous, repeatable %dpx refraction pattern in the spare green channel', size => {
+  const bytes = new Uint8Array(size * size * 4).fill(91)
+  const texture = new DataTexture(bytes, size, size)
+  bakeReefCaustics(texture)
+  const first = bytes.slice()
+  const value = (x: number, y: number) => first[4 * (y * size + x) + 1]
+  let total = 0, peaks = 0, interior = 0, seam = 0
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const light = value(x, y)
+      total += light
+      if (light > 192) peaks++
+      const dx = Math.abs(light - value((x + 1) % size, y))
+      const dy = Math.abs(light - value(x, (y + 1) % size))
+      if (x === size - 1) seam += dx
+      else interior += dx
+      if (y === size - 1) seam += dy
+      else interior += dy
+    }
+  }
+  // Wrapping has comparable contrast to a step inside the tile. Both
+  // quality levels preserve a broad dim field with sparse focal ridges.
+  expect(seam * (size - 1)).toBeLessThan(2 * interior)
+  expect(total / (size * size)).toBeGreaterThan(29)
+  expect(total / (size * size)).toBeLessThan(44)
+  expect(peaks / (size * size)).toBeGreaterThan(.01)
+  expect(peaks / (size * size)).toBeLessThan(.08)
+  expect(first.every((byte, i) => i % 4 === 1 || byte === 91)).toBe(true)
+  bakeReefCaustics(texture)
+  expect(bytes.every((byte, i) => first[i] === byte)).toBe(true)
+  texture.dispose()
+})
 
 describe('webgpu-caustics (AQ-70.6.3)', () => {
   it('extinguishes caustics in cast shadows and ramps cleanly into direct overhead light', () => {
@@ -131,6 +166,9 @@ it('samples the two shared wave layers with the live swimmer phase and skips sep
   const lighting = createWebGPUPhotoperiodUniforms()
   const library = createSurfaceLibrary(renderer, new CubeTexture(), new DataTexture(), undefined, lighting)
   const caustics = createCaustics(32)
+  const water = createWaterDisturbances().uniforms
+  caustics.uniforms.uReefWaveTime = water.time
+  caustics.uniforms.uReefShimmerTime = water.shimmerTime
   const source = new MeshStandardMaterial()
   const mesh = new SkinnedMesh(new BoxGeometry(0.4, 1.1, 2), source)
   const binding = bindFishFlexToModel(mesh, 'ocellaris-clownfish', 42)!
@@ -153,6 +191,8 @@ it('samples the two shared wave layers with the live swimmer phase and skips sep
   const flank = readSampling()
   expect(flank.samples.size).toBe(2)
   expect(flank.inputs.has(caustics.uniforms.uCausticTime)).toBe(true)
+  expect(flank.inputs.has(water.time)).toBe(true)
+  expect(flank.inputs.has(water.shimmerTime)).toBe(true)
   expect(flank.inputs.has(lighting.fishCausticGainScale)).toBe(true)
   for (const part of ['FISH_EYE', 'FISH_FIN']) {
     material.defines = { [part]: 1 }

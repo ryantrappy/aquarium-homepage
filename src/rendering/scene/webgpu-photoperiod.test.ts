@@ -27,7 +27,7 @@ import { applyCoralRawMaskMaterial } from './coral-material'
 import { getSurfaceInputs } from './surface-inputs'
 
 describe('webgpu-photoperiod (AQ-171)', () => {
-  it('preserves exact origin/main WebGPU daylight appearance with zero drift', () => {
+  it('preserves the calibrated base daylight preset before reef light transport', () => {
     const day = evaluateWebGPUPhotoperiod({ daylight: 1, sunset: 0, actinic: 0 })
 
     expect(day.exposure).toBe(WEBGPU_FIXTURE.exposure)
@@ -122,6 +122,20 @@ describe('webgpu-photoperiod (AQ-171)', () => {
     // Transitional auto blend lies strictly between presets
     uniforms.apply({ daylight: 0, sunset: 0.5, actinic: 0.5 })
     expect(uniforms.fluorescenceGain.value).toBeCloseTo(0.68, 6)
+  })
+
+  it('crossfades the reef daylight contribution with Auto weights and excludes blackwater', () => {
+    const uniforms = createWebGPUPhotoperiodUniforms({ daylight: 2, sunset: 1, actinic: 1 })
+    const light = uniforms.reefDaylight
+    expect(light.value).toBe(.5)
+    uniforms.apply({ daylight: 3, sunset: 1, actinic: 0 })
+    expect(light.value).toBe(.75)
+    uniforms.apply({ daylight: 1, sunset: 0, actinic: 0 }, undefined, 'rio-negro')
+    expect(light.value).toBe(0)
+    uniforms.apply({ daylight: 0, sunset: 0, actinic: 1 })
+    expect(light.value).toBe(0)
+    uniforms.apply({ daylight: 1, sunset: 0, actinic: 0 })
+    expect(light.value).toBe(1)
   })
 
   it('marks rear backdrop and sandEdge materials as live uniform observers and produces biofluorescence nodes for corals', () => {

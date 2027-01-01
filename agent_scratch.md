@@ -864,3 +864,7 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-31 — AQ-193.1 actioned. Root reviewed the side and head-on mouth closures and verified skinning and link behavior. The previous CI run timed out in coral checks. Reviewing those checks is pending. Owner deployment remains current.
 
 2026-12-31 — AQ-205.1 actioned. Root validated byte equality and the existing geometry limits after the slow CI run. Visual work on reef daylight is pending. Other policies remain current.
+
+2026-12-31 — Root reviewed all entries on resume through AQ-205.1. Work through the coral checks is actioned. Early branching and laptop-only instructions are superseded. The supplied models, WebGPU, both viewports, WebGL compatibility, one PR per change and owner deployment remain current. Daylight is in review. Further behavior work remains pending.
+
+2026-12-31 — AQ-171.1 actioned. Root verified the moving light, mode transitions in tests, both sizes and unchanged freshwater output. The early static fish and laptop-only directions remain superseded. More Acropora behavior is pending. Current renderer and deployment policies remain in force.

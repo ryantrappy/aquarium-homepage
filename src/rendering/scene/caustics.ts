@@ -139,6 +139,9 @@ export function generateCausticsTexture(size: number = CAUSTIC_TEXTURE_SIZE): TH
 export type CausticUniforms = {
   uCausticMap: { value: THREE.Texture }
   uCausticTime: { value: number }
+  /** Optional WebGPU clocks shared with the water surface and the pump. */
+  uReefWaveTime?: { value: number }
+  uReefShimmerTime?: { value: number }
   /** Unit sun direction (toward the key light) for the slant projection. */
   uSunDir: { value: THREE.Vector3 }
   /** Water-surface height for the slant projection. */
