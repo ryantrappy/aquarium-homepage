@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error Run the offline baker directly without a declaration file.
-import { visibleFaces } from '../../../scripts/reef-overview.mjs'
+import { colonyFaces, visibleFaces } from '../../../scripts/reef-overview.mjs'
 import webglMasks from '../assets/reef-fresh/overview.json'
 import nativeMasks from '../assets/reef-fresh/overview-webgpu.json'
 import { createCaustics } from './caustics'
@@ -37,6 +37,23 @@ describe('conservative colony visibility bake', () => {
     expect(bake(1.0001)).toBe(0b111)
     expect(bake(2, [0, 1], 1.001)).toBe(0b111)
     expect(bake(2, [0.7, 0.3])).toBe(0b111)
+  })
+
+  it('never culls a moving arm or lets it hide a rigid face behind it', () => {
+    const points = new Float64Array([
+      0, 0, 1, 1, 0, 1, .5, 1, 1,
+      .45, .3, 2, .55, .3, 2, .5, .4, 2,
+    ])
+    const order = new Uint16Array([0, 1, 2, 3, 4, 5])
+    const motion = new THREE.Int8BufferAttribute(new Int8Array(24), 4, true)
+    expect(colonyFaces(points.slice(), order, motion, 64)[0]).toBe(1)
+    // Soft tip behind a static wall.
+    motion.setW(5, .5)
+    expect(colonyFaces(points.slice(), order, motion, 64)[0]).toBe(3)
+    // The moving shoulder crosses in front of the wall.
+    motion.setW(5, 0)
+    motion.setW(2, -.5)
+    expect(colonyFaces(points.slice(), new Uint16Array([3, 4, 5, 0, 1, 2]), motion, 64)[0]).toBe(3)
   })
 })
 
@@ -158,10 +175,20 @@ it.each([true, false])('matches each Max mask and assembled world transform (Web
     const source = mesh.geometry.index
     mesh.onBeforeRender(renderer as unknown as THREE.WebGLRenderer, scene, camera, mesh.geometry, mesh.material, new THREE.Group())
     expect(mesh.geometry.index.count, mesh.name).toBeLessThan(source.count)
+    const motion = mesh.geometry.getAttribute('branchPolyp')
+    if (motion) {
+      const first = Math.floor(source.array.findIndex((i: number) => motion.getW(i) !== 0) / 3) * 3
+      expect(first).toBeGreaterThan(0)
+      const visible = mesh.geometry.index.array
+      const offset = visible.length - (source.count - first)
+      let lost = 0
+      for (let i = first; i < source.count; i++) if (source.array[i] !== visible[offset + i - first]) lost++
+      expect(lost, mesh.name).toBe(0)
+    }
     skipped += (source.count - mesh.geometry.index.count) / 3
     assembly.restoreOverviewIndices?.()
     expect(mesh.geometry.index).toBe(source)
   })
-  expect(skipped).toBe(webgpu ? 668129 : 651643)
+  expect(skipped).toBe(webgpu ? 647871 : 651643)
   assembly.dispose()
 }, 20_000) // Loads and assembles every real Max colony, including its procedural geometry.

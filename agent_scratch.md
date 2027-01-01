@@ -868,3 +868,5 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2026-12-31 — Root reviewed all entries on resume through AQ-205.1. Work through the coral checks is actioned. Early branching and laptop-only instructions are superseded. The supplied models, WebGPU, both viewports, WebGL compatibility, one PR per change and owner deployment remain current. Daylight is in review. Further behavior work remains pending.
 
 2026-12-31 — AQ-171.1 actioned. Root verified the moving light, mode transitions in tests, both sizes and unchanged freshwater output. The early static fish and laptop-only directions remain superseded. More Acropora behavior is pending. Current renderer and deployment policies remain in force.
+
+2026-12-31 — AQ-224.1 actioned. Root inspected the low rim fix, 10,908 short arms and shadow cost. Earlier requests remain actioned or superseded as recorded. WebGPU, both sizes, scoped PRs and owner deployment remain current. Pectoral work and Max performance are pending.

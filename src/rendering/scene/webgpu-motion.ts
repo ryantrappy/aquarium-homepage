@@ -2,6 +2,7 @@ import type { Node } from 'three/webgpu'
 import { attribute, float, normalLocal, positionLocal, reference, uv, vec2, vec3, vec4, wgslFn } from 'three/tsl'
 import { FLEX_MOUTH_RETRACTION_RATIO } from './fish-body-flex'
 import { ACAN_REACH } from './acan-tissue'
+import { BRANCH_POLYP_REACH } from './branch-tissue'
 import type { FishFlexUniforms } from './fish-flex-material'
 import { STRAND_SHOULDER } from './strand-flow'
 import type { SurfaceInputs } from './surface-inputs'
@@ -78,6 +79,42 @@ export function fishPosition(u: FishFlexUniforms) {
     vec4(u.uFlexSnoutZ.value, u.uFlexBodyLength.value, u.uFlexBodyHalfHeight.value, live(u.uFlexEnabled)),
     vec4(live(u.uFlexWaveNumber), live(u.uFlexEnvelopeA), live(u.uFlexEnvelopeP), FLEX_MOUTH_RETRACTION_RATIO),
     vec4(live(u.uFlexTailAmplitude), live(u.uFlexFinRippleAmp), gill, mouth), cycle)
+}
+
+// The merged SPS mesh is stored open. Retract along each arm's individual
+// reach, then deflect it perpendicular to that direction. The calcified
+// branches, corallite walls and tentacle roots have an exact zero mask.
+const branchPolyp = wgslFn<[Node, Node, Node, Node]>(`
+fn reefBranchPolyp(p: vec3f, arm: vec4f, flow: vec3f, response: vec4f) -> vec3f {
+  if (arm.w == 0.0) { return p; }
+  let reach = arm.xyz * ${BRANCH_POLYP_REACH};
+  let size = length(reach);
+  let axis = reach / max(size, 0.00001);
+  let phase = 6.2831853 * abs(arm.w);
+  let mid = arm.w < 0.0;
+  let t = flow.x;
+  let breath = sin(0.63 * t + phase + 0.42 * sin(0.91 * t - phase));
+  let rest = 0.58 + 0.126 * breath + 0.072 * cos(phase);
+  let open = mix(rest, 0.94 + 0.06 * breath, max(0.86 * response.x, response.y));
+  let surge = t * 1.04 - dot(p, vec3f(4.3, -2.5, 3.1)) - 0.37 * sin(phase);
+  let eddy = sin(2.73 * t + phase);
+  let drift = vec3f(sin(surge) + 0.25 * eddy - flow.z + 0.51 * response.w,
+                    0.18 * cos(surge + phase), 0.39 * cos(0.71 * surge) + 0.21 * eddy);
+  let bend = drift - axis * dot(axis, drift);
+  let sway = 0.22 * flow.y * (1.0 + ${CORAL_POLYP_LIMITS.MAX_FEEDING_SWAY_BOOST} * response.z);
+  // Shorten the projected reach through the bend instead of stretching.
+  let tilt = bend * sway * open * select(1.0, 0.33, mid);
+  let axial = inverseSqrt(1.0 + dot(tilt, tilt)) * open;
+  return p + (reach * (axial - 1.0) + tilt * (size * axial)) * select(1.0, 0.18, mid);
+}`)
+
+export function branchPolypPosition(
+  time: Node<'float'>, flow?: WebGPUReefFlowUniforms, response?: WebGPUCoralPolypUniforms,
+) {
+  const pump = flow ? vec3(time.add(live(flow.phaseOffset)), live(flow.ampScale), live(flow.leanX)) : vec3(time, 1, 0)
+  const feeding = response ? vec4(live(response.nightMotion), live(response.feedingPuff),
+    live(response.feedingSway), live(response.feedingBiasX)) : vec4(0)
+  return branchPolyp(positionLocal, attribute('branchPolyp', 'vec4'), pump, feeding) as Node<'vec3'>
 }
 
 // One reversing current passes through the colony. The wave reaches each

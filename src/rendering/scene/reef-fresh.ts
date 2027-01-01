@@ -5,7 +5,7 @@ import { inflateAcan } from './acan-tissue'
 import { extendScrollPolyps } from './scroll-polyps'
 import { growTentacles } from './reef-tentacles'
 import { markBranchGrowth } from './branch-growth'
-import { joinBranchSeams, shapeRadialCups } from './branch-tissue'
+import { installBranchShadowRange, joinBranchSeams, shapeRadialCups } from './branch-tissue'
 import { layerMontipora, polypPlacements, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { installOverviewIndex, type OverviewFaces } from './reef-overview'
 import { applyReefVisibility } from './reef-visibility'
@@ -728,6 +728,7 @@ export function assembleReefFreshScene(options: {
 
   // 1. Watertight live rock arch + carved right-side eel cave
   const ownedGeometry: THREE.BufferGeometry[] = []
+  const restoreIndices: Array<() => void> = []
   const rockClone = cloneObjectWithUniqueMaterials(liverockSource)
   ownedMaterials.push(...rockClone.ownedMaterials)
   rockClone.root.traverse(node => {
@@ -845,6 +846,10 @@ export function assembleReefFreshScene(options: {
       if (grown) {
         node.geometry = grown
         ownedGeometry.push(grown)
+        if (grown.hasAttribute('branchPolyp')) {
+          const restore = installBranchShadowRange(node)
+          if (restore) restoreIndices.push(restore)
+        }
       }
       node.castShadow = isTallShadowCaster
       // Three's WebGPU VSMShadowMap renders every `receiveShadow` mesh into the shadow
@@ -887,6 +892,7 @@ export function assembleReefFreshScene(options: {
             node.customDepthMaterial = depthMaterial
           } else {
             applyReefFreshVisualGrading(mat, coralGradingProfile(entry, options.webgpu))
+            if (grown?.hasAttribute('branchPolyp')) setSurfaceInputs(mat, { branchPolyps: true })
             if (tissue) setSurfaceInputs(mat, { tissue })
             if (tissue === 'acan') mat.normalScale.multiplyScalar(.31)
             if (tissue === 'zoanthid' || tissue === 'torch' || tissue === 'bubble') mat.side = THREE.FrontSide
@@ -971,7 +977,6 @@ export function assembleReefFreshScene(options: {
   reefGroup.updateWorldMatrix(true, true)
   rubbleGroup?.updateWorldMatrix(true, true)
 
-  const restoreIndices: Array<() => void> = []
   const masks = options.overviewFaces
   if (!narrow && masks) {
     reefGroup.traverse(mesh => {

@@ -19,10 +19,23 @@ export function overviewMasks(reef, { overviewEye, overviewSignature }) {
       coords[i * 3 + 1] = v.y / -v.z
       coords[i * 3 + 2] = -v.z
     }
-    const mask = Buffer.from(visibleFaces(coords, mesh.geometry.index.array))
+    const mask = Buffer.from(colonyFaces(coords, mesh.geometry.index.array, mesh.geometry.getAttribute('branchPolyp')))
     result[id] = { signature: overviewSignature(mesh, mask.toString('latin1')), faces: mask.toString('base64') }
   })
   return result
+}
+
+// The moving polyp triangles are appended after the rigid cup walls.
+// They can swing out from behind a branch and expose it in turn. Exclude
+// them from both the coverage proof and the set of faces we can discard.
+export function colonyFaces(coords, index, motion, size = 2048) {
+  const first = motion ? index.findIndex(vertex => motion.getW(vertex) !== 0) : -1
+  if (first < 0) return visibleFaces(coords, index, size)
+  const rigid = Math.floor(first / 3)
+  const mask = new Uint8Array(Math.ceil(index.length / 24))
+  if (rigid) mask.set(visibleFaces(coords, index.subarray(0, 3 * rigid), size))
+  for (let i = rigid; i < index.length / 3; i++) mask[i >> 3] |= 1 << (i & 7)
+  return mask
 }
 
 // Weld exact projected triples only to match the same geometric edge across

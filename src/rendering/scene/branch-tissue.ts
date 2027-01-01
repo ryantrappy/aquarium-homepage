@@ -3,6 +3,30 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { markBranchGrowth } from './branch-growth'
 import { CoralSkin } from './coral-skin'
 
+const rigidIndexCounts = new WeakMap<THREE.BufferGeometry, number>()
+
+// Individual arms are narrower than a texel in the tank's shadow map.
+// Keep the rigid cups as casters, with the full colony for the camera,
+// reflections and picking. The caller also restores interrupted passes.
+export function installBranchShadowRange(mesh: THREE.Mesh) {
+  const geometry = mesh.geometry
+  const count = rigidIndexCounts.get(geometry)
+  if (!count || mesh.onBeforeShadow !== THREE.Mesh.prototype.onBeforeShadow
+    || mesh.onAfterShadow !== THREE.Mesh.prototype.onAfterShadow) return
+  let active = false
+  const restore = () => {
+    if (active) geometry.setDrawRange(0, Infinity)
+    active = false
+  }
+  mesh.onBeforeShadow = () => {
+    if (mesh.geometry !== geometry || geometry.drawRange.start || geometry.drawRange.count !== Infinity) return
+    geometry.setDrawRange(0, count)
+    active = true
+  }
+  mesh.onAfterShadow = restore
+  return restore
+}
+
 // The same piece of living tissue is split at every face-colour change in
 // the branch exports. Join exact positions only, averaging the pigmentation
 // and shading normals. Keep the original triangle order and the source GLB.
@@ -101,7 +125,8 @@ export function shapeRadialCups(geometry: THREE.BufferGeometry) {
   const point = new THREE.Vector3(), radial = new THREE.Vector3(), n = new THREE.Vector3()
   const ring = new Uint32Array(6)
   const buds = new CoralSkin()
-  const oral = new THREE.Vector3()
+  const stalks: number[] = []
+  const oral = new THREE.Vector3(), rim = new THREE.Vector3()
   for (let start = 0; start < p.count; start++) {
     if (next[start] < 0) continue
     let j = start, size = 0
@@ -155,45 +180,108 @@ export function shapeRadialCups(geometry: THREE.BufferGeometry) {
         THREE.MathUtils.smoothstep(radial.x * Math.cos(phase) + radial.z * Math.sin(phase), .5, .97)
       color.setXYZ(inner, .54 * color.getX(inner) + fleck, .44 * color.getY(inner) + .74 * fleck, .42 * color.getZ(inner) + .54 * fleck)
     }
-    if (Math.sin(phase * 5) > .26) feedingTips(buds, oral.divideScalar(6), axis, length, phase)
+    // Most cups are retracted. Group the visible arms at individual
+    // mouths, with the aperture measured after bending the branch.
+    if (Math.sin(phase * 5) > .935) {
+      oral.divideScalar(6)
+      rim.set(0, 0, 0)
+      for (const foot of ring) rim.add(point.fromBufferAttribute(p, lip[foot]))
+      rim.divideScalar(6)
+      axis.subVectors(rim, oral)
+      const depth = axis.length()
+      if (depth < 1e-5) continue
+      axis.divideScalar(depth)
+      let radius = 0, low = Infinity, high = -Infinity
+      for (const foot of ring) {
+        point.fromBufferAttribute(p, inside[lip[foot]])
+        radius += point.sub(oral).projectOnPlane(axis).length()
+        const h = point.fromBufferAttribute(p, lip[foot]).sub(oral).dot(axis)
+        low = Math.min(low, h)
+        high = Math.max(high, h)
+      }
+      // A sharply folded cup can cut through the arms as they spread.
+      // Allow one stalk radius between the low rim and the mouth, and
+      // room for the upper arms to spread even at daylight extension.
+      radius = Math.min(radius / 6, .29 * length)
+      if (low > .25 * radius && high < 1.67 * radius) feedingTips(buds, stalks, oral, axis, radius, depth, phase)
+    }
   }
+  // Only the skeleton determines terminal growth, even when a polyp
+  // projects beyond the end of a branch.
+  markBranchGrowth(geometry, cups)
   if (buds.vertexCount) {
     const tips = buds.geometry()
     tips.deleteAttribute('uv')
     tips.deleteAttribute('uv1')
-    geometry = mergeGeometries([geometry, tips]) ?? geometry
+    const tissue = new Uint8Array(buds.vertexCount * 4)
+    for (let i = 3; i < tissue.length; i += 4) tissue[i] = 255
+    tips.setAttribute('branchTissue', new THREE.BufferAttribute(tissue, 4, true))
+    const combined = mergeGeometries([geometry, tips])
+    if (combined) {
+      // A fixed base, a flexing middle and a rounded end. The sign of
+      // the timing byte distinguishes the middle from the end.
+      const motion = new THREE.BufferAttribute(new Int8Array(combined.attributes.position.count * 4), 4, true)
+      for (let i = 0, first = p.count; i < stalks.length; i += 4, first += 10) {
+        for (let j = 3; j < 10; j++) {
+          motion.setXYZW(first + j, stalks[i], stalks[i + 1], stalks[i + 2], stalks[i + 3] * (j < 6 ? -1 : 1))
+        }
+      }
+      rigidIndexCounts.set(combined, geometry.index!.count)
+      geometry = combined.setAttribute('branchPolyp', motion)
+    }
   }
   geometry.computeBoundingBox()
   geometry.computeBoundingSphere()
-  return markBranchGrowth(geometry, cups)
+  return geometry
 }
 
-// One or two partially extended pale tentacles emerge from the actual
-// oral disc on some branches. The surrounding polyps remain retracted.
-function feedingTips(skin: CoralSkin, mouth: THREE.Vector3, axis: THREE.Vector3, length: number, phase: number) {
-  const u = new THREE.Vector3(Math.cos(phase), .18, Math.sin(phase)).projectOnPlane(axis).normalize()
+// Local metres per unit of signed normalized reach in the vertex shader.
+export const BRANCH_POLYP_REACH = .014
+
+// Twelve alternating short and long arms. Fan outward from inside the
+// mouth, leaving an open centre. The pigment lightens through the tip.
+function feedingTips(skin: CoralSkin, stalks: number[], mouth: THREE.Vector3, axis: THREE.Vector3,
+  radius: number, depth: number, phase: number) {
+  if (radius < 1e-5) return
+  const u = new THREE.Vector3().setComponent(Math.abs(axis.y) < .9 ? 1 : 0, 1).projectOnPlane(axis).normalize()
   const v = new THREE.Vector3().crossVectors(axis, u)
-  const point = new THREE.Vector3()
+  const point = new THREE.Vector3(), root = new THREE.Vector3(), radial = new THREE.Vector3()
+  const travel = new THREE.Vector3(), tangent = new THREE.Vector3(), cross = new THREE.Vector3()
   const pigment = new THREE.Color()
-  const count = Math.cos(phase * 3) > .81 ? 2 : 1
-  for (let i = 0; i < count; i++) {
-    const reach = (.409 + .132 * Math.sin(phase * 7)) * (1 - .26 * i)
-    const lean = i ? -.26 : .19
-    for (let row = 0; row < 2; row++) {
-      const radius = row ? .089 : .138
-      const height = row ? reach : -.12
-      if (row) pigment.setRGB(.93, .71, .51)
-      else pigment.setRGB(.31, .108, .071)
+  const opening = .91 + .17 * Math.sin(phase * 2.7)
+  const hue = .5 + .5 * Math.cos(phase * 1.37)
+  for (let i = 0; i < 12; i++) {
+    const outer = i % 2
+    const t = phase + Math.PI / 6 * i + .052 * Math.sin(phase + i * 2.3)
+    radial.copy(u).multiplyScalar(Math.cos(t)).addScaledVector(v, Math.sin(t))
+    tangent.crossVectors(axis, radial)
+    root.copy(mouth).addScaledVector(radial, radius * (outer ? .58 : .34)).addScaledVector(axis, -.15 * radius)
+    const reach = opening * (2.39 - .47 * outer + .42 * Math.cos(phase + i * 1.71))
+    const flare = .83 + outer * .95 + .32 * Math.sin(phase + i * 3.92)
+    travel.copy(axis).multiplyScalar(reach).addScaledVector(radial, flare).multiplyScalar(radius)
+    const timing = .51 + .47 * Math.sin(phase * .71 + .28 * Math.sin(t))
+    point.copy(travel).divideScalar(BRANCH_POLYP_REACH).clampScalar(-1, 1)
+    stalks.push(point.x, point.y, point.z, timing)
+    const collar = depth + .32 * radius
+    cross.crossVectors(tangent, travel).normalize().lerp(radial, .32).normalize()
+    for (let row = 0; row < 3; row++) {
+      const width = radius * (row === 2 ? .182 : .249)
+      if (row === 2) pigment.setRGB(.79 + .17 * hue, .83 - .28 * hue, .39 + .06 * hue)
+      else if (row === 1) pigment.setRGB(.46 + .19 * hue, .43 - .11 * hue, .24)
+      else pigment.setRGB(.26, .115, .078)
       for (let side = 0; side < 3; side++) {
-        const t = side * 2 * Math.PI / 3
-        point.copy(mouth).addScaledVector(axis, height * length)
-          .addScaledVector(u, length * (radius * Math.cos(t) + lean * (row ? 1 : .24)))
-          .addScaledVector(v, length * radius * Math.sin(t))
+        const angle = side * 2 * Math.PI / 3
+        point.copy(root).addScaledVector(axis, row ? collar : 0).addScaledVector(travel, row === 2 ? 1 : 0)
+          .addScaledVector(cross, width * Math.cos(angle)).addScaledVector(tangent, width * Math.sin(angle))
+        // Stay inside the cup until the arm clears the lip, then curl
+        // outward. Vary the bend slightly around the same oral disc.
+        if (row === 1) point.addScaledVector(radial, .13 * flare * radius)
+          .addScaledVector(tangent, .09 * radius * Math.cos(2 * t + phase))
         skin.point(point, 0, 0, 0, 0, pigment)
       }
+      if (row) skin.join(3)
     }
-    skin.join(3)
-    point.copy(mouth).addScaledVector(axis, length * (reach + .07)).addScaledVector(u, length * lean)
+    point.copy(root).addScaledVector(axis, collar).addScaledVector(travel, 1.09)
     skin.point(point, 0, 0, 0, 0, pigment)
     skin.close(3)
   }

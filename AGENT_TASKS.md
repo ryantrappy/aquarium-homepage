@@ -4,7 +4,7 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-171.1, AQ-205.1, AQ-193.1, AQ-183.1, AQ-196.1, AQ-233, AQ-194, AQ-70.11.16, AQ-70.11.15, AQ-70.11.14, AQ-70.11.13, AQ-70.11.12, AQ-70.11.11, AQ-224, AQ-223, AQ-222, AQ-221, AQ-193, AQ-199, AQ-209, AQ-190, AQ-188, AQ-187, AQ-186, AQ-185, AQ-184, AQ-183, AQ-167, AQ-166, AQ-165, AQ-164, AQ-163, AQ-161, AQ-159, AQ-157, AQ-17.2, AQ-17, AQ-16, AQ-154, AQ-155, AQ-70.9, AQ-70.10, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-224.1, AQ-171.1, AQ-205.1, AQ-193.1, AQ-183.1, AQ-196.1, AQ-233, AQ-194, AQ-70.11.16, AQ-70.11.15, AQ-70.11.14, AQ-70.11.13, AQ-70.11.12, AQ-70.11.11, AQ-224, AQ-223, AQ-222, AQ-221, AQ-193, AQ-199, AQ-209, AQ-190, AQ-188, AQ-187, AQ-186, AQ-185, AQ-184, AQ-183, AQ-167, AQ-166, AQ-165, AQ-164, AQ-163, AQ-161, AQ-159, AQ-157, AQ-17.2, AQ-17, AQ-16, AQ-154, AQ-155, AQ-70.9, AQ-70.10, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
 Updated: 2026-12-31
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
@@ -17,6 +17,12 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Living radial polyps on seven WebGPU colonies — 2026-12-31
+
+AQ-224.1 fits short groups of 12 tentacles to 909 selected openings on Max. The measured rings keep steep and distorted cups recessed. Motion follows the shared current and feeding and night responses. The native overview includes all soft faces, and the rigid cups cast shadows. No Blender, GLB or WebGL changes. The [matched detail](docs/asset-evidence/aq224-1/cups.webp) shows the old version above the new one. The [feeding clip](docs/asset-evidence/aq224-1/feeding.webp) uses the real controller with eight staged plankton samples. See the [desktop](docs/asset-evidence/aq224-1/reef.webp) and [phone](docs/asset-evidence/aq224-1/phone.webp).
+
+Root reviewed Max and Standard close-ups through a feeding response, actinic and daylight tank views, both production viewports, the five links, controls, fallback and reduced motion. WebGPU Max comparison frames use 115 draws and 84 textures as before, with triangles rising from 4,154,299 to 4,259,805. Production desktop Max at 2× DPR averaged 41.94, 41.94 and 39.07 ms per frame over three 180-frame samples. AQ-203 remains open. All 1,972 tests, typecheck, asset checks, 27 clips, build and Backlog integrity passed. Fine pectoral control is pending. The owner handles deployment.
 
 ## Daylight across the fish and reef — 2026-12-31
 

@@ -1,6 +1,6 @@
 import { corallites, reliefNormal } from './webgpu-corallites'
 import type { DataTexture, MeshStandardNodeMaterial, Node } from 'three/webgpu'
-import { attribute, float, mix, positionGeometry, smoothstep, vec3 } from 'three/tsl'
+import { attribute, float, mix, positionGeometry, smoothstep, step, varying, vec3 } from 'three/tsl'
 
 /**
  * Pure TypeScript reference for the subtle subsurface wrap-light curve that lifts
@@ -20,11 +20,13 @@ export function evaluateAcroporaCoralliteWrap(upY: number, heightRatio: number):
 export function shadeWebGPUAcropora(
   node: MeshStandardNodeMaterial, map: DataTexture, baseColor: Node<'vec3'>, branchHeight: number,
   up: Node<'float'>, sun: Node<'float'>, rim: Node<'float'>, emission: Node<'vec3'>,
+  branchPolyps = false,
 ) {
   const height = positionGeometry.y.div(Math.max(.05, branchHeight)).clamp()
   const mask = attribute('branchTissue', 'vec4')
   const extension = mask.r
   const detail = corallites(map, .0065 + .0029 * branchHeight)
+  const grain = corallites(map, .00145).b.sub(.5)
   const tip = extension.mul(detail.b.mul(.32).add(.81)).clamp()
   const sunlit = sun.mul(.45).add(.55).mul(mask.a.mul(.52).add(.48))
   const coenosteum = detail.r.mul(detail.b.mul(.90).add(.35)).mul(mask.g.oneMinus())
@@ -41,19 +43,25 @@ export function shadeWebGPUAcropora(
   const ivory = vec3(.62, .48, .27).add(pigment.mul(.83))
   const tint = mix(tissue, ivory, tip.mul(.69))
   const polyp = mask.g.mul(detail.b).mul(sunlit)
-  const color = tint.mul(detail.b.mul(1.11).add(.54)).mul(pore)
+  const skeleton = tint.mul(detail.b.mul(.82).add(.69).add(grain.mul(.62))).mul(pore)
     .add(tint.mul(.43).add(vec3(.185, .102, .049)).mul(lip))
     .mul(mask.a.mul(.51).add(.65))
-  node.roughnessNode = mix(float(.82), float(.54), detail.a)
-  node.normalNode = reliefNormal(detail.a.mul(.003))
+  // Interpolate a tip mask from the moving vertices. The fine arms
+  // transmit light and don't carry another layer of skeletal pores.
+  const arm = branchPolyps ? varying(step(.001, attribute('branchPolyp', 'vec4').w.abs())) : float(0)
+  const color = mix(skeleton, baseColor, arm)
+  node.roughnessNode = mix(mix(float(.82), float(.54), detail.a), float(.36), arm)
+  node.normalNode = reliefNormal(detail.a.mul(.0016).add(grain.mul(.00036)).mul(arm.oneMinus()))
 
   const wrap = smoothstep(-.72, .08, up).oneMinus().mul(height.mul(.055).add(.045))
   const scatter = rim.pow(2).mul(tip.mul(.25).add(lip.mul(.15)))
   const bounce = color.mul(wrap.add(scatter).add(polyp.mul(.10)).add(.22))
   const transmission = ivory.mul(tip).mul(sun.mul(.14).add(.07))
+    .add(baseColor.mul(arm).mul(rim.mul(.45).add(.34)))
   // Excitation is applied by the fixture. Confine emission to new tissue
   // and raised polyps even in the actinic phase.
   const fluorescence = pigment.mul(1.45).add(vec3(.075, .16, .18)).mul(tip.mul(.76).add(lip.mul(.23)))
     .add(vec3(.13, .37, .26).mul(polyp))
+    .add(baseColor.mul(vec3(.54, 1.25, .61)).mul(arm))
   return { color, emission: emission.add(bounce).add(transmission), fluorescence }
 }
