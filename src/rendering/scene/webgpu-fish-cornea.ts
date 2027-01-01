@@ -74,9 +74,14 @@ fn reefCornea(disc: vec2f, side: f32, model: mat4x4f, p: vec3f,
   return (surface + transmitted) * mask * facing;
 }`)
 
+export function hasReefBodyAtlas(node: MeshStandardNodeMaterial, species?: string): species is string {
+  return !!species && Object.hasOwn(REEF_EYE_PROFILES, species)
+    && !node.defines?.FISH_FIN && !node.defines?.FISH_EYE
+    && !!node.map && node.roughnessMap?.name === `${species}-orm`
+}
+
 export function reefCornealLight(node: MeshStandardNodeMaterial, species: string | undefined, pigment: Node<'vec3'>) {
-  if (!species || node.defines?.FISH_FIN || node.defines?.FISH_EYE || !node.map || !node.roughnessMap) return
-  if (!Object.hasOwn(REEF_EYE_PROFILES, species) || node.roughnessMap.name !== `${species}-orm`) return
+  if (!hasReefBodyAtlas(node, species)) return
   const [x, y, rx, ry] = REEF_EYE_PROFILES[species]!
   const disc = uv().mul(vec2(1206, 804)).sub(vec2(x, y)).div(vec2(rx, -ry))
   return reflectFixture(disc, positionGeometry.x.sign(), modelWorldMatrix, positionWorld,

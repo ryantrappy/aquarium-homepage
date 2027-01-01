@@ -7,7 +7,7 @@ import { createCaustics } from './caustics'
 import { getSurfaceInputs } from './surface-inputs'
 import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
 import { layerMontipora, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
-import { joinBranchSeams, shapeRadialCups } from './branch-tissue'
+import { BRANCH_POLYP_REACH, installBranchShadowRange, joinBranchSeams, shapeRadialCups } from './branch-tissue'
 import { growTentacles } from './reef-tentacles'
 import { ACAN_REACH, inflateAcan } from './acan-tissue'
 import { extendScrollPolyps } from './scroll-polyps'
@@ -394,6 +394,61 @@ it('rolls the lips on real staghorn cups, preserving the six basal corners and f
     if (i < joined.index!.count && cross(before, i, previous).dot(current) <= 0) invalid++
   }
   expect(invalid).toBe(0)
+})
+
+it('holds real staghorn cups and arm roots still as the tips retract toward their collars', () => {
+  const source = maxColony(0)
+  const skeleton = joinBranchSeams(source)!
+  const rigid = skeleton.attributes.position.count
+  const bent = shapeBranchCrown(source, -1, REEF_FRESH_CORAL_ENTRIES[0].dimensions_three[1], true)
+  const arm = bent.getAttribute('branchPolyp')
+  expect(source.hasAttribute('branchPolyp')).toBe(false)
+  expect(arm.normalized).toBe(true)
+  expect(arm.array).toBeInstanceOf(Int8Array)
+  expect(arm.array.subarray(0, 4 * rigid).every(v => v === 0)).toBe(true)
+  expect((arm.count - rigid) / (12 * 10)).toBe(200)
+  const p = bent.getAttribute('position')
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), travel = new THREE.Vector3()
+  const phases = new Set<number>()
+  let invalid = 0
+  for (let i = rigid; i < arm.count; i += 10) {
+    const timing = arm.getW(i + 9)
+    phases.add(timing)
+    travel.fromBufferAttribute(arm, i + 9)
+    for (let j = 0; j < 10; j++) {
+      a.fromBufferAttribute(arm, i + j)
+      if (j < 3) {
+        if (a.lengthSq() || arm.getW(i + j)) invalid++
+      } else if (!a.equals(travel) || arm.getW(i + j) !== (j < 6 ? -timing : timing)) invalid++
+    }
+    // Even at the shortest daylight extension, the end ring stays
+    // beyond the middle and the cap remains on the outward side.
+    travel.multiplyScalar(BRANCH_POLYP_REACH)
+    for (let k = 0; k < 3; k++) {
+      a.fromBufferAttribute(p, i + 6 + k).addScaledVector(travel, -.62)
+      b.fromBufferAttribute(p, i + 3 + k).addScaledVector(travel, -.62 * .18)
+      if (a.sub(b).dot(travel) <= 0) invalid++
+      a.fromBufferAttribute(p, i + 9)
+      b.fromBufferAttribute(p, i + 6 + k)
+      if (a.sub(b).dot(travel) <= 0) invalid++
+    }
+  }
+  expect(phases.size).toBeGreaterThan(100)
+  expect(invalid).toBe(0)
+  const mesh = new THREE.Mesh(bent)
+  const restore = installBranchShadowRange(mesh)!
+  const shadow = mesh.onBeforeShadow as () => void
+  shadow()
+  expect(bent.drawRange.count).toBe(skeleton.index!.count)
+  restore()
+  expect(bent.drawRange.count).toBe(Infinity)
+  shadow()
+  ;(mesh.onAfterShadow as () => void)()
+  expect(bent.drawRange.count).toBe(Infinity)
+  bent.setDrawRange(0, 60)
+  shadow()
+  restore()
+  expect(bent.drawRange.count).toBe(60)
 })
 
 it.each([7, 8, 10, 15, 18])('retains each zoanthid foot and adds smaller polyps at colony index %i', id => {

@@ -12,6 +12,7 @@ import {
 } from './webgpu-photoperiod'
 import type { SurfaceInputs } from './surface-inputs'
 import {
+  branchPolypPosition,
   coralMotion,
   createWebGPUCoralPolypUniforms,
   fishPosition,
@@ -22,6 +23,8 @@ import {
 import type { CoralPolypResponseState } from './coral-polyp-response'
 import { clamPosition, createWebGPUClamUniforms, getWebGPUClamPart, isWebGPUClamMaterial, shadeReactiveWebGPUClam, type WebGPUClamUniforms } from './webgpu-clam'
 import { shadeWebGPUFish } from './webgpu-fish-shading'
+import { hasReefBodyAtlas } from './webgpu-fish-cornea'
+import { shadeReefMouth } from './webgpu-fish-mouth'
 import { getWebGPUFishFinSpecies } from './webgpu-fish-fins'
 import { rearWater, reefReturnLight, waterMaterial } from './webgpu-water'
 import { applyWebGPUCaustics } from './webgpu-caustics'
@@ -74,6 +77,7 @@ function shade(
     const y = uv().y
     const edge = mix(rgb('#726c62'), rgb('#9d9485'), smoothstep(.16,.46,y))
     const strata = mix(edge, rgb('#cbc0ab'), smoothstep(.64,.88,y)).mul(photoperiod.sandEdgeTint)
+      .mul(mix(vec3(1), vec3(.69, .84, 1.37), photoperiod.reefDaylight))
     const bed = aragoniteGrains(getSandMaps().grains, positionWorld.xy)
     const reef = photoperiod.blackwaterMix.oneMinus()
     node.colorNode = strata.mul(mix(vec3(1), bed.color, reef))
@@ -146,7 +150,10 @@ function shade(
         node.vertexColors = false
         color = color.mul(vertexColor().rgb)
       }
-      const acro = shadeWebGPUAcropora(node, cups, color, grade.branchHeight, up, sun, rim, emission)
+      if (inputs.branchPolyps) {
+        node.positionNode = branchPolypPosition(photoperiod.bioluminescenceTime, reefFlow, polypResponse)
+      }
+      const acro = shadeWebGPUAcropora(node, cups, color, grade.branchHeight, up, sun, rim, emission, inputs.branchPolyps)
       color = acro.color
       emission = acro.emission
       addBiofluorescence(acro.fluorescence)
@@ -216,7 +223,8 @@ function shade(
       gatedFluorescence = biofluorescence.mul(excitation).mul(skyMask).mul(photoperiod.fluorescenceGain).mul(1.55)
     }
     const flank = !node.defines?.FISH_EYE && !node.defines?.FISH_FIN
-    node.outputNode = applyWebGPUCaustics(inputs, light, up, photoperiod, gatedFluorescence, visibilitySample, flank)
+    const lit = applyWebGPUCaustics(inputs, light, up, photoperiod, gatedFluorescence, visibilitySample, flank)
+    node.outputNode = fish && hasReefBodyAtlas(node, fishSpecies) ? shadeReefMouth(fishSpecies, lit, light, up) : lit
   }
   if (!inputs.layer) {
     const gardenEelSandY = typeof sourceMaterial?.userData?.gardenEelSandY === 'number'

@@ -4,7 +4,7 @@
 Category: Governance / Checkpoint
 Status: Active
 Authority: Binding Checkpoint; Backlog controls acceptance
-Backlog: AQ-183.1, AQ-196.1, AQ-233, AQ-194, AQ-70.11.16, AQ-70.11.15, AQ-70.11.14, AQ-70.11.13, AQ-70.11.12, AQ-70.11.11, AQ-224, AQ-223, AQ-222, AQ-221, AQ-193, AQ-199, AQ-209, AQ-190, AQ-188, AQ-187, AQ-186, AQ-185, AQ-184, AQ-183, AQ-167, AQ-166, AQ-165, AQ-164, AQ-163, AQ-161, AQ-159, AQ-157, AQ-17.2, AQ-17, AQ-16, AQ-154, AQ-155, AQ-70.9, AQ-70.10, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
+Backlog: AQ-167.1, AQ-224.1, AQ-171.1, AQ-205.1, AQ-193.1, AQ-183.1, AQ-196.1, AQ-233, AQ-194, AQ-70.11.16, AQ-70.11.15, AQ-70.11.14, AQ-70.11.13, AQ-70.11.12, AQ-70.11.11, AQ-224, AQ-223, AQ-222, AQ-221, AQ-193, AQ-199, AQ-209, AQ-190, AQ-188, AQ-187, AQ-186, AQ-185, AQ-184, AQ-183, AQ-167, AQ-166, AQ-165, AQ-164, AQ-163, AQ-161, AQ-159, AQ-157, AQ-17.2, AQ-17, AQ-16, AQ-154, AQ-155, AQ-70.9, AQ-70.10, AQ-153, AQ-152, AQ-150, AQ-82.1, AQ-70.11.9, AQ-70.11.8, AQ-70.8.3, AQ-70.11.2, AQ-70.11.3, AQ-70.11.1, AQ-19.1, AQ-70.8.2, AQ-70.8.1, AQ-70.6.1, AQ-70.6.2, AQ-149, AQ-148, AQ-147, AQ-146, AQ-145, AQ-144, AQ-143, AQ-142, AQ-141, AQ-140, AQ-139, AQ-138, AQ-137, AQ-136, AQ-135, AQ-134, AQ-133, AQ-132, AQ-131, AQ-130, AQ-129, AQ-128, AQ-127, AQ-126, AQ-125, AQ-124, AQ-123, AQ-122, AQ-70.3, AQ-70.6, AQ-87, AQ-103, AQ-109, AQ-39, AQ-43, AQ-121, AQ-120, AQ-119, AQ-44, AQ-49, AQ-54, AQ-59, AQ-70.2, AQ-70.7, AQ-70.13, AQ-74, AQ-86, AQ-104, AQ-105, AQ-106
 Owner: @root
 Updated: 2026-12-31
 Upstream: AGENTS.md, agent_scratch.md, docs/requirements.md
@@ -17,6 +17,34 @@ Downstream: Current implementation and review work
 > - **Status**: Active
 > - **Authority**: Binding checkpoint. Backlog controls task acceptance.
 > - **Summary**: Root review checkpoints, remaining work, and restart context.
+
+## Pectoral steering and support — 2026-12-31
+
+AQ-167.1 is reviewed. The 27 common WebGPU rigs use relative speed, steering, braking and the perch signal. Specialist propulsion and WebGL retain their original drives. [Controlled mandarin comparison](docs/asset-evidence/aq167-1/rowing.webp) shows before on the left, new on the right. [Two hawkfish poses](docs/asset-evidence/aq167-1/perch.webp) show the old stroke above and support below. Production checks passed at both sizes in both tanks and on the reef fallback, alongside all 2,005 tests, type, asset, build and Backlog checks. The free edges still move as rigid blades. Review membrane flex separately and retain the Max frame time measurements in AQ-224.1. Owner handles deployment.
+
+## Living radial polyps on seven WebGPU colonies — 2026-12-31
+
+AQ-224.1 fits short groups of 12 tentacles to 909 selected openings on Max. The measured rings keep steep and distorted cups recessed. Motion follows the shared current and feeding and night responses. The native overview includes all soft faces, and the rigid cups cast shadows. No Blender, GLB or WebGL changes. The [matched detail](docs/asset-evidence/aq224-1/cups.webp) shows the old version above the new one. The [feeding clip](docs/asset-evidence/aq224-1/feeding.webp) uses the real controller with eight staged plankton samples. See the [desktop](docs/asset-evidence/aq224-1/reef.webp) and [phone](docs/asset-evidence/aq224-1/phone.webp).
+
+Root reviewed Max and Standard close-ups through a feeding response, actinic and daylight tank views, both production viewports, the five links, controls, fallback and reduced motion. WebGPU Max comparison frames use 115 draws and 84 textures as before, with triangles rising from 4,154,299 to 4,259,805. Production desktop Max at 2× DPR averaged 41.94, 41.94 and 39.07 ms per frame over three 180-frame samples. AQ-203 remains open. All 1,972 tests, typecheck, asset checks, 27 clips, build and Backlog integrity passed. Fine pectoral control is pending. The owner handles deployment.
+
+## Daylight across the fish and reef — 2026-12-31
+
+AQ-171.1 uses a periodic refraction bake in the green channel of the existing WebGPU caustic texture. Fish, coral, rock and the bed share projection scale and live wave and pump clocks. Daylight blends blue return into the water, arch and sand. Local pellet ripples stay on the bed. The [comparison](docs/asset-evidence/aq171-1/daylight.webp) shows the earlier frame above the new one. See the [moving arch](docs/asset-evidence/aq171-1/refraction.webp), [desktop](docs/asset-evidence/aq171-1/tank.webp) and [phone](docs/asset-evidence/aq171-1/phone.webp).
+
+Root reviewed four matched times, Standard, sunset and actinic on Apple Metal. Max still draws 115 calls, 4,154,299 triangles and 84 textures in the five-fish review. The matched Rio Negro frame was pixel-identical. Production checks covered both sizes, fallback, five links, pause, settings and reduced motion. A socket report timed out during simultaneous recording. All six cases passed in isolation and all 1,969 tests passed on repeat. Typecheck, assets, clips, build and Backlog integrity passed. Further Acropora polyp motion is pending. Deployment stays with the owner.
+
+## Reliable checks of the coral packages and assembled reef — 2026-12-31
+
+AQ-205.1 addresses nine timeouts in [the coral verification run](https://github.com/ryantrappy/aquarium-homepage/actions/runs/53017091279). The 11 GLB round trips still compare every byte. The two-worker local total for those cases fell from 6.67 seconds to 0.87 seconds, then 0.55 seconds on repeat. Only the full assembly and five-colony mesh integration tests now have a 20-second limit.
+
+Root verified a one-byte change at three offsets and truncation fail. Both new runs passed 52 focused checks. All 1,966 local tests, typecheck, manifests, clip validation and the build passed. There is no runtime change.
+
+## Continuous jaws through a feeding strike — 2026-12-31
+
+AQ-193.1 closes the paired snout seams on the WebGPU royal gramma and Banggai cardinalfish. Both use their own hinged jaws. The 18 atlas-mapped reef fish now receive recessed mouth shading. The authored GLBs and WebGL remain unchanged.
+
+Root compared [matched bites, before on the left](docs/asset-evidence/aq193-1/mouths.webp), [a controlled gramma strike](docs/asset-evidence/aq193-1/strike.webp) and [the full tank](docs/asset-evidence/aq193-1/tank.webp). Four poses of each repaired jaw have paired edges after skinning. The five-fish view adds eight triangles and no draws. The current main integration passed 1,966 tests, the production build and both review sizes. Owner handles deployment.
 
 ## Reflected light on the reef fish eyes — 2026-12-31
 

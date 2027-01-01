@@ -857,4 +857,22 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 
 2026-12-31 — AQ-183.1 actioned. Root checked mapped eyes on 18 native reef fish and both sides of the five service fish. Jaw seams remain pending. Original models and owner deployment remain current policy.
 
+2026-12-31 — Root reviewed all entries through AQ-183.1 on resume. Earlier deliveries and brainstorming are actioned. Original branch order and laptop-only review are superseded. WebGPU first, both review sizes, preserving models and fallback, separate PRs and owner deployment remain current. AQ-193.1 is in progress and remaining roadmap items are pending.
+
+2026-12-31 — Root rechecked all entries through the AQ-193.1 review on resume. Prior work through the eye comparisons is actioned and now merged. The first branch sequence and laptop-only checks are superseded. WebGPU, both sizes, supplied models, fallback, one PR per change and owner deployment remain current. Jaw integration is in progress and other roadmap work remains pending.
+
+2026-12-31 — AQ-193.1 actioned. Root reviewed the side and head-on mouth closures and verified skinning and link behavior. The previous CI run timed out in coral checks. Reviewing those checks is pending. Owner deployment remains current.
+
+2026-12-31 — AQ-205.1 actioned. Root validated byte equality and the existing geometry limits after the slow CI run. Visual work on reef daylight is pending. Other policies remain current.
+
+2026-12-31 — Root reviewed all entries on resume through AQ-205.1. Work through the coral checks is actioned. Early branching and laptop-only instructions are superseded. The supplied models, WebGPU, both viewports, WebGL compatibility, one PR per change and owner deployment remain current. Daylight is in review. Further behavior work remains pending.
+
+2026-12-31 — AQ-171.1 actioned. Root verified the moving light, mode transitions in tests, both sizes and unchanged freshwater output. The early static fish and laptop-only directions remain superseded. More Acropora behavior is pending. Current renderer and deployment policies remain in force.
+
+2026-12-31 — AQ-224.1 actioned. Root inspected the low rim fix, 10,908 short arms and shadow cost. Earlier requests remain actioned or superseded as recorded. WebGPU, both sizes, scoped PRs and owner deployment remain current. Pectoral work and Max performance are pending.
+
+2026-12-31 — Root reviewed all entries through AQ-224.1 on resume. Work through the branching polyps is actioned. The first branch sequence and laptop-only checks are superseded. Current policies cover the supplied assets, WebGPU, both sizes, fallback, one PR per change and owner deployment. Pectoral steering is in review. Additional membrane motion and Max performance remain pending.
+
+2026-12-31 — AQ-167.1 actioned. Root verified the controlled clips, natural movement, all 27 common rigs, both tanks and both viewports. Prior dispositions and renderer policies remain current. Membrane flex and Max performance are pending.
+
 2026-12-31 — AQ-237 actioned (`feat/rio-negro-branches-plants`). Reviewed retained entries through AQ-183.1 on `origin/main` (`8b1181ed`): prior deliveries and brainstorm are actioned, earlier branch ordering and laptop-only reviews are superseded, and WebGPU-first two-size verification (`1440×900` and `402×874`), preserved original `$0` assets, packed Blender persistence, unchanged WebGL fallback, scoped commits, and owner-managed deployment remain current policy. Added original Blender 5.2.3 LTS flooded-forest branches (`rn-igapo-branches.glb`), rooted submerged Amazonian plants (`rn-submerged-plants.glb`: dwarf chain-sword tufts, Amazon sword rosettes, *Vallisneria* ribbons), fuller sunlit floating frogbit (`rn-floating-frogbit.glb`), 18 draped branch dried leaves, and original golden-amber Wild Alenquer discus (`alenquer-discus.glb`, expanding the Rio Negro shoal to 8 discus: 3 Heckel + 5 Alenquer). Verified all 201 Vitest files (1,947 tests), `check-reef-asset-manifests.mjs`, `verify-fish-clip-player.mjs --runtime`, `npm run typecheck`, `npm run build`, and live Chrome WebGPU Max (`1440×900` + `402×874`, Pause/Resume) and WebGL fallback (`?renderer=webgl`) with 0 console/network errors (`docs/asset-evidence/aq237/`). No deployment.
