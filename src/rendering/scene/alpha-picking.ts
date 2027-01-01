@@ -82,3 +82,37 @@ export function nearestVisibleIntersection(hits: readonly THREE.Intersection[], 
     return alpha > 0 && alpha >= material.alphaTest
   })
 }
+
+function renderedMeshHit(hit: THREE.Intersection) {
+  for (let node: THREE.Object3D | null = hit.object; node; node = node.parent) {
+    if (!node.visible) return false
+  }
+  if (!(hit.object instanceof THREE.Mesh)) return false
+  const material = Array.isArray(hit.object.material) ? hit.object.material[hit.face?.materialIndex ?? 0] : hit.object.material
+  return material.visible && (!material.transparent || material.opacity > 0)
+}
+
+/** Swimming envelopes include the clam itself. Resolve a direct tap against the actual foreground instead. */
+export function canTapClam(
+  ray: THREE.Raycaster,
+  clam: THREE.Mesh[],
+  fish: THREE.Object3D[],
+  masks: SpriteMasks,
+  surroundings: THREE.Object3D[],
+): boolean {
+  const target = ray.intersectObjects(clam, false).find(renderedMeshHit)
+  if (!target) return false
+  const far = ray.far
+  try {
+    ray.far = target.distance
+    if (nearestVisibleIntersection(ray.intersectObjects(fish, false).filter(renderedMeshHit), masks)) return false
+    // Include coral meshes omitted from the much more frequent fish-label queries.
+    const foreground: THREE.Mesh[] = []
+    for (const root of surroundings) root.traverseVisible(node => {
+      if (node instanceof THREE.Mesh && !clam.includes(node)) foreground.push(node)
+    })
+    return !ray.intersectObjects(foreground, false).some(renderedMeshHit)
+  } finally {
+    ray.far = far
+  }
+}

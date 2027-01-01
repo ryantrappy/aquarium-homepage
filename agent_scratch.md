@@ -886,3 +886,7 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2027-01-01 — Root reviewed the retained entries and local brainstorming note on resume. Earlier deliveries and the brainstorm are actioned. Early branch sequences, old study assignments and laptop-only checks are superseded. WebGPU, both project sizes, original assets, unchanged WebGL, scoped commits and PRs, and owner deployment remain current policy. AQ-167.2 and AQ-223.1 are merged. AQ-173.1 is in review. The clam mount, foraging and Max performance are pending.
 
 2027-01-01 — AQ-173.1 actioned after reviewing front and overhead poses and both viewports. Earlier dispositions and current policies stand. AQ-173.2, the rear shell mount, benthic foraging and Max performance are pending.
+
+2027-01-01 — Root reviewed the retained entries and local brainstorming note on resume. Earlier deliveries and the brainstorm are actioned. Early branch sequences, old study assignments and laptop-only checks are superseded. WebGPU, both project sizes, original assets, unchanged WebGL, scoped commits and PRs, and owner deployment remain current policy. AQ-167.2, AQ-223.1 and AQ-173.1 are actioned. AQ-173.2 is in progress. The clam mount, benthic foraging and Max performance remain pending.
+
+2027-01-01 — AQ-173.2 actioned. Both sizes, direct hits, occlusion, controls and fallback were checked. Earlier dispositions and current policies stand. The rear clam mount, benthic foraging and Max performance remain pending.
