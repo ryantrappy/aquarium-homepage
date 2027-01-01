@@ -27,7 +27,7 @@ import { hasReefBodyAtlas } from './webgpu-fish-cornea'
 import { shadeReefMouth } from './webgpu-fish-mouth'
 import { getWebGPUFishFinSpecies } from './webgpu-fish-fins'
 import { rearWater, reefReturnLight, waterMaterial } from './webgpu-water'
-import { applyWebGPUCaustics } from './webgpu-caustics'
+import { applyWebGPUCaustics, reflectedSandLight } from './webgpu-caustics'
 import { getWebGPUTerraceColonyId, shadeWebGPUTerraceCoral } from './webgpu-terrace'
 import { WEBGPU_ROCK_UNDERSIDE_BOUNCE, rockSurface } from './webgpu-rock'
 import { shadeWebGPUAcropora } from './webgpu-acropora'
@@ -65,8 +65,11 @@ function shade(
   if (inputs.layer === 'rear') {
     const rearCol = rearWater(photoperiod)
     node.colorNode = rearCol
-    node.emissiveNode = rearCol.mul(photoperiod.rearEmissiveGain)
+    const indirect = rearCol.mul(photoperiod.rearEmissiveGain)
       .add(reefReturnLight(photoperiod, inputs.waterDisturbances))
+    node.emissiveNode = inputs.rearReflection
+      ? indirect.add(reflectedSandLight(inputs.rearReflection, photoperiod))
+      : indirect
   }
   if (inputs.layer === 'sandFragment') {
     // Retain the instance colour on tiny facets turned away from the key.

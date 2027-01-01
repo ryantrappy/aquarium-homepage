@@ -673,8 +673,8 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
 
   // Real caustic texture (AQ-14.2 AC #2, AQ-70.6 AC #1): one shared
   // procedural cellular texture and time uniform for the sand, live-rock,
-  // coral, and fish shaders (see caustics.ts). Backdrop and water surface
-  // are deliberately not patched.
+  // coral, and fish shaders (see caustics.ts). The WebGPU rear pane
+  // reads a filtered reflection without the direct-light patch.
   const caustics = createCaustics(elevatedReefQuality ? 512 : undefined)
   const waterDisturbances = gpu ? createWaterDisturbances() : undefined
   if (waterDisturbances) {
@@ -761,7 +761,10 @@ diffuseColor.rgb = waterCol;
 `,
     )
   }
-  setSurfaceInputs(rearMaterial, { layer: 'rear', waterDisturbances: waterDisturbances?.uniforms })
+  setSurfaceInputs(rearMaterial, {
+    layer: 'rear', waterDisturbances: waterDisturbances?.uniforms,
+    rearReflection: gpu ? caustics.uniforms : undefined,
+  })
   const rear = new THREE.Mesh(new THREE.PlaneGeometry(16, WATER_SURFACE_Y + 2.8), rearMaterial)
   rear.position.set(0, (WATER_SURFACE_Y - 2.8) / 2, -5.5)
   scene.add(rear)
