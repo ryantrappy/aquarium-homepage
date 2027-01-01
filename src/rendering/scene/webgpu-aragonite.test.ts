@@ -23,6 +23,37 @@ describe('reef aragonite', () => {
     }
   })
 
+  it('keeps a tight shell imprint at the sand line without baking in the moving mantle', () => {
+    const bed = createAragoniteSandBed({ textureSize: 32 })
+    const maps = createReefSandMaps()
+    const shell = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ name: 'Mat_Tridacna_Shell_glTF' }))
+    const mantle = new Mesh(shell.geometry, new MeshBasicMaterial({ name: 'Mat_Tridacna_Mantle_glTF' }))
+    try {
+      bed.rubbleInstances.count = bed.shellInstances.count = bed.corallineInstances.count = 0
+      const { data, width, height } = maps.contact.image
+      const sample = (x: number) => data![Math.floor(.75 * height) * width + Math.floor((x + 8) / 16 * width)]
+      shell.geometry.setAttribute('position', new Float32BufferAttribute([0, 0, 0, .3, .5, 0], 3))
+      shell.position.set(1, evaluateAragoniteSandWorldY(1, 0), 0)
+      mantle.name = 'Coral_17_Tridacna_Shell_1'
+      mantle.position.set(-1, evaluateAragoniteSandWorldY(0, 0) - shell.position.y, 0)
+      shell.add(mantle)
+      shell.updateMatrixWorld()
+      maps.updateContacts(bed, undefined, false, undefined, shell)
+      expect(sample(1)).toBeGreaterThan(180)
+      expect(sample(1.03)).toBeLessThan(sample(1))
+      expect(sample(1.3)).toBe(0)
+      expect(sample(0)).toBe(0)
+      maps.updateContacts(bed)
+      expect(sample(1)).toBe(0)
+    } finally {
+      shell.geometry.dispose()
+      shell.material.dispose()
+      mantle.material.dispose()
+      bed.dispose()
+      maps.dispose()
+    }
+  })
+
   it('follows placed fragments, ignores high surfaces and removes stale contacts after a layout change', () => {
     const bed = createAragoniteSandBed({ textureSize: 32 })
     const maps = createReefSandMaps()

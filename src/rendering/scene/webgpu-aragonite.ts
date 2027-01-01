@@ -4,6 +4,7 @@ import {
 } from 'three/webgpu'
 import { mix, texture, vec2, vec3 } from 'three/tsl'
 import { evaluateAragoniteSandWorldY, type AragoniteSandBed, type RockFootprint } from './aragonite-sand'
+import { classifyWebGPUClamPart } from './webgpu-clam'
 
 // A packed bed of overlapping shell fragments. Generate this once per renderer.
 // Filtering pigment and height together lets distant grains average into the
@@ -88,7 +89,7 @@ export function createReefSandMaps() {
     }
   }
 
-  function updateContacts(bed?: AragoniteSandBed, rubble?: Object3D, narrow = false, footprints?: readonly RockFootprint[]) {
+  function updateContacts(bed?: AragoniteSandBed, rubble?: Object3D, narrow = false, footprints?: readonly RockFootprint[], clam?: Object3D) {
     pixels.fill(0)
     contact.needsUpdate = true
     if (!bed) return
@@ -100,16 +101,28 @@ export function createReefSandMaps() {
         stamp(p.setFromMatrixPosition(m), m.getMaxScaleOnAxis() * 1.68 + 0.012, 0.64)
       }
     }
-    rubble?.traverse(mesh => {
+    function imprint(mesh: Object3D, shell: boolean) {
       if (!(mesh instanceof Mesh)) return
+      if (shell) {
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+        if (!materials.some(material => classifyWebGPUClamPart(material.name) === 'shell')) return
+      }
       const positions = mesh.geometry.getAttribute('position')
-      for (let i = 0; i < positions.count; i++) {
+      // The hinge stays planted throughout the flinch. Sample the dense
+      // ridges near that hinge once per layout, leaving the moving lip out.
+      const stride = shell ? Math.ceil(positions.count / 16000) : 1
+      const scale = shell ? mesh.matrixWorld.getMaxScaleOnAxis() : 1
+      const reach = shell ? 0.07 * scale : 0.13
+      for (let i = 0; i < positions.count; i += stride) {
         p.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld)
         const height = p.y - evaluateAragoniteSandWorldY(p.x, p.z, narrow, footprints)
-        if (height < -0.02 || height > 0.13) continue
-        stamp(p, 0.054 + height * 0.40, 0.75 * (1 - MathUtils.smoothstep(height, 0.01, 0.13)))
+        if (height < -0.02 || height > reach) continue
+        const radius = shell ? 0.05 * scale + Math.max(0, height) * 0.6 : 0.054 + height * 0.40
+        stamp(p, radius, (shell ? 0.9 : 0.75) * (1 - MathUtils.smoothstep(height, 0.01, reach)))
       }
-    })
+    }
+    rubble?.traverse(mesh => imprint(mesh, false))
+    clam?.traverse(mesh => imprint(mesh, true))
   }
   return {
     grains, contact, updateContacts,

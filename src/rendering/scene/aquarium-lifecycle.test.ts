@@ -1671,7 +1671,8 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(controller.tapClamAt!(120, 120)).toBe(false)
     const foot = mantle.clone().setY(clamBox.min.y + 0.005).project(activeCamera!)
     expect(controller.tapClamAt!(clamScreenX, (0.5 - foot.y * 0.5) * 900)).toBe(false)
-    const behindRock = mantle.clone().setZ(clamBox.getCenter(new THREE.Vector3()).z).project(activeCamera!)
+    // The center now clears the mock arch. Only the back edge of this box sits inside it.
+    const behindRock = mantle.clone().setZ(clamBox.min.z + 0.005).project(activeCamera!)
     expect(controller.tapClamAt!((0.5 + behindRock.x * 0.5) * 1440, (0.5 - behindRock.y * 0.5) * 900)).toBe(false)
     const foreground = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshBasicMaterial())
     const reef = clamRoot.parent!
