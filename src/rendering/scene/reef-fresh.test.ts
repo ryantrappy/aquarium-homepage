@@ -16,6 +16,8 @@ import { findMeshRoute } from '../../simulation/mesh-navigation'
 import { querySweptBodyCapsule } from '../../simulation/swept-body-capsule'
 import { mountedAnemoneHosts, isHostAnemoneCoralAsset } from './anemone-host'
 import { createCaustics } from './caustics'
+import { evaluateAragoniteSandWorldY } from './aragonite-sand'
+import { TRIDACNA_CLAM_CORAL_ID } from './clam-reaction'
 import { createSwimmingFish, stepSwimmingFish } from './motion'
 import { resolveReefFreshMorayResidence, SNOWFLAKE_MORAY_HEAD_COLLISION_RADIUS_M } from './moray-residence'
 import { measuredCoralShaderMargin } from './reef-assembly'
@@ -35,6 +37,7 @@ import {
   assembleReefFreshScene,
   createReefFreshHabitatAnchors,
   reefFreshAssetUrls,
+  reefFreshContactFootprints,
   reefFreshLocalToWorld,
   reefFreshSwayMarginM,
   reefFreshTerraceY,
@@ -471,6 +474,53 @@ describe('reef-fresh web-runtime assets and integration', () => {
       radiusM: 0.04,
     }).status).toBe('blocked')
   }, 20_000)
+
+  it('keeps the open native clam ahead of the arch with its pivot buried in the same sand mound', async () => {
+    const loader = new GLTFLoader().register(() => ({
+      name: 'geometryOnly', loadMaterial: async () => new THREE.MeshStandardMaterial(),
+    }))
+    const load = async (url: string) => {
+      const bytes = fs.readFileSync(url)
+      return (await loader.parseAsync(Uint8Array.from(bytes).buffer, '')).scene
+    }
+    const urls = reefFreshAssetUrls('max', path.resolve('public'), true)
+    const liverockSource = await load(urls.liverock)
+    const clam = await load(urls.corals[TRIDACNA_CLAM_CORAL_ID])
+    const caustics = createCaustics(8)
+    for (const webgpu of [false, true]) {
+      const reef = assembleReefFreshScene({
+        liverockSource, coralSources: new Map([[TRIDACNA_CLAM_CORAL_ID, clam]]),
+        narrow: false, webgpu, caustics, paused: true, reducedMotion: false,
+      })
+      try {
+        const root = reef.mountedCorals[0].root
+        const foot = root.getWorldPosition(new THREE.Vector3())
+        const footprints = reefFreshContactFootprints(false, webgpu)
+        const y = evaluateAragoniteSandWorldY(foot.x, foot.z, false, footprints)
+        expect((y - foot.y) / REEF_FRESH_WIDE_LAYOUT.scale).toBeCloseTo(.091, 5)
+        expect(Math.abs(foot.z - footprints[2].z)).toBeLessThan(.012)
+        if (!webgpu) {
+          expect(root.position.z).toBeCloseTo(.5643, 5)
+          continue
+        }
+        const box = new THREE.Box3().setFromObject(root, true)
+        const rock = reef.reefGroup.getObjectByName('reef_fresh_live_rock') as THREE.Mesh
+        const vertices = rock.geometry.getAttribute('position')
+        const point = new THREE.Vector3()
+        let front = -Infinity
+        for (let i = 0; i < vertices.count; i++) {
+          point.fromBufferAttribute(vertices, i).applyMatrix4(rock.matrixWorld)
+          if (point.x < box.min.x || point.x > box.max.x || point.y > box.max.y) continue
+          front = Math.max(front, point.z)
+        }
+        expect(Number.isFinite(front)).toBe(true)
+        expect(box.min.z - front).toBeGreaterThan(.01)
+      } finally {
+        reef.dispose()
+      }
+    }
+    caustics.dispose()
+  })
 
   it('pins assembled Reef Fresh rock and coral collision, arch clearance, front/behind lanes, animated routes, and species-aware occlusion (AQ-58)', async () => {
     const originalSelf = (globalThis as { self?: unknown }).self

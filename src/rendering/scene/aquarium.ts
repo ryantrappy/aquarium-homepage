@@ -2050,7 +2050,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     const legacyPerches = new Map<THREE.Object3D, WaterHabitat['anchors']>()
     if (isReefFresh) {
       const isNarrow = width < 600
-      const rfFootprints = reefFreshContactFootprints(isNarrow)
+      const rfFootprints = reefFreshContactFootprints(isNarrow, !!gpu)
       bubbleEmitters = rfFootprints.slice(0, 2).map(bubbleEmitterForRockFootprint)
       bubbles.visible = bubbleEmitters.length > 0
       bubbleGeometry.setDrawRange(0, bubbleEmitters.length * bubblesPerStream)
@@ -2071,13 +2071,13 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
         maxAnisotropy: elevatedReefQuality ? gpuMaxAnisotropy : Math.min(8, gpuMaxAnisotropy),
       })
       reefFreshAssembly = assembled
+      const clamMount = assembled.mountedCorals.find(entry => entry.coralAssetId === TRIDACNA_CLAM_CORAL_ID)
       gpu?.prepare(sandBed.group)
-      gpu?.setSandContacts?.(sandBed, assembled.rubbleGroup, isNarrow, rfFootprints)
+      gpu?.setSandContacts?.(sandBed, assembled.rubbleGroup, isNarrow, rfFootprints, clamMount?.root)
       reefControllers.push(assembled)
       gpu?.prepare(assembled.reefGroup)
       scene.add(assembled.reefGroup)
       reefs.push(assembled.reefGroup)
-      const clamMount = assembled.mountedCorals.find(entry => entry.coralAssetId === TRIDACNA_CLAM_CORAL_ID)
       if (clamMount) {
         clamMount.root.updateWorldMatrix(true, true)
         clamBoundsBox.setFromObject(clamMount.root)
@@ -5051,7 +5051,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     contactFootprints = isRioNegroMode()
       ? rioNegroContactFootprints(narrow)
       : activeReefLayout === 'reef-fresh'
-        ? reefFreshContactFootprints(narrow)
+        ? reefFreshContactFootprints(narrow, !!gpu)
         : activeReefLayout === 'nsa'
           ? NSA_SUBSTRATE_CONTACTS
           : undefined

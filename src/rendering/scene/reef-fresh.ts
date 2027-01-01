@@ -272,13 +272,17 @@ export function reefFreshLocalToWorld(local: Vec3, narrow: boolean): Vec3 {
   }
 }
 
+// The rear mantle reached 0.096 into the terraced arch. Clear the rock
+// and the buried rubble toe even at the narrow layout's higher sand line.
+const WEBGPU_CLAM_ADVANCE = 0.13
+
 /** Substrate contact ellipses under the left pier, right pier, and clam/cave apron for aragonite sand AO & talus mounding. */
-export function reefFreshContactFootprints(narrow: boolean): readonly RockFootprint[] {
+export function reefFreshContactFootprints(narrow: boolean, webgpu = false): readonly RockFootprint[] {
   const { scale, origin } = reefFreshLayoutForViewport(narrow)
   const localFootprints = [
     { x: -1.28, z: 0.02, radiusX: 0.96, radiusZ: 0.56 },
     { x: 1.24, z: -0.04, radiusX: 0.94, radiusZ: 0.58 },
-    { x: 1.23, z: 0.56, radiusX: 0.30, radiusZ: 0.23 },
+    { x: 1.23, z: 0.56 + (webgpu ? WEBGPU_CLAM_ADVANCE : 0), radiusX: 0.30, radiusZ: 0.23 },
   ]
   return Object.freeze(localFootprints.map(fp => Object.freeze({
     x: origin.x + fp.x * scale,
@@ -764,12 +768,13 @@ export function assembleReefFreshScene(options: {
     const torch = entry.id === 'coral_04_torch_euphyllia_left'
     const clam = entry.id === 'coral_17_tridacna_clam_rightfront'
     const px = clam ? rawPx - 0.10 : torch ? -1.55 : rawPx
-    const pz = clam ? rawPz - 0.05 : torch ? 0.32 : entry.id === 'coral_16_zoanthids_rightlow' ? 0.34 : rawPz
+    const pz = clam ? rawPz - 0.05 + (options.webgpu ? WEBGPU_CLAM_ADVANCE : 0)
+      : torch ? 0.32 : entry.id === 'coral_16_zoanthids_rightlow' ? 0.34 : rawPz
     let py = reefFreshTerraceY(px, torch ? 0.20 : rawPy)
     if (clam) {
       // The narrow tank has the same sand depth but a much smaller shell.
       const sandY = evaluateAragoniteSandWorldY(layout.origin.x + px * layout.scale,
-        layout.origin.z + pz * layout.scale, narrow, reefFreshContactFootprints(narrow))
+        layout.origin.z + pz * layout.scale, narrow, reefFreshContactFootprints(narrow, options.webgpu))
       py = (sandY - layout.origin.y) / layout.scale - 0.091
     }
     coralRoot.position.set(px, py + (MOUNT_LIFT[entry.id] ?? 0), pz)
