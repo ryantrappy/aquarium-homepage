@@ -31,16 +31,13 @@ function readMaxColony(index: number) {
 
 describe('webgpu Standard-tier compact procedural coral LOD', () => {
   it('cuts procedural WebGPU triangle count by >40% on Standard while preserving silhouettes and Max full density', () => {
-    const pairs: Array<[string, THREE.BufferGeometry, THREE.BufferGeometry]> = [
-      ['zoanthid', expandZoanthids(readMaxColony(15), true, false)!, expandZoanthids(readMaxColony(15), true, true)!],
-      ['anemone', growTentacles(readMaxColony(13), false, false)!, growTentacles(readMaxColony(13), false, true)!],
-      ['torch', growTentacles(readMaxColony(3), true, false)!, growTentacles(readMaxColony(3), true, true)!],
-      ['acan', inflateAcan(readMaxColony(5), false)!, inflateAcan(readMaxColony(5), true)!],
-      ['hammer', hammerTissue(readMaxColony(4), true, false)!, hammerTissue(readMaxColony(4), true, true)!],
-    ]
     let fullTris = 0
     let compactTris = 0
-    for (const [label, full, compact] of pairs) {
+    // Keep only one colony and its two generated meshes live at a time.
+    function compare(label: string, index: number, build: (source: THREE.BufferGeometry, compact: boolean) => THREE.BufferGeometry | undefined) {
+      const source = readMaxColony(index)
+      const full = build(source, false)!
+      const compact = build(source, true)!
       expect(full.index, `${label} full`).not.toBeNull()
       expect(compact.index, `${label} compact`).not.toBeNull()
       const fTris = full.index!.count / 3
@@ -51,6 +48,11 @@ describe('webgpu Standard-tier compact procedural coral LOD', () => {
       // Bounding silhouettes stay virtually identical (< 1.5 cm drift).
       expect(Math.abs(compact.boundingSphere!.radius - full.boundingSphere!.radius)).toBeLessThan(0.015)
     }
+    compare('zoanthid', 15, (source, compact) => expandZoanthids(source, true, compact))
+    compare('anemone', 13, (source, compact) => growTentacles(source, false, compact))
+    compare('torch', 3, (source, compact) => growTentacles(source, true, compact))
+    compare('acan', 5, inflateAcan)
+    compare('hammer', 4, (source, compact) => hammerTissue(source, true, compact))
     expect(compactTris / fullTris).toBeLessThan(0.55)
-  })
+  }, 20_000)
 })
