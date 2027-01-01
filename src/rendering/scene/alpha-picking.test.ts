@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
-import { alphaMaskDimensions, handleArtworkTextureFailure, MAX_ALPHA_MASK_DIMENSION, nearestVisibleIntersection, readArtworkAlpha, textureAlphaAt, type AlphaMask, type SpriteMasks } from './alpha-picking'
+import { alphaMaskDimensions, canTapClam, handleArtworkTextureFailure, MAX_ALPHA_MASK_DIMENSION, nearestVisibleIntersection, readArtworkAlpha, textureAlphaAt, type AlphaMask, type SpriteMasks } from './alpha-picking'
 
 function fixture() {
   const texture = new THREE.Texture(); texture.magFilter = THREE.NearestFilter
@@ -17,6 +17,50 @@ function fixture() {
   }
   return { texture, preview, fish, masks, hit }
 }
+
+describe('direct clam picking', () => {
+  it('yields to a foreground fish or opaque preview, including at equal depth, and restores the shared ray', () => {
+    const { fish, preview, masks } = fixture()
+    const clam = new THREE.Mesh(new THREE.PlaneGeometry(2, 2))
+    const ray = new THREE.Raycaster(new THREE.Vector3(-.5, .5, 3), new THREE.Vector3(0, 0, -1), 0, 10)
+    const tap = () => canTapClam(ray, [clam], [fish, preview], masks, [clam])
+    preview.updateMatrixWorld()
+    for (const z of [1, 0, -1]) {
+      fish.position.z = z
+      fish.updateMatrixWorld()
+      expect(tap()).toBe(z < 0)
+      expect(ray.far).toBe(10)
+    }
+    ray.ray.origin.x = .5
+    expect(tap()).toBe(false)
+    preview.visible = false
+    expect(tap()).toBe(true)
+    expect(ray.far).toBe(10)
+  })
+
+  it('tests rendered surfaces in front only and skips the surroundings on a miss', () => {
+    const clam = new THREE.Mesh(new THREE.PlaneGeometry(2, 2))
+    const reef = new THREE.Group()
+    const rock = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1))
+    reef.add(rock)
+    const rockTest = vi.spyOn(rock, 'raycast')
+    const ray = new THREE.Raycaster(new THREE.Vector3(2, 0, 3), new THREE.Vector3(0, 0, -1))
+    const tap = () => canTapClam(ray, [clam], [], new WeakMap(), [reef, clam])
+    expect(tap()).toBe(false)
+    expect(rockTest).not.toHaveBeenCalled()
+    ray.ray.origin.x = 0
+    rock.position.z = -1
+    reef.updateMatrixWorld()
+    expect(tap()).toBe(true)
+    rock.position.z = 1
+    reef.updateMatrixWorld()
+    expect(tap()).toBe(false)
+    reef.visible = false
+    expect(tap()).toBe(true)
+    clam.visible = false
+    expect(tap()).toBe(false)
+  })
+})
 
 describe('preview texture-alpha picking', () => {
   it('removes a failed sprite from picking and exposes its native service label', () => {

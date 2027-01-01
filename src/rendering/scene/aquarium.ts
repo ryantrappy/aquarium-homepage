@@ -224,7 +224,7 @@ import { SPRITE_PLANE_WIDTH, fishBodyRadiusM, fishClearanceRadius, fishModelScal
 import { canRunFishSceneLoop, evaluateTieredVerticalDepthRange, findSafeFishHeading, findSafeFishSpawn, fishSceneStatus, fishSpawnPreference, fishSpawnSlotsForServices, initialSwimYaw, isSafeFishPosition } from './fish-spawn'
 import { EMPTY_FISH_EXTENSIONS, type FishExtensionConfig } from '../../simulation/fish-extensions'
 import { consumeFrameSteps, createFrameClock, SIMULATION_STEP_SECONDS, suspendFrameClock } from './clock'
-import { handleArtworkTextureFailure, nearestVisibleIntersection, readArtworkAlpha, type SpriteMasks } from './alpha-picking'
+import { canTapClam, handleArtworkTextureFailure, nearestVisibleIntersection, readArtworkAlpha, type SpriteMasks } from './alpha-picking'
 import { applyFishLinkVisibility, isLabelSampleExposed } from './fish-link-focus'
 import { projectFishBodyBounds, projectFishLinkBounds } from './fish-link-projection'
 import { fishModelUrl, webglFallbackModels } from './fish-models'
@@ -5518,11 +5518,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       const box = canvas.getBoundingClientRect()
       const { ndcX, ndcY } = clientPointToStage(box, clientX, clientY, isElementInRotatedStage(canvas), { width, height })
       ray.setFromCamera(ndcSample.set(ndcX, ndcY), camera)
-      const fishHit = nearestVisibleIntersection(ray.intersectObjects(fishMeshes, false), spriteMasks)
-      const clamHit = ray.intersectObjects(clamMeshes, false)[0]
-      if (!clamHit) return false
-      if (fishHit && fishHit.distance <= clamHit.distance) return false
-      if (isPointOccludedByReefBvh(clamHit.point, clamHit.distance)) return false
+      if (!canTapClam(ray, clamMeshes, fishMeshes, spriteMasks, [...reefs, sandBed.group])) return false
       clamReaction.triggerTap()
       const snap = clamReaction.getSnapshot()
       gpu.setClamReaction?.(snap.retract, snap.breathTime)

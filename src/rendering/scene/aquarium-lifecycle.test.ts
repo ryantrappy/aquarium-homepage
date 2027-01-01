@@ -141,6 +141,8 @@ vi.mock('three/addons/loaders/GLTFLoader.js', async () => {
       }
       if (url.includes('reef-fresh/corals/') || url.includes('reef-fresh/branches-webgpu/')) {
         const geom = new T.BoxGeometry(0.3, 0.25, 0.3)
+        // As in the source GLB, the shell grows up from a pivot at its foot.
+        if (url.includes('Tridacna_Clam')) geom.translate(0, 0.125, 0)
         const count = geom.getAttribute('position').count
         geom.setAttribute('uv1', new T.Float32BufferAttribute(new Float32Array(count * 2).fill(0.5), 2))
         const mesh = new T.Mesh(geom, new T.MeshStandardMaterial())
@@ -1614,6 +1616,12 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(resize).not.toHaveBeenCalled()
   })
   it('drives reactive WebGPU clam breathing/flinch with tap raycast, Pause, reduced-motion freeze, and ?clamDemo while leaving WebGL unchanged (AQ-173)', async () => {
+    // A mounted clam sits inside its own protective swimming envelope.
+    state.highPolyReefFreshRock = true
+    state.meshNavigationResult = {
+      ...readyMeshNavigation(['reef-fresh-arch']),
+      meshNavigation: { movementBudget: {}, queryCapsule: () => ({ status: 'blocked', reason: 'coral-envelope' }) },
+    }
     let reducedMotion = false
     vi.stubGlobal('matchMedia', () => ({
       get matches() { return reducedMotion },
@@ -1648,17 +1656,34 @@ describe('actual aquarium controller inhabitant lifecycle without WebGL', () => 
     expect(breathing.breathTime).toBeGreaterThan(0.05)
     expect(setClamReaction).toHaveBeenCalled()
 
-    // Project the mounted Tridacna clam center to screen pixels and verify direct tap triggers a flinch,
-    // while tapping empty upper-left water returns false.
+    // Aim at the exposed top and the foot below the sand along the same column.
     const clamRoot = state.renderer!.scene!.getObjectByName('reef_fresh_mount_coral_17_tridacna_clam_rightfront')!
     expect(clamRoot).toBeDefined()
     clamRoot.updateWorldMatrix(true, true)
     const clamBox = new THREE.Box3().setFromObject(clamRoot)
-    const clamPoint = clamBox.getCenter(new THREE.Vector3()).project(activeCamera!)
+    const mantle = clamBox.getCenter(new THREE.Vector3())
+    mantle.y = THREE.MathUtils.lerp(mantle.y, clamBox.max.y, 0.9)
+    mantle.z = THREE.MathUtils.lerp(mantle.z, clamBox.max.z, 0.9)
+    const clamPoint = mantle.clone().project(activeCamera!)
     const clamScreenX = (clamPoint.x * 0.5 + 0.5) * 1440
     const clamScreenY = (-clamPoint.y * 0.5 + 0.5) * 900
 
     expect(controller.tapClamAt!(120, 120)).toBe(false)
+    const foot = mantle.clone().setY(clamBox.min.y + 0.005).project(activeCamera!)
+    expect(controller.tapClamAt!(clamScreenX, (0.5 - foot.y * 0.5) * 900)).toBe(false)
+    const behindRock = mantle.clone().setZ(clamBox.getCenter(new THREE.Vector3()).z).project(activeCamera!)
+    expect(controller.tapClamAt!((0.5 + behindRock.x * 0.5) * 1440, (0.5 - behindRock.y * 0.5) * 900)).toBe(false)
+    const foreground = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshBasicMaterial())
+    const reef = clamRoot.parent!
+    foreground.position.copy(reef.worldToLocal(mantle.clone().lerp(activeCamera!.position, 0.5)))
+    foreground.userData.reefFreshTightBounds = true
+    reef.add(foreground)
+    foreground.updateWorldMatrix(true, false)
+    expect(controller.tapClamAt!(clamScreenX, clamScreenY)).toBe(false)
+    expect(controller.getClamReactionState!()!.phase).toBe('relaxed')
+    foreground.removeFromParent()
+    foreground.geometry.dispose()
+    foreground.material.dispose()
     expect(controller.tapClamAt!(clamScreenX, clamScreenY)).toBe(true)
     for (let i = 0; i < 7; i++) tick(now += 1000 / 60)
     const midFlinch = controller.getClamReactionState!()!
