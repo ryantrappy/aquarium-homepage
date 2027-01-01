@@ -146,7 +146,7 @@ fn returnNoise(p: vec2f) -> f32 {
   let row = mix(corners.xz, corners.yw, f.x);
   return mix(row.x, row.y, f.y);
 }`)
-const reefReturn = wgslFn<[Node, Node]>(reefReturnShader, [returnNoise])
+const reefReturn = wgslFn<[Node, Node, Node]>(reefReturnShader, [returnNoise])
 
 // Indirect illumination belongs on the back pane. Keep the moving foreground
 // clear and use the same stopped clock as the water surface.
@@ -154,8 +154,9 @@ export function reefReturnLight(photoperiod: WebGPUPhotoperiodUniforms, disturba
   const t = disturbances ? reference('value', 'float', disturbances.time) : float(0)
   const depth = float(WEBGPU_FIXTURE.optics.surfaceY).sub(positionWorld.y)
   const projected = positionWorld.xz.add(depth.mul(vec2(0.09, 0.43)))
-  const light = reefReturn(positionWorld, waveField(projected, t)) as Node<'vec3'>
-  return light.mul(photoperiod.fixtureCrown).mul(photoperiod.blackwaterMix.oneMinus())
+  const light = reefReturn(positionWorld, waveField(projected, t), photoperiod.reefDaylight) as Node<'vec3'>
+  const daylight = mix(vec3(1), vec3(.48, .74, 1.35), photoperiod.reefDaylight)
+  return light.mul(daylight).mul(photoperiod.fixtureCrown).mul(photoperiod.blackwaterMix.oneMinus())
 }
 
 const ripples = wgslFn<[Node,Node,Node,Node]>(`
@@ -254,13 +255,16 @@ export function waterMaterial(
     // contours while keeping the fixture and surface normals sharp.
     const reefLevel = float(1)
     const direct = cubeTexture(probe, ray).level(reefLevel).rgb
-    const captured = mix(direct, direct.max(cubeTexture(probe, canopy).level(reefLevel).rgb.mul(1.28)), .72)
+    const reflection = mix(direct, direct.max(cubeTexture(probe, canopy).level(reefLevel).rgb.mul(1.28)), .72)
+    const day = photoperiod?.reefDaylight ?? float(1)
+    const captured = reflection.mul(mix(vec3(1), vec3(1.35, 1.75, 2.25), day))
     const st = ledProjection(positionWorld, n, normalize(cameraPosition.sub(positionWorld))) as Node<'vec2'>
     const ledBase = texture(panel, st).rgb.mul(LED_RADIANCE)
     // In blackwater mode, neutralize the marine blue LED-puck chroma to scalar canopy luminance before tinting warm amber
     const ledLuma = dot(ledBase, vec3(0.2126, 0.7152, 0.0722))
     const ledSource = mix(ledBase, vec3(ledLuma, ledLuma, ledLuma), bw)
-    const led = photoperiod ? ledSource.mul(photoperiod.ledTint) : ledSource
+    const led = photoperiod ? ledSource.mul(photoperiod.ledTint)
+      .mul(mix(vec3(1), vec3(1.46, 2.04, 2.61), day)) : ledSource
     material.fragmentNode = surface(
       positionWorld,
       cameraPosition,

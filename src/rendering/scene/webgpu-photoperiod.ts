@@ -361,6 +361,7 @@ export function createWebGPUPhotoperiodUniforms(
   initialWeights: PhotoperiodWeights = { daylight: 1, sunset: 0, actinic: 0 },
 ) {
   const init = evaluateWebGPUPhotoperiod(initialWeights)
+  const reefDaylight = uniform(normalizePhotoperiodWeights(initialWeights).daylight)
   const fixtureShade = vec3Uniform(init.fixtureShade)
   const fixtureCrown = vec3Uniform(init.fixtureCrown)
   const fixtureFishShade = vec3Uniform(init.fixtureFishShade)
@@ -427,6 +428,7 @@ export function createWebGPUPhotoperiodUniforms(
     particleTint,
     fluorescenceGain,
     bioluminescenceTime,
+    reefDaylight,
     blackwaterMix,
     weatherCloud,
     apply(
@@ -441,6 +443,7 @@ export function createWebGPUPhotoperiodUniforms(
         ? weather
         : CLEAR_WEATHER_CLOUD_MODULATION
       blackwaterMix.value = habitatPreset === 'rio-negro' ? 1 : 0
+      reefDaylight.value = habitatPreset === 'reef' ? normalizePhotoperiodWeights(weights).daylight : 0
       fixtureShade.value.set(next.fixtureShade[0], next.fixtureShade[1], next.fixtureShade[2])
       fixtureCrown.value.set(next.fixtureCrown[0], next.fixtureCrown[1], next.fixtureCrown[2])
       fixtureFishShade.value.set(next.fixtureFishShade[0], next.fixtureFishShade[1], next.fixtureFishShade[2])

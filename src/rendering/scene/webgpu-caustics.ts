@@ -1,6 +1,6 @@
 import { MathUtils, type Node } from 'three/webgpu'
 import {
-  diffuseColor, texture, float, normalWorldGeometry, output, positionWorld,
+  diffuseColor, texture, float, mix, normalWorldGeometry, output, positionWorld,
   reference, smoothstep, texture3D, vec2, vec3, vec4, wgsl, wgslFn,
 } from 'three/tsl'
 import { CAUSTIC_VORONOI_CELLS, evaluateCausticTextureValue } from './caustics'
@@ -15,6 +15,9 @@ import { shaftFootprintShader } from './webgpu-fixture'
 export const WEBGPU_CAUSTIC_SAND_SCALE = 6.5
 export const WEBGPU_CAUSTIC_REEF_SCALE = 3.2
 const WEBGPU_CAUSTIC_FISH_SCALE = 7.2
+// Cells per metre at the water surface. Every reef receiver samples the
+// same two projected layers, regardless of the mesh's own texture density.
+const REEF_CAUSTIC_FREQUENCY = [0.235 * WEBGPU_CAUSTIC_SAND_SCALE, 0.72 * WEBGPU_CAUSTIC_REEF_SCALE * 0.84] as const
 /** Subtle chromatic dispersion offset in caustic-field units along sun slant + wave slope (sand). */
 export const WEBGPU_CAUSTIC_DISPERSION = 0.032
 
@@ -90,7 +93,7 @@ fn reefCausticMono(aG: f32, bG: f32) -> vec4f {
 }
 `, [causticHelpers])
 
-const modulateCaustics = wgslFn<[Node, Node, Node, Node, Node, Node, Node, Node]>(`
+const modulateCaustics = wgslFn<[Node, Node, Node, Node, Node, Node, Node, Node, Node]>(`
 fn applyCausticLight(
   lit: vec3f,
   albedo: vec3f,
@@ -99,7 +102,8 @@ fn applyCausticLight(
   up: f32,
   skyOpen: f32,
   shoulderTint: vec3f,
-  peakTint: vec3f
+  peakTint: vec3f,
+  reef: vec2f
 ) -> vec3f {
   let luma = vec3f(0.2126, 0.7152, 0.0722);
   let litLuma = dot(lit, luma);
@@ -111,7 +115,18 @@ fn applyCausticLight(
   let surfaceGain = params.z;
   let darkening = params.w;
   let mask = max(up, 0.0) * depthFade * shadowGate * skyOpen;
-  if (mask <= 0.0005) { return lit; }
+  // The narrow white beams focus on the sand. Between ridges the broad
+  // royal-blue LED channel and scattered light dominate the substrate.
+  let daylight = reef.x;
+  let sand = reef.y;
+  let crown = smoothstep(0.14, 0.87, up) * skyOpen;
+  let tissue = mix(vec3f(0.58, 0.56, 0.81), vec3f(1.0, 0.96, 1.08), crown);
+  let scatter = mix(tissue, vec3f(0.32, 0.39, 0.77), sand);
+  let ambient = mix(vec3f(1.0), scatter, daylight);
+  // Light diffused by pale aragonite reaches the shadow of the rock arch.
+  // The local contact mask and shell pigment are part of the albedo.
+  let bounce = albedo * vec3f(0.086, 0.153, 0.285) * (sand * daylight * (1.0 - shadowGate));
+  if (mask <= 0.0005) { return lit * ambient + bounce; }
 
   // Gentle trough contrast between filaments, cleanly extinguished in cast shadows.
   let trough = 1.0 - darkening * (1.0 - caustic.w) * mask;
@@ -120,8 +135,9 @@ fn applyCausticLight(
   // Photoperiod-reactive cusp highlights & shoulders (daylight = 16,000K reef LEDs).
   let ridgeColor = mix(shoulderTint, peakTint, clamp(caustic.g, 0.0, 1.0));
   let gain = surfaceGain * focusMod * mask;
-  let causticBoost = vec3f(1.0) + caustic.rgb * ridgeColor * gain;
-  return lit * trough * troughTint * causticBoost;
+  let concentration = mix(1.90, 2.14, sand) * daylight;
+  let causticBoost = ambient + caustic.rgb * ridgeColor * gain * (1.0 + concentration);
+  return lit * trough * troughTint * causticBoost + bounce;
 }
 `)
 
@@ -192,11 +208,16 @@ export function applyWebGPUCaustics(
   const u = inputs.caustics!
   const isSand = Boolean(inputs.sand)
   if (inputs.fish && !fishFlank) return vec4(output.rgb.mul(fixtureLight), output.a)
-  // Swimmers and reef share the suspended environment clock. The sand
-  // integrates a separate shimmer rate from the pump without shifting waves.
+  // Transport the same wave and pump phases through the reef. Pellet
+  // impulses remain local to the bed. Freshwater keeps its own projection.
   const disturbances = inputs.waterDisturbances
-  const t = reference('value', 'float', disturbances?.shimmerTime ?? u.uCausticTime)
-  const waveTime = disturbances ? reference('value', 'float', disturbances.time) : t
+  const bw = photoperiod?.blackwaterMix ?? float(0)
+  const clock = (reef: { value: number } | undefined, local: { value: number } | undefined) => {
+    const time = reference('value', 'float', local ?? u.uCausticTime)
+    return reef && !local ? mix(reference('value', 'float', reef), time, bw) : time
+  }
+  const t = clock(u.uReefShimmerTime, disturbances?.shimmerTime)
+  const waveTime = clock(u.uReefWaveTime, disturbances?.time)
   const sun = u.uSunDir.value
   const dist = positionWorld.y.negate().add(u.uSurfaceY.value).max(0).div(Math.max(0.2, sun.y))
   const surf = positionWorld.xz.add(vec2(sun.x, sun.z).mul(dist))
@@ -204,12 +225,17 @@ export function applyWebGPUCaustics(
   const wave = disturbances ? baseWave.add(surfaceDisturbances(surf, waveTime, disturbances)).toVar() : baseWave
 
   const scaleMult = isSand ? WEBGPU_CAUSTIC_SAND_SCALE : inputs.fish ? WEBGPU_CAUSTIC_FISH_SCALE : WEBGPU_CAUSTIC_REEF_SCALE
+  const frequency = mix(vec2(...REEF_CAUSTIC_FREQUENCY),
+    vec2(u.uCausticScaleA.value * scaleMult, u.uCausticScaleB.value * scaleMult * .84), bw)
   const warp = wave.yz.mul(CAUSTIC_SAMPLE_WARP)
-  const pA = surf.add(warp).mul(u.uCausticScaleA.value * scaleMult).add(vec2(0.085, -0.055).mul(t))
+  const pA = surf.add(warp).mul(frequency.x).add(vec2(0.085, -0.055).mul(t))
   const q = surf.sub(warp.mul(0.82))
   const pB = vec2(q.x.mul(0.82).sub(q.y.mul(0.57)), q.x.mul(0.57).add(q.y.mul(0.82)))
-    .mul(u.uCausticScaleB.value * scaleMult * 0.84).add(vec2(-0.072, 0.064).mul(t)).add(vec2(3.1, -1.7))
-  const sample = (uv: Node<'vec2'>) => texture(u.uCausticMap.value, uv).r
+    .mul(frequency.y).add(vec2(-0.072, 0.064).mul(t)).add(vec2(3.1, -1.7))
+  const sample = (uv: Node<'vec2'>) => {
+    const texel = texture(u.uCausticMap.value, uv)
+    return mix(texel.g, texel.r, bw)
+  }
   const uvA = warpedUV(pA, t) as Node<'vec2'>
   const green = sample(uvA)
   const accent = sample(warpedUV(pB, t.mul(-0.82)) as Node<'vec2'>)
@@ -277,6 +303,7 @@ export function applyWebGPUCaustics(
     skyOpen,
     photoperiod ? photoperiod.causticShoulderTint : vec3(...DAYLIGHT_CAUSTIC_SHOULDER),
     photoperiod ? photoperiod.causticPeakTint : vec3(...DAYLIGHT_CAUSTIC_PEAK),
+    vec2(photoperiod?.reefDaylight ?? float(1), float(isSand ? 1 : 0)),
   ) as Node<'vec3'>
 
   const shaded = lit.mul(fixtureLight).mul(cloudSkyShadow)

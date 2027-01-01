@@ -78,7 +78,7 @@ fn rearWater(p: vec3f, bottomCol: vec3f, midCol: vec3f, upperCol: vec3f, crownCo
 // stays behind the arch when the camera moves. Surface convergence breaks
 // up the light near the three panels and the return just above the sand.
 export const reefReturnShader = `
-fn reefReturn(p: vec3f, wave: vec4f) -> vec3f {
+fn reefReturn(p: vec3f, wave: vec4f, daylight: f32) -> vec3f {
   let h = clamp((p.y + 2.8) / ${waterDepth}, 0.0, 1.0);
   let dx = (vec3f(p.x) - vec3f(${centers})) / mix(2.35, 1.25, h);
   let panel = dot(exp(-dx * dx), vec3f(0.83, 1.0, 0.79));
@@ -97,7 +97,12 @@ fn reefReturn(p: vec3f, wave: vec4f) -> vec3f {
   let bed = returnNoise(p.xy * vec2f(27.0, 55.0) + wave.yz);
   let bounce = exp(-height * 2.25) * (0.65 + 0.40 * bed + 0.17 * wave.w);
   let contact = 0.36 + 0.64 * smoothstep(0.0, 0.17, height + (bed - 0.5) * 0.07);
-  return (scatter + crown + vec3f(0.020, 0.083, 0.143) * bounce * fill) * contact;
+  let reflected = vec3f(0.020, 0.083, 0.143) * bounce * fill;
+  // Diffuse sand return is broadest below a fixture. It falls off up
+  // the back pane and reaches the water behind the arch through the gap.
+  let lift = daylight * 0.57 * exp(-height * 2.9) * panel;
+  let backscatter = vec3f(0.024, 0.097, 0.108) * lift * (0.72 + 0.46 * drift);
+  return (scatter + crown + reflected + backscatter) * mix(contact, 1.0, daylight * 0.64);
 }
 `
 

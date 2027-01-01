@@ -76,6 +76,7 @@ function shade(
     const y = uv().y
     const edge = mix(rgb('#726c62'), rgb('#9d9485'), smoothstep(.16,.46,y))
     const strata = mix(edge, rgb('#cbc0ab'), smoothstep(.64,.88,y)).mul(photoperiod.sandEdgeTint)
+      .mul(mix(vec3(1), vec3(.69, .84, 1.37), photoperiod.reefDaylight))
     const bed = aragoniteGrains(getSandMaps().grains, positionWorld.xy)
     const reef = photoperiod.blackwaterMix.oneMinus()
     node.colorNode = strata.mul(mix(vec3(1), bed.color, reef))

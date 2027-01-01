@@ -677,6 +677,11 @@ export function createAquarium(canvas: HTMLCanvasElement, overlay: HTMLElement, 
   // are deliberately not patched.
   const caustics = createCaustics(elevatedReefQuality ? 512 : undefined)
   const waterDisturbances = gpu ? createWaterDisturbances() : undefined
+  if (waterDisturbances) {
+    gpu?.bakeReefCaustics?.(caustics.texture)
+    caustics.uniforms.uReefWaveTime = waterDisturbances.uniforms.time
+    caustics.uniforms.uReefShimmerTime = waterDisturbances.uniforms.shimmerTime
+  }
 
   // Photoreal aragonite sand bed (AQ-73 / AQ-70.12): the generated PBR
   // trio (grain-scale normal/roughness, non-repeating macro variation),

@@ -2849,6 +2849,8 @@ describe('camera zoom (AQ-62)', () => {
       const floorInputs = getSurfaceInputs(floor.material)
       expect(water).toBeDefined()
       expect(floorInputs?.waterDisturbances).toBe(water)
+      expect(floorInputs?.caustics?.uReefWaveTime).toBe(water!.time)
+      expect(floorInputs?.caustics?.uReefShimmerTime).toBe(water!.shimmerTime)
       const renderGPU = vi.mocked(gpu.render)
       const sharedCausticPhase = floorInputs!.caustics!.uCausticTime
       const fixtureLights = state.renderer!.scene!.children.filter(child => child instanceof THREE.DirectionalLight)
