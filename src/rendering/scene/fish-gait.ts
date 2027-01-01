@@ -71,6 +71,11 @@ function bindClownfishGait(rig: FishTurningRig): PectoralStroke | undefined {
   }
 }
 
+export const SAILFIN_STROKE = {
+  minimum: -.04, amplitude: .32, lift: .18, hz: 1.22,
+  feather: .22, hoverAsymmetry: .45, maxSweep: .78,
+} as const
+
 // Both renderers use the same authored shoulders on the AQ-168 rigs.
 // Separate WebGL compatibility meshes retain their own hinge profiles.
 export function bindSharedFishGait(id: string, rig: FishTurningRig): PectoralStroke | undefined {
@@ -80,8 +85,7 @@ export function bindSharedFishGait(id: string, rig: FishTurningRig): PectoralStr
     const { x, y, z } = pectoralLeft.position
     return bindPectoralStroke(id, pectoralLeft, pectoralRight, {
       x, y, z, clearance: 0,
-      minimum: -.04, amplitude: .32, lift: .18, hz: 1.22,
-      feather: .22, hoverAsymmetry: .45, maxSweep: .78,
+      ...SAILFIN_STROKE,
     })
   }
   return bindPectoralStroke(id, pectoralLeft, pectoralRight)

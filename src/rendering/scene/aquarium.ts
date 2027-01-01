@@ -3955,18 +3955,20 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
             item.flex?.dispose(); item.flex = undefined
             console.warn('Fish animation stopped after invalid clip output', item.service.id, error)
           }
+          const cruiseSpeedWorld = item.motion.behavior.variation.cruiseSpeedTankWidthsPerSecond
+            * (habitat.bounds.max.x - habitat.bounds.min.x)
           const tailGain = item.turningRig?.pectoralStroke?.afterClip?.(
             controlled?.speed ?? item.motion.speed,
             item.motion.startleSeconds > 0 || Boolean(cleanOverride?.joltActive) || item.motion.turnKinematics.maneuverStage === 'exit-stroke',
             animationDt,
+            cruiseSpeedWorld,
+            hawkfishOverride?.phase === 'perched',
           )
           item.motion.strokeThrust = isStriking ? undefined : item.turningRig?.pectoralStroke?.thrust
           if (item.turningRig) applyFishTurningRigOverlay(item.turningRig, item.motion.turnKinematics, false, animationDt)
           if (isStriking) item.clipPlayer?.blendOneShotOverlay()
           // Flex runs on the same clock as the clip and steering overlay.
           if (item.flex) {
-            const cruiseSpeedWorld = item.motion.behavior.variation.cruiseSpeedTankWidthsPerSecond
-              * (habitat.bounds.max.x - habitat.bounds.min.x)
             updateFishFlex(item.flex, effectiveBehaviorSpeciesId(item), {
               speedNorm: cruiseSpeedWorld > 0 ? item.motion.speed / cruiseSpeedWorld : 0,
               state: cleanOverride?.flexState ?? (feedOverride ? 'forage' : item.motion.behavior.state),

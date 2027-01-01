@@ -24,6 +24,8 @@ import {
   registerWebGPUFishFins,
   tagWebGPUFishFins,
 } from './webgpu-fish-fins'
+import { bindRowingGait } from './webgpu-rowing'
+import { RIO_NEGRO_FISH_FIN_PROFILES } from './rio-negro-species-polish'
 import { createFishClipPlayer } from './fish-animation'
 import { applyFishTurningRigOverlay, bindFishTurningRig } from './fish-turning'
 import type { FishFlexUniforms } from './fish-flex-material'
@@ -37,10 +39,11 @@ const studioFish = [
   'blue-green-chromis', 'firefish', 'mccoskers-flasher-wrasse',
   'yellow-watchman-goby', 'tailspot-blenny', 'six-line-wrasse', 'longnose-hawkfish',
 ]
-const clipFish: readonly string[] = []
+const specialist = ['ocellaris-clownfish', 'flagtail-grouper', 'blue-tang', 'yellow-tang']
+const rowingFish = [...studioFish.filter(id => !specialist.includes(id)), ...Object.keys(RIO_NEGRO_FISH_FIN_PROFILES)]
 
 async function loadSwimmer(species: string) {
-  const folder = studioFish.includes(species) ? 'fish' : 'splat-fish'
+  const folder = studioFish.includes(species) ? 'fish' : 'freshwater'
   const bytes = readFileSync(new URL(`../assets/${folder}/${species}.glb`, import.meta.url))
   const loader = new GLTFLoader().register(parser => ({
     name: 'skipTextures',
@@ -58,15 +61,11 @@ async function loadSwimmer(species: string) {
   return { scene, clip: animations[0], fin, body, indices }
 }
 
-it.each([...studioFish, ...clipFish])('matches both %s shoulders and the indexed fan edges', async species => {
+it.each(studioFish)('matches both %s shoulders and the indexed fan edges', async species => {
   const { scene, fin, indices, clip } = await loadSwimmer(species)
   const tracks = clip.tracks.map(track => track.values)
   preparePectoralSweep(species, scene, clip)
-  clip.tracks.forEach((track, i) => {
-    if (studioFish.includes(species) || !/^pectoral_[LR]\.quaternion$/.test(track.name)) {
-      expect(track.values).toBe(tracks[i])
-    }
-  })
+  clip.tracks.forEach((track, i) => expect(track.values).toBe(tracks[i]))
   const p = fin.geometry.attributes.position
   const profile = getWebGPUFishFinProfile(species)
   for (const side of [1, -1]) {
@@ -79,50 +78,57 @@ it.each([...studioFish, ...clipFish])('matches both %s shoulders and the indexed
   }
 })
 
-if (clipFish.length > 0) {
-  it.each(clipFish)('keeps both animated %s fin edges clear of the flank while steering', async species => {
-    const { scene, clip, fin, body, indices } = await loadSwimmer(species)
-    preparePectoralSweep(species, scene, clip)
-    const rig = bindFishTurningRig(scene, species)
-    const shoulder = rig.pectoralLeft!.parent!
-    const root = rig.pectoralLeft!.getWorldPosition(new Vector3())
-    const p = fin.geometry.attributes.position
-    const length = root.z - Math.min(...indices.map(i => p.getZ(i)))
-    const edges = indices.filter(i => root.z - p.getZ(i) > length * .75)
-    const sides = [1, -1].map(sign => ({ sign, edge: edges.filter(i => p.getX(i) * sign > 0) }))
-    // A conservative upper bound on the trunk in the shoulder region, measured from its own primitive.
-    const trunk = body.geometry.attributes.position
-    const width = Math.max(...[...new Set(body.geometry.index!.array)]
-      .filter(i => Math.abs(trunk.getZ(i) - root.z) < length).map(i => Math.abs(trunk.getX(i))))
-    expect(width).toBeGreaterThan(0)
-    for (const { edge } of sides) expect(edge.length).toBeGreaterThan(2)
-    const player = createFishClipPlayer(scene, clip)
-    const inverse = new Matrix4()
-    const point = new Vector3()
-    for (const turn of [0, -1, 1]) {
-      const reach: number[][] = [[], []]
-      for (let frame = 0; frame < 48; frame++) {
-        player.seek(clip.duration * frame / 48)
-        applyFishTurningRigOverlay(rig, {
-          turnCurvature: turn, turnCurvatureDelayed: turn, yawRateRadPerSec: turn,
-          smoothedYawRate: turn, turnPhase: frame / 10, speed: 1,
-          maneuverStage: 'none', exitStrokeSeconds: 0, startleSeconds: 0,
-        })
-        scene.updateMatrixWorld(true)
-        inverse.copy(shoulder.matrixWorld).invert().multiply(fin.matrixWorld)
-        sides.forEach(({ sign, edge }, side) => {
-          const lateral = edge.map(i => fin.getVertexPosition(i, point).applyMatrix4(inverse).x * sign)
-          expect(Math.min(...lateral)).toBeGreaterThan(width)
-          reach[side].push(Math.max(...lateral))
-        })
-      }
-      for (const path of reach) expect(Math.max(...path) - Math.min(...path)).toBeGreaterThan(.02)
+it.each(rowingFish)('keeps both animated %s fin edges clear of the flank while steering', async species => {
+  const { scene, clip, fin, body, indices } = await loadSwimmer(species)
+  preparePectoralSweep(species, scene, clip)
+  const rig = bindFishTurningRig(scene, species)
+  const stroke = bindRowingGait(species, rig)!
+  expect(stroke).toBeDefined()
+  rig.pectoralStroke = stroke
+  const shoulder = rig.pectoralLeft!.parent!
+  const root = rig.pectoralLeft!.getWorldPosition(new Vector3())
+  const p = fin.geometry.attributes.position
+  const length = root.z - Math.min(...indices.map(i => p.getZ(i)))
+  const edges = indices.filter(i => root.z - p.getZ(i) > length * .75)
+  const sides = [1, -1].map(sign => ({ sign, edge: edges.filter(i => p.getX(i) * sign > 0) }))
+  // A conservative upper bound on the trunk in the shoulder region, measured from its own primitive.
+  const trunk = body.geometry.attributes.position
+  const width = Math.max(...[...new Set(body.geometry.index!.array)]
+    .filter(i => Math.abs(trunk.getZ(i) - root.z) < length).map(i => Math.abs(trunk.getX(i))))
+  expect(width).toBeGreaterThan(0)
+  for (const { edge } of sides) expect(edge.length).toBeGreaterThan(2)
+  const player = createFishClipPlayer(scene, clip)
+  const inverse = new Matrix4()
+  const point = new Vector3()
+  const left = rig.pectoralLeft!.position.clone(), right = rig.pectoralRight!.position.clone()
+  let drift = 0, clearance = Infinity
+  for (const turn of [0, -1, 1]) {
+    const reach: number[][] = [[], []]
+    for (let frame = 0; frame < 96; frame++) {
+      const speed = frame < 24 ? .08 : frame < 48 ? 1 : frame < 72 ? .23 : 1.64
+      const escape = frame >= 72
+      player.advance(1 / 60)
+      stroke.afterClip!(speed, escape, 1 / 60, 1, species === 'longnose-hawkfish' && frame < 24)
+      applyFishTurningRigOverlay(rig, {
+        turnCurvature: turn, turnCurvatureDelayed: turn, yawRateRadPerSec: turn,
+        smoothedYawRate: turn, turnPhase: frame / 10, speed,
+        maneuverStage: 'none', exitStrokeSeconds: 0, startleSeconds: 0,
+      }, false, 1 / 60)
+      scene.updateMatrixWorld(true)
+      drift = Math.max(drift, left.distanceTo(rig.pectoralLeft!.position), right.distanceTo(rig.pectoralRight!.position))
+      inverse.copy(shoulder.matrixWorld).invert().multiply(fin.matrixWorld)
+      sides.forEach(({ sign, edge }, side) => {
+        const lateral = edge.map(i => fin.getVertexPosition(i, point).applyMatrix4(inverse).x * sign)
+        clearance = Math.min(clearance, Math.min(...lateral) - width)
+        reach[side].push(Math.max(...lateral))
+      })
     }
-    player.dispose()
-  })
-}
-
-const ALL_SWIMMING_SPECIES = [...studioFish, ...clipFish]
+    for (const path of reach) expect(Math.max(...path) - Math.min(...path)).toBeGreaterThan(.02)
+  }
+  expect(drift).toBeLessThan(1e-6)
+  expect(clearance).toBeGreaterThan(0)
+  player.dispose()
+})
 
 function makeFishUniforms(): FishFlexUniforms {
   return {
@@ -145,9 +151,9 @@ function makeFishUniforms(): FishFlexUniforms {
 }
 
 describe('webgpu-fish-fins (AQ-72 natural fin optics)', () => {
-  it('defines bounded biological fin profiles for all 17 swimming reef species', () => {
-    expect(Object.keys(WEBGPU_FISH_FIN_PROFILES).sort()).toEqual([...ALL_SWIMMING_SPECIES].sort())
-    for (const speciesId of ALL_SWIMMING_SPECIES) {
+  it('defines bounded fin profiles for every studio reef fish', () => {
+    expect(Object.keys(WEBGPU_FISH_FIN_PROFILES).sort()).toEqual([...studioFish].sort())
+    for (const speciesId of studioFish) {
       const p = getWebGPUFishFinProfile(speciesId)
       expect(p.pectoralWebAlpha, speciesId).toBeGreaterThan(0.25)
       expect(p.pectoralWebAlpha, speciesId).toBeLessThanOrEqual(p.pectoralBaseAlpha)
@@ -216,7 +222,7 @@ describe('webgpu-fish-fins (AQ-72 natural fin optics)', () => {
     } as unknown as WebGPURenderer
     const library = createSurfaceLibrary(renderer, new CubeTexture(), new DataTexture())
 
-    for (const speciesId of ALL_SWIMMING_SPECIES) {
+    for (const speciesId of studioFish) {
       const root = new Object3D()
       const bodyMat = new MeshStandardMaterial({ name: `${speciesId}_Mat` })
       const finMat = new MeshStandardMaterial({
