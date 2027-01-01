@@ -16,7 +16,7 @@ import { getSurfaceInputs } from './surface-inputs'
 import { resolveReefFreshQuality, type ReefFreshQuality } from './reef-fresh'
 import { createWebGPULighting } from './webgpu-lighting'
 import type { FishTurningRig } from './fish-turning'
-import { bindPectoralStroke } from './fish-pectoral'
+import { bindRowingGait } from './webgpu-rowing'
 import { bindYellowTangGait, prepareYellowTang } from './webgpu-yellow-tang'
 import { BLUE_TANG_FIN, bindBlueTangGait, prepareBlueTang } from './webgpu-blue-tang'
 import { bindGrouperGait } from './webgpu-grouper'
@@ -150,66 +150,7 @@ export async function createReefWebGPU(
       if (id === 'blue-tang') {
         return bindBlueTangGait(rig, !model.getObjectByName(BLUE_TANG_FIN))
       }
-      if (
-        (
-          id === 'royal-gramma'
-          || id === 'banggai-cardinalfish'
-          || id === 'flame-angelfish'
-          || id === 'copperband-butterflyfish'
-          || id === 'mandarin-dragonet'
-          || id === 'lyretail-anthias'
-          || id === 'blue-green-chromis'
-          || id === 'firefish'
-          || id === 'mccoskers-flasher-wrasse'
-          || id === 'yellow-watchman-goby'
-          || id === 'tailspot-blenny'
-          || id === 'six-line-wrasse'
-          || id === 'longnose-hawkfish'
-          || id === 'heckel-discus'
-          || id === 'rio-negro-angelfish'
-          || id === 'cardinal-tetra'
-          || id === 'rummy-nose-tetra'
-          || id === 'adolfos-cory'
-          || id === 'starlight-bristlenose'
-          || id === 'marbled-hatchetfish'
-          || id === 'hockeystick-pencilfish'
-          || id === 'flag-cichlid'
-          || id === 'cupid-eartheater'
-          || id === 'natterers-twig-catfish'
-          || id === 'checkerboard-cichlid'
-          || id === 'rio-negro-dwarf-cichlid'
-        )
-        && rig.pectoralLeft
-        && rig.pectoralRight
-      ) {
-        return bindPectoralStroke(id, rig.pectoralLeft, rig.pectoralRight, {
-          x: rig.pectoralLeft.position.x,
-          y: rig.pectoralLeft.position.y,
-          z: rig.pectoralLeft.position.z,
-          clearance: 0,
-          minimum: id === 'mandarin-dragonet' || id === 'yellow-watchman-goby' || id === 'tailspot-blenny' || id === 'longnose-hawkfish' || id === 'adolfos-cory' || id === 'starlight-bristlenose' || id === 'natterers-twig-catfish' ? .02 : -.06,
-          amplitude:
-            id === 'mandarin-dragonet' ? .36
-            : id === 'banggai-cardinalfish' || id === 'mccoskers-flasher-wrasse' || id === 'six-line-wrasse' || id === 'marbled-hatchetfish' ? .34
-            : id === 'copperband-butterflyfish' || id === 'firefish' || id === 'yellow-watchman-goby' || id === 'heckel-discus' || id === 'rio-negro-angelfish' || id === 'flag-cichlid' || id === 'cupid-eartheater' || id === 'checkerboard-cichlid' || id === 'rio-negro-dwarf-cichlid' ? .32
-            : id === 'blue-green-chromis' || id === 'tailspot-blenny' || id === 'longnose-hawkfish' || id === 'cardinal-tetra' || id === 'rummy-nose-tetra' || id === 'hockeystick-pencilfish' || id === 'natterers-twig-catfish' ? .30
-            : .26,
-          lift: id === 'royal-gramma' || id === 'lyretail-anthias' || id === 'blue-green-chromis' || id === 'cardinal-tetra' || id === 'rummy-nose-tetra' || id === 'marbled-hatchetfish' || id === 'hockeystick-pencilfish' ? .14 : .18,
-          hz:
-            id === 'mandarin-dragonet' ? 1.85
-            : id === 'mccoskers-flasher-wrasse' || id === 'six-line-wrasse' || id === 'marbled-hatchetfish' ? 1.75
-            : id === 'firefish' || id === 'cardinal-tetra' || id === 'rummy-nose-tetra' || id === 'hockeystick-pencilfish' || id === 'checkerboard-cichlid' || id === 'rio-negro-dwarf-cichlid' ? 1.65
-            : id === 'blue-green-chromis' ? 1.55
-            : id === 'yellow-watchman-goby' || id === 'tailspot-blenny' || id === 'longnose-hawkfish' || id === 'adolfos-cory' ? 1.42
-            : id === 'copperband-butterflyfish' || id === 'heckel-discus' || id === 'rio-negro-angelfish' || id === 'flag-cichlid' || id === 'cupid-eartheater' ? 1.18
-            : id === 'starlight-bristlenose' || id === 'natterers-twig-catfish' ? 1.10
-            : id === 'banggai-cardinalfish' ? 1.35
-            : 1.48,
-          feather: id === 'mandarin-dragonet' || id === 'mccoskers-flasher-wrasse' || id === 'six-line-wrasse' ? .22 : .18,
-          hoverAsymmetry: id === 'mandarin-dragonet' ? .55 : id === 'firefish' || id === 'yellow-watchman-goby' || id === 'hockeystick-pencilfish' || id === 'checkerboard-cichlid' || id === 'rio-negro-dwarf-cichlid' ? .48 : .40,
-          maxSweep: .78,
-        })
-      }
+      return bindRowingGait(id, rig)
     },
     getBufferSizes: () => lighting?.getBufferSizes(),
     getPassTimings: () => lighting?.getPassTimings(),
