@@ -11,6 +11,7 @@ export type SurfaceInputs = {
   fish?: FishFlexUniforms
   fishCamouflage?: Scalar
   grade?: ReefFreshGradingOptions
+  branchPolyps?: boolean
   hammer?: boolean
   tissue?: 'torch' | 'bubble' | 'plate' | 'cushion' | 'zoanthid' | 'acan'
   coralMask?: CoralFlowUniforms

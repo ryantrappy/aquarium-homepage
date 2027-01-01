@@ -12,6 +12,7 @@ import {
 } from './webgpu-photoperiod'
 import type { SurfaceInputs } from './surface-inputs'
 import {
+  branchPolypPosition,
   coralMotion,
   createWebGPUCoralPolypUniforms,
   fishPosition,
@@ -149,7 +150,10 @@ function shade(
         node.vertexColors = false
         color = color.mul(vertexColor().rgb)
       }
-      const acro = shadeWebGPUAcropora(node, cups, color, grade.branchHeight, up, sun, rim, emission)
+      if (inputs.branchPolyps) {
+        node.positionNode = branchPolypPosition(photoperiod.bioluminescenceTime, reefFlow, polypResponse)
+      }
+      const acro = shadeWebGPUAcropora(node, cups, color, grade.branchHeight, up, sun, rim, emission, inputs.branchPolyps)
       color = acro.color
       emission = acro.emission
       addBiofluorescence(acro.fluorescence)
