@@ -9,9 +9,10 @@ import type { WebGPUFishFinProfile } from './webgpu-fish-fins'
 /** Warm tea-amber CDOM blackwater tint filtering through hyaline freshwater fin webs. */
 export const RIO_NEGRO_HYALINE_WATER_TINT: readonly [number, number, number] = Object.freeze([0.42, 0.25, 0.08] as const)
 
-/** All 13 Rio Negro blackwater species receiving bespoke WebGPU TSL biological polish (`AQ-230`). */
+/** All 14 Rio Negro blackwater species receiving bespoke WebGPU TSL biological polish (`AQ-230` / `AQ-237`). */
 export const RIO_NEGRO_POLISHED_SPECIES: readonly RioNegroSpeciesId[] = Object.freeze([
   'heckel-discus',
+  'alenquer-discus',
   'rio-negro-angelfish',
   'cardinal-tetra',
   'rummy-nose-tetra',
@@ -32,6 +33,7 @@ export const RIO_NEGRO_POLISHED_SPECIES: readonly RioNegroSpeciesId[] = Object.f
  */
 export const RIO_NEGRO_SCALE_RELIEF: Readonly<Record<string, number>> = Object.freeze({
   'heckel-discus': 0.28,
+  'alenquer-discus': 0.28,
   'rio-negro-angelfish': 0.24,
   'cardinal-tetra': 0.24,
   'rummy-nose-tetra': 0.24,
@@ -77,6 +79,35 @@ export const RIO_NEGRO_FISH_FIN_PROFILES: Readonly<Record<RioNegroSpeciesId, Web
     finMarginTint: [0.28, 0.84, 0.94],
     iridescenceStrength: 0.16,
     iridescenceTint: [0.26, 0.82, 0.92],
+  },
+  // Symphysodon haraldi (Wild Alenquer discus): glowing warm honey-amber & copper-terracotta flanks,
+  // ruby-red eye, subtle forehead/anal turquoise trim, and translucent golden-amber fins.
+  'alenquer-discus': {
+    pectoralRootZ: 0.457143,
+    pectoralRootY: -0.148052,
+    pectoralRadius: 0.390855,
+    pectoralRayFreq: 26,
+    pectoralBaseAlpha: 0.76,
+    pectoralWebAlpha: 0.38,
+    pectoralRayAlphaBoost: 0.26,
+    pectoralEdgeFade: 0.54,
+    pectoralTexAlphaGain: 0.96,
+    pectoralBacklight: 0.46,
+    pectoralRimColor: [0.98, 0.78, 0.38],
+    dorsalStartY: 0.54,
+    dorsalEdgeY: 0.84,
+    caudalStartS: 0.78,
+    caudalEdgeS: 0.91,
+    dorsalRayFreq: 22,
+    caudalRayFreq: 30,
+    dorsalAnalBacklight: 0.42,
+    caudalBacklight: 0.50,
+    rayContrast: 0.16,
+    caudalHyalineClear: 0.22,
+    hyalineWaterTint: RIO_NEGRO_HYALINE_WATER_TINT,
+    finMarginTint: [0.96, 0.68, 0.30],
+    iridescenceStrength: 0.14,
+    iridescenceTint: [0.96, 0.74, 0.34],
   },
   // Pterophyllum scalare: dramatic tall translucent silver-amber veil banners,
   // delicate filamentous trailing rays, and strong mirror-silver flank guanine sheen.
@@ -473,6 +504,30 @@ export function applyRioNegroSpeciesPolish(
     const irisCatch = vec3(0.96, 0.28, 0.14).mul(redIrisMask).mul(0.36)
     const sandFill = quartzBounceBase.mul(darkBarMask.oneMinus()).mul(0.75)
     return { color, emission: emission.add(turquoiseSheen).add(irisCatch).add(sandFill) }
+  }
+
+  if (species === 'alenquer-discus') {
+    if (isEye) {
+      node.roughnessNode = float(0.05)
+      return {
+        color: baseColor,
+        emission: emission.add(vec3(0.98, 0.26, 0.14).mul(sun.mul(0.24).add(rim.pow(3.0).mul(0.26)))),
+      }
+    }
+    const turquoiseMask = smoothstep(0.04, 0.24, baseColor.b.max(baseColor.g).sub(baseColor.r))
+    const redIrisMask = smoothstep(0.16, 0.40, baseColor.r.sub(baseColor.g)).mul(eyeCornea)
+    const darkBarMask = smoothstep(0.19, 0.06, luma).mul(turquoiseMask.oneMinus())
+    const honeyFlankMask = smoothstep(0.06, 0.26, baseColor.r.sub(baseColor.b)).mul(turquoiseMask.oneMinus()).mul(darkBarMask.oneMinus())
+    let color = mix(baseColor, baseColor.mul(vec3(1.16, 1.04, 0.84)), honeyFlankMask)
+    color = mix(color, baseColor.mul(vec3(0.84, 1.14, 1.24)), turquoiseMask)
+    color = mix(color, baseColor.pow(vec3(1.16)).mul(vec3(0.84, 0.80, 0.76)), darkBarMask)
+    color = mix(color, baseColor.mul(vec3(1.20, 0.90, 0.82)), redIrisMask)
+    if (isFin) node.roughnessNode = materialRoughness.clamp(0.38, 0.56)
+    const amberGlow = vec3(1.0, 0.64, 0.20).mul(sun.mul(0.14).add(rim.pow(2.0).mul(0.20)).add(0.08)).mul(honeyFlankMask)
+    const turquoiseTrim = vec3(0.24, 0.84, 0.96).mul(rim.pow(1.9).mul(0.22).add(sun.mul(0.10)).add(0.05)).mul(turquoiseMask)
+    const irisCatch = vec3(0.98, 0.24, 0.12).mul(redIrisMask).mul(0.38)
+    const sandFill = quartzBounceBase.mul(darkBarMask.oneMinus()).mul(0.85)
+    return { color, emission: emission.add(amberGlow).add(turquoiseTrim).add(irisCatch).add(sandFill) }
   }
 
   if (species === 'rio-negro-angelfish') {

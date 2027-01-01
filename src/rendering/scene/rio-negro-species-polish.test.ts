@@ -78,7 +78,7 @@ async function loadFreshwaterSwimmer(speciesId: string) {
 }
 
 describe('rio-negro-species-polish (AQ-230)', () => {
-  it('registers all 13 Rio Negro species in POLISHED_FISH_SPECIES and RIO_NEGRO_FISH_FIN_PROFILES with warm blackwater tints', () => {
+  it('registers all 14 Rio Negro species in POLISHED_FISH_SPECIES and RIO_NEGRO_FISH_FIN_PROFILES with warm blackwater tints', () => {
     const allIds = RIO_NEGRO_SPECIES.map(sp => sp.id)
     expect([...RIO_NEGRO_POLISHED_SPECIES].sort()).toEqual([...allIds].sort())
     expect(Object.keys(RIO_NEGRO_FISH_FIN_PROFILES).sort()).toEqual([...allIds].sort())
@@ -127,7 +127,7 @@ describe('rio-negro-species-polish (AQ-230)', () => {
     }
   })
 
-  it('builds body, fin, and eye WebGPU node materials across all 13 Rio Negro species cleanly', () => {
+  it('builds body, fin, and eye WebGPU node materials across all 14 Rio Negro species cleanly', () => {
     const renderer = {
       library: {
         fromMaterial: (mat: MeshStandardMaterial) => {
