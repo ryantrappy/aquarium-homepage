@@ -190,17 +190,21 @@ fn surfaceWater(p: vec3f, eye: vec3f, n: vec3f, bounds: vec3f, captured: vec3f, 
   let transmitted = refract(-view,n,1.333);
   let transmission = smoothstep(0.66,0.725,incidence);
   let lamp = pow(max(dot(transmitted,normalize(vec3f(0.06,0.96,0.24))),0.0),28.0);
-  let mask = smoothstep(-0.14,0.18,n.z+max(focus,0.0)*0.20);
-  let weight = (1.0-smoothstep(bounds.x+3.8,bounds.x+5.6,p.z)) * (1.0-smoothstep(0.52,0.76,incidence));
-  let luma = dot(captured, vec3f(0.2126,0.7152,0.0722));
-  let coral = clamp(mix(vec3f(luma),captured,0.59),vec3f(0.0),vec3f(1.65));
-  let reflected = mix(baseTint,coral,weight*(0.024+0.16*mask*mask));
-  // A narrow range of facets facing the viewer catches the overhead light.
-  // Keep a dim blue reflection between glints so the lamps read through the ripples.
+  let mask = smoothstep(-0.22, 0.16, n.z + max(focus, 0.0) * 0.24);
+  let tirFresnel = 1.0 - smoothstep(0.34, 0.74, incidence);
+  let weight = (1.0 - smoothstep(bounds.x + 3.6, bounds.x + 5.7, p.z)) * tirFresnel;
+  let luma = dot(captured, vec3f(0.2126, 0.7152, 0.0722));
+  // Preserve colorful upside-down coral/reef ribbons in underside Total Internal Reflection (TIR).
+  let coral = clamp(mix(vec3f(luma), captured, 0.86) * 1.18, vec3f(0.0), vec3f(2.1));
+  let mirrorBase = mix(baseTint * 0.72, vec3f(0.012, 0.048, 0.095), tirFresnel * 0.35);
+  let reflected = mix(mirrorBase, coral, clamp(weight * (0.18 + 0.56 * mask * mask), 0.0, 0.84));
+  // Crisp ripple facets facing the viewer catch dazzling overhead LED fixture hotspots
+  // separated by darker silvered TIR troughs reflecting the reef below.
   let facing = dot(n.xz, view.xz);
-  let glint = smoothstep(0.029, 0.123, facing);
-  let fixture = led * (vec3f(0.028, 0.053, 0.115) + glint * glint * 2.1);
-  var col = mix(reflected + fixture,skyTint+lampTint*lamp,transmission);
+  let glint = smoothstep(0.042, 0.138, facing);
+  let hotCore = pow(glint, 2.8);
+  let fixture = led * (vec3f(0.016, 0.036, 0.088) + hotCore * 3.15);
+  var col = mix(reflected + fixture, skyTint + lampTint * lamp * 1.35, transmission);
 
   // Concave low-iron front-glass waterline meniscus & near-viewer capillary sheen (AQ-219)
   let ledLuma = clamp(dot(ledTint, vec3f(0.28, 0.54, 0.18)), 0.24, 1.15);
@@ -248,16 +252,15 @@ export function waterMaterial(
     material.positionNode = positionLocal.sub(vec3(0, 0, height))
     const wave = at(positionWorld.xz)
     const n = ripples(positionWorld, cameraPosition, t, wave) as Node<'vec3'>
-    const reefNormal = normalize(mix(vec3(0, -1, 0), n, 0.52))
+    const reefNormal = normalize(mix(vec3(0, -1, 0), n, 0.76))
     const ray = reflect(normalize(positionWorld.sub(cameraPosition)), reefNormal)
-    const canopy = normalize(vec3(ray.x.mul(1.05), ray.y.sub(.34).min(-.26), ray.z.mul(.68)))
-    // Filter reflected coral at half resolution to suppress fine colored
-    // contours while keeping the fixture and surface normals sharp.
-    const reefLevel = float(1)
+    const canopy = normalize(vec3(ray.x.mul(1.08), ray.y.sub(.28).min(-.22), ray.z.mul(.72)))
+    // Keep reflected coral ribbons crisp and liquid-undulating across ripple facets.
+    const reefLevel = float(0.35)
     const direct = cubeTexture(probe, ray).level(reefLevel).rgb
-    const reflection = mix(direct, direct.max(cubeTexture(probe, canopy).level(reefLevel).rgb.mul(1.28)), .72)
+    const reflection = mix(direct, direct.max(cubeTexture(probe, canopy).level(reefLevel).rgb.mul(1.38)), .76)
     const day = photoperiod?.reefDaylight ?? float(1)
-    const captured = reflection.mul(mix(vec3(1), vec3(1.35, 1.75, 2.25), day))
+    const captured = reflection.mul(mix(vec3(1), vec3(1.55, 1.88, 2.35), day))
     const st = ledProjection(positionWorld, n, normalize(cameraPosition.sub(positionWorld))) as Node<'vec2'>
     const ledBase = texture(panel, st).rgb.mul(LED_RADIANCE)
     // In blackwater mode, neutralize the marine blue LED-puck chroma to scalar canopy luminance before tinting warm amber

@@ -64,13 +64,15 @@ fn reefCornea(disc: vec2f, side: f32, model: mat4x4f, p: vec3f,
     // receives overlapping highlights without switching either one off.
     let spread = 1.14 + 0.28 * max(ray.y, 0.0);
     let reach = exp(-ray.x * ray.x / (spread * spread)) * light.y;
-    reflection += (3.7 * specular + 0.086 * halo) * facingBank * reach;
+    reflection += (4.4 * specular + 0.11 * halo) * facingBank * reach;
     let across = vec2f(dot(light, forward), dot(light, up));
     iris += smoothstep(0.01, 0.50, -dot(disc, across)) * reach;
   }
-  let surface = vec3f(0.74, 0.91, 1.0) * reflection;
+  let surface = vec3f(0.80, 0.94, 1.0) * reflection;
   let lowerIris = smoothstep(0.12, 0.45, r2) * iris;
-  let transmitted = sqrt(max(pigment, vec3f(0.0))) * vec3f(0.49, 0.40, 0.34) * lowerIris;
+  let irisRing = smoothstep(0.24, 0.42, r2) * (1.0 - smoothstep(0.52, 0.78, r2));
+  let transmitted = sqrt(max(pigment, vec3f(0.0))) * vec3f(0.54, 0.44, 0.36) * lowerIris
+    + vec3f(0.20, 0.24, 0.26) * irisRing * (0.35 + 0.65 * clamp(iris, 0.0, 1.0));
   return (surface + transmitted) * mask * facing;
 }`)
 

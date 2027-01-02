@@ -476,10 +476,11 @@ export function AquariumScene({
           placement: thermometerPlacement,
           sensorId: thermometerSensorId,
           reading: thermometerReading,
+          enabled: !zenMode,
         }),
       )
     }
-  }, [heaterReady, thermometerPlacement, thermometerSensorId, thermometerReading])
+  }, [heaterReady, thermometerPlacement, thermometerSensorId, thermometerReading, zenMode])
   useEffect(() => {
     if (renderer === 'webgpu' && status === 'ready') controller.current?.setDiskReservoir?.(diskReservoir && diskReservoirDisplay(diskReservoir))
   }, [renderer, status, diskReservoir])

@@ -66,68 +66,69 @@ fn fixtureExcitation(p: vec3f, up: f32) -> f32 {
 }
 `
 
-// Lit deep-marine rear water gradient: luminous sapphire-teal scatter beneath
-// the three overhead LED fixtures tapering smoothly to deep navy at the flanks
-// and through the central arch opening (never crushed pitch-black cave).
-// Avoid an independent animated light pattern behind the volumetric shafts.
+// Physically grounded deep-navy aquarium back glass panel: discrete overhead
+// LED pools fall off cleanly against a close dark royal-blue acrylic/glass wall
+// instead of reading as an infinite hazy open-ocean gradient void.
 export const rearWaterShader = `
 fn rearWater(p: vec3f, bottomCol: vec3f, midCol: vec3f, upperCol: vec3f, crownCol: vec3f, archCol: vec3f) -> vec3f {
   let h = clamp((p.y + 2.8) / ${waterDepth}, 0.0, 1.0);
-  let dx = (vec3f(p.x) - vec3f(${centers})) / 2.55;
-  let spill = dot(exp(-dx * dx), vec3f(0.84, 1.04, 0.80));
-  let broadSpill = 0.48 + 0.52 * clamp(spill, 0.0, 1.15);
-  let deepNavy = bottomCol;
-  let midSapphire = midCol * smoothstep(0.02, 0.78, h) * broadSpill;
-  let upperTeal = upperCol * smoothstep(0.32, 1.0, h) * spill;
-  let crownGlow = crownCol * pow(h, 4.2) * spill;
-  let d = vec2f(p.x / 2.1, (h - 0.24) / 0.26);
-  let archDepth = exp(-dot(d, d)) * archCol;
-  let seamTuck = mix(0.76, 1.0, smoothstep(0.0, 0.14, h));
+  let dx = (vec3f(p.x) - vec3f(${centers})) / 1.95;
+  let spill = dot(exp(-dx * dx), vec3f(0.78, 1.00, 0.74));
+  let broadSpill = 0.28 + 0.72 * clamp(spill, 0.0, 1.10);
+  let deepNavy = bottomCol * 0.68;
+  let midSapphire = midCol * 0.56 * smoothstep(0.06, 0.82, h) * broadSpill;
+  let upperTeal = upperCol * 0.48 * smoothstep(0.42, 1.0, h) * spill;
+  let crownGlow = crownCol * 0.62 * pow(h, 5.2) * spill;
+  let d = vec2f(p.x / 1.75, (h - 0.20) / 0.22);
+  let archDepth = exp(-dot(d, d)) * archCol * 0.48;
+  let seamTuck = mix(0.62, 1.0, smoothstep(0.0, 0.16, h));
   return (deepNavy + midSapphire + upperTeal + crownGlow + archDepth) * seamTuck;
 }
 `
 
-// The rear pane receives diffuse light from the fixture and pale substrate
-// even where the key misses the vertical surface. In world space the return
-// stays behind the arch when the camera moves. Surface convergence breaks
-// up the light near the three panels and the return just above the sand.
+// The rear glass panel catches faint fixture glare, subtle glass biofilm/mineral
+// variation, occasional tiny lower-pane coralline specks, and pale sand return
+// right above the substrate seam so it reads as a real physical back wall.
 export const reefReturnShader = `
 fn reefReturn(p: vec3f, wave: vec4f, daylight: f32) -> vec3f {
   let h = clamp((p.y + 2.8) / ${waterDepth}, 0.0, 1.0);
-  let dx = (vec3f(p.x) - vec3f(${centers})) / mix(2.35, 1.25, h);
-  let panel = dot(exp(-dx * dx), vec3f(0.83, 1.0, 0.79));
-  let fill = 0.42 + 0.58 * min(panel, 1.0);
+  let dx = (vec3f(p.x) - vec3f(${centers})) / mix(1.90, 1.05, h);
+  let panel = dot(exp(-dx * dx), vec3f(0.80, 1.0, 0.76));
+  let fill = 0.26 + 0.74 * min(panel, 1.0);
   let height = max(0.0, p.y - (${REAR_SAND.y}));
   let st = vec2f(p.x - 0.07 * height, p.y);
   let drift = returnNoise(st * vec2f(2.4, 1.7) + wave.yz * 0.7);
   let grain = returnNoise(st * 83.0);
   let ripple = returnNoise(vec2f(st.x * 11.3 + drift * 0.87, st.y * 1.27 + wave.x * 4.0));
-  let scatter = vec3f(0.029, 0.025, 0.038) * fill * (0.81 + 0.22 * drift + 0.16 * grain);
-  let focus = 0.50 + 0.54 * ripple + 0.18 * wave.w;
-  let glint = smoothstep(0.63, 1.1, ripple + 0.23 * wave.w + 0.10 * grain);
-  let hot = 0.42 * glint * smoothstep(0.65, 1.0, h) * panel;
-  let crown = vec3f(0.020, 0.076, 0.131) * (focus + hot) * panel * pow(h, 4.2);
+  // Subtle physical acrylic/glass panel sheen + faint lower-wall coralline micro-specks.
+  let paneFilm = returnNoise(p.xy * vec2f(4.6, 3.8));
+  let speckField = returnNoise(p.xy * vec2f(17.5, 19.0)) * returnNoise(p.xy * vec2f(7.2, 6.4) + vec2f(3.1, 1.7));
+  let corallineSpecks = smoothstep(0.68, 0.82, speckField) * (1.0 - smoothstep(0.18, 0.56, h)) * fill;
+  let scatter = vec3f(0.016, 0.018, 0.032) * fill * (0.76 + 0.24 * paneFilm + 0.14 * grain)
+    + vec3f(0.026, 0.010, 0.024) * corallineSpecks;
+  let focus = 0.42 + 0.52 * ripple + 0.20 * wave.w;
+  let glint = smoothstep(0.66, 1.08, ripple + 0.24 * wave.w + 0.10 * grain);
+  let hot = 0.46 * glint * smoothstep(0.70, 1.0, h) * panel;
+  let crown = vec3f(0.014, 0.056, 0.108) * (focus + hot) * panel * pow(h, 4.8);
   let bed = mix(returnNoise(p.xy * vec2f(27.0, 55.0) + wave.yz), 0.5, daylight * 0.56);
-  let bounce = exp(-height * 2.25) * (0.65 + 0.40 * bed + 0.17 * wave.w);
-  let contact = 0.36 + 0.64 * smoothstep(0.0, 0.17, height + (bed - 0.5) * 0.07);
-  let reflected = vec3f(0.020, 0.083, 0.143) * bounce * fill;
-  // Diffuse sand return is broadest below a fixture. It falls off up
-  // the back pane and reaches the water behind the arch through the gap.
-  let lift = daylight * 0.57 * exp(-height * 2.9) * panel;
-  let backscatter = vec3f(0.024, 0.097, 0.108) * lift * (0.72 + 0.46 * drift);
-  // The directional reflection supplies the remaining light at the join.
-  let spill = mix(contact, 1.0, daylight * 0.36);
+  let bounce = exp(-height * 2.55) * (0.58 + 0.42 * bed + 0.17 * wave.w);
+  let contact = 0.30 + 0.70 * smoothstep(0.0, 0.18, height + (bed - 0.5) * 0.07);
+  let reflected = vec3f(0.016, 0.068, 0.125) * bounce * fill;
+  // Diffuse sand return stays localized near the rear sand join under the fixtures.
+  let lift = daylight * 0.42 * exp(-height * 3.1) * panel;
+  let backscatter = vec3f(0.018, 0.076, 0.095) * lift * (0.72 + 0.46 * drift);
+  let spill = mix(contact, 1.0, daylight * 0.30);
   return (scatter + crown + reflected + backscatter) * spill;
 }
 `
 
-// The depth-limited shaft pass samples this at each step. Use a soft
-// elliptical footprint under each panel, widening as the light descends.
+// Discrete overhead LED fixture footprints: localized cones beneath each
+// fixture bank instead of one overlapping full-width ocean light curtain.
 export const shaftFootprintShader = `
 fn shaftFootprint(p: vec3f) -> f32 {
-  let depth = ${WATER_SURFACE_Y} - p.y;
-  let dx = min(abs(p.x), abs(abs(p.x) - ${spacing})) / (1.28 + 0.26 * depth);
-  let dz = (p.z - (${z})) / (1.8 + 0.34 * depth);
-  return 1.0 - smoothstep(0.02, 1.0, dx * dx + dz * dz);
+  let depth = max(0.0, ${WATER_SURFACE_Y} - p.y);
+  let dx = min(abs(p.x), abs(abs(p.x) - ${spacing})) / (0.84 + 0.18 * depth);
+  let dz = (p.z - (${z})) / (1.42 + 0.25 * depth);
+  return 1.0 - smoothstep(0.04, 1.0, dx * dx + dz * dz);
 }
 `

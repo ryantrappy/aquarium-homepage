@@ -129,15 +129,15 @@ export function createWebGPUParticleMaterial(
   const r2 = dot(p, p)
   const r = sqrt(r2)
 
-  // Three overhead LED fixture pools along X (-1.75, 0, +1.75) + depth light falloff.
+  // Three overhead LED fixture pools along X (-3.35, 0, +3.35) + depth light falloff.
   // Square signed offsets with multiplication (not pow) for portable WGSL.
   const heightLight = smoothstep(-2.4, 2.2, center.y)
-  const dxLeft = center.x.add(1.75)
+  const dxLeft = center.x.add(3.35)
   const dxCenter = center.x
-  const dxRight = center.x.sub(1.75)
-  const poolLeft = exp(dxLeft.mul(dxLeft).negate().mul(0.95))
-  const poolCenter = exp(dxCenter.mul(dxCenter).negate().mul(0.95))
-  const poolRight = exp(dxRight.mul(dxRight).negate().mul(0.95))
+  const dxRight = center.x.sub(3.35)
+  const poolLeft = exp(dxLeft.mul(dxLeft).negate().mul(0.52))
+  const poolCenter = exp(dxCenter.mul(dxCenter).negate().mul(0.52))
+  const poolRight = exp(dxRight.mul(dxRight).negate().mul(0.52))
   const ledPool = clamp(poolLeft.add(poolCenter).add(poolRight), 0.0, 1.15)
 
   if (kind === 'bubble') {
@@ -190,14 +190,15 @@ export function createWebGPUParticleMaterial(
     })
   }
 
-  // Sunlit drifting marine-snow / plankton motes, transitioning smoothly to
-  // nocturnal bioluminescent copepod/dinoflagellate micro-glints on Actinic Night (AQ-235).
-  const baseScaleNode = mix(0.68, 1.52, seedHash)
-  const softDisc = exp(r2.negate().mul(3.8)).mul(smoothstep(1.0, 0.68, r))
+  // Sunlit drifting marine-snow / plankton motes, catching delicate warm-aqua bokeh glints
+  // under overhead LED clusters and transitioning to nocturnal bioluminescence on Actinic Night (AQ-235).
+  const baseScaleNode = mix(0.84, 1.92, seedHash)
+  const softDisc = exp(r2.negate().mul(3.4)).mul(smoothstep(1.0, 0.62, r))
   const beamLit = clamp(ledPool, 0.0, 1.0).mul(heightLight)
-  const rawColorNode = mix(vec3(0.44, 0.66, 0.80), vec3(0.98, 0.96, 0.88), beamLit.mul(0.78))
+  const glintBoost = smoothstep(0.72, 0.98, seedHashB).mul(beamLit).mul(0.55)
+  const rawColorNode = mix(vec3(0.46, 0.70, 0.86), vec3(1.08, 1.04, 0.94), beamLit.mul(0.84)).add(vec3(0.42, 0.50, 0.58).mul(glintBoost))
   const baseColorNode = tintNode ? rawColorNode.mul(tintNode) : rawColorNode
-  const baseOpacityNode = float(style.opacity).mul(mix(0.65, 1.48, beamLit)).mul(softDisc)
+  const baseOpacityNode = clamp(float(style.opacity).mul(mix(0.85, 2.05, beamLit).add(glintBoost)).mul(softDisc), 0.0, 0.82)
 
   if (bioGate && nocturnal?.timeNode) {
     const bioFreq = mix(0.45, 1.15, seedHash)

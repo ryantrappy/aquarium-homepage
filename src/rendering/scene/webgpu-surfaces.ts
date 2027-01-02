@@ -1,8 +1,9 @@
-import { MeshStandardNodeMaterial, ShaderMaterial, type Material, type CubeTexture, type DataTexture, type Node, type Vector4, type WebGPURenderer } from 'three/webgpu'
+import { Data3DTexture, MeshStandardNodeMaterial, ShaderMaterial, Vector4, type Material, type CubeTexture, type DataTexture, type Node, type WebGPURenderer } from 'three/webgpu'
 import {
   abs, color as rgb, diffuseColor, dot, float, materialColor, materialEmissive, materialRoughness, mix, normalViewGeometry, normalWorldGeometry,
-  positionLocal, positionViewDirection, positionWorld, reference, smoothstep, step, texture, texture3D, uv, vec3, vertexColor, wgslFn,
+  positionLocal, positionViewDirection, positionWorld, reference, smoothstep, step, texture, texture3D, uniform, uv, vec2, vec3, vec4, vertexColor, wgslFn,
 } from 'three/tsl'
+import type { ReefFreshLayoutTransform } from './reef-fresh'
 import { aragoniteGrains, createReefSandMaps, type ReefSandMaps } from './webgpu-aragonite'
 import { shadeWebGPUSand } from './webgpu-sand'
 import { fixtureExcitationShader, fixtureShader } from './webgpu-fixture'
@@ -49,6 +50,28 @@ const fixtureExcitation = wgslFn<[Node, Node]>(fixtureExcitationShader)
 
 type BoundInputs = SurfaceInputs & { clamUniforms?: WebGPUClamUniforms }
 
+function createSharedReefVisibility(fallbackGrid: Data3DTexture) {
+  return {
+    grid: fallbackGrid,
+    frame: uniform(new Vector4(0, 0, 0, 1)),
+    active: uniform(0),
+    nodes: new Set<ReturnType<typeof texture3D>>(),
+  }
+}
+
+type SharedReefVisibility = ReturnType<typeof createSharedReefVisibility>
+
+function sampleSharedReefVisibility(shared: SharedReefVisibility, normalOffset: number): Node<'vec4'> {
+  const point = positionWorld.sub(shared.frame.xyz).div(shared.frame.w)
+  const probe = point.add(normalWorldGeometry.mul(normalOffset)).add(vec3(2.5, 0.125, 1.0)).div(vec3(5, 2.5, 2))
+  const minEdge = probe.x.min(probe.y).min(probe.z)
+    .min(probe.x.oneMinus()).min(probe.y.oneMinus()).min(probe.z.oneMinus())
+  const inside = smoothstep(0.0, 0.06, minEdge).mul(shared.active)
+  const sample = texture3D(shared.grid, probe.clamp(0.004, 0.996))
+  shared.nodes.add(sample)
+  return mix(vec4(1, 1, 1, 1), sample, inside) as Node<'vec4'>
+}
+
 function shade(
   node: MeshStandardNodeMaterial,
   inputs: BoundInputs,
@@ -60,6 +83,7 @@ function shade(
   reefFlow?: WebGPUReefFlowUniforms,
   anemoneDeflection?: WebGPUAnemoneDeflectionUniforms,
   polypResponse?: WebGPUCoralPolypUniforms,
+  sharedVisibility?: SharedReefVisibility,
 ) {
   const { grade, caustics, fish, sway } = inputs
   if (inputs.layer === 'rear') {
@@ -76,15 +100,33 @@ function shade(
     node.emissiveNode = diffuseColor.rgb.mul(photoperiod.fixtureCrown).mul(.115)
   }
   if (inputs.layer === 'sandEdge') {
-    // Natural compacted aragonite cross-section along the bottom front glass (no harsh dark bezel bar).
+    // Natural front-glass aragonite substrate cross-section with fine granular strata,
+    // undulating top-sand lip, micro-detritus pockets, and subtle low-iron green glass tint.
     const y = uv().y
-    const edge = mix(rgb('#726c62'), rgb('#9d9485'), smoothstep(.16,.46,y))
-    const strata = mix(edge, rgb('#cbc0ab'), smoothstep(.64,.88,y)).mul(photoperiod.sandEdgeTint)
-      .mul(mix(vec3(1), vec3(.69, .84, 1.37), photoperiod.reefDaylight))
-    const bed = aragoniteGrains(getSandMaps().grains, positionWorld.xy)
+    const x = positionWorld.x
     const reef = photoperiod.blackwaterMix.oneMinus()
-    node.colorNode = strata.mul(mix(vec3(1), bed.color, reef))
-    node.emissiveNode = strata.mul(bed.color).mul(reef).mul(.19)
+    const lipWave = x.mul(2.1).sin().mul(0.045).add(x.mul(5.7).cos().mul(0.022))
+    const strataY = y.add(lipWave).clamp(0, 1)
+    const pockets = x.mul(18.5).sin().mul(y.mul(26.0).cos()).mul(0.5).add(0.5)
+      .mul(x.mul(41.0).add(y.mul(19.0)).sin().mul(0.5).add(0.5))
+    const detritusBand = smoothstep(0.54, 0.84, pockets).mul(smoothstep(0.08, 0.74, strataY)).mul(smoothstep(0.92, 0.68, strataY))
+    const deepBase = rgb('#726c62')
+    const midStrata = rgb('#9c9486')
+    const topLip = rgb('#d2c7b3')
+    const baseGradient = mix(mix(deepBase, midStrata, smoothstep(0.04, 0.42, strataY)), topLip, smoothstep(0.46, 0.88, strataY))
+    const glassRefract = mix(vec3(0.84, 0.94, 0.93), vec3(0.92, 0.97, 0.98), smoothstep(0.45, 0.95, strataY))
+    const strata = baseGradient.mul(photoperiod.sandEdgeTint)
+      .mul(mix(vec3(1), glassRefract.mul(vec3(0.72, 0.86, 1.32)), photoperiod.reefDaylight))
+    const fineGrain = aragoniteGrains(getSandMaps().grains, positionWorld.xy.mul(vec2(2.6, 5.4)))
+    const microGrain = aragoniteGrains(getSandMaps().grains, positionWorld.xy.mul(vec2(6.8, 12.0)).add(vec2(0.37, 0.19)))
+    const grainColor = mix(fineGrain.color, microGrain.color, 0.42).mul(detritusBand.mul(-0.22).add(1))
+    const grainHeight = mix(fineGrain.height, microGrain.height, 0.45)
+    node.colorNode = strata.mul(mix(vec3(1), grainColor, reef))
+    node.normalNode = reliefNormal(grainHeight.mul(0.007).mul(reef))
+    node.roughnessNode = float(0.54).sub(smoothstep(0.70, 0.96, strataY).mul(0.16))
+    // Match foreground sand luminance at the top lip so there is no hard dark horizontal border strip.
+    const topCausticLip = smoothstep(0.42, 0.98, strataY).mul(0.16).add(0.15)
+    node.emissiveNode = strata.mul(grainColor).mul(reef).mul(topCausticLip)
   }
   const clamPart = sourceMaterial ? getWebGPUClamPart(sourceMaterial) : undefined
   const { clamUniforms } = inputs
@@ -191,6 +233,7 @@ function shade(
   }
   let visibilitySky: Node<'float'> | undefined
   let visibilitySample: Node<'vec4'> | undefined
+  let fishArchShadow: Node<'float'> | undefined
   if (inputs.visibility) {
     const { grid, layout: { origin, scale } } = inputs.visibility
     const point = positionWorld.sub(vec3(origin.x,origin.y,origin.z)).div(scale)
@@ -204,13 +247,26 @@ function shade(
     emission = emission.mul(visibility.b.mul(.32).add(.68))
       .add(color.mul(vec3(.08,.115,.16)).mul(visibility.g).mul(contact))
     visibilitySky = visibility.g.max(visibility.b).mul(.55).add(.45)
+  } else if (sharedVisibility && (inputs.sand || inputs.fish)) {
+    const visibility = sampleSharedReefVisibility(sharedVisibility, inputs.sand ? 0.032 : 0.022)
+    visibilitySample = visibility
+    if (inputs.sand) {
+      // Weight overhead fixture visibility (b) strongly so arch bridge & rock overhangs cast crisp shadows.
+      const archOpen = smoothstep(0.16, 0.78, visibility.b.mul(0.78).add(visibility.g.mul(0.22)))
+      color = color.mul(mix(vec3(0.58, 0.69, 0.90), vec3(1.0, 1.0, 1.0), archOpen))
+    } else if (inputs.fish) {
+      const archOpen = smoothstep(0.14, 0.76, visibility.b.mul(0.78).add(visibility.g.mul(0.22)))
+      fishArchShadow = archOpen
+      // Attenuate fish self-illumination / sand bounce when swimming inside the shadowed rock arch.
+      emission = emission.mul(mix(float(0.20), float(1.0), archOpen))
+    }
   }
   if (caustics) {
-    // Porous limestone catches diffuse light from a wider range of angles.
+    // Porous limestone receives strong directional overhead-to-overhang contrast.
     let incident = up
-    if (grade?.kind === 'rock') incident = mix(up, float(.42), .39)
+    if (grade?.kind === 'rock') incident = mix(up, float(.24), .22)
     else if (tissue || inputs.coralMask || grade?.branchHeight) incident = mix(up, float(.32), .38)
-    const light = fixture(
+    let light = fixture(
       positionWorld,
       incident,
       float(fish ? 1 : 0),
@@ -219,6 +275,9 @@ function shade(
       photoperiod.fixtureFishShade,
       photoperiod.fixtureFishCrown,
     ) as Node<'vec3'>
+    if (fishArchShadow) {
+      light = light.mul(mix(vec3(0.32, 0.44, 0.68), vec3(1.0, 1.0, 1.0), fishArchShadow))
+    }
     let gatedFluorescence: Node<'vec3'> | undefined
     if (biofluorescence) {
       const excitation = fixtureExcitation(positionWorld, incident) as Node<'float'>
@@ -258,6 +317,9 @@ export function createSurfaceLibrary(
   const cups = createCoralliteMap()
   let sandMaps: ReefSandMaps | undefined
   const getSandMaps = () => sandMaps ??= createReefSandMaps()
+  const fallbackVisibilityGrid = new Data3DTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, 1)
+  fallbackVisibilityGrid.needsUpdate = true
+  const sharedVisibility = createSharedReefVisibility(fallbackVisibilityGrid)
   const clamUniforms = createWebGPUClamUniforms()
   const anemoneDeflection = createWebGPUAnemoneDeflectionUniforms()
   const polypResponse = createWebGPUCoralPolypUniforms()
@@ -270,7 +332,7 @@ export function createSurfaceLibrary(
       ? waterMaterial(material, inputs.layer, probe, led, photoperiod, inputs.waterDisturbances)
       : standard(material)
     if (node instanceof MeshStandardNodeMaterial) {
-      shade(node, inputs, cups, getSandMaps, photoperiod, material, fishShadowSlots, reefFlow, anemoneDeflection, polypResponse)
+      shade(node, inputs, cups, getSandMaps, photoperiod, material, fishShadowSlots, reefFlow, anemoneDeflection, polypResponse, sharedVisibility)
     }
     if (
       inputs.sway
@@ -312,9 +374,22 @@ export function createSurfaceLibrary(
     setSandContacts(...args: Parameters<ReefSandMaps['updateContacts']>) {
       if (args[0] || sandMaps) getSandMaps().updateContacts(...args)
     },
+    setReefVisibility(grid?: Data3DTexture, layout?: ReefFreshLayoutTransform) {
+      const nextGrid = grid ?? fallbackVisibilityGrid
+      sharedVisibility.grid = nextGrid
+      sharedVisibility.active.value = grid && layout ? 1 : 0
+      if (layout) {
+        sharedVisibility.frame.value.set(layout.origin.x, layout.origin.y, layout.origin.z, layout.scale)
+      }
+      for (const node of sharedVisibility.nodes) {
+        node.value = nextGrid
+      }
+    },
     dispose() {
       cups.dispose()
       sandMaps?.dispose()
+      fallbackVisibilityGrid.dispose()
+      sharedVisibility.nodes.clear()
     },
     bind(material: Material, inputs: SurfaceInputs) {
       if (bindings.has(material)) return
