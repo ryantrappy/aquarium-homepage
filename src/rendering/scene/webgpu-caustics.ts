@@ -140,9 +140,13 @@ fn applyCausticLight(
   // Photoperiod-reactive cusp highlights & shoulders (daylight = 16,000K reef LEDs).
   let ridgeColor = mix(shoulderTint, peakTint, clamp(caustic.g, 0.0, 1.0));
   let gain = surfaceGain * focusMod * mask;
-  let concentration = mix(2.90, 1.95, sand) * daylight;
+  let concentration = mix(1.78, 1.95, sand) * daylight;
   let causticBoost = ambient + caustic.rgb * ridgeColor * gain * (1.0 + concentration);
-  return lit * trough * troughTint * causticBoost + bounce;
+  let boosted = lit * trough * troughTint * causticBoost + bounce;
+  // Soft physical highlight shoulder on rock/coral crests prevents pure-white circular
+  // HDR bloom orbs on bright branching tips while keeping sand caustics blazing crisp (AQ-240).
+  let softRoll = boosted / (vec3f(1.0) + max(boosted - vec3f(0.90), vec3f(0.0)) * 0.78);
+  return mix(softRoll, boosted, sand);
 }
 `)
 
@@ -204,7 +208,7 @@ function primaryUV(surf: Node<'vec2'>, warp: Node<'vec2'>, frequency: Node<'floa
 // The wide tank exposes the two corners beyond the outer LED panels.
 function rearSpill() {
   const edge = WEBGPU_FIXTURE.spacing
-  return smoothstep(edge, edge * 1.85, positionWorld.x.abs()).mul(-.82).add(1)
+  return smoothstep(edge, edge * 2.15, positionWorld.x.abs()).mul(-.46).add(1)
 }
 
 /** A glancing reflection of the principal sand caustic on the lower back glass. */
@@ -305,7 +309,7 @@ export function applyWebGPUCaustics(
 
   const focusMod = wave.w.mul(u.uFocusGain.value).add(0.84).clamp(0.42, 1.38)
   const darkening = isSand ? Math.min(u.uCausticDarkening.value + 0.04, 0.28) : Math.min(u.uCausticDarkening.value, 0.18)
-  const surfaceGain = u.uCausticMaxAdd.value * (isSand ? 2.18 : 2.68)
+  const surfaceGain = u.uCausticMaxAdd.value * (isSand ? 2.18 : 2.02)
 
   let skyOpen: Node<'float'> = float(1)
   if (visibilitySample) {

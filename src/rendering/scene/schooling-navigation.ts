@@ -358,15 +358,19 @@ export function evaluateLargeFishAvoidanceHeading(input: {
   for (const peer of peers) {
     if (peer.id === self.id) continue
     const peerLen = fishRenderLength(peer.speciesId)
-    if (peerLen < LARGE_FISH_AVOIDANCE_MIN_LENGTH_M) continue
+    // Large cruisers avoid both fellow large cruisers and smaller solitary/pair reef
+    // inhabitants (e.g. clownfish, royal gramma) so they arc smoothly around them
+    // instead of passing right over their heads (AQ-240).
+    const peerIsSolitaryReefFish = !isGroupSchoolingSpecies(peer.speciesId) && peerLen >= 0.18
+    if (peerLen < LARGE_FISH_AVOIDANCE_MIN_LENGTH_M && !peerIsSolitaryReefFish) continue
     const toPeerX = peer.position.x - self.position.x
     const toPeerY = peer.position.y - self.position.y
     const toPeerZ = peer.position.z - self.position.z
-    const verticalEnvelope = Math.max(0.42, (selfLen + peerLen) * 0.28)
+    const verticalEnvelope = Math.max(0.42, (selfLen + peerLen) * 0.32)
     if (Math.abs(toPeerY) >= verticalEnvelope) continue
     const horizDist = Math.hypot(toPeerX, toPeerZ)
     if (horizDist <= 1e-5) continue
-    const avoidDist = (selfLen + peerLen) * 0.56 + 0.22
+    const avoidDist = (selfLen + peerLen) * 0.58 + 0.24
     if (horizDist >= avoidDist) continue
 
     const dirX = toPeerX / horizDist

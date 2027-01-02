@@ -27,8 +27,11 @@ export type StrokeProfile = {
   /** Optional spanwise feathering twist (rad) coupled to stroke velocity (`cos(phase)`). */
   feather?: number,
   /** Optional left/right phase offset (rad) at low hover effort that converges
-   * smoothly to synchronous rowing as swimming effort increases. */
+   * smoothly toward `minAsymmetry` (default 0) as swimming effort increases. */
   hoverAsymmetry?: number,
+  /** Optional floor on left/right phase offset (rad) during patrol/cruise so
+   * alternating labriform/anemonefish scullers avoid symmetric "airplane-wing" poses. */
+  minAsymmetry?: number,
   /** Optional ceiling on total sweep angle (rad) so steering flare never over-folds the fin. */
   maxSweep?: number,
 }
@@ -81,15 +84,15 @@ export function bindPectoralStroke(
   const profile: StrokeProfile | undefined = override ?? (Object.hasOwn(strokes, speciesId) ? strokes[speciesId as keyof typeof strokes] : undefined)
   if (!left || !right || !profile) return
   const { port, starboard } = bindPectoralPair(left, right, profile)
-  const { hoverAsymmetry = 0 } = profile
+  const { hoverAsymmetry = 0, minAsymmetry = 0 } = profile
   let phase = 0
   const rate = 2 * Math.PI * profile.hz
   const asymmetryOffsetFor = (effort = 1) => {
-    if (!(hoverAsymmetry > 0)) return 0
+    if (!(hoverAsymmetry > 0) && !(minAsymmetry > 0)) return 0
     // Full gentle alternation at hover (`effort <= 0.6`), blending smoothly to
-    // synchronous rowing during cruising power strokes (`effort >= 0.95`).
+    // `minAsymmetry` (default 0, synchronous) during cruising power strokes (`effort >= 0.95`).
     const syncBlend = THREE.MathUtils.smoothstep(effort, .6, .95)
-    return hoverAsymmetry * (1 - syncBlend)
+    return minAsymmetry + (hoverAsymmetry - minAsymmetry) * (1 - syncBlend)
   }
   return {
     seek(seconds) {

@@ -85,8 +85,8 @@ export function evaluateBubbleDecompressionScale(seedHash: number, worldY: numbe
   if (!Number.isFinite(seedHash) || !Number.isFinite(worldY)) return 1
   const h = Math.max(0, Math.min(1, seedHash))
   const height01 = Math.max(0, Math.min(1, (worldY + 2.5) / 5.3))
-  const baseScale = 0.78 + (1.52 - 0.78) * h
-  const decompression = 0.88 + (1.24 - 0.88) * height01
+  const baseScale = 0.42 + (0.84 - 0.42) * h
+  const decompression = 0.86 + (1.18 - 0.86) * height01
   return baseScale * decompression
 }
 
@@ -141,40 +141,43 @@ export function createWebGPUParticleMaterial(
   const ledPool = clamp(poolLeft.add(poolCenter).add(poolRight), 0.0, 1.15)
 
   if (kind === 'bubble') {
+    // Delicate fine micro-bubbles with soft refractive meniscus and smooth upper-water
+    // dissolve so bubbles never read as floating crisp white hollow-ring sprites (AQ-240).
     const height01 = clamp(center.y.add(2.5).div(5.3), 0.0, 1.0)
-    const scaleNode = mix(0.78, 1.52, seedHash).mul(mix(0.88, 1.24, height01))
+    const scaleNode = mix(0.42, 0.84, seedHash).mul(mix(0.86, 1.18, height01))
 
-    const disc = smoothstep(1.0, 0.80, r)
+    const disc = smoothstep(1.0, 0.52, r)
     const nz = sqrt(max(0.0, float(1.0).sub(r2)))
     const normal = normalize(vec3(p.x, p.y, nz))
 
-    // Grazing glass Fresnel rim + spherical meniscus shading.
-    const fresnel = clamp(float(1.0).sub(nz), 0.0, 1.0).pow(2.15)
-    const upperSky = smoothstep(-0.05, 0.88, p.y)
-    const interior = mix(vec3(0.025, 0.095, 0.18), vec3(0.24, 0.56, 0.76), upperSky.mul(0.52))
+    // Soft refractive meniscus rather than a stark hollow white circle ring.
+    const fresnel = clamp(float(1.0).sub(nz), 0.0, 1.0).pow(1.75)
+    const upperSky = smoothstep(-0.10, 0.88, p.y)
+    const interior = mix(vec3(0.07, 0.22, 0.36), vec3(0.32, 0.62, 0.80), upperSky.mul(0.55))
 
-    // Primary crisp upper-left LED specular catchlight + opposite internal caustic crescent.
-    const specTop = max(0.0, dot(normal, normalize(vec3(-0.32, 0.66, 0.68)))).pow(24.0)
-    const specBot = max(0.0, dot(normal, normalize(vec3(0.34, -0.58, 0.74)))).pow(10.0).mul(0.45)
+    const specTop = max(0.0, dot(normal, normalize(vec3(-0.32, 0.66, 0.68)))).pow(18.0)
+    const specBot = max(0.0, dot(normal, normalize(vec3(0.34, -0.58, 0.74)))).pow(9.0).mul(0.30)
 
-    const poolBoost = mix(0.55, 1.20, clamp(ledPool, 0.0, 1.0)).mul(mix(0.72, 1.16, heightLight))
+    const poolBoost = mix(0.50, 1.08, clamp(ledPool, 0.0, 1.0)).mul(mix(0.72, 1.12, heightLight))
     const rawColorNode = interior
-      .add(vec3(0.64, 0.91, 1.0).mul(fresnel).mul(mix(0.62, 1.12, heightLight)))
-      .add(vec3(1.18, 1.28, 1.35).mul(specTop).mul(poolBoost))
-      .add(vec3(0.56, 0.88, 1.0).mul(specBot).mul(mix(0.55, 1.05, heightLight)))
+      .add(vec3(0.52, 0.82, 0.96).mul(fresnel).mul(mix(0.48, 0.88, heightLight)))
+      .add(vec3(0.95, 1.08, 1.18).mul(specTop).mul(poolBoost))
+      .add(vec3(0.46, 0.78, 0.92).mul(specBot).mul(mix(0.48, 0.92, heightLight)))
     const tintedBubble = tintNode ? rawColorNode.mul(tintNode) : rawColorNode
     const colorNode = bioGate
       ? tintedBubble.add(vec3(0.38, 0.86, 1.48).mul(fresnel.add(specTop.mul(0.65))).mul(bioGate).mul(0.52))
       : tintedBubble
 
+    // Gently dissolve bubbles as they rise into open upper water above the reef.
+    const upperDissolve = smoothstep(2.45, 0.20, center.y).mul(0.76).add(0.24)
     const opacityScale = evaluateBubbleOpacityScale(style.opacity)
     const opacityNode = opacityScale <= 0
       ? float(0)
       : clamp(
-          float(0.24).add(fresnel.mul(0.74)).add(specTop.mul(0.95)).add(specBot.mul(0.42)),
+          float(0.18).add(fresnel.mul(0.40)).add(specTop.mul(0.55)).add(specBot.mul(0.26)),
           0.0,
-          0.96,
-        ).mul(opacityScale).clamp(0.0, 1.0).mul(disc)
+          0.62,
+        ).mul(opacityScale).mul(upperDissolve).mul(0.68).clamp(0.0, 1.0).mul(disc)
 
     return new PointsNodeMaterial({
       positionNode: center,

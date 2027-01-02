@@ -68,35 +68,36 @@ fn fixtureExcitation(p: vec3f, up: f32) -> f32 {
 }
 `
 
-// Physically grounded deep-navy aquarium back glass panel: discrete overhead
-// LED pools fall off cleanly against a close dark royal-blue acrylic/glass wall
-// instead of reading as an infinite hazy open-ocean gradient void.
+// Physically grounded deep-navy aquarium back glass panel: cohesive lateral LED
+// wall illumination reaches into the upper-left and upper-right corners consistently
+// with the illuminated lower-reef flanks instead of dropping into pitch-black void (AQ-240).
 export const rearWaterShader = `
 fn rearWater(p: vec3f, bottomCol: vec3f, midCol: vec3f, upperCol: vec3f, crownCol: vec3f, archCol: vec3f) -> vec3f {
   let h = clamp((p.y + 2.8) / ${waterDepth}, 0.0, 1.0);
-  let dx = (vec3f(p.x) - vec3f(${centers})) / 1.95;
-  let spill = dot(exp(-dx * dx), vec3f(0.78, 1.00, 0.74));
-  let broadSpill = 0.28 + 0.72 * clamp(spill, 0.0, 1.10);
-  let deepNavy = bottomCol * 0.62;
-  let midSapphire = midCol * 0.54 * smoothstep(0.06, 0.84, h) * broadSpill;
-  let upperTeal = upperCol * 0.46 * smoothstep(0.42, 1.0, h) * spill;
-  let crownGlow = crownCol * 0.58 * pow(h, 4.6) * spill;
-  let d = vec2f(p.x / 1.75, (h - 0.20) / 0.22);
-  let archDepth = exp(-dot(d, d)) * archCol * 0.46;
-  let seamTuck = mix(0.58, 1.0, smoothstep(0.0, 0.16, h));
+  let dx = (vec3f(p.x) - vec3f(${centers})) / 2.70;
+  let spill = dot(exp(-dx * dx), vec3f(0.84, 1.00, 0.82));
+  let broadSpill = 0.56 + 0.44 * clamp(spill, 0.0, 1.08);
+  let sideWall = 0.42 + 0.58 * clamp(spill, 0.0, 1.0);
+  let deepNavy = bottomCol * 0.72;
+  let midSapphire = midCol * 0.62 * smoothstep(0.04, 0.82, h) * broadSpill;
+  let upperTeal = upperCol * 0.48 * smoothstep(0.36, 1.0, h) * sideWall;
+  let crownGlow = crownCol * 0.52 * pow(h, 4.4) * sideWall;
+  let d = vec2f(p.x / 1.85, (h - 0.18) / 0.24);
+  let archDepth = exp(-dot(d, d)) * archCol * 0.42;
+  let seamTuck = mix(0.82, 1.0, smoothstep(0.0, 0.24, h));
   return (deepNavy + midSapphire + upperTeal + crownGlow + archDepth) * seamTuck;
 }
 `
 
 // The rear glass panel catches faint fixture glare, subtle glass biofilm/mineral
-// variation, occasional tiny lower-pane coralline specks, and pale sand return
-// right above the substrate seam so it reads as a real physical back wall.
+// variation, occasional tiny lower-pane coralline specks, and soft pale sand return
+// right above the substrate join so the rear floor blends organically into the back wall.
 export const reefReturnShader = `
 fn reefReturn(p: vec3f, wave: vec4f, daylight: f32) -> vec3f {
   let h = clamp((p.y + 2.8) / ${waterDepth}, 0.0, 1.0);
-  let dx = (vec3f(p.x) - vec3f(${centers})) / mix(1.90, 1.05, h);
-  let panel = dot(exp(-dx * dx), vec3f(0.80, 1.0, 0.76));
-  let fill = 0.26 + 0.74 * min(panel, 1.0);
+  let dx = (vec3f(p.x) - vec3f(${centers})) / mix(2.55, 1.45, h);
+  let panel = dot(exp(-dx * dx), vec3f(0.84, 1.0, 0.82));
+  let fill = 0.48 + 0.52 * min(panel, 1.0);
   let height = max(0.0, p.y - (${REAR_SAND.y}));
   let st = vec2f(p.x - 0.07 * height, p.y);
   let drift = returnNoise(st * vec2f(2.4, 1.7) + wave.yz * 0.7);
@@ -106,20 +107,20 @@ fn reefReturn(p: vec3f, wave: vec4f, daylight: f32) -> vec3f {
   let paneFilm = returnNoise(p.xy * vec2f(4.6, 3.8));
   let speckField = returnNoise(p.xy * vec2f(17.5, 19.0)) * returnNoise(p.xy * vec2f(7.2, 6.4) + vec2f(3.1, 1.7));
   let corallineSpecks = smoothstep(0.68, 0.82, speckField) * (1.0 - smoothstep(0.18, 0.56, h)) * fill;
-  let scatter = vec3f(0.016, 0.018, 0.032) * fill * (0.76 + 0.24 * paneFilm + 0.14 * grain)
+  let scatter = vec3f(0.018, 0.022, 0.038) * fill * (0.76 + 0.24 * paneFilm + 0.14 * grain)
     + vec3f(0.026, 0.010, 0.024) * corallineSpecks;
   let focus = 0.42 + 0.52 * ripple + 0.20 * wave.w;
   let glint = smoothstep(0.66, 1.08, ripple + 0.24 * wave.w + 0.10 * grain);
-  let hot = 0.46 * glint * smoothstep(0.70, 1.0, h) * panel;
-  let crown = vec3f(0.014, 0.056, 0.108) * (focus + hot) * panel * pow(h, 4.8);
+  let hot = 0.42 * glint * smoothstep(0.70, 1.0, h) * panel;
+  let crown = vec3f(0.014, 0.056, 0.108) * (focus + hot) * (0.45 + 0.55 * panel) * pow(h, 4.6);
   let bed = mix(returnNoise(p.xy * vec2f(27.0, 55.0) + wave.yz), 0.5, daylight * 0.56);
-  let bounce = exp(-height * 2.55) * (0.58 + 0.42 * bed + 0.17 * wave.w);
-  let contact = 0.30 + 0.70 * smoothstep(0.0, 0.18, height + (bed - 0.5) * 0.07);
-  let reflected = vec3f(0.016, 0.068, 0.125) * bounce * fill;
-  // Diffuse sand return stays localized near the rear sand join under the fixtures.
-  let lift = daylight * 0.42 * exp(-height * 3.1) * panel;
-  let backscatter = vec3f(0.018, 0.076, 0.095) * lift * (0.72 + 0.46 * drift);
-  let spill = mix(contact, 1.0, daylight * 0.30);
+  let bounce = exp(-height * 2.05) * (0.56 + 0.44 * bed + 0.16 * wave.w);
+  let contact = 0.58 + 0.42 * smoothstep(0.0, 0.26, height + (bed - 0.5) * 0.09);
+  let reflected = vec3f(0.018, 0.070, 0.132) * bounce * fill;
+  // Diffuse sand return feathers smoothly above the rear sand join under the fixtures.
+  let lift = daylight * 0.46 * exp(-height * 2.35) * (0.40 + 0.60 * panel);
+  let backscatter = vec3f(0.020, 0.078, 0.108) * lift * (0.72 + 0.46 * drift);
+  let spill = mix(contact, 1.0, daylight * 0.36);
   return (scatter + crown + reflected + backscatter) * spill;
 }
 `

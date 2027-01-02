@@ -773,6 +773,14 @@ describe('reef-fresh web-runtime assets and integration', () => {
         )
         expect(permeableBranchAnchor).toBeDefined()
 
+        // AQ-240: every `coralOutcrop` anchor must remain clear under the solid default query so
+        // larger reef fish (e.g. Yellow Tang) never route inside branching Acropora crowns.
+        const coralOutcrops = wideAnchors.filter(a => a.anchor === 'coralOutcrop')
+        expect(coralOutcrops.length).toBeGreaterThan(0)
+        for (const outcrop of coralOutcrops) {
+          expect(query(outcrop.position, outcrop.position, MESH_NAVIGATION_COLLISION_RADIUS_M, budget()).status).toBe('clear')
+        }
+
         // Exercise stepSwimmingFish active anchor interactions (anemone nesting, branching-coral sheltering,
         // rock-ledge perching, and coral-base grazing) at wide (1440x900) with zero NaN and zero solid-rock penetration.
         const wideHabitat = { bounds, obstacles: [], anchors: wideAnchors, meshNavigation: nav.meshNavigation }
