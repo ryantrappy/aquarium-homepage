@@ -156,6 +156,15 @@ it('shares live 3D coral color bounce with WebGPU fish materials and fish shadow
   })
   expect(rockRefs.has(slots[0])).toBe(true)
 
+  // AQ-241: close-range fish contact shadow also attenuates bounce emission behind hovering fish.
+  const rockEmissiveRefs = new Set<unknown>()
+  rockNode.emissiveNode!.traverse(child => {
+    if ('object' in child && child.object && typeof child.object === 'object' && 'value' in child.object) {
+      rockEmissiveRefs.add((child.object as { value: unknown }).value)
+    }
+  })
+  expect(rockEmissiveRefs.has(slots[0])).toBe(true)
+
   grid.dispose()
   contacts.dispose()
   fishMat.dispose()

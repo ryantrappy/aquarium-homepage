@@ -34,6 +34,30 @@ export const SPAWN_BODY_RADIUS_GAP_M = 0.06
 export type FishSpawnPreference = { position: Vec3; yaw: number }
 export type FishSpawnSlot = Readonly<{ index: number; count: number; heightIndex?: number }>
 
+/**
+ * Places host-associated Ocellaris clownfish directly beside their mounted rose
+ * anemone crown on initial spawn (AQ-241) instead of forcing them into high open
+ * mid-water behind larger tangs.
+ */
+export function resolveHostAnemoneSpawnPreference(
+  speciesId: string,
+  anchors: readonly Readonly<{ anchor: string; position: Vec3 }>[],
+  worldYRange?: readonly [number, number],
+): Vec3 | undefined {
+  if (speciesId !== 'ocellaris-clownfish') return undefined
+  const host = anchors.find(entry => entry.anchor === 'hostAnemone')
+  if (!host) return undefined
+  const rawY = host.position.y + 0.14
+  const y = worldYRange
+    ? Math.min(worldYRange[1], Math.max(worldYRange[0], rawY))
+    : rawY
+  return {
+    x: host.position.x,
+    y,
+    z: host.position.z + 0.22,
+  }
+}
+
 /** Horizontal identity lanes and independent ecological height strata.
  * A lower-reef fish must not get the top of its band just because its ID
  * sorts first. Input order never changes either assignment.
