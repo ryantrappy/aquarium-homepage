@@ -349,49 +349,51 @@ function shadeEuphyllia(
   const profile = t.sub(shoulder).div(1 - shoulder)
   const cap = profile.add(grain.mul(.033)).add(hue.sub(.5).mul(hammer ? .07 : .23))
   const face = hammer ? cap.add(section.x.mul(section.x).mul(.068)).add(stripe.mul(.046)) : cap
-  const lip = hammer ? smoothstep(.57, .966, face) : smoothstep(.19, .66, face)
+  const lip = hammer ? smoothstep(.64, .98, face) : smoothstep(.19, .66, face)
   const crest = smoothstep(.912, 1.04, face)
   const column = reach.mul(lip.oneMinus())
   const thread = stripe.mul(column)
   const edge = rim.pow(2.1).mul(reach)
   const shaft = hammer
-    ? mix(vertexColor().rgb.mul(vec3(.63, .53, .38)), vec3(.29, .128, .048), reach.mul(.95))
-    : mix(vec3(.37, .125, .024), vec3(.28, .155, .026), hue)
+    ? mix(vertexColor().rgb.mul(vec3(.44, .32, .18)), vec3(.20, .092, .036), reach.mul(.95))
+    : mix(vec3(.24, .105, .028), vec3(.20, .145, .032), hue)
   const neck = hammer
-    ? mix(vec3(.249, .152, .032), vec3(.412, .20, .046), hue)
-    : mix(vec3(.425, .389, .021), vec3(.106, .355, .039), warm)
+    ? mix(vec3(.14, .22, .12), vec3(.34, .23, .062), hue)
+    : mix(vec3(.34, .34, .038), vec3(.085, .325, .062), warm)
   const tint = hammer
-    ? mix(vec3(.015, .56, .48), vec3(.15, .69, .33), warm)
-    : mix(vec3(.085, .593, .52), vec3(.224, .65, .396), hue)
-  const ivory = hammer ? vec3(.47, .57, .32) : vec3(.78, .82, .72)
-  const tintWeight = smoothstep(.58, shoulder + .03, t.add(grain.mul(.091)))
-  const stalk = mix(shaft, neck, tintWeight.mul(.82).add(thread.mul(.16)))
-  const tip = mix(tint, ivory, crest.mul(hammer ? .79 : .56))
-  const color = mix(stalk, tip, lip).mul(grain.mul(hammer ? .25 : .43).add(1))
-    .add((hammer ? vec3(.021, .061, .045) : vec3(.06, .082, .014)).mul(thread))
-  const thin = hammer ? vertexColor().a.oneMinus() : reach.mul(.61)
+    ? mix(vec3(.028, .58, .36), vec3(.24, .76, .22), warm)
+    : mix(vec3(.095, .74, .58), vec3(.28, .84, .38), hue)
+  const ivory = hammer ? vec3(.44, .92, .52) : vec3(.66, .98, .78)
+  const tintWeight = smoothstep(.54, shoulder + .03, t.add(grain.mul(.091)))
+  const stalk = mix(shaft, neck, tintWeight.mul(.84).add(thread.mul(.16)))
+  const tip = mix(tint, ivory, crest.mul(hammer ? .62 : .64))
+  const color = mix(stalk, tip, lip).mul(grain.mul(hammer ? .20 : .36).add(1))
+    .add((hammer ? vec3(.024, .078, .056) : vec3(.065, .098, .022)).mul(thread))
+  const thin = hammer ? vertexColor().a.oneMinus() : reach.mul(.68)
   if (hammer) {
-    // The sorted membrane already carries its thickness in vertex alpha.
+    // Translucent water-filled Euphyllia membrane: thin shafts and grazing
+    // anchor margins transmit background light softly instead of looking opaque.
     node.vertexColors = false
-    const wall = smoothstep(.69, shoulder + .09, t).mul(-.22).add(1)
-    node.opacityNode = thin.mul(rim.mul(-.41).add(.89)).mul(wall).oneMinus()
+    const wall = smoothstep(.66, shoulder + .09, t).mul(-.26).add(1)
+    node.opacityNode = thin.mul(rim.mul(-.50).add(.98)).mul(wall).mul(1.24).clamp(0, .74).oneMinus()
   }
-  node.normalNode = reliefNormal(grain.mul(.00021).mul(reach).add(thread.mul(.00016)))
-  node.roughnessNode = mix(float(.48), float(.224), lip).add(grain.mul(.044)).sub(thread.mul(.058))
+  node.normalNode = reliefNormal(grain.mul(.00018).mul(reach).add(thread.mul(.00014)))
+  // Wet gelatinous mucus gloss across hydrated Euphyllia tentacles and anchors.
+  node.roughnessNode = mix(float(hammer ? .22 : .26), float(hammer ? .065 : .09), lip).add(grain.mul(.026)).sub(thread.mul(.032)).clamp(.055, .34)
 
-  // Light scattered through a shaded wall carries the color of the column.
-  // Restrict the cooler halo to the margin and the edge facing the lamp.
-  const thickness = thin.mul(-1.49).add(2.05).sub(crest.mul(.55))
-  const through = throughTissue(rim, sun, thickness).mul(reach).mul(1.42).add(edge.mul(.43))
-  const glow = lip.mul(sun.mul(.28).add(.52)).add(edge.mul(sun.mul(.35).add(.25)))
-    .add(column.mul(sun.oneMinus()).mul(hammer ? .43 : .59))
-  const bounce = hammer ? column.mul(.31).add(.24) : reach.mul(-.28).add(.48)
+  // Luminous backlit jelly-like subsurface transmission through hydrated walls
+  // and glowing translucent aqua-mint tips.
+  const thickness = thin.mul(-1.62).add(1.84).sub(crest.mul(.66))
+  const through = throughTissue(rim, sun, thickness).mul(reach).mul(hammer ? 1.96 : 1.86).add(edge.mul(.64))
+  const glow = lip.mul(sun.mul(.34).add(.66)).add(edge.mul(sun.mul(.42).add(.34)))
+    .add(column.mul(sun.oneMinus()).mul(hammer ? .56 : .68))
+  const bounce = hammer ? column.mul(.24).add(.18) : reach.mul(-.26).add(.42)
   let emission = color.mul(through.add(bounce)).add(tint.mul(glow))
   const fluor = hammer
-    ? mix(vec3(.064, 1.09, .64), vec3(.49, 1.21, .23), warm)
-    : mix(vec3(.12, 1.18, .77), vec3(.48, 1.22, .34), hue)
-  const veins = column.mul(hammer ? .09 : .28).add(thread.mul(.22))
-  let fluorescence = fluor.mul(lip.mul(hammer ? 1.23 : 1.24).add(edge.mul(.45)).add(veins)).mul(sky.mul(.72).add(.28))
+    ? mix(vec3(.08, 1.24, .56), vec3(.58, 1.34, .20), warm)
+    : mix(vec3(.14, 1.32, .84), vec3(.54, 1.34, .38), hue)
+  const veins = column.mul(hammer ? .14 : .32).add(thread.mul(.26))
+  let fluorescence = fluor.mul(lip.mul(hammer ? 1.34 : 1.36).add(edge.mul(.54)).add(veins)).mul(sky.mul(.75).add(.25))
   if (polypResponse) {
     const night = liveScalar(polypResponse.nightFluoro)
     const feed = liveScalar(polypResponse.feedingPuff)

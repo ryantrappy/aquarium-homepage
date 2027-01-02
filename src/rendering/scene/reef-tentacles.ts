@@ -159,18 +159,19 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
     const neck = torch ? radius * (.62 + .091 * wave) : .00295 + .00195 * inflation
     path.v0.copy(root)
     if (torch) {
-      // Lift the long torch tentacles into the surge. Bent tips turn
-      // back with the flow while shorter strands roll over the rim.
+      // Sweep long Euphyllia glabrescens ribbons cohesively in the tank current
+      // with sinuous S-curves while outer skirt strands drape softly over the rim.
       const dx = end.x - .054, dz = end.z + .082
       const skirt = THREE.MathUtils.smoothstep(Math.hypot(dx, dz), .085, .326)
-      head.set(dx * .68 + dz * .34 + .043 + .047 * curl, end.y * .39 + .283 + .063 * wave - .123 * skirt - .066 * dz,
-        dz * .605 + .133 + .041 * Math.cos(phase * 3))
-      tangent.set(2.9 * dx - .12 + .90 * twist, 1.04 - .91 * skirt + .92 * Math.sin(phase * 4),
-        2.9 * dz + .39 + .59 * turn)
-      path.v1.lerpVectors(root, mid, .69)
-      path.v1.x += -.068 + .145 * Math.cos(phase * 2)
-      path.v1.y += .132 + .057 * curl
-      path.v1.z += .175 + .080 * Math.sin(phase * 2)
+      const flow = .074 + .046 * (1 - skirt) + .018 * wave
+      head.set(dx * .64 + dz * .30 + .043 + flow + .042 * curl, end.y * .39 + .278 + .068 * wave - .132 * skirt - .062 * dz,
+        dz * .58 + .135 + .046 * Math.cos(phase * 3) + .016 * curl)
+      tangent.set(2.35 * dx + 1.55 + .85 * twist, .96 - .94 * skirt + .88 * Math.sin(phase * 4),
+        2.45 * dz + .42 + .64 * turn)
+      path.v1.lerpVectors(root, mid, .71)
+      path.v1.x += -.032 + .125 * Math.cos(phase * 2) + .42 * flow
+      path.v1.y += .142 + .064 * curl
+      path.v1.z += .168 + .086 * Math.sin(phase * 2)
     } else {
       // Loose fans follow the folds in the oral disc. Keep a low hollow at
       // the mouth. The rim streams outwards, the inner strands turn up.

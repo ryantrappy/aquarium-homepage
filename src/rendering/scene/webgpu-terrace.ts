@@ -113,23 +113,25 @@ export function shadeWebGPUTerraceCoral(
     fluorescence = vec3(.91, .81, .054).mul(lip.mul(.59).add(margin.mul(.26)))
       .mul(sunGate).mul(contact)
   } else if (cane) {
-    // The supplied growth mask is v cubed along each head. Blue stores a
-    // per-head seed, so its colour stays consistent around the entire cup.
+    // Hydrated plump Caulastrea mint-jelly tissue with glossy mucus sheen,
+    // soft translucent seafoam margins, and luminous chartreuse oral discs.
     const variation = mask.b
-    const shoulder = smoothstep(.048, .23, tip)
-    const oral = smoothstep(.45, .70, tip)
-    const mouth = smoothstep(.63, .82, tip).mul(smoothstep(.85, .981, tip).oneMinus())
-    const mint = mix(vec3(.018, .183, .109), vec3(.36, .49, .157), variation)
+    const shoulder = smoothstep(.042, .22, tip)
+    const oral = smoothstep(.46, .74, tip)
+    const mouth = smoothstep(.60, .86, tip)
+    const mint = mix(vec3(.045, .36, .24), vec3(.34, .64, .26), variation)
     const margin = shoulder.mul(oral.oneMinus())
-    contact = contact.mul(shoulder.mul(.42).add(.58))
-    color = color.mul(vec3(.82, .89, .76)).mul(.73).add(mint.mul(shoulder).mul(.69))
-    color = mix(color, vec3(.057, .18, .107).mul(mottling), oral.mul(.86))
-    color = color.add(mix(vec3(.29, .62, .21), vec3(.78, .68, .16), variation).mul(mouth))
-    scattering = margin.mul(sun.oneMinus().mul(.89).add(.35).add(rim.mul(.61))).add(mouth.mul(.48)).add(.083)
-    node.roughnessNode = mix(float(.62), float(.257), shoulder).add(detail.b.mul(.06))
-    sssStrength *= 1.35
-    fluorescence = mix(vec3(.08, 1.18, .56), vec3(.58, 1.26, .16), variation)
-      .mul(mouth.mul(.95).add(shoulder.mul(.46)).add(rim.pow(1.9).mul(.28)))
+    contact = contact.mul(shoulder.mul(.46).add(.54))
+    color = color.mul(vec3(.78, .92, .78)).mul(.68).add(mint.mul(shoulder).mul(.76))
+    color = mix(color, vec3(.12, .36, .22).mul(mottling), oral.mul(.72))
+    color = color.add(mix(vec3(.42, .86, .28), vec3(.88, .94, .30), variation).mul(mouth).mul(.74))
+    scattering = margin.mul(sun.oneMinus().mul(1.06).add(.44).add(rim.mul(.82))).add(mouth.mul(.72)).add(.12)
+    // Soften ridged normal bump and drop roughness to plump glossy wet jelly.
+    node.normalNode = reliefNormal(detail.a.mul(.0011))
+    node.roughnessNode = mix(float(.50), float(.095), shoulder).add(detail.b.mul(.035)).clamp(.07, .56)
+    sssStrength *= 1.85
+    fluorescence = mix(vec3(.12, 1.32, .62), vec3(.64, 1.38, .22), variation)
+      .mul(mouth.mul(1.05).add(shoulder.mul(.56)).add(rim.pow(1.7).mul(.38)))
       .mul(sunGate)
       .mul(contact)
   } else if (chalice) {

@@ -35,12 +35,15 @@ export function openCandyCanes(source: THREE.BufferGeometry) {
     const phase = seed * 31 + center.x * 43 + center.z * 37
     const draw = THREE.MathUtils.smoothstep(Math.sin(phase), -.25, .93)
     delta.subVectors(p, center)
-    const tilt = .34 * Math.sin(phase * 2) * delta.x + .29 * Math.cos(phase * 3) * delta.z
-    // A contracting lip rises and narrows over its oral disc. Preserve
-    // the skeleton below it and keep the original septa continuous.
-    p.x += lip * (.006 * Math.sin(phase * 3) - delta.x * draw * .30)
-    p.z += lip * (.005 * Math.cos(phase) - delta.z * draw * .21)
-    p.y += lip * (tilt + .008 * Math.cos(phase * 2) + .009 * draw * (1 - growth))
+    const ang = Math.atan2(delta.z, delta.x)
+    const puff = .14 * Math.sin(3 * ang + phase * 4.3) + .085 * Math.cos(5 * ang - phase * 6.1)
+    const swell = (1 - growth) * (.13 + .11 * Math.cos(phase * 1.7) + puff)
+    const tilt = .42 * Math.sin(phase * 2) * delta.x + .36 * Math.cos(phase * 3) * delta.z
+    // Swell each fleshy Caulastrea head unevenly into a plump cushion while
+    // keeping every supporting skeleton branch below lip completely fixed.
+    p.x += lip * (.0075 * Math.sin(phase * 3) + delta.x * (swell - draw * .24))
+    p.z += lip * (.0065 * Math.cos(phase) + delta.z * (swell - draw * .18))
+    p.y += lip * (tilt + .0095 * Math.cos(phase * 2) + (.0115 * draw + .0045 * puff) * (1 - growth))
     out.setXYZ(i, p.x, p.y, p.z)
   }
   result.computeVertexNormals()
