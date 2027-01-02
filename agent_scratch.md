@@ -909,3 +909,5 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2027-01-01 — AQ-238.5 actioned. The branch walls project farther, with longer moving arms, pale axial tips and a shaded, continuous base. The overview and lighting now follow the raised cups. Root checked both project sizes and fallback. AQ-238.6 is next. Prior dispositions and owner deployment remain current.
 
 2027-01-01 — AQ-238.6 actioned. Zoanthids now lean and contract to different degrees in daylight. Slender skirts surround smaller buds. The green mound extends individual filaments from the original mat. Root checked both project sizes and fallback. AQ-238.7 is next. Prior dispositions and owner deployment remain current.
+
+2027-01-01 — AQ-238.7 actioned. The WebGPU reef now uses short rays from the assembled tank to shade coral bases. Scalloped crust softens the edges, and nearby limestone catches a little reflected color from each colony. Root checked both project sizes and fallback. Prior dispositions and owner deployment remain current.
