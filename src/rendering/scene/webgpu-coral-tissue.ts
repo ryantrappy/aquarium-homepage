@@ -95,26 +95,29 @@ function shadePlate(
 // The short filaments already have a pinned base and two moving rows.
 // Carve deep shaded emerald polyp valleys so sunlit emerald-chartreuse tips read individually.
 function shadeCushion(node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>) {
-  const detail = corallites(map, .0092)
+  const detail = corallites(map, .0058)
   const extension = uv(1).x, seed = uv(1).y
-  const tip = smoothstep(.34, 1, extension)
+  const tip = smoothstep(.30, .96, extension)
   const light = smoothstep(-.60, .64, up)
   const p = positionGeometry.mul(31)
   const patch = p.x.add(p.z.sin()).sin().mul(p.z.sub(p.y).cos()).mul(.44).add(.48)
   const deepValley = mix(vec3(.028, .115, .036), vec3(.018, .145, .072), patch)
-  const base = vertexColor().rgb.mul(vec3(.42, .62, .40)).add(deepValley.mul(.78))
-  const pigment = mix(vec3(.14, .62, .20), vec3(.58, .82, .14), seed)
+  const base = vertexColor().rgb.mul(vec3(.34, .49, .31)).add(deepValley.mul(.78))
+  const pigment = mix(vec3(.068, .35, .074), vec3(.58, .81, .086), patch.mul(.70).add(seed.mul(.30)))
   const rimColor = mix(vec3(.20, .54, .16), vec3(.16, .62, .34), patch)
   const valleyShade = detail.b.mul(.68).add(.58).sub(detail.g.mul(.84)).clamp(0.18, 1.35)
   const color = base.mul(valleyShade).add(rimColor.mul(detail.r).mul(.62)).add(pigment.mul(tip).mul(.76))
     .mul(light.mul(.34).add(.66))
   node.vertexColors = false
   node.roughnessNode = mix(float(.76), float(.44), tip)
-  node.normalNode = reliefNormal(detail.a.mul(.0042))
-  const glow = light.mul(.22).add(.14).add(rim.pow(2.1).mul(.30))
+  node.normalNode = reliefNormal(detail.a.mul(.0024).sub(detail.g.mul(.0014)).mul(tip.oneMinus()))
+  // Soft light through each narrow filament keeps the shaded side
+  // legible on the steep front face of the mound.
+  const glow = light.mul(.14).add(.24).add(rim.pow(2.1).mul(.25))
   const gfp = mix(vec3(.08, 1.05, .28), vec3(.46, 1.18, .12), seed)
   const fluorescence = gfp.mul(tip.mul(.88).add(detail.r.mul(.32)).add(rim.pow(2.1).mul(.26))).mul(light.mul(.65).add(.35))
-  return { color, emission: color.mul(tip.mul(glow).add(detail.r.mul(.20)).add(light.mul(.055).add(.045))), fluorescence }
+  const transmitted = pigment.mul(extension).mul(light.mul(-.15).add(.27))
+  return { color, emission: color.mul(tip.mul(glow).add(detail.r.mul(.20)).add(.084)).add(transmitted), fluorescence }
 }
 
 // Work in the moving cup's own coordinates. Fade ridges where their arc
@@ -166,23 +169,23 @@ function shadeZoanthids(
   // the fold beneath the fringe rather than painting a second set of rings.
   const fleck = grain.mul(.37).add(seed.mul(32).cos().mul(.09)).add(1)
   const crease = smoothstep(.50, .70, disc.x).mul(smoothstep(.70, .86, disc.x).oneMinus())
-  const relief = disc.y.mul(.14).add(disc.w.mul(.54)).sub(crease.mul(.52)).add(.80)
+  const relief = disc.y.mul(.14).add(disc.w.mul(.39)).sub(crease.mul(.37)).add(.80)
   const throat = disc.z.mul(-.78).add(1)
   const tips = smoothstep(.38, 1, weight)
   const pulp = tissue.mul(vec3(1.11, .95, .78)).mul(relief).add(vec3(.046, .036, .031))
-    .add(vec3(.23, .16, .074).mul(tips)).mul(throat)
+    .add(vec3(.118, .105, .062).mul(tips)).mul(throat)
   const stem = vec3(.15, .10, .092).add(tissue.mul(.14))
   const color = mix(stem, pulp, column).mul(fleck)
   node.normalNode = reliefNormal(disc.y.mul(.00039).add(disc.w.mul(.0012))
     .sub(disc.z.mul(.0014)).add(grain.mul(.00065)).mul(column))
-  node.roughnessNode = mix(float(.70), float(.52), column).add(grain.mul(.069)).sub(disc.w.mul(.09))
+  node.roughnessNode = mix(float(.70), float(.48), column).add(lash.mul(.23)).add(grain.mul(.044)).sub(disc.w.mul(.09))
 
   // The back of a thin lash can be lit through the crown even when its own
   // normal points down. The same colony on a steep wall sees less sky.
   const axis = modelWorldMatrix.mul(vec4(0, 1, 0, 0)).xyz.normalize()
   const overhead = smoothstep(.24, .94, axis.y)
   const wrap = rim.mul(rim).mul(.29).add(.21)
-  const through = sun.oneMinus().mul(lash.mul(.72).add(.44)).mul(overhead.mul(.85).add(.15))
+  const through = sun.oneMinus().mul(lash.mul(1.07).add(.36)).mul(overhead.mul(.85).add(.15))
   const crownGlow = disc.w.mul(.58).add(lash.mul(.37)).add(wrap).mul(sunGate).add(through)
   const glow = crownGlow.mul(column).add(column.oneMinus().mul(.14).mul(sunGate))
   const excitation = column.mul(sunGate).mul(sky.mul(.62).add(.38)).mul(overhead.mul(.48).add(.52))
