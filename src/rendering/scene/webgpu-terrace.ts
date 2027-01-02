@@ -141,23 +141,41 @@ export function shadeWebGPUTerraceCoral(
     glowStrength *= .36
     fluorescence = tissue.fluorescence.mul(sunGate).mul(contact)
   } else {
-    // Citrine has a supplied growth channel. Separate its cream axial
-    // growth from olive tissue further down each crowded branch.
+    // Citrine Acropora: hydrated scaly emerald-citrine stalks with dense
+    // radial corallite bumps, recessed dark mouths, glowing lime-gold polyp
+    // rosettes along the full stalk, wet sheen, and butter-gold axial tips.
     if (colonyId === 'reef-acropora-citrine') {
-      const growth = smoothstep(.41, .87, tip)
-      const stem = mix(vec3(.24, .125, .035), color, tip.mul(.46).add(.39))
-      color = mix(stem, color.mul(.53).add(vec3(.66, .57, .31)), growth)
+      const scales = corallites(map, .0048)
+      const microPore = corallites(map, .0019)
+      const growth = smoothstep(.42, .90, tip)
+      const cupRim = scales.r.mul(.78).add(microPore.r.mul(.42))
+      const cupMouth = scales.g.mul(.82).add(microPore.g.mul(.38))
+      const stem = mix(vec3(.065, .135, .042), color.mul(vec3(.86, 1.14, .56)), tip.mul(.55).add(.34))
+      const axialTip = color.mul(.42).add(vec3(.74, .88, .28))
+      color = mix(stem, axialTip, growth.mul(.78))
       const arm = mask.r
-      color = mix(color, vec3(.70, .84, .32), arm)
-      scattering = growth.mul(.17).add(.13).add(arm.mul(sun.oneMinus().mul(.94).add(.56)))
+      const polypTint = mix(vec3(.78, .95, .26), vec3(.98, .90, .38), scales.b)
+      const porePolyp = smoothstep(.55, .92, scales.b).mul(scales.r).mul(arm.oneMinus())
+      color = color.mul(sun.mul(.30).add(.70)).mul(cupMouth.mul(-.62).add(1))
+        .add(vec3(.48, .64, .12).mul(cupRim).mul(arm.oneMinus()))
+        .add(vec3(.84, .92, .24).mul(porePolyp).mul(.46))
+      color = mix(color, polypTint, arm)
+      node.normalNode = reliefNormal(scales.a.mul(.0046).add(microPore.a.mul(.0016)).mul(arm.oneMinus()))
+      node.roughnessNode = mix(mix(float(.34), float(.14), cupRim.clamp(0, 1)), float(.20), arm)
+      scattering = growth.mul(.24).add(cupRim.mul(.14)).add(.12).add(arm.mul(sun.oneMinus().mul(.82).add(.54).add(rim.mul(.44))))
+      fluorescence = vec3(.72, 1.32, .16)
+        .mul(cupRim.mul(.74).add(tip.mul(.46)).add(arm.mul(.92)).add(rim.pow(1.8).mul(.26)))
+        .mul(sunGate)
+        .mul(contact)
+    } else {
+      color = color.mul(sun.mul(.24).add(.76)).mul(detail.g.mul(-.54).add(1))
+        .add(vec3(.35, .38, .087).mul(detail.r))
+      node.roughnessNode = mix(float(.65), float(.48), detail.r)
+      fluorescence = vec3(.62, 1.14, .16)
+        .mul(detail.r.mul(.62).add(tip.mul(.44)).add(rim.pow(2.0).mul(.20)))
+        .mul(sunGate)
+        .mul(contact)
     }
-    color = color.mul(sun.mul(.24).add(.76)).mul(detail.g.mul(-.54).add(1))
-      .add(vec3(.35, .38, .087).mul(detail.r))
-    node.roughnessNode = mix(float(.65), float(.48), detail.r)
-    fluorescence = vec3(.62, 1.14, .16)
-      .mul(detail.r.mul(.62).add(tip.mul(.44)).add(rim.pow(2.0).mul(.20)))
-      .mul(sunGate)
-      .mul(contact)
   }
 
   const transmission = rim.pow(1.9).mul(sssStrength).mul(tip.mul(0.55).add(0.45)).mul(sunGate)
