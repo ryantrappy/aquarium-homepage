@@ -18,6 +18,7 @@ import {
   vec3,
   wgslFn,
 } from 'three/tsl'
+import { reliefNormal } from './webgpu-corallites'
 import { TRIDACNA_CLAM_CORAL_ID } from './clam-reaction'
 
 export const WEBGPU_CLAM_PRIMITIVE_ID = TRIDACNA_CLAM_CORAL_ID
@@ -290,20 +291,22 @@ export function shadeReactiveWebGPUClam(
   const srcLuma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
 
   if (part === 'shell') {
-    // Sculpted sunlit reef-limestone cream-ivory outer shell scutes with deep vertical ribs and
-    // warm taupe horizontal scute grooves matching `docs/more-realistic-reef-guide.png` (lifting
-    // the dark slate GLB shell albedo cleanly without losing fluted relief).
+    // Sculpted sunlit reef-limestone cream-ivory outer shell scutes with deep vertical ribs,
+    // warm taupe horizontal scute grooves, and subtle crusty coralline/mineral weathering.
     const verticalRib = p.x.mul(22.0).sin().mul(0.5).add(0.5)
     const scuteShelf = p.y.mul(54.0).add(p.x.mul(13.0).sin().mul(1.6)).sin().mul(0.5).add(0.5)
+    const mineralGrain = p.x.mul(95.0).add(p.y.mul(112.0).sin().mul(2.1)).sin().mul(p.z.mul(84.0).cos()).mul(0.5).add(0.5)
+    const corallineCrust = smoothstep(0.68, 0.86, p.x.mul(36.0).sin().mul(p.y.mul(42.0).cos()).mul(0.5).add(0.5).mul(mineralGrain.mul(0.5).add(0.5)))
     const fluteCrest = smoothstep(0.20, 0.80, scuteShelf.mul(0.68).add(verticalRib.mul(0.32)))
-    const grooveTint = vec3(0.58, 0.52, 0.42)
+    const grooveTint = vec3(0.52, 0.46, 0.37)
     const scuteIvory = vec3(0.99, 0.95, 0.85)
-    const calcified = mix(grooveTint, scuteIvory, fluteCrest).mul(srcLuma.mul(0.35).add(0.90))
-    const color = mix(baseColor.mul(vec3(1.26, 1.20, 1.04)), calcified, 0.92)
-      .mul(sun.mul(0.18).add(0.84))
-    node.roughnessNode = mix(float(0.84), float(0.66), fluteCrest)
-    // Warm sunlit aragonite sand bounce along the scalloped lower shell ridges so front flutes read bright ivory limestone.
-    const ridgeBounce = mix(vec3(0.32, 0.29, 0.23), vec3(0.56, 0.52, 0.42), fluteCrest).mul(color)
+    let calcified = mix(grooveTint, scuteIvory, fluteCrest).mul(srcLuma.mul(0.35).add(0.84))
+    calcified = mix(calcified, vec3(0.62, 0.40, 0.52), corallineCrust.mul(0.34))
+    const color = mix(baseColor.mul(vec3(1.22, 1.16, 1.02)), calcified, 0.92)
+      .mul(sun.mul(0.22).add(0.80))
+    node.normalNode = reliefNormal(fluteCrest.mul(0.008).add(mineralGrain.mul(0.004)))
+    node.roughnessNode = mix(float(0.90), float(0.72), fluteCrest)
+    const ridgeBounce = mix(vec3(0.24, 0.22, 0.18), vec3(0.42, 0.39, 0.32), fluteCrest).mul(color)
     return { color, emission: emission.add(ridgeBounce), fluorescence: vec3(0, 0, 0) }
   }
 
@@ -318,69 +321,81 @@ export function shadeReactiveWebGPUClam(
   const throatDepth = smoothstep(0.02, 0.36, uv(1).x).mul(0.52).add(0.48)
   const innerThroat = smoothstep(0.36, 0.06, uv(1).x)
 
-  // Sinuous multi-scale iridophore wave-banding + vivid turquoise/violet filigree & inner siphon striations.
+  // Intricate Tridacna maxima velvety iridophore patterning: fine cellular turquoise/gold/obsidian
+  // flecks, margin ocellar eyespots, and fringed inhalant/exhalant siphon striations.
   const warp = p.x.mul(28.0).add(p.z.mul(22.0)).sin().mul(0.65)
     .add(p.z.mul(34.0).sub(p.y.mul(24.0)).cos().mul(0.35))
   const bandSignal = p.x.mul(54.0).add(p.z.mul(26.0)).add(warp.mul(2.4)).sin().mul(0.34)
     .add(p.z.mul(58.0).sub(p.x.mul(30.0)).add(warp.mul(1.9)).cos().mul(0.16))
     .add(0.5)
     .clamp(0, 1)
-  const filigree = smoothstep(0.68, 0.91, p.x.mul(96.0).sub(p.z.mul(84.0)).add(warp.mul(4.2)).sin().mul(0.5).add(0.5))
+  const filigree = smoothstep(0.64, 0.88, p.x.mul(96.0).sub(p.z.mul(84.0)).add(warp.mul(4.2)).sin().mul(0.5).add(0.5))
+  const microFleckA = p.x.mul(178.0).add(p.z.mul(142.0)).add(warp.mul(5.8)).sin()
+    .mul(p.z.mul(164.0).sub(p.x.mul(156.0)).cos()).mul(0.5).add(0.5)
+  const microFleckB = p.x.mul(254.0).sub(p.y.mul(190.0)).sin()
+    .mul(p.z.mul(238.0).add(p.x.mul(120.0)).cos()).mul(0.5).add(0.5)
+  const goldFleck = smoothstep(0.76, 0.94, microFleckA.mul(0.65).add(microFleckB.mul(0.35)))
+  const obsidianWeb = smoothstep(0.24, 0.08, microFleckA.mul(0.55).add(bandSignal.mul(0.45)))
+  const eyespots = smoothstep(0.84, 0.96, p.x.mul(132.0).add(p.z.mul(118.0)).sin().mul(p.z.mul(126.0).sub(p.x.mul(98.0)).cos()).mul(0.5).add(0.5))
+    .mul(smoothstep(0.45, 0.85, uv(1).x))
   const throatVeins = smoothstep(
-    0.66,
-    0.92,
-    p.x.mul(92.0).add(p.z.mul(74.0).sin().mul(2.4)).add(warp.mul(3.1)).cos().mul(0.5).add(0.5),
+    0.62,
+    0.90,
+    p.x.mul(104.0).add(p.z.mul(82.0).sin().mul(2.8)).add(warp.mul(3.4)).cos().mul(0.5).add(0.5),
   ).mul(innerThroat)
-  const siphonLip = smoothstep(0.060, 0.014, p.z.abs()).mul(innerThroat)
+  const siphonFringe = p.x.mul(165.0).sin().mul(0.5).add(0.5)
+  const siphonLip = smoothstep(0.064, 0.012, p.z.abs()).mul(innerThroat).mul(siphonFringe.mul(0.55).add(0.45))
 
-  const velvetIndigo = vec3(0.025, 0.042, 0.16)
-  const royalSapphire = vec3(0.08, 0.32, 0.86)
+  const velvetObsidian = vec3(0.014, 0.024, 0.082)
+  const deepRoyalBlue = vec3(0.045, 0.21, 0.64)
   const electricTurquoise = vec3(0.04, 0.80, 0.92)
-  const royalViolet = vec3(0.52, 0.22, 0.88)
-  const goldAquaSpeck = vec3(0.58, 0.96, 0.90)
+  const royalViolet = vec3(0.36, 0.16, 0.68)
+  const goldAquaSpeck = vec3(0.72, 0.86, 0.62)
 
-  let bands = mix(velvetIndigo, royalSapphire, smoothstep(0.20, 0.54, bandSignal))
-  bands = mix(bands, electricTurquoise, smoothstep(0.52, 0.84, bandSignal).mul(0.90))
-  bands = mix(bands, royalViolet, rim.pow(1.35).mul(smoothstep(0.26, 0.74, bandSignal)).mul(0.56))
-  bands = mix(bands, goldAquaSpeck, filigree.mul(smoothstep(0.44, 0.84, bandSignal)).mul(0.48))
-  bands = mix(bands, vec3(0.14, 0.68, 0.90), throatVeins.mul(0.42))
-  bands = mix(bands, vec3(0.32, 0.48, 0.94), siphonLip.mul(0.34))
+  let bands = mix(velvetObsidian, deepRoyalBlue, smoothstep(0.18, 0.56, bandSignal))
+  bands = mix(bands, electricTurquoise.mul(0.88), smoothstep(0.54, 0.86, bandSignal).mul(0.78))
+  bands = mix(bands, royalViolet, rim.pow(1.45).mul(smoothstep(0.28, 0.76, bandSignal)).mul(0.44))
+  bands = mix(bands, goldAquaSpeck, filigree.mul(0.38).add(goldFleck.mul(0.58)).clamp(0, 0.85))
+  bands = mix(bands, velvetObsidian, obsidianWeb.mul(0.68).add(eyespots.mul(0.76)).clamp(0, 0.88))
+  bands = mix(bands, vec3(0.14, 0.64, 0.86), throatVeins.mul(0.46))
+  bands = mix(bands, vec3(0.22, 0.36, 0.74), siphonLip.mul(0.42))
 
-  // Preserve the authored iridescent mantle lip spots while giving the sinuous electric-turquoise
-  // and sapphire iridophore filigree clear visibility across both ruffled folds and inner bowl.
-  // As the mantle retracts into the closing valves, deepen shadow inside the shell cavity.
-  const cavityShade = mix(float(1.0), float(0.60), retract.mul(ruffleEdge.mul(0.45).add(0.55)))
+  // Preserve the authored mantle markings while grounding saturation into velvety,
+  // intricately flecked living tissue (never glossy electric-blue plastic).
+  const cavityShade = mix(float(1.0), float(0.56), retract.mul(ruffleEdge.mul(0.45).add(0.55)))
   const spotHighlight = smoothstep(0.08, 0.34, srcLuma)
   const bandBlend = mix(float(0.66), float(0.46), spotHighlight)
-  const authoredMantle = baseColor.mul(vec3(0.80, 1.02, 1.12))
-  const detailCarrier = srcLuma.mul(1.25).add(0.58).clamp(0.52, 1.50)
+  const authoredMantle = baseColor.mul(vec3(0.68, 0.90, 0.98))
+  const detailCarrier = srcLuma.mul(1.15).add(0.56).clamp(0.48, 1.42)
   const color = mix(authoredMantle, bands.mul(detailCarrier), bandBlend)
     .mul(throatDepth)
-    .mul(sun.mul(0.24).add(0.76))
+    .mul(sun.mul(0.30).add(0.70))
     .mul(cavityShade)
 
-  node.roughnessNode = mix(float(0.22), float(0.34), retract)
+  // Velvety micro-papillae bump & matte-velvet tissue roughness replace smooth glossy shading.
+  const velvetRelief = microFleckA.mul(0.0042).add(microFleckB.mul(0.0028)).add(filigree.mul(0.0032)).add(siphonLip.mul(0.003))
+  node.normalNode = reliefNormal(velvetRelief)
+  node.roughnessNode = mix(float(0.50), float(0.64), retract).add(obsidianWeb.mul(0.10)).sub(goldFleck.mul(0.12)).clamp(0.36, 0.76)
 
-  // View-dependent turquoise-violet iridescent grazing flash + luminous spotted mantle lip & inner siphon veins.
-  // Tuck outer lip glow and grazing iridescence cleanly as the ruffled margin pulls behind the shell rims.
-  const iridSheen = mix(electricTurquoise, royalViolet, rim.mul(0.82))
-    .mul(rim.pow(2.0))
+  // Restrained velvety grazing iridescence + subtle micro-fleck glints.
+  const iridSheen = mix(electricTurquoise, royalViolet, rim.mul(0.78))
+    .mul(rim.pow(2.35))
     .mul(throatDepth)
-    .mul(sun.mul(0.58).add(0.42))
+    .mul(sun.mul(0.62).add(0.38))
     .mul(retract.mul(0.58).oneMinus())
     .mul(breathLuster)
-  const lipGlow = mix(electricTurquoise, goldAquaSpeck, filigree.mul(0.5))
+  const lipGlow = mix(electricTurquoise, goldAquaSpeck, goldFleck.mul(0.65))
     .mul(ruffleEdge)
-    .mul(smoothstep(0.48, 0.86, bandSignal))
+    .mul(smoothstep(0.50, 0.88, bandSignal))
     .mul(rim.mul(0.62).add(0.38))
     .mul(retract.mul(0.85).oneMinus())
     .mul(breathLuster)
-  const veinGlow = vec3(0.10, 0.50, 0.72)
-    .mul(throatVeins.mul(0.12).add(siphonLip.mul(0.10)))
+  const veinGlow = vec3(0.08, 0.44, 0.64)
+    .mul(throatVeins.mul(0.10).add(siphonLip.mul(0.10)))
     .mul(retract.mul(0.30).oneMinus())
   const nextEmission = emission
-    .add(iridSheen.mul(0.44))
-    .add(lipGlow.mul(0.28).mul(sun.mul(0.58).add(0.42)))
+    .add(iridSheen.mul(0.28))
+    .add(lipGlow.mul(0.18).mul(sun.mul(0.58).add(0.42)))
     .add(veinGlow)
 
   // Electric turquoise, cyan, and royal-violet iridophore mantle fluorescence under 450 nm actinic light.

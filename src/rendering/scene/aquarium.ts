@@ -1974,6 +1974,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
     if (rubbleTalusPlacement) { disposeRubbleTalusMaterials(rubbleTalusPlacement); rubbleTalusPlacement = undefined }
     if (reefFreshAssembly) {
       gpu?.setSandContacts?.()
+      gpu?.setReefVisibility?.()
       reefFreshAssembly.dispose()
       reefFreshAssembly = undefined
     }
@@ -2072,6 +2073,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       })
       reefFreshAssembly = assembled
       const clamMount = assembled.mountedCorals.find(entry => entry.coralAssetId === TRIDACNA_CLAM_CORAL_ID)
+      gpu?.setReefVisibility?.(reefVisibility, reefFreshLayoutForViewport(isNarrow))
       gpu?.prepare(sandBed.group)
       gpu?.setSandContacts?.(sandBed, assembled.rubbleGroup, isNarrow, rfFootprints, clamMount?.root)
       reefControllers.push(assembled)

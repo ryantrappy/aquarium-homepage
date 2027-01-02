@@ -29,7 +29,7 @@ const CORALLINE = [0.64, 0.135, 0.265] as const
 const ALBEDO_GAIN = 1.28
 export const WEBGPU_ROCK_SHADOW_FLOOR = 0.32
 export const WEBGPU_ROCK_PIT_DARKENING = 0.67
-export const WEBGPU_ROCK_UNDERSIDE_BOUNCE = Object.freeze([0.34, 0.36, 0.42] as const)
+export const WEBGPU_ROCK_UNDERSIDE_BOUNCE = Object.freeze([0.16, 0.20, 0.28] as const)
 
 export function evaluateWebGPURockTone(
   baseLuma: number,
@@ -46,38 +46,39 @@ export function evaluateWebGPURockTone(
 
 const minerals = wgslFn<[Node, Node, Node, Node, Node, Node]>(`
 fn reefMinerals(p: vec3f, base: vec3f, up: f32, fold: f32, stone: vec3f, local: vec3f) -> vec4f {
-  let ledge = smoothstep(-0.36, 0.40, up);
-  let exposure = smoothstep(0.0, 0.36, up);
+  let ledge = smoothstep(-0.34, 0.48, up);
+  let exposure = smoothstep(0.02, 0.42, up);
   let vein = stoneNoise(p * vec3f(3.4, 6.8, 4.2) + 2.7);
   let island = stoneNoise(p * 19.3);
   let chip = stoneNoise(p * 49.0 + 7.7);
+  let crag = stoneNoise(p * vec3f(11.4, 14.8, 12.2) + 13.1);
   let fade = 1.0 - smoothstep(0.45, 1.35, length(fwidth(local * 117.0)));
   let grain = mix(0.5, stoneNoise(p * 117.0), fade);
-  // Keep the supplied purple islands and split their edges with small colonies.
+  // Crisp scalloped calcareous coralline plates instead of soft airbrushed decals.
   let violet = smoothstep(-0.02, 0.14, base.b - base.g);
-  let growth = 0.22 * fold + 0.26 * island + 0.15 * chip + 0.14 * stone.r + 0.10 * grain + 0.13 * violet;
-  let crust = smoothstep(0.515, 0.57, growth) * exposure;
-  let rim = (1.0 - smoothstep(0.0, 0.020, abs(growth - 0.546))) * exposure;
+  let growth = 0.20 * fold + 0.26 * island + 0.18 * chip + 0.13 * stone.r + 0.11 * grain + 0.12 * violet;
+  let crust = smoothstep(0.532, 0.556, growth) * exposure;
+  let rim = (1.0 - smoothstep(0.0, 0.015, abs(growth - 0.544))) * exposure;
 
-  // The open pores cut across the coloured skin. Recesses stay dark even
-  // where light reflected by the sand reaches a downward-facing surface.
-  let channel = 0.58 * island + 0.23 * chip + 0.19 * stone.g;
-  let cavity = 1.0 - smoothstep(0.238, 0.33, channel);
-  let pinhole = 1.0 - smoothstep(0.27, 0.347, 0.43 * chip + 0.35 * grain + 0.22 * stone.g);
+  // Deep open karst pores and micro-crevices cut sharply across the limestone.
+  let channel = 0.54 * island + 0.26 * chip + 0.20 * stone.g;
+  let cavity = 1.0 - smoothstep(0.245, 0.338, channel);
+  let pinhole = 1.0 - smoothstep(0.275, 0.352, 0.42 * chip + 0.36 * grain + 0.22 * stone.g);
   let pits = max(cavity, pinhole);
-  let hue = smoothstep(0.32, 0.64, 0.56 * vein + 0.27 * chip + 0.17 * stone.r);
-  let mineral = mix(vec3f(${CARBONATE.join(', ')}), vec3f(0.82, 0.78, 0.60), hue);
-  let age = smoothstep(0.28, 0.80, vein * 0.64 + chip * 0.36);
-  let plate = mix(vec3f(${CORALLINE.join(', ')}), vec3f(1.03, 0.29, 0.21), age);
-  let flecks = smoothstep(0.66, 0.76, 0.36 * grain + 0.32 * chip + 0.32 * stone.b);
-  let pigment = mix(mineral, plate, crust) + rim * vec3f(0.25, 0.19, 0.20)
-    + flecks * vec3f(0.44, 0.39, 0.32);
+  let hue = smoothstep(0.30, 0.66, 0.52 * vein + 0.28 * chip + 0.20 * stone.r);
+  let mineral = mix(vec3f(${CARBONATE.join(', ')}), vec3f(0.80, 0.76, 0.58), hue);
+  let age = smoothstep(0.26, 0.80, vein * 0.60 + chip * 0.40);
+  let plate = mix(vec3f(${CORALLINE.join(', ')}), vec3f(0.92, 0.24, 0.26), age);
+  let flecks = smoothstep(0.65, 0.75, 0.36 * grain + 0.34 * chip + 0.30 * stone.b);
+  let pigment = mix(mineral, plate, crust) + rim * vec3f(0.32, 0.26, 0.25)
+    + flecks * vec3f(0.42, 0.38, 0.31);
   let value = dot(base, vec3f(0.32, 0.48, 0.20));
-  let relief = mix(0.46, 1.38, smoothstep(0.25, 0.69, stone.r)) * (0.57 + 1.24 * stone.g);
+  let relief = mix(0.42, 1.44, smoothstep(0.24, 0.68, stone.r)) * (0.54 + 1.28 * stone.g);
   let albedo = pigment * (${WEBGPU_ROCK_SHADOW_FLOOR} + ${ALBEDO_GAIN} * value) * relief;
-  let color = albedo * (1.0 - ${WEBGPU_ROCK_PIT_DARKENING} * pits) * (0.55 + 0.45 * ledge);
-  let height = 0.017 * stone.b + 0.006 * chip + 0.003 * crust + 0.001 * rim + 0.004 * flecks
-    - 0.015 * cavity - 0.005 * pinhole;
+  let overhangShadow = 0.34 + 0.66 * ledge;
+  let color = albedo * (1.0 - ${WEBGPU_ROCK_PIT_DARKENING} * pits) * overhangShadow;
+  let height = 0.024 * stone.b + 0.011 * crag + 0.009 * chip + 0.005 * crust + 0.002 * rim + 0.006 * flecks
+    - 0.022 * cavity - 0.009 * pinhole;
   return vec4f(min(color, vec3f(1.0)), height);
 }`, [noise as typeof noise & Node])
 

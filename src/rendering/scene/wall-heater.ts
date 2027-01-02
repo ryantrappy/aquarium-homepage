@@ -225,10 +225,11 @@ function housing() {
   )
   const cordCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0.74, 0.3),
-    new THREE.Vector3(0, 0.86, 0.24),
-    new THREE.Vector3(0, 0.96, 0.14),
+    new THREE.Vector3(-0.04, 0.85, 0.24),
+    new THREE.Vector3(-0.14, 0.94, 0.14),
+    new THREE.Vector3(-0.26, 0.99, 0.05),
   ])
-  add(new THREE.TubeGeometry(cordCurve, 10, 0.036, 10, false), rubber)
+  add(new THREE.TubeGeometry(cordCurve, 14, 0.034, 10, false), rubber)
 
   // Upper Fluval/Hygger-style digital controller head.
   add(new RoundedBoxGeometry(1.0, 0.76, 0.34, 4, 0.095).translate(0, 0, 0.34), graphite)
@@ -307,9 +308,9 @@ function housing() {
     mergeGeometries(parts),
     new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.44,
-      metalness: 0.16,
-      envMapIntensity: 0.58,
+      roughness: 0.34,
+      metalness: 0.18,
+      envMapIntensity: 0.72,
     }),
   )
   mesh.name = 'HeaterHousing'
@@ -371,30 +372,35 @@ function drawScreen(ctx: CanvasRenderingContext2D, display: WallHeaterDisplay) {
       : display.sensorLabel
 
   if (display.statusBadge) {
-    ctx.fillStyle = display.digitColor
+    ctx.shadowColor = display.digitColor
+    ctx.shadowBlur = 7
+    ctx.fillStyle = display.status === 'stale' ? display.digitColor : '#607988'
     ctx.font = 'bold 104px ui-monospace, SFMono-Regular, Menlo, system-ui'
     ctx.fillText(display.digits, width / 2, height * 0.34, width - 36)
 
-    ctx.fillStyle = display.status === 'stale' ? '#f0be67' : '#b7cad6'
+    ctx.shadowBlur = 4
+    ctx.fillStyle = display.status === 'stale' ? '#d8aa5b' : '#7b93a2'
     ctx.font = 'bold 42px system-ui'
     ctx.fillText(display.statusBadge, width / 2, height * 0.67, width - 36)
 
-    ctx.fillStyle = '#8fb0be'
+    ctx.shadowBlur = 0
+    ctx.fillStyle = '#6b8896'
     ctx.font = '600 34px system-ui'
     ctx.fillText(compactSensor, width / 2, height * 0.88, width - 36)
     return
   }
 
   ctx.shadowColor = display.digitColor
-  ctx.shadowBlur = 10
+  ctx.shadowBlur = 14
   ctx.fillStyle = display.digitColor
   ctx.font = 'bold 118px ui-monospace, SFMono-Regular, Menlo, system-ui'
   ctx.fillText(display.digits, width / 2, height * 0.41, width - 36)
-  ctx.shadowBlur = 0
+  ctx.shadowBlur = 5
 
-  ctx.fillStyle = '#9ec2cf'
+  ctx.fillStyle = '#89adb9'
   ctx.font = '600 42px system-ui'
   ctx.fillText(compactSensor, width / 2, height * 0.82, width - 36)
+  ctx.shadowBlur = 0
 }
 
 export function createWallHeater() {
@@ -417,6 +423,22 @@ export function createWallHeater() {
   )
   screen.name = 'HeaterDisplay'
   screen.position.set(0, SCREEN_CENTER_Y, SCREEN_FACE_Z)
+
+  // Submerged wet acrylic faceplate over the recessed OLED adds physical specular glaze and water softening.
+  const screenGlass = new THREE.Mesh(
+    new THREE.PlaneGeometry(SCREEN_WIDTH + 0.012, SCREEN_HEIGHT + 0.012),
+    new THREE.MeshStandardMaterial({
+      color: '#0b2230',
+      roughness: 0.08,
+      metalness: 0.10,
+      envMapIntensity: 0.95,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+    }),
+  )
+  screenGlass.name = 'HeaterDisplayGlass'
+  screenGlass.position.set(0, SCREEN_CENTER_Y, SCREEN_FACE_Z + 0.008)
 
   const pilotLed = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.022, 0.13, 6, 12).rotateZ(Math.PI / 2).scale(1, 1, 0.45),
@@ -444,7 +466,7 @@ export function createWallHeater() {
   const element = heatingElement()
   const unit = new THREE.Group()
   unit.name = 'HeaterUnit'
-  unit.add(body, element, pilotLed, pilotGlow, screen)
+  unit.add(body, element, pilotLed, pilotGlow, screen, screenGlass)
   group.add(unit)
 
   const bounds = new THREE.Box3()

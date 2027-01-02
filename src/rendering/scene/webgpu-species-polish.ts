@@ -135,7 +135,7 @@ export function applyWebGPUSpeciesPolish(
       }
     }
     // Match the WebGL pigment mask. Extra orange emission washes out the
-    // shaded flank, which already receives the shared sand bounce.
+    // shaded flank, which already receives the shared sand bounce and wet rim.
     const orange = smoothstep(0.08, 0.32, baseColor.r.sub(baseColor.g))
     const pigment = baseColor.mul(vec3(...CLOWNFISH_ORANGE))
     return { color: mix(baseColor, pigment, orange), emission }
@@ -149,17 +149,26 @@ export function applyWebGPUSpeciesPolish(
         emission: emission.add(vec3(0.86, 0.90, 0.96).mul(sun.mul(0.20).add(rim.pow(3.4).mul(0.24)))),
       }
     }
-    // Zebrasoma flavescens: counter 16,000K blue-cyan shadow shift so shaded flanks stay
-    // luminous warm lemon-canary gold (R > G >> B) instead of muddy olive-chartreuse clay,
-    // while preserving the authored ORM cornea (0.06) and scale roughness atlas.
+    // Zebrasoma flavescens: counter 16,000K blue-cyan shadow shift while adding fine leathery
+    // surgeonfish skin micro-texture, distinct white caudal peduncle spine ("scalpel"),
+    // and subtle pinkish-ivory backlit translucency along thin dorsal/anal/caudal margins.
     const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
     const yellowMask = smoothstep(0.08, 0.34, baseColor.r.min(baseColor.g).sub(baseColor.b))
+    const leatherGrain = p.z.mul(138.0).add(p.y.mul(112.0).sin().mul(1.6)).sin()
+      .mul(p.y.mul(124.0).sub(p.z.mul(86.0)).cos()).mul(0.036)
     const canary = baseColor.pow(vec3(0.96, 1.02, 1.18)).mul(vec3(1.16, 1.01, 0.72))
-    const color = mix(baseColor, canary, yellowMask)
+      .mul(float(1.0).add(leatherGrain))
+    // Subtle anatomical ivory caudal scalpel spine located laterally just ahead of the tail base.
+    const scalpelMask = smoothstep(-0.60, -0.53, p.z).mul(smoothstep(-0.39, -0.46, p.z))
+      .mul(smoothstep(0.048, 0.014, p.y.abs()))
+      .mul(smoothstep(0.03, 0.09, p.x.abs()))
+    let color = mix(baseColor, canary, yellowMask)
+    color = mix(color, vec3(0.95, 0.94, 0.84), scalpelMask.mul(0.42))
     if (isFin) node.roughnessNode = float(0.22)
-    // Warm golden subsurface scattering in shadow + translucent lemon fin edge glow.
-    const warmSss = vec3(0.96, 0.74, 0.10).mul(sun.oneMinus().mul(0.22).add(below.mul(0.18))).mul(yellowMask)
-    const finRim = vec3(1.0, 0.88, 0.24).mul(rim.pow(1.9)).mul(isFin ? 0.30 : 0.12).mul(yellowMask)
+    // Warm golden subsurface scattering in shadow + pinkish-white backlit thin fin margin glow.
+    const warmSss = vec3(0.96, 0.74, 0.10).mul(sun.oneMinus().mul(0.20).add(below.mul(0.16))).mul(yellowMask)
+    const finRim = mix(vec3(1.0, 0.88, 0.24), vec3(1.0, 0.86, 0.82), rim.pow(1.4).mul(0.45))
+      .mul(rim.pow(1.9)).mul(isFin ? 0.34 : 0.16).mul(yellowMask)
     const pearlescentEyeRing = vec3(0.85, 0.92, 0.96).mul(smoothstep(0.45, 0.85, luma)).mul(rim.pow(3.2)).mul(0.07)
     return { color, emission: emission.add(warmSss).add(finRim).add(pearlescentEyeRing) }
   }
@@ -172,34 +181,37 @@ export function applyWebGPUSpeciesPolish(
         emission: emission.add(vec3(0.84, 0.92, 1.0).mul(sun.mul(0.20).add(rim.pow(3.4).mul(0.24)))),
       }
     }
-    // The body and cornea share a material. Use the authored roughness map
-    // to keep the eye glossy while softening reflections on the flank and tail.
+    // Paracanthurus hepatus: velvety micro-textured cobalt skin (eliminating painted-vinyl sheen),
+    // crisp jet-black palette transitions, glossy cornea, and translucent backlit yellow caudal wedge.
     const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
     const blueMask = smoothstep(0.09, 0.32, baseColor.b.sub(baseColor.r))
     const tailMask = smoothstep(0.12, 0.36, baseColor.r.min(baseColor.g).sub(baseColor.b))
-    const darkPaletteMask = smoothstep(0.09, 0.22, luma).oneMinus().mul(blueMask.oneMinus()).mul(tailMask.oneMinus())
+    const darkPaletteMask = smoothstep(0.11, 0.24, luma).oneMinus().mul(blueMask.oneMinus()).mul(tailMask.oneMinus())
     const eyeCornea = smoothstep(0.07, 0.14, materialRoughness).oneMinus()
+    const velvetGrain = p.z.mul(145.0).add(p.y.mul(130.0)).sin()
+      .mul(p.y.mul(118.0).sub(p.z.mul(95.0)).cos()).mul(0.055)
 
     const satinTarget = mix(
-      materialRoughness.clamp(0.50, 0.72),
-      float(0.68),
-      tailMask.max(darkPaletteMask.mul(0.85)),
+      materialRoughness.add(velvetGrain).clamp(0.56, 0.78),
+      float(0.72),
+      tailMask.max(darkPaletteMask.mul(0.90)),
     )
     node.roughnessNode = isFin
-      ? materialRoughness.clamp(0.46, 0.62)
+      ? materialRoughness.clamp(0.42, 0.60)
       : mix(satinTarget, float(0.05), eyeCornea)
 
-    const cobaltBody = baseColor.pow(vec3(1.03, 0.99, 0.94)).mul(vec3(0.90, 1.04, 1.12))
-    const canaryTail = baseColor.pow(vec3(0.96, 1.01, 1.20)).mul(vec3(1.14, 1.02, 0.68))
-    const deepVelvet = baseColor.pow(vec3(1.16)).mul(vec3(0.86, 0.86, 0.90))
+    const cobaltBody = baseColor.pow(vec3(1.04, 0.99, 0.93)).mul(vec3(0.88, 1.03, 1.13))
+      .mul(float(1.0).add(velvetGrain.mul(0.55)))
+    const canaryTail = baseColor.pow(vec3(0.95, 1.01, 1.22)).mul(vec3(1.16, 1.03, 0.64))
+    const deepVelvet = baseColor.pow(vec3(1.28)).mul(vec3(0.74, 0.75, 0.80))
     let color = mix(baseColor, cobaltBody, blueMask)
     color = mix(color, canaryTail, tailMask)
     color = mix(color, deepVelvet, darkPaletteMask)
 
-    const bellyBounce = vec3(0.08, 0.34, 0.72).mul(below.mul(0.28).add(sun.oneMinus().mul(0.08))).mul(blueMask)
-    const cobaltSheen = vec3(0.20, 0.56, 0.94).mul(rim.pow(2.8)).mul(blueMask).mul(0.14)
-    // Delicate fibrous rim translucency on the yellow tail (low diffuse fill so fin-ray relief stays crisp).
-    const tailGlow = vec3(0.96, 0.80, 0.14).mul(rim.pow(2.4).mul(0.14).add(below.mul(0.06))).mul(tailMask)
+    const bellyBounce = vec3(0.08, 0.34, 0.72).mul(below.mul(0.24).add(sun.oneMinus().mul(0.07))).mul(blueMask)
+    const cobaltSheen = vec3(0.22, 0.58, 0.96).mul(rim.pow(3.0)).mul(blueMask).mul(0.15)
+    // Sunlit fibrous translucency along the thin yellow caudal trailing edge.
+    const tailGlow = vec3(1.0, 0.86, 0.24).mul(rim.pow(2.0).mul(0.24).add(sun.mul(0.10)).add(below.mul(0.06))).mul(tailMask)
     return { color, emission: emission.add(bellyBounce).add(cobaltSheen).add(tailGlow) }
   }
 
@@ -381,16 +393,19 @@ export function applyWebGPUSpeciesPolish(
       return { color: baseColor, emission: emission.add(vec3(0.86, 0.88, 1.0).mul(sun.mul(0.18).add(rim.pow(3.2).mul(0.22)))) }
     }
     // Gramma loreto: preserve luminous royal purple-magenta anterior and warm sunshine-gold
-    // posterior under 16,000K reef light while retaining the mapped ORM eye cornea roughness.
+    // posterior under 16,000K reef light with subtle reflective scale micro-glint.
     const yellowTailMask = smoothstep(0.10, 0.36, baseColor.r.min(baseColor.g).sub(baseColor.b))
     const purpleFrontMask = smoothstep(0.08, 0.32, baseColor.r.min(baseColor.b).sub(baseColor.g))
+    const scaleSparkle = p.z.mul(160.0).sin().mul(p.y.mul(145.0).cos()).mul(0.5).add(0.5)
+    const scaleGlint = smoothstep(0.76, 0.96, scaleSparkle).mul(sun.mul(0.7).add(0.3)).mul(0.08)
     const magentaFront = baseColor.pow(vec3(1.02, 1.08, 0.98)).mul(vec3(1.12, 0.94, 1.10))
     const goldBack = baseColor.pow(vec3(0.96, 1.02, 1.18)).mul(vec3(1.16, 1.02, 0.72))
     let color = mix(baseColor, magentaFront, purpleFrontMask)
     color = mix(color, goldBack, yellowTailMask)
-    const warmSss = vec3(0.96, 0.72, 0.14).mul(sun.oneMinus().mul(0.18).add(below.mul(0.16))).mul(yellowTailMask)
-    const magentaGlow = vec3(0.76, 0.24, 0.88).mul(rim.pow(2.2).mul(0.16).add(below.mul(0.10))).mul(purpleFrontMask)
-    return { color, emission: emission.add(warmSss).add(magentaGlow) }
+    const warmSss = vec3(0.96, 0.72, 0.14).mul(sun.oneMinus().mul(0.16).add(below.mul(0.14))).mul(yellowTailMask)
+    const magentaGlow = vec3(0.76, 0.24, 0.88).mul(rim.pow(2.2).mul(0.16).add(below.mul(0.08))).mul(purpleFrontMask)
+    const tinyScaleRim = vec3(0.92, 0.86, 1.0).mul(scaleGlint)
+    return { color, emission: emission.add(warmSss).add(magentaGlow).add(tinyScaleRim) }
   }
 
   if (species === 'banggai-cardinalfish') {

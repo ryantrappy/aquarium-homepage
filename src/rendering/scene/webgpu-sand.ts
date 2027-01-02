@@ -248,8 +248,8 @@ export function shadeWebGPUSand(
   }
 
   // Analytic bump-gradient normal perturbation so overhead reef LEDs sculpt sand ripples & grains.
-  const bumpHeight = ripple.mul(0.048).add(grainLuma.sub(0.5).mul(mix(.003, .0085, bw)))
-    .add(aragonite.height.mul(0.0024).mul(reef))
+  const bumpHeight = ripple.mul(0.062).add(grainLuma.sub(0.5).mul(mix(.0065, .0095, bw)))
+    .add(aragonite.height.mul(0.0058).mul(reef))
   const dx = dFdx(positionView)
   const dy = dFdy(positionView)
   const u = cross(dy, materialNormal)
@@ -263,7 +263,7 @@ export function shadeWebGPUSand(
   const sparklePhase = p.x.mul(47.3).add(z.mul(31.7)).sin().mul(p.x.mul(29.1).sub(z.mul(53.9)).cos())
   const calciteGlint = smoothstep(0.72, 0.94, sparklePhase.mul(0.5).add(0.5).mul(grainLuma.mul(0.6).add(0.65)))
     .mul(rippleCrest.mul(0.65).add(0.35))
-  node.roughnessNode = float(0.93).sub(rippleCrest.mul(0.06)).sub(calciteGlint.mul(0.32)).clamp(0.54, 0.95)
+  node.roughnessNode = float(0.94).sub(rippleCrest.mul(0.07)).sub(calciteGlint.mul(0.36)).clamp(0.50, 0.96)
 
   return color.mul(reefSandOcclusion(maps.contact, p).mul(reef).oneMinus())
 }

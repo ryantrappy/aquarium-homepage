@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest'
 import {
-  BoxGeometry, CubeTexture, DataTexture, Mesh, MeshStandardMaterial, MeshStandardNodeMaterial,
-  ShaderMaterial, type NodeBuilder, type WebGPURenderer,
+  BoxGeometry, CubeTexture, Data3DTexture, DataTexture, Mesh, MeshStandardMaterial, MeshStandardNodeMaterial,
+  ShaderMaterial, Vector4, type NodeBuilder, type WebGPURenderer,
 } from 'three/webgpu'
 import { createSurfaceLibrary } from './webgpu-surfaces'
 import { applyReefFreshCoralMotion, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
 import { getSurfaceInputs } from './surface-inputs'
+import { applyCaustics, createCaustics } from './caustics'
 
 it('refreshes live WebGPU nodes when the builder still sees a stationary source mesh', () => {
   const renderer = {
@@ -66,5 +67,42 @@ it('wires live per-renderer WebGPU reef flow uniforms into surge and sway coral 
   expect(zoaNode.positionNode).toBeDefined()
   expect(torchNode.setupObserver({ material: torchMat, object: torchMesh, context: {} } as unknown as NodeBuilder).hasNode).toBe(true)
   expect(zoaNode.setupObserver({ material: zoaMat, object: zoaMesh, context: {} } as unknown as NodeBuilder).hasNode).toBe(true)
+  library.dispose()
+})
+
+it('shares live 3D reef sky-visibility across WebGPU sand and fish materials without shader rebuild (AQ-238)', () => {
+  const renderer = {
+    library: { fromMaterial: () => new MeshStandardNodeMaterial() },
+  } as unknown as WebGPURenderer
+  const library = createSurfaceLibrary(renderer, new CubeTexture(), new DataTexture())
+  const caustics = createCaustics(32)
+  const sandMat = new MeshStandardMaterial()
+  applyCaustics(sandMat, caustics)
+  const inputs = {
+    ...getSurfaceInputs(sandMat)!,
+    sand: { uContactFootprints: { value: [new Vector4(0, 0, 1, 1)] }, uContactCount: { value: 1 } },
+  }
+  library.bind(sandMat, inputs)
+
+  const sandNode = renderer.library.fromMaterial(sandMat) as MeshStandardNodeMaterial
+  const grid = new Data3DTexture(new Uint8Array(4).fill(128), 1, 1, 1)
+  library.setReefVisibility(grid, { origin: { x: 0, y: -2.6, z: -0.9 }, scale: 1.45 })
+
+  const boundTextures = new Set<unknown>()
+  sandNode.outputNode!.traverse(child => {
+    if ('value' in child) boundTextures.add(child.value)
+  })
+  expect(boundTextures.has(grid)).toBe(true)
+
+  library.setReefVisibility(undefined)
+  const clearedTextures = new Set<unknown>()
+  sandNode.outputNode!.traverse(child => {
+    if ('value' in child) clearedTextures.add(child.value)
+  })
+  expect(clearedTextures.has(grid)).toBe(false)
+
+  grid.dispose()
+  sandMat.dispose()
+  caustics.dispose()
   library.dispose()
 })

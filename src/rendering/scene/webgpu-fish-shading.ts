@@ -1,6 +1,6 @@
 import { MeshPhysicalNodeMaterial, type MeshStandardNodeMaterial, type Node } from 'three/webgpu'
 import {
-  float, materialRoughness, mix, normalMap, smoothstep, texture, vec2, vec3,
+  float, materialRoughness, mix, normalMap, positionGeometry, smoothstep, texture, vec2, vec3,
 } from 'three/tsl'
 import type { SurfaceInputs } from './surface-inputs'
 import { isRioNegroSpeciesId } from '../../lib/rio-negro-species'
@@ -81,6 +81,10 @@ export function shadeWebGPUFish(
   const isFin = Boolean(node.defines?.FISH_FIN)
   const skin = isEye ? float(0) : smoothstep(0.09, 0.23, materialRoughness)
   const relief = speciesId && Object.hasOwn(scaleRelief, speciesId) ? scaleRelief[speciesId] : undefined
+  // Subtle high-frequency biological scale/dermis micro-roughness breaks up smooth vinyl PBR sheen.
+  const gp = positionGeometry
+  const dermisGrain = gp.z.mul(96.0).add(gp.y.mul(84.0).sin().mul(1.8)).sin()
+    .mul(gp.y.mul(108.0).sub(gp.z.mul(62.0)).cos()).mul(0.052)
 
   if (isEye) {
     node.roughnessNode = materialRoughness.clamp(
@@ -108,6 +112,7 @@ export function shadeWebGPUFish(
   } else {
     const wetFlank = materialRoughness
       .mul(0.56)
+      .add(dermisGrain)
       .clamp(WEBGPU_FISH_SKIN_ROUGHNESS_RANGE[0], WEBGPU_FISH_SKIN_ROUGHNESS_RANGE[1])
     node.roughnessNode = mix(materialRoughness, wetFlank, skin)
   }
@@ -132,10 +137,11 @@ export function shadeWebGPUFish(
     )
     nextEmission = nextEmission.add(corneaCatch)
   } else if (!isFin) {
-    // Subtle wet mucus grazing catchlight along arched dorsal & flank silhouettes.
-    const rimTint = isRioNegro ? vec3(0.94, 0.70, 0.36) : vec3(0.56, 0.74, 0.88)
-    const wetRim = rimTint.mul(rim.pow(3.0)).mul(sun.mul(0.65).add(0.35)).mul(skin).mul(isRioNegro ? 0.14 : 0.16)
-    nextEmission = nextEmission.add(color.mul(sandBounceTint).mul(skin).mul(bounce)).add(wetRim)
+    // Subtle wet mucus grazing catchlight + crisp upper-flank overhead highlight.
+    const rimTint = isRioNegro ? vec3(0.94, 0.70, 0.36) : vec3(0.62, 0.80, 0.94)
+    const wetRim = rimTint.mul(rim.pow(2.8)).mul(sun.mul(0.68).add(0.32)).mul(skin).mul(isRioNegro ? 0.14 : 0.18)
+    const dorsalWet = rimTint.mul(smoothstep(0.38, 0.88, up)).mul(rim.pow(1.8).mul(0.65).add(0.35)).mul(skin).mul(isRioNegro ? 0.05 : 0.07)
+    nextEmission = nextEmission.add(color.mul(sandBounceTint).mul(skin).mul(bounce)).add(wetRim).add(dorsalWet)
   }
 
   // Apply species-accurate translucent rayed fin optics & guanine iridescence (AQ-72).

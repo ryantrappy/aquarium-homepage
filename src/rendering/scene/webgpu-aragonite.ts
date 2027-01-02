@@ -55,11 +55,12 @@ export function createAragoniteGrainMap() {
 
 export function aragoniteGrains(map: DataTexture, p: Node<'vec2'>) {
   const rotated = vec2(p.x.mul(0.6).sub(p.y.mul(0.8)), p.x.mul(0.8).add(p.y.mul(0.6)))
+  const micro = texture(map, p.mul(1.22).add(vec2(0.19, 0.43)))
   const fine = texture(map, p.mul(0.55))
   const chips = texture(map, rotated.mul(0.225))
-  const grains = mix(fine, chips, 0.32)
+  const grains = mix(mix(fine, micro, 0.42), chips, 0.28)
   return {
-    color: grains.rgb.mul(vec3(1.10, 1.00, 0.92)).add(vec3(0.62, 0.52, 0.46)),
+    color: grains.rgb.mul(vec3(1.16, 1.06, 0.96)).add(vec3(0.57, 0.49, 0.44)),
     height: grains.a,
   }
 }

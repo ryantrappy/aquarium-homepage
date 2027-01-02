@@ -197,6 +197,35 @@ it('renders the 3D heater in WebGPU with sr-only status and restores the 2D ther
   })
   expect(setWallHeater).toHaveBeenLastCalledWith(expect.objectContaining({ placement: 'side' }))
 
+  // Entering Zen mode hides the 3D wall heater telemetry widget cleanly and exiting restores it (AQ-238).
+  await act(async () => {
+    root.render(
+      <AquariumScene
+        services={services}
+        paused={false}
+        thermometerPlacement="side"
+        thermometerSensorId="coretemp.0:package-id-0"
+        thermometerReading={reading}
+        zenMode
+      />,
+    )
+  })
+  expect(setWallHeater).toHaveBeenLastCalledWith(undefined)
+
+  await act(async () => {
+    root.render(
+      <AquariumScene
+        services={services}
+        paused={false}
+        thermometerPlacement="side"
+        thermometerSensorId="coretemp.0:package-id-0"
+        thermometerReading={reading}
+        zenMode={false}
+      />,
+    )
+  })
+  expect(setWallHeater).toHaveBeenLastCalledWith(expect.objectContaining({ placement: 'side' }))
+
   // Hiding (or unauthenticated private-only gating passing placement='hidden') clears 3D heater and sr-only status.
   await act(async () => {
     root.render(
