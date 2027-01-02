@@ -1114,23 +1114,28 @@ export function createReefFreshHabitatAnchors(
       box.getCenter(center)
       const id = `${islandId}-${socketName}`
       if (isBranch) {
-        // With permeable branching-SPS canopy zones active (AQ-82 AC #3), seat
-        // shelter/refuge anchors inside the upper branch crown above the rigid
-        // calcified stalk; fall back cleanly to the crown fringe when obstructed.
+        // With permeable branching-SPS canopy zones active (AQ-82 AC #3), seat small-fish
+        // shelter/refuge anchors inside the upper branch crown above the rigid calcified
+        // stalk; keep `coralOutcrop` for larger grazing/cruising fish strictly clear outside
+        // the branch tips using the solid collision query (AQ-240).
         const crownY = box.min.y + (box.max.y - box.min.y) * 0.64
         const crownZ = center.z + (box.max.z - box.min.z) * 0.25
         const countBefore = anchors.length
-        addSite(id, ['branchingCoralShelter', 'branchingCoralRefuge', 'coralOutcrop'],
+        addSite(id, ['branchingCoralShelter', 'branchingCoralRefuge'],
           { x: center.x, y: crownY, z: crownZ }, [0, 0.14, 0.28], branchQuery)
         if (anchors.length === countBefore) {
-          addSite(id, ['branchingCoralShelter', 'branchingCoralRefuge', 'coralOutcrop'],
+          addSite(id, ['branchingCoralShelter', 'branchingCoralRefuge'],
             { x: center.x, y: center.y, z: box.max.z }, [0.12, 0.28, 0.46], branchQuery)
         }
+        addSite(`${id}-outcrop`, ['coralOutcrop'],
+          { x: center.x, y: center.y + 0.08, z: box.max.z }, [0.26, 0.40, 0.56], query)
       } else if (isLedge) {
         addSite(id, ['foragingPatch', 'grazingSurface', 'rockPerch'],
-          { x: center.x, y: box.max.y + 0.14, z: box.max.z }, [0.10, 0.24, 0.40])
+          { x: center.x, y: box.max.y + 0.14, z: box.max.z }, [0.14, 0.28, 0.42])
       } else {
-        addSite(id, ['foragingPatch'], { x: center.x, y: center.y + 0.06, z: box.max.z }, [0.12, 0.28, 0.44])
+        // Keep snout clearance in front of fleshy LPS/forage colonies so grazing fish
+        // hover cleanly beside the polyps without pitching into the tissue (AQ-240).
+        addSite(id, ['foragingPatch'], { x: center.x, y: center.y + 0.08, z: box.max.z }, [0.24, 0.38, 0.54, 0.16])
       }
     }
   }

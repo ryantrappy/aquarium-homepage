@@ -34,6 +34,8 @@ describe('Shared Ocellaris clownfish gait (AQ-168)', () => {
 
     const leftRoot = rig!.pectoralLeft!.position.clone()
     const rightRoot = rig!.pectoralRight!.position.clone()
+    const bindLeft = rig!.pectoralLeft!.quaternion.clone()
+    const bindRight = rig!.pectoralRight!.quaternion.clone()
     gait!.seek(0)
     const before = rig!.pectoralLeft!.quaternion.clone()
     gait!.advance(0.25, { pectoralLeftFlareRad: 0, pectoralRightFlareRad: 0, pectoralLeftPitchRad: 0, pectoralRightPitchRad: 0 })
@@ -45,5 +47,14 @@ describe('Shared Ocellaris clownfish gait (AQ-168)', () => {
     const wave = gait!.afterClip?.(0.35, false, 1 / 60)
     expect(wave).toBeGreaterThan(0)
     expect(wave).toBeLessThan(0.6)
+
+    // AQ-240: patrol sculling keeps alternating left/right pectoral asymmetry rather than
+    // converging to symmetric rigid wing flares.
+    gait!.seek(0)
+    gait!.afterClip?.(0.42, false, 0.5)
+    gait!.advance(0.18, { pectoralLeftFlareRad: 0, pectoralRightFlareRad: 0, pectoralLeftPitchRad: 0, pectoralRightPitchRad: 0 })
+    const leftAngle = rig!.pectoralLeft!.quaternion.angleTo(bindLeft)
+    const rightAngle = rig!.pectoralRight!.quaternion.angleTo(bindRight)
+    expect(Math.abs(leftAngle - rightAngle)).toBeGreaterThan(0.05)
   })
 })

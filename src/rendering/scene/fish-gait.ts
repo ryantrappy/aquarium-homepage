@@ -30,13 +30,14 @@ function bindClownfishGait(rig: FishTurningRig): PectoralStroke | undefined {
     y: pectoralLeft.position.y,
     z: pectoralLeft.position.z,
     clearance: 0,
-    minimum: 0.05,
-    amplitude: 0.29,
+    minimum: 0.01,
+    amplitude: 0.28,
     lift: 0.18,
     hz: 1.15,
-    feather: 0.22,
-    hoverAsymmetry: 0.72,
-    maxSweep: 0.78,
+    feather: 0.24,
+    hoverAsymmetry: 0.88,
+    minAsymmetry: 0.68,
+    maxSweep: 0.72,
   })
   if (!stroke) return
   const rest = spineJoints.map(joint => joint.quaternion.clone())

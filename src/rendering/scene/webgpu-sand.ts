@@ -200,14 +200,15 @@ export function shadeWebGPUSand(
   const aragonite = aragoniteGrains(maps.grains, p)
   color = color.mul(sandGrade).mul(mix(aragonite.color, vec3(1), bw))
 
-  // Subtle rear depth transition + clean shadow tuck against the dark back glass.
-  const rearFade = smoothstep(-5.2, -0.35, z)
-  const rearDepthTint = mix(vec3(0.24, 0.34, 0.50), vec3(...RIO_NEGRO_SAND_REAR_TINT), bw)
+  // Smooth rear depth transition merging gently into the lower sapphire back glass
+  // so no ruler-straight hazy horizontal horizon seam cuts through the central arch (AQ-240).
+  const rearRippleShift = p.x.mul(1.7).sin().mul(0.18).add(p.x.mul(3.9).cos().mul(0.08))
+  const rearFade = smoothstep(-5.45, -0.75, z.add(rearRippleShift))
+  const rearDepthTint = mix(vec3(0.19, 0.31, 0.50), vec3(...RIO_NEGRO_SAND_REAR_TINT), bw)
   color = color.mul(mix(rearDepthTint, vec3(1.0, 0.98, 0.93), rearFade))
-  const rearWallContact = smoothstep(0.0, 0.95, z.add(5.5).max(0)).mul(0.96).add(0.04)
-  // The pale reef substrate returns some of the fixture light to the back pane.
-  // Match the indirect light there instead of cutting the floor to near black.
-  const rearBounce = rearWallContact.oneMinus().mul(bw.oneMinus()).mul(0.42)
+  const rearWallContact = smoothstep(0.0, 1.40, z.add(5.5).add(rearRippleShift.mul(0.5)).max(0)).mul(0.74).add(0.26)
+  // Match indirect light softly into the lower back glass without a sharp horizontal band.
+  const rearBounce = rearWallContact.oneMinus().mul(bw.oneMinus()).mul(0.24)
   color = color.mul(rearWallContact.add(rearBounce))
 
   // Rock-base contact occlusion modulated by organic apron noise so live-rock grounding
@@ -265,9 +266,9 @@ export function shadeWebGPUSand(
     .mul(rippleCrest.mul(0.65).add(0.35))
   node.roughnessNode = float(0.93).sub(rippleCrest.mul(0.08)).sub(calciteGlint.mul(0.40)).clamp(0.46, 0.95)
 
-  // Cool marine-tinted soft contact shadow around rubble/clam bases (avoids black charcoal AO rings).
+  // Soft cool marine-tinted contact nest under rubble & clam bases (avoids stark black AO rings).
   const sandContact = reefSandOcclusion(maps.contact, p).mul(reef)
-  return color.mul(mix(vec3(1.0), vec3(0.46, 0.56, 0.76), sandContact.mul(0.72)))
+  return color.mul(mix(vec3(1.0), vec3(0.58, 0.67, 0.84), sandContact.mul(0.56)))
 }
 
 function applyScatterUpgrade(mesh: InstancedMesh, name: ScatterMeshName): void {
@@ -297,16 +298,16 @@ function applyScatterUpgrade(mesh: InstancedMesh, name: ScatterMeshName): void {
     if (mesh.instanceColor) {
       mesh.getColorAt(i, col)
       if (name === 'AragoniteRubbleInstances') {
-        // Lift overly dark coal-like specks to natural warm bleached coral limestone.
+        // Lift dark coal-like specks to natural pale bleached coral-skeleton limestone (AQ-240).
         const luma = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b
-        if (luma < 0.44) {
-          const warm = 0.50 + u * 0.28
-          col.setRGB(warm * 0.98, warm * 0.91, warm * 0.78)
+        if (luma < 0.64) {
+          const warm = 0.68 + u * 0.24
+          col.setRGB(warm * 0.98, warm * 0.93, warm * 0.82)
         } else {
           col.setRGB(
             Math.min(1, col.r * 1.04),
-            Math.min(1, col.g * 1.00),
-            Math.min(1, col.b * 0.88),
+            Math.min(1, col.g * 1.01),
+            Math.min(1, col.b * 0.90),
           )
         }
       } else if (name === 'AragoniteShellInstances') {

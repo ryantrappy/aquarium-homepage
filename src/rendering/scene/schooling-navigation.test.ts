@@ -417,5 +417,20 @@ describe('large-fish heading-deflection avoidance', () => {
     expect(evaluateLargeFishAvoidanceHeading({ self: smallChromis, peers: [smallChromis, blueTang] }).weight).toBe(0)
     const facingAway: SchoolingPeer = { ...sailfin, yaw: -Math.PI / 2 }
     expect(evaluateLargeFishAvoidanceHeading({ self: facingAway, peers: [facingAway, blueTang] }).weight).toBe(0)
+
+    // AQ-240: large cruisers also deflect smoothly around approaching smaller solitary reef fish
+    // (e.g. Ocellaris clownfish) rather than passing right over their heads.
+    const clownfish: SchoolingPeer = {
+      id: 'clown-1',
+      speciesId: 'ocellaris-clownfish',
+      position: { x: 0.05, y: 0.38, z: 0.5 },
+      yaw: 0,
+      speed: 0.28,
+      clearanceRadius: 0.55,
+      bodyRadiusM: 0.04,
+      startleSeconds: 0,
+    }
+    const blueAvoidClown = evaluateLargeFishAvoidanceHeading({ self: blueTang, peers: [blueTang, clownfish] })
+    expect(blueAvoidClown.weight).toBeGreaterThan(0.1)
   })
 })

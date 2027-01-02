@@ -132,8 +132,10 @@ function shade(
       : indirect
   }
   if (inputs.layer === 'sandFragment') {
-    // Retain the instance colour on tiny facets turned away from the key.
-    node.emissiveNode = diffuseColor.rgb.mul(photoperiod.fixtureCrown).mul(.115)
+    // Keep tiny rubble/shell facets lit by warm aragonite floor bounce so shadowed chips
+    // never read as harsh pitch-black ink blots on bright sunlit sand (AQ-240).
+    node.emissiveNode = diffuseColor.rgb.mul(photoperiod.fixtureCrown).mul(.24)
+      .add(vec3(0.085, 0.092, 0.11).mul(photoperiod.reefDaylight))
   }
   if (inputs.layer === 'sandEdge') {
     // Sunlit front-glass aragonite sand seam matching the foreground rippled sandbed
@@ -221,13 +223,17 @@ function shade(
   }
   if (grade?.kind === 'rock') {
     const stone = rockSurface(grade.stoneMap)
-    // Soft pale aragonite sand-banking dust blends lowest rock bases naturally into the floor.
-    const sandBank = smoothstep(-2.12, -2.56, positionWorld.y).mul(smoothstep(-0.35, 0.45, up))
-    color = mix(stone.rgb, vec3(0.66, 0.65, 0.62), sandBank.mul(0.32))
+    // Pale sunlit aragonite sand-banking dust blends lowest rock bases and loose foreground
+    // coral rubble chunks naturally into the cream sandbed instead of harsh black shards (AQ-240).
+    const sandBank = smoothstep(-2.06, -2.54, positionWorld.y).mul(smoothstep(-0.55, 0.45, up))
+    const floorRubbleLift = smoothstep(-2.24, -2.56, positionWorld.y)
+    color = mix(stone.rgb, vec3(0.73, 0.72, 0.67), sandBank.mul(0.48).max(floorRubbleLift.mul(0.38)))
     node.normalNode = reliefNormal(stone.a)
-    // Diffuse light from the pale sand wraps gently under limestone overhangs.
+    // Diffuse light from the pale sand wraps gently under limestone overhangs and low rubble.
     const underside = smoothstep(-.25, .65, up).mul(-.42).add(1)
+    const floorBounce = vec3(0.15, 0.17, 0.21).mul(floorRubbleLift).mul(photoperiod.reefDaylight)
     emission = emission.add(color.mul(vec3(...WEBGPU_ROCK_UNDERSIDE_BOUNCE)).mul(photoperiod.rockBounceScale).mul(underside))
+      .add(color.mul(floorBounce))
   }
   const tissue = inputs.hammer ? 'hammer' : inputs.tissue
   if (tissue) {

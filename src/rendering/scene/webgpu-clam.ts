@@ -298,15 +298,20 @@ export function shadeReactiveWebGPUClam(
     const mineralGrain = p.x.mul(95.0).add(p.y.mul(112.0).sin().mul(2.1)).sin().mul(p.z.mul(84.0).cos()).mul(0.5).add(0.5)
     const corallineCrust = smoothstep(0.68, 0.86, p.x.mul(36.0).sin().mul(p.y.mul(42.0).cos()).mul(0.5).add(0.5).mul(mineralGrain.mul(0.5).add(0.5)))
     const fluteCrest = smoothstep(0.20, 0.80, scuteShelf.mul(0.68).add(verticalRib.mul(0.32)))
-    const grooveTint = vec3(0.42, 0.37, 0.31)
+    const grooveTint = vec3(0.58, 0.54, 0.48)
     const scuteIvory = vec3(0.99, 0.95, 0.85)
-    let calcified = mix(grooveTint, scuteIvory, fluteCrest).mul(srcLuma.mul(0.28).add(0.64))
-    calcified = mix(calcified, vec3(0.54, 0.36, 0.46), corallineCrust.mul(0.48))
+    let calcified = mix(grooveTint, scuteIvory, fluteCrest).mul(srcLuma.mul(0.24).add(0.72))
+    calcified = mix(calcified, vec3(0.56, 0.42, 0.50), corallineCrust.mul(0.42))
+    // Lower fluted valves seated in sunlit cream aragonite catch warm upward sand bounce
+    // so the base shell settles softly into the substrate instead of reading pitch-black (AQ-240).
+    const sandBounceMask = smoothstep(0.35, -0.55, up).mul(0.55).add(0.45)
     const color = mix(baseColor.mul(vec3(1.06, 1.02, 0.92)), calcified, 0.92)
-      .mul(sun.mul(0.28).add(0.72))
+      .mul(sun.mul(0.18).add(0.82))
     node.normalNode = reliefNormal(fluteCrest.mul(0.011).add(mineralGrain.mul(0.005)))
-    node.roughnessNode = mix(float(0.94), float(0.78), fluteCrest)
-    const ridgeBounce = mix(vec3(0.08, 0.08, 0.07), vec3(0.15, 0.14, 0.12), fluteCrest).mul(color)
+    node.roughnessNode = mix(float(0.94), float(0.80), fluteCrest)
+    const ridgeBounce = mix(vec3(0.18, 0.19, 0.21), vec3(0.24, 0.23, 0.21), fluteCrest)
+      .mul(sandBounceMask)
+      .mul(color)
     return { color, emission: emission.add(ridgeBounce), fluorescence: vec3(0, 0, 0) }
   }
 
