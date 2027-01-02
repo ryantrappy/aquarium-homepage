@@ -11,7 +11,7 @@ import { DEFAULT_CAMERA_DISTANCE_M, DEFAULT_CAMERA_TARGET, OVERVIEW_CAMERA_FOV_D
 import { createSwimmingFish, stepSwimmingFish } from './motion'
 import { INVERTEBRATE_SPECIES_IDS } from '../../lib/fish'
 import { INVERTEBRATE_MAX_SAND_Z } from './aragonite-sand'
-import { canRunFishSceneLoop, classifySpeciesVerticalTier, evaluateTieredVerticalDepthRange, findSafeFishHeading, findSafeFishSpawn, fishSceneStatus, fishSpawnPreference, fishSpawnSlotsForServices, initialSwimYaw, isSafeFishPosition, FISH_SPAWN_DEPTH_PLANES, FISH_SPAWN_DEPTH_PLANE_JITTER, TIERED_VERTICAL_DEPTH_ZONES, type OccupiedFishSpawn } from './fish-spawn'
+import { canRunFishSceneLoop, classifySpeciesVerticalTier, evaluateTieredVerticalDepthRange, findSafeFishHeading, findSafeFishSpawn, fishSceneStatus, fishSpawnPreference, fishSpawnSlotsForServices, initialSwimYaw, isSafeFishPosition, resolveHostAnemoneSpawnPreference, FISH_SPAWN_DEPTH_PLANES, FISH_SPAWN_DEPTH_PLANE_JITTER, TIERED_VERTICAL_DEPTH_ZONES, type OccupiedFishSpawn } from './fish-spawn'
 import { instantiateModularReefHabitat } from './reef-assembly'
 import { reefPlacementsForViewport } from './reef-layout'
 
@@ -598,4 +598,19 @@ it('brings the center lane forward without overriding height or crossing the wat
   const pref = fishSpawnPreference('center', 'blue-tang', bounds, clearance, { index: 2, count: 5 })!
   expect(pref.position.z).toBeGreaterThan(0.5)
   expect(isSafeFishPosition(pref.position, clearance, bounds, [])).toBe(true)
+})
+
+it('stages Ocellaris clownfish directly beside a mounted hostAnemone anchor when present (AQ-241)', () => {
+  const anchors = [
+    { anchor: 'rockCrevice', position: { x: 0, y: -1.8, z: -0.4 } },
+    { anchor: 'hostAnemone', position: { x: 1.4, y: -1.55, z: -0.15 } },
+  ]
+  const clownPref = resolveHostAnemoneSpawnPreference('ocellaris-clownfish', anchors, [-1.45, 1.2])!
+  expect(clownPref.x).toBeCloseTo(1.4, 6)
+  expect(clownPref.y).toBeCloseTo(-1.41, 6)
+  expect(clownPref.z).toBeCloseTo(0.07, 6)
+  const clamped = resolveHostAnemoneSpawnPreference('ocellaris-clownfish', anchors, [-1.0, 1.2])!
+  expect(clamped.y).toBe(-1.0)
+  expect(resolveHostAnemoneSpawnPreference('blue-tang', anchors)).toBeUndefined()
+  expect(resolveHostAnemoneSpawnPreference('ocellaris-clownfish', [anchors[0]])).toBeUndefined()
 })

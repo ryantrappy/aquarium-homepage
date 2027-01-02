@@ -298,20 +298,22 @@ export function shadeReactiveWebGPUClam(
     const mineralGrain = p.x.mul(95.0).add(p.y.mul(112.0).sin().mul(2.1)).sin().mul(p.z.mul(84.0).cos()).mul(0.5).add(0.5)
     const corallineCrust = smoothstep(0.68, 0.86, p.x.mul(36.0).sin().mul(p.y.mul(42.0).cos()).mul(0.5).add(0.5).mul(mineralGrain.mul(0.5).add(0.5)))
     const fluteCrest = smoothstep(0.20, 0.80, scuteShelf.mul(0.68).add(verticalRib.mul(0.32)))
-    const grooveTint = vec3(0.58, 0.54, 0.48)
+    const grooveTint = vec3(0.68, 0.64, 0.56)
     const scuteIvory = vec3(0.99, 0.95, 0.85)
-    let calcified = mix(grooveTint, scuteIvory, fluteCrest).mul(srcLuma.mul(0.24).add(0.72))
-    calcified = mix(calcified, vec3(0.56, 0.42, 0.50), corallineCrust.mul(0.42))
+    let calcified = mix(grooveTint, scuteIvory, fluteCrest).mul(srcLuma.mul(0.18).add(0.84))
+    calcified = mix(calcified, vec3(0.58, 0.45, 0.52), corallineCrust.mul(0.38))
     // Lower fluted valves seated in sunlit cream aragonite catch warm upward sand bounce
-    // so the base shell settles softly into the substrate instead of reading pitch-black (AQ-240).
-    const sandBounceMask = smoothstep(0.35, -0.55, up).mul(0.55).add(0.45)
-    const color = mix(baseColor.mul(vec3(1.06, 1.02, 0.92)), calcified, 0.92)
-      .mul(sun.mul(0.18).add(0.82))
-    node.normalNode = reliefNormal(fluteCrest.mul(0.011).add(mineralGrain.mul(0.005)))
+    // so pale calcium-carbonate shell scutes read clearly above the sand instead of black (AQ-241).
+    const sandBounceMask = smoothstep(0.45, -0.50, up).mul(0.58).add(0.42)
+    const color = mix(baseColor.mul(vec3(1.08, 1.04, 0.94)), calcified, 0.95)
+      .mul(sun.mul(0.14).add(0.86))
+    node.normalNode = reliefNormal(fluteCrest.mul(0.012).add(mineralGrain.mul(0.005)))
     node.roughnessNode = mix(float(0.94), float(0.80), fluteCrest)
-    const ridgeBounce = mix(vec3(0.18, 0.19, 0.21), vec3(0.24, 0.23, 0.21), fluteCrest)
+    const floorSandScatter = mix(vec3(0.24, 0.25, 0.24), vec3(0.36, 0.35, 0.31), fluteCrest)
       .mul(sandBounceMask)
+    const ridgeBounce = mix(vec3(0.16, 0.16, 0.15), vec3(0.22, 0.21, 0.19), fluteCrest)
       .mul(color)
+      .add(floorSandScatter)
     return { color, emission: emission.add(ridgeBounce), fluorescence: vec3(0, 0, 0) }
   }
 
@@ -323,11 +325,12 @@ export function shadeReactiveWebGPUClam(
     .add(1.0)
 
   const ruffleEdge = smoothstep(0.28, 0.88, uv(1).x)
-  const throatDepth = smoothstep(0.02, 0.36, uv(1).x).mul(0.52).add(0.48)
-  const innerThroat = smoothstep(0.36, 0.06, uv(1).x)
+  const throatDepth = smoothstep(0.02, 0.36, uv(1).x).mul(0.40).add(0.60)
+  const innerThroat = smoothstep(0.42, 0.06, uv(1).x)
 
   // Intricate Tridacna maxima velvety iridophore patterning: fine cellular turquoise/gold/obsidian
-  // flecks, margin ocellar eyespots, and fringed inhalant/exhalant siphon striations.
+  // flecks, margin ocellar eyespots, and distinct anatomical inhalant (fringed branchial slit)
+  // and exhalant (tubular cone) siphons inside a translucent gill cavity (AQ-241).
   const warp = p.x.mul(28.0).add(p.z.mul(22.0)).sin().mul(0.65)
     .add(p.z.mul(34.0).sub(p.y.mul(24.0)).cos().mul(0.35))
   const bandSignal = p.x.mul(54.0).add(p.z.mul(26.0)).add(warp.mul(2.4)).sin().mul(0.34)
@@ -344,15 +347,28 @@ export function shadeReactiveWebGPUClam(
   const eyespots = smoothstep(0.84, 0.96, p.x.mul(132.0).add(p.z.mul(118.0)).sin().mul(p.z.mul(126.0).sub(p.x.mul(98.0)).cos()).mul(0.5).add(0.5))
     .mul(smoothstep(0.45, 0.85, uv(1).x))
   const throatVeins = smoothstep(
-    0.62,
-    0.90,
+    0.58,
+    0.88,
     p.x.mul(104.0).add(p.z.mul(82.0).sin().mul(2.8)).add(warp.mul(3.4)).cos().mul(0.5).add(0.5),
   ).mul(innerThroat)
-  const siphonFringe = p.x.mul(165.0).sin().mul(0.5).add(0.5)
-  const siphonLip = smoothstep(0.064, 0.012, p.z.abs()).mul(innerThroat).mul(siphonFringe.mul(0.55).add(0.45))
+  // Inhalant branchial siphon: elongated central-left slit edged with fine guard tentacles.
+  const inhalantSpan = smoothstep(-0.19, -0.13, p.x).mul(smoothstep(0.06, 0.00, p.x))
+  const inhalantEdgeDist = p.z.abs().sub(0.026).abs()
+  const siphonFringe = p.x.mul(185.0).sin().mul(0.5).add(0.5)
+  const inhalantPapillae = smoothstep(0.024, 0.004, inhalantEdgeDist).mul(inhalantSpan).mul(innerThroat)
+    .mul(siphonFringe.mul(0.72).add(0.28))
+  const inhalantGill = smoothstep(0.028, 0.004, p.z.abs()).mul(inhalantSpan).mul(innerThroat)
+    .mul(p.x.mul(140.0).cos().mul(0.28).add(0.72))
+  // Exhalant excurrent cone siphon: smooth tubular translucent chimney on the +X side.
+  const exDx = p.x.sub(0.115)
+  const exDz = p.z.add(0.006)
+  const exDist = exDx.mul(exDx).add(exDz.mul(exDz)).sqrt()
+  const exhalantCone = smoothstep(0.056, 0.018, exDist).mul(innerThroat)
+  const exhalantRim = smoothstep(0.015, 0.003, exDist.sub(0.024).abs()).mul(innerThroat)
+  const siphonLip = inhalantPapillae.max(exhalantRim)
 
-  const velvetObsidian = vec3(0.014, 0.024, 0.082)
-  const deepRoyalBlue = vec3(0.045, 0.21, 0.64)
+  const velvetObsidian = vec3(0.018, 0.034, 0.105)
+  const deepRoyalBlue = vec3(0.048, 0.22, 0.64)
   const electricTurquoise = vec3(0.04, 0.80, 0.92)
   const royalViolet = vec3(0.36, 0.16, 0.68)
   const goldAquaSpeck = vec3(0.72, 0.86, 0.62)
@@ -362,8 +378,10 @@ export function shadeReactiveWebGPUClam(
   bands = mix(bands, royalViolet, rim.pow(1.45).mul(smoothstep(0.28, 0.76, bandSignal)).mul(0.44))
   bands = mix(bands, goldAquaSpeck, filigree.mul(0.38).add(goldFleck.mul(0.58)).clamp(0, 0.85))
   bands = mix(bands, velvetObsidian, obsidianWeb.mul(0.68).add(eyespots.mul(0.76)).clamp(0, 0.88))
-  bands = mix(bands, vec3(0.14, 0.64, 0.86), throatVeins.mul(0.46))
-  bands = mix(bands, vec3(0.22, 0.36, 0.74), siphonLip.mul(0.42))
+  bands = mix(bands, vec3(0.16, 0.52, 0.72), inhalantGill.mul(0.62))
+  bands = mix(bands, vec3(0.24, 0.68, 0.88), throatVeins.mul(0.55))
+  bands = mix(bands, vec3(0.30, 0.64, 0.86), exhalantCone.mul(0.68))
+  bands = mix(bands, vec3(0.62, 0.88, 0.96), siphonLip.mul(0.76))
 
   // Preserve the authored mantle markings while grounding saturation into velvety,
   // intricately flecked living tissue (never glossy electric-blue plastic).
@@ -395,8 +413,8 @@ export function shadeReactiveWebGPUClam(
     .mul(rim.mul(0.62).add(0.38))
     .mul(retract.mul(0.85).oneMinus())
     .mul(breathLuster)
-  const veinGlow = vec3(0.08, 0.44, 0.64)
-    .mul(throatVeins.mul(0.10).add(siphonLip.mul(0.10)))
+  const veinGlow = vec3(0.10, 0.44, 0.64)
+    .mul(throatVeins.mul(0.14).add(inhalantGill.mul(0.16)).add(exhalantCone.mul(0.18)).add(siphonLip.mul(0.28)))
     .mul(retract.mul(0.30).oneMinus())
   const nextEmission = emission
     .add(iridSheen.mul(0.28))

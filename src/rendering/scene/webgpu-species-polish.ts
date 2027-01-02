@@ -403,14 +403,16 @@ export function applyWebGPUSpeciesPolish(
     const purpleFrontMask = smoothstep(0.08, 0.32, baseColor.r.min(baseColor.b).sub(baseColor.g))
     const scaleSparkle = p.z.mul(174.0).sin().mul(p.y.mul(158.0).cos()).mul(0.5).add(0.5)
     const scaleSpeckle = scaleSparkle.sub(0.5).mul(0.11)
-    const scaleGlint = smoothstep(0.72, 0.95, scaleSparkle).mul(sun.mul(0.7).add(0.3)).mul(0.12)
+    const scaleGlint = smoothstep(0.74, 0.96, scaleSparkle).mul(sun.mul(0.78).add(0.22)).mul(0.055)
     const magentaFront = baseColor.pow(vec3(1.02, 1.08, 0.98)).mul(vec3(1.12, 0.94, 1.10)).mul(float(1.0).add(scaleSpeckle))
-    const goldBack = baseColor.pow(vec3(0.96, 1.02, 1.18)).mul(vec3(1.16, 1.02, 0.72)).mul(float(1.0).add(scaleSpeckle))
+    const goldBack = baseColor.pow(vec3(0.96, 1.02, 1.18)).mul(vec3(1.14, 1.01, 0.72)).mul(float(1.0).add(scaleSpeckle))
     let color = mix(baseColor, magentaFront, purpleFrontMask)
     color = mix(color, goldBack, yellowTailMask)
-    const warmSss = vec3(0.96, 0.72, 0.14).mul(sun.oneMinus().mul(0.16).add(below.mul(0.14))).mul(yellowTailMask)
-    const magentaGlow = vec3(0.76, 0.24, 0.88).mul(rim.pow(2.2).mul(0.16).add(below.mul(0.08))).mul(purpleFrontMask)
-    const tinyScaleRim = vec3(0.92, 0.86, 1.0).mul(scaleGlint)
+    // Restrained subsurface scatter lets the Royal Gramma inherit local reef overhang shadows
+    // instead of glowing flatly against dark coral crevices (AQ-241).
+    const warmSss = vec3(0.94, 0.70, 0.14).mul(sun.oneMinus().mul(0.055).add(below.mul(0.055))).mul(yellowTailMask)
+    const magentaGlow = vec3(0.72, 0.22, 0.84).mul(rim.pow(2.4).mul(0.075).add(below.mul(0.035))).mul(purpleFrontMask)
+    const tinyScaleRim = vec3(0.90, 0.86, 0.98).mul(scaleGlint)
     return { color, emission: emission.add(warmSss).add(magentaGlow).add(tinyScaleRim) }
   }
 

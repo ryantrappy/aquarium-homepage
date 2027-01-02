@@ -138,33 +138,42 @@ function shade(
       .add(vec3(0.085, 0.092, 0.11).mul(photoperiod.reefDaylight))
   }
   if (inputs.layer === 'sandEdge') {
-    // Sunlit front-glass aragonite sand seam matching the foreground rippled sandbed
-    // without reading as an artificial flat grey border strip.
+    // Sunlit front-glass aragonite sand cross-section with live animated top-lip caustics
+    // matching the foreground sandbed directly above, layered over compacted subsurface
+    // sediment & organic detritus pockets pressed against the glass (AQ-241).
     const y = uv().y
     const x = positionWorld.x
+    const t = photoperiod.bioluminescenceTime
     const reef = photoperiod.blackwaterMix.oneMinus()
-    const lipWave = x.mul(1.85).sin().mul(0.085).add(x.mul(4.7).cos().mul(0.038))
+    const lipWave = x.mul(1.85).sin().mul(0.075).add(x.mul(4.7).cos().mul(0.032))
     const strataY = y.add(lipWave).clamp(0, 1)
-    const pockets = x.mul(18.5).sin().mul(y.mul(26.0).cos()).mul(0.5).add(0.5)
-      .mul(x.mul(41.0).add(y.mul(19.0)).sin().mul(0.5).add(0.5))
-    const detritusBand = smoothstep(0.58, 0.86, pockets).mul(smoothstep(0.05, 0.56, strataY)).mul(smoothstep(0.84, 0.54, strataY))
+    const pockets = x.mul(16.5).sin().mul(y.mul(22.0).cos()).mul(0.5).add(0.5)
+      .mul(x.mul(39.0).add(y.mul(21.0)).sin().mul(0.5).add(0.5))
+    const detritusBand = smoothstep(0.46, 0.84, pockets)
+      .mul(smoothstep(0.02, 0.42, strataY))
+      .mul(smoothstep(0.80, 0.36, strataY))
     const deepBase = rgb('#726c62')
-    const midStrata = rgb('#c2baab')
-    const topLip = rgb('#ede5d2')
-    const baseGradient = mix(mix(deepBase, midStrata, smoothstep(0.0, 0.16, strataY)), topLip, smoothstep(0.12, 0.54, strataY))
-    // Match foreground sunlit aragonite blue-cream tone with subtle caustic wave variation along X.
-    const causticRipple = x.mul(3.9).sin().mul(0.5).add(0.5).mul(x.mul(8.3).cos().mul(0.5).add(0.5))
-    const sandHarmony = mix(vec3(0.68, 0.80, 1.06), vec3(0.92, 1.00, 1.18), smoothstep(0.14, 0.78, strataY).mul(0.75).add(causticRipple.mul(0.25)))
+    const compactedLower = rgb('#5c5952')
+    const midStrata = rgb('#a7a094')
+    const topLip = rgb('#dfd8c8')
+    const lowerMix = mix(compactedLower, deepBase, smoothstep(0.0, 0.24, strataY))
+    const baseGradient = mix(mix(lowerMix, midStrata, smoothstep(0.14, 0.56, strataY)), topLip, smoothstep(0.44, 0.90, strataY))
+    // Live animated dual-scale caustic web across the sunlit top glass-sand lip.
+    const cWaveA = x.mul(3.4).add(t.mul(0.85)).add(x.mul(1.9).sub(t.mul(0.55)).sin().mul(0.65)).sin().mul(0.5).add(0.5)
+    const cWaveB = x.mul(6.1).sub(t.mul(1.12)).add(x.mul(2.7).add(t.mul(0.62)).cos().mul(0.55)).cos().mul(0.5).add(0.5)
+    const liveCaustic = cWaveA.mul(cWaveB).pow(1.65)
+    const lipMask = smoothstep(0.32, 0.94, strataY)
+    const sandHarmony = mix(vec3(0.58, 0.68, 0.88), vec3(0.88, 0.96, 1.14), lipMask.mul(0.74).add(liveCaustic.mul(0.26)))
     const strata = baseGradient.mul(photoperiod.sandEdgeTint)
       .mul(mix(vec3(1), sandHarmony, photoperiod.reefDaylight))
-    const fineGrain = aragoniteGrains(getSandMaps().grains, positionWorld.xy.mul(vec2(2.6, 5.4)))
-    const microGrain = aragoniteGrains(getSandMaps().grains, positionWorld.xy.mul(vec2(6.8, 12.0)).add(vec2(0.37, 0.19)))
-    const grainColor = mix(fineGrain.color, microGrain.color, 0.42).mul(detritusBand.mul(-0.12).add(1))
-    const grainHeight = mix(fineGrain.height, microGrain.height, 0.45)
+    const fineGrain = aragoniteGrains(getSandMaps().grains, positionWorld.xy.mul(vec2(3.2, 6.8)))
+    const microGrain = aragoniteGrains(getSandMaps().grains, positionWorld.xy.mul(vec2(8.4, 14.5)).add(vec2(0.37, 0.19)))
+    const grainColor = mix(fineGrain.color, microGrain.color, 0.48).mul(detritusBand.mul(-0.28).add(1))
+    const grainHeight = mix(fineGrain.height, microGrain.height, 0.48)
     node.colorNode = strata.mul(mix(vec3(1), grainColor, reef))
-    node.normalNode = reliefNormal(grainHeight.mul(0.008).mul(reef))
-    node.roughnessNode = float(0.72).sub(smoothstep(0.55, 0.96, strataY).mul(0.14))
-    const topCausticLip = smoothstep(0.12, 0.90, strataY).mul(0.28).add(causticRipple.mul(0.14)).add(0.28)
+    node.normalNode = reliefNormal(grainHeight.mul(0.011).mul(reef))
+    node.roughnessNode = float(0.80).sub(smoothstep(0.55, 0.96, strataY).mul(0.16))
+    const topCausticLip = lipMask.mul(0.18).add(liveCaustic.mul(lipMask).mul(0.46)).add(0.14)
     node.emissiveNode = strata.mul(grainColor).mul(reef).mul(topCausticLip)
   }
   const clamPart = sourceMaterial ? getWebGPUClamPart(sourceMaterial) : undefined
@@ -298,12 +307,17 @@ function shade(
     const visibility = texture3D(grid,probe) as Node<'vec4'>
     visibilitySample = visibility
     const contact = smoothstep(.32,.96,visibility.r)
-    color = color.mul(visibility.b.mul(.46).add(.62)).mul(contact.mul(.24).add(.76))
-    const ao = contact.mul(.38).add(.62).mul(visibility.g.mul(.58).add(.52))
+    // Protect the foreground Tridacna clam valves/siphon cavity and low sand-floor rubble
+    // from bottom-of-grid 3D visibility crushing into pitch-black silhouettes (AQ-241).
+    const floorLift = grade?.kind === 'rock' ? smoothstep(-2.22, -2.52, positionWorld.y).mul(0.55) : float(0)
+    const visB = clamPart ? visibility.b.mul(0.30).add(0.70) : mix(visibility.b, float(1), floorLift)
+    const visContact = clamPart ? contact.mul(0.32).add(0.68) : mix(contact, float(1), floorLift)
+    color = color.mul(visB.mul(.46).add(.62)).mul(visContact.mul(.24).add(.76))
+    const ao = visContact.mul(.38).add(.62).mul(visibility.g.max(floorLift).mul(.58).add(.52))
     node.aoNode = inputs.coralMask ? ao.mul(vertexColor().a.mul(.72).add(.28)) : ao
-    emission = emission.mul(visibility.b.mul(.42).add(.58))
-      .add(color.mul(vec3(.07,.105,.15)).mul(visibility.g).mul(contact))
-    visibilitySky = visibility.g.max(visibility.b).mul(.55).add(.45)
+    emission = emission.mul(visB.mul(.42).add(.58))
+      .add(color.mul(vec3(.07,.105,.15)).mul(visibility.g).mul(visContact))
+    visibilitySky = visibility.g.max(visB).mul(.55).add(.45)
     const contacts = inputs.visibility.contacts
     if (contacts && !clamPart) {
       const field = texture3D(contacts, probe) as Node<'vec4'>
@@ -312,11 +326,11 @@ function shade(
         // narrower contact shadow sits inside the broader coloured spill.
         const coverage = field.rgb.dot(vec3(.72, .76, .69))
         const crease = smoothstep(.09, .65, coverage)
-        const shadow = crease.mul(-.62).add(1)
+        const shadow = mix(crease.mul(-.62).add(1), float(1), floorLift)
         const bounce = field.rgb.mul(visibilitySky).mul(crease.mul(-.48).add(1))
         color = color.mul(shadow).add(bounce.mul(.38))
         emission = emission.mul(shadow).add(bounce.mul(.28))
-        node.aoNode = ao.mul(crease.mul(-.48).add(1))
+        node.aoNode = ao.mul(mix(crease.mul(-.48).add(1), float(1), floorLift))
       } else if (grade?.kind === 'coral' || inputs.coralMask) {
         // Keep the boundary attached to the limestone as the tissue
         // sways. Vary the margin at a finer scale than the probe spacing.
@@ -360,21 +374,24 @@ function shade(
       const active = smoothstep(0.005, 0.02, s.w)
       const dy = s.y.sub(positionWorld.y)
       const dzFront = s.z.sub(positionWorld.z)
-      // Cast subtle overhead shadow downward + faint front-proximity occlusion when fish hovers right in front of coral.
+      // Cast soft overhead shadow downward + close-range front-proximity contact occlusion
+      // when a fish hovers right in front of coral folds (e.g. Royal Gramma over red Acan, AQ-241).
       const aboveMask = smoothstep(0.02, 0.22, dy).mul(smoothstep(2.4, 0.2, dy))
       const sx = s.x.sub(dy.max(0).mul(REEF_FISH_SHADOW_SLOPE_X))
       const sz = s.z.sub(dy.max(0).mul(REEF_FISH_SHADOW_SLOPE_Z))
       const dOverhead = positionWorld.xz.sub(vec2(sx, sz))
       const rOver = s.w.mul(1.35).add(dy.max(0).mul(0.18)).max(0.08)
-      const overAtten = dot(dOverhead, dOverhead).div(rOver.mul(rOver)).negate().exp().mul(aboveMask).mul(0.26)
-      const frontMask = smoothstep(0.04, 0.16, dzFront).mul(smoothstep(0.85, 0.15, dzFront))
+      const overAtten = dot(dOverhead, dOverhead).div(rOver.mul(rOver)).negate().exp().mul(aboveMask).mul(0.36)
+      const frontMask = smoothstep(0.02, 0.14, dzFront).mul(smoothstep(0.95, 0.12, dzFront))
       const dFront = positionWorld.xy.sub(s.xy)
-      const rFront = s.w.mul(1.45).add(dzFront.max(0).mul(0.22)).max(0.09)
-      const frontAtten = dot(dFront, dFront).div(rFront.mul(rFront)).negate().exp().mul(frontMask).mul(0.24)
+      const rFront = s.w.mul(1.50).add(dzFront.max(0).mul(0.20)).max(0.09)
+      const frontAtten = dot(dFront, dFront).div(rFront.mul(rFront)).negate().exp().mul(frontMask).mul(0.42)
       const atten = overAtten.max(frontAtten).mul(active)
       reefFishShadow = reefFishShadow.mul(atten.oneMinus())
     }
-    color = color.mul(reefFishShadow.clamp(0.58, 1))
+    const clampedFishShadow = reefFishShadow.clamp(0.46, 1)
+    color = color.mul(clampedFishShadow)
+    emission = emission.mul(mix(float(1), clampedFishShadow, 0.55))
   }
   if (caustics) {
     // Porous limestone receives strong directional overhead-to-overhang contrast.

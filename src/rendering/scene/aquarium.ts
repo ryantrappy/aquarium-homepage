@@ -221,7 +221,7 @@ import { createPointerPresenceTracker } from './pointer-reactions'
 import { measureRockPerches, createReefMeshNavigation, createRockFallbackObstacles, createMountedCoralFallbackObstacles, createSurfaceCoralObstacles, MESH_NAVIGATION_COLLISION_RADIUS_M, type ReefMeshIslandInput } from './reef-mesh-navigation'
 import { applyFishTurningRigOverlay, bindFishTurningRig, stepFishTurnKinematics, evaluateSpriteTurnScaleX, type FishTurningRig } from './fish-turning'
 import { SPRITE_PLANE_WIDTH, fishBodyRadiusM, fishClearanceRadius, fishModelScale, fishRenderLength, fishSpriteScale } from './fish-scale'
-import { canRunFishSceneLoop, evaluateTieredVerticalDepthRange, findSafeFishHeading, findSafeFishSpawn, fishSceneStatus, fishSpawnPreference, fishSpawnSlotsForServices, initialSwimYaw, isSafeFishPosition } from './fish-spawn'
+import { canRunFishSceneLoop, evaluateTieredVerticalDepthRange, findSafeFishHeading, findSafeFishSpawn, fishSceneStatus, fishSpawnPreference, fishSpawnSlotsForServices, initialSwimYaw, isSafeFishPosition, resolveHostAnemoneSpawnPreference } from './fish-spawn'
 import { EMPTY_FISH_EXTENSIONS, type FishExtensionConfig } from '../../simulation/fish-extensions'
 import { consumeFrameSteps, createFrameClock, SIMULATION_STEP_SECONDS, suspendFrameClock } from './clock'
 import { canTapClam, handleArtworkTextureFailure, nearestVisibleIntersection, readArtworkAlpha, type SpriteMasks } from './alpha-picking'
@@ -3115,7 +3115,32 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
             },
           }
         : habitat.bounds
-      const position = preference && preferredPosition && findSafeFishSpawn(preferredPosition, spawnWaterBounds, habitat.obstacles, clearance, occupied, meshSpawnCheck, fishBodyRadiusM(service.fishId), evaluateTieredVerticalDepthRange(service.fishId, spawnWaterBounds, clearance)?.worldYRange, habitat.maxAbsXAtDepth, !schoolOverArch)
+      const ecologicalBand = evaluateTieredVerticalDepthRange(service.fishId, spawnWaterBounds, clearance)?.worldYRange
+      const hostAnemonePreferred = !spawnTerritorySector
+        ? resolveHostAnemoneSpawnPreference(service.fishId, habitat.anchors, ecologicalBand)
+        : undefined
+      const speciesMeshQuery = habitat.meshNavigation?.queryCapsuleForSpecies?.[service.fishId]
+        ?? habitat.meshNavigation?.queryCapsule
+      const speciesMeshSpawnCheck = speciesMeshQuery && habitat.meshNavigation
+        ? (candidate: SwimmingFish['position']) =>
+          isSafeFishPosition(candidate, MESH_NAVIGATION_COLLISION_RADIUS_M, habitat.bounds, [], habitat.maxAbsXAtDepth)
+          && speciesMeshQuery(candidate, candidate, MESH_NAVIGATION_COLLISION_RADIUS_M, { ...habitat.meshNavigation!.movementBudget }).status === 'clear'
+        : meshSpawnCheck
+      const hostAnemonePosition = hostAnemonePreferred
+        ? findSafeFishSpawn(
+            hostAnemonePreferred,
+            spawnWaterBounds,
+            habitat.meshNavigation ? [] : habitat.obstacles,
+            habitat.meshNavigation ? MESH_NAVIGATION_COLLISION_RADIUS_M : clearance,
+            occupied,
+            speciesMeshSpawnCheck,
+            fishBodyRadiusM(service.fishId),
+            ecologicalBand,
+            habitat.maxAbsXAtDepth,
+            true,
+          )
+        : undefined
+      const position = hostAnemonePosition ?? (preference && preferredPosition && findSafeFishSpawn(preferredPosition, spawnWaterBounds, habitat.obstacles, clearance, occupied, meshSpawnCheck, fishBodyRadiusM(service.fishId), ecologicalBand, habitat.maxAbsXAtDepth, !schoolOverArch))
       if (!position || !preference) {
         // Keep existing instances intact during the truthful full-native fallback.
         // A later fitting configuration can reuse their exact poses and clocks.
