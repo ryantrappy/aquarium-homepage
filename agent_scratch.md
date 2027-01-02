@@ -892,3 +892,6 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2027-01-01 — AQ-173.2 actioned. Both sizes, direct hits, occlusion, controls and fallback were checked. Earlier dispositions and current policies stand. The rear clam mount, benthic foraging and Max performance remain pending.
 
 2027-01-01 — AQ-173.3 actioned after the two-angle comparison, measured clearance and production checks. Prior dispositions and current policies stand. Clam surface review, benthic foraging and Max performance are pending.
+
+
+2027-01-01 — Blind WebGPU Max Zen-mode photorealism audit (`AQ-238`). Reviewed retained entries through AQ-173.3 on `origin/main` (`fc586b82`): prior completed deliveries and brainstorming entries are actioned, earlier branch ordering and laptop-only reviews are superseded, and WebGPU priority, two-viewport checks, unchanged WebGL fallback, preserved `$0` original assets, scoped commits, and owner-managed deployment remain current policy. Captured a clean HUD-free WebGPU Max Zen-mode view (`/?reefQuality=max`, 2× DPR), ran a blind realism subagent (`photo_authenticator`, verdict: 3D CGI at 99% confidence), collected prioritized giveaways, and created `AQ-238` (`To Do`) to address them. Pending implementation alongside `AQ-201`, `AQ-203`, and `AQ-234`. No deployment.
