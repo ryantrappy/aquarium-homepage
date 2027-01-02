@@ -127,7 +127,7 @@ export function inflateAcan(source: THREE.BufferGeometry, compact = false): THRE
         const pinch = Math.cos(2 * angle + 33 * phase) * .21 + .105 * Math.sin(3 * angle - phase * 17)
         point.addScaledVector(rise, (.51 + .05 * Math.sin(phase * 38)) * open + .06 * (1 - smooth(r, .035, .093)))
         point.addScaledVector(outward, .69 * (1 - smooth(r, .084, .36)) - pinch * open)
-        // Broad pillowy septa and smaller staggered beads follow the roll
+        // Taut tissue bridges each septum. Small vesicles follow the roll
         // from the top onto the overhanging wall.
         const warp = Math.sin(4 * angle - phase * 23 - 6 * r) - .43 * Math.cos(7 * angle + phase * 23 - 10 * r)
         const ridge = 18 * angle - phase * 23 + 1.11 * warp
@@ -135,7 +135,7 @@ export function inflateAcan(source: THREE.BufferGeometry, compact = false): THRE
         const envelope = smooth(r, .10, .31) * (1 - smooth(r, .464, .484))
         const crest = Math.cos(ridge)
         const fullness = .005 * Math.sin(3 * angle - 14 * phase + r * 6) + .003 * Math.cos(5 * angle + phase * 36)
-        const depth = (.0038 * crest + .0019 * bead + fullness + .005) * envelope
+        const depth = (.0036 * crest + .0012 * Math.max(bead, 0) ** 2 + .57 * fullness + .0068) * envelope
         point.addScaledVector(up, (1 - roll) * depth).addScaledVector(outward.normalize(), roll * depth)
         if (i === 3 * stepMult) collar.push(point.clone())
         fold.g = .5 + .5 * crest

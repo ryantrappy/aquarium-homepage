@@ -3,11 +3,12 @@ import { expandZoanthids } from './zoanthids'
 import { hammerMaterial, hammerTissue } from './hammer-coral'
 import { inflateAcan } from './acan-tissue'
 import { extendScrollPolyps } from './scroll-polyps'
+import { growChalice } from './chalice-growth'
 import { openCandyCanes } from './candy-cane'
 import { growTentacles } from './reef-tentacles'
 import { markBranchGrowth } from './branch-growth'
 import { installBranchShadowRange, joinBranchSeams, shapeRadialCups } from './branch-tissue'
-import { layerMontipora, polypPlacements, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
+import { layerMontipora, polypPlacements, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { installOverviewIndex, type OverviewFaces } from './reef-overview'
 import { applyReefVisibility } from './reef-visibility'
 import * as THREE from 'three'
@@ -823,7 +824,7 @@ export function assembleReefFreshScene(options: {
       } else if (options.webgpu && entry.id === 'reef-caulastraea-mint') {
         grown = openCandyCanes(sourceGeometry)
       } else if (options.webgpu && entry.id === 'reef-echinophyllia-lagoon') {
-        grown = seatChaliceSupports(sourceGeometry)
+        grown = growChalice(sourceGeometry)
       } else if (options.webgpu && entry.id === 'reef-turbinaria-honeycomb') {
         grown = extendScrollPolyps(sourceGeometry)
       } else if (entry.id === 'coral_05_hammer_lps_leftfront') {
