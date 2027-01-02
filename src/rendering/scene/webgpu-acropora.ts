@@ -27,11 +27,14 @@ export function shadeWebGPUAcropora(
   const extension = mask.r
   const detail = corallites(map, .0065 + .0029 * branchHeight)
   const grain = corallites(map, .00145).b.sub(.5)
-  const tip = extension.mul(detail.b.mul(.32).add(.81)).clamp()
+  // Shade the rock-bound foot as one opaque, encrusting mass. Tiny
+  // exposed cups higher up keep their individual bright lips.
+  const exposed = smoothstep(.035, .215, height.add(detail.b.sub(.5).mul(.041)))
+  const tip = smoothstep(.08, .84, extension).mul(detail.b.mul(.24).add(.88)).mul(exposed)
   const sunlit = sun.mul(.45).add(.55).mul(mask.a.mul(.52).add(.48))
   const coenosteum = detail.r.mul(detail.b.mul(.90).add(.35)).mul(mask.g.oneMinus())
-  const lip = mask.g.mul(sunlit).mul(.31).add(coenosteum.mul(.83))
-  const pore = mask.b.mul(.53).add(detail.g.mul(detail.b).mul(.79)).oneMinus()
+  const lip = mask.g.mul(sunlit).mul(.67).add(coenosteum.mul(.68)).mul(exposed)
+  const pore = mask.b.mul(.73).add(detail.g.mul(detail.b).mul(.79)).oneMinus()
   // Keep the supplied violet, rose and olive varieties. Brown symbiotic
   // tissue dominates the established stems, paling towards each active tip.
   const mature = smoothstep(.03, .91, height)
@@ -40,8 +43,8 @@ export function shadeWebGPUAcropora(
   const brown = mix(vec3(.29, .125, .036), vec3(.47, .245, .07), lobe.mul(.50).add(.50))
   const pigment = baseColor.mul(vec3(1.55, 1.19, 1.05))
   const tissue = mix(brown, pigment, mature.mul(.50).add(.24).add(lobe.mul(.145)))
-  const ivory = vec3(.62, .48, .27).add(pigment.mul(.83))
-  const tint = mix(tissue, ivory, tip.mul(.69))
+  const ivory = vec3(.79, .66, .43).add(pigment.mul(.71))
+  const tint = mix(tissue, ivory, tip.mul(.82))
   const polyp = mask.g.mul(detail.b).mul(sunlit)
   const skeleton = tint.mul(detail.b.mul(.82).add(.69).add(grain.mul(.62))).mul(pore)
     .add(tint.mul(.43).add(vec3(.185, .102, .049)).mul(lip))
@@ -49,19 +52,21 @@ export function shadeWebGPUAcropora(
   // Interpolate a tip mask from the moving vertices. The fine arms
   // transmit light and don't carry another layer of skeletal pores.
   const arm = branchPolyps ? varying(step(.001, attribute('branchPolyp', 'vec4').w.abs())) : float(0)
-  const color = mix(skeleton, baseColor, arm)
+  const crust = mix(vec3(.092, .039, .043), vec3(.253, .097, .135), detail.b)
+    .mul(mask.a.mul(.42).add(.43))
+  const color = mix(crust, mix(skeleton, baseColor, arm), exposed)
   node.roughnessNode = mix(mix(float(.82), float(.54), detail.a), float(.36), arm)
-  node.normalNode = reliefNormal(detail.a.mul(.0016).add(grain.mul(.00036)).mul(arm.oneMinus()))
+  node.normalNode = reliefNormal(detail.a.mul(.0022).add(grain.mul(.00029)).mul(arm.oneMinus()).mul(exposed))
 
   const wrap = smoothstep(-.72, .08, up).oneMinus().mul(height.mul(.055).add(.045))
   const scatter = rim.pow(2).mul(tip.mul(.25).add(lip.mul(.15)))
   const bounce = color.mul(wrap.add(scatter).add(polyp.mul(.10)).add(.22))
   const transmission = ivory.mul(tip).mul(sun.mul(.14).add(.07))
-    .add(baseColor.mul(arm).mul(rim.mul(.45).add(.34)))
+    .add(baseColor.mul(arm).mul(exposed).mul(rim.mul(.53).add(.42)))
   // Excitation is applied by the fixture. Confine emission to new tissue
   // and raised polyps even in the actinic phase.
   const fluorescence = pigment.mul(1.45).add(vec3(.075, .16, .18)).mul(tip.mul(.76).add(lip.mul(.23)))
     .add(vec3(.13, .37, .26).mul(polyp))
     .add(baseColor.mul(vec3(.54, 1.25, .61)).mul(arm))
-  return { color, emission: emission.add(bounce).add(transmission), fluorescence }
+  return { color, emission: emission.add(bounce).add(transmission), fluorescence: fluorescence.mul(exposed) }
 }

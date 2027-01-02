@@ -147,6 +147,9 @@ export function shapeRadialCups(geometry: THREE.BufferGeometry) {
     const length = axis.length()
     if (length < 1e-6) continue
     axis.divideScalar(length)
+    // Extend the whole aperture as a unit. The tucked side of a joint
+    // stays short, while exposed radial tubes project clear of the stem.
+    const tube = length * (.13 + .12 * THREE.MathUtils.smoothstep(base.y, .035, .19))
     const phase = 611 * base.x + 283 * base.y - 439 * base.z
     const growth = Math.sin(phase), warm = Math.cos(2.3 * phase)
     oral.set(0, 0, 0)
@@ -164,9 +167,9 @@ export function shapeRadialCups(geometry: THREE.BufferGeometry) {
       // enough wall height even on the inside of a tight bend.
       const slope = radial.y + .68 * Math.sin(phase * 3) * radial.x
       const rise = length * (.10 * growth - .236) - .17 * slope
-      point.addScaledVector(radial, -.045 + .16 * warm).addScaledVector(axis, rise)
+      point.addScaledVector(radial, .031 + .14 * warm).addScaledVector(axis, rise + tube)
       p.setXYZ(k, point.x, point.y, point.z)
-      point.fromBufferAttribute(p, inner).addScaledVector(axis, rise * .86).addScaledVector(radial, .087)
+      point.fromBufferAttribute(p, inner).addScaledVector(axis, rise * .86 + tube).addScaledVector(radial, .087)
       oral.add(point)
       p.setXYZ(inner, point.x, point.y, point.z)
       // The outer wall rolls towards the light. A dark inner wall with
@@ -256,8 +259,8 @@ function feedingTips(skin: CoralSkin, stalks: number[], mouth: THREE.Vector3, ax
     radial.copy(u).multiplyScalar(Math.cos(t)).addScaledVector(v, Math.sin(t))
     tangent.crossVectors(axis, radial)
     root.copy(mouth).addScaledVector(radial, radius * (outer ? .58 : .34)).addScaledVector(axis, -.15 * radius)
-    const reach = opening * (2.39 - .47 * outer + .42 * Math.cos(phase + i * 1.71))
-    const flare = .83 + outer * .95 + .32 * Math.sin(phase + i * 3.92)
+    const reach = opening * (3.22 - .61 * outer + .61 * Math.cos(phase + i * 1.71))
+    const flare = 1.02 + outer * 1.09 + .32 * Math.sin(phase + i * 3.92)
     travel.copy(axis).multiplyScalar(reach).addScaledVector(radial, flare).multiplyScalar(radius)
     const timing = .51 + .47 * Math.sin(phase * .71 + .28 * Math.sin(t))
     point.copy(travel).divideScalar(BRANCH_POLYP_REACH).clampScalar(-1, 1)
@@ -265,7 +268,7 @@ function feedingTips(skin: CoralSkin, stalks: number[], mouth: THREE.Vector3, ax
     const collar = depth + .32 * radius
     cross.crossVectors(tangent, travel).normalize().lerp(radial, .32).normalize()
     for (let row = 0; row < 3; row++) {
-      const width = radius * (row === 2 ? .182 : .249)
+      const width = radius * (row === 2 ? .167 : .249)
       if (row === 2) pigment.setRGB(.79 + .17 * hue, .83 - .28 * hue, .39 + .06 * hue)
       else if (row === 1) pigment.setRGB(.46 + .19 * hue, .43 - .11 * hue, .24)
       else pigment.setRGB(.26, .115, .078)

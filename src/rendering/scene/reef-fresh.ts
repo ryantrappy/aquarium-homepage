@@ -4,6 +4,7 @@ import { hammerMaterial, hammerTissue } from './hammer-coral'
 import { inflateAcan } from './acan-tissue'
 import { extendScrollPolyps } from './scroll-polyps'
 import { finishMontipora } from './montipora-polyps'
+import { extendCushionTips } from './cushion-polyps'
 import { growChalice } from './chalice-growth'
 import { openCandyCanes } from './candy-cane'
 import { growTentacles } from './reef-tentacles'
@@ -854,6 +855,7 @@ export function assembleReefFreshScene(options: {
         if (grown) tissue = torch ? 'torch' : 'bubble'
         else grown = shapeTentacles(sourceGeometry, torch)
       } else if (options.webgpu && motion.type === 'polyp_shimmer') {
+        if (entry.id === 'coral_13_green_cushion_rightmid') grown = extendCushionTips(sourceGeometry)
         tissue = 'cushion'
       }
       if (grown) {
