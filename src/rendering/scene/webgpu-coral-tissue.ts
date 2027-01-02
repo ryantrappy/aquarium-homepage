@@ -75,33 +75,39 @@ function shadeBubble(
 function shadePlate(
   node: MeshStandardNodeMaterial, map: DataTexture, base: Node<'vec3'>, up: Node<'float'>, rim: Node<'float'>,
 ) {
-  const detail = corallites(map, .0078)
-  const grain = corallites(map, .0037)
+  const detail = corallites(map, .0064)
+  const grain = corallites(map, .0028)
   const growth = attribute('plateMargin', 'float')
   const top = smoothstep(-.44, .52, up)
   const fleck = detail.b.add(grain.b).sub(1)
-  const lip = smoothstep(.62, .98, growth.add(fleck.mul(.41)).sub(detail.g.mul(.21)))
-  const nodules = detail.r.mul(.75).sub(detail.g.mul(.63)).add(grain.r.mul(.41))
-    .add(fleck.mul(.56)).add(.82)
+  // Softly feathered, organically uneven calcified growth margin instead of a razor-sharp painted outline.
+  const lip = smoothstep(.34, .95, growth.add(fleck.mul(.50)).sub(detail.g.mul(.24)))
+  const nodules = detail.r.mul(.84).sub(detail.g.mul(.66)).add(grain.r.mul(.48))
+    .add(fleck.mul(.60)).add(.80)
   const velvetBase = base.mul(vec3(0.88, 0.34, 0.30)).min(vec3(.56, .17, .075))
-  const rust = velvetBase.mul(vec3(.92, .98, .65)).add(vec3(.24, .083, .014))
+  const rust = velvetBase.mul(vec3(1.16, .88, .54)).add(vec3(.30, .074, .016))
   const petal = growth.negate().clamp()
-  const pit = grain.g.mul(.51).add(detail.g.mul(.36)).mul(petal.oneMinus())
-  const porous = rust.mul(nodules).mul(top.mul(.25).add(.75)).mul(pit.oneMinus())
-  // Broken growth bands cross the fan and end at the white calcifying lip.
+  const pit = grain.g.mul(.56).add(detail.g.mul(.40)).mul(petal.oneMinus())
+  const porous = rust.mul(nodules).mul(top.mul(.28).add(.72)).mul(pit.oneMinus())
+  // Concentric calcareous growth waves and fine hydrated micro-polyp specks across the plate.
   const p = positionGeometry
-  const rings = p.xz.length().mul(154).add(p.y.mul(67)).add(detail.b.mul(3.2)).sin()
-  const banded = porous.mul(rings.mul(.18).add(.94)).add(vec3(.22, .075, .038).mul(detail.r))
-  const tissue = mix(banded, vec3(.81, .314, .139).mul(fleck.mul(.58).add(.93)), petal)
-  const ivory = vec3(1.12, .89, .72).mul(fleck.mul(.37).add(.98))
-  const color = mix(tissue, ivory, lip.mul(top.mul(.31).add(.68)))
-  node.normalNode = reliefNormal(detail.a.mul(.0053).add(grain.a.mul(.0033)).sub(pit.mul(.0037)).add(rings.mul(.00087)).mul(lip.mul(-.40).add(1)))
-  node.roughnessNode = detail.b.mul(.15).add(.68).sub(petal.mul(.29))
-  const scatter = mix(vec3(.64, .48, .31), vec3(.24, .19, .10), top)
-  const edgeLight = lip.mul(top.mul(.41).add(.12)).add(rim.pow(2.2).mul(.038))
-  const emission = color.mul(scatter.add(petal.mul(.49))).add(ivory.mul(edgeLight))
-  const fluorescence = vec3(1.10, .32, .15).mul(detail.r.mul(.26).add(lip.mul(.61)).add(petal.mul(.59)))
-    .mul(top.mul(.70).add(.30))
+  const rings = p.xz.length().mul(154).add(p.y.mul(67)).add(detail.b.mul(3.4)).sin()
+  const microPolyp = smoothstep(.58, .92, grain.r).mul(top).mul(lip.oneMinus())
+  const banded = porous.mul(rings.mul(.22).add(.92))
+    .add(vec3(.28, .095, .042).mul(detail.r))
+    .add(vec3(.92, .42, .20).mul(microPolyp).mul(.36))
+  const tissue = mix(banded, vec3(1.06, .46, .22).mul(fleck.mul(.48).add(.94)), petal)
+  const ivory = vec3(1.12, .89, .72).mul(fleck.mul(.34).add(.96))
+  const softRim = mix(ivory, vec3(1.02, .72, .50), .42)
+  const color = mix(tissue, softRim, lip.mul(top.mul(.36).add(.54)))
+  node.normalNode = reliefNormal(detail.a.mul(.0064).add(grain.a.mul(.0042)).sub(pit.mul(.0040)).add(rings.mul(.0012)).mul(lip.mul(-.36).add(1)))
+  // Wet hydrated living coral tissue sheen vs slightly more calcified growing margin.
+  node.roughnessNode = detail.b.mul(.16).add(.20).sub(petal.mul(.09)).add(lip.mul(.16)).clamp(.12, .48)
+  const scatter = mix(vec3(.62, .36, .20), vec3(.26, .16, .085), top)
+  const edgeLight = lip.mul(top.mul(.36).add(.14)).add(rim.pow(1.85).mul(.15))
+  const emission = color.mul(scatter.add(petal.mul(.62))).add(softRim.mul(edgeLight))
+  const fluorescence = vec3(1.18, .36, .16).mul(detail.r.mul(.30).add(lip.mul(.54)).add(petal.mul(.72)).add(microPolyp.mul(.42)))
+    .mul(top.mul(.72).add(.28))
   return { color, emission, fluorescence }
 }
 

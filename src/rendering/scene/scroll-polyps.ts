@@ -13,9 +13,10 @@ export function extendScrollPolyps(source: THREE.BufferGeometry): THREE.BufferGe
     if (color.getY(i) < .034 || normal.getY(i) < .18) continue
     const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
     const key = Math.floor(x * 51) + 64 * Math.floor(y * 51) + 4096 * Math.floor(z * 51)
+    const patchMask = .5 + .5 * Math.sin(43 * x + 27 * y) * Math.cos(52 * z - 18 * x)
     const seed = Math.sin(x * 383 + y * 529 + z * 293) * 754.73
     const rank = seed - Math.floor(seed)
-    if (rank < .57 && rank < (sites.get(key)?.seed ?? 1)) sites.set(key, { index: i, seed: rank })
+    if (rank < .46 + .24 * patchMask && rank < (sites.get(key)?.seed ?? 1)) sites.set(key, { index: i, seed: rank })
   }
   if (!sites.size) return
   const skin = new CoralSkin(4)
@@ -29,7 +30,7 @@ export function extendScrollPolyps(source: THREE.BufferGeometry): THREE.BufferGe
     // stay small while nearby exposed colonies develop wider crowns.
     base.fromBufferAttribute(position, index)
     const patch = .5 + .5 * Math.sin(43 * base.x + 27 * base.y) * Math.cos(52 * base.z - 18 * base.x)
-    const radius = .0019 + .0023 * spread + .0021 * patch
+    const radius = .00225 + .00255 * spread + .00255 * patch
     const opening = .5 + .5 * Math.sin(phase * 4.3)
     const count = 12
     const hue = .68 * patch + .16 * (1 + Math.cos(phase * 2.7))
@@ -43,9 +44,9 @@ export function extendScrollPolyps(source: THREE.BufferGeometry): THREE.BufferGe
       for (let i = 0; i < count; i++) {
         const a = phase + i * 2 * Math.PI / count
         const c = Math.cos(a), s = Math.sin(a)
-        const lobe = (i % 2) * (.44 + .43 * opening + .30 * patch)
-        const length = row === 0 ? 1.56 : row === 1 ? .81 : .42 + .17 * opening + .46 * lobe
-        const height = row === 0 ? -.14 : row === 1 ? .41 : .60 + .73 * lobe + .11 * Math.cos(a * 3 + phase)
+        const lobe = (i % 2) * (.48 + .46 * opening + .34 * patch)
+        const length = row === 0 ? 1.56 : row === 1 ? .84 : .46 + .19 * opening + .50 * lobe
+        const height = row === 0 ? -.14 : row === 1 ? .46 : .72 + .84 * lobe + .12 * Math.cos(a * 3 + phase)
         point.copy(base).addScaledVector(u, radius * length * c).addScaledVector(v, radius * length * s)
           .addScaledVector(axis, height * radius)
         skin.point(point, uv.getX(index) + c * length * .002, uv.getY(index) + s * length * .002, 0, 0, pigment)
