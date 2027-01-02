@@ -99,7 +99,7 @@ export function createReefSandMaps() {
     for (const mesh of [bed.rubbleInstances, bed.shellInstances, bed.corallineInstances]) {
       for (let i = 0; i < mesh.count; i++) {
         mesh.getMatrixAt(i, m)
-        stamp(p.setFromMatrixPosition(m), m.getMaxScaleOnAxis() * 1.68 + 0.012, 0.64)
+        stamp(p.setFromMatrixPosition(m), m.getMaxScaleOnAxis() * 1.55 + 0.010, 0.42)
       }
     }
     function imprint(mesh: Object3D, shell: boolean) {
@@ -118,8 +118,8 @@ export function createReefSandMaps() {
         p.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld)
         const height = p.y - evaluateAragoniteSandWorldY(p.x, p.z, narrow, footprints)
         if (height < -0.02 || height > reach) continue
-        const radius = shell ? 0.05 * scale + Math.max(0, height) * 0.6 : 0.054 + height * 0.40
-        stamp(p, radius, (shell ? 0.9 : 0.75) * (1 - MathUtils.smoothstep(height, 0.01, reach)))
+        const radius = shell ? 0.05 * scale + Math.max(0, height) * 0.6 : 0.048 + height * 0.34
+        stamp(p, radius, (shell ? 0.9 : 0.48) * (1 - MathUtils.smoothstep(height, 0.01, reach)))
       }
     }
     rubble?.traverse(mesh => imprint(mesh, false))

@@ -19,7 +19,7 @@ const WEBGPU_CAUSTIC_FISH_SCALE = 7.2
 // same two projected layers, regardless of the mesh's own texture density.
 const REEF_CAUSTIC_FREQUENCY = [0.235 * WEBGPU_CAUSTIC_SAND_SCALE, 0.72 * WEBGPU_CAUSTIC_REEF_SCALE * 0.84] as const
 /** Subtle chromatic dispersion offset in caustic-field units along sun slant + wave slope (sand). */
-export const WEBGPU_CAUSTIC_DISPERSION = 0.052
+export const WEBGPU_CAUSTIC_DISPERSION = 0.055
 
 /**
  * Pure TypeScript mirror of the shadow irradiance gate used in WGSL.
@@ -68,11 +68,11 @@ fn warpedCausticUV(uv: vec2f, t: f32) -> vec2f {
 
 const causticHelpers = wgsl(`
 fn combineCausticLayersSharedB(a: f32, b: f32, bTerm: f32) -> f32 {
-  let skirt = 0.16 * a;
-  let core = 0.44 * pow(a, 2.35);
-  let filaments = 0.32 * smoothstep(0.22, 0.92, a) * (0.45 + 0.55 * b);
-  let cusps = 1.48 * pow(max(a * b, 0.0), 1.08);
-  return clamp(skirt + core + filaments + bTerm + cusps, 0.0, 1.55);
+  let skirt = 0.09 * a;
+  let core = 0.56 * pow(a, 2.75);
+  let filaments = 0.38 * smoothstep(0.26, 0.90, a) * (0.42 + 0.58 * b);
+  let cusps = 1.92 * pow(max(a * b, 0.0), 1.15);
+  return clamp(skirt + core + filaments + bTerm + cusps, 0.0, 1.85);
 }
 `)
 
@@ -115,30 +115,32 @@ fn applyCausticLight(
   let focusMod = params.y;
   let surfaceGain = params.z;
   let darkening = params.w;
-  let archGate = mix(skyOpen, pow(skyOpen, 2.5), reef.y);
-  let mask = max(up, 0.0) * depthFade * shadowGate * archGate;
+  let archGate = mix(skyOpen, pow(skyOpen, 2.05), reef.y);
+  let receiverUp = mix(pow(max(up, 0.0), 0.80), max(up, 0.0), reef.y);
+  let mask = receiverUp * depthFade * shadowGate * archGate;
   // The narrow white beams focus on the sand. Between ridges the broad
-  // royal-blue LED channel and scattered light dominate the substrate.
+  // royal-blue LED channel and scattered light dominate shaded overhangs,
+  // while sunlit open aragonite sand stays clean pale cream-white.
   let daylight = reef.x;
   let sand = reef.y;
   let crown = smoothstep(0.14, 0.87, up) * skyOpen;
-  let tissue = mix(vec3f(0.54, 0.54, 0.80), vec3f(1.0, 0.96, 1.08), crown);
-  let archShadowTint = mix(vec3f(0.22, 0.31, 0.62), vec3f(0.32, 0.39, 0.77), archGate);
+  let tissue = mix(vec3f(0.46, 0.50, 0.78), vec3f(1.00, 0.96, 1.06), crown);
+  let archShadowTint = mix(vec3f(0.19, 0.28, 0.58), vec3f(0.74, 0.79, 0.89), archGate);
   let scatter = mix(tissue, archShadowTint, sand);
   let ambient = mix(vec3f(1.0), scatter, daylight);
   // Light diffused by pale aragonite reaches the shadow of the rock arch,
   // attenuated deeper inside the shadowed tunnel so overhangs keep rich depth.
-  let bounce = albedo * vec3f(0.068, 0.128, 0.255) * (sand * daylight * (1.0 - shadowGate * archGate) * (0.45 + 0.55 * skyOpen));
+  let bounce = albedo * vec3f(0.055, 0.112, 0.235) * (sand * daylight * (1.0 - shadowGate * archGate) * (0.40 + 0.60 * skyOpen));
   if (mask <= 0.0005) { return lit * ambient + bounce; }
 
-  // Gentle trough contrast between filaments, cleanly extinguished in cast shadows.
+  // Crisp trough contrast between filaments, cleanly extinguished in cast shadows.
   let trough = 1.0 - darkening * (1.0 - caustic.w) * mask;
-  let troughTint = mix(vec3f(1.0), vec3f(0.84, 0.93, 1.05), darkening * (1.0 - caustic.w) * mask);
+  let troughTint = mix(vec3f(1.0), vec3f(0.80, 0.91, 1.06), darkening * (1.0 - caustic.w) * mask);
 
   // Photoperiod-reactive cusp highlights & shoulders (daylight = 16,000K reef LEDs).
   let ridgeColor = mix(shoulderTint, peakTint, clamp(caustic.g, 0.0, 1.0));
   let gain = surfaceGain * focusMod * mask;
-  let concentration = mix(2.85, 1.88, sand) * daylight;
+  let concentration = mix(2.90, 1.95, sand) * daylight;
   let causticBoost = ambient + caustic.rgb * ridgeColor * gain * (1.0 + concentration);
   return lit * trough * troughTint * causticBoost + bounce;
 }
@@ -186,8 +188,8 @@ fn fishCausticFactor(lit: vec3f, albedo: vec3f, field: vec4f, projectedMask: f32
   let shadow = smoothstep(0.30, 0.78, dot(lit, luma) / max(dot(albedo, luma), 0.03));
   let strength = clamp(projectedMask * shadow * daylightScale, 0.0, 1.0);
   let ridge = smoothstep(${FISH_CAUSTIC_RIDGE_START}, 1.0, field.g);
-  let shimmer = pow(ridge, 1.35) * 0.18;
-  return 1.0 + strength * ((${FISH_CAUSTIC_MAX_BOOST} * ridge + shimmer) - ${FISH_CAUSTIC_MAX_TROUGH} * (1.0 - field.w));
+  let shimmer = pow(ridge, 1.25) * 0.48;
+  return 1.0 + strength * ((${FISH_CAUSTIC_MAX_BOOST} * ridge + shimmer) - ${FISH_CAUSTIC_MAX_TROUGH} * 1.45 * (1.0 - field.w));
 }
 `)
 
@@ -286,10 +288,10 @@ export function applyWebGPUCaustics(
     return mix(texel.g, texel.r, bw)
   }
   const uvA = primaryUV(surf, warp, frequency.x, t)
-  // Depth-softened focus on sand breaks up uniform wire-thin Voronoi lines as water deepens.
-  const sandMip = isSand ? dist.sub(2.0).mul(0.34).clamp(0.38, 1.55) : undefined
+  // Keep crisp multi-scale caustic cusps across sunlit sand while gently softening only deep rear water.
+  const sandMip = isSand ? dist.sub(2.4).mul(0.18).clamp(0.02, 0.52) : undefined
   const green = sample(uvA, sandMip)
-  const accent = sample(warpedUV(pB, t.mul(-0.82)) as Node<'vec2'>, isSand ? sandMip?.add(0.42) : undefined)
+  const accent = sample(warpedUV(pB, t.mul(-0.82)) as Node<'vec2'>, isSand ? sandMip?.add(0.16) : undefined)
   // Sand gets subtle depth-scaled optical chromatic dispersion; rock, coral, and fish share two lookups.
   const caustic = isSand
     ? (() => {
@@ -302,13 +304,13 @@ export function applyWebGPUCaustics(
     : evaluateCausticMono(green, accent) as Node<'vec4'>
 
   const focusMod = wave.w.mul(u.uFocusGain.value).add(0.84).clamp(0.42, 1.38)
-  const darkening = isSand ? Math.min(u.uCausticDarkening.value + 0.03, 0.25) : Math.min(u.uCausticDarkening.value, 0.16)
-  const surfaceGain = u.uCausticMaxAdd.value * (isSand ? 2.15 : 2.35)
+  const darkening = isSand ? Math.min(u.uCausticDarkening.value + 0.04, 0.28) : Math.min(u.uCausticDarkening.value, 0.18)
+  const surfaceGain = u.uCausticMaxAdd.value * (isSand ? 2.18 : 2.68)
 
   let skyOpen: Node<'float'> = float(1)
   if (visibilitySample) {
     skyOpen = isSand
-      ? smoothstep(0.22, 0.80, visibilitySample.b.mul(0.78).add(visibilitySample.g.mul(0.22)))
+      ? smoothstep(0.14, 0.88, visibilitySample.b.mul(0.76).add(visibilitySample.g.mul(0.24)))
       : smoothstep(0.18, 0.72, visibilitySample.b.mul(0.65).add(visibilitySample.g.mul(0.35)))
   } else if (inputs.visibility) {
     const { grid, layout: { origin, scale } } = inputs.visibility
@@ -316,7 +318,7 @@ export function applyWebGPUCaustics(
     const probe = point.add(normalWorldGeometry.mul(0.018)).add(vec3(2.5, 0.125, 1)).div(vec3(5, 2.5, 2))
     const vis = texture3D(grid, probe)
     skyOpen = isSand
-      ? smoothstep(0.22, 0.80, vis.b.mul(0.78).add(vis.g.mul(0.22)))
+      ? smoothstep(0.14, 0.88, vis.b.mul(0.76).add(vis.g.mul(0.24)))
       : smoothstep(0.18, 0.72, vis.b.mul(0.65).add(vis.g.mul(0.35)))
   }
 

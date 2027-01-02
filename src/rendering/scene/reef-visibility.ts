@@ -4,6 +4,10 @@ import type { ReefFreshLayoutTransform } from './reef-fresh'
 
 const contactFields = new WeakMap<THREE.Data3DTexture, THREE.Data3DTexture>()
 
+export function getReefContactField(grid?: THREE.Data3DTexture): THREE.Data3DTexture | undefined {
+  return grid ? contactFields.get(grid) : undefined
+}
+
 // Regenerate with node scripts/bake-reef-light.mjs (add --webgpu for the native colonies).
 // The grid uses reef coordinates, so reduced meshes and narrow layouts can share it.
 export async function loadReefVisibility(webgpu = false): Promise<THREE.Data3DTexture | undefined> {

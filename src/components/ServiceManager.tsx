@@ -778,7 +778,7 @@ export function ServiceManager({
             />
             <span>Zen display mode</span>
           </label>
-          <p>Hides HUD controls, fish labels, FPS badge, and 2D telemetry overlays for an unobstructed tank view. Press <kbd>H</kbd>, <kbd>Esc</kbd>, or use the corner reveal pill to restore controls.</p>
+          <p>Hides HUD controls, fish labels, FPS badge, telemetry overlays, and wall-mounted tank equipment (heater, pump, reservoir) for an unobstructed tank view. Press <kbd>H</kbd>, <kbd>Esc</kbd>, or use the corner reveal pill to restore controls.</p>
           <div className="display-actions">
             <button
               type="button"

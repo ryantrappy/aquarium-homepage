@@ -162,24 +162,22 @@ export function reefReturnLight(photoperiod: WebGPUPhotoperiodUniforms, disturba
 const ripples = wgslFn<[Node,Node,Node,Node]>(`
 fn rippleNormal(p: vec3f, eye: vec3f, t: f32, wave: vec4f) -> vec3f {
   let detail = 1.0-smoothstep(5.5,15.5,length(eye-p));
-  // Keep the short ripples across the tank depth and let them cross at an angle.
-  let kx = vec4f(34.2, 10.1, -14.6, -4.9);
-  let kz = vec4f(-16.8, 14.784, 15.07962, 33.0694);
-  let warp = vec4f(10.0, -14.0, 18.0, -22.0);
+  // Smooth undulating wavemaker swells with restrained capillary micro-ripples (no noisy static).
+  let kx = vec4f(24.0, 8.6, -11.8, -4.4);
+  let kz = vec4f(-13.2, 11.4, 12.6, 24.0);
+  let warp = vec4f(7.5, -10.5, 13.0, -15.5);
   let k = p.x * kx + p.z * kz + warp * wave.x + vec4f(0.4, 2.0, 4.1, 5.2)
-    - t * vec4f(19.34, 13.25, 14.35, 18.11);
-  let micro = cos(k) * vec4f(0.00085, 0.0026, 0.0017, 0.0012)
-    * (vec4f(1.0) - smoothstep(vec4f(1.0), vec4f(2.4), fwidth(k)));
-  let slope = wave.yz * 2.6 * (0.28+0.72*detail)
+    - t * vec4f(14.8, 10.6, 11.4, 14.2);
+  let micro = cos(k) * vec4f(0.00038, 0.00115, 0.00074, 0.00050)
+    * (vec4f(1.0) - smoothstep(vec4f(0.85), vec4f(2.1), fwidth(k)));
+  let slope = wave.yz * 2.25 * (0.34+0.66*detail)
     + vec2f(dot(micro, kx + warp * wave.y), dot(micro, kz + warp * wave.z));
-  // Short cross-ripples break up the reflection within each larger facet.
-  // Fade wavelengths near the pixel limit before differentiating the height.
-  let sx = vec2f(39.0, -23.0);
-  let sz = vec2f(47.0, 68.0);
-  let fineWarp = vec2f(-42.0, 51.0);
-  let phase = p.x * sx + p.z * sz + fineWarp * wave.x - t * vec2f(24.5, 26.5);
-  let fine = cos(phase) * vec2f(0.00054, 0.00036)
-    * (vec2f(1.0) - smoothstep(vec2f(1.0), vec2f(2.4), fwidth(phase)));
+  let sx = vec2f(28.0, -17.0);
+  let sz = vec2f(34.0, 46.0);
+  let fineWarp = vec2f(-28.0, 34.0);
+  let phase = p.x * sx + p.z * sz + fineWarp * wave.x - t * vec2f(18.5, 20.5);
+  let fine = cos(phase) * vec2f(0.00018, 0.00012)
+    * (vec2f(1.0) - smoothstep(vec2f(0.85), vec2f(2.1), fwidth(phase)));
   let normalSlope = slope + vec2f(dot(fine, sx + fineWarp * wave.y), dot(fine, sz + fineWarp * wave.z));
   return normalize(vec3f(normalSlope.x, -1.0, normalSlope.y));
 }`)
@@ -188,23 +186,26 @@ fn surfaceWater(p: vec3f, eye: vec3f, n: vec3f, bounds: vec3f, captured: vec3f, 
   let view = normalize(eye-p);
   let incidence = clamp(dot(view,n),0.0,1.0);
   let transmitted = refract(-view,n,1.333);
-  let transmission = smoothstep(0.66,0.725,incidence);
-  let lamp = pow(max(dot(transmitted,normalize(vec3f(0.06,0.96,0.24))),0.0),28.0);
-  let mask = smoothstep(-0.22, 0.16, n.z + max(focus, 0.0) * 0.24);
-  let tirFresnel = 1.0 - smoothstep(0.34, 0.74, incidence);
-  let weight = (1.0 - smoothstep(bounds.x + 3.6, bounds.x + 5.7, p.z)) * tirFresnel;
+  let transmission = smoothstep(0.64,0.72,incidence);
+  let lamp = pow(max(dot(transmitted,normalize(vec3f(0.06,0.96,0.24))),0.0),24.0);
+  let mask = smoothstep(-0.20, 0.18, n.z + max(focus, 0.0) * 0.24);
+  let tirFresnel = 1.0 - smoothstep(0.32, 0.74, incidence);
+  // Smooth quadratic rear feather eliminates the razor-sharp horizontal back-plane seam.
+  let rearBase = smoothstep(bounds.x, bounds.x + 2.25, p.z);
+  let rearFade = rearBase * smoothstep(bounds.x + 0.20, bounds.x + 3.65, p.z);
+  let weight = (1.0 - smoothstep(bounds.x + 3.6, bounds.x + 5.7, p.z)) * tirFresnel * rearFade;
   let luma = dot(captured, vec3f(0.2126, 0.7152, 0.0722));
-  // Preserve colorful upside-down coral/reef ribbons in underside Total Internal Reflection (TIR).
-  let coral = clamp(mix(vec3f(luma), captured, 0.86) * 1.18, vec3f(0.0), vec3f(2.1));
-  let mirrorBase = mix(baseTint * 0.72, vec3f(0.012, 0.048, 0.095), tirFresnel * 0.35);
-  let reflected = mix(mirrorBase, coral, clamp(weight * (0.18 + 0.56 * mask * mask), 0.0, 0.84));
-  // Crisp ripple facets facing the viewer catch dazzling overhead LED fixture hotspots
-  // separated by darker silvered TIR troughs reflecting the reef below.
+  // Silky deep-sapphire/silvered liquid-mercury TIR reflecting coherent reef ribbons without pink noise.
+  let coral = clamp(mix(vec3f(luma), captured, 0.72) * 0.96, vec3f(0.0), vec3f(1.65));
+  let mirrorBase = mix(baseTint * 0.90, vec3f(0.010, 0.056, 0.138), tirFresnel * 0.56);
+  let reflected = mix(mirrorBase, coral, clamp(weight * (0.14 + 0.42 * mask * mask), 0.0, 0.66));
+  // Smooth undulating ripple facets catch bright luminous aqua-white LED Snell's windows
+  // separated by silky dark sapphire TIR troughs.
   let facing = dot(n.xz, view.xz);
-  let glint = smoothstep(0.042, 0.138, facing);
-  let hotCore = pow(glint, 2.8);
-  let fixture = led * (vec3f(0.016, 0.036, 0.088) + hotCore * 3.15);
-  var col = mix(reflected + fixture, skyTint + lampTint * lamp * 1.35, transmission);
+  let glint = smoothstep(0.030, 0.152, facing);
+  let hotCore = pow(glint, 2.25);
+  let fixture = led * (vec3f(0.022, 0.058, 0.125) + hotCore * 2.85) * rearFade;
+  var col = mix(reflected + fixture, skyTint + lampTint * lamp * 1.45, transmission * rearFade);
 
   // Concave low-iron front-glass waterline meniscus & near-viewer capillary sheen (AQ-219)
   let ledLuma = clamp(dot(ledTint, vec3f(0.28, 0.54, 0.18)), 0.24, 1.15);
@@ -223,9 +224,13 @@ fn surfaceWater(p: vec3f, eye: vec3f, n: vec3f, bounds: vec3f, captured: vec3f, 
   col = mix(col, meniscusTint * 0.92, clamp(frontMeniscus * 0.76, 0.0, 0.80));
   col += meniscusTint * nearCapillary * 0.24;
 
-  let fade = smoothstep(bounds.x+0.15,bounds.x+3.25,p.z) * (1.0-smoothstep(bounds.y-0.20,bounds.y,p.z))
+  // Blend color cleanly toward upper rear tank water as alpha feathers out at the back glass.
+  let rearMatch = mix(vec3f(0.008, 0.044, 0.108), baseTint * 1.35, bw);
+  col = mix(rearMatch, col, rearFade);
+
+  let fade = rearFade * (1.0-smoothstep(bounds.y-0.20,bounds.y,p.z))
     * (1.0-smoothstep(bounds.z-0.12,bounds.z,abs(p.x)));
-  return vec4f(col, clamp(0.88 * fade + frontMeniscus * 0.82, 0.0, 0.95));
+  return vec4f(col, clamp(0.90 * fade + frontMeniscus * 0.82, 0.0, 0.95));
 }`)
 
 export function waterMaterial(
@@ -241,6 +246,7 @@ export function waterMaterial(
   if (layer === 'water') {
     const t = disturbances ? reference('value', 'float', disturbances.time) : read('uTime')
     const front = read('uFrontZ')
+    const back = read('uBackZ')
     const world = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz
     const bw = photoperiod ? photoperiod.blackwaterMix : float(0)
     const waveScale = mix(float(1.0), float(0.54), bw)
@@ -248,19 +254,20 @@ export function waterMaterial(
       const wave = waveField(p, t).mul(waveScale)
       return disturbances ? wave.add(surfaceDisturbances(p, t, disturbances)).toVar() : wave
     }
-    const height = at(world.xz).x.mul(1.15).mul(smoothstep(front.sub(.64),front,world.z).oneMinus())
+    const rearCalm = smoothstep(back, back.add(1.35), world.z)
+    const height = at(world.xz).x.mul(1.38).mul(smoothstep(front.sub(.64),front,world.z).oneMinus()).mul(rearCalm)
     material.positionNode = positionLocal.sub(vec3(0, 0, height))
     const wave = at(positionWorld.xz)
     const n = ripples(positionWorld, cameraPosition, t, wave) as Node<'vec3'>
-    const reefNormal = normalize(mix(vec3(0, -1, 0), n, 0.76))
+    const reefNormal = normalize(mix(vec3(0, -1, 0), n, 0.68))
     const ray = reflect(normalize(positionWorld.sub(cameraPosition)), reefNormal)
     const canopy = normalize(vec3(ray.x.mul(1.08), ray.y.sub(.28).min(-.22), ray.z.mul(.72)))
-    // Keep reflected coral ribbons crisp and liquid-undulating across ripple facets.
-    const reefLevel = float(0.35)
+    // Smooth undulating liquid-mercury cubemap reflections without magenta pixel noise.
+    const reefLevel = float(1.18)
     const direct = cubeTexture(probe, ray).level(reefLevel).rgb
-    const reflection = mix(direct, direct.max(cubeTexture(probe, canopy).level(reefLevel).rgb.mul(1.38)), .76)
+    const reflection = mix(direct, direct.max(cubeTexture(probe, canopy).level(reefLevel).rgb.mul(1.18)), .62)
     const day = photoperiod?.reefDaylight ?? float(1)
-    const captured = reflection.mul(mix(vec3(1), vec3(1.55, 1.88, 2.35), day))
+    const captured = reflection.mul(mix(vec3(1), vec3(0.78, 1.22, 1.68), day))
     const st = ledProjection(positionWorld, n, normalize(cameraPosition.sub(positionWorld))) as Node<'vec2'>
     const ledBase = texture(panel, st).rgb.mul(LED_RADIANCE)
     // In blackwater mode, neutralize the marine blue LED-puck chroma to scalar canopy luminance before tinting warm amber

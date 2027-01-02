@@ -298,15 +298,15 @@ export function shadeReactiveWebGPUClam(
     const mineralGrain = p.x.mul(95.0).add(p.y.mul(112.0).sin().mul(2.1)).sin().mul(p.z.mul(84.0).cos()).mul(0.5).add(0.5)
     const corallineCrust = smoothstep(0.68, 0.86, p.x.mul(36.0).sin().mul(p.y.mul(42.0).cos()).mul(0.5).add(0.5).mul(mineralGrain.mul(0.5).add(0.5)))
     const fluteCrest = smoothstep(0.20, 0.80, scuteShelf.mul(0.68).add(verticalRib.mul(0.32)))
-    const grooveTint = vec3(0.52, 0.46, 0.37)
+    const grooveTint = vec3(0.42, 0.37, 0.31)
     const scuteIvory = vec3(0.99, 0.95, 0.85)
-    let calcified = mix(grooveTint, scuteIvory, fluteCrest).mul(srcLuma.mul(0.35).add(0.84))
-    calcified = mix(calcified, vec3(0.62, 0.40, 0.52), corallineCrust.mul(0.34))
-    const color = mix(baseColor.mul(vec3(1.22, 1.16, 1.02)), calcified, 0.92)
-      .mul(sun.mul(0.22).add(0.80))
-    node.normalNode = reliefNormal(fluteCrest.mul(0.008).add(mineralGrain.mul(0.004)))
-    node.roughnessNode = mix(float(0.90), float(0.72), fluteCrest)
-    const ridgeBounce = mix(vec3(0.24, 0.22, 0.18), vec3(0.42, 0.39, 0.32), fluteCrest).mul(color)
+    let calcified = mix(grooveTint, scuteIvory, fluteCrest).mul(srcLuma.mul(0.28).add(0.64))
+    calcified = mix(calcified, vec3(0.54, 0.36, 0.46), corallineCrust.mul(0.48))
+    const color = mix(baseColor.mul(vec3(1.06, 1.02, 0.92)), calcified, 0.92)
+      .mul(sun.mul(0.28).add(0.72))
+    node.normalNode = reliefNormal(fluteCrest.mul(0.011).add(mineralGrain.mul(0.005)))
+    node.roughnessNode = mix(float(0.94), float(0.78), fluteCrest)
+    const ridgeBounce = mix(vec3(0.08, 0.08, 0.07), vec3(0.15, 0.14, 0.12), fluteCrest).mul(color)
     return { color, emission: emission.add(ridgeBounce), fluorescence: vec3(0, 0, 0) }
   }
 
@@ -372,10 +372,10 @@ export function shadeReactiveWebGPUClam(
     .mul(sun.mul(0.30).add(0.70))
     .mul(cavityShade)
 
-  // Velvety micro-papillae bump & matte-velvet tissue roughness replace smooth glossy shading.
-  const velvetRelief = microFleckA.mul(0.0042).add(microFleckB.mul(0.0028)).add(filigree.mul(0.0032)).add(siphonLip.mul(0.003))
+  // Velvety micro-papillae bump & matte-velvet tissue roughness replace smooth glossy/waxy shading.
+  const velvetRelief = microFleckA.mul(0.0062).add(microFleckB.mul(0.0042)).add(filigree.mul(0.0044)).add(siphonLip.mul(0.004))
   node.normalNode = reliefNormal(velvetRelief)
-  node.roughnessNode = mix(float(0.50), float(0.64), retract).add(obsidianWeb.mul(0.10)).sub(goldFleck.mul(0.12)).clamp(0.36, 0.76)
+  node.roughnessNode = mix(float(0.62), float(0.78), retract).add(obsidianWeb.mul(0.10)).sub(goldFleck.mul(0.10)).clamp(0.54, 0.86)
 
   // Restrained velvety grazing iridescence + subtle micro-fleck glints.
   const iridSheen = mix(electricTurquoise, royalViolet, rim.mul(0.78))

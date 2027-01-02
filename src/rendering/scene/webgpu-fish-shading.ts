@@ -83,8 +83,8 @@ export function shadeWebGPUFish(
   const relief = speciesId && Object.hasOwn(scaleRelief, speciesId) ? scaleRelief[speciesId] : undefined
   // Subtle high-frequency biological scale/dermis micro-roughness breaks up smooth vinyl PBR sheen.
   const gp = positionGeometry
-  const dermisGrain = gp.z.mul(96.0).add(gp.y.mul(84.0).sin().mul(1.8)).sin()
-    .mul(gp.y.mul(108.0).sub(gp.z.mul(62.0)).cos()).mul(0.052)
+  const dermisGrain = gp.z.mul(112.0).add(gp.y.mul(96.0).sin().mul(1.9)).sin()
+    .mul(gp.y.mul(122.0).sub(gp.z.mul(74.0)).cos()).mul(0.078)
 
   if (isEye) {
     node.roughnessNode = materialRoughness.clamp(
@@ -121,7 +121,7 @@ export function shadeWebGPUFish(
   // Rio Negro blackwater species receive warm quartz-sand bounce & golden canopy rim instead of marine cyan.
   const isRioNegro = Boolean(speciesId && isRioNegroSpeciesId(speciesId))
   const below = up.negate().max(0)
-  const bounce = below.mul(0.38).add(0.08)
+  const bounce = below.mul(0.22).add(0.03)
   const sandBounceTint = isRioNegro
     ? mix(vec3(1.0, 0.96, 0.88), vec3(1.10, 0.92, 0.64), below.mul(0.75))
     : mix(vec3(1.0, 1.0, 1.0), vec3(0.84, 0.96, 1.06), below.mul(0.75))

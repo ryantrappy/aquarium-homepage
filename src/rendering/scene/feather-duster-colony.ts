@@ -377,12 +377,12 @@ export function createFeatherDusterColonyController(): FeatherDusterColonyContro
           mat.vertexColors = false
           mat.side = THREE.DoubleSide
           if (mat instanceof THREE.MeshStandardMaterial) {
-            // Translucent delicate feather radioles catch ambient reef scatter cleanly
-            mat.roughness = 0.56
+            // Soft feathery translucent radioles catch warm ambient scatter cleanly instead of dark spiky silhouettes
+            mat.roughness = 0.68
             mat.emissiveMap = mat.map
-            mat.emissive.setRGB(1, .84, .75)
-            mat.emissiveIntensity = mat.map ? .56 : 0
-            mat.normalScale.multiplyScalar(.48)
+            mat.emissive.setRGB(1.0, .89, .78)
+            mat.emissiveIntensity = mat.map ? .72 : 0
+            mat.normalScale.multiplyScalar(.38)
             mat.needsUpdate = true
           }
           ownedMaterials.push(mat)
@@ -402,6 +402,11 @@ export function createFeatherDusterColonyController(): FeatherDusterColonyContro
         if (tubes) clusterRoot.add(tubes.clone())
         for (const part of split) {
           const mesh = part.mesh.clone()
+          // Vary individual crown fan sizes/twist subtly between piers so they never read as cloned symmetry.
+          const crownScale = clusterIdx === 1
+            ? [0.84, 0.96, 0.78][part.slotIndex] ?? 0.88
+            : [1.0, 0.92, 1.04][part.slotIndex] ?? 1.0
+          mesh.scale.setScalar(crownScale)
           clusterRoot.add(mesh)
           crowns.push({
             id: `${spec.id}::crown-${part.slotIndex}`,

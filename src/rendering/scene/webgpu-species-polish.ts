@@ -134,11 +134,12 @@ export function applyWebGPUSpeciesPolish(
         emission: emission.add(vec3(0.96, 0.80, 0.36).mul(sun.mul(0.22).add(rim.pow(3.2).mul(0.26)))),
       }
     }
-    // Match the WebGL pigment mask. Extra orange emission washes out the
-    // shaded flank, which already receives the shared sand bounce and wet rim.
+    // Match the WebGL pigment mask with delicate velvety scale micro-variation so white/orange
+    // bars avoid a glossy vinyl-sticker look while preserving exact bounce emission.
     const orange = smoothstep(0.08, 0.32, baseColor.r.sub(baseColor.g))
-    const pigment = baseColor.mul(vec3(...CLOWNFISH_ORANGE))
-    return { color: mix(baseColor, pigment, orange), emission }
+    const scaleMicro = p.z.mul(152.0).add(p.y.mul(128.0)).sin().mul(p.y.mul(142.0).sub(p.z.mul(96.0)).cos()).mul(0.028)
+    const pigment = baseColor.mul(vec3(...CLOWNFISH_ORANGE)).mul(float(1.0).add(scaleMicro))
+    return { color: mix(baseColor.mul(float(1.0).add(scaleMicro.mul(0.55))), pigment, orange), emission }
   }
 
   if (species === 'yellow-tang') {
@@ -150,25 +151,29 @@ export function applyWebGPUSpeciesPolish(
       }
     }
     // Zebrasoma flavescens: counter 16,000K blue-cyan shadow shift while adding fine leathery
-    // surgeonfish skin micro-texture, distinct white caudal peduncle spine ("scalpel"),
-    // and subtle pinkish-ivory backlit translucency along thin dorsal/anal/caudal margins.
+    // surgeonfish skin micro-texture, subtle recessed ivory caudal scalpel blade,
+    // and luminous backlit translucency along thin dorsal/anal/caudal membranes.
     const luma = baseColor.r.mul(0.2126).add(baseColor.g.mul(0.7152)).add(baseColor.b.mul(0.0722))
     const yellowMask = smoothstep(0.08, 0.34, baseColor.r.min(baseColor.g).sub(baseColor.b))
-    const leatherGrain = p.z.mul(138.0).add(p.y.mul(112.0).sin().mul(1.6)).sin()
-      .mul(p.y.mul(124.0).sub(p.z.mul(86.0)).cos()).mul(0.036)
+    const leatherGrain = p.z.mul(154.0).add(p.y.mul(126.0).sin().mul(1.8)).sin()
+      .mul(p.y.mul(138.0).sub(p.z.mul(94.0)).cos()).mul(0.056)
     const canary = baseColor.pow(vec3(0.96, 1.02, 1.18)).mul(vec3(1.16, 1.01, 0.72))
       .mul(float(1.0).add(leatherGrain))
-    // Subtle anatomical ivory caudal scalpel spine located laterally just ahead of the tail base.
-    const scalpelMask = smoothstep(-0.60, -0.53, p.z).mul(smoothstep(-0.39, -0.46, p.z))
-      .mul(smoothstep(0.048, 0.014, p.y.abs()))
-      .mul(smoothstep(0.03, 0.09, p.x.abs()))
+    // Slender recessed ivory caudal scalpel ridge (crisp narrow groove instead of a flat painted smudge).
+    const scalpelGroove = smoothstep(-0.61, -0.55, p.z).mul(smoothstep(-0.42, -0.48, p.z))
+      .mul(smoothstep(0.026, 0.010, p.y.abs()))
+      .mul(smoothstep(0.03, 0.08, p.x.abs()))
+    const scalpelRidge = smoothstep(-0.59, -0.54, p.z).mul(smoothstep(-0.44, -0.49, p.z))
+      .mul(smoothstep(0.014, 0.004, p.y.abs()))
+      .mul(smoothstep(0.03, 0.08, p.x.abs()))
     let color = mix(baseColor, canary, yellowMask)
-    color = mix(color, vec3(0.95, 0.94, 0.84), scalpelMask.mul(0.42))
-    if (isFin) node.roughnessNode = float(0.22)
-    // Warm golden subsurface scattering in shadow + pinkish-white backlit thin fin margin glow.
-    const warmSss = vec3(0.96, 0.74, 0.10).mul(sun.oneMinus().mul(0.20).add(below.mul(0.16))).mul(yellowMask)
-    const finRim = mix(vec3(1.0, 0.88, 0.24), vec3(1.0, 0.86, 0.82), rim.pow(1.4).mul(0.45))
-      .mul(rim.pow(1.9)).mul(isFin ? 0.34 : 0.16).mul(yellowMask)
+    color = color.mul(scalpelGroove.mul(-0.22).add(1.0))
+    color = mix(color, vec3(0.96, 0.94, 0.84), scalpelRidge.mul(0.68))
+    if (isFin) node.roughnessNode = float(0.20)
+    // Warm golden subsurface scattering in shadow + luminous thin-margin fin translucency.
+    const warmSss = vec3(0.98, 0.78, 0.14).mul(sun.oneMinus().mul(0.18).add(below.mul(0.14))).mul(yellowMask)
+    const finRim = mix(vec3(1.0, 0.92, 0.34), vec3(1.0, 0.92, 0.84), rim.pow(1.3).mul(0.50))
+      .mul(rim.pow(1.65)).mul(isFin ? 0.44 : 0.24).mul(yellowMask)
     const pearlescentEyeRing = vec3(0.85, 0.92, 0.96).mul(smoothstep(0.45, 0.85, luma)).mul(rim.pow(3.2)).mul(0.07)
     return { color, emission: emission.add(warmSss).add(finRim).add(pearlescentEyeRing) }
   }
@@ -188,16 +193,16 @@ export function applyWebGPUSpeciesPolish(
     const tailMask = smoothstep(0.12, 0.36, baseColor.r.min(baseColor.g).sub(baseColor.b))
     const darkPaletteMask = smoothstep(0.11, 0.24, luma).oneMinus().mul(blueMask.oneMinus()).mul(tailMask.oneMinus())
     const eyeCornea = smoothstep(0.07, 0.14, materialRoughness).oneMinus()
-    const velvetGrain = p.z.mul(145.0).add(p.y.mul(130.0)).sin()
-      .mul(p.y.mul(118.0).sub(p.z.mul(95.0)).cos()).mul(0.055)
+    const velvetGrain = p.z.mul(162.0).add(p.y.mul(148.0)).sin()
+      .mul(p.y.mul(132.0).sub(p.z.mul(104.0)).cos()).mul(0.082)
 
     const satinTarget = mix(
-      materialRoughness.add(velvetGrain).clamp(0.56, 0.78),
-      float(0.72),
+      materialRoughness.add(velvetGrain).clamp(0.58, 0.82),
+      float(0.74),
       tailMask.max(darkPaletteMask.mul(0.90)),
     )
     node.roughnessNode = isFin
-      ? materialRoughness.clamp(0.42, 0.60)
+      ? materialRoughness.clamp(0.26, 0.46)
       : mix(satinTarget, float(0.05), eyeCornea)
 
     const cobaltBody = baseColor.pow(vec3(1.04, 0.99, 0.93)).mul(vec3(0.88, 1.03, 1.13))
@@ -396,10 +401,11 @@ export function applyWebGPUSpeciesPolish(
     // posterior under 16,000K reef light with subtle reflective scale micro-glint.
     const yellowTailMask = smoothstep(0.10, 0.36, baseColor.r.min(baseColor.g).sub(baseColor.b))
     const purpleFrontMask = smoothstep(0.08, 0.32, baseColor.r.min(baseColor.b).sub(baseColor.g))
-    const scaleSparkle = p.z.mul(160.0).sin().mul(p.y.mul(145.0).cos()).mul(0.5).add(0.5)
-    const scaleGlint = smoothstep(0.76, 0.96, scaleSparkle).mul(sun.mul(0.7).add(0.3)).mul(0.08)
-    const magentaFront = baseColor.pow(vec3(1.02, 1.08, 0.98)).mul(vec3(1.12, 0.94, 1.10))
-    const goldBack = baseColor.pow(vec3(0.96, 1.02, 1.18)).mul(vec3(1.16, 1.02, 0.72))
+    const scaleSparkle = p.z.mul(174.0).sin().mul(p.y.mul(158.0).cos()).mul(0.5).add(0.5)
+    const scaleSpeckle = scaleSparkle.sub(0.5).mul(0.11)
+    const scaleGlint = smoothstep(0.72, 0.95, scaleSparkle).mul(sun.mul(0.7).add(0.3)).mul(0.12)
+    const magentaFront = baseColor.pow(vec3(1.02, 1.08, 0.98)).mul(vec3(1.12, 0.94, 1.10)).mul(float(1.0).add(scaleSpeckle))
+    const goldBack = baseColor.pow(vec3(0.96, 1.02, 1.18)).mul(vec3(1.16, 1.02, 0.72)).mul(float(1.0).add(scaleSpeckle))
     let color = mix(baseColor, magentaFront, purpleFrontMask)
     color = mix(color, goldBack, yellowTailMask)
     const warmSss = vec3(0.96, 0.72, 0.14).mul(sun.oneMinus().mul(0.16).add(below.mul(0.14))).mul(yellowTailMask)

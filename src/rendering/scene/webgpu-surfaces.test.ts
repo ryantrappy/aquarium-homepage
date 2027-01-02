@@ -106,3 +106,59 @@ it('shares live 3D reef sky-visibility across WebGPU sand and fish materials wit
   caustics.dispose()
   library.dispose()
 })
+
+it('shares live 3D coral color bounce with WebGPU fish materials and fish shadow slots with rock materials (AQ-239)', () => {
+  const renderer = {
+    library: { fromMaterial: () => new MeshStandardNodeMaterial() },
+  } as unknown as WebGPURenderer
+  const slots = [new Vector4(0, 0.5, 0.2, 0.25)]
+  const library = createSurfaceLibrary(renderer, new CubeTexture(), new DataTexture(), slots)
+  const fishMat = new MeshStandardMaterial()
+  const rockMat = new MeshStandardMaterial()
+  library.bind(fishMat, {
+    fish: {
+      uFlexTime: { value: 0 },
+      uFlexFrequencyHz: { value: 1 },
+      uFlexWaveNumber: { value: 6 },
+      uFlexTailAmplitude: { value: 0.04 },
+      uFlexEnvelopeA: { value: 0.1 },
+      uFlexEnvelopeP: { value: 2 },
+      uFlexPhase: { value: 0 },
+      uFlexSnoutZ: { value: 1 },
+      uFlexTailZ: { value: -1 },
+      uFlexBodyLength: { value: 2 },
+      uFlexBodyHalfHeight: { value: 0.5 },
+      uFlexFinRippleAmp: { value: 0 },
+      uFlexGillAmplitude: { value: 0 },
+      uFlexMouthAmplitude: { value: 0 },
+      uFlexEnabled: { value: 1 },
+    },
+  })
+  library.bind(rockMat, { grade: { kind: 'rock' } })
+
+  const fishNode = renderer.library.fromMaterial(fishMat) as MeshStandardNodeMaterial
+  const rockNode = renderer.library.fromMaterial(rockMat) as MeshStandardNodeMaterial
+  const grid = new Data3DTexture(new Uint8Array(4).fill(180), 1, 1, 1)
+  const contacts = new Data3DTexture(new Uint8Array([220, 40, 30, 255]), 1, 1, 1)
+  library.setReefVisibility(grid, { origin: { x: 0, y: -2.6, z: -0.9 }, scale: 1.45 }, contacts)
+
+  const fishTextures = new Set<unknown>()
+  fishNode.emissiveNode!.traverse(child => {
+    if ('value' in child) fishTextures.add(child.value)
+  })
+  expect(fishTextures.has(contacts)).toBe(true)
+
+  const rockRefs = new Set<unknown>()
+  rockNode.colorNode!.traverse(child => {
+    if ('object' in child && child.object && typeof child.object === 'object' && 'value' in child.object) {
+      rockRefs.add((child.object as { value: unknown }).value)
+    }
+  })
+  expect(rockRefs.has(slots[0])).toBe(true)
+
+  grid.dispose()
+  contacts.dispose()
+  fishMat.dispose()
+  rockMat.dispose()
+  library.dispose()
+})
