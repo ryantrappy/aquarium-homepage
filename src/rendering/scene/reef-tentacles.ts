@@ -155,17 +155,17 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
     // Extended columns often carry only a small papilla. Reserve the
     // round, inflated profile for a minority of the shorter tentacles.
     const bulb = THREE.MathUtils.smoothstep(inflation, .36, .88)
-    const radius = torch ? .0061 + .0011 * turn : .0044 + .0059 * bulb
-    const neck = torch ? radius * (.76 + .08 * wave) : .00365 + .0017 * inflation
+    const radius = torch ? .0054 + .0012 * turn : .0044 + .0059 * bulb
+    const neck = torch ? radius * (.62 + .091 * wave) : .00365 + .0017 * inflation
     path.v0.copy(root)
     if (torch) {
       // Lift the long torch tentacles into the surge. Bent tips turn
       // back with the flow while shorter strands roll over the rim.
       const dx = end.x - .054, dz = end.z + .082
       const skirt = THREE.MathUtils.smoothstep(Math.hypot(dx, dz), .085, .326)
-      head.set(dx * .68 + dz * .34 + .043 + .036 * curl, end.y * .39 + .289 + .046 * wave - .123 * skirt - .066 * dz,
+      head.set(dx * .68 + dz * .34 + .043 + .047 * curl, end.y * .39 + .283 + .063 * wave - .123 * skirt - .066 * dz,
         dz * .605 + .133 + .041 * Math.cos(phase * 3))
-      tangent.set(2.9 * dx - .12 + .90 * twist, 1.24 - .77 * skirt + .76 * Math.sin(phase * 4),
+      tangent.set(2.9 * dx - .12 + .90 * twist, 1.04 - .91 * skirt + .92 * Math.sin(phase * 4),
         2.9 * dz + .39 + .59 * turn)
       path.v1.lerpVectors(root, mid, .69)
       path.v1.x += -.068 + .145 * Math.cos(phase * 2)
@@ -220,7 +220,7 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
       const t = torch ? i / steps : samples[i]
       path.getPoint(t, center)
       path.getTangent(t, axis)
-      const column = THREE.MathUtils.lerp(torch ? .0078 : .00765 + .0014 * twist, neck, t) + (torch ? .00094 : .0011) * Math.sin(Math.PI * t)
+      const column = THREE.MathUtils.lerp(torch ? .0062 : .00765 + .0014 * twist, neck, t) + (torch ? .00037 : .0011) * Math.sin(Math.PI * t)
       ring(column, t * shoulder, seed)
     }
     axis.copy(tangent)

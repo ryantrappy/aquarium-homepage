@@ -8,6 +8,7 @@ import { getSurfaceInputs } from './surface-inputs'
 import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
 import { layerMontipora, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { BRANCH_POLYP_REACH, installBranchShadowRange, joinBranchSeams, shapeRadialCups } from './branch-tissue'
+import { openCandyCanes } from './candy-cane'
 import { growTentacles } from './reef-tentacles'
 import { ACAN_REACH, inflateAcan } from './acan-tissue'
 import { extendScrollPolyps } from './scroll-polyps'
@@ -180,6 +181,28 @@ it.each([true, false])('reserves the actual hammer and torch travel and freezes 
   expect(clocks.map(c => c.value)).toEqual([0, 0])
   reef.dispose()
   caustics.dispose()
+})
+
+it('varies real mint cup heights while leaving every supporting branch fixed', () => {
+  const source = readGeometry('src/rendering/assets/corals/custom-colonies/reef-caulastraea-mint.glb')
+  const { position, color } = source.attributes
+  const before = position.array.slice()
+  const grown = openCandyCanes(source)!
+  verifySkin(grown)
+  const out = grown.getAttribute('position')
+  const heights: number[] = []
+  let stationary = 0
+  for (let i = 0; i < out.count; i++) {
+    if (color.getY(i) < .05) {
+      if (out.getX(i) !== position.getX(i) || out.getY(i) !== position.getY(i)
+          || out.getZ(i) !== position.getZ(i)) throw new Error('Moved a supporting branch')
+      stationary++
+    }
+    if (color.getY(i) > .97) heights.push(out.getY(i) - position.getY(i))
+  }
+  expect(stationary).toBeGreaterThan(2000)
+  expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(.014)
+  expect(position.array.every((x, i) => x === before[i])).toBe(true)
 })
 
 it('gives WebGPU hammer tips volume, distinct pigment and a thinner brown column at the same triangle count', () => {
