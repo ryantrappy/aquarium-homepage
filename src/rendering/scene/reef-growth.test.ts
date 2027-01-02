@@ -431,15 +431,17 @@ it('holds real staghorn cups and arm roots still as the tips retract toward thei
   expect(arm.normalized).toBe(true)
   expect(arm.array).toBeInstanceOf(Int8Array)
   expect(arm.array.subarray(0, 4 * rigid).every(v => v === 0)).toBe(true)
-  expect((arm.count - rigid) / (12 * 10)).toBe(200)
+  // Six of the earlier sites now have a high wall across the exit.
+  expect((arm.count - rigid) / (12 * 10)).toBe(194)
   const p = bent.getAttribute('position')
   const a = new THREE.Vector3(), b = new THREE.Vector3(), travel = new THREE.Vector3()
   const phases = new Set<number>()
-  let invalid = 0
+  let invalid = 0, saturated = 0
   for (let i = rigid; i < arm.count; i += 10) {
     const timing = arm.getW(i + 9)
     phases.add(timing)
     travel.fromBufferAttribute(arm, i + 9)
+    if (Math.max(Math.abs(travel.x), Math.abs(travel.y), Math.abs(travel.z)) === 1) saturated++
     for (let j = 0; j < 10; j++) {
       a.fromBufferAttribute(arm, i + j)
       if (j < 3) {
@@ -458,6 +460,7 @@ it('holds real staghorn cups and arm roots still as the tips retract toward thei
       if (a.sub(b).dot(travel) <= 0) invalid++
     }
   }
+  expect(saturated).toBe(0)
   expect(phases.size).toBeGreaterThan(100)
   expect(invalid).toBe(0)
   const mesh = new THREE.Mesh(bent)

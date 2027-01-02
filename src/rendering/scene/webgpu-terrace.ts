@@ -143,9 +143,9 @@ export function shadeWebGPUTerraceCoral(
     // Citrine has a supplied growth channel. Separate its cream axial
     // growth from olive tissue further down each crowded branch.
     if (colonyId === 'reef-acropora-citrine') {
-      const growth = smoothstep(.52, .94, tip)
+      const growth = smoothstep(.41, .87, tip)
       const stem = mix(vec3(.24, .125, .035), color, tip.mul(.46).add(.39))
-      color = mix(stem, color.mul(.53).add(vec3(.53, .43, .19)), growth)
+      color = mix(stem, color.mul(.53).add(vec3(.66, .57, .31)), growth)
       scattering = growth.mul(.17).add(.13)
     }
     color = color.mul(sun.mul(.24).add(.76)).mul(detail.g.mul(-.54).add(1))
