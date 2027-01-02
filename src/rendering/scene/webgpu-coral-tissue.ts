@@ -105,33 +105,40 @@ function shadePlate(
   return { color, emission, fluorescence }
 }
 
-// The short filaments already have a pinned base and two moving rows.
-// Share a soft green return between neighbouring stems under the canopy.
+// Silky current-swept Green Star Polyps (Briareum) emerging from a fleshy
+// dusty-purple/plum encrusting stolon mat rather than dark spiky turf.
 function shadeCushion(node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>) {
   const detail = corallites(map, .0058)
   const extension = uv(1).x, seed = uv(1).y
-  const tip = smoothstep(.17, .87, extension)
+  const tip = smoothstep(.18, .78, extension)
+  const crown = smoothstep(.48, .94, extension)
   const light = smoothstep(-.60, .64, up)
-  const p = positionGeometry.mul(31)
-  const patch = p.x.add(p.z.sin()).sin().mul(p.z.sub(p.y).cos()).mul(.44).add(.48)
+  const p = positionGeometry.mul(29)
+  const patch = p.x.add(p.z.sin()).sin().mul(p.z.sub(p.y).cos()).mul(.46).add(.48)
   const deepValley = mix(vec3(.028, .115, .036), vec3(.018, .145, .072), patch)
-  const base = vertexColor().rgb.mul(vec3(.34, .49, .31)).add(deepValley.mul(.78))
-  const pigment = mix(vec3(.061, .30, .052), vec3(.79, 1.05, .13), patch.mul(.84).add(seed.mul(.16)))
-  const rimColor = mix(vec3(.20, .54, .16), vec3(.16, .62, .34), patch)
-  const valleyShade = detail.b.mul(.68).add(.58).sub(detail.g.mul(.52)).clamp(0.31, 1.35)
-  const color = base.mul(valleyShade).add(rimColor.mul(detail.r).mul(.62)).add(pigment.mul(tip).mul(.76))
-    .mul(light.mul(.34).add(.66))
+  // Authentic dusty-plum/mauve Briareum encrusting stolon mat confined to the
+  // base crevices and retracted valleys beneath silky glowing green star polyps.
+  const stolon = mix(vec3(.23, .082, .175), vec3(.41, .145, .28), patch.mul(.62).add(detail.b.mul(.38)))
+  const matMask = smoothstep(.10, .54, extension).oneMinus()
+  const base = mix(vertexColor().rgb.mul(vec3(.22, .42, .18)).add(deepValley.mul(.44)), stolon, matMask.mul(.82))
+  const starHeart = smoothstep(.62, .94, seed.mul(17).sin().mul(.5).add(.5)).mul(crown)
+  const pigment = mix(vec3(.07, .60, .12), vec3(.68, 1.24, .14), patch.mul(.74).add(seed.mul(.26)))
+  const petalTip = mix(pigment, vec3(.94, 1.12, .52), starHeart.mul(.36))
+  const rimColor = mix(vec3(.20, .78, .18), vec3(.28, .92, .36), patch)
+  const valleyShade = detail.b.mul(.54).add(.68).sub(detail.g.mul(.30)).clamp(0.46, 1.32)
+  const color = base.mul(valleyShade).add(rimColor.mul(detail.r).mul(.44).mul(tip))
+    .add(petalTip.mul(tip).mul(1.02))
+    .mul(light.mul(.32).add(.68))
   node.vertexColors = false
-  node.roughnessNode = mix(float(.76), float(.44), tip)
-  node.normalNode = reliefNormal(detail.a.mul(.0024).sub(detail.g.mul(.0014)).mul(tip.oneMinus()))
-  // Soft light through each narrow filament keeps the shaded side
-  // legible on the steep front face of the mound.
-  const glow = light.mul(.14).add(.24).add(rim.pow(2.1).mul(.25))
-  const gfp = mix(vec3(.08, 1.05, .28), vec3(.46, 1.18, .12), seed)
-  const fluorescence = gfp.mul(tip.mul(.88).add(detail.r.mul(.32)).add(rim.pow(2.1).mul(.26))).mul(light.mul(.65).add(.35))
-  const transmitted = pigment.mul(extension).mul(light.mul(-.34).add(.79))
-    .add(deepValley.mul(tip.oneMinus()).mul(.46))
-  return { color, emission: color.mul(tip.mul(glow).add(detail.r.mul(.20)).add(.084)).add(transmitted), fluorescence }
+  // Wet hydrated mucus sheen on silky emerald star-polyp filaments and fleshy plum mat.
+  node.roughnessNode = mix(float(.34), float(.16), tip).add(detail.b.mul(.04)).clamp(.13, .42)
+  node.normalNode = reliefNormal(detail.a.mul(.0030).sub(detail.g.mul(.0016)).mul(matMask))
+  const glow = light.mul(.18).add(.30).add(rim.pow(1.85).mul(.38))
+  const gfp = mix(vec3(.12, 1.24, .28), vec3(.56, 1.36, .12), seed)
+  const fluorescence = gfp.mul(tip.mul(.98).add(crown.mul(.44)).add(rim.pow(1.9).mul(.34))).mul(light.mul(.68).add(.32))
+  const transmitted = petalTip.mul(extension).mul(light.mul(-.38).add(.90))
+    .add(stolon.mul(matMask).mul(.24))
+  return { color, emission: color.mul(tip.mul(glow).add(detail.r.mul(.16)).add(.11)).add(transmitted), fluorescence }
 }
 
 // Work in the moving cup's own coordinates. Fade ridges where their arc
@@ -179,28 +186,32 @@ function shadeZoanthids(
   const sunGate = sun.mul(.78).add(.22)
   const sky = attribute('exposure', 'float')
 
-  // The vertex rings already carry this polyp's three pigments. Darken
-  // the fold beneath the fringe rather than painting a second set of rings.
-  const fleck = grain.mul(.37).add(seed.mul(32).cos().mul(.09)).add(1)
+  // The vertex rings already carry this polyp's three pigments. Add subtle
+  // world-position morph warmth so adjacent mats read as distinct natural colonies.
+  const colonyPos = modelWorldMatrix.mul(vec4(0, 0, 0, 1)).xyz
+  const morphShift = colonyPos.x.mul(3.7).add(colonyPos.z.mul(5.3)).sin().mul(.5).add(.5)
+  const morphTint = mix(vec3(1.16, .92, .74), vec3(.96, 1.06, 1.04), morphShift)
+  const fleck = grain.mul(.34).add(seed.mul(32).cos().mul(.12)).add(1)
   const crease = smoothstep(.50, .70, disc.x).mul(smoothstep(.70, .86, disc.x).oneMinus())
-  const relief = disc.y.mul(.14).add(disc.w.mul(.39)).sub(crease.mul(.37)).add(.80)
-  const throat = disc.z.mul(-.78).add(1)
+  const relief = disc.y.mul(.12).add(disc.w.mul(.44)).sub(crease.mul(.34)).add(.82)
+  const throat = disc.z.mul(-.74).add(1)
   const tips = smoothstep(.38, 1, weight)
-  const pulp = tissue.mul(vec3(1.11, .95, .78)).mul(relief).add(vec3(.046, .036, .031))
-    .add(vec3(.118, .105, .062).mul(tips)).mul(throat)
-  const stem = vec3(.135, .081, .067).add(tissue.mul(.30)).mul(grain.mul(.18).add(1))
+  const pulp = tissue.mul(morphTint).mul(relief).add(vec3(.042, .034, .030))
+    .add(vec3(.135, .112, .072).mul(tips)).mul(throat)
+  const stem = vec3(.145, .085, .092).add(tissue.mul(.32)).mul(grain.mul(.18).add(1))
   const color = mix(stem, pulp, column).mul(fleck)
-  node.normalNode = reliefNormal(disc.y.mul(.00039).add(disc.w.mul(.0012))
-    .sub(disc.z.mul(.0014)).add(grain.mul(.00065)).mul(column))
-  node.roughnessNode = mix(float(.61), float(.42), column).add(lash.mul(.08)).add(grain.mul(.044)).sub(disc.w.mul(.09))
+  node.normalNode = reliefNormal(disc.y.mul(.00034).add(disc.w.mul(.00135))
+    .sub(disc.z.mul(.0013)).add(grain.mul(.00058)).mul(column))
+  // Wet gelatinous mucus sheen across rounded buds, oral domes, and soft skirt lashes.
+  node.roughnessNode = mix(float(.34), float(.14), column).add(lash.mul(.04)).add(grain.mul(.032)).sub(disc.w.mul(.05)).clamp(.10, .42)
 
   // The back of a thin lash can be lit through the crown even when its own
   // normal points down. The same colony on a steep wall sees less sky.
   const axis = modelWorldMatrix.mul(vec4(0, 1, 0, 0)).xyz.normalize()
   const overhead = smoothstep(.24, .94, axis.y)
-  const wrap = rim.mul(rim).mul(.29).add(.21)
-  const through = sun.oneMinus().mul(lash.mul(1.07).add(.36)).mul(overhead.mul(.85).add(.15))
-  const crownGlow = disc.w.mul(.58).add(lash.mul(.37)).add(wrap).mul(sunGate).add(through)
+  const wrap = rim.pow(1.75).mul(.42).add(.24)
+  const through = sun.oneMinus().mul(lash.mul(1.22).add(.42)).mul(overhead.mul(.85).add(.15))
+  const crownGlow = disc.w.mul(.64).add(lash.mul(.44)).add(wrap).mul(sunGate).add(through)
   const glow = crownGlow.mul(column).add(column.oneMinus().mul(.14).mul(sunGate))
   const excitation = column.mul(sunGate).mul(sky.mul(.62).add(.38)).mul(overhead.mul(.48).add(.52))
   const eye = smoothstep(.19, .54, disc.x).oneMinus().mul(throat)
