@@ -67,9 +67,12 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false, compa
     crown.y += .023 + .013 * Math.sin(phase * 39)
     const low = 1 - THREE.MathUtils.smoothstep(foot.y, .075, .13)
     crown.z += .036 * low
-    // On the native mesh the raised lip sits forward of the rock.
+    // On the native mesh the raised lip sits forward and leans subtly with tank flow.
     // The anchored base stays inside the original corallite.
-    if (webgpu) crown.z += .032
+    if (webgpu) {
+      crown.x += .016
+      crown.z += .034
+    }
     const axis = crown.clone().sub(foot).normalize()
     const u = new THREE.Vector3(1, 0, 0).cross(axis).normalize()
     const v = new THREE.Vector3().crossVectors(axis, u)
@@ -82,13 +85,13 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false, compa
       const seed = (phase + j * 0.75487766) % 1
       const scale = (webgpu ? .85 : .88) + .16 * Math.cos(a * 5.1) + .09 * r
       const twist = a * 1.7 + phase
-      // The two lobes swell independently. Alternate flatter anchors with
-      // rolled crescents and tilt one end of the face into the current.
-      const fold = webgpu ? .61 + .53 * Math.sin(twist) : 1.17 + .32 * Math.sin(twist)
+      // The two lobes swell independently. Alternate wider cupped anchors with
+      // sinuous rolled crescents and organically varied tip lean into the current.
+      const fold = webgpu ? .74 + .62 * Math.sin(twist) : 1.17 + .32 * Math.sin(twist)
       const lean = Math.sin(a * 2.3 + phase * 6)
       const swell = Math.cos(a * 11)
       radial.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a))
-      const reach = webgpu ? .88 - .34 * r * r + seed * .39 : .93 - .39 * r * r + seed * .37
+      const reach = webgpu ? .91 - .32 * r * r + seed * .41 : .93 - .39 * r * r + seed * .37
       growth.copy(crown).sub(foot).multiplyScalar(reach).addScaledVector(radial, (webgpu ? .055 : .061) * r)
       growth.y += Math.min(0, radial.y) * (webgpu ? .026 : .036) * r * low
       tangent.copy(growth).addScaledVector(up, .016).normalize()
@@ -112,8 +115,8 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false, compa
           // Wrap the membrane around a circular arc. Keeping thickness
           // normal to the arc gives both ends a round return.
           const angle = bend * c
-          const depth = s * thickness * (webgpu ? .98 + cap * (.14 * swell + .26 * c * c + .13 * c * lean) : 1)
-          const rise = webgpu ? 1.06 * c * c + 1.43 * swell * c - .42 : .24 * c * c + (seed - .5) * c
+          const depth = s * thickness * (webgpu ? 1.02 + cap * (.18 * swell + .28 * c * c + .16 * c * lean) : 1)
+          const rise = webgpu ? 1.24 * c * c + 1.56 * swell * c - .44 : .24 * c * c + (seed - .5) * c
           point.copy(center).addScaledVector(x, (radius - depth) * Math.sin(angle) * scale)
             .addScaledVector(z, (radius * (1 - Math.cos(angle)) + depth * Math.cos(angle)) * scale)
             .addScaledVector(tangent, curl * rise)
