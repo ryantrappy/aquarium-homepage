@@ -55,7 +55,7 @@ export const WEBGPU_SHAFT_RAYMARCH_STEPS = 14
 export const WEBGPU_SHAFT_FILTER_OFFSET_TEXELS = 0.5
 export const WEBGPU_SHAFT_PANEL_BEAM_GAIN = 4.6
 export const WEBGPU_SHAFT_PANEL_CORE_GLOW = 0.005
-export const WEBGPU_SHAFT_ALPHA_SCALE = 0.56
+export const WEBGPU_SHAFT_ALPHA_SCALE = 0.28
 export const WEBGPU_SHAFT_TINT_RGB = Object.freeze([0.16, 0.72, 1.06] as const)
 
 /**
@@ -118,9 +118,9 @@ fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: 
     let fade = exp(-depth*0.36) * smoothstep(-2.15,1.45,p.y) * smoothstep(0.03,0.42,depth) * cloudAtten;
     if (fade <= 0.001) { continue; }
     let wave = waveField(surf,t);
-    let curtain = 0.14 + 0.86 * shaftNoise(vec2f(surf.x*7.4+t*0.07,p.y*0.32));
-    let gate = smoothstep(-0.08,0.62,wave.w)*curtain;
-    let beam = pow(beamPattern(surf,t),1.95) * (0.08 + 0.92*gate);
+    let curtain = 0.34 + 0.66 * shaftNoise(vec2f(surf.x*2.6+t*0.05,p.y*0.24));
+    let gate = smoothstep(-0.10,0.68,wave.w)*curtain;
+    let beam = pow(beamPattern(surf,t),1.65) * (0.14 + 0.86*gate);
     sum += (beam * (${WEBGPU_SHAFT_PANEL_BEAM_GAIN.toFixed(1)} * panel) + ${WEBGPU_SHAFT_PANEL_CORE_GLOW.toFixed(3)} * panel) * fade * stride;
   }
   let attenuation = mix(1.0,smoothstep(start,start+2.6,hit)*0.40,smoothstep(-1.35,1.35,end-limit));
@@ -129,18 +129,28 @@ fn reefShafts(st: vec2f, viewZ: f32, eye: vec3f, inverseProjection: mat4x4f, t: 
   return vec4f(vec3f(${WEBGPU_SHAFT_TINT_RGB.map(c => c.toFixed(2)).join(',')})*light,1.0);
 }`, [beam, waveCode])
 
-const cameraFinish = wgslFn<[Node, Node, Node, Node, Node]>(`
-fn reefCameraFinish(col: vec3f, bgAvg: vec3f, dist: f32, st: vec2f, size: vec2f) -> vec3f {
-  // Keep hero reef, corals, sand, and swimming fish tack-sharp; apply ultra-subtle
-  // lens rolloff only to the distant rear tank pane behind the aquascape.
-  let bgSoft = smoothstep(10.8, 13.6, dist) * 0.26;
-  let optical = mix(col, bgAvg, bgSoft);
-  // Subtle natural camera sensor micro-grain in deep blue shadows breaks up sterile CG gradients.
+const cameraFinish = wgslFn<[Node, Node, Node, Node, Node, Node, Node]>(`
+fn reefCameraFinish(col: vec3f, bgAvg: vec3f, edgeR: f32, edgeB: f32, dist: f32, st: vec2f, size: vec2f) -> vec3f {
+  // Keep hero reef, corals, and swimming fish tack-sharp; apply subtle photographic
+  // optical DoF roll-off only to the extreme near foreground edge and deep rear glass.
+  let nearSoft = (1.0 - smoothstep(4.8, 5.95, dist)) * 0.24;
+  let farSoft = smoothstep(10.1, 13.2, dist) * 0.36;
+  let dofWeight = max(nearSoft, farSoft);
+  var optical = mix(col, bgAvg, dofWeight);
+  // Ultra-subtle low-iron thick-glass corner chromatic dispersion near frame outer corners.
+  let centered = st - vec2f(0.5);
+  let cornerMask = smoothstep(0.46, 0.72, length(centered)) * 0.42;
+  optical = vec3f(
+    mix(optical.r, edgeR, cornerMask),
+    optical.g,
+    mix(optical.b, edgeB, cornerMask),
+  );
+  // Fine organic photographic sensor micro-grain breaks up sterile digital gradients.
   let px = floor(st * size);
   let h = fract(sin(dot(px, vec2f(12.9898, 78.233))) * 43758.5453) - 0.5;
   let luma = dot(optical, vec3f(0.2126, 0.7152, 0.0722));
-  let shadowMask = 1.0 - smoothstep(0.015, 0.20, luma);
-  return max(optical + vec3f(h * 0.0048 * shadowMask), vec3f(0.0));
+  let grainAmp = mix(0.0058, 0.0020, smoothstep(0.015, 0.26, luma));
+  return max(optical + vec3f(h * grainAmp), vec3f(0.0));
 }
 `)
 export function createWebGPULighting(
@@ -178,13 +188,16 @@ export function createWebGPULighting(
     color = color.add(dx.add(dy).mul(corner.mul(.12)))
   }
   color = applyWebGPUDepthOptics(color, depth, camera.near, camera.far, photoperiod)
-  const bgStep = vec2(1.5).div(screenSize)
+  const bgStep = vec2(1.8).div(screenSize)
   const bgAvg = source.sample(screenUV.add(vec2(bgStep.x, bgStep.y))).rgb
     .add(source.sample(screenUV.add(vec2(bgStep.x.negate(), bgStep.y))).rgb)
     .add(source.sample(screenUV.add(vec2(bgStep.x, bgStep.y.negate()))).rgb)
     .add(source.sample(screenUV.add(vec2(bgStep.x.negate(), bgStep.y.negate()))).rgb)
     .mul(0.25)
-  color = cameraFinish(color, bgAvg, viewZ.negate(), screenUV, screenSize) as Node<'vec3'>
+  const radialShift = screenUV.sub(vec2(0.5)).mul(vec2(1.35).div(screenSize))
+  const edgeR = source.sample(screenUV.add(radialShift)).r
+  const edgeB = source.sample(screenUV.sub(radialShift)).b
+  color = cameraFinish(color, bgAvg, edgeR, edgeB, viewZ.negate(), screenUV, screenSize) as Node<'vec3'>
   const shaftTexel = vec2(WEBGPU_SHAFT_FILTER_OFFSET_TEXELS).div(shaftTargetSize)
   const smoothShafts = shafts.sample(screenUV.add(vec2(shaftTexel.x, shaftTexel.y))).rgb
     .add(shafts.sample(screenUV.add(vec2(shaftTexel.x.negate(), shaftTexel.y))).rgb)
@@ -192,7 +205,7 @@ export function createWebGPULighting(
     .add(shafts.sample(screenUV.add(vec2(shaftTexel.x.negate(), shaftTexel.y.negate()))).rgb)
     .mul(0.25)
     .mul(photoperiod ? photoperiod.shaftTintScale : vec3(1, 1, 1))
-    .mul(photoperiod ? photoperiod.reefDaylight.mul(.66).add(1) : 1)
+    .mul(photoperiod ? photoperiod.reefDaylight.mul(.20).add(1) : 1)
   const bloomPass = createWebGPUBloomPass(source.rgb)
   const image = renderOutput(vec4(color.add(smoothShafts).add(bloomPass.rgb), 1), renderer.toneMapping, renderer.outputColorSpace)
   const pipeline = new RenderPipeline(renderer, vec4(image.rgb, 1))

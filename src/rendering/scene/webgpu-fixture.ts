@@ -39,16 +39,18 @@ export const REAR_SAND = {
 } as const
 
 // Shape the PBR result in linear light, retaining shadows and tissue detail.
+// Emphasize dominant top-down overhead LED illumination with rich overhang & ventral shadow contrast.
 export const fixtureShader = `
 fn reefFixture(p: vec3f, up: f32, fish: f32, shade: vec3f, crownColor: vec3f, fishShade: vec3f, fishCrown: vec3f) -> vec3f {
   let depth = clamp((${WATER_SURFACE_Y} - p.y) / ${waterDepth}, 0.0, 1.0);
-  let dx = (vec3f(p.x) - vec3f(${centers})) / (1.04 + 0.82 * depth);
-  let dz = (p.z - (${z})) / (2.15 + 1.4 * depth);
+  let dx = (vec3f(p.x) - vec3f(${centers})) / (1.02 + 0.80 * depth);
+  let dz = (p.z - (${z})) / (2.10 + 1.35 * depth);
   let pool = dot(exp(-dx * dx), vec3f(0.98, 1.08, 0.95)) * exp(-dz * dz);
-  let crown = smoothstep(-0.38, 0.76, up);
-  let reach = (0.38 + 0.92 * pool) * (1.12 - 0.55 * depth * depth);
-  let lit = mix(shade, crownColor, crown) * reach;
-  return mix(lit, mix(fishShade, fishCrown, crown) * (0.86 + 0.30 * pool), fish);
+  let crown = smoothstep(-0.20, 0.78, up);
+  let reach = (0.25 + 1.08 * pool) * (1.16 - 0.50 * depth * depth);
+  let lit = mix(shade * 0.84, crownColor * 1.06, crown) * reach;
+  let fishLit = mix(fishShade * 0.72, fishCrown * 1.10, crown) * (0.76 + 0.40 * pool);
+  return mix(lit, fishLit, fish);
 }
 `
 
@@ -75,13 +77,13 @@ fn rearWater(p: vec3f, bottomCol: vec3f, midCol: vec3f, upperCol: vec3f, crownCo
   let dx = (vec3f(p.x) - vec3f(${centers})) / 1.95;
   let spill = dot(exp(-dx * dx), vec3f(0.78, 1.00, 0.74));
   let broadSpill = 0.28 + 0.72 * clamp(spill, 0.0, 1.10);
-  let deepNavy = bottomCol * 0.68;
-  let midSapphire = midCol * 0.56 * smoothstep(0.06, 0.82, h) * broadSpill;
-  let upperTeal = upperCol * 0.48 * smoothstep(0.42, 1.0, h) * spill;
-  let crownGlow = crownCol * 0.62 * pow(h, 5.2) * spill;
+  let deepNavy = bottomCol * 0.62;
+  let midSapphire = midCol * 0.54 * smoothstep(0.06, 0.84, h) * broadSpill;
+  let upperTeal = upperCol * 0.46 * smoothstep(0.42, 1.0, h) * spill;
+  let crownGlow = crownCol * 0.58 * pow(h, 4.6) * spill;
   let d = vec2f(p.x / 1.75, (h - 0.20) / 0.22);
-  let archDepth = exp(-dot(d, d)) * archCol * 0.48;
-  let seamTuck = mix(0.62, 1.0, smoothstep(0.0, 0.16, h));
+  let archDepth = exp(-dot(d, d)) * archCol * 0.46;
+  let seamTuck = mix(0.58, 1.0, smoothstep(0.0, 0.16, h));
   return (deepNavy + midSapphire + upperTeal + crownGlow + archDepth) * seamTuck;
 }
 `

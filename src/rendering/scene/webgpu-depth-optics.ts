@@ -168,10 +168,14 @@ export function applyWebGPUDepthOptics(
         waterSpan.mul(coeffs.y.negate()).exp(),
         waterSpan.mul(coeffs.z.negate()).exp(),
       )
-      const depthBlend = mix(float(0.56), float(RIO_NEGRO_BEER_LAMBERT_BLEND), bw)
+      const depthBlend = mix(float(0.68), float(RIO_NEGRO_BEER_LAMBERT_BLEND), bw)
       const depthTint = mix(vec3(1.0, 1.0, 1.0), absorption, validGeometry.mul(depthBlend))
-
-      result.assign(linearColor.mul(contactShade).mul(aoTint).mul(depthTint))
+      // Subtle underwater marine aerial in-scattering (veiling luminance) lifts distant black levels
+      // slightly so rear fish & corals separate cleanly in depth without fogging foreground subjects.
+      const aerialScatter = smoothstep(0.6, 5.4, waterSpan).mul(validGeometry).mul(bw.oneMinus()).mul(0.085)
+      const veilingColor = vec3(0.014, 0.056, 0.132)
+      const attenuated = linearColor.mul(contactShade).mul(aoTint).mul(depthTint)
+      result.assign(mix(attenuated, veilingColor, aerialScatter))
     })
     return result
   })() as Node<'vec3'>

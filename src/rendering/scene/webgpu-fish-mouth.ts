@@ -80,9 +80,20 @@ export function shadeReefMouth(id: string, lit: Node<'vec4'>, fixture: Node<'vec
   const recess = splitJaw(id) ? float(1) : smoothstep(.81, .93, uv().x).mul(.98).add(.02)
   const depth = varying(pocket.mul(recess))
   // Under the lip only diffuse return light reaches the wet lining.
-  // Attenuate the entire specular response as well as the pigment.
+  // Keep surgeonfish grazing beaks natural warm-ochre/soft-slate rather than a stark black cartoon crease.
   const aperture = smoothstep(.0, .76, depth).oneMinus()
-  const lining = mix(vec3(.008, .003, .006), vec3(.093, .040, .036), aperture)
+  const deepLining = id === 'yellow-tang'
+    ? vec3(.078, .054, .032)
+    : id === 'blue-tang'
+      ? vec3(.024, .034, .064)
+      : vec3(.008, .003, .006)
+  const lipLining = id === 'yellow-tang'
+    ? vec3(.28, .22, .12)
+    : id === 'blue-tang'
+      ? vec3(.095, .135, .22)
+      : vec3(.093, .040, .036)
+  const lining = mix(deepLining, lipLining, aperture)
   const reflected = lining.mul(up.mul(.31).add(.78)).mul(fixture)
-  return vec4(mix(lit.rgb, reflected, smoothstep(0, .012, depth)), lit.a)
+  const blend = id === 'yellow-tang' ? smoothstep(0, .024, depth).mul(.72) : smoothstep(0, .012, depth)
+  return vec4(mix(lit.rgb, reflected, blend), lit.a)
 }

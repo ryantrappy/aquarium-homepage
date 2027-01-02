@@ -456,8 +456,10 @@ export function AquariumScene({
     return () => { cancelled = true; controller.current?.dispose(); controller.current = undefined; acknowledgments.current.forEach(clearTimeout); acknowledgments.current.clear() }
   }, [useFallback, qualityReady, reefQuality])
   useEffect(() => {
-    if (renderer === 'webgpu' && status === 'ready') controller.current?.setNetworkPump?.(networkPump && networkPumpDisplay(networkPump, paused))
-  }, [renderer, status, networkPump, paused])
+    if (renderer === 'webgpu' && status === 'ready') {
+      controller.current?.setNetworkPump?.(!zenMode && networkPump ? networkPumpDisplay(networkPump, paused) : undefined)
+    }
+  }, [renderer, status, networkPump, paused, zenMode])
   const heaterReady = renderer === 'webgpu' && status === 'ready'
   const equipmentReadouts: EquipmentReadouts | undefined = heaterReady && !zenMode && onOpenEquipmentSettings ? {
     heater: heaterInspection({ placement: thermometerPlacement, sensorId: thermometerSensorId, sensors: thermometerSensors, reading: thermometerReading }),
@@ -482,8 +484,10 @@ export function AquariumScene({
     }
   }, [heaterReady, thermometerPlacement, thermometerSensorId, thermometerReading, zenMode])
   useEffect(() => {
-    if (renderer === 'webgpu' && status === 'ready') controller.current?.setDiskReservoir?.(diskReservoir && diskReservoirDisplay(diskReservoir))
-  }, [renderer, status, diskReservoir])
+    if (renderer === 'webgpu' && status === 'ready') {
+      controller.current?.setDiskReservoir?.(!zenMode && diskReservoir ? diskReservoirDisplay(diskReservoir) : undefined)
+    }
+  }, [renderer, status, diskReservoir, zenMode])
   useEffect(() => {
     controller.current?.update(services, paused, configurationReady)
     if (focusedServiceId && !services.some(service => service.id === focusedServiceId)) {

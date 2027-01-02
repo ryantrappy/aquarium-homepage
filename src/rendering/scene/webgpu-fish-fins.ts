@@ -120,26 +120,26 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
     pectoralRootY: -0.170335,
     pectoralRadius: 0.406896,
     pectoralRayFreq: 30,
-    pectoralBaseAlpha: 0.76,
-    pectoralWebAlpha: 0.40,
-    pectoralRayAlphaBoost: 0.30,
-    pectoralEdgeFade: 0.56,
+    pectoralBaseAlpha: 0.74,
+    pectoralWebAlpha: 0.34,
+    pectoralRayAlphaBoost: 0.34,
+    pectoralEdgeFade: 0.62,
     pectoralTexAlphaGain: 0.95,
-    pectoralBacklight: 0.48,
-    pectoralRimColor: [1.0, 0.93, 0.54],
-    dorsalStartY: 0.50,
-    dorsalEdgeY: 0.80,
-    caudalStartS: 0.76,
-    caudalEdgeS: 0.90,
+    pectoralBacklight: 0.62,
+    pectoralRimColor: [1.0, 0.95, 0.62],
+    dorsalStartY: 0.44,
+    dorsalEdgeY: 0.76,
+    caudalStartS: 0.75,
+    caudalEdgeS: 0.89,
     dorsalRayFreq: 24,
     caudalRayFreq: 34,
-    dorsalAnalBacklight: 0.50,
-    caudalBacklight: 0.54,
-    rayContrast: 0.22,
-    caudalHyalineClear: 0.12,
-    finMarginTint: [1.0, 0.91, 0.58],
-    iridescenceStrength: 0.05,
-    iridescenceTint: [0.98, 0.93, 0.62],
+    dorsalAnalBacklight: 0.72,
+    caudalBacklight: 0.76,
+    rayContrast: 0.34,
+    caudalHyalineClear: 0.20,
+    finMarginTint: [1.0, 0.94, 0.68],
+    iridescenceStrength: 0.06,
+    iridescenceTint: [0.98, 0.94, 0.66],
   },
   // Paracanthurus hepatus: dark-based yellow-tipped 16-ray pectoral paddle with narrow clear rim,
   // scalloped cobalt dorsal/anal fins, and thin rayed canary-yellow caudal wedge.
@@ -148,26 +148,26 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
     pectoralRootY: -0.134058,
     pectoralRadius: 0.315966,
     pectoralRayFreq: 32,
-    pectoralBaseAlpha: 0.94,
-    pectoralWebAlpha: 0.72,
-    pectoralRayAlphaBoost: 0.22,
-    pectoralEdgeFade: 0.40,
+    pectoralBaseAlpha: 0.92,
+    pectoralWebAlpha: 0.54,
+    pectoralRayAlphaBoost: 0.30,
+    pectoralEdgeFade: 0.52,
     pectoralTexAlphaGain: 1.15,
-    pectoralBacklight: 0.44,
-    pectoralRimColor: [0.98, 0.90, 0.42],
-    dorsalStartY: 0.52,
-    dorsalEdgeY: 0.82,
+    pectoralBacklight: 0.56,
+    pectoralRimColor: [1.0, 0.92, 0.38],
+    dorsalStartY: 0.48,
+    dorsalEdgeY: 0.80,
     caudalStartS: 0.76,
     caudalEdgeS: 0.89,
-    dorsalRayFreq: 20,
-    caudalRayFreq: 32,
-    dorsalAnalBacklight: 0.30,
-    caudalBacklight: 0.44,
-    rayContrast: 0.22,
-    caudalHyalineClear: 0.14,
-    finMarginTint: [0.46, 0.76, 1.0],
-    iridescenceStrength: 0.11,
-    iridescenceTint: [0.34, 0.70, 0.98],
+    dorsalRayFreq: 22,
+    caudalRayFreq: 34,
+    dorsalAnalBacklight: 0.42,
+    caudalBacklight: 0.58,
+    rayContrast: 0.28,
+    caudalHyalineClear: 0.18,
+    finMarginTint: [0.50, 0.80, 1.0],
+    iridescenceStrength: 0.12,
+    iridescenceTint: [0.34, 0.72, 0.98],
   },
   // Amphiprion ocellaris: rounded tangerine-orange fins bordered by crisp jet-black rims
   // and a fine gossamer pale hyaline outermost tip; warm orange subsurface glow, black rim stays dense.
@@ -176,26 +176,26 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
     pectoralRootY: -0.095238,
     pectoralRadius: 0.304852,
     pectoralRayFreq: 26,
-    pectoralBaseAlpha: 0.92,
-    pectoralWebAlpha: 0.74,
-    pectoralRayAlphaBoost: 0.16,
-    pectoralEdgeFade: 0.30,
+    pectoralBaseAlpha: 0.90,
+    pectoralWebAlpha: 0.62,
+    pectoralRayAlphaBoost: 0.22,
+    pectoralEdgeFade: 0.48,
     pectoralTexAlphaGain: 1.0,
-    pectoralBacklight: 0.34,
-    pectoralRimColor: [1.0, 0.68, 0.34],
-    dorsalStartY: 0.50,
-    dorsalEdgeY: 0.82,
+    pectoralBacklight: 0.46,
+    pectoralRimColor: [1.0, 0.78, 0.54],
+    dorsalStartY: 0.48,
+    dorsalEdgeY: 0.80,
     caudalStartS: 0.75,
     caudalEdgeS: 0.89,
-    dorsalRayFreq: 18,
-    caudalRayFreq: 28,
-    dorsalAnalBacklight: 0.32,
-    caudalBacklight: 0.34,
-    rayContrast: 0.16,
-    caudalHyalineClear: 0.08,
-    finMarginTint: [1.0, 0.64, 0.28],
-    iridescenceStrength: 0.04,
-    iridescenceTint: [0.98, 0.78, 0.56],
+    dorsalRayFreq: 20,
+    caudalRayFreq: 30,
+    dorsalAnalBacklight: 0.44,
+    caudalBacklight: 0.46,
+    rayContrast: 0.22,
+    caudalHyalineClear: 0.16,
+    finMarginTint: [1.0, 0.76, 0.50],
+    iridescenceStrength: 0.05,
+    iridescenceTint: [0.98, 0.80, 0.60],
   },
   // Gramma loreto: sheer hyaline golden pectorals; magenta anterior dorsal (dark spot kept crisp)
   // transitioning to translucent sunlit sunshine-gold rear dorsal, anal, and rounded caudal rays.
@@ -204,26 +204,26 @@ export const WEBGPU_FISH_FIN_PROFILES: Readonly<Record<string, WebGPUFishFinProf
     pectoralRootY: -0.097426,
     pectoralRadius: 0.356921,
     pectoralRayFreq: 26,
-    pectoralBaseAlpha: 0.74,
-    pectoralWebAlpha: 0.40,
-    pectoralRayAlphaBoost: 0.28,
-    pectoralEdgeFade: 0.56,
+    pectoralBaseAlpha: 0.70,
+    pectoralWebAlpha: 0.32,
+    pectoralRayAlphaBoost: 0.30,
+    pectoralEdgeFade: 0.62,
     pectoralTexAlphaGain: 0.95,
-    pectoralBacklight: 0.46,
-    pectoralRimColor: [0.98, 0.88, 0.48],
-    dorsalStartY: 0.48,
-    dorsalEdgeY: 0.80,
-    caudalStartS: 0.74,
-    caudalEdgeS: 0.88,
-    dorsalRayFreq: 20,
-    caudalRayFreq: 30,
-    dorsalAnalBacklight: 0.46,
-    caudalBacklight: 0.52,
-    rayContrast: 0.20,
-    caudalHyalineClear: 0.16,
-    finMarginTint: [0.98, 0.82, 0.52],
-    iridescenceStrength: 0.16,
-    iridescenceTint: [0.82, 0.62, 0.98],
+    pectoralBacklight: 0.58,
+    pectoralRimColor: [1.0, 0.90, 0.54],
+    dorsalStartY: 0.44,
+    dorsalEdgeY: 0.76,
+    caudalStartS: 0.73,
+    caudalEdgeS: 0.87,
+    dorsalRayFreq: 22,
+    caudalRayFreq: 32,
+    dorsalAnalBacklight: 0.62,
+    caudalBacklight: 0.68,
+    rayContrast: 0.26,
+    caudalHyalineClear: 0.28,
+    finMarginTint: [1.0, 0.88, 0.60],
+    iridescenceStrength: 0.17,
+    iridescenceTint: [0.84, 0.64, 0.98],
   },
   // Pterapogon kauderni: ultra-delicate frosted-silver hyaline pectorals, elongated dorsal
   // banners, and deeply forked streamers with crisp pearlescent spots and jet-black leading rays.
@@ -710,7 +710,7 @@ export function evaluateMedianFinMask(
   const s = clamp01((body.snoutZ - p.z) / safeLen)
   const yAbs = Math.abs(p.y) / safeH
   const xThick = Math.abs(p.x) / safeLen
-  const midline = 1 - smoothstepJS(0.010, 0.056, xThick)
+  const midline = 1 - smoothstepJS(0.012, 0.068, xThick)
   const afterHead = smoothstepJS(0.20, 0.34, s)
   const dorsalAnalMask = midline * afterHead * smoothstepJS(profile.dorsalStartY, profile.dorsalEdgeY, yAbs)
   const caudalMask = midline * smoothstepJS(profile.caudalStartS, profile.caudalEdgeS, s)
@@ -775,7 +775,7 @@ fn evalMedianFin(p: vec3f, body: vec3f, region: vec4f, rays: vec4f) -> vec4f {
   let s = clamp((body.x - p.z) / safeLen, 0.0, 1.0);
   let yAbs = abs(p.y) / safeH;
   let xThick = abs(p.x) / safeLen;
-  let midline = 1.0 - smoothstep(0.010, 0.056, xThick);
+  let midline = 1.0 - smoothstep(0.012, 0.068, xThick);
   let afterHead = smoothstep(0.20, 0.34, s);
   let dorsalAnalMask = midline * afterHead * smoothstep(region.x, region.y, yAbs);
   let caudalMask = midline * smoothstep(region.z, region.w, s);
@@ -847,14 +847,22 @@ export function applyWebGPUFishFinOptics(
     }
 
     // Subtle ray-ridge highlight vs sheer translucent inter-ray membrane.
-    const rayTint = mix(float(0.92), float(1.12), rayStrength)
-    const nextColor = color.mul(rayTint)
+    const rayTint = mix(float(0.86), float(1.18), rayStrength)
+    let nextColor = color.mul(rayTint)
+    if (speciesId === 'blue-tang') {
+      // Authentic Paracanthurus hepatus pectoral fan: deep navy shoulder base transitioning
+      // to bright sunlit canary-yellow outer rays and a gossamer clear outermost margin.
+      const yellowBand = smoothstep(0.32, 0.72, radiusNorm).mul(smoothstep(0.98, 0.78, radiusNorm))
+      const baseInk = smoothstep(0.38, 0.08, radiusNorm)
+      nextColor = mix(nextColor, vec3(0.04, 0.11, 0.28), baseInk.mul(0.55))
+      nextColor = mix(nextColor, vec3(1.02, 0.84, 0.14).mul(rayTint), yellowBand.mul(0.82))
+    }
     const backlitWeb = float(profile.pectoralBacklight)
-      .mul(sun.mul(0.36).add(below.mul(0.34)).add(rim.pow(1.65).mul(0.42)).add(0.20))
-      .mul(mix(float(0.72), float(1.18), webFactor))
+      .mul(sun.mul(0.38).add(below.mul(0.34)).add(rim.pow(1.55).mul(0.46)).add(0.22))
+      .mul(mix(float(0.72), float(1.22), webFactor))
     const rimGlow = vec3(...profile.pectoralRimColor)
-      .mul(rim.pow(2.1).mul(0.26).add(rayStrength.mul(0.16)))
-      .mul(sun.mul(0.50).add(0.50))
+      .mul(rim.pow(1.95).mul(0.32).add(rayStrength.mul(0.22)))
+      .mul(sun.mul(0.52).add(0.48))
       .mul(smoothstep(0.12, 0.85, radiusNorm))
       .mul(finalAlpha.max(0.22))
     const nextEmission = emission
@@ -905,19 +913,19 @@ export function applyWebGPUFishFinOptics(
   }
 
   // Backlit subsurface light filtering through the thin median fin web + species edge tint.
-  const webTransmittance = mix(float(0.68), float(1.14), rayRidge.oneMinus())
+  const webTransmittance = mix(float(0.62), float(1.22), rayRidge.oneMinus())
   const finBacklit = nextColor
     .mul(sandBounceTint)
     .mul(skin)
     .mul(backlight)
     .mul(webTransmittance)
-    .mul(sun.mul(0.42).add(below.mul(0.36)).add(rim.pow(1.75).mul(0.44)).add(0.16))
+    .mul(sun.mul(0.46).add(below.mul(0.36)).add(rim.pow(1.60).mul(0.52)).add(0.18))
     .mul(pigmentGate)
 
   const finMarginGlow = vec3(...profile.finMarginTint)
     .mul(outerMargin)
-    .mul(rim.pow(2.0).mul(0.22).add(rayRidge.mul(0.08)))
-    .mul(sun.mul(0.55).add(0.45))
+    .mul(rim.pow(1.80).mul(0.36).add(rayRidge.mul(0.16)))
+    .mul(sun.mul(0.58).add(0.42))
     .mul(pigmentGate)
 
   // Restrained view-angle-dependent guanine iridescence on body scales (peaks at mid-grazing

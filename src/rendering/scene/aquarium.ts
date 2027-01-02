@@ -1306,7 +1306,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
   const glassEnclosure = createGlassEnclosure({
     surfaceY: optics.surfaceY,
     waterDisturbances: waterDisturbances?.uniforms,
-    excludeFromReflections: () => [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, feedingVisuals.group, pistolSandPuffs.mesh, ...pistolMounds.values(), ...(featherDusters ? [featherDusters.group] : []), ...(reservoir ? [reservoir.group] : []), ...(pump ? [pump.plumeGroup] : []), ...fish.map(item => item.root), ...schoolmates.map(item => item.root), ...[...fish, ...schoolmates].flatMap(item => item.burrowCollar ? [item.burrowCollar] : [])],
+    excludeFromReflections: () => [waterSurface, shaftPlane, hazePlane, foregroundParticles, backgroundParticles, bubbles, feedingVisuals.group, pistolSandPuffs.mesh, ...pistolMounds.values(), ...(featherDusters ? [featherDusters.group] : []), ...(reservoir ? [reservoir.group] : []), ...(heater ? [heater.group] : []), ...(pump ? [pump.plumeGroup] : []), ...fish.map(item => item.root), ...schoolmates.map(item => item.root), ...[...fish, ...schoolmates].flatMap(item => item.burrowCollar ? [item.burrowCollar] : [])],
   })
   let pump: ReturnType<typeof createWallPump> | undefined
   let reservoir: ReturnType<typeof createWallReservoir> | undefined
@@ -5571,6 +5571,9 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
       }
       const placementChanged = heater.setDisplay(display)
       syncWallHeaterObstacle()
+      if (wasVisible !== heater.group.visible || placementChanged) {
+        shadowRefreshRequired = true
+      }
       if (loaded && heater.group.visible && (!wasVisible || placementChanged)) {
         relocateFishClearOfWallHeater()
       }

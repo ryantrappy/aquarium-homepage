@@ -93,9 +93,9 @@ export function evaluateFishSandShadowFactor(
 }
 
 /** Warm natural aragonite carbonate crest tint compensating for 16,000K overhead reef LEDs. */
-export const WEBGPU_SAND_CREST_TINT = Object.freeze([1.04, 0.95, 0.73] as const)
+export const WEBGPU_SAND_CREST_TINT = Object.freeze([1.14, 1.05, 0.83] as const)
 /** Cool underwater reef-blue tint in flow-sculpted sand ripple troughs. */
-export const WEBGPU_SAND_TROUGH_TINT = Object.freeze([0.67, 0.72, 0.80] as const)
+export const WEBGPU_SAND_TROUGH_TINT = Object.freeze([0.63, 0.72, 0.85] as const)
 /** Subtle warm mineral detritus blend around live-rock bases. */
 export const WEBGPU_SAND_DETRITUS_TINT = Object.freeze([0.75, 0.68, 0.54] as const)
 
@@ -196,7 +196,7 @@ export function shadeWebGPUSand(
   // or fine leached pale quartz silica crests & warm amber troughs in Rio Negro mode (`bw=1`).
   const troughTint = mix(vec3(...WEBGPU_SAND_TROUGH_TINT), vec3(...RIO_NEGRO_SAND_TROUGH_TINT), bw)
   const crestTint = mix(vec3(...WEBGPU_SAND_CREST_TINT), vec3(...RIO_NEGRO_SAND_CREST_TINT), bw)
-  const sandGrade = mix(troughTint, crestTint, mix(rippleCrest, float(.50), reef.mul(.29)))
+  const sandGrade = mix(troughTint, crestTint, mix(rippleCrest, float(.50), reef.mul(.14)))
   const aragonite = aragoniteGrains(maps.grains, p)
   color = color.mul(sandGrade).mul(mix(aragonite.color, vec3(1), bw))
 
@@ -248,8 +248,8 @@ export function shadeWebGPUSand(
   }
 
   // Analytic bump-gradient normal perturbation so overhead reef LEDs sculpt sand ripples & grains.
-  const bumpHeight = ripple.mul(0.062).add(grainLuma.sub(0.5).mul(mix(.0065, .0095, bw)))
-    .add(aragonite.height.mul(0.0058).mul(reef))
+  const bumpHeight = ripple.mul(0.112).add(grainLuma.sub(0.5).mul(mix(.0085, .0105, bw)))
+    .add(aragonite.height.mul(0.0092).mul(reef))
   const dx = dFdx(positionView)
   const dy = dFdy(positionView)
   const u = cross(dy, materialNormal)
@@ -261,11 +261,13 @@ export function shadeWebGPUSand(
 
   // Matte aragonite base with subtle calcite/shell micro-grain specular glints on ripple crests.
   const sparklePhase = p.x.mul(47.3).add(z.mul(31.7)).sin().mul(p.x.mul(29.1).sub(z.mul(53.9)).cos())
-  const calciteGlint = smoothstep(0.72, 0.94, sparklePhase.mul(0.5).add(0.5).mul(grainLuma.mul(0.6).add(0.65)))
+  const calciteGlint = smoothstep(0.70, 0.92, sparklePhase.mul(0.5).add(0.5).mul(grainLuma.mul(0.6).add(0.65)))
     .mul(rippleCrest.mul(0.65).add(0.35))
-  node.roughnessNode = float(0.94).sub(rippleCrest.mul(0.07)).sub(calciteGlint.mul(0.36)).clamp(0.50, 0.96)
+  node.roughnessNode = float(0.93).sub(rippleCrest.mul(0.08)).sub(calciteGlint.mul(0.40)).clamp(0.46, 0.95)
 
-  return color.mul(reefSandOcclusion(maps.contact, p).mul(reef).oneMinus())
+  // Cool marine-tinted soft contact shadow around rubble/clam bases (avoids black charcoal AO rings).
+  const sandContact = reefSandOcclusion(maps.contact, p).mul(reef)
+  return color.mul(mix(vec3(1.0), vec3(0.46, 0.56, 0.76), sandContact.mul(0.72)))
 }
 
 function applyScatterUpgrade(mesh: InstancedMesh, name: ScatterMeshName): void {

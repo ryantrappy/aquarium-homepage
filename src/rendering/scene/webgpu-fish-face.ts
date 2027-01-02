@@ -70,9 +70,11 @@ export function bindWebGPUFishFace(root: Object3D, clip: AnimationClip, bodyLeng
       const effort = MathUtils.clamp(speedNorm, 0, 1.65) / 1.65
       phase = (phase + dt * cycle * (0.68 + 0.74 * effort)) % cycle
       // Breathing persists in pectoral cruise and when a benthic fish perches.
-      const excursion = 0.52 + 0.38 * effort
-      const gillBreath = (0.5 - 0.5 * Math.sin(phase)) * excursion
-      const jawBreath = (0.5 - 0.5 * Math.cos(phase)) * excursion
+      // Keep resting jaw respiration subtle so forward-facing fish never gape open.
+      const gillExcursion = 0.52 + 0.38 * effort
+      const jawExcursion = 0.30 + 0.26 * effort
+      const gillBreath = (0.5 - 0.5 * Math.sin(phase)) * gillExcursion
+      const jawBreath = (0.5 - 0.5 * Math.cos(phase)) * jawExcursion
       const strike = evaluatePelletMouthStrike(nipPulse)
       if (leftGill && rightGill) {
         leftGill(gillBreath)

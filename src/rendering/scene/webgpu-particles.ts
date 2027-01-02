@@ -190,15 +190,16 @@ export function createWebGPUParticleMaterial(
     })
   }
 
-  // Sunlit drifting marine-snow / plankton motes, catching delicate warm-aqua bokeh glints
-  // under overhead LED clusters and transitioning to nocturnal bioluminescence on Actinic Night (AQ-235).
-  const baseScaleNode = mix(0.84, 1.92, seedHash)
-  const softDisc = exp(r2.negate().mul(3.4)).mul(smoothstep(1.0, 0.62, r))
+  // Soft out-of-focus bokeh marine-snow / plankton motes catching gentle aqua-warm scatter
+  // under overhead LED clusters (avoiding stark pinpoint white pixel dots) and transitioning
+  // to nocturnal bioluminescence on Actinic Night (AQ-235).
+  const baseScaleNode = mix(0.75, 2.25, seedHash)
+  const softDisc = exp(r2.negate().mul(2.1)).mul(smoothstep(1.0, 0.35, r))
   const beamLit = clamp(ledPool, 0.0, 1.0).mul(heightLight)
-  const glintBoost = smoothstep(0.72, 0.98, seedHashB).mul(beamLit).mul(0.55)
-  const rawColorNode = mix(vec3(0.46, 0.70, 0.86), vec3(1.08, 1.04, 0.94), beamLit.mul(0.84)).add(vec3(0.42, 0.50, 0.58).mul(glintBoost))
+  const glintBoost = smoothstep(0.76, 0.98, seedHashB).mul(beamLit).mul(0.28)
+  const rawColorNode = mix(vec3(0.28, 0.56, 0.78), vec3(0.74, 0.86, 0.92), beamLit.mul(0.78)).add(vec3(0.24, 0.36, 0.44).mul(glintBoost))
   const baseColorNode = tintNode ? rawColorNode.mul(tintNode) : rawColorNode
-  const baseOpacityNode = clamp(float(style.opacity).mul(mix(0.85, 2.05, beamLit).add(glintBoost)).mul(softDisc), 0.0, 0.82)
+  const baseOpacityNode = clamp(float(style.opacity).mul(mix(0.42, 1.12, beamLit).add(glintBoost)).mul(softDisc), 0.0, 0.42)
 
   if (bioGate && nocturnal?.timeNode) {
     const bioFreq = mix(0.45, 1.15, seedHash)

@@ -39,6 +39,9 @@ const mock = vi.hoisted(() => ({
   tapClamAt: vi.fn(() => false),
   setPointerReactionsEnabled: vi.fn(),
   setPointerPresence: vi.fn(),
+  setWallHeater: vi.fn(),
+  setNetworkPump: vi.fn(),
+  setDiskReservoir: vi.fn(),
   tapGlass: vi.fn(() => true),
   captureSnapshot: vi.fn<() => Promise<Blob | null>>().mockResolvedValue(new Blob(['png'], { type: 'image/png' })),
 }))
@@ -1548,6 +1551,97 @@ describe('Zen display mode & live snapshot wiring in AquariumScene (AQ-180)', ()
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
     expect(mock.resetZoom).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides the 3D wall heater, pump, and reservoir on WebGPU in Zen mode and restores them on exit', async () => {
+    Object.defineProperty(navigator, 'gpu', { configurable: true, value: {} })
+    const networkPump = {
+      enabled: true,
+      selection: ':auto',
+      sources: [{ id: 'eth0', label: 'eth0' }],
+      reading: {
+        status: 'fresh' as const,
+        sourceId: 'eth0',
+        label: 'eth0',
+        ingressBytesPerSecond: 12000,
+        egressBytesPerSecond: 8000,
+        unit: 'B/s' as const,
+        observedAt: '2027-01-01T00:00:00Z',
+        ageMs: 250,
+      },
+      select: vi.fn(),
+    }
+    const diskReservoir = {
+      enabled: true,
+      scope: 'all',
+      sources: [{ id: 'root', label: 'Root' }],
+      reading: {
+        scopeId: 'all',
+        label: 'All configured disks',
+        status: 'fresh' as const,
+        totalBytes: '100000000000',
+        availableBytes: '60000000000',
+        availablePercent: 60,
+        observedAt: '2027-01-01T00:00:00Z',
+      },
+      select: vi.fn(),
+    }
+    try {
+      await act(async () => {
+        root.render(
+          <AquariumScene
+            key="zen-equipment-webgpu"
+            services={services}
+            paused={false}
+            thermometerPlacement="front"
+            networkPump={networkPump}
+            diskReservoir={diskReservoir}
+            zenMode={false}
+          />,
+        )
+      })
+      await vi.waitFor(() => {
+        expect(mock.setWallHeater).toHaveBeenLastCalledWith(expect.objectContaining({ placement: 'front' }))
+        expect(mock.setNetworkPump).toHaveBeenLastCalledWith(expect.any(Object))
+        expect(mock.setDiskReservoir).toHaveBeenLastCalledWith(expect.any(Object))
+      })
+
+      await act(async () => {
+        root.render(
+          <AquariumScene
+            key="zen-equipment-webgpu"
+            services={services}
+            paused={false}
+            thermometerPlacement="front"
+            networkPump={networkPump}
+            diskReservoir={diskReservoir}
+            zenMode
+          />,
+        )
+      })
+      expect(mock.setWallHeater).toHaveBeenLastCalledWith(undefined)
+      expect(mock.setNetworkPump).toHaveBeenLastCalledWith(undefined)
+      expect(mock.setDiskReservoir).toHaveBeenLastCalledWith(undefined)
+
+      await act(async () => {
+        root.render(
+          <AquariumScene
+            key="zen-equipment-webgpu"
+            services={services}
+            paused={false}
+            thermometerPlacement="front"
+            networkPump={networkPump}
+            diskReservoir={diskReservoir}
+            zenMode={false}
+          />,
+        )
+      })
+      expect(mock.setWallHeater).toHaveBeenLastCalledWith(expect.objectContaining({ placement: 'front' }))
+      expect(mock.setNetworkPump).toHaveBeenLastCalledWith(expect.any(Object))
+      expect(mock.setDiskReservoir).toHaveBeenLastCalledWith(expect.any(Object))
+    } finally {
+      Reflect.deleteProperty(navigator, 'gpu')
+    }
   })
 
   it('exposes controller.captureSnapshot via snapshotCaptureRef when ready and clears it on failure', async () => {

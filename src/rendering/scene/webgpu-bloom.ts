@@ -4,9 +4,9 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 
 /** Selective linear-HDR bloom parameters targeting only peak glints, caustic cusps, and actinic tips. */
 export const WEBGPU_BLOOM_CONFIG = Object.freeze({
-  strength: 0.26,
-  radius: 0.42,
-  threshold: 1.02,
+  strength: 0.27,
+  radius: 0.45,
+  threshold: 1.08,
   maxInputRadiance: 6.0,
 } as const)
 
