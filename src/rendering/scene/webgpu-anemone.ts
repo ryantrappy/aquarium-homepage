@@ -50,12 +50,14 @@ export {
 export const WEBGPU_ANEMONE_PRIMITIVE_ID = 'anemone_tentacle_crown'
 
 export type WebGPUAnemoneDeflectionUniforms = Readonly<{
+  host: { value: Vector4 }
   posRadius: readonly [{ value: Vector4 }, { value: Vector4 }, { value: Vector4 }]
   axisWeight: readonly [{ value: Vector4 }, { value: Vector4 }, { value: Vector4 }]
 }>
 
 export function createWebGPUAnemoneDeflectionUniforms(): WebGPUAnemoneDeflectionUniforms {
   return {
+    host: { value: new Vector4(0, 0, 0, 0) },
     posRadius: [
       { value: new Vector4(0, 0, 0, 0) },
       { value: new Vector4(0, 0, 0, 0) },
@@ -81,7 +83,10 @@ function clampScalar(value: number, min: number, max: number): number {
 export function writeWebGPUAnemoneDeflectionUniforms(
   uniforms: WebGPUAnemoneDeflectionUniforms,
   slots: readonly WebGPUAnemoneDeflectorSlot[],
+  host?: import('./anemone-host').AnemoneCrownZone,
 ): void {
+  if (host) uniforms.host.value.set(host.x, host.y, host.z, host.radius)
+  else uniforms.host.value.set(0, 0, 0, 0)
   for (let i = 0; i < WEBGPU_ANEMONE_DEFLECTOR_SLOTS; i++) {
     const slot = slots[i]
     const posTarget = uniforms.posRadius[i]!.value
@@ -199,7 +204,9 @@ fn reefAnemoneDeflect(
     smoothstep(0.02, 0.12, strandLenLocal),
     hasStrand > 0.5
   );
-  let uFlex = smoothstep(0.06, 0.96, w);
+  // The pressed shaft parts first, then its free end curls back
+  // against the flank. Keep the entire bulb on the same transform.
+  let uFlex = smoothstep(0.06, 0.82, w) * (1.0 - 0.12 * smoothstep(0.79, 1.0, w));
   let flex = uFlex * uFlex * (1.0 + 0.55 * (1.0 - uFlex)) * strandMask;
   let totalWeight = clamp(axisW0.w, 0.0, 1.0) + clamp(axisW1.w, 0.0, 1.0) + clamp(axisW2.w, 0.0, 1.0);
   if (flex <= 0.0001 || totalWeight <= 0.0001) {

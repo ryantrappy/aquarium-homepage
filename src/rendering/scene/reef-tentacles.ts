@@ -152,8 +152,11 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
     // A drawn-out column has less volume left in the vesicle. Carry the
     // same inflation through the neck, swelling and translucent shoulder.
     const inflation = .5 + .29 * twist + .21 * Math.cos(32 * end.x + 10 * end.z)
-    const radius = torch ? .0061 + .0011 * turn : .0053 + .0045 * inflation
-    const neck = torch ? radius * (.76 + .08 * wave) : .0045 + .00095 * inflation
+    // Extended columns often carry only a small papilla. Reserve the
+    // round, inflated profile for a minority of the shorter tentacles.
+    const bulb = THREE.MathUtils.smoothstep(inflation, .36, .88)
+    const radius = torch ? .0061 + .0011 * turn : .0044 + .0059 * bulb
+    const neck = torch ? radius * (.76 + .08 * wave) : .00365 + .0017 * inflation
     path.v0.copy(root)
     if (torch) {
       // Lift the long torch tentacles into the surge. Bent tips turn
@@ -180,23 +183,25 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
       const x = r * Math.cos(a), z = r * Math.sin(a)
       const fold = Math.sin(22 * x + 8 * z) + .62 * Math.cos(29 * z - 5 * x)
       const hollow = 1 - THREE.MathUtils.smoothstep(r, .02, .11)
-      const lift = .019 * fold + .026 * turn + .24 * (end.y - .19) - .049 * hollow
+      const drape = reach * (.5 + .5 * Math.sin(phase * 13 + fold))
+      const lift = .022 * fold + .036 * turn - .038 * drape + .013 * (1 - bulb) + .24 * (end.y - .19) - .049 * hollow
       const y = .144 + .13 * Math.cos(polar) + lift + .054 * x - .078 * z
-      head.set(1.025 * x + .085 * y + .012 * fold, Math.max(.091 + .014 * wave, y), z * .94)
-      tangent.set(2 * x + .35 * fold - .44 * twist, .43 + .71 * Math.cos(polar) + .18 * curl,
-        1.8 * z + .35 * turn)
+      head.set(1.025 * x + .085 * y + .012 * fold - .021 * drape,
+        Math.max(.099 + .013 * wave, y), z * .94 + .026 * drape)
+      tangent.set(2 * x + .52 * fold - .68 * twist, Math.max(.078, .39 + .71 * Math.cos(polar) + .24 * curl - .36 * drape),
+        1.8 * z + .49 * turn + .42 * drape)
       path.v1.lerpVectors(root, mid, .91)
       path.v1.x += .031 * curl - .014 * fold
-      path.v1.y = THREE.MathUtils.lerp(root.y, head.y, .34) + .019 * wave
+      path.v1.y = THREE.MathUtils.lerp(root.y, head.y, .34) + .019 * wave + .061 * drape
       path.v1.z += .026 * Math.cos(phase * 2)
     }
     const gap = torch ? .0192 : .0215
     if (tips.some(tip => tip.center.distanceToSquared(head) < gap * gap)) continue
     const start = skin.vertexCount
     tangent.normalize()
-    const length = torch ? radius : .0126 - .0039 * inflation + .0022 * wave
+    const length = torch ? radius : .0134 - .0042 * inflation + .0022 * wave
     path.v3.copy(head).addScaledVector(tangent, -1.32 * length)
-    const handle = torch ? .074 + .031 * wave : .052 + .015 * curl
+    const handle = torch ? .074 + .031 * wave : .057 + .024 * curl
     path.v2.copy(path.v3).addScaledVector(tangent, -handle)
     easeTightBends(path, torch ? .84 : .962)
     // Rotate the bead into the eased tangent. Translate both control
@@ -215,7 +220,7 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
       const t = torch ? i / steps : samples[i]
       path.getPoint(t, center)
       path.getTangent(t, axis)
-      const column = THREE.MathUtils.lerp(torch ? .0078 : .0088, neck, t) + (torch ? .00094 : .0011) * Math.sin(Math.PI * t)
+      const column = THREE.MathUtils.lerp(torch ? .0078 : .00765 + .0014 * twist, neck, t) + (torch ? .00094 : .0011) * Math.sin(Math.PI * t)
       ring(column, t * shoulder, seed)
     }
     axis.copy(tangent)

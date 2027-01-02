@@ -161,6 +161,19 @@ function shade(
     const polished = applyWebGPUSpeciesPolish(node, fishSpecies, color, up, rim, emission)
     color = polished.color
     emission = polished.emission
+    if (fishSpecies === 'ocellaris-clownfish' && anemoneDeflection && !node.defines?.FISH_EYE) {
+      // A flattened envelope follows the mounted oral disc. Sample the
+      // deformed flank so the near side darkens as it rolls into the host.
+      const host = reference('value', 'vec4', anemoneDeflection.host)
+      const offset = positionWorld.sub(host.xyz).mul(vec3(1, 1.47, 1))
+      const distance = offset.length().div(host.w.max(.001))
+      const contact = smoothstep(.67, 1.26, distance).oneMinus().mul(step(.001, host.w))
+      const facing = smoothstep(-.9, .85, dot(normalWorldGeometry, offset.div(offset.length().max(.001)))).oneMinus()
+      const shadow = contact.mul(facing.mul(.62).add(.38))
+      const returnLight = color.mul(vec3(.49, .104, .057)).mul(shadow)
+      color = color.mul(shadow.mul(-.46).add(1))
+      emission = emission.mul(shadow.mul(-.35).add(1)).add(returnLight)
+    }
   }
   if (inputs.fishCamouflage && !node.defines?.FISH_EYE) {
     // Retain the grouper's bars and blotches, sparing glossy eyes in the body atlas.
@@ -365,8 +378,8 @@ export function createSurfaceLibrary(
     setClamReaction(retract: number, breathTime: number) {
       writeWebGPUClamUniforms(clamUniforms, retract, breathTime)
     },
-    setAnemoneDeflection(slots: readonly WebGPUAnemoneDeflectorSlot[]) {
-      writeWebGPUAnemoneDeflectionUniforms(anemoneDeflection, slots)
+    setAnemoneDeflection(slots: readonly WebGPUAnemoneDeflectorSlot[], host?: import('./anemone-host').AnemoneCrownZone) {
+      writeWebGPUAnemoneDeflectionUniforms(anemoneDeflection, slots, host)
     },
     setCoralPolypResponse(state: CoralPolypResponseState) {
       writeWebGPUCoralPolypUniforms(polypResponse, state)
