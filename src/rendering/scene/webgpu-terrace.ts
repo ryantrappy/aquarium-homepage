@@ -89,28 +89,30 @@ export function shadeWebGPUTerraceCoral(
   let scattering: Node<'float'> = float(.15)
   let fluorescence: Node<'vec3'> = vec3(0, 0, 0)
   if (scroll) {
-    // In the supplied whorl profile the edge is at .28 cubed, while
-    // larger values face into the cup. Overlay polyps use the red channel.
-    const margin = smoothstep(.013, .022, tip).mul(smoothstep(.023, .038, tip).oneMinus())
+    // Hydrated olive-bronze Turbinaria reniformis with fleshy butter-yellow
+    // tubular polyp crowns, wet underwater sheen, and a pale creamy-gold
+    // calcified growth margin along each undulating scroll shelf.
+    const margin = smoothstep(.010, .021, tip).mul(smoothstep(.024, .054, tip).oneMinus())
     const wall = smoothstep(.08, .64, mask.r)
-    const lip = smoothstep(.45, .91, mask.r)
-    const tissue = mix(vec3(.385, .14, .064), vec3(.35, .204, .063), mask.b)
+    const lip = smoothstep(.42, .89, mask.r)
+    const tissue = mix(vec3(.34, .25, .068), vec3(.45, .38, .088), mask.b)
     const pit = detail.g.mul(wall.oneMinus())
-    const pigment = detail.b.mul(.76).add(.61).sub(pit.mul(.71)).add(detail.r.mul(.51))
-    const plate = mix(baseColor.mul(vec3(.83, .87, .58)), tissue, .54).mul(pigment)
-    const band = mix(plate, vec3(.72, .53, .088).mul(pigment), margin.mul(.68))
-    const crown = mix(vec3(.38, .175, .047), vec3(.91, .58, .054), mask.b)
+    const pigment = detail.b.mul(.74).add(.64).sub(pit.mul(.62)).add(detail.r.mul(.56))
+    const plate = mix(baseColor.mul(vec3(.88, .92, .56)), tissue, .52).mul(pigment)
+    const rimGold = vec3(1.06, .88, .32).mul(detail.b.mul(.28).add(.88))
+    const band = mix(plate, rimGold, margin.mul(.78))
+    const crown = mix(vec3(.58, .38, .065), vec3(1.14, .88, .15), mask.b)
     const cup = smoothstep(.13, .30, mask.r).mul(lip.oneMinus())
-    color = mix(band, crown.mul(pigment), lip.mul(.58).add(wall.mul(.25)))
-      .mul(sun.mul(.23).add(.77))
-    scattering = lip.mul(.37).add(wall.mul(.08)).add(margin.mul(.14)).add(.17)
-    color = color.mul(cup.mul(-.36).add(1))
-    contact = mask.a.pow(1.55).mul(.86).add(.14)
-    node.normalNode = reliefNormal(detail.a.mul(.0043).sub(pit.mul(.0022)).mul(wall.mul(-.74).add(1)))
-    node.roughnessNode = mix(float(.79), float(.41), lip)
-    sssStrength *= .54
-    glowStrength *= .28
-    fluorescence = vec3(.91, .81, .054).mul(lip.mul(.59).add(margin.mul(.26)))
+    color = mix(band, crown.mul(pigment), lip.mul(.74).add(wall.mul(.24)))
+      .mul(sun.mul(.26).add(.74))
+    scattering = lip.mul(.52).add(wall.mul(.14)).add(margin.mul(.44)).add(.18)
+    color = color.mul(cup.mul(-.38).add(1))
+    contact = mask.a.pow(1.42).mul(.82).add(.18)
+    node.normalNode = reliefNormal(detail.a.mul(.0056).sub(pit.mul(.0028)).mul(wall.mul(-.72).add(1)))
+    node.roughnessNode = mix(float(.34), float(.15), lip).sub(margin.mul(.04)).clamp(.12, .40)
+    sssStrength *= .78
+    glowStrength *= .38
+    fluorescence = vec3(1.02, .92, .12).mul(lip.mul(.72).add(margin.mul(.48)))
       .mul(sunGate).mul(contact)
   } else if (cane) {
     // The supplied growth mask is v cubed along each head. Blue stores a
