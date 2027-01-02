@@ -235,7 +235,7 @@ function shadeAcan(
   const speck = smoothstep(.10, .48, base.b.add(grain.mul(.091)))
   const ridge = smoothstep(.855, 1.06, crest.add(grain.mul(.21)))
   const breakup = smoothstep(.24, .81, patch.add(bead.sub(.5).mul(.49)))
-  const band = ridge.mul(breakup).mul(.71).add(speck.mul(.22)).clamp().mul(cushion)
+  const band = ridge.mul(breakup).mul(.51).add(speck.mul(.22)).clamp().mul(cushion)
   const granules = smoothstep(.08, .71, detail.g.add(detail.r.mul(.28)).add(grain.mul(.18)))
     .mul(bead.mul(.35).add(.74)).mul(cushion)
   const red = mix(vec3(.91, .054, .014), vec3(1.14, .148, .025), hue)
@@ -263,14 +263,15 @@ function shadeAcan(
 
   // Keep the existing baked normal and use much less relief on top of the
   // already raised ribs. Only the soft tissue carries fine granules.
-  const height = granules.mul(.0023).add(crest.mul(bead).mul(cushion).mul(.0013))
+  const vesicle = smoothstep(.51, .94, detail.r.add(grain.mul(.28))).mul(cushion)
+  const height = granules.mul(.0012).add(vesicle.mul(.00094)).add(crest.mul(bead).mul(cushion).mul(.00071))
     .sub(mouth.y.mul(.0018))
   node.normalNode = reliefNormal(mix(mottling.a.mul(.006), height, flesh))
-  node.roughnessNode = float(.86).sub(flesh.mul(.12)).sub(granules.mul(.21)).sub(oral.mul(.11)).add(grain.mul(.06))
+  node.roughnessNode = float(.81).sub(flesh.mul(.44)).sub(vesicle.mul(.105)).sub(oral.mul(.035)).add(grain.mul(.049))
 
   const light = smoothstep(-.66, .78, up)
   const edge = rim.mul(rim)
-  const fill = light.mul(-.42).add(.84).add(edge.mul(.4))
+  const fill = light.mul(-.32).add(.60).add(edge.mul(.61))
   const tipLight = tips.pow(3)
   let emission = color.mul(fill.add(tipLight.mul(.49))).add(stripe.mul(band).mul(.41)).mul(flesh)
   const bodyGlow = mix(vec3(1.16, .16, .10), vec3(1.26, .36, .08), hue)

@@ -8,6 +8,7 @@ import { getSurfaceInputs } from './surface-inputs'
 import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
 import { layerMontipora, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { BRANCH_POLYP_REACH, installBranchShadowRange, joinBranchSeams, shapeRadialCups } from './branch-tissue'
+import { growChalice } from './chalice-growth'
 import { openCandyCanes } from './candy-cane'
 import { growTentacles } from './reef-tentacles'
 import { ACAN_REACH, inflateAcan } from './acan-tissue'
@@ -850,6 +851,22 @@ it('keeps new Montipora growth on both faces of the bevel of each WebGPU fan', (
   expect(source.hasAttribute('plateMargin')).toBe(false)
   expect(layers.getAttribute('position').array).toEqual(compatibility.getAttribute('position').array)
   expect(layers.index!.count).toBe(source.index!.count * 4)
+})
+
+it('raises the orange mouths and curls all three lagoon rims back onto their supports', () => {
+  const source = readGeometry('src/rendering/assets/corals/custom-colonies/reef-echinophyllia-lagoon.glb')
+  const mesh = growChalice(source)!
+  verifySkin(mesh)
+  const { position, color } = mesh.attributes
+  const eyes = new Set<number>(), rims = new Set<number>()
+  for (let i = 0; i < position.count; i++) {
+    const lift = position.getY(i) - source.attributes.position.getY(i)
+    if (lift > .015 && color.getX(i) > .8) eyes.add(color.getZ(i))
+    if (lift < -.021 && color.getY(i) > .015) rims.add(color.getZ(i))
+  }
+  expect(eyes.size).toBe(3)
+  expect(rims).toEqual(eyes)
+  expect(source.attributes.color.array.every((value, i) => i % 4 !== 0 || value === 0)).toBe(true)
 })
 
 it('seats both inclined chalice supports without moving the plates or changing the source geometry', () => {
