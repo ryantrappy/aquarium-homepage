@@ -6,6 +6,11 @@ import { CoralSkin } from './coral-skin'
 // together. The same spatial field must meet across the authored UV seams.
 export function finishMontipora(plates: THREE.BufferGeometry) {
   const { position, normal, uv, plateMargin } = plates.attributes
+  // The rosette stream matches the static plate layout only. Retain
+  // replacement meshes with other attributes (e.g. a second UV set).
+  if (!plates.index || !position || !normal || !uv || !plateMargin ||
+      Object.keys(plates.attributes).length !== 4 ||
+      [position, normal, uv, plateMargin].some(a => !(a.array instanceof Float32Array))) return plates
   const skin = new CoralSkin()
   const occupied = new Set<number>()
   const base = new THREE.Vector3(), axis = new THREE.Vector3(), point = new THREE.Vector3()
@@ -52,6 +57,7 @@ export function finishMontipora(plates: THREE.BufferGeometry) {
     Float32Array.from({ length: profile.count }, (_, i) => profile.getX(i)), 1))
   polyps.deleteAttribute('uv1')
   const merged = mergeGeometries([plates, polyps])
+  if (!merged) return plates
   merged.computeBoundingBox()
   merged.computeBoundingSphere()
   return merged
