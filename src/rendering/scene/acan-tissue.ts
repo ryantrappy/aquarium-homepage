@@ -109,6 +109,14 @@ export function inflateAcan(source: THREE.BufferGeometry, compact = false): THRE
     const curves = rows.map(row => new THREE.CatmullRomCurve3(row.points, true, 'catmullrom'))
     const loft = new THREE.CatmullRomCurve3([], false, 'catmullrom')
     const wall = Array.from({ length: sides }, (_, k) => curves.map(curve => curve.getPoint(k / sides)))
+    // Different states of inflation stretch the oral disc and press
+    // neighbouring lobes together. Bring the outline back to its measured
+    // width at the embedded perimeter, leaving the skeleton untouched.
+    const inflation = .5 + .5 * Math.sin(phase * 53)
+    const oval = .065 + .108 * inflation
+    const septa = 14 + 2 * Math.round(4 * inflation)
+    const throat = .47 + .23 * Math.sin(phase * 38)
+    const shift = rows[0].points[0].clone().sub(origin).projectOnPlane(up).multiplyScalar(.93 * Math.sin(phase * 24))
     const steps = (rows.length - 1) * stepMult
     for (let i = steps; i >= 0; i--) {
       const a = Math.min(Math.floor(i / stepMult), rows.length - 2), b = a + 1, t = i / stepMult - a
@@ -125,17 +133,21 @@ export function inflateAcan(source: THREE.BufferGeometry, compact = false): THRE
         // The throat is narrower across one axis and pinched where the
         // neighbouring lobes press into the rim. Fade out at the fixed foot.
         const pinch = Math.cos(2 * angle + 33 * phase) * .21 + .105 * Math.sin(3 * angle - phase * 17)
-        point.addScaledVector(rise, (.51 + .05 * Math.sin(phase * 38)) * open + .06 * (1 - smooth(r, .035, .093)))
-        point.addScaledVector(outward, .69 * (1 - smooth(r, .084, .36)) - pinch * open)
+        point.addScaledVector(rise, throat * open + .06 * (1 - smooth(r, .035, .093))).addScaledVector(shift, open)
+        const shoulder = smooth(r, .055, .23) * (1 - smooth(r, .39, .484))
+        const squeeze = oval * Math.cos(2 * angle - phase * 19) + .063 * Math.sin(3 * angle + phase * 41)
+        point.addScaledVector(outward, .69 * (1 - smooth(r, .084, .36)) - pinch * open + squeeze * shoulder)
         // Taut tissue bridges each septum. Small vesicles follow the roll
         // from the top onto the overhanging wall.
         const warp = Math.sin(4 * angle - phase * 23 - 6 * r) - .43 * Math.cos(7 * angle + phase * 23 - 10 * r)
-        const ridge = 18 * angle - phase * 23 + 1.11 * warp
+        const ridge = septa * angle - phase * 23 + 1.11 * warp
         const bead = Math.sin(137 * r + Math.sin(ridge * .5) + phase * 23)
         const envelope = smooth(r, .10, .31) * (1 - smooth(r, .464, .484))
         const crest = Math.cos(ridge)
         const fullness = .005 * Math.sin(3 * angle - 14 * phase + r * 6) + .003 * Math.cos(5 * angle + phase * 36)
-        const depth = (.0036 * crest + .0012 * Math.max(bead, 0) ** 2 + .57 * fullness + .0068) * envelope
+        const pleat = .0039 - .0013 * inflation + .0013 * Math.sin(angle * 5 + phase * 57)
+        const depth = (pleat * crest + .0014 * Math.max(bead, 0) ** 2
+          + .79 * fullness + .006 + .0058 * inflation) * envelope
         point.addScaledVector(up, (1 - roll) * depth).addScaledVector(outward.normalize(), roll * depth)
         if (i === 3 * stepMult) collar.push(point.clone())
         fold.g = .5 + .5 * crest
@@ -144,7 +156,7 @@ export function inflateAcan(source: THREE.BufferGeometry, compact = false): THRE
       }
       if (i < steps) skin.join(sides)
     }
-    point.copy(origin).addScaledVector(rise, .528 + .05 * Math.sin(phase * 38))
+    point.copy(origin).addScaledVector(rise, throat + .018).add(shift)
     skin.point(point, .5, .5, rows[0].motion, phase, fold.setRGB(contact(rows[0].color), .5, .5))
     skin.close(sides)
 

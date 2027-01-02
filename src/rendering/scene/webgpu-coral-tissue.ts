@@ -13,6 +13,14 @@ function sweeperStrandMask(seed: Node<'float'>): Node<'float'> {
   return smoothstep(0.74, 0.94, seed.mul(73.1).add(1.37).sin().mul(43758.5453).fract()) as Node<'float'>
 }
 
+// Approximate the path through a rounded wall by its view chord. The
+// pigment filters light on the far side most strongly through the centre.
+// Keep this term under the same exposure and fixture gates as diffuse.
+function throughTissue(rim: Node<'float'>, sun: Node<'float'>, thickness: Node<'float'>) {
+  const chord = rim.oneMinus().mul(.86).add(.14)
+  return chord.mul(thickness).negate().exp().mul(sun.mul(-.68).add(1))
+}
+
 function shadeBubble(
   node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>,
   polypResponse?: WebGPUCoralPolypUniforms,
@@ -33,7 +41,7 @@ function shadeBubble(
   const cap = smoothstep(.38, .80, mantle)
   const nipple = smoothstep(.83, 1, height)
   const base = vec3(.43, .127, .060)
-  const stem = mix(vec3(.97, .29, .13), vec3(.89, .135, .128), rose)
+  const stem = mix(vec3(.94, .35, .135), vec3(.79, .095, .087), rose)
   const shaft = mix(base, stem, reach)
   const pearl = mix(vec3(.96, .246, .194), vec3(1.05, .595, .335), warm)
   const crest = mix(pearl, vec3(.99, .65, .56), nipple.mul(warm.mul(.47).add(.22)))
@@ -43,15 +51,16 @@ function shadeBubble(
   const freckles = smoothstep(.46, .93, grain).mul(reach)
   node.vertexColors = false
   node.normalNode = reliefNormal(grain.mul(.00013).mul(reach).add(striae.mul(.00018)))
-  node.roughnessNode = mix(float(.61), float(.265), reach).add(grain.mul(.048)).add(rose.mul(.055))
+  node.roughnessNode = mix(float(.58), float(.208), reach).add(grain.mul(.032)).add(rose.mul(.043))
 
   // Scattered light warms the backlit column. Thin edges and the free
   // end pass more of the cool overhead light than the common fleshy disc.
   const edge = rim.pow(1.75).mul(reach)
   const wrap = reach.mul(sun.mul(-.70).add(1.13)).add(.29)
   const glow = mix(vec3(1.18, .23, .179), vec3(1.19, .52, .27), warm)
-  const transmitted = sun.oneMinus().mul(reach).mul(rose.mul(.25).add(.40))
-  const highlights = edge.mul(.76).add(cap.mul(sun.mul(.33).add(.12))).add(transmitted)
+  const thickness = reach.mul(-1.14).add(2.05).add(cap.mul(warm.mul(.72).add(.33)))
+  const transmitted = throughTissue(rim, sun, thickness).mul(reach).mul(1.52)
+  const highlights = edge.mul(.48).add(cap.mul(sun.mul(.51).add(.23))).add(transmitted)
   let emission = tissue.mul(wrap).add(glow.mul(highlights)).add(freckles.mul(.17))
   const stemFluoro = mix(vec3(.99, .15, .21), vec3(1.09, .305, .157), rose)
   let fluorescence = stemFluoro.mul(reach.mul(.39).add(edge.mul(.4)))
@@ -79,10 +88,14 @@ function shadePlate(
   const petal = growth.negate().clamp()
   const pit = grain.g.mul(.51).add(detail.g.mul(.36)).mul(petal.oneMinus())
   const porous = rust.mul(nodules).mul(top.mul(.25).add(.75)).mul(pit.oneMinus())
-  const tissue = mix(porous, vec3(.83, .257, .074).mul(fleck.mul(.58).add(.93)), petal)
+  // Broken growth bands cross the fan and end at the white calcifying lip.
+  const p = positionGeometry
+  const rings = p.xz.length().mul(154).add(p.y.mul(67)).add(detail.b.mul(3.2)).sin()
+  const banded = porous.mul(rings.mul(.18).add(.94)).add(vec3(.22, .075, .038).mul(detail.r))
+  const tissue = mix(banded, vec3(.81, .314, .139).mul(fleck.mul(.58).add(.93)), petal)
   const ivory = vec3(1.12, .89, .72).mul(fleck.mul(.37).add(.98))
   const color = mix(tissue, ivory, lip.mul(top.mul(.31).add(.68)))
-  node.normalNode = reliefNormal(detail.a.mul(.0053).add(grain.a.mul(.0033)).sub(pit.mul(.0024)).mul(lip.mul(-.40).add(1)))
+  node.normalNode = reliefNormal(detail.a.mul(.0053).add(grain.a.mul(.0033)).sub(pit.mul(.0037)).add(rings.mul(.00087)).mul(lip.mul(-.40).add(1)))
   node.roughnessNode = detail.b.mul(.15).add(.68).sub(petal.mul(.29))
   const scatter = mix(vec3(.64, .48, .31), vec3(.24, .19, .10), top)
   const edgeLight = lip.mul(top.mul(.41).add(.12)).add(rim.pow(2.2).mul(.038))
@@ -93,19 +106,19 @@ function shadePlate(
 }
 
 // The short filaments already have a pinned base and two moving rows.
-// Carve deep shaded emerald polyp valleys so sunlit emerald-chartreuse tips read individually.
+// Share a soft green return between neighbouring stems under the canopy.
 function shadeCushion(node: MeshStandardNodeMaterial, map: DataTexture, up: Node<'float'>, rim: Node<'float'>) {
   const detail = corallites(map, .0058)
   const extension = uv(1).x, seed = uv(1).y
-  const tip = smoothstep(.30, .96, extension)
+  const tip = smoothstep(.17, .87, extension)
   const light = smoothstep(-.60, .64, up)
   const p = positionGeometry.mul(31)
   const patch = p.x.add(p.z.sin()).sin().mul(p.z.sub(p.y).cos()).mul(.44).add(.48)
   const deepValley = mix(vec3(.028, .115, .036), vec3(.018, .145, .072), patch)
   const base = vertexColor().rgb.mul(vec3(.34, .49, .31)).add(deepValley.mul(.78))
-  const pigment = mix(vec3(.068, .35, .074), vec3(.58, .81, .086), patch.mul(.70).add(seed.mul(.30)))
+  const pigment = mix(vec3(.061, .30, .052), vec3(.79, 1.05, .13), patch.mul(.84).add(seed.mul(.16)))
   const rimColor = mix(vec3(.20, .54, .16), vec3(.16, .62, .34), patch)
-  const valleyShade = detail.b.mul(.68).add(.58).sub(detail.g.mul(.84)).clamp(0.18, 1.35)
+  const valleyShade = detail.b.mul(.68).add(.58).sub(detail.g.mul(.52)).clamp(0.31, 1.35)
   const color = base.mul(valleyShade).add(rimColor.mul(detail.r).mul(.62)).add(pigment.mul(tip).mul(.76))
     .mul(light.mul(.34).add(.66))
   node.vertexColors = false
@@ -116,7 +129,8 @@ function shadeCushion(node: MeshStandardNodeMaterial, map: DataTexture, up: Node
   const glow = light.mul(.14).add(.24).add(rim.pow(2.1).mul(.25))
   const gfp = mix(vec3(.08, 1.05, .28), vec3(.46, 1.18, .12), seed)
   const fluorescence = gfp.mul(tip.mul(.88).add(detail.r.mul(.32)).add(rim.pow(2.1).mul(.26))).mul(light.mul(.65).add(.35))
-  const transmitted = pigment.mul(extension).mul(light.mul(-.15).add(.27))
+  const transmitted = pigment.mul(extension).mul(light.mul(-.34).add(.79))
+    .add(deepValley.mul(tip.oneMinus()).mul(.46))
   return { color, emission: color.mul(tip.mul(glow).add(detail.r.mul(.20)).add(.084)).add(transmitted), fluorescence }
 }
 
@@ -174,11 +188,11 @@ function shadeZoanthids(
   const tips = smoothstep(.38, 1, weight)
   const pulp = tissue.mul(vec3(1.11, .95, .78)).mul(relief).add(vec3(.046, .036, .031))
     .add(vec3(.118, .105, .062).mul(tips)).mul(throat)
-  const stem = vec3(.15, .10, .092).add(tissue.mul(.14))
+  const stem = vec3(.135, .081, .067).add(tissue.mul(.30)).mul(grain.mul(.18).add(1))
   const color = mix(stem, pulp, column).mul(fleck)
   node.normalNode = reliefNormal(disc.y.mul(.00039).add(disc.w.mul(.0012))
     .sub(disc.z.mul(.0014)).add(grain.mul(.00065)).mul(column))
-  node.roughnessNode = mix(float(.70), float(.48), column).add(lash.mul(.23)).add(grain.mul(.044)).sub(disc.w.mul(.09))
+  node.roughnessNode = mix(float(.61), float(.42), column).add(lash.mul(.08)).add(grain.mul(.044)).sub(disc.w.mul(.09))
 
   // The back of a thin lash can be lit through the crown even when its own
   // normal points down. The same colony on a steep wall sees less sky.
@@ -230,7 +244,7 @@ function shadeAcan(
   const mouth = acanMouth(disc, seed, grain) as Node<'vec2'>
   const hue = seed.mul(31).sin().mul(.5).add(.5)
   const warm = seed.mul(17).sin().mul(.5).add(.5)
-  const roll = r.add(patch.sub(.5).mul(.038))
+  const roll = r.add(patch.sub(.5).mul(.038)).add(hue.sub(.5).mul(.039))
   const oral = smoothstep(.115, .189, roll).oneMinus()
   const wall = smoothstep(.426, .485, roll)
   const cushion = oral.oneMinus().mul(wall.oneMinus()).mul(fold.a)
@@ -241,10 +255,11 @@ function shadeAcan(
   const speck = smoothstep(.10, .48, base.b.add(grain.mul(.091)))
   const ridge = smoothstep(.855, 1.06, crest.add(grain.mul(.21)))
   const breakup = smoothstep(.24, .81, patch.add(bead.sub(.5).mul(.49)))
-  const band = ridge.mul(breakup).mul(.51).add(speck.mul(.22)).clamp().mul(cushion)
+  const stripeWidth = warm.mul(.48).add(.28)
+  const band = ridge.mul(breakup).mul(stripeWidth).add(speck.mul(.29)).clamp().mul(cushion)
   const granules = smoothstep(.08, .71, detail.g.add(detail.r.mul(.28)).add(grain.mul(.18)))
     .mul(bead.mul(.35).add(.74)).mul(cushion)
-  const red = mix(vec3(.91, .054, .014), vec3(1.14, .148, .025), hue)
+  const red = mix(vec3(.76, .033, .029), vec3(1.16, .193, .031), hue)
   const stripe = mix(vec3(.097, .71, .73), vec3(.57, .84, .60), warm)
   const contact = fold.r.mul(.55).add(.45)
   let color = red.mul(.72).add(base.mul(vec3(.21, .11, .055)))
@@ -273,13 +288,18 @@ function shadeAcan(
   const height = granules.mul(.0012).add(vesicle.mul(.00094)).add(crest.mul(bead).mul(cushion).mul(.00071))
     .sub(mouth.y.mul(.0018))
   node.normalNode = reliefNormal(mix(mottling.a.mul(.006), height, flesh))
-  node.roughnessNode = float(.81).sub(flesh.mul(.44)).sub(vesicle.mul(.105)).sub(oral.mul(.035)).add(grain.mul(.049))
+  node.roughnessNode = float(.81).sub(flesh.mul(.50)).sub(vesicle.mul(.067)).sub(crest.mul(flesh).mul(.049)).add(grain.mul(.036))
 
   const light = smoothstep(-.66, .78, up)
   const edge = rim.mul(rim)
-  const fill = light.mul(-.32).add(.60).add(edge.mul(.61))
+  const fill = light.mul(-.28).add(.48).add(edge.mul(.37))
+  // Light crosses the thinner tissue between septa and warms the
+  // neighbouring pleat. Keep the mouth and the skeleton in shadow.
+  const transmitted = throughTissue(rim, light, crest.mul(.99).add(.93))
+    .mul(cushion).mul(contact).mul(bead.mul(.42).add(.94))
   const tipLight = tips.pow(3)
-  let emission = color.mul(fill.add(tipLight.mul(.49))).add(stripe.mul(band).mul(.41)).mul(flesh)
+  let emission = color.mul(fill.add(tipLight.mul(.49))).add(stripe.mul(band).mul(.67))
+    .add(red.mul(vec3(1.53, 2.15, 1.23)).mul(transmitted)).mul(flesh)
   const bodyGlow = mix(vec3(1.16, .16, .10), vec3(1.26, .36, .08), hue)
   const feederGlow = mix(vec3(.14, .96, .92), vec3(1.12, .86, .24), hue)
   let fluorescence = bodyGlow.mul(cushion.mul(.20).add(edge.mul(.18)).add(granules.mul(.25)).add(.062))
@@ -329,7 +349,7 @@ function shadeEuphyllia(
   const profile = t.sub(shoulder).div(1 - shoulder)
   const cap = profile.add(grain.mul(.033)).add(hue.sub(.5).mul(hammer ? .07 : .23))
   const face = hammer ? cap.add(section.x.mul(section.x).mul(.068)).add(stripe.mul(.046)) : cap
-  const lip = hammer ? smoothstep(.73, .994, face) : smoothstep(.21, .69, face)
+  const lip = hammer ? smoothstep(.57, .966, face) : smoothstep(.19, .66, face)
   const crest = smoothstep(.912, 1.04, face)
   const column = reach.mul(lip.oneMinus())
   const thread = stripe.mul(column)
@@ -341,9 +361,9 @@ function shadeEuphyllia(
     ? mix(vec3(.249, .152, .032), vec3(.412, .20, .046), hue)
     : mix(vec3(.425, .389, .021), vec3(.106, .355, .039), warm)
   const tint = hammer
-    ? mix(vec3(.027, .445, .36), vec3(.093, .548, .294), warm)
+    ? mix(vec3(.015, .56, .48), vec3(.15, .69, .33), warm)
     : mix(vec3(.085, .593, .52), vec3(.224, .65, .396), hue)
-  const ivory = hammer ? vec3(.60, .59, .21) : vec3(.78, .82, .72)
+  const ivory = hammer ? vec3(.47, .57, .32) : vec3(.78, .82, .72)
   const tintWeight = smoothstep(.58, shoulder + .03, t.add(grain.mul(.091)))
   const stalk = mix(shaft, neck, tintWeight.mul(.82).add(thread.mul(.16)))
   const tip = mix(tint, ivory, crest.mul(hammer ? .79 : .56))
@@ -353,24 +373,25 @@ function shadeEuphyllia(
   if (hammer) {
     // The sorted membrane already carries its thickness in vertex alpha.
     node.vertexColors = false
-    const wall = smoothstep(.69, shoulder + .09, t).mul(-.51).add(1)
+    const wall = smoothstep(.69, shoulder + .09, t).mul(-.22).add(1)
     node.opacityNode = thin.mul(rim.mul(-.41).add(.89)).mul(wall).oneMinus()
   }
   node.normalNode = reliefNormal(grain.mul(.00021).mul(reach).add(thread.mul(.00016)))
-  node.roughnessNode = mix(float(.55), float(.328), lip).add(grain.mul(.055)).sub(thread.mul(.075))
+  node.roughnessNode = mix(float(.48), float(.224), lip).add(grain.mul(.044)).sub(thread.mul(.058))
 
   // Light scattered through a shaded wall carries the color of the column.
   // Restrict the cooler halo to the margin and the edge facing the lamp.
-  const through = thin.mul(sun.mul(-.63).add(.96)).add(reach.mul(.09)).add(edge.mul(.69))
-  const glow = lip.mul(sun.mul(.22).add(.26)).add(edge.mul(sun.mul(.26).add(.14)))
+  const thickness = thin.mul(-1.49).add(2.05).sub(crest.mul(.55))
+  const through = throughTissue(rim, sun, thickness).mul(reach).mul(1.42).add(edge.mul(.43))
+  const glow = lip.mul(sun.mul(.28).add(.52)).add(edge.mul(sun.mul(.35).add(.25)))
     .add(column.mul(sun.oneMinus()).mul(hammer ? .43 : .59))
-  const bounce = hammer ? float(.22) : reach.mul(-.28).add(.48)
+  const bounce = hammer ? column.mul(.31).add(.24) : reach.mul(-.28).add(.48)
   let emission = color.mul(through.add(bounce)).add(tint.mul(glow))
   const fluor = hammer
     ? mix(vec3(.064, 1.09, .64), vec3(.49, 1.21, .23), warm)
     : mix(vec3(.12, 1.18, .77), vec3(.48, 1.22, .34), hue)
   const veins = column.mul(hammer ? .09 : .28).add(thread.mul(.22))
-  let fluorescence = fluor.mul(lip.mul(hammer ? .78 : 1.12).add(edge.mul(.45)).add(veins)).mul(sky.mul(.72).add(.28))
+  let fluorescence = fluor.mul(lip.mul(hammer ? 1.23 : 1.24).add(edge.mul(.45)).add(veins)).mul(sky.mul(.72).add(.28))
   if (polypResponse) {
     const night = liveScalar(polypResponse.nightFluoro)
     const feed = liveScalar(polypResponse.feedingPuff)

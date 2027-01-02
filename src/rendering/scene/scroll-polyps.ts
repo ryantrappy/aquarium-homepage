@@ -25,11 +25,14 @@ export function extendScrollPolyps(source: THREE.BufferGeometry): THREE.BufferGe
   for (const { index, seed } of sites.values()) {
     const phase = seed * 37
     const spread = .5 + .5 * Math.cos(phase * 3)
-    const radius = .0031 + .0028 * spread
+    // A shared expansion field follows adjacent folds. Recessed groups
+    // stay small while nearby exposed colonies develop wider crowns.
+    base.fromBufferAttribute(position, index)
+    const patch = .5 + .5 * Math.sin(43 * base.x + 27 * base.y) * Math.cos(52 * base.z - 18 * base.x)
+    const radius = .0019 + .0023 * spread + .0021 * patch
     const opening = .5 + .5 * Math.sin(phase * 4.3)
     const count = 12
-    const hue = .5 + .5 * Math.cos(phase * 2.7)
-    base.fromBufferAttribute(position, index)
+    const hue = .68 * patch + .16 * (1 + Math.cos(phase * 2.7))
     axis.fromBufferAttribute(normal, index).normalize()
     u.set(1, 0, 0).cross(axis).normalize()
     v.crossVectors(axis, u)
@@ -40,7 +43,7 @@ export function extendScrollPolyps(source: THREE.BufferGeometry): THREE.BufferGe
       for (let i = 0; i < count; i++) {
         const a = phase + i * 2 * Math.PI / count
         const c = Math.cos(a), s = Math.sin(a)
-        const lobe = (i % 2) * (.48 + .52 * opening)
+        const lobe = (i % 2) * (.44 + .43 * opening + .30 * patch)
         const length = row === 0 ? 1.56 : row === 1 ? .81 : .42 + .17 * opening + .46 * lobe
         const height = row === 0 ? -.14 : row === 1 ? .41 : .60 + .73 * lobe + .11 * Math.cos(a * 3 + phase)
         point.copy(base).addScaledVector(u, radius * length * c).addScaledVector(v, radius * length * s)

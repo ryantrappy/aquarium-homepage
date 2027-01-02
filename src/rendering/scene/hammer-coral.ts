@@ -105,15 +105,15 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false, compa
           .addScaledVector(z, (webgpu ? .018 : .009) * Math.sin(Math.PI * t) * Math.sin(a * 3))
         const cap = THREE.MathUtils.smoothstep(t, webgpu ? .62 : .69, .87)
         const bend = .001 + cap * fold
-        const radius = span / Math.sin(bend) * (webgpu ? 1 + cap * (.045 + .23 * lean) : 1)
+        const radius = span / Math.sin(bend) * (webgpu ? 1 + cap * (.074 + .33 * lean) : 1)
         color.copy(umber).lerp(amber, t).lerp(tip, cap)
         for (let k = 0; k < sides; k++) {
           const c = Math.cos(k * 2 * Math.PI / sides), s = Math.sin(k * 2 * Math.PI / sides)
           // Wrap the membrane around a circular arc. Keeping thickness
           // normal to the arc gives both ends a round return.
           const angle = bend * c
-          const depth = s * thickness * (webgpu ? .86 + cap * (.08 * swell + .24 * c * c + .08 * c * lean) : 1)
-          const rise = webgpu ? .78 * c * c + 1.04 * swell * c - .35 : .24 * c * c + (seed - .5) * c
+          const depth = s * thickness * (webgpu ? .98 + cap * (.14 * swell + .26 * c * c + .13 * c * lean) : 1)
+          const rise = webgpu ? 1.06 * c * c + 1.43 * swell * c - .42 : .24 * c * c + (seed - .5) * c
           point.copy(center).addScaledVector(x, (radius - depth) * Math.sin(angle) * scale)
             .addScaledVector(z, (radius * (1 - Math.cos(angle)) + depth * Math.cos(angle)) * scale)
             .addScaledVector(tangent, curl * rise)

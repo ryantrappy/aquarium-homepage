@@ -189,6 +189,6 @@ it.each([true, false])('matches each Max mask and assembled world transform (Web
     assembly.restoreOverviewIndices?.()
     expect(mesh.geometry.index).toBe(source)
   })
-  expect(skipped).toBe(webgpu ? 680588 : 651643)
+  expect(skipped).toBe(webgpu ? 680619 : 651643)
   assembly.dispose()
 }, 20_000) // Loads and assembles every real Max colony, including its procedural geometry.

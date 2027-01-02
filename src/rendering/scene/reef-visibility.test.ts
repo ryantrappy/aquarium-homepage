@@ -80,9 +80,10 @@ it('restricts contact light to the appropriate mounts and releases it with the g
     const start = 4 * ((z * 80 + y) * 160 + x)
     return data.slice(start, start + 4)
   }
-  // Close to the actual Acan, chalice and cushion feet respectively.
+  // Sample the Acan and chalice feet, then the lowered leading edge
+  // of the cushion where the green tissue meets the sloping shelf.
   for (const [sample, channel] of [
-    [at(63, 18, 42), 0], [at(59, 10, 45), 2], [at(105, 29, 34), 1],
+    [at(63, 18, 42), 0], [at(59, 10, 45), 2], [at(105, 28, 33), 1],
   ] as const) {
     expect(sample[3]).toBeGreaterThan(120)
     expect(sample[channel]).toBeGreaterThan(170)

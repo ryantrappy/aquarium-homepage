@@ -170,7 +170,9 @@ function shade(
   const clamPart = sourceMaterial ? getWebGPUClamPart(sourceMaterial) : undefined
   const { clamUniforms } = inputs
   if (fish) node.positionNode = fishPosition(fish)
-  else if (clamPart && clamUniforms) node.positionNode = clamPosition(clamPart, clamUniforms)
+  else if (inputs.branchPolyps) {
+    node.positionNode = branchPolypPosition(photoperiod.bioluminescenceTime, reefFlow, polypResponse)
+  } else if (clamPart && clamUniforms) node.positionNode = clamPosition(clamPart, clamUniforms)
   else if (sway) {
     const { position, crown } = coralMotion(sway, inputs.hammer, inputs.tissue, reefFlow, polypResponse)
     const isAnemoneCrown = crown || (sourceMaterial && isWebGPUAnemoneMaterial(sourceMaterial))
@@ -252,9 +254,6 @@ function shade(
       if (node.vertexColors) {
         node.vertexColors = false
         color = color.mul(vertexColor().rgb)
-      }
-      if (inputs.branchPolyps) {
-        node.positionNode = branchPolypPosition(photoperiod.bioluminescenceTime, reefFlow, polypResponse)
       }
       const acro = shadeWebGPUAcropora(node, cups, color, grade.branchHeight, up, sun, rim, emission, inputs.branchPolyps)
       color = acro.color
