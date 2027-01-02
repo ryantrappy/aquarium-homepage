@@ -826,6 +826,15 @@ it.each([3, 13, 15])('keeps every crown when Standard simplifies the WebGPU colo
   caustics.dispose()
 })
 
+it('preserves a replacement plate with an extra motion attribute', () => {
+  const source = new THREE.BoxGeometry(.30, .25, .30)
+  source.setAttribute('uv1', source.getAttribute('uv').clone())
+  const plates = layerMontipora(source, true)
+  const original = plates.getAttribute('position').array.slice()
+  expect(finishMontipora(plates)).toBe(plates)
+  expect(plates.getAttribute('position').array).toEqual(original)
+})
+
 it('grows short Montipora rosettes above the plate while keeping the bevel joined', () => {
   const layers = layerMontipora(maxColony(2), true)
   const count = layers.getAttribute('position').count
