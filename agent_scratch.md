@@ -903,3 +903,5 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2027-01-01 — AQ-238.2 actioned. Slender torch strands end in fluorescent pearls. The hammer keeps its curled lobes, and each mint Caulastrea cup leans and contracts around its own mouth. Root checked both project sizes and fallback. AQ-238.3 is next. Prior dispositions and owner deployment remain current.
 
 2027-01-01 — AQ-238.3 actioned. The three chalice plates now turn back toward the rock. Their orange mouths follow raised, scalloped cups. Tighter Acan tissue picks up small wet highlights over the septa. Root checked both project sizes and fallback. AQ-238.4 is next. Prior dispositions and owner deployment remain current.
+
+2027-01-01 — AQ-238.4 actioned. Montipora now carries low rosettes and rippled pale margins. Gold scroll cups have recessed centers and raised uneven lobes. Updated WebGPU lighting and overview masks cover the assembled reef. Root checked both project sizes and fallback. AQ-238.5 is next. Prior dispositions and owner deployment remain current.

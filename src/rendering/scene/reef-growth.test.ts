@@ -8,6 +8,7 @@ import { getSurfaceInputs } from './surface-inputs'
 import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
 import { layerMontipora, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { BRANCH_POLYP_REACH, installBranchShadowRange, joinBranchSeams, shapeRadialCups } from './branch-tissue'
+import { finishMontipora } from './montipora-polyps'
 import { growChalice } from './chalice-growth'
 import { openCandyCanes } from './candy-cane'
 import { growTentacles } from './reef-tentacles'
@@ -825,6 +826,29 @@ it.each([3, 13, 15])('keeps every crown when Standard simplifies the WebGPU colo
   caustics.dispose()
 })
 
+it('grows short Montipora rosettes above the plate while keeping the bevel joined', () => {
+  const layers = layerMontipora(maxColony(2), true)
+  const count = layers.getAttribute('position').count
+  const grown = finishMontipora(layers)
+  verifySkin(grown)
+  const { position, plateMargin } = grown.attributes
+  const blooms = (position.count - count) / 21
+  expect(Number.isInteger(blooms)).toBe(true)
+  expect(blooms).toBeGreaterThan(500)
+  expect(grown.index!.count - layers.index!.count).toBe(blooms * 90)
+  let extended = 0
+  for (let i = count; i < position.count; i++) if (plateMargin.getX(i) === -1) extended++
+  expect(extended).toBe(5 * blooms)
+  const seam = new Map<string, number>()
+  for (let i = 0; i < count; i++) {
+    if (plateMargin.getX(i) !== .5) continue
+    const key = position.getX(i) + '/' + position.getZ(i)
+    if (seam.has(key)) expect(position.getY(i)).toBe(seam.get(key))
+    seam.set(key, position.getY(i))
+  }
+  expect(seam.size).toBe(112 * 4)
+})
+
 it('keeps new Montipora growth on both faces of the bevel of each WebGPU fan', () => {
   const source = maxColony(2)
   const before = source.getAttribute('position')
@@ -913,15 +937,17 @@ it('keeps dimpled scroll cups on the upper faces and off the growing edge', () =
   expect(Number.isInteger(cups)).toBe(true)
   expect(cups).toBeGreaterThan(1000)
   expect(tips).toBe(cups * 12)
-  let minDepth = Infinity
+  let minDepth = Infinity, highTips = 0
   for (let i = first; i < mask.count; i += stride) {
     const centre = at(i + stride - 1)
     const axis = at(i + 3).sub(at(i + 9)).cross(at(i + 6).sub(at(i))).normalize()
     for (let j = 0; j < 12; j++) {
       const depth = at(i + 24 + j).sub(centre).dot(axis)
       minDepth = Math.min(minDepth, depth)
+      if (depth > .0036) highTips++
     }
   }
+  expect(highTips).toBeGreaterThan(cups * 2)
   expect(minDepth).toBeGreaterThan(.0001)
   expect((surface.index!.count - source.index!.count) / 3).toBeLessThan(100000)
 })

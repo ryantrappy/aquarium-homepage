@@ -3,6 +3,7 @@ import { expandZoanthids } from './zoanthids'
 import { hammerMaterial, hammerTissue } from './hammer-coral'
 import { inflateAcan } from './acan-tissue'
 import { extendScrollPolyps } from './scroll-polyps'
+import { finishMontipora } from './montipora-polyps'
 import { growChalice } from './chalice-growth'
 import { openCandyCanes } from './candy-cane'
 import { growTentacles } from './reef-tentacles'
@@ -839,7 +840,10 @@ export function assembleReefFreshScene(options: {
         }
       } else if (entry.id === 'coral_03_montipora_plate_left') {
         grown = layerMontipora(sourceGeometry, options.webgpu)
-        if (options.webgpu) tissue = 'plate'
+        if (options.webgpu) {
+          grown = finishMontipora(grown)
+          tissue = 'plate'
+        }
       } else if ('dimensions_three' in entry && entry.id.includes('_acropora_')) {
         grown = shapeBranchCrown(sourceGeometry, Math.sign(px), entry.dimensions_three[1], options.webgpu)
       } else if (options.webgpu && entry.id.includes('_smallbranching_')) {
