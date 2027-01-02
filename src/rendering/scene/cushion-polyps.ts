@@ -33,13 +33,14 @@ export function extendCushionTips(source: THREE.BufferGeometry) {
     const tip = tips.get(key(i))
     if (!tip || tip.count !== 8) continue
     const phase = p.x * 294 + p.z * 317 - p.y * 195
-    const patch = Math.sin(43 * p.x - 25 * p.z) * Math.cos(38 * p.y)
-    const extension = THREE.MathUtils.smoothstep(patch, -.81, .48)
-    const length = .0028 + extension * (.0115 + .0053 * Math.sin(phase))
+    const patch = Math.sin(39 * p.x - 23 * p.z) * Math.cos(34 * p.y + 11 * p.x)
+    const extension = THREE.MathUtils.smoothstep(patch, -.62, .44)
+    const length = .0014 + extension * (.0134 + .0054 * Math.sin(phase))
     q.copy(tip.sum).multiplyScalar(-1 / tip.count).add(p).normalize()
-    // Turn the filament into the current without stretching tips that
-    // already point downstream.
-    q.x -= .49 + .18 * patch
+    // Sweep silky Briareum star-polyp tufts cohesively in the reef current
+    // with wavy tuft clustering so retracted patches expose the purple stolon mat.
+    q.x -= .82 + .34 * patch
+    q.z += .24 * Math.sin(26 * p.x + 19 * p.y)
     p.addScaledVector(q.normalize(), length)
     out.setXYZ(i, p.x, p.y, p.z)
   }

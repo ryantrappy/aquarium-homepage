@@ -108,13 +108,13 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[], compa
     const foot = disc.foot
     const { skirt, face, mouth } = colors
     const turn = phase * Math.PI * 2
-    // A few contracted polyps tuck the fringe over the oral disc even
-    // in daylight. Keep the shared night response for the whole mat.
-    const closed = (.5 + .5 * Math.cos(turn * 4 + head.x * 27)) ** 2
-    const tuck = THREE.MathUtils.smoothstep(closed, .68, 1)
+    // Mix closed fleshy dome buds, half-cupped discs, and undulating open
+    // crowns in daylight so adjacent polyps never look stamped identically.
+    const closed = (.5 + .5 * Math.cos(turn * 3.7 + head.x * 31 + head.z * 23)) ** 1.45
+    const tuck = THREE.MathUtils.smoothstep(closed, .52, .96)
     // Let neighboring skirts meet around the colony. Keep the emerging
     // buds smaller, with their mouths tucked between the larger faces.
-    const r = radius * (bud ? 1.16 - closed * .21 : 1.12 - closed * .26) * (1 - .32 * tuck)
+    const r = radius * (bud ? 1.15 - closed * .26 : 1.12 - closed * .30) * (1 - .38 * tuck)
     const u = new THREE.Vector3(1, 0, 0).cross(normal).normalize()
     const v = new THREE.Vector3().crossVectors(normal, u)
     function direction(a: number) {
@@ -122,7 +122,7 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[], compa
       side.crossVectors(normal, radial)
     }
     function fold(a: number) {
-      return .085 * Math.sin(3 * a + turn) + .047 * Math.sin(7 * a - 2 * turn)
+      return .128 * Math.sin(3 * a + turn) + .068 * Math.sin(5 * a - 2 * turn)
     }
     // At all eleven mounts the local origin is embedded in live rock.
     // Grow a flared, overlapping basal mat into that common attachment.
@@ -168,21 +168,21 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[], compa
       direction(angle)
       const w = fold(angle), offset = Math.cos(i * 4.6 + turn)
       const row = Math.sin(i * Math.PI + turn)
-      const lift = .34 + .36 * closed + .125 * row + .12 * offset
-      const length = .43 + .13 * offset - .26 * closed
-      const base = (.836 + .071 * row) * (1 + w)
+      const lift = .34 + .42 * closed + .15 * row + .15 * offset
+      const length = .42 + .16 * offset - .28 * closed
+      const base = (.832 + .074 * row) * (1 + w)
       const seed = (phase + .22 * Math.sin(angle) + .09 * offset + 1) % 1
       const facets = bud || compact ? 3 : 4
       function lash(t: number, width: number) {
-        center.copy(head).addScaledVector(radial, r * (base + length * t - (.095 + .74 * tuck) * t * t))
-          .addScaledVector(normal, r * (.45 * closed + w + lift * t * t))
-          .addScaledVector(side, .114 * r * offset * t)
+        center.copy(head).addScaledVector(radial, r * (base + length * t - (.11 + .78 * tuck) * t * t))
+          .addScaledVector(normal, r * (.48 * closed + w + lift * t * t))
+          .addScaledVector(side, .175 * r * offset * t)
         if (width === 0) {
           skin.point(center, 1, 1, 1, seed, skirt)
           skin.close(facets)
           return
         }
-        tangent.copy(radial).multiplyScalar(length - (.19 + 1.48 * tuck) * t).addScaledVector(normal, 2 * lift * t).normalize()
+        tangent.copy(radial).multiplyScalar(length - (.22 + 1.56 * tuck) * t).addScaledVector(normal, 2 * lift * t).normalize()
         cross.crossVectors(tangent, side)
         for (let k = 0; k < facets; k++) {
           const a = k * Math.PI * 2 / facets
@@ -194,8 +194,8 @@ export function growZoanthids(source: THREE.BufferGeometry, discs: Disc[], compa
         }
         if (t > 0) skin.join(facets)
       }
-      lash(0, .108)
-      lash(.70, .082 + .024 * tuck)
+      lash(0, .128)
+      lash(.72, .096 + .026 * tuck)
       lash(1, 0)
     }
     faces.push({ start, end: skin.vertexCount, center: head, radius: r, normal: normal.clone() })
