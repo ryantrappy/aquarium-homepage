@@ -144,10 +144,10 @@ export function inflateAcan(source: THREE.BufferGeometry, compact = false): THRE
         const bead = Math.sin(137 * r + Math.sin(ridge * .5) + phase * 23)
         const envelope = smooth(r, .10, .31) * (1 - smooth(r, .464, .484))
         const crest = Math.cos(ridge)
-        const fullness = .005 * Math.sin(3 * angle - 14 * phase + r * 6) + .003 * Math.cos(5 * angle + phase * 36)
-        const pleat = .0039 - .0013 * inflation + .0013 * Math.sin(angle * 5 + phase * 57)
-        const depth = (pleat * crest + .0014 * Math.max(bead, 0) ** 2
-          + .79 * fullness + .006 + .0058 * inflation) * envelope
+        const fullness = .0076 * Math.sin(3 * angle - 14 * phase + r * 6) + .0048 * Math.cos(5 * angle + phase * 36)
+        const pleat = .0019 - .0006 * inflation + .0007 * Math.sin(angle * 5 + phase * 57)
+        const depth = (pleat * crest + .0034 * Math.max(bead, 0) ** 2
+          + .86 * fullness + .0108 + .0084 * inflation) * envelope
         point.addScaledVector(up, (1 - roll) * depth).addScaledVector(outward.normalize(), roll * depth)
         if (i === 3 * stepMult) collar.push(point.clone())
         fold.g = .5 + .5 * crest
@@ -172,9 +172,9 @@ export function inflateAcan(source: THREE.BufferGeometry, compact = false): THRE
       foot.copy(collar[j])
       radial.subVectors(foot, origin).projectOnPlane(up).normalize()
       cross.crossVectors(up, radial)
-      const length = .0044 + .0026 * Math.cos(seed)
-      const width = .0024 + .00038 * Math.sin(seed * 1.3)
-      const curl = .0034 + .0018 * Math.sin(seed)
+      const length = .0058 + .0030 * Math.cos(seed)
+      const width = .0027 + .00042 * Math.sin(seed * 1.3)
+      const curl = .0040 + .0020 * Math.sin(seed)
       for (const [t, scale] of [[-.85, 1.62], [.28, 1.12], [.76, .93], [.94, .55]]) {
         for (let q = 0; q < tentacleFacets; q++) {
           const a = TAU * q / tentacleFacets

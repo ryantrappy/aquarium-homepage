@@ -33,11 +33,11 @@ fn chaliceFields(eyeMask: f32, seed: f32, grain: f32, pos: vec3f) -> vec4f {
   let bead = chaliceBead(fine) * fade;
   let ridge = bead + 0.32 * (1.0 - fade);
   let d = cell + 0.13 * (grain - 0.5) + 0.092 * (ridge - 0.5);
-  let pupil = 1.0 - smoothstep(0.031, 0.124, cell);
-  let eye = (1.0 - smoothstep(0.095, 0.294, d)) * (1.0 - pupil * 0.82);
-  let halo = 1.0 - smoothstep(0.16, 0.64, d);
-  let mound = 1.0 - smoothstep(0.13, 0.57, cell);
-  return vec4f(eye, halo, ridge, 0.003 * mound - 0.003 * pupil + 0.0022 * bead);
+  let pupil = 1.0 - smoothstep(0.028, 0.135, cell);
+  let eye = (1.0 - smoothstep(0.085, 0.34, d)) * (1.0 - pupil * 0.72);
+  let halo = 1.0 - smoothstep(0.14, 0.74, d);
+  let mound = 1.0 - smoothstep(0.12, 0.62, cell);
+  return vec4f(eye, halo, ridge, 0.0036 * mound - 0.0032 * pupil + 0.0032 * bead);
 }`, [lobes])
 
 export function shadeChalice(
@@ -45,28 +45,32 @@ export function shadeChalice(
   profile: Node<'float'>, seed: Node<'float'>,
 ) {
   const field = chalice(vertexColor().r, seed, detail.b, positionGeometry) as Node<'vec4'>
-  const upper = smoothstep(.026, .052, profile)
-  const margin = smoothstep(.012, .021, profile).mul(smoothstep(.024, .042, profile).oneMinus())
+  const upper = smoothstep(.024, .052, profile)
+  const margin = smoothstep(.010, .021, profile).mul(smoothstep(.024, .054, profile).oneMinus())
   const lip = field.r.mul(upper)
   const halo = field.g.mul(upper)
-  const lagoon = mix(vec3(.054, .079, .121), vec3(.141, .266, .289), base.g.mul(1.4).add(detail.b.mul(.31)).clamp())
-  const flesh = mix(lagoon, vec3(.204, .35, .162), halo)
-  const pigment = field.b.mul(.49).add(detail.b.mul(.38)).add(.61)
-  const rim = mix(flesh, vec3(.147, .33, .276), margin.mul(detail.b.mul(.57).add(.20)))
-  const encrusting = mix(vec3(.053, .032, .047), vec3(.294, .111, .134), field.b)
-  const returnEdge = smoothstep(.009, .031, profile.add(detail.b.sub(.5).mul(.018))).oneMinus()
+  // Hydrated slate-teal and jade-turquoise Echinophyllia tissue with bumpy
+  // calcareous verrucae, natural marbled warm-coral eyes, and a soft pale-mint
+  // calcified growing margin blending naturally onto the live rock.
+  const lagoon = mix(vec3(.095, .215, .265), vec3(.195, .445, .465), base.g.mul(1.35).add(detail.b.mul(.36)).clamp())
+  const flesh = mix(lagoon, vec3(.23, .49, .38), halo.mul(.78))
+  const pigment = field.b.mul(.44).add(detail.b.mul(.34)).add(.68)
+  const rim = mix(flesh, vec3(.38, .72, .68), margin.mul(detail.b.mul(.46).add(.44)))
+  const encrusting = mix(vec3(.14, .11, .17), vec3(.33, .21, .28), field.b)
+  const returnEdge = smoothstep(.008, .029, profile.add(detail.b.sub(.5).mul(.018))).oneMinus()
   const pore = detail.g.mul(upper).mul(lip.oneMinus())
-  const coral = mix(vec3(.74, .123, .038), vec3(1.23, .48, .091), field.b)
-  const color = mix(mix(rim, coral, lip), encrusting, returnEdge).mul(pigment).mul(pore.mul(-.48).add(1))
-  const relief = field.a.mul(upper.mul(.70).add(.30)).add(detail.a.mul(.0021)).sub(pore.mul(.0012))
-  const normal = node.normalMap ? normalMap(texture(node.normalMap), vec2(node.normalScale).mul(.22)) : undefined
+  const coral = mix(vec3(.66, .24, .12), vec3(.98, .50, .19), field.b)
+  const color = mix(mix(rim, coral, lip.mul(.84)), encrusting, returnEdge).mul(pigment).mul(pore.mul(-.38).add(1))
+  const relief = field.a.mul(upper.mul(.74).add(.26)).add(detail.a.mul(.0028)).sub(pore.mul(.0014))
+  const normal = node.normalMap ? normalMap(texture(node.normalMap), vec2(node.normalScale).mul(.24)) : undefined
   node.normalNode = reliefNormal(relief, normal)
-  node.roughnessNode = field.b.mul(-.15).add(.56).sub(lip.mul(.18))
-  const fluorescence = mix(vec3(.06, .67, .60).mul(margin.mul(.55).add(.19)),
-    vec3(.23, 1.07, .27).mul(.53), halo)
+  // Wet hydrated mucus sheen over bumpy verrucae pustules.
+  node.roughnessNode = field.b.mul(-.14).add(.28).sub(lip.mul(.09)).clamp(.12, .36)
+  const fluorescence = mix(vec3(.10, .74, .68).mul(margin.mul(.62).add(.24)),
+    vec3(.24, .98, .44).mul(.56), halo)
   return {
     color,
-    scattering: lip.mul(.67).add(halo.mul(.16)).add(margin.mul(.19)).add(.27),
-    fluorescence: mix(fluorescence, vec3(1.28, .21, .065), lip).mul(pigment),
+    scattering: lip.mul(.44).add(halo.mul(.24)).add(margin.mul(.36)).add(.30),
+    fluorescence: mix(fluorescence, vec3(1.12, .34, .11), lip).mul(pigment),
   }
 }
