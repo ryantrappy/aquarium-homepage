@@ -80,7 +80,7 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false, compa
       const a = j * 2.399963 + phase * 17
       const r = Math.sqrt((j + 0.45) / count)
       const seed = (phase + j * 0.75487766) % 1
-      const scale = (webgpu ? 1.06 : .88) + .16 * Math.cos(a * 5.1) + .09 * r
+      const scale = (webgpu ? .85 : .88) + .16 * Math.cos(a * 5.1) + .09 * r
       const twist = a * 1.7 + phase
       // The two lobes swell independently. Alternate flatter anchors with
       // rolled crescents and tilt one end of the face into the current.
@@ -88,7 +88,7 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false, compa
       const lean = Math.sin(a * 2.3 + phase * 6)
       const swell = Math.cos(a * 11)
       radial.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a))
-      const reach = webgpu ? .93 - .32 * r * r + seed * .27 : .93 - .39 * r * r + seed * .37
+      const reach = webgpu ? .88 - .34 * r * r + seed * .39 : .93 - .39 * r * r + seed * .37
       growth.copy(crown).sub(foot).multiplyScalar(reach).addScaledVector(radial, (webgpu ? .055 : .061) * r)
       growth.y += Math.min(0, radial.y) * (webgpu ? .026 : .036) * r * low
       tangent.copy(growth).addScaledVector(up, .016).normalize()
@@ -102,7 +102,7 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false, compa
       for (const [row, [t, span, thickness, curl]] of rings.entries()) {
         center.copy(foot).addScaledVector(radial, r * .018).addScaledVector(growth, t)
           .addScaledVector(up, .012 * t * t)
-          .addScaledVector(z, .009 * Math.sin(Math.PI * t) * Math.sin(a * 3))
+          .addScaledVector(z, (webgpu ? .018 : .009) * Math.sin(Math.PI * t) * Math.sin(a * 3))
         const cap = THREE.MathUtils.smoothstep(t, webgpu ? .62 : .69, .87)
         const bend = .001 + cap * fold
         const radius = span / Math.sin(bend) * (webgpu ? 1 + cap * (.045 + .23 * lean) : 1)
@@ -112,7 +112,7 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false, compa
           // Wrap the membrane around a circular arc. Keeping thickness
           // normal to the arc gives both ends a round return.
           const angle = bend * c
-          const depth = s * thickness * (webgpu ? 1 + cap * (.08 * swell + .24 * c * c + .08 * c * lean) : 1)
+          const depth = s * thickness * (webgpu ? .86 + cap * (.08 * swell + .24 * c * c + .08 * c * lean) : 1)
           const rise = webgpu ? .78 * c * c + 1.04 * swell * c - .35 : .24 * c * c + (seed - .5) * c
           point.copy(center).addScaledVector(x, (radius - depth) * Math.sin(angle) * scale)
             .addScaledVector(z, (radius * (1 - Math.cos(angle)) + depth * Math.cos(angle)) * scale)
@@ -146,7 +146,7 @@ export function hammerTissue(source: THREE.BufferGeometry, webgpu = false, compa
         if (k + 1 < sides / 2) faces.push(l, l + 1, last + sides - k - 1)
       }
       polyps.push({ depth: center.z, faces })
-      if (webgpu) strands.push({ start, end: vertices.length / 3, root: foot, center: center.clone(), radius: .0125 * scale })
+      if (webgpu) strands.push({ start, end: vertices.length / 3, root: foot, center: center.clone(), radius: .0115 * scale })
     }
   }
   if (!polyps.length) return

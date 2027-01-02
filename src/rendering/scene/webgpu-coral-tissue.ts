@@ -322,11 +322,11 @@ function shadeEuphyllia(
   const profile = t.sub(shoulder).div(1 - shoulder)
   const cap = profile.add(grain.mul(.033)).add(hue.sub(.5).mul(hammer ? .07 : .23))
   const face = hammer ? cap.add(section.x.mul(section.x).mul(.068)).add(stripe.mul(.046)) : cap
-  const lip = hammer ? smoothstep(.78, .994, face) : smoothstep(.34, .72, face)
+  const lip = hammer ? smoothstep(.73, .994, face) : smoothstep(.21, .69, face)
   const crest = smoothstep(.912, 1.04, face)
   const column = reach.mul(lip.oneMinus())
   const thread = stripe.mul(column)
-  const edge = rim.pow(1.65).mul(reach)
+  const edge = rim.pow(2.1).mul(reach)
   const shaft = hammer
     ? mix(vertexColor().rgb.mul(vec3(.63, .53, .38)), vec3(.29, .128, .048), reach.mul(.95))
     : mix(vec3(.37, .125, .024), vec3(.28, .155, .026), hue)
@@ -346,7 +346,7 @@ function shadeEuphyllia(
   if (hammer) {
     // The sorted membrane already carries its thickness in vertex alpha.
     node.vertexColors = false
-    const wall = smoothstep(.69, shoulder + .09, t).mul(-.73).add(1)
+    const wall = smoothstep(.69, shoulder + .09, t).mul(-.51).add(1)
     node.opacityNode = thin.mul(rim.mul(-.41).add(.89)).mul(wall).oneMinus()
   }
   node.normalNode = reliefNormal(grain.mul(.00021).mul(reach).add(thread.mul(.00016)))
@@ -355,14 +355,15 @@ function shadeEuphyllia(
   // Light scattered through a shaded wall carries the color of the column.
   // Restrict the cooler halo to the margin and the edge facing the lamp.
   const through = thin.mul(sun.mul(-.63).add(.96)).add(reach.mul(.09)).add(edge.mul(.69))
-  const glow = lip.mul(sun.mul(.18).add(.092)).add(edge.mul(sun.mul(.54).add(.26)))
+  const glow = lip.mul(sun.mul(.22).add(.26)).add(edge.mul(sun.mul(.26).add(.14)))
+    .add(column.mul(sun.oneMinus()).mul(hammer ? .43 : .59))
   const bounce = hammer ? float(.22) : reach.mul(-.28).add(.48)
   let emission = color.mul(through.add(bounce)).add(tint.mul(glow))
   const fluor = hammer
     ? mix(vec3(.064, 1.09, .64), vec3(.49, 1.21, .23), warm)
     : mix(vec3(.12, 1.18, .77), vec3(.48, 1.22, .34), hue)
   const veins = column.mul(hammer ? .09 : .28).add(thread.mul(.22))
-  let fluorescence = fluor.mul(lip.mul(hammer ? .57 : .91).add(edge.mul(.45)).add(veins)).mul(sky.mul(.72).add(.28))
+  let fluorescence = fluor.mul(lip.mul(hammer ? .78 : 1.12).add(edge.mul(.45)).add(veins)).mul(sky.mul(.72).add(.28))
   if (polypResponse) {
     const night = liveScalar(polypResponse.nightFluoro)
     const feed = liveScalar(polypResponse.feedingPuff)

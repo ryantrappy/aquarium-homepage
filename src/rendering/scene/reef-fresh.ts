@@ -3,6 +3,7 @@ import { expandZoanthids } from './zoanthids'
 import { hammerMaterial, hammerTissue } from './hammer-coral'
 import { inflateAcan } from './acan-tissue'
 import { extendScrollPolyps } from './scroll-polyps'
+import { openCandyCanes } from './candy-cane'
 import { growTentacles } from './reef-tentacles'
 import { markBranchGrowth } from './branch-growth'
 import { installBranchShadowRange, joinBranchSeams, shapeRadialCups } from './branch-tissue'
@@ -819,6 +820,8 @@ export function assembleReefFreshScene(options: {
       } else if (options.webgpu && entry.id === 'coral_06_acanthastrea_cluster') {
         grown = inflateAcan(sourceGeometry, compact)
         if (grown) tissue = 'acan'
+      } else if (options.webgpu && entry.id === 'reef-caulastraea-mint') {
+        grown = openCandyCanes(sourceGeometry)
       } else if (options.webgpu && entry.id === 'reef-echinophyllia-lagoon') {
         grown = seatChaliceSupports(sourceGeometry)
       } else if (options.webgpu && entry.id === 'reef-turbinaria-honeycomb') {
