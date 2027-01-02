@@ -34,42 +34,44 @@ function shadeBubble(
   const sun = smoothstep(-.68, .80, up)
   const reach = smoothstep(.14, STRAND_SHOULDER.bubble, t)
 
-  // Pigment follows the moving neck and narrows to a pale ring around
-  // the papilla. Keep the colour on the sheltered side of each clear tip.
+  // Hydrated Entacmaea flesh: deep velvety wine-rose oral base grading into
+  // translucent ruby-coral shafts and pearlescent peach-rose bubble vesicles.
   const height = t.sub(STRAND_SHOULDER.bubble).div(1 - STRAND_SHOULDER.bubble)
-  const mantle = height.add(grain.mul(.081)).add(warm.sub(.5).mul(.23)).add(thread.mul(.056))
-  const cap = smoothstep(.38, .80, mantle)
-  const nipple = smoothstep(.83, 1, height)
-  const base = vec3(.43, .127, .060)
-  const stem = mix(vec3(.94, .35, .135), vec3(.79, .095, .087), rose)
+  const mantle = height.add(grain.mul(.078)).add(warm.sub(.5).mul(.24)).add(thread.mul(.052))
+  const cap = smoothstep(.32, .78, mantle)
+  const nipple = smoothstep(.80, 1, height)
+  const base = mix(vec3(.24, .062, .052), vec3(.19, .082, .058), rose)
+  const stem = mix(vec3(.86, .175, .125), vec3(.70, .072, .102), rose)
   const shaft = mix(base, stem, reach)
-  const pearl = mix(vec3(.96, .246, .194), vec3(1.05, .595, .335), warm)
-  const crest = mix(pearl, vec3(.99, .65, .56), nipple.mul(warm.mul(.47).add(.22)))
+  const pearl = mix(vec3(.92, .155, .185), vec3(1.02, .355, .205), warm)
+  const crest = mix(pearl, vec3(1.04, .475, .365), nipple.mul(warm.mul(.44).add(.24)))
   const striae = thread.mul(reach).mul(cap.oneMinus())
-  const tissue = mix(shaft, crest, cap).mul(grain.mul(.21).add(1))
-    .add(vec3(.131, .095, .067).mul(striae))
-  const freckles = smoothstep(.46, .93, grain).mul(reach)
+  const tissue = mix(shaft, crest, cap).mul(grain.mul(.19).add(1))
+    .add(vec3(.115, .058, .048).mul(striae))
+  const freckles = smoothstep(.52, .94, grain).mul(reach)
   node.vertexColors = false
-  node.normalNode = reliefNormal(grain.mul(.00013).mul(reach).add(striae.mul(.00018)))
-  node.roughnessNode = mix(float(.58), float(.208), reach).add(grain.mul(.032)).add(rose.mul(.043))
+  node.normalNode = reliefNormal(grain.mul(.00011).mul(reach).add(striae.mul(.00015)))
+  // Wet gelatinous mucus sheen across inflated bulbs and curved stalks.
+  node.roughnessNode = mix(float(.38), float(.115), reach).sub(cap.mul(.028)).add(grain.mul(.024)).add(rose.mul(.032)).clamp(.08, .44)
 
-  // Scattered light warms the backlit column. Thin edges and the free
-  // end pass more of the cool overhead light than the common fleshy disc.
-  const edge = rim.pow(1.75).mul(reach)
-  const wrap = reach.mul(sun.mul(-.70).add(1.13)).add(.29)
-  const glow = mix(vec3(1.18, .23, .179), vec3(1.19, .52, .27), warm)
-  const thickness = reach.mul(-1.14).add(2.05).add(cap.mul(warm.mul(.72).add(.33)))
-  const transmitted = throughTissue(rim, sun, thickness).mul(reach).mul(1.52)
-  const highlights = edge.mul(.48).add(cap.mul(sun.mul(.51).add(.23))).add(transmitted)
-  let emission = tissue.mul(wrap).add(glow.mul(highlights)).add(freckles.mul(.17))
-  const stemFluoro = mix(vec3(.99, .15, .21), vec3(1.09, .305, .157), rose)
-  let fluorescence = stemFluoro.mul(reach.mul(.39).add(edge.mul(.4)))
-    .add(glow.mul(cap).mul(.65)).mul(sky.mul(.75).add(.25))
+  // Strong translucent backlit subsurface transmission through gelatinous
+  // bubble walls with rich ruby-peach glow and liquid Fresnel grazing rim.
+  const edge = rim.pow(1.55).mul(reach)
+  const wrap = reach.mul(sun.mul(-.62).add(.96)).add(.18)
+  const glow = mix(vec3(1.26, .155, .175), vec3(1.32, .41, .185), warm)
+  const thickness = reach.mul(-1.26).add(2.02).add(cap.mul(warm.mul(.52).add(.18)))
+  const transmitted = throughTissue(rim, sun, thickness).mul(reach).mul(1.88)
+  const highlights = edge.mul(.68).add(cap.mul(sun.mul(.54).add(.28))).add(transmitted)
+  const warmSpeckle = vec3(1.02, .46, .34).mul(freckles).mul(.13)
+  let emission = tissue.mul(wrap).add(glow.mul(highlights)).add(warmSpeckle)
+  const stemFluoro = mix(vec3(1.05, .135, .195), vec3(1.16, .285, .145), rose)
+  let fluorescence = stemFluoro.mul(reach.mul(.42).add(edge.mul(.48)))
+    .add(glow.mul(cap).mul(.72)).mul(sky.mul(.78).add(.22))
   if (polypResponse) {
     fluorescence = fluorescence.mul(liveScalar(polypResponse.nightFluoro).mul(.16).add(1))
-    emission = emission.add(glow.mul(cap.mul(.70).add(reach.mul(.20))).mul(liveScalar(polypResponse.feedingPuff)).mul(.16))
+    emission = emission.add(glow.mul(cap.mul(.72).add(reach.mul(.22))).mul(liveScalar(polypResponse.feedingPuff)).mul(.18))
   }
-  return { color: tissue.mul(reach.mul(.35).add(.57)).mul(sky), emission: emission.mul(sky.mul(.78).add(.22)), fluorescence }
+  return { color: tissue.mul(reach.mul(.38).add(.48)).mul(sky), emission: emission.mul(sky.mul(.80).add(.20)), fluorescence }
 }
 
 function shadePlate(

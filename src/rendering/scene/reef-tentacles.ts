@@ -35,8 +35,8 @@ function readStrands(source: THREE.BufferGeometry) {
 // A torch ends in a pearl. Entacmaea narrows into a small papilla above
 // its swelling. Neither should stretch into a spike on a longer strand.
 const PEARL = [[-.81, .79], [-.44, .94], [0, 1], [.44, .90], [.78, .63], [.92, .392], [.98, .20]]
-const BUBBLE = [[-.92, .73], [-.57, .84], [-.18, .97], [.16, 1], [.55, .91],
-  [.79, .73], [.94, .50], [1.07, .29], [1.18, .19]]
+const BUBBLE = [[-.92, .72], [-.56, .92], [-.18, 1.07], [.16, 1.12], [.54, .98],
+  [.78, .77], [.94, .53], [1.07, .33], [1.17, .21]]
 
 type Tip = FlowStrand & Crown
 
@@ -152,11 +152,11 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
     // A drawn-out column has less volume left in the vesicle. Carry the
     // same inflation through the neck, swelling and translucent shoulder.
     const inflation = .5 + .29 * twist + .21 * Math.cos(32 * end.x + 10 * end.z)
-    // Extended columns often carry only a small papilla. Reserve the
-    // round, inflated profile for a minority of the shorter tentacles.
-    const bulb = THREE.MathUtils.smoothstep(inflation, .36, .88)
-    const radius = torch ? .0054 + .0012 * turn : .0031 + .0069 * bulb
-    const neck = torch ? radius * (.62 + .091 * wave) : .00295 + .00195 * inflation
+    // Extended columns carry soft fleshy tips while a larger share swell
+    // into plump, translucent bubble vesicles along the sunlit crown.
+    const bulb = THREE.MathUtils.smoothstep(inflation, .22, .78)
+    const radius = torch ? .0054 + .0012 * turn : .0045 + .0071 * bulb
+    const neck = torch ? radius * (.62 + .091 * wave) : .00375 + .00215 * inflation
     path.v0.copy(root)
     if (torch) {
       // Lift the long torch tentacles into the surge. Bent tips turn
@@ -186,17 +186,17 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
       const drape = reach * (.5 + .5 * Math.sin(phase * 13 + fold))
       const lift = .022 * fold + .036 * turn - .038 * drape + .013 * (1 - bulb) + .24 * (end.y - .19) - .049 * hollow
       const y = .144 + .13 * Math.cos(polar) + lift + .054 * x - .078 * z
-      // Longer columns stream out of the cleft, with shorter, sheltered
-      // tentacles folding over the opposite rim of the disc.
-      const lean = .21 * y + .018 * Math.sin(16 * z - 5 * x)
-      head.set(1.025 * x - lean + .018 * fold - .021 * drape,
-        Math.max(.099 + .013 * wave, y), z * .94 + .026 * drape)
-      tangent.set(2 * x + .52 * fold - .68 * twist - 2.9 * lean, Math.max(.078, .39 + .71 * Math.cos(polar) + .24 * curl - .36 * drape),
-        1.8 * z + .49 * turn + .42 * drape)
-      path.v1.lerpVectors(root, mid, .91)
-      path.v1.x += .031 * curl - .014 * fold - .27 * lean
-      path.v1.y = THREE.MathUtils.lerp(root.y, head.y, .34) + .019 * wave + .061 * drape
-      path.v1.z += .026 * Math.cos(phase * 2)
+      // Longer columns stream out of the cleft with cohesive current drape,
+      // while shorter, sheltered tentacles fold softly over the opposite rim.
+      const lean = .255 * y + .024 * Math.sin(14 * z - 5 * x) + .016 * drape
+      head.set(.985 * x - lean + .018 * fold - .022 * drape,
+        Math.max(.104 + .013 * wave, y), z * .94 + .028 * drape)
+      tangent.set(1.85 * x + .48 * fold - .62 * twist - 3.35 * lean, Math.max(.14, .42 + .68 * Math.cos(polar) + .24 * curl - .34 * drape),
+        1.75 * z + .46 * turn + .46 * drape)
+      path.v1.lerpVectors(root, mid, .89)
+      path.v1.x += .042 * curl - .018 * fold - .36 * lean
+      path.v1.y = THREE.MathUtils.lerp(root.y, head.y, .37) + .024 * wave + .078 * drape
+      path.v1.z += .031 * Math.cos(phase * 2) + .012 * drape
     }
     const gap = torch ? .0192 : .0215
     if (tips.some(tip => tip.center.distanceToSquared(head) < gap * gap)) continue
@@ -204,7 +204,7 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
     tangent.normalize()
     const length = torch ? radius : .0144 - .0042 * inflation + .0022 * wave
     path.v3.copy(head).addScaledVector(tangent, -1.32 * length)
-    const handle = torch ? .074 + .031 * wave : .057 + .024 * curl
+    const handle = torch ? .074 + .031 * wave : .066 + .026 * curl
     path.v2.copy(path.v3).addScaledVector(tangent, -handle)
     easeTightBends(path, torch ? .84 : .962)
     // Rotate the bead into the eased tangent. Translate both control
@@ -227,9 +227,9 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
       ring(column, t * shoulder, seed)
     }
     axis.copy(tangent)
-    // Some swollen tips narrow early into a long papilla. Keep the
-    // shoulder and centre fixed so this cannot separate a tip in flow.
-    const taper = torch ? 0 : .5 + .5 * Math.sin(phase * 19)
+    // Some swollen tips narrow gently into a fleshy papilla; keep the
+    // shoulder and centre fixed so bubbles stay rounded rather than spiky.
+    const taper = torch ? 0 : .34 + .34 * Math.sin(phase * 19)
     for (const [offset, width] of profile) {
       const necking = taper * THREE.MathUtils.smoothstep(offset, .16, .94)
       center.copy(head).addScaledVector(tangent, (offset + .32 * necking) * length)
