@@ -34,10 +34,13 @@ export function extendCushionTips(source: THREE.BufferGeometry) {
     if (!tip || tip.count !== 8) continue
     const phase = p.x * 294 + p.z * 317 - p.y * 195
     const patch = Math.sin(43 * p.x - 25 * p.z) * Math.cos(38 * p.y)
-    const length = .0068 + .0039 * Math.sin(phase) + .0025 * patch
+    const extension = THREE.MathUtils.smoothstep(patch, -.81, .48)
+    const length = .0028 + extension * (.0115 + .0053 * Math.sin(phase))
     q.copy(tip.sum).multiplyScalar(-1 / tip.count).add(p).normalize()
-    p.addScaledVector(q, length)
-    p.x += length * (.29 + .28 * patch)
+    // Turn the filament into the current without stretching tips that
+    // already point downstream.
+    q.x -= .49 + .18 * patch
+    p.addScaledVector(q.normalize(), length)
     out.setXYZ(i, p.x, p.y, p.z)
   }
   result.computeVertexNormals()

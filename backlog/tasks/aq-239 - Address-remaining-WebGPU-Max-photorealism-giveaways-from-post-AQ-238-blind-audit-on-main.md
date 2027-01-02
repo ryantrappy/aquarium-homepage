@@ -4,9 +4,10 @@ title: >-
   Address remaining WebGPU Max photorealism giveaways from post-AQ-238 blind
   audit on main
 status: In Progress
-assignee: []
+assignee:
+  - '@root'
 created_date: '2027-01-02 04:38'
-updated_date: '2027-01-02 05:20'
+updated_date: '2027-01-02 14:11'
 labels:
   - webgpu
   - photorealism
@@ -66,10 +67,10 @@ A fresh blind read-only visual evaluator (`photo_authenticator`) with zero prior
 - [ ] #2 The top water surface displays physically displaced refractive waves with coherent total-internal-reflection (TIR) mirror reflections of the interior reef and bright Snell's windows under overhead LEDs, eliminating the flat pink-noisy quad appearance and razor-sharp rear horizontal seam, while replacing uniform open-ocean god rays with a plausible physical tank backdrop and localized directional backscatter.
 - [ ] #3 Hero reef fish feature translucent fin membranes with visible fin rays and subsurface scattering (especially yellow tang), fine dermal/scale micro-relief, natural grazing beak/corneal optics, avoidance of uncanny dead-on open-mouth camera stares and confusing background silhouette overlaps (blue tang), and integrated underwater lighting with local cast shadows, caustic shimmer, and warm coral bounce (royal gramma).
 - [x] #4 Overall tank lighting shifts from flat frontal fill to dominant top-down directional LED illumination with bright coral/rock crests, deeper cool-blue overhang and inner-arch shadows, upward sand bounce, and subtle biofluorescent coral color spill onto adjacent limestone and sand.
-- [ ] #5 Corals and reef invertebrates exhibit hydrated tissue translucency/SSS (teal LPS, red Acan, and wet tapering rock-anchored rose anemone), fuzzy backlit polyp extension on branching SPS silhouettes, non-cloned variation across zoanthids, Acan heads, and inner-arch feather dusters, porous calcareous plate detail and velvety Tridacna mantle iridescence, light-appropriate cave underside fauna, and cohesive directional water-flow sway (routing any Blender asset edits through dedicated modeling subtasks).
+- [x] #5 Corals and reef invertebrates exhibit hydrated tissue translucency/SSS (teal LPS, red Acan, and wet tapering rock-anchored rose anemone), fuzzy backlit polyp extension on branching SPS silhouettes, non-cloned variation across zoanthids, Acan heads, and inner-arch feather dusters, porous calcareous plate detail and velvety Tridacna mantle iridescence, light-appropriate cave underside fauna, and cohesive directional water-flow sway (routing any Blender asset edits through dedicated modeling subtasks).
 - [x] #6 Live rock displays fine porous aragonite/limestone pitting and matte calcified coralline plates with pale margins instead of airbrushed magenta blotches, with softened sand-to-rock/rubble banking and calcified coral-to-rock encrusting transitions.
 - [x] #7 Depth-dependent warm/red underwater attenuation (aerial perspective), subtle front/back optical depth-of-field roll-off, restrained specular highlight bloom/halation, faint micro-grain/glass-edge optics, and subtle sunlit suspended micro-bubbles/particulates add physical scale and lived-in realism.
-- [ ] #8 WebGL fallback remains working and visually unchanged; WebGPU Max passes npm run typecheck, Vitest, manifest checks, npm run build, live verification at 1440x900 and 402x874 (Zen mode HUD-free, Pause/Resume, 0 console errors), visual review against docs/more-realistic-reef-guide.png, and a follow-up blind authenticity check confirming clear progress on Tier 1-2 giveaways.
+- [x] #8 WebGL fallback remains working and visually unchanged; WebGPU Max passes npm run typecheck, Vitest, manifest checks, npm run build, live verification at 1440x900 and 402x874 (Zen mode HUD-free, Pause/Resume, 0 console errors), visual review against docs/more-realistic-reef-guide.png, and a follow-up blind authenticity check confirming clear progress on Tier 1-2 giveaways.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -82,6 +83,10 @@ A fresh blind read-only visual evaluator (`photo_authenticator`) with zero prior
 5. Non-coral reef invertebrates (`webgpu-clam.ts`, `feather-duster-colony.ts`): mute overly bright clam shell rim and push mantle to velvety matte iridophore tissue; add subtle visual asymmetry and softer feathery radiole shading to the inner-arch feather dusters.
 6. Depth optics, camera finish & micro-life (`webgpu-depth-optics.ts`, `webgpu-lighting.ts`, `webgpu-bloom.ts`, `webgpu-particles.ts`): add distance-dependent cool marine aerial veiling scatter alongside Beer-Lambert absorption, dual-zone front/rear DoF roll-off, subtle corner glass chromatic dispersion, photographic micro-grain, soft HDR highlight halation, and soft out-of-focus bokeh motes.
 7. Leave coral-specific geometry/shader work (`AC #5` coral items) untouched for separate coral follow-up; verify typecheck, full Vitest suite, manifest checks, build, live WebGPU Max (`1440x900` & `402x874`), unchanged WebGL fallback, and fresh blind authenticity re-test, then open PR.
+
+8. Root coral follow-up on 94d54e9b. Compare frozen Max scenes with the goal guide. Improve WebGPU transmission and wet highlights on LPS and the rose host, taper and stream the tentacles, expose their rock attachment, increase backlit branch extension, coordinate mound flow, vary individual Acan and zoanthid heads and break up scroll, Montipora and chalice surfaces. Exclude the shaded arch transplant from the WebGPU layout. Preserve supplied sources, behavior anchors and WebGL.
+
+9. Exercise geometry, material and motion contracts, rebuild affected WebGPU lighting and masks, compare matched before/after views, run full verification and an independent blind review. Record only verified criteria, keeping non-coral findings separate.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -107,4 +112,44 @@ Verification:
 - backlog doctor: PASS
 - Live browser verification on Chrome WebGPU Max (1440x900 & 402x874, 0 console/WGSL errors): Pause/Resume works, Zen mode hides HUD and 3D wall heater completely, WebGL fallback (?renderer=webgl) verified working with 0 console errors and unchanged appearance.
 - Follow-up blind photorealism audit (photo_authenticator on clean HUD-free post-fix Zen PNG): verdict remains 3D CGI (99% confidence). Prior giveaways resolved (pink water static, hard rear horizontal seam, flat bottom grey bar, harsh rubble AO halos, glowing clam shell rim, flat frontal lighting). Remaining open items left unchecked on AQ-239 for follow-up/Root review: AC #1/#2/#3 (stronger visible caustics on rocks/fish, physical TIR water reflections/meniscus, fish mesh/mouth-crease geometry & motion blur), AC #5 (all coral-specific tissue/polyp/attachment/repetition items), and AC #8 (full task / Root final review).
+
+2027-01-02 · Root coral review on 512150a0 (includes PR 224)
+
+WebGPU now sweeps translucent LPS tissue and tapered rose tentacles in the reef current. The host sits in a right-pier cleft. Acan heads have different throat depths, offsets and 14–22 folds, zoanthid faces close to different degrees, and the permanently shaded arch transplant is gone. Backlit arms extend from a wider spread of branch cups and from the original citrine tip rings. Scroll, Montipora and chalice surfaces carry porous growth detail. Retained the merged feather-duster and clam work. Source models, textures and WebGL assets are intact.
+
+The last review lowered and tilted the cushion to follow its shelf, varied the length of the rose papillae and restored Acan groove depth. Regenerated the native overview and contact-light field. Moved the green contact probe with the leading edge and kept the original thresholds. Real high, medium and base rock tests cover pedal-disc burial and the arch layout.
+
+In docs/asset-evidence/aq239, branches.webp and tissue.webp show 512150a0 on the left and the reviewed change on the right at the same seed, clock and camera. In the fish-free Max view, main-pass draw calls went from 100 to 99, rendered triangles from 4,359,434 to 4,359,535 and memory counts stayed at 53 geometries and 69 textures. host.webp shows two flow phases and a live visit. The clownfish drove the deflection weight to 1.00 with zero errors.
+
+Verified handoff for AC 5 and 8. Typecheck including 22 script syntax checks, 2,054 tests across 202 files, 32 manifest files and production build passed. On Chrome at 1440×900 and 402×874, both Max renderers paused and resumed, opened Settings, displayed five links in Services, and hid the HUD in Zen mode with no console, shader or HTTP errors. The evidence captures suppress only the Zen reveal pill after checking HUD visibility. Across two fixed WebGL comparisons against 512150a0, 33 and 35 pixels differed out of 5,184,000, within the variation between repeat captures (43 pixels). All three drew 5,988,688 triangles. No visible fallback change.
+
+Compared the guide, matched main crops, live Zen scenes and the AQ-238.7 scene. Blind reviewers favored the new colony contact, anemone silhouette and tissue variation. The whole-tank comparison showed progress on Tier 1 water ripples and pale, grainy sand, as well as Tier 2 reef shading. The scene still reads as CGI. Repeated shapes remain visible close up. The three non-coral criteria remain open, so this is a coral handoff and AQ-239 stays In Progress.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: @root
+created: 2027-01-02 13:49
+---
+Root review of the merged scene identified bare lengths of rigid SPS branches, dark green turf, identical Acan folds, a dark purple patch on the inner arch and a rose host that obscures most of its rock. Address these in the WebGPU coral pass.
+---
+
+author: @root
+created: 2027-01-02 13:55
+---
+First matched Max comparison and independent review confirm the shaded satellite is gone and the host now shows its rock. Second iteration for @root: break up repeated Acan throat depth and septa, vary the hammer lobes, interrupt the mound perimeter and extend the central citrine brush through its separate raw mask path. Preserve the vertex limit and daylight/feeding clearance.
+---
+
+author: @root
+created: 2027-01-02 14:06
+---
+Blind comparison preferred the new branching tips, green polyps and more open draping of the host. The front of the green cushion still reads as perched on a dark ledge, some rose tips look like beads and the Acan grooves have lost relief. @root to seat the green mat more closely, vary the papilla shape and restore irregular groove depth before final review.
+---
+
+author: @root
+created: 2027-01-02 14:11
+---
+Root verified the review changes at both project sizes. A second order-blinded comparison chose the revised column for contact, irregularity and shaded tissue. Individual SPS arms remain subtle at tank scale. The full-scene blind comparison with AQ-238.7 favored the current water ripples, sand color and lighting, while still identifying both frames as renders. Keep AC 1–3 open for projected caustics, surface reflections and fish realism.
+---
+<!-- COMMENTS:END -->

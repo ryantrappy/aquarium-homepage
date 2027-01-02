@@ -9,7 +9,7 @@ import { growChalice } from './chalice-growth'
 import { openCandyCanes } from './candy-cane'
 import { growTentacles } from './reef-tentacles'
 import { markBranchGrowth } from './branch-growth'
-import { installBranchShadowRange, joinBranchSeams, shapeRadialCups } from './branch-tissue'
+import { extendCitrine, installBranchShadowRange, joinBranchSeams, shapeRadialCups } from './branch-tissue'
 import { layerMontipora, polypPlacements, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { installOverviewIndex, type OverviewFaces } from './reef-overview'
 import { applyReefVisibility } from './reef-visibility'
@@ -782,6 +782,17 @@ export function assembleReefFreshScene(options: {
       py = (sandY - layout.origin.y) / layout.scale - 0.091
     }
     coralRoot.position.set(px, py + (MOUNT_LIFT[entry.id] ?? 0), pz)
+    if (options.webgpu && entry.id === REEF_FRESH_HOST_ANEMONE_ID) {
+      // Sink the pedal disc into the cleft between the two ridges on
+      // the right pier. Navigation and clownfish contact use this mount.
+      coralRoot.position.set(.652, .103, .336)
+    }
+    if (options.webgpu && entry.id === 'coral_13_green_cushion_rightmid') {
+      // The terrace slopes down towards the glass. Tuck the front lip
+      // into the rock without burying the shorter polyps at the back.
+      coralRoot.position.y -= .018
+      coralRoot.rotation.x = .19
+    }
     if ('tilt' in entry) {
       coralRoot.rotation.set(entry.tilt, entry.yaw, 0, 'YXZ')
       coralRoot.scale.setScalar(entry.scale)
@@ -823,6 +834,8 @@ export function assembleReefFreshScene(options: {
       } else if (options.webgpu && entry.id === 'coral_06_acanthastrea_cluster') {
         grown = inflateAcan(sourceGeometry, compact)
         if (grown) tissue = 'acan'
+      } else if (options.webgpu && entry.id === 'reef-acropora-citrine') {
+        grown = extendCitrine(sourceGeometry)
       } else if (options.webgpu && entry.id === 'reef-caulastraea-mint') {
         grown = openCandyCanes(sourceGeometry)
       } else if (options.webgpu && entry.id === 'reef-echinophyllia-lagoon') {
@@ -856,6 +869,7 @@ export function assembleReefFreshScene(options: {
         else grown = shapeTentacles(sourceGeometry, torch)
       } else if (options.webgpu && motion.type === 'polyp_shimmer') {
         if (entry.id === 'coral_13_green_cushion_rightmid') grown = extendCushionTips(sourceGeometry)
+        tissueMotion = { ...motion, speed: 1, amplitude_m: .006 }
         tissue = 'cushion'
       }
       if (grown) {
@@ -907,12 +921,12 @@ export function assembleReefFreshScene(options: {
             node.customDepthMaterial = depthMaterial
           } else {
             applyReefFreshVisualGrading(mat, coralGradingProfile(entry, options.webgpu))
-            if (grown?.hasAttribute('branchPolyp')) setSurfaceInputs(mat, { branchPolyps: true })
             if (tissue) setSurfaceInputs(mat, { tissue })
             if (tissue === 'acan') mat.normalScale.multiplyScalar(.31)
             if (tissue === 'zoanthid' || tissue === 'torch' || tissue === 'bubble') mat.side = THREE.FrontSide
             if (tissue === 'torch' || tissue === 'bubble') mat.vertexColors = false
           }
+          if (grown?.hasAttribute('branchPolyp')) setSurfaceInputs(mat, { branchPolyps: true })
           applyCaustics(mat, caustics, { maxAdd: 0.44, darkening: 0.14 })
         }
       }
@@ -938,6 +952,9 @@ export function assembleReefFreshScene(options: {
       }
       for (const [i, patch] of patches.entries()) {
         if ((i % 2 === 0) !== (entry.id === 'coral_09_zoanthids_leftarchshoulder')) continue
+        // The fourth satellite sits below the arch lip in permanent
+        // shade. Leave that ledge to the suspension feeders on WebGPU.
+        if (options.webgpu && patch.name === 'reef_fresh_polyp_patch_3') continue
         patch.add(patchPrototype.clone())
         reefGroup.add(patch)
         mountedCorals.push({

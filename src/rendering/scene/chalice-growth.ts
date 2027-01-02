@@ -40,9 +40,14 @@ export function growChalice(source: THREE.BufferGeometry) {
     const lip = (1 - smooth(d, .107, .32)) * (.31 + .69 * smooth(d, .025, .108))
     const returnEdge = smooth(growth, .0061, .017) * (1 - smooth(growth, .022, .121))
     const fold = Math.sin(x * 83 + z * 47) + .46 * Math.sin(z * 198 - x * 54)
+    // Offset the entire rolled edge together. The aperiodic scallops
+    // break up the hard border without splitting the underside seam.
+    const scallop = .0045 * returnEdge * Math.sin(162 * x + 95 * z + fold)
+    out.setX(i, x + scallop)
+    out.setZ(i, z + .73 * scallop)
     // Local +Y faces the glass after mounting. Curl the lip back toward
     // the rock, applying the same offset across the split bevel vertices.
-    out.setY(i, position.getY(i) + .021 * upper * lip - returnEdge * (.034 + .008 * fold))
+    out.setY(i, position.getY(i) + .021 * upper * lip - returnEdge * (.041 + .010 * fold))
     mask.setX(i, 1 - d)
     mask.setW(i, color.getW(i) * (1 - .25 * returnEdge))
   }

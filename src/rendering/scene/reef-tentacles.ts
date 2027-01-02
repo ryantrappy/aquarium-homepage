@@ -155,8 +155,8 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
     // Extended columns often carry only a small papilla. Reserve the
     // round, inflated profile for a minority of the shorter tentacles.
     const bulb = THREE.MathUtils.smoothstep(inflation, .36, .88)
-    const radius = torch ? .0054 + .0012 * turn : .0044 + .0059 * bulb
-    const neck = torch ? radius * (.62 + .091 * wave) : .00365 + .0017 * inflation
+    const radius = torch ? .0054 + .0012 * turn : .0031 + .0069 * bulb
+    const neck = torch ? radius * (.62 + .091 * wave) : .00295 + .00195 * inflation
     path.v0.copy(root)
     if (torch) {
       // Lift the long torch tentacles into the surge. Bent tips turn
@@ -186,12 +186,15 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
       const drape = reach * (.5 + .5 * Math.sin(phase * 13 + fold))
       const lift = .022 * fold + .036 * turn - .038 * drape + .013 * (1 - bulb) + .24 * (end.y - .19) - .049 * hollow
       const y = .144 + .13 * Math.cos(polar) + lift + .054 * x - .078 * z
-      head.set(1.025 * x + .085 * y + .012 * fold - .021 * drape,
+      // Longer columns stream out of the cleft, with shorter, sheltered
+      // tentacles folding over the opposite rim of the disc.
+      const lean = .21 * y + .018 * Math.sin(16 * z - 5 * x)
+      head.set(1.025 * x - lean + .018 * fold - .021 * drape,
         Math.max(.099 + .013 * wave, y), z * .94 + .026 * drape)
-      tangent.set(2 * x + .52 * fold - .68 * twist, Math.max(.078, .39 + .71 * Math.cos(polar) + .24 * curl - .36 * drape),
+      tangent.set(2 * x + .52 * fold - .68 * twist - 2.9 * lean, Math.max(.078, .39 + .71 * Math.cos(polar) + .24 * curl - .36 * drape),
         1.8 * z + .49 * turn + .42 * drape)
       path.v1.lerpVectors(root, mid, .91)
-      path.v1.x += .031 * curl - .014 * fold
+      path.v1.x += .031 * curl - .014 * fold - .27 * lean
       path.v1.y = THREE.MathUtils.lerp(root.y, head.y, .34) + .019 * wave + .061 * drape
       path.v1.z += .026 * Math.cos(phase * 2)
     }
@@ -199,7 +202,7 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
     if (tips.some(tip => tip.center.distanceToSquared(head) < gap * gap)) continue
     const start = skin.vertexCount
     tangent.normalize()
-    const length = torch ? radius : .0134 - .0042 * inflation + .0022 * wave
+    const length = torch ? radius : .0144 - .0042 * inflation + .0022 * wave
     path.v3.copy(head).addScaledVector(tangent, -1.32 * length)
     const handle = torch ? .074 + .031 * wave : .057 + .024 * curl
     path.v2.copy(path.v3).addScaledVector(tangent, -handle)
@@ -220,16 +223,20 @@ export function growTentacles(source: THREE.BufferGeometry, torch: boolean, comp
       const t = torch ? i / steps : samples[i]
       path.getPoint(t, center)
       path.getTangent(t, axis)
-      const column = THREE.MathUtils.lerp(torch ? .0062 : .00765 + .0014 * twist, neck, t) + (torch ? .00037 : .0011) * Math.sin(Math.PI * t)
+      const column = THREE.MathUtils.lerp(torch ? .0062 : .0081 + .0016 * twist, neck, t) + (torch ? .00037 : .00061) * Math.sin(Math.PI * t)
       ring(column, t * shoulder, seed)
     }
     axis.copy(tangent)
+    // Some swollen tips narrow early into a long papilla. Keep the
+    // shoulder and centre fixed so this cannot separate a tip in flow.
+    const taper = torch ? 0 : .5 + .5 * Math.sin(phase * 19)
     for (const [offset, width] of profile) {
-      center.copy(head).addScaledVector(tangent, offset * length)
+      const necking = taper * THREE.MathUtils.smoothstep(offset, .16, .94)
+      center.copy(head).addScaledVector(tangent, (offset + .32 * necking) * length)
       const fraction = (offset + 1.32) / (endOffset + 1.32)
-      ring(radius * width, shoulder + fraction * (1 - shoulder), seed)
+      ring(radius * width * (1 - .34 * necking), shoulder + fraction * (1 - shoulder), seed)
     }
-    point.copy(head).addScaledVector(tangent, endOffset * length)
+    point.copy(head).addScaledVector(tangent, (endOffset + .32 * taper) * length)
     skin.point(point, 0, 0, 1, seed)
     skin.close(sides)
     tips.push({ center: head.clone(), root, radius, start, end: skin.vertexCount })

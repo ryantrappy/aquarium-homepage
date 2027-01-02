@@ -33,7 +33,7 @@ export function shadeWebGPUAcropora(
   const tip = smoothstep(.08, .84, extension).mul(detail.b.mul(.24).add(.88)).mul(exposed)
   const sunlit = sun.mul(.45).add(.55).mul(mask.a.mul(.52).add(.48))
   const coenosteum = detail.r.mul(detail.b.mul(.90).add(.35)).mul(mask.g.oneMinus())
-  const lip = mask.g.mul(sunlit).mul(.67).add(coenosteum.mul(.68)).mul(exposed)
+  const lip = mask.g.mul(sunlit).mul(.54).add(coenosteum.mul(.92)).mul(exposed)
   const pore = mask.b.mul(.73).add(detail.g.mul(detail.b).mul(.79)).oneMinus()
   // Keep the supplied violet, rose and olive varieties. Brown symbiotic
   // tissue dominates the established stems, paling towards each active tip.
@@ -43,7 +43,7 @@ export function shadeWebGPUAcropora(
   const brown = mix(vec3(.29, .125, .036), vec3(.47, .245, .07), lobe.mul(.50).add(.50))
   const pigment = baseColor.mul(vec3(1.55, 1.19, 1.05))
   const tissue = mix(brown, pigment, mature.mul(.50).add(.24).add(lobe.mul(.145)))
-  const ivory = vec3(.79, .66, .43).add(pigment.mul(.71))
+  const ivory = vec3(.62, .53, .38).add(pigment.mul(.59))
   const tint = mix(tissue, ivory, tip.mul(.82))
   const polyp = mask.g.mul(detail.b).mul(sunlit)
   const skeleton = tint.mul(detail.b.mul(.82).add(.69).add(grain.mul(.62))).mul(pore)
@@ -54,7 +54,10 @@ export function shadeWebGPUAcropora(
   const arm = branchPolyps ? varying(step(.001, attribute('branchPolyp', 'vec4').w.abs())) : float(0)
   const crust = mix(vec3(.092, .039, .043), vec3(.253, .097, .135), detail.b)
     .mul(mask.a.mul(.42).add(.43))
-  const color = mix(crust, mix(skeleton, baseColor, arm), exposed)
+  // The distal whorl catches the lamp through the tissue even on the
+  // shaded flank. Fade back to the colony pigment at the fixed collar.
+  const veil = mix(baseColor, vec3(.81, .74, .56), .38)
+  const color = mix(crust, mix(skeleton, veil, arm), exposed)
   node.roughnessNode = mix(mix(float(.82), float(.54), detail.a), float(.36), arm)
   node.normalNode = reliefNormal(detail.a.mul(.0022).add(grain.mul(.00029)).mul(arm.oneMinus()).mul(exposed))
 
@@ -62,11 +65,11 @@ export function shadeWebGPUAcropora(
   const scatter = rim.pow(2).mul(tip.mul(.25).add(lip.mul(.15)))
   const bounce = color.mul(wrap.add(scatter).add(polyp.mul(.10)).add(.22))
   const transmission = ivory.mul(tip).mul(sun.mul(.14).add(.07))
-    .add(baseColor.mul(arm).mul(exposed).mul(rim.mul(.53).add(.42)))
+    .add(veil.mul(arm).mul(exposed).mul(rim.mul(.81).add(sun.oneMinus().mul(.78)).add(.39)))
   // Excitation is applied by the fixture. Confine emission to new tissue
   // and raised polyps even in the actinic phase.
   const fluorescence = pigment.mul(1.45).add(vec3(.075, .16, .18)).mul(tip.mul(.76).add(lip.mul(.23)))
     .add(vec3(.13, .37, .26).mul(polyp))
-    .add(baseColor.mul(vec3(.54, 1.25, .61)).mul(arm))
+    .add(veil.mul(vec3(.82, 1.46, 1.15)).mul(arm))
   return { color, emission: emission.add(bounce).add(transmission), fluorescence: fluorescence.mul(exposed) }
 }

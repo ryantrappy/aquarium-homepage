@@ -94,7 +94,7 @@ fn reefBranchPolyp(p: vec3f, arm: vec4f, flow: vec3f, response: vec4f) -> vec3f 
   let mid = arm.w < 0.0;
   let t = flow.x;
   let breath = sin(0.63 * t + phase + 0.42 * sin(0.91 * t - phase));
-  let rest = 0.69 + 0.142 * breath + 0.072 * cos(phase);
+  let rest = 0.82 + 0.105 * breath + 0.063 * cos(phase);
   let open = mix(rest, 0.94 + 0.06 * breath, max(0.86 * response.x, response.y));
   let surge = t * 1.04 - dot(p, vec3f(4.3, -2.5, 3.1)) - 0.37 * sin(phase);
   let eddy = sin(2.73 * t + phase);
@@ -185,8 +185,13 @@ fn reefSway(p: vec3f, n: vec3f, mask: vec2f, flow: vec4f, profile: vec3f) -> vec
   } else if (mode < 3.5) {
     d = normalize(n + vec3f(0.0, 0.15, 0.0)) * (sin(t + phase) * 0.70 + sin(t * 0.55 + phase * 1.6) * 0.30);
   } else {
-    let shim = cos(t * 1.12 + phase * 1.8 + p.z * freq);
-    d = vec3f(sin(t * 1.45 + phase * 2.5 + p.x * freq) * 0.85, shim * vertical, shim * 0.75);
+    // The short filaments see the same reversing current as the LPS.
+    // Only the fine ripple varies independently between neighbouring tips.
+    let wave = t * 1.04 - dot(p.xz, vec2f(4.5, 2.3)) - 0.54 * w;
+    let ripple = sin(2.17 * t + phase + p.z * freq);
+    let x = 0.88 * sin(wave) + 0.17 * ripple - lean;
+    let z = 0.36 * cos(wave) + 0.14 * ripple;
+    d = vec3f(x, -vertical * (x*x + z*z) * 0.55, z);
   }
   return p + d * (flow.y * weight);
 }`)

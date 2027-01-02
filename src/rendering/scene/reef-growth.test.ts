@@ -7,7 +7,7 @@ import { createCaustics } from './caustics'
 import { getSurfaceInputs } from './surface-inputs'
 import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
 import { layerMontipora, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
-import { BRANCH_POLYP_REACH, installBranchShadowRange, joinBranchSeams, shapeRadialCups } from './branch-tissue'
+import { BRANCH_POLYP_REACH, extendCitrine, installBranchShadowRange, joinBranchSeams, shapeRadialCups } from './branch-tissue'
 import { finishMontipora } from './montipora-polyps'
 import { extendCushionTips } from './cushion-polyps'
 import { growChalice } from './chalice-growth'
@@ -422,6 +422,31 @@ it('rolls the lips on real staghorn cups, preserving the six basal corners and f
   expect(invalid).toBe(0)
 })
 
+it('extends the citrine brush from its own terminal rings without moving the supplied stems', () => {
+  const source = readGeometry('src/rendering/assets/corals/custom-colonies/reef-acropora-citrine.glb')
+  const original = source.getAttribute('position').array.slice()
+  const grown = extendCitrine(source)!
+  verifySkin(grown)
+  const { position, color, branchPolyp } = grown.attributes
+  const rigid = source.getAttribute('position').count
+  expect(source.hasAttribute('branchPolyp')).toBe(false)
+  expect(branchPolyp.array.subarray(0, 4 * rigid).every(x => x === 0)).toBe(true)
+  expect(position.array.slice(0, 3 * rigid).every((x, i) => x === original[i])).toBe(true)
+  expect(color.normalized).toBe(true)
+  const count = (position.count - rigid) / 60
+  expect(count).toBeGreaterThan(100)
+  expect(count).toBeLessThan(369)
+  expect(Number.isInteger(count)).toBe(true)
+  for (let i = rigid; i < position.count; i += 60) {
+    expect(branchPolyp.getW(i)).toBe(0)
+    expect(branchPolyp.getW(i + 9)).toBeGreaterThan(0)
+    expect(color.getX(i + 9)).toBeGreaterThan(.70)
+  }
+  const damaged = source.clone()
+  damaged.deleteAttribute('uv')
+  expect(extendCitrine(damaged)).toBeUndefined()
+})
+
 it('holds real staghorn cups and arm roots still as the tips retract toward their collars', () => {
   const source = maxColony(0)
   const skeleton = joinBranchSeams(source)!
@@ -432,8 +457,11 @@ it('holds real staghorn cups and arm roots still as the tips retract toward thei
   expect(arm.normalized).toBe(true)
   expect(arm.array).toBeInstanceOf(Int8Array)
   expect(arm.array.subarray(0, 4 * rigid).every(v => v === 0)).toBe(true)
-  // Six of the earlier sites now have a high wall across the exit.
-  expect((arm.count - rigid) / (12 * 10)).toBe(194)
+  // Each open whorl has six arms. The longest extensions carry a
+  // second whorl. Preserve the former total of 388 whorls or more.
+  const whorls = (arm.count - rigid) / (6 * 10)
+  expect(Number.isInteger(whorls)).toBe(true)
+  expect(whorls).toBeGreaterThan(388)
   const p = bent.getAttribute('position')
   const a = new THREE.Vector3(), b = new THREE.Vector3(), travel = new THREE.Vector3()
   const phases = new Set<number>()
@@ -635,6 +663,7 @@ it.each([false, true])('lofts six Acan mouths over the supplied stationary skele
   verifySkin(surface)
   const { uv, uv1, color } = surface.attributes
   const mouths = new Set<number>(), tips = new Map<number, number>()
+  const foldCounts = new Set<number>()
   let fixed = 0, samples = 0, maxError = 0
   for (let i = 0; i < uv.count; i++) {
     const phase = uv1.getY(i)
@@ -648,12 +677,15 @@ it.each([false, true])('lofts six Acan mouths over the supplied stationary skele
     if (Math.abs(r - .33) > 1e-5 || uv1.getX(i) === 0) continue
     const a = Math.atan2(y, x), p = phase * 23
     const wave = Math.sin(4 * a - p - 6 * r) - .43 * Math.cos(7 * a + p - 10 * r)
-    const ridge = 18 * a - p + 1.11 * wave
+    const septa = 14 + 2 * Math.round(2 + 2 * Math.sin(phase * 53))
+    foldCounts.add(septa)
+    const ridge = septa * a - p + 1.11 * wave
     const bead = Math.sin(137 * r + Math.sin(ridge * .5) + p)
     maxError = Math.max(maxError, Math.abs(2 * color.getY(i) - 1 - Math.cos(ridge)),
       Math.abs(2 * color.getZ(i) - 1 - bead))
     samples++
   }
+  expect(foldCounts.size).toBeGreaterThanOrEqual(3)
   expect(fixed).toBeGreaterThan(1000)
   expect(mouths.size).toBe(6)
   expect(samples).toBe(6 * (compact ? 72 : 144))
@@ -703,6 +735,51 @@ it.each([false, true])('keeps the whole Acan feeding stroke within bounds and ro
     expect(Math.min(...travel)).toBeGreaterThan(.5)
     expect(Math.max(...travel) - Math.min(...travel)).toBeGreaterThan(.35)
   }
+})
+
+it.each([
+  'public/reef-fresh-hq/reef-fresh-liverock-hq.glb',
+  'public/reef-fresh-medium/reef-fresh-liverock-medium.glb',
+  'src/rendering/assets/reef-fresh/reef-fresh-liverock.glb',
+])('seats the rose host in stone and keeps the shaded arch free of zoanthids on WebGPU in %s', file => {
+  const rock = new THREE.Mesh(readGeometry(file), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }))
+  const caustics = createCaustics(8)
+  const coralSources = new Map([8, 13, 18].map(i => [
+    REEF_FRESH_CORAL_ENTRIES[i].id, new THREE.Mesh(maxColony(i), new THREE.MeshStandardMaterial()),
+  ]))
+  for (const webgpu of [true, false]) {
+    const reef = assembleReefFreshScene({
+      liverockSource: rock, coralSources, caustics, webgpu, narrow: false, paused: true, reducedMotion: false,
+    })
+    const mounts = reef.mountedCorals
+    const patch = 'reef_fresh_polyp_patch_3'
+    expect(mounts.some(m => m.socketName === patch)).toBe(!webgpu)
+    expect(reef.reefGroup.getObjectByName(patch) !== undefined).toBe(!webgpu)
+    expect(mounts.filter(m => m.socketName.startsWith('reef_fresh_polyp_patch_'))).toHaveLength(webgpu ? 5 : 6)
+    const host = mounts.find(m => m.coralAssetId === REEF_FRESH_CORAL_ENTRIES[13].id)!
+    expect(mountedAnemoneHosts(mounts, 'reef')).toHaveLength(1)
+    if (webgpu) {
+      const stone = reef.reefGroup.getObjectByName('reef_fresh_live_rock')!
+      const foot = host.root.getWorldPosition(new THREE.Vector3())
+      const hits = new THREE.Raycaster(foot, new THREE.Vector3(0, 1, 0)).intersectObject(stone)
+      expect(hits.length % 2).toBe(1)
+      const height = hits[0].distance / reef.reefGroup.scale.y
+      expect(height).toBeGreaterThan(.018)
+      expect(height).toBeLessThan(.095)
+    } else {
+      const [x, , z] = REEF_FRESH_CORAL_ENTRIES[13].reef_local_pivot_three
+      expect(host.root.position.x).toBe(x)
+      expect(host.root.position.z).toBe(z)
+    }
+    reef.dispose()
+  }
+  rock.geometry.dispose()
+  rock.material.dispose()
+  for (const mesh of coralSources.values()) {
+    mesh.geometry.dispose()
+    mesh.material.dispose()
+  }
+  caustics.dispose()
 })
 
 it('seats every Acan support in the actual terrace without moving the source or compatibility mount', () => {
