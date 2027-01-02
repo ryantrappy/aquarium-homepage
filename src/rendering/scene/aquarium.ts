@@ -4196,7 +4196,7 @@ ${LIGHT_SHAFT_BAND_CENTERS.map((center) => {
           candidates: anemoneDeflectorScratch,
           candidateCount: anemoneCandidateCount,
         })
-        gpu.setAnemoneDeflection?.(anemoneSlots)
+        gpu.setAnemoneDeflection?.(anemoneSlots, anemoneCrownZones[0])
         const coralPolypState = coralPolypResponse.step(steps * SIMULATION_STEP_SECONDS, {
           paused: environmentStopped,
           reducedMotion: environmentReducedMotion,

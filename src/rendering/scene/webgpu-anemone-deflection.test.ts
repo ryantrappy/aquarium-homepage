@@ -21,6 +21,25 @@ import type { AssembledCoralBinding } from './reef-assembly'
 const HOST_ZONE = { x: 1.2, y: -1.1, z: 0.4, radius: 0.42 }
 
 describe('AQ-197 WebGPU rose BTA anemone tentacle deflection', () => {
+  it('releases the bulb against the flank while the upper shaft parts around it', () => {
+    const contact = (t: number) => evaluateWebGPUAnemoneDeflection({
+      sampleWorld: [1.2, -1.1, .47], axisWorld: [0, 1, 0], radialWorld: [0, 0, 1],
+      uv1: [t, .3], strandLenLocal: .28, meshScale: 1.2, hasStrandFlow: true,
+      slots: [{ ...HOST_ZONE, radius: .115, halfAxisX: .1, halfAxisY: 0, halfAxisZ: 0, weight: 1 }],
+    })
+    expect(contact(.64).dz).toBeGreaterThan(contact(.80).dz)
+    expect(contact(.80).dz).toBeGreaterThan(0)
+    expect(contact(.80)).toEqual(contact(1))
+  })
+
+  it('clears the mounted host tint on a reef swap', () => {
+    const uniforms = createWebGPUAnemoneDeflectionUniforms()
+    writeWebGPUAnemoneDeflectionUniforms(uniforms, [], HOST_ZONE)
+    expect(uniforms.host.value.toArray()).toEqual([1.2, -1.1, .4, .42])
+    writeWebGPUAnemoneDeflectionUniforms(uniforms, [])
+    expect(uniforms.host.value.toArray()).toEqual([0, 0, 0, 0])
+  })
+
   it('returns exact zero displacement when no clownfish is hosting or at the oral disc base', () => {
     const emptySlots: WebGPUAnemoneDeflectorSlot[] = []
     const rest = evaluateWebGPUAnemoneDeflection({

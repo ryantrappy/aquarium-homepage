@@ -530,7 +530,7 @@ export function evaluateWebGPUAnemoneDeflection(
   const strandMask = hasStrandFlow
     ? smoothstepScalar(0.02, 0.12, strandLenLocal)
     : uv1[1] >= 0.0005 ? 1 : 0
-  const uFlex = smoothstepScalar(0.06, 0.96, w)
+  const uFlex = smoothstepScalar(0.06, 0.82, w) * (1 - 0.12 * smoothstepScalar(0.79, 1, w))
   const flex = uFlex * uFlex * (1 + 0.55 * (1 - uFlex)) * strandMask
 
   let totalWeight = 0
