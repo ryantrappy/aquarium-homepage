@@ -42,7 +42,7 @@ import {
   type WebGPUAnemoneDeflectionUniforms,
   type WebGPUAnemoneDeflectorSlot,
 } from './webgpu-anemone'
-import { createCoralliteMap, reliefNormal } from './webgpu-corallites'
+import { corallites, createCoralliteMap, reliefNormal } from './webgpu-corallites'
 import { shadeCoralTissue } from './webgpu-coral-tissue'
 
 const fixture = wgslFn<[Node, Node, Node, Node, Node, Node, Node]>(fixtureShader)
@@ -260,6 +260,32 @@ function shade(
     emission = emission.mul(visibility.b.mul(.32).add(.68))
       .add(color.mul(vec3(.08,.115,.16)).mul(visibility.g).mul(contact))
     visibilitySky = visibility.g.max(visibility.b).mul(.55).add(.45)
+    const contacts = inputs.visibility.contacts
+    if (contacts && !clamPart) {
+      const field = texture3D(contacts, probe) as Node<'vec4'>
+      if (grade?.kind === 'rock') {
+        // Return light follows the actual first-hit colony colours. The
+        // narrower contact shadow sits inside the broader coloured spill.
+        const coverage = field.rgb.dot(vec3(.72, .76, .69))
+        const crease = smoothstep(.09, .65, coverage)
+        const shadow = crease.mul(-.59).add(1)
+        const bounce = field.rgb.mul(visibilitySky).mul(crease.mul(-.53).add(1))
+        color = color.mul(shadow).add(bounce.mul(.29))
+        emission = emission.mul(shadow).add(bounce.mul(.22))
+        node.aoNode = ao.mul(crease.mul(-.45).add(1))
+      } else if (grade?.kind === 'coral' || inputs.coralMask) {
+        // Keep the boundary attached to the limestone as the tissue
+        // sways. Vary the margin at a finer scale than the probe spacing.
+        const grain = corallites(cups, .007)
+        const edge = field.a.add(grain.b.sub(.5).mul(.29)).sub(grain.g.mul(.10))
+        const seam = smoothstep(.35, .83, edge)
+        const crust = mix(vec3(.081, .044, .029), vec3(.31, .067, .121), grain.b)
+        const boundary = seam.mul(smoothstep(-.64, .78, up).mul(-.46).add(.92))
+        color = mix(color, crust, boundary).mul(seam.mul(-.27).add(1))
+        emission = emission.mul(seam.mul(-.80).add(1))
+        if (biofluorescence) biofluorescence = biofluorescence.mul(seam.oneMinus())
+      }
+    }
   } else if (sharedVisibility && (inputs.sand || inputs.fish)) {
     const visibility = sampleSharedReefVisibility(sharedVisibility, inputs.sand ? 0.032 : 0.022)
     visibilitySample = visibility

@@ -8,6 +8,8 @@ import { getSurfaceInputs } from './surface-inputs'
 import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENTRIES } from './reef-fresh'
 import { layerMontipora, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { BRANCH_POLYP_REACH, installBranchShadowRange, joinBranchSeams, shapeRadialCups } from './branch-tissue'
+import { finishMontipora } from './montipora-polyps'
+import { extendCushionTips } from './cushion-polyps'
 import { growChalice } from './chalice-growth'
 import { openCandyCanes } from './candy-cane'
 import { growTentacles } from './reef-tentacles'
@@ -430,15 +432,17 @@ it('holds real staghorn cups and arm roots still as the tips retract toward thei
   expect(arm.normalized).toBe(true)
   expect(arm.array).toBeInstanceOf(Int8Array)
   expect(arm.array.subarray(0, 4 * rigid).every(v => v === 0)).toBe(true)
-  expect((arm.count - rigid) / (12 * 10)).toBe(200)
+  // Six of the earlier sites now have a high wall across the exit.
+  expect((arm.count - rigid) / (12 * 10)).toBe(194)
   const p = bent.getAttribute('position')
   const a = new THREE.Vector3(), b = new THREE.Vector3(), travel = new THREE.Vector3()
   const phases = new Set<number>()
-  let invalid = 0
+  let invalid = 0, saturated = 0
   for (let i = rigid; i < arm.count; i += 10) {
     const timing = arm.getW(i + 9)
     phases.add(timing)
     travel.fromBufferAttribute(arm, i + 9)
+    if (Math.max(Math.abs(travel.x), Math.abs(travel.y), Math.abs(travel.z)) === 1) saturated++
     for (let j = 0; j < 10; j++) {
       a.fromBufferAttribute(arm, i + j)
       if (j < 3) {
@@ -457,6 +461,7 @@ it('holds real staghorn cups and arm roots still as the tips retract toward thei
       if (a.sub(b).dot(travel) <= 0) invalid++
     }
   }
+  expect(saturated).toBe(0)
   expect(phases.size).toBeGreaterThan(100)
   expect(invalid).toBe(0)
   const mesh = new THREE.Mesh(bent)
@@ -735,6 +740,34 @@ it('seats every Acan support in the actual terrace without moving the source or 
   caustics.dispose()
 })
 
+it('draws out the 6,200 mound tips without opening their seams or moving the mat', () => {
+  const source = maxColony(12)
+  const { position, uv1 } = source.attributes
+  const grown = extendCushionTips(source)!
+  verifySkin(grown)
+  const p = new THREE.Vector3(), q = new THREE.Vector3()
+  const tips = new Map<string, THREE.Vector3>()
+  let min = Infinity, max = 0, errors = 0
+  for (let i = 0; i < position.count; i++) {
+    p.fromBufferAttribute(position, i)
+    q.fromBufferAttribute(grown.attributes.position, i)
+    if (uv1.getX(i) < .98) {
+      if (!p.equals(q)) errors++
+      continue
+    }
+    const key = p.toArray().join('/')
+    if (tips.has(key) && !tips.get(key)!.equals(q)) errors++
+    tips.set(key, q.clone())
+    min = Math.min(min, p.distanceTo(q))
+    max = Math.max(max, p.distanceTo(q))
+  }
+  expect(errors).toBe(0)
+  expect(tips.size).toBe(6200)
+  expect(min).toBeGreaterThan(0)
+  expect(max - min).toBeGreaterThan(.008)
+  expect(max).toBeLessThan(.021)
+})
+
 it.each([7, 8, 10, 15, 18])('plants zoanthid buds below the parent collars at colony index %i', id => {
   const source = maxColony(id)
   const motion = source.getAttribute('uv1')
@@ -755,6 +788,27 @@ it.each([7, 8, 10, 15, 18])('plants zoanthid buds below the parent collars at co
   expect(mouths).toEqual(planted)
   expect(tips).toBeGreaterThan(mouths.size * 18)
   expect(grown.boundingSphere!.radius).toBeLessThan(.30)
+})
+
+it('mixes contracted and spread oral discs on a daylight zoanthid mat', () => {
+  const mat = expandZoanthids(maxColony(7), true)!
+  const { position, uv, uv1 } = mat.attributes
+  const mouths = new Map<number, THREE.Vector3>()
+  const edges = new Map<number, number>()
+  const p = new THREE.Vector3()
+  for (let i = 0; i < uv.count; i++) {
+    if (uv.getX(i) === 0 && uv.getY(i) === 0) {
+      mouths.set(uv1.getY(i), new THREE.Vector3().fromBufferAttribute(position, i))
+    }
+  }
+  for (let i = 0; i < uv.count; i++) {
+    if (Math.abs(uv1.getX(i) - .32) > .001 || Math.abs(Math.hypot(uv.getX(i), uv.getY(i)) - 1) > .001) continue
+    const id = uv1.getY(i)
+    const reach = p.fromBufferAttribute(position, i).distanceTo(mouths.get(id)!)
+    edges.set(id, Math.max(edges.get(id) ?? 0, reach))
+  }
+  expect(edges.size).toBe(mouths.size)
+  expect(Math.max(...edges.values())).toBeGreaterThan(2 * Math.min(...edges.values()))
 })
 
 it.each([false, true])('keeps the five zoanthid pigment patterns in the mounted WebGPU skin (compact %s)', compact => {
@@ -823,6 +877,38 @@ it.each([3, 13, 15])('keeps every crown when Standard simplifies the WebGPU colo
   expect(reduced.count).toBeLessThan(full.count * .8)
   expect(source.hasAttribute('exposure')).toBe(false)
   caustics.dispose()
+})
+
+it('preserves a replacement plate with an extra motion attribute', () => {
+  const source = new THREE.BoxGeometry(.30, .25, .30)
+  source.setAttribute('uv1', source.getAttribute('uv').clone())
+  const plates = layerMontipora(source, true)
+  const original = plates.getAttribute('position').array.slice()
+  expect(finishMontipora(plates)).toBe(plates)
+  expect(plates.getAttribute('position').array).toEqual(original)
+})
+
+it('grows short Montipora rosettes above the plate while keeping the bevel joined', () => {
+  const layers = layerMontipora(maxColony(2), true)
+  const count = layers.getAttribute('position').count
+  const grown = finishMontipora(layers)
+  verifySkin(grown)
+  const { position, plateMargin } = grown.attributes
+  const blooms = (position.count - count) / 21
+  expect(Number.isInteger(blooms)).toBe(true)
+  expect(blooms).toBeGreaterThan(500)
+  expect(grown.index!.count - layers.index!.count).toBe(blooms * 90)
+  let extended = 0
+  for (let i = count; i < position.count; i++) if (plateMargin.getX(i) === -1) extended++
+  expect(extended).toBe(5 * blooms)
+  const seam = new Map<string, number>()
+  for (let i = 0; i < count; i++) {
+    if (plateMargin.getX(i) !== .5) continue
+    const key = position.getX(i) + '/' + position.getZ(i)
+    if (seam.has(key)) expect(position.getY(i)).toBe(seam.get(key))
+    seam.set(key, position.getY(i))
+  }
+  expect(seam.size).toBe(112 * 4)
 })
 
 it('keeps new Montipora growth on both faces of the bevel of each WebGPU fan', () => {
@@ -913,15 +999,17 @@ it('keeps dimpled scroll cups on the upper faces and off the growing edge', () =
   expect(Number.isInteger(cups)).toBe(true)
   expect(cups).toBeGreaterThan(1000)
   expect(tips).toBe(cups * 12)
-  let minDepth = Infinity
+  let minDepth = Infinity, highTips = 0
   for (let i = first; i < mask.count; i += stride) {
     const centre = at(i + stride - 1)
     const axis = at(i + 3).sub(at(i + 9)).cross(at(i + 6).sub(at(i))).normalize()
     for (let j = 0; j < 12; j++) {
       const depth = at(i + 24 + j).sub(centre).dot(axis)
       minDepth = Math.min(minDepth, depth)
+      if (depth > .0036) highTips++
     }
   }
+  expect(highTips).toBeGreaterThan(cups * 2)
   expect(minDepth).toBeGreaterThan(.0001)
   expect((surface.index!.count - source.index!.count) / 3).toBeLessThan(100000)
 })

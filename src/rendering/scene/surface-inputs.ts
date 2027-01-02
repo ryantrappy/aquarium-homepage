@@ -21,7 +21,7 @@ export type SurfaceInputs = {
     'uCausticThreshold' | 'uCausticDarkening', Scalar>
   waterDisturbances?: WaterDisturbanceUniforms
   rearReflection?: CausticUniforms
-  visibility?: { grid: Data3DTexture, layout: ReefFreshLayoutTransform }
+  visibility?: { grid: Data3DTexture, contacts?: Data3DTexture, layout: ReefFreshLayoutTransform }
   sand?: { uContactFootprints: { value: Vector4[] }, uContactCount: Scalar }
 }
 

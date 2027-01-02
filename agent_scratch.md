@@ -903,3 +903,13 @@ AQ-166 actioned. Signed-out and read-only sessions omit disk telemetry. Root ver
 2027-01-01 — AQ-238.2 actioned. Slender torch strands end in fluorescent pearls. The hammer keeps its curled lobes, and each mint Caulastrea cup leans and contracts around its own mouth. Root checked both project sizes and fallback. AQ-238.3 is next. Prior dispositions and owner deployment remain current.
 
 2027-01-01 — AQ-238.3 actioned. The three chalice plates now turn back toward the rock. Their orange mouths follow raised, scalloped cups. Tighter Acan tissue picks up small wet highlights over the septa. Root checked both project sizes and fallback. AQ-238.4 is next. Prior dispositions and owner deployment remain current.
+
+2027-01-01 — AQ-238.4 actioned. Montipora now carries low rosettes and rippled pale margins. Gold scroll cups have recessed centers and raised uneven lobes. Updated WebGPU lighting and overview masks cover the assembled reef. Root checked both project sizes and fallback. AQ-238.5 is next. Prior dispositions and owner deployment remain current.
+
+2027-01-01 — AQ-238.5 actioned. The branch walls project farther, with longer moving arms, pale axial tips and a shaded, continuous base. The overview and lighting now follow the raised cups. Root checked both project sizes and fallback. AQ-238.6 is next. Prior dispositions and owner deployment remain current.
+
+2027-01-01 — AQ-238.6 actioned. Zoanthids now lean and contract to different degrees in daylight. Slender skirts surround smaller buds. The green mound extends individual filaments from the original mat. Root checked both project sizes and fallback. AQ-238.7 is next. Prior dispositions and owner deployment remain current.
+
+2027-01-01 — AQ-238.7 actioned. The WebGPU reef now uses short rays from the assembled tank to shade coral bases. Scalloped crust softens the edges, and nearby limestone catches a little reflected color from each colony. Root checked both project sizes and fallback. Prior dispositions and owner deployment remain current.
+
+2027-01-01 — Root reviewed the retained entries through AQ-238.7 on resume. Earlier deliveries, brainstorming and the AQ-238 audit and children are actioned. Earlier sequencing, study mappings and laptop-only reviews are superseded. WebGPU priority, two project sizes, preserved assets, unchanged WebGL, scoped PRs and owner deployment remain current policy. Unrelated roadmap work remains pending.

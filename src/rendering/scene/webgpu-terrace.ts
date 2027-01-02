@@ -98,13 +98,15 @@ export function shadeWebGPUTerraceCoral(
     const pigment = detail.b.mul(.57).add(.70).sub(detail.g.mul(.29)).add(detail.r.mul(.29))
     const plate = mix(baseColor.mul(vec3(.83, .87, .58)), tissue, .54).mul(pigment)
     const band = mix(plate, vec3(.72, .53, .088).mul(pigment), margin.mul(.68))
-    const crown = mix(vec3(.55, .265, .03), vec3(.98, .76, .05), mask.b)
+    const crown = mix(vec3(.84, .374, .018), vec3(1.15, .84, .062), mask.b)
+    const cup = smoothstep(.13, .30, mask.r).mul(lip.oneMinus())
     color = mix(band, crown.mul(pigment), lip.mul(.74).add(wall.mul(.20)))
       .mul(sun.mul(.23).add(.77))
-    scattering = lip.mul(.21).add(wall.mul(.09)).add(margin.mul(.14)).add(.23)
+    scattering = lip.mul(.37).add(wall.mul(.08)).add(margin.mul(.14)).add(.17)
+    color = color.mul(cup.mul(-.36).add(1))
     contact = mask.a.pow(1.55).mul(.86).add(.14)
     node.normalNode = reliefNormal(detail.a.mul(.0022).mul(wall.mul(-.74).add(1)))
-    node.roughnessNode = mix(float(.74), float(.62), lip)
+    node.roughnessNode = mix(float(.79), float(.41), lip)
     sssStrength *= .54
     glowStrength *= .28
     fluorescence = vec3(.91, .81, .054).mul(lip.mul(.59).add(margin.mul(.26)))
@@ -141,9 +143,9 @@ export function shadeWebGPUTerraceCoral(
     // Citrine has a supplied growth channel. Separate its cream axial
     // growth from olive tissue further down each crowded branch.
     if (colonyId === 'reef-acropora-citrine') {
-      const growth = smoothstep(.52, .94, tip)
+      const growth = smoothstep(.41, .87, tip)
       const stem = mix(vec3(.24, .125, .035), color, tip.mul(.46).add(.39))
-      color = mix(stem, color.mul(.53).add(vec3(.53, .43, .19)), growth)
+      color = mix(stem, color.mul(.53).add(vec3(.66, .57, .31)), growth)
       scattering = growth.mul(.17).add(.13)
     }
     color = color.mul(sun.mul(.24).add(.76)).mul(detail.g.mul(-.54).add(1))

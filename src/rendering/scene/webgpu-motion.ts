@@ -94,7 +94,7 @@ fn reefBranchPolyp(p: vec3f, arm: vec4f, flow: vec3f, response: vec4f) -> vec3f 
   let mid = arm.w < 0.0;
   let t = flow.x;
   let breath = sin(0.63 * t + phase + 0.42 * sin(0.91 * t - phase));
-  let rest = 0.58 + 0.126 * breath + 0.072 * cos(phase);
+  let rest = 0.69 + 0.142 * breath + 0.072 * cos(phase);
   let open = mix(rest, 0.94 + 0.06 * breath, max(0.86 * response.x, response.y));
   let surge = t * 1.04 - dot(p, vec3f(4.3, -2.5, 3.1)) - 0.37 * sin(phase);
   let eddy = sin(2.73 * t + phase);

@@ -25,7 +25,7 @@ export function extendScrollPolyps(source: THREE.BufferGeometry): THREE.BufferGe
   for (const { index, seed } of sites.values()) {
     const phase = seed * 37
     const spread = .5 + .5 * Math.cos(phase * 3)
-    const radius = .0028 + .0034 * spread
+    const radius = .0031 + .0028 * spread
     const opening = .5 + .5 * Math.sin(phase * 4.3)
     const count = 12
     const hue = .5 + .5 * Math.cos(phase * 2.7)
@@ -40,16 +40,16 @@ export function extendScrollPolyps(source: THREE.BufferGeometry): THREE.BufferGe
       for (let i = 0; i < count; i++) {
         const a = phase + i * 2 * Math.PI / count
         const c = Math.cos(a), s = Math.sin(a)
-        const lobe = (i % 2 ? 1 : -1) * opening
-        const length = row === 0 ? 1.56 : row === 1 ? .74 : .36 + .22 * opening + .13 * lobe
-        const height = row === 0 ? -.14 : row === 1 ? .25 : .42 + .11 * lobe + .045 * Math.cos(a * 3 + phase)
+        const lobe = (i % 2) * (.48 + .52 * opening)
+        const length = row === 0 ? 1.56 : row === 1 ? .81 : .42 + .17 * opening + .46 * lobe
+        const height = row === 0 ? -.14 : row === 1 ? .41 : .60 + .73 * lobe + .11 * Math.cos(a * 3 + phase)
         point.copy(base).addScaledVector(u, radius * length * c).addScaledVector(v, radius * length * s)
           .addScaledVector(axis, height * radius)
         skin.point(point, uv.getX(index) + c * length * .002, uv.getY(index) + s * length * .002, 0, 0, pigment)
       }
       if (row) skin.join(count)
     }
-    point.copy(base).addScaledVector(axis, radius * .22)
+    point.copy(base).addScaledVector(axis, radius * .29)
     skin.point(point, uv.getX(index), uv.getY(index), 0, 0, pigment.setRGB(.27, color.getY(index), hue))
     skin.close(count)
   }
