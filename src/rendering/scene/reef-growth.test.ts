@@ -9,6 +9,7 @@ import { applyReefFreshCoralMotion, assembleReefFreshScene, REEF_FRESH_CORAL_ENT
 import { layerMontipora, seatChaliceSupports, shapeBranchCrown, shapeTentacles } from './reef-growth'
 import { BRANCH_POLYP_REACH, installBranchShadowRange, joinBranchSeams, shapeRadialCups } from './branch-tissue'
 import { finishMontipora } from './montipora-polyps'
+import { extendCushionTips } from './cushion-polyps'
 import { growChalice } from './chalice-growth'
 import { openCandyCanes } from './candy-cane'
 import { growTentacles } from './reef-tentacles'
@@ -739,6 +740,34 @@ it('seats every Acan support in the actual terrace without moving the source or 
   caustics.dispose()
 })
 
+it('draws out the 6,200 mound tips without opening their seams or moving the mat', () => {
+  const source = maxColony(12)
+  const { position, uv1 } = source.attributes
+  const grown = extendCushionTips(source)!
+  verifySkin(grown)
+  const p = new THREE.Vector3(), q = new THREE.Vector3()
+  const tips = new Map<string, THREE.Vector3>()
+  let min = Infinity, max = 0, errors = 0
+  for (let i = 0; i < position.count; i++) {
+    p.fromBufferAttribute(position, i)
+    q.fromBufferAttribute(grown.attributes.position, i)
+    if (uv1.getX(i) < .98) {
+      if (!p.equals(q)) errors++
+      continue
+    }
+    const key = p.toArray().join('/')
+    if (tips.has(key) && !tips.get(key)!.equals(q)) errors++
+    tips.set(key, q.clone())
+    min = Math.min(min, p.distanceTo(q))
+    max = Math.max(max, p.distanceTo(q))
+  }
+  expect(errors).toBe(0)
+  expect(tips.size).toBe(6200)
+  expect(min).toBeGreaterThan(0)
+  expect(max - min).toBeGreaterThan(.008)
+  expect(max).toBeLessThan(.021)
+})
+
 it.each([7, 8, 10, 15, 18])('plants zoanthid buds below the parent collars at colony index %i', id => {
   const source = maxColony(id)
   const motion = source.getAttribute('uv1')
@@ -759,6 +788,27 @@ it.each([7, 8, 10, 15, 18])('plants zoanthid buds below the parent collars at co
   expect(mouths).toEqual(planted)
   expect(tips).toBeGreaterThan(mouths.size * 18)
   expect(grown.boundingSphere!.radius).toBeLessThan(.30)
+})
+
+it('mixes contracted and spread oral discs on a daylight zoanthid mat', () => {
+  const mat = expandZoanthids(maxColony(7), true)!
+  const { position, uv, uv1 } = mat.attributes
+  const mouths = new Map<number, THREE.Vector3>()
+  const edges = new Map<number, number>()
+  const p = new THREE.Vector3()
+  for (let i = 0; i < uv.count; i++) {
+    if (uv.getX(i) === 0 && uv.getY(i) === 0) {
+      mouths.set(uv1.getY(i), new THREE.Vector3().fromBufferAttribute(position, i))
+    }
+  }
+  for (let i = 0; i < uv.count; i++) {
+    if (Math.abs(uv1.getX(i) - .32) > .001 || Math.abs(Math.hypot(uv.getX(i), uv.getY(i)) - 1) > .001) continue
+    const id = uv1.getY(i)
+    const reach = p.fromBufferAttribute(position, i).distanceTo(mouths.get(id)!)
+    edges.set(id, Math.max(edges.get(id) ?? 0, reach))
+  }
+  expect(edges.size).toBe(mouths.size)
+  expect(Math.max(...edges.values())).toBeGreaterThan(2 * Math.min(...edges.values()))
 })
 
 it.each([false, true])('keeps the five zoanthid pigment patterns in the mounted WebGPU skin (compact %s)', compact => {

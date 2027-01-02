@@ -41,7 +41,7 @@ try {
   const maskFile = webgpu ? 'overview-webgpu.json' : 'overview.json'
   writeFileSync(join('src/rendering/assets/reef-fresh', maskFile), masks)
   let offset = 0
-  const positions = [], indices = []
+  const positions = [], indices = [], surfaces = []
   for (const group of [reefGroup, rubbleGroup]) {
     const inverse = group.matrixWorld.clone().invert()
     group.traverse(mesh => {
@@ -54,12 +54,17 @@ try {
       const idx = mesh.geometry.index
       const f = Int32Array.from({ length: idx?.count ?? attr.count }, (_, i) => offset + (idx ? idx.getX(i) : i))
       offset += attr.count
+      if (webgpu) {
+        const { id, role } = mesh.userData.reefPrimitive
+        surfaces.push({ id, role, triangles: f.length / 3 })
+      }
       positions.push(Buffer.from(p.buffer))
       indices.push(Buffer.from(f.buffer))
     })
   }
   writeFileSync(join(temp, 'points'), Buffer.concat(positions))
   writeFileSync(join(temp, 'faces'), Buffer.concat(indices))
+  if (webgpu) writeFileSync(join(temp, 'surfaces.json'), JSON.stringify(surfaces))
   const target = webgpu ? 'visibility-webgpu.bin' : 'visibility.bin'
   execFileSync('uv', ['run', 'scripts/trace-reef-light.py', temp, join('src/rendering/assets/reef-fresh', target)], { stdio: 'inherit' })
 } finally {

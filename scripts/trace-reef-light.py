@@ -4,6 +4,7 @@
 # ///
 """Offline, view-independent light probes for the assembled aquarium reef."""
 import gzip
+import json
 import sys
 from pathlib import Path
 
@@ -40,5 +41,61 @@ for i in range(36):
 values = np.rint(255 * light / weights).astype('u1')
 print('Visibility percentiles', np.percentile(values, [1, 20, 90], axis=0))
 out = Path(sys.argv[2])
-out.write_bytes(gzip.compress(values.tobytes(), mtime=0))
+
+
+# WebGPU also samples a short-range field. RGB is occluded solid angle
+# weighted by colony pigment. Alpha measures the proximity of limestone,
+# including where an overlying polyp would obscure it from a sky probe.
+def contact_field(surfaces):
+    # Relative diffuse reflectances for the mounted display varieties.
+    def pigment(surface):
+        name = surface['id']
+        if surface['role'] in ('rock', 'rubble') or 'tridacna' in name:
+            return (0, 0, 0)
+        if 'acanthastrea' in name or 'anemone' in name:
+            return (1, .15, .09)
+        if 'echinophyllia' in name:
+            return (.09, .52, 1)
+        if any(t in name for t in ('green', 'torch', 'citrine')):
+            return (.23, 1, .19)
+        if 'caulastraea' in name or 'hammer' in name:
+            return (.13, 1, .75)
+        if 'turbinaria' in name or 'montipora' in name:
+            return (1, .57, .16)
+        if 'zoanthids' in name:
+            return (1, .54, .34)
+        return (.74, .32, 1)
+
+    counts = [s['triangles'] for s in surfaces]
+    if sum(counts) != len(faces):
+        raise ValueError('Expected a surface for each triangle in the assembled reef')
+    colors = np.repeat(np.array([pigment(s) for s in surfaces], 'f'), counts, axis=0)
+    stone = np.repeat([s['role'] == 'rock' for s in surfaces], counts)
+    rock = EmbreeScene()
+    rock_mesh = TriangleMesh(rock, vertices, faces[stone])
+    field = np.zeros((len(origins), 4), 'f')
+    nearest = np.full(len(origins), .09, 'f')
+    samples = 32
+    for i in range(samples):
+        y = 2 * (i + .5) / samples - 1
+        angle = i * np.pi * (3 - np.sqrt(5))
+        r = np.sqrt(1 - y*y)
+        rays = np.broadcast_to(np.array([r*np.cos(angle), y, r*np.sin(angle)], 'f'), origins.shape).copy()
+        # Test the complete reef first. Stone between the probe and a
+        # colony blocks its return light, even across the thin cave wall.
+        hit = scene.run(origins, rays, output=1)
+        close = (hit['primID'] >= 0) & (hit['tfar'] < .195)
+        weight = (1 - hit['tfar'][close] / .195) ** 2
+        field[close, :3] += colors[hit['primID'][close]] * weight[:, None]
+        nearest = np.minimum(nearest, rock.run(origins, rays, query='DISTANCE'))
+    field[:, :3] *= 2.0 / samples
+    field[:, 3] = 1 - nearest / .09
+    return np.rint(255 * np.clip(field, 0, 1)).astype('u1')
+
+
+payload = values.tobytes()
+surfaces = root / 'surfaces.json'
+if surfaces.exists():
+    payload += contact_field(json.loads(surfaces.read_text())).tobytes()
+out.write_bytes(gzip.compress(payload, mtime=0))
 print(out, out.stat().st_size)

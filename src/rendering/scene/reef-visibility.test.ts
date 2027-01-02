@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import * as THREE from 'three'
 import { afterEach, expect, it, vi } from 'vitest'
+import { getSurfaceInputs } from './surface-inputs'
 import { applyCaustics, createCaustics } from './caustics'
 import { REEF_FRESH_WIDE_LAYOUT } from './reef-fresh'
 import { applyReefVisibility, loadReefVisibility } from './reef-visibility'
@@ -53,4 +54,44 @@ it('preserves the visibility channels while packing four-byte texels for WebGPU'
     expect(rgba[i*4+3]).toBe(255)
   }
   native.dispose()
+})
+
+it('keeps older RGB-only WebGPU bakes usable without contact shading', async () => {
+  const asset = readFileSync('src/rendering/assets/reef-fresh/visibility.bin')
+  vi.stubGlobal('fetch', async () => new Response(asset))
+  const native = (await loadReefVisibility(true))!
+  const material = new THREE.MeshStandardMaterial()
+  applyReefVisibility(material, native, REEF_FRESH_WIDE_LAYOUT)
+  expect(getSurfaceInputs(material)!.visibility!.grid).toBe(native)
+  expect(getSurfaceInputs(material)!.visibility!.contacts).toBeUndefined()
+  native.dispose()
+  material.dispose()
+})
+
+it('restricts contact light to the appropriate mounts and releases it with the grid', async () => {
+  const asset = readFileSync('src/rendering/assets/reef-fresh/visibility-webgpu.bin')
+  vi.stubGlobal('fetch', async () => new Response(asset))
+  const native = (await loadReefVisibility(true))!
+  const material = new THREE.MeshStandardMaterial()
+  applyReefVisibility(material, native, REEF_FRESH_WIDE_LAYOUT)
+  const contacts = getSurfaceInputs(material)!.visibility!.contacts!
+  const data = contacts.image.data as Uint8Array
+  const at = (x: number, y: number, z: number) => {
+    const start = 4 * ((z * 80 + y) * 160 + x)
+    return data.slice(start, start + 4)
+  }
+  // Close to the actual Acan, chalice and cushion feet respectively.
+  for (const [sample, channel] of [
+    [at(63, 18, 42), 0], [at(59, 10, 45), 2], [at(105, 29, 34), 1],
+  ] as const) {
+    expect(sample[3]).toBeGreaterThan(120)
+    expect(sample[channel]).toBeGreaterThan(170)
+    expect(sample[channel]).toBeGreaterThan(sample[(channel + 1) % 3] * 1.5)
+    expect(sample[channel]).toBeGreaterThan(sample[(channel + 2) % 3] * 1.5)
+  }
+  expect([...at(80, 60, 50)]).toEqual([0, 0, 0, 0])
+  const dispose = vi.spyOn(contacts, 'dispose')
+  native.dispose()
+  expect(dispose).toHaveBeenCalledOnce()
+  material.dispose()
 })
