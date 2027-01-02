@@ -257,59 +257,61 @@ function shadeAcan(
   const wall = smoothstep(.426, .485, roll)
   const cushion = oral.oneMinus().mul(wall.oneMinus()).mul(fold.a)
 
-  // The crests and beads are the actual displacements from inflateAcan.
-  // Restore the small cyan flecks in the baked pigment between larger folds.
+  // Combine the newly inflated soft geometry with rich fine radial micro-texture,
+  // organic irregular mottling (breaking up regular white spokes), and a natural
+  // velvety-fleshy underwater satin finish rather than polished gloss.
   const crest = fold.g, bead = fold.b
-  const speck = smoothstep(.10, .48, base.b.add(grain.mul(.091)))
-  const ridge = smoothstep(.855, 1.06, crest.add(grain.mul(.21)))
-  const breakup = smoothstep(.24, .81, patch.add(bead.sub(.5).mul(.49)))
-  const stripeWidth = warm.mul(.48).add(.28)
-  const band = ridge.mul(breakup).mul(stripeWidth).add(speck.mul(.29)).clamp().mul(cushion)
-  const granules = smoothstep(.08, .71, detail.g.add(detail.r.mul(.28)).add(grain.mul(.18)))
-    .mul(bead.mul(.35).add(.74)).mul(cushion)
-  const red = mix(vec3(.76, .033, .029), vec3(1.16, .193, .031), hue)
-  const stripe = mix(vec3(.097, .71, .73), vec3(.57, .84, .60), warm)
-  const contact = fold.r.mul(.55).add(.45)
-  let color = red.mul(.72).add(base.mul(vec3(.21, .11, .055)))
-  color = mix(color, stripe, band).mul(crest.mul(.32).add(.70))
-  color = color.mul(grain.mul(.32).add(patch.mul(.42)).add(.57)).add(red.mul(granules.mul(.91)))
-  color = mix(color, vec3(.26, .032, .015), wall.mul(.70))
+  const speck = smoothstep(.18, .56, base.b.add(grain.mul(.091)))
+  const ridge = smoothstep(.82, 1.05, crest.add(grain.mul(.22)))
+  // Multi-scale irregular blotch mask breaks up radial stripe regularity.
+  const blotch = smoothstep(.34, .82, patch.mul(.72).add(mottling.r.mul(.44)).add(grain.mul(.20)))
+  const breakup = smoothstep(.28, .84, patch.add(bead.sub(.5).mul(.48))).mul(blotch)
+  const stripeWidth = warm.mul(.38).add(.20)
+  const band = ridge.mul(breakup).mul(stripeWidth).add(speck.mul(.24).mul(blotch)).clamp().mul(cushion)
+  const granules = smoothstep(.08, .70, detail.g.add(detail.r.mul(.32)).add(grain.mul(.18)))
+    .mul(bead.mul(.38).add(.72)).mul(cushion)
+  const red = mix(vec3(.74, .026, .028), vec3(1.10, .155, .032), hue)
+  const stripe = mix(vec3(.52, .32, .32), vec3(.54, .74, .68), warm.mul(.68))
+  const contact = fold.r.mul(.54).add(.46)
+  let color = red.mul(.74).add(base.mul(vec3(.20, .095, .052)))
+  color = mix(color, stripe, band.mul(.78)).mul(crest.mul(.28).add(.74))
+  color = color.mul(grain.mul(.30).add(patch.mul(.40)).add(.59)).add(red.mul(granules.mul(.88)))
+  color = mix(color, vec3(.25, .028, .016), wall.mul(.68))
 
-  const basin = mix(vec3(.154, .021, .041), vec3(.39, .061, .029), hue)
-  const throat = mix(basin, vec3(.027, .103, .083), crest.mul(.24).add(speck.mul(.24)))
-  const lip = mix(vec3(.657, .128, .055), vec3(.732, .298, .168), warm)
-  color = mix(color, throat, oral.mul(.987))
-  color = mix(color, lip, mouth.x).mul(mouth.y.mul(-.93).add(1))
-  const collar = smoothstep(.005, .034, roll.sub(.175).abs()).oneMinus()
-  const membrane = mix(red.mul(.61), stripe, patch.mul(.68).add(.12))
-  const feeder = mix(membrane, vec3(.89, .78, .52), smoothstep(.71, .997, tips))
+  const basin = mix(vec3(.145, .020, .040), vec3(.36, .055, .028), hue)
+  const throat = mix(basin, vec3(.032, .118, .105), crest.mul(.25).add(speck.mul(.25)))
+  const lip = mix(vec3(.66, .135, .062), vec3(.78, .31, .165), warm)
+  color = mix(color, throat, oral.mul(.98))
+  color = mix(color, lip, mouth.x).mul(mouth.y.mul(-.92).add(1))
+  const collar = smoothstep(.005, .035, roll.sub(.175).abs()).oneMinus()
+  const membrane = mix(red.mul(.62), stripe, patch.mul(.60).add(.14))
+  const feeder = mix(membrane, vec3(.90, .80, .54), smoothstep(.68, .996, tips))
   color = mix(color, feeder, collar.mul(.64).add(tips).clamp()).mul(contact)
   // The common foot has a single UV. Carry pits and mottled encrusting
   // pigment across it in model space, including in the gaps between heads.
-  const skeleton = mix(vec3(.022, .018, .017), vec3(.25, .13, .104), smoothstep(.24, .87, patch))
-    .mul(mottling.g.mul(-.64).add(.81)).add(fold.rgb.mul(.29))
+  const skeleton = mix(vec3(.024, .020, .020), vec3(.24, .13, .108), smoothstep(.24, .87, patch))
+    .mul(mottling.g.mul(-.62).add(.82)).add(fold.rgb.mul(.28))
   color = mix(skeleton, color, flesh)
 
-  // Keep the existing baked normal and use much less relief on top of the
-  // already raised ribs. Only the soft tissue carries fine granules.
-  const vesicle = smoothstep(.51, .94, detail.r.add(grain.mul(.28))).mul(cushion)
-  const height = granules.mul(.0012).add(vesicle.mul(.00094)).add(crest.mul(bead).mul(cushion).mul(.00071))
+  // Tactile fine radial granules and fleshy micro-vesicles with velvety underwater
+  // satin roughness (0.35..0.52 on tissue) instead of polished wet-plastic gloss.
+  const vesicle = smoothstep(.46, .92, detail.r.add(grain.mul(.26))).mul(cushion)
+  const height = granules.mul(.00165).add(vesicle.mul(.00125)).add(crest.mul(bead).mul(cushion).mul(.00095))
     .sub(mouth.y.mul(.0018))
   node.normalNode = reliefNormal(mix(mottling.a.mul(.006), height, flesh))
-  node.roughnessNode = float(.81).sub(flesh.mul(.50)).sub(vesicle.mul(.067)).sub(crest.mul(flesh).mul(.049)).add(grain.mul(.036))
+  node.roughnessNode = float(.82).sub(flesh.mul(.38)).sub(vesicle.mul(.045)).sub(crest.mul(flesh).mul(.038)).add(grain.mul(.042)).clamp(.35, .84)
 
   const light = smoothstep(-.66, .78, up)
   const edge = rim.mul(rim)
-  const fill = light.mul(-.28).add(.48).add(edge.mul(.37))
-  // Light crosses the thinner tissue between septa and warms the
-  // neighbouring pleat. Keep the mouth and the skeleton in shadow.
-  const transmitted = throughTissue(rim, light, crest.mul(.99).add(.93))
-    .mul(cushion).mul(contact).mul(bead.mul(.42).add(.94))
-  const tipLight = tips.pow(3)
-  let emission = color.mul(fill.add(tipLight.mul(.49))).add(stripe.mul(band).mul(.67))
-    .add(red.mul(vec3(1.53, 2.15, 1.23)).mul(transmitted)).mul(flesh)
-  const bodyGlow = mix(vec3(1.16, .16, .10), vec3(1.26, .36, .08), hue)
-  const feederGlow = mix(vec3(.14, .96, .92), vec3(1.12, .86, .24), hue)
+  const fill = light.mul(-.26).add(.44).add(edge.mul(.34))
+  // Restrained warm subsurface scatter through fleshy tissue without glowing plastic sheen.
+  const transmitted = throughTissue(rim, light, crest.mul(.92).add(.96))
+    .mul(cushion).mul(contact).mul(bead.mul(.40).add(.92))
+  const tipLight = tips.pow(2.8)
+  let emission = color.mul(fill.add(tipLight.mul(.52))).add(stripe.mul(band).mul(.24))
+    .add(red.mul(vec3(1.45, 1.98, 1.15)).mul(transmitted).mul(.92)).mul(flesh)
+  const bodyGlow = mix(vec3(1.18, .16, .10), vec3(1.26, .36, .08), hue)
+  const feederGlow = mix(vec3(.16, .96, .92), vec3(1.14, .88, .26), hue)
   let fluorescence = bodyGlow.mul(cushion.mul(.20).add(edge.mul(.18)).add(granules.mul(.25)).add(.062))
     .add(stripe.mul(band.mul(.88)))
     .add(lip.mul(mouth.x).mul(mouth.y.oneMinus()).mul(1.3))
