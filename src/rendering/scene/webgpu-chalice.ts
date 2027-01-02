@@ -33,11 +33,11 @@ fn chaliceFields(eyeMask: f32, seed: f32, grain: f32, pos: vec3f) -> vec4f {
   let bead = chaliceBead(fine) * fade;
   let ridge = bead + 0.32 * (1.0 - fade);
   let d = cell + 0.13 * (grain - 0.5) + 0.092 * (ridge - 0.5);
-  let pupil = 1.0 - smoothstep(0.028, 0.135, cell);
-  let eye = (1.0 - smoothstep(0.085, 0.34, d)) * (1.0 - pupil * 0.72);
-  let halo = 1.0 - smoothstep(0.14, 0.74, d);
-  let mound = 1.0 - smoothstep(0.12, 0.62, cell);
-  return vec4f(eye, halo, ridge, 0.0036 * mound - 0.0032 * pupil + 0.0032 * bead);
+  let pupil = 1.0 - smoothstep(0.030, 0.122, cell);
+  let eye = (1.0 - smoothstep(0.092, 0.298, d)) * (1.0 - pupil * 0.85);
+  let halo = 1.0 - smoothstep(0.16, 0.65, d);
+  let mound = 1.0 - smoothstep(0.13, 0.58, cell);
+  return vec4f(eye, halo, ridge, 0.0033 * mound - 0.0032 * pupil + 0.0026 * bead);
 }`, [lobes])
 
 export function shadeChalice(
@@ -45,32 +45,32 @@ export function shadeChalice(
   profile: Node<'float'>, seed: Node<'float'>,
 ) {
   const field = chalice(vertexColor().r, seed, detail.b, positionGeometry) as Node<'vec4'>
-  const upper = smoothstep(.024, .052, profile)
-  const margin = smoothstep(.010, .021, profile).mul(smoothstep(.024, .054, profile).oneMinus())
+  const upper = smoothstep(.025, .052, profile)
+  const margin = smoothstep(.011, .021, profile).mul(smoothstep(.024, .046, profile).oneMinus())
   const lip = field.r.mul(upper)
   const halo = field.g.mul(upper)
-  // Hydrated slate-teal and jade-turquoise Echinophyllia tissue with bumpy
-  // calcareous verrucae, natural marbled warm-coral eyes, and a soft pale-mint
-  // calcified growing margin blending naturally onto the live rock.
-  const lagoon = mix(vec3(.095, .215, .265), vec3(.195, .445, .465), base.g.mul(1.35).add(detail.b.mul(.36)).clamp())
-  const flesh = mix(lagoon, vec3(.23, .49, .38), halo.mul(.78))
-  const pigment = field.b.mul(.44).add(detail.b.mul(.34)).add(.68)
-  const rim = mix(flesh, vec3(.38, .72, .68), margin.mul(detail.b.mul(.46).add(.44)))
-  const encrusting = mix(vec3(.14, .11, .17), vec3(.33, .21, .28), field.b)
-  const returnEdge = smoothstep(.008, .029, profile.add(detail.b.sub(.5).mul(.018))).oneMinus()
+  // Miami Hurricane Chalice: deep velvety indigo-slate living flesh with fine
+  // textured verrucae (non-metallic matte-fleshy roughness), crisp vibrant
+  // flame-orange corallite eyes, and a soft living teal-slate margin.
+  const lagoon = mix(vec3(.048, .086, .142), vec3(.122, .252, .295), base.g.mul(1.38).add(detail.b.mul(.32)).clamp())
+  const flesh = mix(lagoon, vec3(.155, .315, .172), halo.mul(.78))
+  const pigment = field.b.mul(.48).add(detail.b.mul(.38)).add(.61)
+  const rim = mix(flesh, vec3(.165, .355, .295), margin.mul(detail.b.mul(.52).add(.28)))
+  const encrusting = mix(vec3(.078, .046, .064), vec3(.285, .125, .152), field.b)
+  const returnEdge = smoothstep(.009, .031, profile.add(detail.b.sub(.5).mul(.018))).oneMinus()
   const pore = detail.g.mul(upper).mul(lip.oneMinus())
-  const coral = mix(vec3(.66, .24, .12), vec3(.98, .50, .19), field.b)
-  const color = mix(mix(rim, coral, lip.mul(.84)), encrusting, returnEdge).mul(pigment).mul(pore.mul(-.38).add(1))
-  const relief = field.a.mul(upper.mul(.74).add(.26)).add(detail.a.mul(.0028)).sub(pore.mul(.0014))
+  const coral = mix(vec3(.88, .135, .018), vec3(1.36, .44, .032), field.b)
+  const color = mix(mix(rim, coral, lip), encrusting, returnEdge).mul(pigment).mul(pore.mul(-.46).add(1))
+  const relief = field.a.mul(upper.mul(.72).add(.28)).add(detail.a.mul(.0024)).sub(pore.mul(.0013))
   const normal = node.normalMap ? normalMap(texture(node.normalMap), vec2(node.normalScale).mul(.24)) : undefined
   node.normalNode = reliefNormal(relief, normal)
-  // Wet hydrated mucus sheen over bumpy verrucae pustules.
-  node.roughnessNode = field.b.mul(-.14).add(.28).sub(lip.mul(.09)).clamp(.12, .36)
-  const fluorescence = mix(vec3(.10, .74, .68).mul(margin.mul(.62).add(.24)),
-    vec3(.24, .98, .44).mul(.56), halo)
+  // Velvety fleshy chalice tissue rather than polished/metallic sheen.
+  node.roughnessNode = field.b.mul(-.11).add(.63).sub(lip.mul(.09)).clamp(.45, .69)
+  const fluorescence = mix(vec3(.06, .66, .60).mul(margin.mul(.56).add(.19)),
+    vec3(.22, 1.02, .28).mul(.50), halo)
   return {
     color,
-    scattering: lip.mul(.44).add(halo.mul(.24)).add(margin.mul(.36)).add(.30),
-    fluorescence: mix(fluorescence, vec3(1.12, .34, .11), lip).mul(pigment),
+    scattering: lip.mul(.70).add(halo.mul(.17)).add(margin.mul(.22)).add(.25),
+    fluorescence: mix(fluorescence, vec3(1.42, .23, .025), lip).mul(pigment),
   }
 }

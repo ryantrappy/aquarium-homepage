@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@Sol'
 created_date: '2027-01-02 16:28'
-updated_date: '2027-01-02 16:49'
+updated_date: '2027-01-02 19:33'
 labels:
   - webgpu
   - coral
@@ -51,4 +51,9 @@ Implemented WebGPU-only Red Acanthastrea & Lagoon Echinophyllia Chalice realism 
 - Verified: npm run typecheck, Vitest (reef-growth, webgpu-terrace, webgpu-secondary-coral-polish — 70/70 passed), node scripts/check-reef-asset-manifests.mjs, npm run build.
 - Browser verification (http://127.0.0.1:5259): 1440x900 WebGPU Max Zen-mode capture (0 console errors), 402x874 WebGPU Max (0 console errors), 1440x900 WebGL fallback (0 console errors).
 - Evidence committed under docs/asset-evidence/aq245-acan-chalice/.
+
+PR #230 review revision:
+- Red Acan (webgpu-coral-tissue.ts shadeAcan): retained the new soft inflated geometry in acan-tissue.ts, raised roughness from glossy 0.07..0.18 back to velvety fleshy underwater satin (0.35..0.84), restored crisp fine radial granule micro-relief, and broke up radial white stripe regularity with multi-scale blotchy fleshy mottling (Passion Red Acan reference).
+- Lagoon Chalice (webgpu-chalice.ts shadeChalice): removed metallic sheen (roughness 0.45..0.69), restored deep velvety indigo-slate living tissue with matte bumpy verrucae, and restored rich saturated fiery tangerine-orange corallite eyes without white washout (Miami Hurricane Chalice reference).
+- Re-verified: npm run typecheck, Vitest (70/70 passed), manifest check, npm run build, unobstructed 1440x900 WebGPU Max Zen-mode capture (0 errors), 402x874 WebGPU Max (0 errors), 1440x900 WebGL fallback (0 errors).
 <!-- SECTION:NOTES:END -->
