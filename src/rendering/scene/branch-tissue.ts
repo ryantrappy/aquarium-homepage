@@ -177,17 +177,16 @@ export function shapeRadialCups(geometry: THREE.BufferGeometry) {
       radial.normalize()
       n.fromBufferAttribute(normal, k).addScaledVector(axis, .47).addScaledVector(radial, .23).normalize()
       normal.setXYZ(k, n.x, n.y, n.z)
-      const light = (.093 + .081 * warm) * (1 - .85 * radial.y - .47 * Math.sin(phase * 3) * radial.x)
-      color.setXYZ(k, color.getX(k) + 1.42 * light, color.getY(k) + .67 * light, color.getZ(k) + .46 * light)
+      const light = (.076 + .064 * warm) * (1 - .82 * radial.y - .44 * Math.sin(phase * 3) * radial.x)
+      color.setXYZ(k, color.getX(k) + 1.12 * light, color.getY(k) + .60 * light, color.getZ(k) + .52 * light)
       const fleck = .28 * THREE.MathUtils.smoothstep(growth, -.4, .6) *
         THREE.MathUtils.smoothstep(radial.x * Math.cos(phase) + radial.z * Math.sin(phase), .5, .97)
       color.setXYZ(inner, .54 * color.getX(inner) + fleck, .44 * color.getY(inner) + .74 * fleck, .42 * color.getZ(inner) + .54 * fleck)
     }
-    // Spread extension across the canopy. Most open cups show the long
-    // whorl only, with the short arms still recessed below the lip.
+    // Spread lush radial polyp extension across the sunlit canopy and
+    // silhouette-defining flanks within the native vertex budget.
     const extension = Math.sin(phase * 5)
-    // Prefer arms that can break the outline in the front-on tank view.
-    if (extension > .62 + .32 * Math.abs(axis.z) && base.y > .035) {
+    if (extension > .618 + .315 * Math.abs(axis.z) && base.y > .035) {
       oral.divideScalar(6)
       rim.set(0, 0, 0)
       for (const foot of ring) rim.add(point.fromBufferAttribute(p, lip[foot]))
@@ -209,7 +208,7 @@ export function shapeRadialCups(geometry: THREE.BufferGeometry) {
       // room for the upper arms to spread even at daylight extension.
       radius = Math.min(radius / 6, .29 * length)
       if (low > .25 * radius && high < 1.67 * radius) {
-        feedingTips(buds, stalks, oral, axis, radius, depth, phase, extension > .995 ? 12 : 6)
+        feedingTips(buds, stalks, oral, axis, radius, depth, phase, extension > .994 ? 12 : 6)
       }
     }
   }
@@ -278,8 +277,8 @@ export function extendCitrine(source: THREE.BufferGeometry) {
     rim.divideScalar(count)
     axis.normalize()
     const phase = 370 * rim.x + 570 * rim.y - 240 * rim.z
-    if (rim.y < .063 || Math.cos(phase) < -.24 || axis.y <= 0) continue
-    const radius = Math.min(.0029, p.fromBufferAttribute(position, i).distanceTo(rim) * .92)
+    if (rim.y < .024 || Math.cos(phase) < -.78 || axis.y < -.16) continue
+    const radius = Math.min(.0033, p.fromBufferAttribute(position, i).distanceTo(rim) * 1.02)
     const depth = radius * .86
     feedingTips(buds, stalks, rim.addScaledVector(axis, -depth), axis, radius, depth, phase, 6)
   }
@@ -327,7 +326,7 @@ function feedingTips(skin: CoralSkin, stalks: number[], mouth: THREE.Vector3, ax
     const collar = depth + .32 * radius
     cross.crossVectors(tangent, travel).normalize().lerp(radial, .32).normalize()
     for (let row = 0; row < 3; row++) {
-      const width = radius * (row === 2 ? .235 : .249)
+      const width = radius * (row === 2 ? .37 : .38)
       if (row === 2) pigment.setRGB(.79 + .17 * hue, .83 - .28 * hue, .39 + .06 * hue)
       else if (row === 1) pigment.setRGB(.46 + .19 * hue, .43 - .11 * hue, .24)
       else pigment.setRGB(.26, .115, .078)
